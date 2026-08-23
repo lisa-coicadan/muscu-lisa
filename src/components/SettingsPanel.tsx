@@ -117,6 +117,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // below "Objectifs"). Unchecking a custom entry removes it outright, there's no separate
   // "known but unchecked" list to maintain.
   const [forceExercises, setForceExercises] = useState<string[]>(data.forceExercises ?? []);
+  const [forceExercisesModalOpen, setForceExercisesModalOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesText, setNotesText] = useState('');
   const [notesTargetId, setNotesTargetId] = useState<string | null>(null);
@@ -711,57 +712,25 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         </div>
       </div>
 
-      {/* Exercices en Force — feeds Stats > Records Force. Presence in forceExercises IS
-          the checked state (see the state declaration above); "Autre" reuses the
-          namePrompt modal already used for programme naming (window.prompt() is silently
-          disabled by iOS Safari standalone PWAs) — each entry becomes its own checkbox,
-          no limit on how many. */}
-      <div className="glass-card p-4 mb-6">
-        <div className="flex items-center gap-2 mb-3">
-          <Dumbbell size={16} className="text-warning" />
-          <h3 className="text-sm font-bold text-foreground">Exercices en Force</h3>
+      {/* Exercices en Force — feeds Stats > Records Force. Compact trigger row instead of
+          the full checkbox list inline (that took too much vertical space for a setting
+          she touches rarely) — the actual picker lives in a popup, see forceExercisesModalOpen. */}
+      <button
+        type="button"
+        onClick={() => setForceExercisesModalOpen(true)}
+        className="w-full glass-card p-4 mb-6 flex items-center justify-between gap-3 text-left touch-target"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <Dumbbell size={16} className="text-warning shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-foreground">Exercices en Force</h3>
+            <p className="text-xs text-muted-foreground truncate">
+              {forceExercises.length === 0 ? 'Aucun sélectionné' : forceExercises.join(', ')}
+            </p>
+          </div>
         </div>
-        <p className="text-[11px] text-muted-foreground mb-3">
-          Coche les exercices à suivre en Force : ils apparaîtront dans Stats avec leur 1RM estimé, et tu pourras y noter tes vrais 1RM testés.
-        </p>
-        <div className="space-y-2">
-          {FORCE_ELIGIBLE_MOVEMENTS.map(movement => (
-            <label key={movement} className="flex items-center gap-2.5 touch-target">
-              <input
-                type="checkbox"
-                checked={forceExercises.includes(movement)}
-                onChange={e => setForceExercises(prev => e.target.checked ? [...prev, movement] : prev.filter(m => m !== movement))}
-                className="w-4 h-4 accent-warning shrink-0"
-              />
-              <span className="text-sm text-foreground">{movement}</span>
-            </label>
-          ))}
-          {forceExercises.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(fm => fm === m)).map(custom => (
-            <label key={custom} className="flex items-center gap-2.5 touch-target">
-              <input
-                type="checkbox"
-                checked
-                onChange={() => setForceExercises(prev => prev.filter(m => m !== custom))}
-                className="w-4 h-4 accent-warning shrink-0"
-              />
-              <span className="text-sm text-foreground">{custom}</span>
-            </label>
-          ))}
-        </div>
-        <button
-          onClick={() => {
-            setNamePromptValue('');
-            setNamePrompt({
-              title: 'Nom de l’exercice à suivre en Force',
-              placeholder: 'ex. Presse à cuisses',
-              onSubmit: name => setForceExercises(prev => prev.includes(name) ? prev : [...prev, name]),
-            });
-          }}
-          className="mt-3 flex items-center gap-1.5 text-xs font-medium text-warning underline touch-target px-1 py-1"
-        >
-          <Plus size={12} /> Autre
-        </button>
-      </div>
+        <ChevronDown size={16} className="text-muted-foreground -rotate-90 shrink-0" />
+      </button>
 
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-2 px-1">Séances</p>
 
@@ -1889,6 +1858,73 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         Enregistrer les réglages
       </button>
     </div>
+
+    {/* Exercices en Force popup — presence in forceExercises IS the checked state (see the
+        state declaration above); "Autre" opens namePrompt on top of this modal (both fixed,
+        namePrompt renders later in the DOM so it stacks above at the same z-index), each
+        entry it adds becomes its own checkbox here, no limit on how many. */}
+    {forceExercisesModalOpen && (
+      <div
+        className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+        onClick={() => setForceExercisesModalOpen(false)}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="force-exercises-title"
+          className="glass-card p-6 max-w-sm w-full max-h-[80vh] overflow-y-auto"
+          onClick={e => e.stopPropagation()}
+        >
+          <h3 id="force-exercises-title" className="text-lg font-bold text-foreground mb-1">Exercices en Force</h3>
+          <p className="text-[11px] text-muted-foreground mb-4">
+            Coche les exercices à suivre en Force : ils apparaîtront dans Stats avec leur 1RM estimé, et tu pourras y noter tes vrais 1RM testés.
+          </p>
+          <div className="space-y-2 mb-4">
+            {FORCE_ELIGIBLE_MOVEMENTS.map(movement => (
+              <label key={movement} className="flex items-center gap-2.5 touch-target">
+                <input
+                  type="checkbox"
+                  checked={forceExercises.includes(movement)}
+                  onChange={e => setForceExercises(prev => e.target.checked ? [...prev, movement] : prev.filter(m => m !== movement))}
+                  className="w-4 h-4 accent-warning shrink-0"
+                />
+                <span className="text-sm text-foreground">{movement}</span>
+              </label>
+            ))}
+            {forceExercises.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(fm => fm === m)).map(custom => (
+              <label key={custom} className="flex items-center gap-2.5 touch-target">
+                <input
+                  type="checkbox"
+                  checked
+                  onChange={() => setForceExercises(prev => prev.filter(m => m !== custom))}
+                  className="w-4 h-4 accent-warning shrink-0"
+                />
+                <span className="text-sm text-foreground">{custom}</span>
+              </label>
+            ))}
+          </div>
+          <button
+            onClick={() => {
+              setNamePromptValue('');
+              setNamePrompt({
+                title: 'Nom de l’exercice à suivre en Force',
+                placeholder: 'ex. Presse à cuisses',
+                onSubmit: name => setForceExercises(prev => prev.includes(name) ? prev : [...prev, name]),
+              });
+            }}
+            className="flex items-center gap-1.5 text-xs font-medium text-warning underline touch-target px-1 py-1 mb-4"
+          >
+            <Plus size={12} /> Autre
+          </button>
+          <button
+            onClick={() => setForceExercisesModalOpen(false)}
+            className="w-full btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
+          >
+            Fermer
+          </button>
+        </div>
+      </div>
+    )}
 
     {/* Rendered outside the animated wrapper above — same reason RestTimer moved out in
         WorkoutTab: an animated `transform` ancestor makes iOS Safari treat `fixed`
