@@ -8,8 +8,8 @@ import { isBodyweightOptionalExercise, splitEquipmentVariant, detectEquipmentFro
 import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
-import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
-import { estimateTrainingMax } from '@/lib/trainingMax';
+import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { estimateTrainingMax, estimateOneRepMax } from '@/lib/trainingMax';
 import { RAMP_STAGES, generateRampPlan, generateBonusStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
 import { roundWeightSmart } from '@/lib/weightRounding';
 import { shouldShowBodyweightReminder, buildBodyweightReminderSnoozePatch } from '@/lib/bodyweightReminder';
@@ -200,6 +200,18 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
   const [restDuration, setRestDuration] = useState(data.restDuration || 90);
   const [previewOpen, setPreviewOpen] = useState(true);
+  // One-time "choisis tes exercices en Force" nudge (forceExerciseSelectionAcknowledged in
+  // types.ts) — captured once at mount so the banner stays visible for this whole app
+  // opening even once the effect below marks it acknowledged; the persisted flag never
+  // needs to flip back, a real dismiss just hides it locally.
+  const [showForceOnboarding] = useState(() => data.forceExerciseSelectionAcknowledged === false);
+  const [forceOnboardingDismissed, setForceOnboardingDismissed] = useState(false);
+  useEffect(() => {
+    if (data.forceExerciseSelectionAcknowledged === false) {
+      onUpdateData({ forceExerciseSelectionAcknowledged: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [clusterAutoTimer, setClusterAutoTimer] = useState(false);
   const [methodOverrides, setMethodOverrides] = useState<Record<string, MethodOverride>>({});
   // Session-only unilatéral/équipement override, same pattern as methodOverrides above —
@@ -207,13 +219,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // avancées"); this only lets her deviate from it for THIS session (e.g. the rack was
   // taken, she used dumbbells instead) without rewriting that default. Never persisted.
   const [tagOverrides, setTagOverrides] = useState<Record<string, { equipment?: ExerciseEquipment; unilateral?: boolean }>>({});
-  // Bodyweight for THIS live session's date — feeds computeBodyweightAdjustedE1RM for any
-  // live 1RM badge on a bodyweight-optional exercise (tractions/dips/muscle-up/pompes),
-  // same resolution rule as everywhere else (most recent log on/before the session date).
-  const liveBodyWeight = useMemo(
-    () => resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]),
-    [data.bodyWeightLogs, selectedDate]
-  );
   const [showAbandonConfirm, setShowAbandonConfirm] = useState(false);
   // Set when switching Cluster/EMOM/Normal would silently wipe a drop set on this
   // exercise — see applyMethodOverride/doApplyMethodOverride.
@@ -254,7 +259,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [trueOneRMConfirm, setTrueOneRMConfirm] = useState<{ exerciseId: string; name: string; globalIdx: number; rpeConfirmed: boolean } | null>(null);
   // Shown right after a true 1RM is saved, only when it implies a different TM than the
   // one currently set on that exercise's method — never automatic (see item 5 design note).
-  const [tmUpdatePrompt, setTmUpdatePrompt] = useState<{ exerciseId: string; currentTM: number; newTM: number } | null>(null);
+  const [tmUpdatePrompt, setTmUpdatePrompt] = useState<{ exerciseId: string; currentTM: number; newTM: number; reason: 'trueOneRM' | 'failedSet' } | null>(null);
   // Target-1RM draft per exercise (kg), keyed by exercise id — filled in on the "Jour de
   // test" bulk screen (mode 'testMaxSetup') and read by startTestMaxRamp/addBonusStage.
   // Once a ramp is generated, its own isTestMax sets are the source of truth for whether
@@ -657,10 +662,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     onUpdateData({ draftSession: undefined });
   };
 
+  // Functional update (not a stale `sets` snapshot + direct setSets) so this composes
+  // safely with another setSets call in the same handler — e.g. setSetField(...); then
+  // toggleSet(...) to mark a fresh set failed — without one clobbering the other's change.
   const toggleSet = (index: number) => {
-    const updated = [...sets];
-    updated[index].completed = !updated[index].completed;
-    setSets(updated);
+    setSets(prev => prev.map((s, i) => i === index ? { ...s, completed: !s.completed } : s));
   };
 
   const updateSet = (index: number, field: 'reps' | 'weight', value: string) => {
@@ -698,9 +704,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(updated);
   };
 
-  // Only used by the "Tester un 1RM" ramp rows — rpe/failed have no place in the
-  // reps/weight-only updateSet above, and there's no other flow that sets them.
-  const setRampSetField = (index: number, patch: Partial<Pick<SetLog, 'rpe' | 'failed'>>) => {
+  // rpe/failed have no place in the reps/weight-only updateSet above — used by the "Tester
+  // un 1RM" ramp rows, and by the 5/3/1 échec button (marking a missed non-AMRAP set).
+  const setSetField = (index: number, patch: Partial<Pick<SetLog, 'rpe' | 'failed'>>) => {
     setSets(prev => prev.map((s, i) => i === index ? { ...s, ...patch } : s));
   };
 
@@ -997,8 +1003,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     if (currentTM !== undefined) {
       const newTM = estimateTrainingMax(effectiveLoad);
       if (Math.abs(newTM - currentTM) >= 0.5) {
-        setTmUpdatePrompt({ exerciseId, currentTM, newTM });
+        setTmUpdatePrompt({ exerciseId, currentTM, newTM, reason: 'trueOneRM' });
       }
+    }
+  };
+
+  // A missed 5/3/1 set (échec — fewer reps than prescribed, marked via the X button below)
+  // is itself evidence the Training Max is too high, same spirit as confirmTrueOneRM above
+  // but from a miss instead of a confirmed max — still only ever a suggestion, she applies
+  // it or not from the same dialog.
+  const offerTmRecalcFromMiss = (exerciseId: string, currentTM: number, weight: number, actualReps: number) => {
+    if (weight <= 0 || actualReps <= 0) return;
+    const newTM = estimateTrainingMax(estimateOneRepMax(weight, actualReps));
+    if (Math.abs(newTM - currentTM) >= 0.5) {
+      setTmUpdatePrompt({ exerciseId, currentTM, newTM, reason: 'failedSet' });
     }
   };
 
@@ -1418,7 +1436,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   />
                   <div className="flex items-center gap-1.5 ml-auto">
                     <button
-                      onClick={() => { setRampSetField(globalIdx, { failed: false }); if (!set.completed) toggleSet(globalIdx); }}
+                      onClick={() => { setSetField(globalIdx, { failed: false }); if (!set.completed) toggleSet(globalIdx); }}
                       className={`touch-target rounded-lg p-2 transition-colors ${
                         set.completed && !set.failed ? 'text-success glow-success' : 'text-muted-foreground active:text-success'
                       }`}
@@ -1427,7 +1445,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                       <Check size={18} />
                     </button>
                     <button
-                      onClick={() => { setRampSetField(globalIdx, { failed: true }); if (!set.completed) toggleSet(globalIdx); }}
+                      onClick={() => { setSetField(globalIdx, { failed: true }); if (!set.completed) toggleSet(globalIdx); }}
                       className={`touch-target rounded-lg p-2 transition-colors ${
                         set.completed && set.failed ? 'text-destructive' : 'text-muted-foreground active:text-destructive'
                       }`}
@@ -1445,7 +1463,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                     max={10}
                     step={1}
                     value={set.rpe ?? 0}
-                    onChange={e => setRampSetField(globalIdx, { rpe: parseInt(e.target.value) })}
+                    onChange={e => setSetField(globalIdx, { rpe: parseInt(e.target.value) })}
                     className="flex-1 accent-accent-blue"
                     aria-label={`RPE ${label}, ${ex.name}`}
                   />
@@ -1825,6 +1843,32 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             >
               Aujourd'hui
             </button>
+          </div>
+        )}
+
+        {/* One-time nudge to pick "exercices en Force" in Réglages — only for pre-existing
+            users (see forceExerciseSelectionAcknowledged/migrateForceExerciseAcknowledgement),
+            shown once on their very next open of the app, never again after. */}
+        {showForceOnboarding && !forceOnboardingDismissed && (
+          <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 mb-4">
+            <p className="text-sm font-semibold text-foreground mb-1">🎯 Nouveau : suivi des records Force</p>
+            <p className="text-xs text-muted-foreground mb-3">
+              Va dans Réglages choisir les exercices que tu fais en Force — tu pourras suivre leur 1RM dans Stats. Laisse tout décoché si aucun ne t'intéresse.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => { setForceOnboardingDismissed(true); setMode('settings'); }}
+                className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target"
+              >
+                Choisir mes exercices
+              </button>
+              <button
+                onClick={() => setForceOnboardingDismissed(true)}
+                className="bg-secondary text-secondary-foreground font-medium py-2 px-3 rounded-lg text-xs touch-target"
+              >
+                Plus tard
+              </button>
+            </div>
           </div>
         )}
 
@@ -2640,83 +2684,111 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   {liveSets.map((s, localIdx) => {
                     const globalIdx = s.globalIdx;
                     const amrap = isAmrap(localIdx);
-                    const actualWeight = sets[globalIdx].weight;
-                    const actualReps = amrapReps[globalIdx] !== undefined ? amrapReps[globalIdx] : sets[globalIdx].reps;
-                    const realE1rm = (actualWeight > 0 || isBodyweightOptionalExercise(ex.name)) && actualReps > 0
-                      ? computeBodyweightAdjustedE1RM({ weight: actualWeight, reps: actualReps, exerciseName: ex.name }, liveBodyWeight)
-                      : 0;
-
+                    const failed = sets[globalIdx].failed;
                     return (
                       <div
                         key={globalIdx}
                         className={`flex items-center gap-2 rounded-xl px-3 py-2.5 transition-all ${
-                          sets[globalIdx].completed ? 'bg-success/10 border border-success/25' : 'bg-secondary/50'
+                          sets[globalIdx].completed ? (failed ? 'bg-destructive/10 border border-destructive/25' : 'bg-success/10 border border-success/25') : 'bg-secondary/50'
                         }`}
                       >
-                        <span className="text-xs text-muted-foreground w-6">S{localIdx + 1}</span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={weightDraft[globalIdx] ?? sets[globalIdx].weight}
-                          onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
-                          onFocus={e => onWeightFocus(e, globalIdx)}
-                          onBlur={e => finalizeSimpleWeightOnBlur(globalIdx, e.target.value)}
-                          className="w-14 bg-transparent text-foreground text-sm text-center outline-none font-mono"
-                          placeholder="kg"
-                          aria-label={`Poids série ${localIdx + 1}, ${ex.name} (kg)`}
-                        />
-                        <span className="text-muted-foreground text-xs">×</span>
-                        {amrap ? (
-                          <div className="flex items-center gap-1">
+                        <span className="text-xs text-muted-foreground w-6 shrink-0">S{localIdx + 1}</span>
+                        {/* Centers the weight/reps cluster in whatever room is left instead
+                            of packing it flush left with one big dead gap before %/Check —
+                            most rows here have no AMRAP badge or e1RM to fill that space. */}
+                        <div className="flex items-center gap-2 flex-1 justify-center">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={weightDraft[globalIdx] ?? sets[globalIdx].weight}
+                            onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
+                            onFocus={e => onWeightFocus(e, globalIdx)}
+                            onBlur={e => finalizeSimpleWeightOnBlur(globalIdx, e.target.value)}
+                            className="w-14 bg-transparent text-foreground text-sm text-center outline-none font-mono"
+                            placeholder="kg"
+                            aria-label={`Poids série ${localIdx + 1}, ${ex.name} (kg)`}
+                          />
+                          <span className="text-muted-foreground text-xs">×</span>
+                          {amrap ? (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                value={repsDraft[globalIdx] ?? (amrapReps[globalIdx] !== undefined ? (amrapReps[globalIdx] || '') : (sets[globalIdx].reps || ''))}
+                                onChange={e => {
+                                  // Same repsDraft pattern as updateSet: without it, a plain
+                                  // backspace-to-empty gets reverted on the next re-render
+                                  // (the guard below skips committing an empty value).
+                                  setRepsDraft(prev => ({ ...prev, [globalIdx]: e.target.value }));
+                                  if (e.target.value === '') return;
+                                  setAmrapReps(prev => ({ ...prev, [globalIdx]: parseInt(e.target.value, 10) || 0 }));
+                                }}
+                                onFocus={e => e.target.select()}
+                                onBlur={e => {
+                                  setRepsDraft(prev => {
+                                    if (!(globalIdx in prev)) return prev;
+                                    const next = { ...prev };
+                                    delete next[globalIdx];
+                                    return next;
+                                  });
+                                  if (e.target.value.trim() !== '') return;
+                                  setAmrapReps(prev => ({ ...prev, [globalIdx]: 0 }));
+                                }}
+                                className="w-12 bg-primary/10 text-primary text-sm text-center outline-none font-mono rounded-lg py-1 border border-primary/30"
+                                placeholder="reps"
+                                aria-label={`Répétitions AMRAP série ${localIdx + 1}, ${ex.name}`}
+                              />
+                              <span className="text-[10px] text-primary font-bold">AMRAP</span>
+                            </div>
+                          ) : failed ? (
+                            // Échec : le nombre de reps prescrites devient éditable pour
+                            // qu'elle note ce qu'elle a réellement fait (jamais toutes) —
+                            // déclenche la proposition de recalcul du TM au blur.
                             <input
                               type="number"
-                              value={repsDraft[globalIdx] ?? (amrapReps[globalIdx] !== undefined ? (amrapReps[globalIdx] || '') : (sets[globalIdx].reps || ''))}
-                              onChange={e => {
-                                // Same repsDraft pattern as updateSet: without it, a plain
-                                // backspace-to-empty gets reverted on the next re-render
-                                // (the guard below skips committing an empty value).
-                                setRepsDraft(prev => ({ ...prev, [globalIdx]: e.target.value }));
-                                if (e.target.value === '') return;
-                                setAmrapReps(prev => ({ ...prev, [globalIdx]: parseInt(e.target.value, 10) || 0 }));
-                              }}
+                              value={repsDraft[globalIdx] ?? (sets[globalIdx].reps || '')}
+                              onChange={e => updateSet(globalIdx, 'reps', e.target.value)}
                               onFocus={e => e.target.select()}
                               onBlur={e => {
-                                setRepsDraft(prev => {
-                                  if (!(globalIdx in prev)) return prev;
-                                  const next = { ...prev };
-                                  delete next[globalIdx];
-                                  return next;
-                                });
-                                if (e.target.value.trim() !== '') return;
-                                setAmrapReps(prev => ({ ...prev, [globalIdx]: 0 }));
+                                finalizeRepsOnBlur(globalIdx, e.target.value);
+                                const actualReps = parseInt(e.target.value, 10) || 0;
+                                offerTmRecalcFromMiss(ex.id, method.trainingMax, sets[globalIdx].weight, actualReps);
                               }}
-                              className="w-12 bg-primary/10 text-primary text-sm text-center outline-none font-mono rounded-lg py-1 border border-primary/30"
+                              className="w-12 bg-destructive/10 text-destructive text-sm text-center outline-none font-mono rounded-lg py-1 border border-destructive/30"
                               placeholder="reps"
-                              aria-label={`Répétitions AMRAP série ${localIdx + 1}, ${ex.name}`}
+                              aria-label={`Répétitions réellement faites, série ${localIdx + 1}, ${ex.name}`}
                             />
-                            <span className="text-[10px] text-primary font-bold">AMRAP</span>
-                          </div>
-                        ) : (
-                          <span className="text-sm text-foreground font-mono w-12 text-center">
-                            {weekSetsForDisplay[localIdx]?.reps}
-                          </span>
-                        )}
-                        {realE1rm > 0 && sets[globalIdx].completed && (
-                          <span className="text-[10px] text-primary ml-1">{realE1rm}kg</span>
-                        )}
-                        <span className="text-[10px] text-muted-foreground ml-auto">
+                          ) : (
+                            <span className="text-sm text-foreground font-mono w-12 text-center">
+                              {weekSetsForDisplay[localIdx]?.reps}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground shrink-0">
                           {Math.round((weekSetsForDisplay[localIdx]?.percentage || 0) * 100)}%
                         </span>
                         <button
-                          onClick={() => toggleSet(globalIdx)}
+                          onClick={() => { setSetField(globalIdx, { failed: false }); toggleSet(globalIdx); }}
                           className={`touch-target rounded-lg p-2 transition-colors ${
-                            sets[globalIdx].completed ? 'text-success glow-success' : 'text-muted-foreground active:text-success'
+                            sets[globalIdx].completed && !failed ? 'text-success glow-success' : 'text-muted-foreground active:text-success'
                           }`}
                           aria-label={sets[globalIdx].completed ? `Série ${localIdx + 1} validée` : `Valider la série ${localIdx + 1}`}
-                          aria-pressed={sets[globalIdx].completed}
+                          aria-pressed={sets[globalIdx].completed && !failed}
                         >
                           <Check size={18} />
                         </button>
+                        {!amrap && (
+                          <button
+                            onClick={() => { setSetField(globalIdx, { failed: true }); if (!sets[globalIdx].completed) toggleSet(globalIdx); }}
+                            className={`touch-target rounded-lg p-2 transition-colors ${
+                              sets[globalIdx].completed && failed ? 'text-destructive' : 'text-muted-foreground active:text-destructive'
+                            }`}
+                            aria-label={`Série ${localIdx + 1} échouée — pas fait le nombre de reps prescrit`}
+                            aria-pressed={sets[globalIdx].completed && failed}
+                            title="Échec"
+                          >
+                            <X size={18} />
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -3796,7 +3868,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         >
           <h3 id="tm-update-title" className="text-sm font-bold text-foreground mb-2">Mettre à jour le TM ?</h3>
           <p className="text-sm text-muted-foreground mb-4">
-            Ce vrai 1RM implique un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, différent de celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).
+            {tmUpdatePrompt.reason === 'trueOneRM'
+              ? <>Ce vrai 1RM implique un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, différent de celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>
+              : <>Cet échec suggère un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, plus bas que celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>}
           </p>
           <div className="flex gap-3">
             <button

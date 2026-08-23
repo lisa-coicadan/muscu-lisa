@@ -108,6 +108,42 @@ describe('loadData — legacy 5/3/1 migration', () => {
   });
 });
 
+describe('loadData — migrateForceExerciseAcknowledgement', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('is acknowledged by default on a fresh install (no stored data)', () => {
+    const data = loadData();
+    expect(data.forceExerciseSelectionAcknowledged).toBe(true);
+  });
+
+  it('is NOT acknowledged for pre-existing data that predates the field', () => {
+    const legacy: AppData = {
+      workoutTypes: [], sessions: [], weeklyGoal: 4, setupComplete: true,
+      restDuration: 90, bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+    expect(data.forceExerciseSelectionAcknowledged).toBe(false);
+  });
+
+  it('is idempotent — once true, stays true on a second load', () => {
+    const legacy: AppData = {
+      workoutTypes: [], sessions: [], weeklyGoal: 4, setupComplete: true,
+      restDuration: 90, bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const first = loadData();
+    saveData({ ...first, forceExerciseSelectionAcknowledged: true });
+    const second = loadData();
+
+    expect(second.forceExerciseSelectionAcknowledged).toBe(true);
+  });
+});
+
 describe('loadData — pruneExpiredPlannedSessions', () => {
   beforeEach(() => {
     localStorage.clear();

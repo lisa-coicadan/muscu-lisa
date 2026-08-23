@@ -307,6 +307,16 @@ export interface AppData {
   plannedSessions?: PlannedSession[];
   // Tested 1RM history for the 5 standard lifts — see TrueOneRepMax above.
   trueOneRepMaxes?: TrueOneRepMax[];
+  // Movements shown in the Stats "Records Force" section — a subset of
+  // FORCE_ELIGIBLE_MOVEMENTS (strengthStandards.ts) plus any custom name added via "Autre"
+  // in Réglages. Purely a display selection, unrelated to isForceFocusExercise (which gates
+  // the in-session "Jour de test"/"1RM ?" unconditionally on the 6 eligible movements).
+  forceExercises?: string[];
+  // One-time acknowledgement for the "choisis tes exercices en Force" nudge on the Séance
+  // tab (see migrateForceExerciseAcknowledgement in storage.ts) — true for anyone new since
+  // forceExercises shipped (nothing to migrate for them), false for pre-existing users so
+  // the nudge shows exactly once, on their next open.
+  forceExerciseSelectionAcknowledged?: boolean;
   // @deprecated legacy fields — migrated into a per-exercise `method` on load (see
   // src/lib/storage.ts). New AppData never sets these; only present on old stored JSON.
   fiveThreeOne?: FiveThreeOneConfig;
@@ -348,6 +358,7 @@ export const DEFAULT_APP_DATA: AppData = {
   cardioWeeklyGoal: 2,
   plannedSessions: [],
   trueOneRepMaxes: [],
+  forceExercises: [],
 };
 
 // `SessionLog.programName` is a snapshot frozen at log time (survives a deleted/renamed

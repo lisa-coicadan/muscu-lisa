@@ -6,7 +6,8 @@ import { getEmomConfig, getEmomWeight, getDefaultEmomPercentage } from '@/lib/em
 import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cluster';
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { withNameDetectedTags, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
-import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target } from 'lucide-react';
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
+import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import { loadData, saveData } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
@@ -111,6 +112,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   const [gender, setGender] = useState<Gender | undefined>(data.gender);
   const [weeklyGoal, setWeeklyGoal] = useState(data.weeklyGoal);
   const [cardioWeeklyGoal, setCardioWeeklyGoal] = useState(data.cardioWeeklyGoal ?? 2);
+  // Movements tracked in Stats > Records Force — presence in the array IS the checked
+  // state, for both the 6 fixed movements and any custom "Autre" entry (see the section
+  // below "Objectifs"). Unchecking a custom entry removes it outright, there's no separate
+  // "known but unchecked" list to maintain.
+  const [forceExercises, setForceExercises] = useState<string[]>(data.forceExercises ?? []);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesText, setNotesText] = useState('');
   const [notesTargetId, setNotesTargetId] = useState<string | null>(null);
@@ -130,15 +136,15 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // what save() would have produced if nothing changed, so isDirty below is a plain diff
   // against it instead of needing every one of the many mutators (updateExercise,
   // linkExerciseSuperset, toggleHide, ...) to separately flag a "dirty" flag by hand.
-  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal })).current;
+  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises })).current;
   const isDirty = useMemo(() => {
-    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal });
+    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises });
     return current !== initialSnapshot || bodyWeight.trim() !== '';
-  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, bodyWeight, initialSnapshot]);
+  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, bodyWeight, initialSnapshot]);
   // window.prompt() is silently disabled by iOS Safari in standalone (home-screen) PWAs —
   // it never shows anything and returns null, so "Nouveau"/"Renommer" would do nothing on
   // her phone. This in-app modal replaces it for both flows.
-  const [namePrompt, setNamePrompt] = useState<{ title: string; onSubmit: (name: string) => void } | null>(null);
+  const [namePrompt, setNamePrompt] = useState<{ title: string; placeholder?: string; onSubmit: (name: string) => void } | null>(null);
   const [namePromptValue, setNamePromptValue] = useState('');
   // window.confirm() has the same iOS standalone-PWA reliability issue as window.prompt()
   // above — this in-app modal replaces every window.confirm() in this file.
@@ -450,7 +456,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   const save = () => {
     const partial: Partial<AppData> = {
       workoutTypes, weeklyGoal, cardioWeeklyGoal, programs, activeProgramId,
-      gender,
+      gender, forceExercises,
     };
 
     // Add body weight log if entered
@@ -703,6 +709,58 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             className="w-full accent-accent-blue h-2"
           />
         </div>
+      </div>
+
+      {/* Exercices en Force — feeds Stats > Records Force. Presence in forceExercises IS
+          the checked state (see the state declaration above); "Autre" reuses the
+          namePrompt modal already used for programme naming (window.prompt() is silently
+          disabled by iOS Safari standalone PWAs) — each entry becomes its own checkbox,
+          no limit on how many. */}
+      <div className="glass-card p-4 mb-6">
+        <div className="flex items-center gap-2 mb-3">
+          <Dumbbell size={16} className="text-warning" />
+          <h3 className="text-sm font-bold text-foreground">Exercices en Force</h3>
+        </div>
+        <p className="text-[11px] text-muted-foreground mb-3">
+          Coche les exercices à suivre en Force : ils apparaîtront dans Stats avec leur 1RM estimé, et tu pourras y noter tes vrais 1RM testés.
+        </p>
+        <div className="space-y-2">
+          {FORCE_ELIGIBLE_MOVEMENTS.map(movement => (
+            <label key={movement} className="flex items-center gap-2.5 touch-target">
+              <input
+                type="checkbox"
+                checked={forceExercises.includes(movement)}
+                onChange={e => setForceExercises(prev => e.target.checked ? [...prev, movement] : prev.filter(m => m !== movement))}
+                className="w-4 h-4 accent-warning shrink-0"
+              />
+              <span className="text-sm text-foreground">{movement}</span>
+            </label>
+          ))}
+          {forceExercises.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(fm => fm === m)).map(custom => (
+            <label key={custom} className="flex items-center gap-2.5 touch-target">
+              <input
+                type="checkbox"
+                checked
+                onChange={() => setForceExercises(prev => prev.filter(m => m !== custom))}
+                className="w-4 h-4 accent-warning shrink-0"
+              />
+              <span className="text-sm text-foreground">{custom}</span>
+            </label>
+          ))}
+        </div>
+        <button
+          onClick={() => {
+            setNamePromptValue('');
+            setNamePrompt({
+              title: 'Nom de l’exercice à suivre en Force',
+              placeholder: 'ex. Presse à cuisses',
+              onSubmit: name => setForceExercises(prev => prev.includes(name) ? prev : [...prev, name]),
+            });
+          }}
+          className="mt-3 flex items-center gap-1.5 text-xs font-medium text-warning underline touch-target px-1 py-1"
+        >
+          <Plus size={12} /> Autre
+        </button>
       </div>
 
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-2 px-1">Séances</p>
@@ -1853,7 +1911,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             value={namePromptValue}
             onChange={e => setNamePromptValue(e.target.value)}
             className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none mb-4"
-            placeholder="Nom du programme"
+            placeholder={namePrompt.placeholder ?? 'Nom du programme'}
           />
           <div className="flex gap-3">
             <button

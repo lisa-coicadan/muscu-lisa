@@ -175,6 +175,48 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       .slice(0, 5);
   }, [prByName, methodExerciseNames]);
 
+  // Best e1RM per BASE movement (every equipment variant folded together) — feeds
+  // "Records Force" below, which tracks a movement regardless of which variant (barre/
+  // haltères/machine) it was last logged with. Same filters as prByName above, just
+  // keyed by splitEquipmentVariant(...).base instead of the full variant name.
+  const prByBaseMovement = useMemo(() => {
+    const map: Record<string, PR> = {};
+    data.sessions.forEach(session => {
+      const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
+      session.sets
+        .filter(s => s.completed && !s.failed && !s.isWarmup && s.reps > 0 && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)))
+        .forEach(s => {
+          const base = splitEquipmentVariant(s.exerciseName).base;
+          const e1rm = computeBodyweightAdjustedE1RM(s, bw);
+          if (!map[base] || e1rm > map[base].e1rm) {
+            map[base] = { name: base, e1rm, weight: s.weight, reps: s.reps, date: session.date };
+          }
+        });
+    });
+    return map;
+  }, [data.sessions, data.bodyWeightLogs]);
+
+  // data.forceExercises (Réglages) in a stable display order: the 6 eligible movements
+  // first (canonical order), then any custom "Autre" entry in whatever order it was added.
+  const trackedMovements = useMemo(() => {
+    const list = data.forceExercises ?? [];
+    const canonical = FORCE_ELIGIBLE_MOVEMENTS.filter(m => list.includes(m));
+    const custom = list.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(fm => fm === m));
+    return [...canonical, ...custom];
+  }, [data.forceExercises]);
+
+  // Most recent tested (not estimated) 1RM per movement name, for the small "Vrai 1RM"
+  // label under each Records Force row.
+  const latestTrueOneRMByName = useMemo(() => {
+    const map: Record<string, { weight: number; date: string }> = {};
+    (data.trueOneRepMaxes || []).forEach(t => {
+      if (!map[t.exerciseName] || t.date > map[t.exerciseName].date) {
+        map[t.exerciseName] = { weight: t.weight, date: t.date };
+      }
+    });
+    return map;
+  }, [data.trueOneRepMaxes]);
+
   // "+ vrai 1RM" shortcut from a Record card — same entry as ExerciseHistory's, just
   // reachable without drilling into that exercise's history first. Only offered for the 5
   // standard barbell/bodyweight lifts (see isForceFocusExercise/STANDARD_MOVEMENTS) —
@@ -513,6 +555,53 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         </div>
         );
       })}
+
+      {/* Records Force — movements picked in Réglages ("Exercices en Force"), above
+          "Derniers records" since these are the ones she deliberately chose to track.
+          Empty state points back to Réglages instead of just disappearing, so the section
+          stays discoverable even after the one-time onboarding nudge is gone. */}
+      <div className="glass-card p-4 mb-4 border border-warning/20">
+        <div className="flex items-center gap-2 mb-3">
+          <Dumbbell size={16} className="text-warning" />
+          <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
+        </div>
+        {trackedMovements.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Va dans Réglages choisir les exercices à suivre en Force pour voir leurs 1RM ici.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {trackedMovements.map(name => {
+              const pr = prByBaseMovement[name];
+              const trueOneRM = latestTrueOneRMByName[name];
+              return (
+                <div key={name} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2 border border-warning/15">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-foreground truncate">{name}</p>
+                    {trueOneRM && (
+                      <p className="text-[10px] text-warning">Vrai 1RM : {trueOneRM.weight} kg</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <div className="text-right">
+                      <span className="text-sm font-bold text-warning">{pr ? `${pr.e1rm} kg` : '—'}</span>
+                      <p className="text-[10px] text-muted-foreground">1RM estimé</p>
+                    </div>
+                    <button
+                      onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(name); }}
+                      className="touch-target p-1 text-warning shrink-0"
+                      aria-label={`Ajouter un vrai 1RM pour ${name}`}
+                      title="Ajouter un vrai 1RM"
+                    >
+                      <Dumbbell size={14} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Top 5 other PRs */}
       {otherPRs.length > 0 && (

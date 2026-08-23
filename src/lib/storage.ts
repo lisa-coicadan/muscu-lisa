@@ -115,14 +115,25 @@ function pruneExpiredPlannedSessions(data: AppData): AppData {
   return { ...data, plannedSessions };
 }
 
+// One-time nudge to pick "exercices en Force" (Réglages, feeds the Stats "Records Force"
+// section) — undefined means "never resolved yet". Not in DEFAULT_APP_DATA on purpose: a
+// brand-new install (no prior localStorage at all, see the `!raw` branch below) has nothing
+// to migrate and starts acknowledged; a pre-existing user's data goes through this function
+// and gets `false` exactly once, which is what makes the nudge show on their next open.
+// Idempotent — a value already resolved (true or false) is a no-op.
+function migrateForceExerciseAcknowledgement(data: AppData): AppData {
+  if (data.forceExerciseSelectionAcknowledged !== undefined) return data;
+  return { ...data, forceExerciseSelectionAcknowledged: false };
+}
+
 export function loadData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_APP_DATA };
+    if (!raw) return { ...DEFAULT_APP_DATA, forceExerciseSelectionAcknowledged: true };
     const parsed = { ...DEFAULT_APP_DATA, ...JSON.parse(raw) };
-    return pruneExpiredPlannedSessions(fixRpeOverflow(migrateRpeScale(migrateSessionProgramNames(migrateToPrograms(migrateLegacyFiveThreeOne(parsed))))));
+    return pruneExpiredPlannedSessions(fixRpeOverflow(migrateRpeScale(migrateSessionProgramNames(migrateToPrograms(migrateForceExerciseAcknowledgement(migrateLegacyFiveThreeOne(parsed)))))));
   } catch {
-    return { ...DEFAULT_APP_DATA };
+    return { ...DEFAULT_APP_DATA, forceExerciseSelectionAcknowledged: true };
   }
 }
 
