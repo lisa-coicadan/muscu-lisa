@@ -21,21 +21,22 @@ describe('normalizeExerciseName', () => {
     expect(normalizeExerciseName('hack squat')).not.toBe('Squat');
   });
 
-  it('groups Squat pendule with Hack Squat, not with plain Squat', () => {
-    expect(normalizeExerciseName('Squat pendule')).toBe('Hack Squat');
+  it('treats Hack Squat, Squat pendule, and Leg press as three separate entities (no longer merged)', () => {
+    expect(normalizeExerciseName('Squat pendule')).toBe('Squat pendule');
+    expect(normalizeExerciseName('pendulum squat')).toBe('Squat pendule');
+    expect(normalizeExerciseName('Leg press')).toBe('Leg press');
+    expect(normalizeExerciseName('Presse à cuisses')).toBe('Leg press');
     expect(normalizeExerciseName('squat pendule')).not.toBe('Squat');
+    expect(normalizeExerciseName('Squat pendule')).not.toBe('Hack Squat');
+    expect(normalizeExerciseName('Leg press')).not.toBe('Hack Squat');
+    expect(normalizeExerciseName('Leg press')).not.toBe('Squat pendule');
   });
 
-  it('groups Leg press with Hack Squat, so renaming "Hack squat ou leg press" to just "Leg press" keeps its history', () => {
-    expect(normalizeExerciseName('Hack squat ou leg press')).toBe('Hack Squat');
-    expect(normalizeExerciseName('Leg press')).toBe('Hack Squat');
-    expect(normalizeExerciseName('Presse à cuisses')).toBe('Hack Squat');
-  });
-
-  it('isolates single-leg press from bilateral Leg press/Hack Squat (not comparable loads)', () => {
+  it('isolates single-leg press from bilateral Leg press/Hack Squat/Squat pendule (not comparable loads)', () => {
     expect(normalizeExerciseName('Single leg press')).toBe('Leg press unilatéral');
     expect(normalizeExerciseName('Single press')).toBe('Leg press unilatéral');
     expect(normalizeExerciseName('single leg press')).not.toBe('Hack Squat');
+    expect(normalizeExerciseName('single leg press')).not.toBe('Leg press');
   });
 
   it('maps pompes/push-up spelling variants to the same canonical name', () => {
@@ -72,6 +73,15 @@ describe('normalizeExerciseName', () => {
   it('normalizes accents, case and separators before matching', () => {
     expect(normalizeExerciseName('  Tractions-lestées  ')).toBe('Tractions lestées');
     expect(normalizeExerciseName('pull-up')).toBe('Tractions lestées');
+  });
+
+  it('folds every pull-up spelling (singular/plural, English/French) onto Tractions', () => {
+    expect(normalizeExerciseName('Pull up')).toBe('Tractions lestées');
+    expect(normalizeExerciseName('Pull ups')).toBe('Tractions lestées');
+    expect(normalizeExerciseName('pullups')).toBe('Tractions lestées');
+    expect(normalizeExerciseName('pull-ups')).toBe('Tractions lestées');
+    expect(normalizeExerciseName('Traction')).toBe('Tractions lestées');
+    expect(normalizeExerciseName('Tractions')).toBe('Tractions lestées');
   });
 
   it('returns the trimmed original name for unrecognized exercises', () => {

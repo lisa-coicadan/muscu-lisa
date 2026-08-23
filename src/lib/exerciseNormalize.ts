@@ -119,16 +119,26 @@ const RULES: NormalizationRule[] = [
     keywords: ['single leg press', 'single press', 'leg press unilateral', 'leg press unilatéral'],
   },
   {
+    // Each of Hack Squat / Squat pendule / Leg press is its own entity, same principle as
+    // the other isolated Squat variants above — three different fixed-path machines, not
+    // interchangeable load-wise despite all being "not-free-weight squats". Previously
+    // merged into one "Hack Squat" bucket; split apart on request.
     canonical: 'Hack Squat',
     baseLabel: 'Hack Squat',
     prTracked: false,
-    // Squat pendulum machine lands here too — it's a fixed-path machine squat like hack
-    // squat, its loads aren't comparable to free-weight Squat despite the shared name.
-    // Leg press too — she logs it interchangeably with hack squat (whichever machine is
-    // free at the gym), originally under the combined exercise name "Hack squat ou leg
-    // press"; renaming a session's exercise to just "Leg press" must still land in the
-    // same bucket, or its history silently looks empty.
-    keywords: ['hack squat', 'squat pendule', 'pendulum squat', 'leg press', 'legpress', 'presse a cuisses', 'presse cuisses'],
+    keywords: ['hack squat'],
+  },
+  {
+    canonical: 'Squat pendule',
+    baseLabel: 'Squat pendule',
+    prTracked: false,
+    keywords: ['squat pendule', 'pendulum squat'],
+  },
+  {
+    canonical: 'Leg press',
+    baseLabel: 'Leg press',
+    prTracked: false,
+    keywords: ['leg press', 'legpress', 'presse a cuisses', 'presse cuisses'],
   },
   {
     canonical: 'Goblet Squat',
@@ -154,7 +164,10 @@ const RULES: NormalizationRule[] = [
     canonical: 'Tractions lestées',
     baseLabel: 'Tractions',
     prTracked: true,
-    keywords: ['traction', 'tractions', 'pull up', 'pullup', 'pull-up'],
+    // "pull up" alone never matched the plural "pull ups"/"pull-ups" — matchRule's word
+    // boundary regex requires a space/hyphen/end right after the keyword, and "ups" has
+    // no such boundary after "up". Listed explicitly rather than relying on substring luck.
+    keywords: ['traction', 'tractions', 'pull up', 'pull ups', 'pullup', 'pullups', 'pull-up', 'pull-ups'],
   },
   {
     canonical: 'Dips lestés',
