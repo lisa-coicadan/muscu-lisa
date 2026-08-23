@@ -24,14 +24,18 @@ export function resolveBodyWeightAtDate(logs: BodyWeightLog[] | undefined, date:
 // clamped at 0 (a heavily band-assisted rep can't move negative kg). Every other exercise
 // logs `weight` as the total load already. `bodyWeightKg` should come from
 // resolveBodyWeightAtDate for the set's own session date, not the current bodyweight.
+// A unilateral set is logged once (one weight/reps pair) but physically performed on BOTH
+// sides — the reps she typed are what one leg/arm did, not a shared total — so the real
+// tonnage moved is double. Only tonnage counts this: e1RM/effective-load-at-1-rep stay
+// per-side, since those describe per-rep intensity on one limb, not total volume.
 export function computeSetTonnage(
-  set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName'>,
+  set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 'unilateral'>,
   bodyWeightKg: number | undefined
 ): number {
   const fraction = bodyweightTonnageFraction(set.exerciseName);
-  if (fraction === 0) return set.weight * set.reps;
-  const effectiveWeight = Math.max(0, (bodyWeightKg ?? 0) * fraction + set.weight);
-  return effectiveWeight * set.reps;
+  const effectiveWeight = fraction === 0 ? set.weight : Math.max(0, (bodyWeightKg ?? 0) * fraction + set.weight);
+  const tonnage = effectiveWeight * set.reps;
+  return set.unilateral ? tonnage * 2 : tonnage;
 }
 
 // Estimated 1RM, expressed as a DELTA from bodyweight (0 = a strict bodyweight rep) so

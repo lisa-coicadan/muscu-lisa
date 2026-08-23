@@ -63,6 +63,15 @@ describe('computeSetTonnage', () => {
   it('treats missing bodyweight data as 0 rather than throwing', () => {
     expect(computeSetTonnage({ weight: 0, reps: 8, exerciseName: 'Tractions lestées' }, undefined)).toBe(0);
   });
+
+  it('doubles tonnage for a unilateral set (same reps performed on each side)', () => {
+    expect(computeSetTonnage({ weight: 20, reps: 10, exerciseName: 'Fentes', unilateral: true }, 70)).toBe(400);
+    expect(computeSetTonnage({ weight: 20, reps: 10, exerciseName: 'Fentes', unilateral: false }, 70)).toBe(200);
+  });
+
+  it('doubles a unilateral bodyweight-driven set on top of the bodyweight fraction', () => {
+    expect(computeSetTonnage({ weight: 0, reps: 8, exerciseName: 'Tractions lestées', unilateral: true }, 70)).toBe(1120); // 70*8*2
+  });
 });
 
 describe('computeBodyweightAdjustedE1RM', () => {
