@@ -33,7 +33,12 @@ async function main() {
   const scope = isInScope({ filePath, oldText, newText, projectDir });
   if (!scope.inScope) return;
 
-  const { level, rules } = evaluateRisk({ oldText, newText, isStorageFile: scope.isStorageFile });
+  const { level, rules } = evaluateRisk({
+    oldText,
+    newText,
+    isStorageFile: scope.isStorageFile,
+    isCoreSchemaFile: scope.isCoreSchemaFile,
+  });
   const timestamp = new Date().toISOString();
 
   appendAudit(projectDir, {

@@ -81,19 +81,27 @@ export function isInScope({ filePath, oldText, newText, projectDir }) {
   // shell-built string) — normalize before comparing or path.relative()
   // treats visually-identical paths as unrelated and emits "../.." noise.
   const rel = path.relative(projectDir.normalize('NFC'), filePath.normalize('NFC')).replace(/\\/g, '/');
-  if (rel.endsWith('src/lib/storage.ts')) return { inScope: true, isStorageFile: true, relPath: rel };
-  if (rel.endsWith('src/lib/types.ts')) return { inScope: true, isStorageFile: false, relPath: rel };
+  if (rel.endsWith('src/lib/storage.ts')) {
+    return { inScope: true, isStorageFile: true, isCoreSchemaFile: true, relPath: rel };
+  }
+  if (rel.endsWith('src/lib/types.ts')) {
+    return { inScope: true, isStorageFile: false, isCoreSchemaFile: true, relPath: rel };
+  }
   // The "migrat" fallback is meant to catch migration *code* living outside
   // those two files, not prose that merely talks about migration (e.g. this
   // hook's own doc comments, CLAUDE.md) — restrict it to app source files,
   // and exclude the hook's own tooling directory (recursively self-flagging
   // its own "migration" doc comments would just be noise).
+  // Unlike storage.ts/types.ts (the two files that actually define/persist
+  // the data shape), a random component or test merely *mentioning*
+  // migration is low-confidence signal — isCoreSchemaFile stays false so
+  // evaluateRisk downgrades it instead of gating the push on it.
   if (
     /\.(ts|tsx|js|jsx|mjs)$/.test(rel) &&
     !rel.startsWith('.claude/') &&
     (/migrat/i.test(oldText) || /migrat/i.test(newText))
   ) {
-    return { inScope: true, isStorageFile: false, relPath: rel };
+    return { inScope: true, isStorageFile: false, isCoreSchemaFile: false, relPath: rel };
   }
   return { inScope: false };
 }
@@ -118,7 +126,23 @@ function extractStorageKey(text) {
   return m ? m[1] : null;
 }
 
-export function evaluateRisk({ oldText, newText, isStorageFile }) {
+export function evaluateRisk({ oldText, newText, isStorageFile, isCoreSchemaFile }) {
+  // Files pulled into scope only via the generic "migrat" keyword fallback
+  // (not storage.ts/types.ts themselves) get a much narrower check: a bare
+  // keyword mention elsewhere in the codebase isn't worth interrupting a
+  // push over, and running the field-shape heuristics (meant for interface
+  // bodies) against arbitrary component/test code is a false-positive
+  // magnet. Log it for visibility, but don't escalate to 'reel'.
+  if (!isCoreSchemaFile) {
+    return {
+      level: 'mineur',
+      rules: [{
+        id: 'mention-migration-hors-schema',
+        message: `Le mot "migrat" apparaît dans un fichier hors storage.ts/types.ts — probablement sans lien avec le format des données stockées, signalé pour info seulement.`,
+      }],
+    };
+  }
+
   const rules = [];
   const oldFields = extractFields(oldText);
   const newFields = extractFields(newText);
