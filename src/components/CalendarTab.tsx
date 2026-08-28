@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
 import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDistance } from '@/lib/cardio';
+import { isForceFocusExercise } from '@/lib/strengthStandards';
 import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
 import { useSwipeToClose } from '@/hooks/useSwipeToClose';
@@ -131,6 +132,11 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   const activeWorkoutTypes = data.workoutTypes.filter(
     t => !t.hidden && (!data.activeProgramId || !t.programId || t.programId === data.activeProgramId)
   );
+
+  // A "jour de test 1RM" only makes sense on a séance that actually contains a
+  // Force-eligible movement (Squat/DC/SDT/Tractions lestées/Dips lestés/Muscle up) — no
+  // point testing a max on a séance made only of hypertrophy accessories.
+  const forceEligibleWorkoutTypes = activeWorkoutTypes.filter(t => t.exercises.some(isForceFocusExercise));
 
   // One planned entry per day — a fresh pick on an already-planned day replaces it.
   const plannedByDate = useMemo(() => {
@@ -569,12 +575,13 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                 </p>
               </div>
 
+              {forceEligibleWorkoutTypes.length > 0 && (
               <div className="glass-card p-4 mb-6">
                 {testMaxPickerOpen ? (
                   <>
                     <h3 className="text-sm font-bold text-warning mb-3">Quelle séance tester en 1RM ?</h3>
                     <div className="flex flex-wrap gap-2 mb-3">
-                      {activeWorkoutTypes.map(wt => (
+                      {forceEligibleWorkoutTypes.map(wt => (
                         <button
                           key={wt.id}
                           onClick={() => { setPlannedSession(selectedDate, wt.id, true); setTestMaxPickerOpen(false); setSelectedDate(null); }}
@@ -600,6 +607,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                   </button>
                 )}
               </div>
+              )}
             </>
           )
         )}

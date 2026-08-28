@@ -191,7 +191,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
       const current1RM = effectiveE1RM(bestSet, sessionBodyWeight);
       const last1RM = effectiveE1RM(lastBest, lastSessionBodyWeight);
       result[name] = {
-        weightDiff: bestSet.weight - lastBest.weight,
+        weightDiff: Math.round((bestSet.weight - lastBest.weight) * 10) / 10,
         repDiff: bestSet.reps - lastBest.reps,
         e1rmDiff: Math.round((current1RM - last1RM) * 10) / 10,
         e1rmPct: last1RM > 0 ? Math.round(((current1RM - last1RM) / last1RM) * 1000) / 10 : 0,

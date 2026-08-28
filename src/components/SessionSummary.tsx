@@ -159,7 +159,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       }, lastSets[0]);
 
       result[name] = {
-        weightDiff: bestSet.weight - lastBest.weight,
+        weightDiff: Math.round((bestSet.weight - lastBest.weight) * 10) / 10,
         repDiff: bestSet.reps - lastBest.reps,
         e1rmDiff: Math.round((computeBodyweightAdjustedE1RM(bestSet, sessionBodyWeight) - computeBodyweightAdjustedE1RM(lastBest, lastBodyWeight)) * 10) / 10,
       };

@@ -381,6 +381,19 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       }));
   }, [data.cardioSessions, paceRange, paceActivityFilter]);
 
+  // Explicit domain + ticks (rather than recharts' own tick generation over a function
+  // domain) so every tick — not just the two ends — lands on a clean .0/.5 value instead
+  // of whatever recharts' even-split algorithm produces (e.g. 4.7, 5.3).
+  const paceAxisTicks = useMemo(() => {
+    if (paceData.length === 0) return { domain: [4, 8] as [number, number], ticks: undefined as number[] | undefined };
+    const values = paceData.map(p => p.pace);
+    const lo = Math.floor((Math.min(...values) - 1) * 2) / 2;
+    const hi = Math.ceil((Math.max(...values) + 1) * 2) / 2;
+    const ticks: number[] = [];
+    for (let t = lo; t <= hi + 1e-9; t += 0.5) ticks.push(Math.round(t * 10) / 10);
+    return { domain: [lo, hi] as [number, number], ticks };
+  }, [paceData]);
+
   // Weekly training time — include empty weeks. Counts both strength sessions and
   // cardio sessions, since cardio time is training time too.
   const weeklyTimeData = useMemo(() => {
@@ -523,10 +536,71 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         </div>
       )}
 
-      {/* PRs for exercises with an active training method — isolated, one card each */}
-      {methodPRs.map(pr => {
-        const isForceEligible = FORCE_ELIGIBLE_MOVEMENTS.includes(splitEquipmentVariant(pr.name).base as ForceEligibleMovement);
-        return (
+      {/* Records Force — movements picked in Réglages ("Exercices en Force"), one neon card
+          each, at the very top (above the generic method-PR cards below) since these are the
+          ones she deliberately chose to track. Used to also show a second, separately-styled
+          "Records Force" list further down whenever a movement had an active training method
+          — that duplicated the same movement twice in two different visual styles; this is now
+          the only place a Force movement's record shows, always in the same neon style as any
+          other Record card. Empty state points back to Réglages instead of just disappearing,
+          so the section stays discoverable even after the one-time onboarding nudge is gone. */}
+      {trackedMovements.length === 0 ? (
+        <div className="glass-card p-4 mb-4 border border-warning/20">
+          <div className="flex items-center gap-2 mb-2">
+            <Dumbbell size={16} className="text-warning" />
+            <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Va dans Réglages choisir les exercices à suivre en Force pour voir leurs 1RM ici.
+          </p>
+        </div>
+      ) : (
+        <div className="glass-card record-card p-4 mb-4">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="relative inline-flex w-4 h-4 items-center justify-center shrink-0">
+              <span className="absolute inset-0 bg-primary/50 rounded-full blur-sm animate-pulse-glow" />
+              <Crown size={16} className="relative text-primary" />
+            </span>
+            <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
+          </div>
+          {trackedMovements.map((name, i) => {
+            const pr = prByBaseMovement[name];
+            const trueOneRM = latestTrueOneRMByName[name];
+            return (
+              <div key={name} className={`py-2.5 ${i > 0 ? 'border-t border-border/40' : ''}`}>
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-semibold text-foreground flex-1 truncate">{name}</h4>
+                  <button
+                    onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(name); }}
+                    className="touch-target flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-warning border border-warning/30 shrink-0"
+                    aria-label={`Ajouter un vrai 1RM pour ${name}`}
+                  >
+                    <Dumbbell size={11} /> +1RM
+                  </button>
+                </div>
+                {pr ? (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    <span className="text-base font-bold text-primary">{pr.e1rm} kg</span>
+                    {' '}1RM théorique · {pr.reps} × {formatWeightDisplay(pr.weight, name)} — il y a {daysAgo(pr.date)}j
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground mt-0.5">Pas encore de série enregistrée pour ce mouvement.</p>
+                )}
+                {trueOneRM && (
+                  <p className="text-[10px] text-warning mt-0.5">Vrai 1RM : {trueOneRM.weight} kg</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* PRs for exercises with an active training method — isolated, one card each.
+          Force-eligible movements are excluded here: they already got their unified card
+          above, keyed by base movement instead of exact variant name. */}
+      {methodPRs
+        .filter(pr => !FORCE_ELIGIBLE_MOVEMENTS.includes(splitEquipmentVariant(pr.name).base as ForceEligibleMovement))
+        .map(pr => (
         <div key={pr.name} className="glass-card record-card p-4 mb-4">
           <div className="flex items-center gap-2 mb-2">
             <span className="relative inline-flex w-4 h-4 items-center justify-center">
@@ -534,16 +608,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <Crown size={16} className="relative text-primary" />
             </span>
             <h3 className="text-sm font-semibold text-foreground flex-1">Record — {pr.name}</h3>
-            {isForceEligible && (
-              <button
-                onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(splitEquipmentVariant(pr.name).base); }}
-                className="touch-target p-1 text-warning shrink-0"
-                aria-label={`Ajouter un vrai 1RM pour ${pr.name}`}
-                title="Ajouter un vrai 1RM"
-              >
-                <Dumbbell size={14} />
-              </button>
-            )}
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-bold text-primary text-glow-primary">{pr.e1rm} kg</span>
@@ -553,55 +617,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             {pr.reps} × {formatWeightDisplay(pr.weight, pr.name)} — il y a {daysAgo(pr.date)} jour{daysAgo(pr.date) > 1 ? 's' : ''}
           </p>
         </div>
-        );
-      })}
-
-      {/* Records Force — movements picked in Réglages ("Exercices en Force"), above
-          "Derniers records" since these are the ones she deliberately chose to track.
-          Empty state points back to Réglages instead of just disappearing, so the section
-          stays discoverable even after the one-time onboarding nudge is gone. */}
-      <div className="glass-card p-4 mb-4 border border-warning/20">
-        <div className="flex items-center gap-2 mb-3">
-          <Dumbbell size={16} className="text-warning" />
-          <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
-        </div>
-        {trackedMovements.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            Va dans Réglages choisir les exercices à suivre en Force pour voir leurs 1RM ici.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {trackedMovements.map(name => {
-              const pr = prByBaseMovement[name];
-              const trueOneRM = latestTrueOneRMByName[name];
-              return (
-                <div key={name} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2 border border-warning/15">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-foreground truncate">{name}</p>
-                    {trueOneRM && (
-                      <p className="text-[10px] text-warning">Vrai 1RM : {trueOneRM.weight} kg</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 ml-2">
-                    <div className="text-right">
-                      <span className="text-sm font-bold text-warning">{pr ? `${pr.e1rm} kg` : '—'}</span>
-                      <p className="text-[10px] text-muted-foreground">1RM estimé</p>
-                    </div>
-                    <button
-                      onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(name); }}
-                      className="touch-target p-1 text-warning shrink-0"
-                      aria-label={`Ajouter un vrai 1RM pour ${name}`}
-                      title="Ajouter un vrai 1RM"
-                    >
-                      <Dumbbell size={14} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      ))}
 
       {/* Top 5 other PRs */}
       {otherPRs.length > 0 && (
@@ -1014,7 +1030,21 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <LineChart data={paceData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
                 <XAxis dataKey="date" tick={chartStyle} axisLine={false} tickLine={false} />
-                <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={35} tickFormatter={(v: number) => v.toFixed(1)} />
+                <YAxis
+                  tick={chartStyle}
+                  axisLine={false}
+                  tickLine={false}
+                  width={35}
+                  tickFormatter={(v: number) => v.toFixed(1)}
+                  // Zoomed to the actual data ±1 min/km (rounded outward to a clean .0/.5),
+                  // instead of the default 0-based scale that flattens small pace
+                  // differences — tracks whatever range she's actually running in rather
+                  // than a fixed band, so the evolution stays readable whether she's at
+                  // 5 min/km or 9. Explicit ticks (see paceAxisTicks) so every gridline
+                  // lands on .0/.5 too, not just the two ends.
+                  domain={paceAxisTicks.domain}
+                  ticks={paceAxisTicks.ticks}
+                />
                 <Tooltip
                   contentStyle={tooltipStyle}
                   labelStyle={{ color: 'hsl(0 0% 95%)' }}

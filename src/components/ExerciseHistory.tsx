@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AppData, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
+import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplay, formatWeightDisplayFor, bodyweightTonnageFraction } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getRecordMessage, getLevel, getLevelMessage, isForceFocusExercise } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate } from '@/lib/tonnage';
@@ -12,7 +12,19 @@ interface ExerciseHistoryProps {
   data: AppData;
   onUpdateData: (partial: Partial<AppData>) => void;
   onClose: () => void;
+  // The session currently being logged in WorkoutTab hasn't been saved into data.sessions
+  // yet (only happens at end-of-session), so without this, opening a "Historique" mid-
+  // session from a live exercise silently hid every set validated earlier in that very
+  // session. Passed only when opened from an active session; a set logged here can't be
+  // retroactively edited via the date-list's unilatéral/équipement editor (nothing in
+  // data.sessions to patch yet) — see LIVE_SESSION_ID below.
+  liveSession?: { date: string; sets: SetLog[]; exerciseDifficulty?: Record<string, number> };
 }
+
+// Marks history entries that come from the in-progress session (liveSession) rather than
+// a saved one, so the date-list knows not to offer the retroactive equipment/unilatéral
+// editor for them (there's no session in data.sessions yet to patch).
+const LIVE_SESSION_ID = '__live__';
 
 interface HistoryEntry {
   date: string;
@@ -53,7 +65,12 @@ interface VariantGroup {
 }
 
 type DotProps = { cx: number; cy: number; index: number; payload: { date: number; value: number; weight: number; reps: number } };
-type DifficultyDotProps = { cx: number; cy: number; index: number; payload: { date: number; difficulty: number } };
+
+// One combined point per date for the "1RM & RPE" chart below — e1rm/weight/reps and
+// difficulty are tracked independently (a day can have one without the other) so each
+// <Line> can skip the dates it has no value for instead of plotting a false zero.
+type ComboPoint = { date: number; e1rm?: number; weight?: number; reps?: number; difficulty?: number };
+type ComboDotProps = { cx: number; cy: number; index: number; payload: ComboPoint };
 
 const chartStyle = { fontSize: 10, fill: 'hsl(240 12% 72%)' };
 const tooltipStyle = {
@@ -90,19 +107,25 @@ function assignVariantColors(labels: (string | null)[]): Map<string, string> {
   return map;
 }
 
-// Recharts' default Tooltip content just echoes the raw dataKey ("value : 17.1") — this
-// replaces it with the actual set (reps x weight) that produced the point, not just the
-// computed 1RM/delta, so tapping a point on mobile is useful without a second dot-click.
-const OneRepMaxTooltip = (bodyweightOptional: boolean) => ({ active, payload }: { active?: boolean; payload?: { payload: DotProps['payload'] }[] }) => {
+// Tooltip for the combined "1RM & RPE" chart — shows whichever of the two the hovered
+// date actually has (a day can have a logged set without a rated RPE, or vice versa).
+const CombinedE1rmRpeTooltip = (bodyweightOptional: boolean) => ({ active, payload }: { active?: boolean; payload?: { payload: ComboPoint }[] }) => {
   if (!active || !payload || payload.length === 0) return null;
   const p = payload[0].payload;
+  if (p.e1rm === undefined && p.difficulty === undefined) return null;
   return (
     <div style={{ ...tooltipStyle, padding: '8px 10px' }}>
       <div style={{ color: 'hsl(0 0% 95%)' }}>
         {new Date(p.date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
       </div>
-      <div style={{ color: 'hsl(322 100% 70%)', fontWeight: 600 }}>{formatWeightDisplayFor(p.weight, bodyweightOptional)} × {p.reps}</div>
-      <div style={{ color: 'hsl(240 12% 72%)' }}>1RM {p.value} kg</div>
+      {p.e1rm !== undefined && (
+        <div style={{ color: 'hsl(322 100% 70%)', fontWeight: 600 }}>
+          {formatWeightDisplayFor(p.weight ?? 0, bodyweightOptional)} × {p.reps} — 1RM {p.e1rm} kg
+        </div>
+      )}
+      {p.difficulty !== undefined && (
+        <div style={{ color: 'hsl(262 83% 72%)' }}>RPE {p.difficulty}/10</div>
+      )}
     </div>
   );
 };
@@ -137,7 +160,7 @@ const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
   );
 };
 
-const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose }: ExerciseHistoryProps) => {
+const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession }: ExerciseHistoryProps) => {
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
@@ -156,43 +179,54 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose }: Exercise
 
   const variantGroups = useMemo(() => {
     const groups = new Map<string, VariantGroup>();
+    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number> }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
+      sourceSets.forEach((s, setIndex) => {
+        if (!(s.completed && (s.weight > 0 || bodyweightOptional))) return;
+        if (splitEquipmentVariant(s.exerciseName).base !== base) return;
+        // Structured fields (equipment/unilateral) drive grouping when present, falling
+        // back to parsing the name's text for sets logged before those fields existed —
+        // see resolveSetVariant. Unilatéral is now its own axis, composed with equipment
+        // into one label (e.g. "aux haltères · unilatéral").
+        const variant = resolveSetVariant(s);
+        const labelParts = [variant.equipmentLabel, variant.unilateral ? 'unilatéral' : null].filter((p): p is string => !!p);
+        const label = labelParts.length > 0 ? labelParts.join(' · ') : null;
+        const key = label ?? '__default__';
+        if (!groups.has(key)) groups.set(key, { label, history: [] });
+        groups.get(key)!.history.push({
+          date: session.date,
+          weight: s.weight,
+          reps: s.reps,
+          e1rm: computeBodyweightAdjustedE1RM(s, sessionBodyWeight),
+          exerciseId: s.exerciseId,
+          difficulty: session.exerciseDifficulty?.[s.exerciseId],
+          sessionId: session.id,
+          setIndex,
+          isWarmup: s.isWarmup,
+          dropSetStage: s.dropSetStage,
+          methodType: methodByName.get(s.exerciseName),
+          supersetGroupId: s.supersetGroupId,
+          equipment: s.equipment,
+          unilateral: s.unilateral,
+        });
+      });
+    };
     data.sessions
       .slice()
       .sort((a, b) => a.date.localeCompare(b.date))
       .forEach(session => {
-        const sessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
-        session.sets.forEach((s, setIndex) => {
-          if (!(s.completed && (s.weight > 0 || bodyweightOptional))) return;
-          if (splitEquipmentVariant(s.exerciseName).base !== base) return;
-          // Structured fields (equipment/unilateral) drive grouping when present, falling
-          // back to parsing the name's text for sets logged before those fields existed —
-          // see resolveSetVariant. Unilatéral is now its own axis, composed with equipment
-          // into one label (e.g. "aux haltères · unilatéral").
-          const variant = resolveSetVariant(s);
-          const labelParts = [variant.equipmentLabel, variant.unilateral ? 'unilatéral' : null].filter((p): p is string => !!p);
-          const label = labelParts.length > 0 ? labelParts.join(' · ') : null;
-          const key = label ?? '__default__';
-          if (!groups.has(key)) groups.set(key, { label, history: [] });
-          groups.get(key)!.history.push({
-            date: session.date,
-            weight: s.weight,
-            reps: s.reps,
-            e1rm: computeBodyweightAdjustedE1RM(s, sessionBodyWeight),
-            exerciseId: s.exerciseId,
-            difficulty: session.exerciseDifficulty?.[s.exerciseId],
-            sessionId: session.id,
-            setIndex,
-            isWarmup: s.isWarmup,
-            dropSetStage: s.dropSetStage,
-            methodType: methodByName.get(s.exerciseName),
-            supersetGroupId: s.supersetGroupId,
-            equipment: s.equipment,
-            unilateral: s.unilateral,
-          });
-        });
+        pushFromSession(session, session.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, session.date));
       });
+    // The in-progress session isn't in data.sessions yet — folded in last so it lands at
+    // (or near) the end of each variant's chronological history, same as a just-saved one.
+    if (liveSession) {
+      pushFromSession(
+        { id: LIVE_SESSION_ID, date: liveSession.date, exerciseDifficulty: liveSession.exerciseDifficulty },
+        liveSession.sets,
+        resolveBodyWeightAtDate(data.bodyWeightLogs, liveSession.date)
+      );
+    }
     return [...groups.values()];
-  }, [data.sessions, base, bodyweightOptional, methodByName]);
+  }, [data.sessions, data.bodyWeightLogs, base, bodyweightOptional, methodByName, liveSession]);
 
   // The headline "Record" number alone doesn't say what weight×reps produced it — she has
   // to go dig through the list below to find it. Keep the actual best set alongside it.
@@ -378,9 +412,16 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose }: Exercise
           <p className="text-muted-foreground">Pas encore d'historique pour cet exercice.</p>
         </div>
       ) : (
-        variantGroups.map(group => (
-          <VariantSection key={group.label ?? '__default__'} group={group} showHeader={showSubGroups} bodyweightOptional={bodyweightOptional} onUpdateSetVariant={updateSetVariant} />
-        ))
+        <>
+          {variantGroups.map(group => (
+            <VariantSection key={group.label ?? '__default__'} group={group} showHeader={showSubGroups} bodyweightOptional={bodyweightOptional} />
+          ))}
+          <HistoryList
+            entries={variantGroups.flatMap(g => g.history)}
+            bodyweightOptional={bodyweightOptional}
+            onUpdateSetVariant={updateSetVariant}
+          />
+        </>
       )}
     </div>
 
@@ -557,54 +598,34 @@ interface VariantSectionProps {
   group: VariantGroup;
   showHeader: boolean;
   bodyweightOptional: boolean;
-  onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => void;
 }
 
-const VariantSection = ({ group, showHeader, bodyweightOptional, onUpdateSetVariant }: VariantSectionProps) => {
+const VariantSection = ({ group, showHeader, bodyweightOptional }: VariantSectionProps) => {
   const [range, setRange] = useState<RangeFilter>('3m');
-  const [selected, setSelected] = useState<DotProps['payload'] | null>(null);
-  // Which date's retroactive unilatéral/équipement editor is open — keyed by date string,
-  // since a VariantSection's groupedByDate list is one card per date.
-  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ComboPoint | null>(null);
 
-  const chartData = useMemo(() => {
+  // One combined point per date: e1rm (best non-warmup set) and difficulty (session-wide
+  // RPE, same for every set of this exercise that day) tracked independently, so the two
+  // lines below can be read on the same date axis without forcing a value where none was
+  // logged (RPE and 1RM are captured at different times, not always both).
+  const comboChartData = useMemo(() => {
     const cutoff = rangeCutoffDate(range);
-    const byDate: Record<string, HistoryEntry> = {};
+    const byDate: Record<string, ComboPoint> = {};
     group.history.forEach(h => {
-      if (h.isWarmup) return;
       if (cutoff && new Date(h.date + 'T00:00:00') < cutoff) return;
-      if (!byDate[h.date] || h.e1rm > byDate[h.date].e1rm) byDate[h.date] = h;
+      const ts = new Date(h.date + 'T00:00:00').getTime();
+      if (!byDate[h.date]) byDate[h.date] = { date: ts };
+      if (!h.isWarmup && (byDate[h.date].e1rm === undefined || h.e1rm > byDate[h.date].e1rm!)) {
+        byDate[h.date].e1rm = h.e1rm;
+        byDate[h.date].weight = h.weight;
+        byDate[h.date].reps = h.reps;
+      }
+      if (h.difficulty !== undefined) byDate[h.date].difficulty = h.difficulty;
     });
-    return Object.values(byDate)
-      .map(h => ({ date: new Date(h.date + 'T00:00:00').getTime(), value: h.e1rm, weight: h.weight, reps: h.reps }))
-      .sort((a, b) => a.date - b.date);
-  }, [group.history, range]);
-
-  // One point per session date (not per set — RPE is a single value per exercise per
-  // session, already the same across every set of that exercise that day).
-  const difficultyChartData = useMemo(() => {
-    const cutoff = rangeCutoffDate(range);
-    const byDate: Record<string, number> = {};
-    group.history.forEach(h => {
-      if (h.difficulty === undefined) return;
-      if (cutoff && new Date(h.date + 'T00:00:00') < cutoff) return;
-      byDate[h.date] = h.difficulty;
-    });
-    return Object.entries(byDate)
-      .map(([date, difficulty]) => ({ date: new Date(date + 'T00:00:00').getTime(), difficulty }))
-      .sort((a, b) => a.date - b.date);
+    return Object.values(byDate).sort((a, b) => a.date - b.date);
   }, [group.history, range]);
 
   useEffect(() => setSelected(null), [range]);
-
-  const groupedByDate = useMemo(() => {
-    const map: Record<string, HistoryEntry[]> = {};
-    group.history.forEach(h => {
-      if (!map[h.date]) map[h.date] = [];
-      map[h.date].push(h);
-    });
-    return Object.entries(map).sort(([a], [b]) => b.localeCompare(a));
-  }, [group.history]);
 
   const nonWarmupHistory = useMemo(() => group.history.filter(h => !h.isWarmup), [group.history]);
   const prSet = nonWarmupHistory.length > 0
@@ -627,13 +648,24 @@ const VariantSection = ({ group, showHeader, bodyweightOptional, onUpdateSetVari
         <div className="glass-card p-4 mb-3">
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-xs font-semibold text-muted-foreground">
-              Évolution du 1RM estimé{bodyweightOptional ? ' (relatif au poids de corps)' : ''}
+              1RM estimé & RPE{bodyweightOptional ? ' (1RM relatif au poids de corps)' : ''}
             </h4>
             <RangeButtons value={range} onChange={setRange} />
           </div>
-          {chartData.length > 1 ? (
-          <ResponsiveContainer width="100%" height={140}>
-            <LineChart data={chartData}>
+          {comboChartData.length > 1 ? (
+          <>
+          <div className="flex items-center gap-3 mb-2">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(322 100% 60%)', boxShadow: '0 0 6px hsl(322 100% 60%)' }} />
+              <span className="text-[10px] text-muted-foreground">1RM estimé (kg)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(262 83% 66%)', boxShadow: '0 0 6px hsl(262 83% 66%)' }} />
+              <span className="text-[10px] text-muted-foreground">RPE (/10)</span>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={160}>
+            <LineChart data={comboChartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
               <XAxis
                 dataKey="date"
@@ -644,20 +676,29 @@ const VariantSection = ({ group, showHeader, bodyweightOptional, onUpdateSetVari
                 tick={chartStyle} axisLine={false} tickLine={false}
               />
               <YAxis
-                domain={bodyweightOptional ? [(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)] : undefined}
-                tick={chartStyle} axisLine={false} tickLine={false} width={40}
+                yAxisId="e1rm"
+                domain={bodyweightOptional ? [(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)] : ['auto', 'auto']}
+                tick={{ ...chartStyle, fill: 'hsl(322 100% 75%)' }} axisLine={false} tickLine={false} width={36}
               />
-              <Tooltip content={OneRepMaxTooltip(bodyweightOptional)} />
+              <YAxis
+                yAxisId="rpe"
+                orientation="right"
+                domain={[0, 10]}
+                tick={{ ...chartStyle, fill: 'hsl(262 83% 76%)' }} axisLine={false} tickLine={false} width={22}
+              />
+              <Tooltip content={CombinedE1rmRpeTooltip(bodyweightOptional)} />
               {bodyweightOptional && (
-                <ReferenceLine y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
+                <ReferenceLine yAxisId="e1rm" y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
                   label={{ value: 'Poids de corps', position: 'insideBottomLeft', fill: 'hsl(240 12% 60%)', fontSize: 9 }} />
               )}
               <Line
+                yAxisId="e1rm"
                 type="monotone"
-                dataKey="value"
+                dataKey="e1rm"
                 stroke="hsl(322 100% 60%)"
                 strokeWidth={2.5}
-                dot={(props: DotProps) => (
+                connectNulls
+                dot={(props: ComboDotProps) => props.payload.e1rm === undefined ? undefined : (
                   <circle
                     key={`dot-${props.index}`}
                     cx={props.cx}
@@ -670,76 +711,90 @@ const VariantSection = ({ group, showHeader, bodyweightOptional, onUpdateSetVari
                 )}
                 style={{ filter: 'drop-shadow(0 0 5px hsl(322 100% 60% / 0.6))' }}
               />
-            </LineChart>
-          </ResponsiveContainer>
-          ) : (
-            <p className="text-xs text-muted-foreground text-center py-6">Pas assez de données sur cette période</p>
-          )}
-          {selected && (
-            <p className="text-xs text-primary font-medium text-center mt-2">
-              {new Date(selected.date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })} : {formatWeightDisplayFor(selected.weight, bodyweightOptional)} × {selected.reps}
-              {' '}(1RM {selected.value} kg)
-            </p>
-          )}
-        </div>
-      )}
-
-      {difficultyChartData.length > 1 && (
-        <div className="glass-card p-4 mb-3">
-          <h4 className="text-xs font-semibold text-muted-foreground mb-3">Ressenti (RPE)</h4>
-          <ResponsiveContainer width="100%" height={100}>
-            <LineChart data={difficultyChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-              <XAxis
-                dataKey="date"
-                type="number"
-                domain={['dataMin', 'dataMax']}
-                scale="time"
-                tickFormatter={(ts: number) => new Date(ts).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
-                tick={chartStyle} axisLine={false} tickLine={false}
-              />
-              <YAxis domain={[0, 10]} tick={chartStyle} axisLine={false} tickLine={false} width={22} />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                labelStyle={{ color: 'hsl(0 0% 95%)' }}
-                formatter={(value: number) => [`${value}/10`, 'RPE']}
-                labelFormatter={(ts: number) => new Date(ts).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
-              />
               <Line
+                yAxisId="rpe"
                 type="monotone"
                 dataKey="difficulty"
                 stroke="hsl(262 83% 66%)"
                 strokeWidth={2}
-                dot={(props: DifficultyDotProps) => (
+                strokeDasharray="4 3"
+                connectNulls
+                dot={(props: ComboDotProps) => props.payload.difficulty === undefined ? undefined : (
                   <circle key={`rpe-dot-${props.index}`} cx={props.cx} cy={props.cy} r={2.5} fill="hsl(262 83% 66%)" />
                 )}
               />
             </LineChart>
           </ResponsiveContainer>
+          </>
+          ) : (
+            <p className="text-xs text-muted-foreground text-center py-6">Pas assez de données sur cette période</p>
+          )}
+          {selected && selected.e1rm !== undefined && (
+            <p className="text-xs text-primary font-medium text-center mt-2">
+              {new Date(selected.date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })} : {formatWeightDisplayFor(selected.weight ?? 0, bodyweightOptional)} × {selected.reps}
+              {' '}(1RM {selected.e1rm} kg)
+            </p>
+          )}
         </div>
       )}
+    </div>
+  );
+};
 
-      <div className="space-y-3">
-        {groupedByDate.map(([date, sets]) => {
-          const isEditing = editingDate === date;
-          const representative = sets[0];
-          // A date normally maps to one session for this exercise — grouped defensively by
-          // sessionId anyway (rare same-day double session) so the patch never touches sets
-          // it wasn't shown for.
-          const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => {
-            const bySession = new Map<string, number[]>();
-            sets.forEach(s => {
-              if (!bySession.has(s.sessionId)) bySession.set(s.sessionId, []);
-              bySession.get(s.sessionId)!.push(s.setIndex);
-            });
-            bySession.forEach((setIndexes, sessionId) => onUpdateSetVariant(sessionId, setIndexes, patch));
-          };
-          return (
-            <div key={date} className="glass-card p-4">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-muted-foreground">
-                  {new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'short', month: 'long', day: 'numeric' })}
-                </p>
+interface HistoryListProps {
+  entries: HistoryEntry[];
+  bodyweightOptional: boolean;
+  onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => void;
+}
+
+// One unified, most-recent-first list across every equipment variant of this movement —
+// used to be split into a separate block per variant (barre, then haltères, then...),
+// which read as "sorted by equipment" even though within each block it was already
+// date-sorted. Équipement/unilatéral now shows as a badge per date instead, so the list
+// itself stays purely chronological. The charts above stay split by variant on purpose
+// (e1RM isn't comparable across equipment — see exerciseNormalize.ts), only this raw log
+// is merged.
+const HistoryList = ({ entries, bodyweightOptional, onUpdateSetVariant }: HistoryListProps) => {
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+
+  const groupedByDate = useMemo(() => {
+    const map: Record<string, HistoryEntry[]> = {};
+    entries.forEach(h => {
+      if (!map[h.date]) map[h.date] = [];
+      map[h.date].push(h);
+    });
+    return Object.entries(map).sort(([a], [b]) => b.localeCompare(a));
+  }, [entries]);
+
+  return (
+    <div className="space-y-3">
+      {groupedByDate.map(([date, sets]) => {
+        const isEditing = editingDate === date;
+        const representative = sets[0];
+        // A live (in-progress, unsaved) session has nothing in data.sessions yet to patch —
+        // she can still fix équipement/unilatéral live in WorkoutTab itself while it's open.
+        const isLive = sets.every(s => s.sessionId === LIVE_SESSION_ID);
+        // A date normally maps to one session for this exercise — grouped defensively by
+        // sessionId anyway (rare same-day double session) so the patch never touches sets
+        // it wasn't shown for.
+        const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => {
+          const bySession = new Map<string, number[]>();
+          sets.forEach(s => {
+            if (s.sessionId === LIVE_SESSION_ID) return;
+            if (!bySession.has(s.sessionId)) bySession.set(s.sessionId, []);
+            bySession.get(s.sessionId)!.push(s.setIndex);
+          });
+          bySession.forEach((setIndexes, sessionId) => onUpdateSetVariant(sessionId, setIndexes, patch));
+        };
+        return (
+          <div key={date} className="glass-card p-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                {isLive
+                  ? "Aujourd'hui (séance en cours)"
+                  : new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'short', month: 'long', day: 'numeric' })}
+              </p>
+              {!isLive && (
                 <button
                   type="button"
                   onClick={() => setEditingDate(isEditing ? null : date)}
@@ -750,82 +805,82 @@ const VariantSection = ({ group, showHeader, bodyweightOptional, onUpdateSetVari
                 >
                   <Repeat size={14} />
                 </button>
-              </div>
-              {isEditing ? (
-                <div className="flex items-center gap-3 flex-wrap mb-2 bg-secondary/40 rounded-lg px-2.5 py-2">
-                  <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={!!representative.unilateral}
-                      onChange={e => patchAllSets({ unilateral: e.target.checked ? true : undefined })}
-                      className="w-3.5 h-3.5 accent-accent-blue"
-                    />
-                    <Repeat size={10} className="text-accent-blue" /> Unilatéral
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[10px] text-muted-foreground">Équipement</span>
-                    <select
-                      value={representative.equipment ?? ''}
-                      onChange={e => patchAllSets({ equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
-                      className="bg-secondary text-foreground text-[10px] rounded-md px-1.5 py-1 outline-none"
-                      aria-label="Équipement utilisé ce jour-là"
-                    >
-                      <option value="">—</option>
-                      {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
-                        <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              ) : (representative.equipment || representative.unilateral) ? (
-                <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-                  {representative.unilateral && (
-                    <span className="text-[10px] text-accent-blue bg-accent-blue/10 px-2 py-0.5 rounded-full">Unilatéral</span>
-                  )}
-                  {representative.equipment && (
-                    <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{EQUIPMENT_LABELS[representative.equipment]}</span>
-                  )}
-                </div>
-              ) : null}
-              <div className="space-y-1">
-                {sets.map((s, i) => (
-                  <div key={i} className="bg-secondary rounded-lg px-3 py-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-foreground font-mono">{formatWeightDisplayFor(s.weight, bodyweightOptional)} × {s.reps}</span>
-                      <span className="text-xs text-muted-foreground">1RM: {s.e1rm} kg</span>
-                    </div>
-                    {(s.isWarmup || s.dropSetStage || s.methodType || s.supersetGroupId) && (
-                      <div className="flex items-center gap-1 mt-1 flex-wrap">
-                        {s.isWarmup && (
-                          <span className="text-[9px] text-muted-foreground bg-background/60 px-1.5 py-0.5 rounded-full">Échauffement</span>
-                        )}
-                        {s.dropSetStage && (
-                          <span className="text-[9px] text-warning bg-warning/10 px-1.5 py-0.5 rounded-full">Drop {s.dropSetStage}</span>
-                        )}
-                        {s.methodType && (
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${
-                            // Lightened hsl, not the raw --accent-purple token: on this same
-                            // 10%-tint background the raw color fails AA (4.49:1) — same fix
-                            // as SetupWizard.tsx/WorkoutTab.tsx/SettingsPanel.tsx.
-                            s.methodType === 'cluster' ? 'text-[hsl(262_83%_72%)] bg-accent-purple/10'
-                            : s.methodType === 'emom' ? 'text-accent-blue bg-accent-blue/10'
-                            : 'text-primary bg-primary/10'
-                          }`}>
-                            {s.methodType === 'cluster' ? 'Cluster' : s.methodType === 'emom' ? 'EMOM' : '5/3/1'}
-                          </span>
-                        )}
-                        {s.supersetGroupId && (
-                          <span className="text-[9px] text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">Superset</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+              )}
             </div>
-          );
-        })}
-      </div>
+            {isEditing ? (
+              <div className="flex items-center gap-3 flex-wrap mb-2 bg-secondary/40 rounded-lg px-2.5 py-2">
+                <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={!!representative.unilateral}
+                    onChange={e => patchAllSets({ unilateral: e.target.checked ? true : undefined })}
+                    className="w-3.5 h-3.5 accent-accent-blue"
+                  />
+                  <Repeat size={10} className="text-accent-blue" /> Unilatéral
+                </label>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] text-muted-foreground">Équipement</span>
+                  <select
+                    value={representative.equipment ?? ''}
+                    onChange={e => patchAllSets({ equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
+                    className="bg-secondary text-foreground text-[10px] rounded-md px-1.5 py-1 outline-none"
+                    aria-label="Équipement utilisé ce jour-là"
+                  >
+                    <option value="">—</option>
+                    {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
+                      <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (representative.equipment || representative.unilateral) ? (
+              <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                {representative.unilateral && (
+                  <span className="text-[10px] text-accent-blue bg-accent-blue/10 px-2 py-0.5 rounded-full">Unilatéral</span>
+                )}
+                {representative.equipment && (
+                  <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{EQUIPMENT_LABELS[representative.equipment]}</span>
+                )}
+              </div>
+            ) : null}
+            <div className="space-y-1">
+              {sets.map((s, i) => (
+                <div key={i} className="bg-secondary rounded-lg px-3 py-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-foreground font-mono">{formatWeightDisplayFor(s.weight, bodyweightOptional)} × {s.reps}</span>
+                    <span className="text-xs text-muted-foreground">1RM: {s.e1rm} kg</span>
+                  </div>
+                  {(s.isWarmup || s.dropSetStage || s.methodType || s.supersetGroupId) && (
+                    <div className="flex items-center gap-1 mt-1 flex-wrap">
+                      {s.isWarmup && (
+                        <span className="text-[9px] text-muted-foreground bg-background/60 px-1.5 py-0.5 rounded-full">Échauffement</span>
+                      )}
+                      {s.dropSetStage && (
+                        <span className="text-[9px] text-warning bg-warning/10 px-1.5 py-0.5 rounded-full">Drop {s.dropSetStage}</span>
+                      )}
+                      {s.methodType && (
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${
+                          // Lightened hsl, not the raw --accent-purple token: on this same
+                          // 10%-tint background the raw color fails AA (4.49:1) — same fix
+                          // as SetupWizard.tsx/WorkoutTab.tsx/SettingsPanel.tsx.
+                          s.methodType === 'cluster' ? 'text-[hsl(262_83%_72%)] bg-accent-purple/10'
+                          : s.methodType === 'emom' ? 'text-accent-blue bg-accent-blue/10'
+                          : 'text-primary bg-primary/10'
+                        }`}>
+                          {s.methodType === 'cluster' ? 'Cluster' : s.methodType === 'emom' ? 'EMOM' : '5/3/1'}
+                        </span>
+                      )}
+                      {s.supersetGroupId && (
+                        <span className="text-[9px] text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">Superset</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };

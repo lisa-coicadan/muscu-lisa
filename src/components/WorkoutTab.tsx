@@ -13,7 +13,7 @@ import { estimateTrainingMax, estimateOneRepMax } from '@/lib/trainingMax';
 import { RAMP_STAGES, generateRampPlan, generateBonusStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
 import { roundWeightSmart } from '@/lib/weightRounding';
 import { shouldShowBodyweightReminder, buildBodyweightReminderSnoozePatch } from '@/lib/bodyweightReminder';
-import { getWarmupPercentages } from '@/lib/warmup';
+import { getWarmupPercentages, applyBarbellFirstStage, getRecommendedWarmupCount } from '@/lib/warmup';
 import {
   shouldShowDeloadRecommendation, DeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
   consumeDeloadOnSessionSave, reconcileExpiredDeload, getDeloadTargetWorkoutTypes, applyDeloadToWeight, applyDeloadToTrainingMax,
@@ -24,7 +24,7 @@ import EmomTimer from './EmomTimer';
 import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import SettingsPanel from './SettingsPanel';
-import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2 } from 'lucide-react';
+import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2 } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import SetDots from './SetDots';
 
@@ -464,7 +464,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const lastSession = data.sessions
       .filter(s => s.workoutTypeId === typeId)
       .sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (!lastSession) return {};
 
     // A logged set's exerciseId can outlive a session-only rename (e.g. she swapped
     // "Développé incliné" for "Développé couché" just for that one session, without
@@ -474,19 +473,40 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const currentNameById = new Map(exercises.map(e => [e.id, e.name]));
 
     const weights: Record<string, number> = {};
-    // Keep overwriting as we walk the sets in order, so each exercise ends up with its
-    // LAST completed set's weight, not its first — if she started light and worked up to
-    // 12kg×10, the next session should pre-fill 12kg, not the 10kg she warmed up with.
-    // Drop-set stages are excluded: they're a deliberately lighter cascade below the real
-    // working weight, never a sensible baseline for the next session.
-    lastSession.sets.forEach(s => {
-      if (
-        s.completed && !s.dropSetStage && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)) &&
-        currentNameById.get(s.exerciseId) === s.exerciseName
-      ) {
-        weights[s.exerciseId] = s.weight;
+    if (lastSession) {
+      // Keep overwriting as we walk the sets in order, so each exercise ends up with its
+      // LAST completed set's weight, not its first — if she started light and worked up to
+      // 12kg×10, the next session should pre-fill 12kg, not the 10kg she warmed up with.
+      // Drop-set stages are excluded: they're a deliberately lighter cascade below the real
+      // working weight, never a sensible baseline for the next session.
+      lastSession.sets.forEach(s => {
+        if (
+          s.completed && !s.dropSetStage && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)) &&
+          currentNameById.get(s.exerciseId) === s.exerciseName
+        ) {
+          weights[s.exerciseId] = s.weight;
+        }
+      });
+    }
+
+    // The last session of THIS workout type may simply not have included every exercise
+    // (skipped that day, added since) — that's not the same as "no history at all". Fall
+    // back to each exercise's own most recent completed performance across ALL sessions
+    // (same name-match safety as above) rather than leaving it at 0.
+    exercises.forEach(ex => {
+      if (weights[ex.id] !== undefined) return;
+      for (let i = data.sessions.length - 1; i >= 0; i--) {
+        const matching = data.sessions[i].sets.filter(set =>
+          set.exerciseName === ex.name && set.completed && !set.dropSetStage &&
+          (set.weight > 0 || isBodyweightOptionalExercise(set.exerciseName))
+        );
+        if (matching.length > 0) {
+          weights[ex.id] = matching[matching.length - 1].weight;
+          break;
+        }
       }
     });
+
     return weights;
   }, [data.sessions]);
 
@@ -1191,57 +1211,69 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     return firstWorkingSet?.reps || 5;
   };
 
-  // Every stage's percentage depends on the TOTAL number of warm-up sets (see
-  // src/lib/warmup.ts) — going from 3 to 4 warm-ups isn't just "add a 4th", it reshuffles
-  // stages 1-3's percentages too. Both add/remove rebuild the whole warm-up block from
-  // this exercise's current working weight, but keep each stage's `completed` flag (and any
-  // hand-edited reps) by position, so ticking off a warm-up before adding another doesn't
-  // get silently undone.
-  // `oldCount` is the number of warm-up stages that existed BEFORE this add/remove — used
-  // to tell an untouched auto-suggested weight (still equal to what the OLD percentage
-  // table would have produced for that position) from one she actually typed in live,
-  // which must survive the reshuffle instead of being silently overwritten. Real bug she
-  // hit: logging warm-up weights as she went, adding one more warm-up than planned wiped
-  // every previously-entered weight back to the auto-suggested figure.
-  const rebuildWarmupSets = (ex: Exercise, priorStages: (SetLog | undefined)[], oldCount: number): void => {
-    const percentages = getWarmupPercentages(priorStages.length);
-    const oldPercentages = getWarmupPercentages(oldCount);
-    const workingWeight = getWorkingWeight(ex);
-    const workingReps = getWorkingReps(ex);
-    const tags = getEffectiveTags(ex);
-    const newWarmupSets: SetLog[] = priorStages.map((prior, i) => {
-      const suggested = roundWeightSmart(workingWeight * (percentages[i] ?? 0));
-      const oldSuggested = prior ? roundWeightSmart(workingWeight * (oldPercentages[i] ?? 0)) : null;
-      const weight = prior && prior.weight !== oldSuggested ? prior.weight : suggested;
-      return {
-        exerciseId: ex.id, exerciseName: ex.name, setNumber: i + 1,
-        reps: prior?.reps ?? workingReps,
-        weight,
-        completed: prior?.completed ?? false,
-        isWarmup: true,
-        equipment: prior?.equipment ?? tags.equipment, unilateral: prior?.unilateral ?? tags.unilateral,
-      };
-    });
-    setSets(prev => {
-      const firstIdx = prev.findIndex(s => s.exerciseId === ex.id);
-      const withoutOldWarmups = prev.filter(s => !(s.exerciseId === ex.id && s.isWarmup));
-      const insertAt = firstIdx === -1 ? withoutOldWarmups.length : firstIdx;
-      return [...withoutOldWarmups.slice(0, insertAt), ...newWarmupSets, ...withoutOldWarmups.slice(insertAt)];
-    });
-  };
-
+  // The FIRST "+ Échauffement" tap for an exercise generates a full, sensible ramp in one
+  // go (see getRecommendedWarmupCount) — every stage computed from the percentage table,
+  // same as before. After that, + only ever APPENDS one more stage with no prefilled
+  // weight (she fills it by hand) and the trash icon only ever REMOVES one — neither ever
+  // recomputes an existing stage's weight/reps/completed. Real bug this replaced: the old
+  // design reshuffled every stage's percentage-of-working-weight figure whenever the count
+  // changed (the coach protocol was designed as a fixed-size table), so an already-
+  // displayed — sometimes already validated — weight could visibly change after adding or
+  // removing a stage. She'd rather start from a good default and adjust by hand than have
+  // the app second-guess something already logged.
   const addWarmupSet = (ex: Exercise) => {
-    const existingWarmups = sets
-      .filter(s => s.exerciseId === ex.id && s.isWarmup)
-      .sort((a, b) => a.setNumber - b.setNumber);
-    rebuildWarmupSets(ex, [...existingWarmups, undefined], existingWarmups.length);
+    const tags = getEffectiveTags(ex);
+    const existingWarmups = sets.filter(s => s.exerciseId === ex.id && s.isWarmup);
+
+    if (existingWarmups.length === 0) {
+      const workingWeight = getWorkingWeight(ex);
+      const workingReps = getWorkingReps(ex);
+      // "Barbell" means tagged équipement barre, or the word "barre" in the exercise's own
+      // name (untagged exercises have no other way to signal it). Only the first stage is
+      // ever overridden (always the empty bar) — every other stage uses the plain
+      // percentage-of-working-weight formula and roundWeightSmart rounding, same as any
+      // other exercise.
+      const isBarbell = tags.equipment === 'barre' || /barre/i.test(ex.name);
+      const percentages = getWarmupPercentages(getRecommendedWarmupCount(workingWeight));
+      const roundedWeights = percentages.map(p => roundWeightSmart(workingWeight * p));
+      const weights = isBarbell ? applyBarbellFirstStage(roundedWeights) : roundedWeights;
+      const newStages: SetLog[] = weights.map((weight, i) => ({
+        exerciseId: ex.id, exerciseName: ex.name, setNumber: i + 1,
+        reps: workingReps, weight, completed: false, isWarmup: true,
+        equipment: tags.equipment, unilateral: tags.unilateral,
+      }));
+      setSets(prev => {
+        const firstIdx = prev.findIndex(s => s.exerciseId === ex.id);
+        const insertAt = firstIdx === -1 ? prev.length : firstIdx;
+        return [...prev.slice(0, insertAt), ...newStages, ...prev.slice(insertAt)];
+      });
+      return;
+    }
+
+    const newStage: SetLog = {
+      exerciseId: ex.id, exerciseName: ex.name, setNumber: existingWarmups.length + 1,
+      reps: getWorkingReps(ex), weight: 0, completed: false, isWarmup: true,
+      equipment: tags.equipment, unilateral: tags.unilateral,
+    };
+    setSets(prev => {
+      const lastWarmupIdx = prev.reduce((acc, s, i) => (s.exerciseId === ex.id && s.isWarmup ? i : acc), -1);
+      const insertAt = lastWarmupIdx === -1 ? prev.length : lastWarmupIdx + 1;
+      return [...prev.slice(0, insertAt), newStage, ...prev.slice(insertAt)];
+    });
   };
 
-  const removeWarmupSet = (ex: Exercise, indexToRemove: number) => {
-    const existingWarmups = sets
-      .filter(s => s.exerciseId === ex.id && s.isWarmup)
-      .sort((a, b) => a.setNumber - b.setNumber);
-    rebuildWarmupSets(ex, existingWarmups.filter((_, i) => i !== indexToRemove), existingWarmups.length);
+  const removeWarmupSet = (ex: Exercise, indexToRemove: number): void => {
+    setSets(prev => {
+      const warmupIdxs = prev.reduce<number[]>((acc, s, i) => {
+        if (s.exerciseId === ex.id && s.isWarmup) acc.push(i);
+        return acc;
+      }, []);
+      const removeAt = warmupIdxs[indexToRemove];
+      if (removeAt === undefined) return prev;
+      const filtered = prev.filter((_, i) => i !== removeAt);
+      let n = 0;
+      return filtered.map(s => (s.exerciseId === ex.id && s.isWarmup ? { ...s, setNumber: ++n } : s));
+    });
   };
 
   // Unilatéral/équipement tap-to-edit — icon button for the exercise's header row, shared
@@ -1350,14 +1382,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               placeholder="kg"
               aria-label={`Poids échauffement ${i + 1}, ${ex.name} (kg)`}
             />
-            <span className="text-muted-foreground text-xs">kg ×</span>
+            <span className="text-muted-foreground text-xs shrink-0 whitespace-nowrap">kg ×</span>
             <input
               type="number"
               value={repsDraft[s.globalIdx] ?? (sets[s.globalIdx].reps || '')}
               onChange={e => updateSet(s.globalIdx, 'reps', e.target.value)}
               onFocus={e => e.target.select()}
               onBlur={e => finalizeRepsOnBlur(s.globalIdx, e.target.value)}
-              className="w-10 bg-transparent text-foreground text-sm text-center outline-none font-mono"
+              className="w-10 shrink-0 bg-transparent text-foreground text-sm text-center outline-none font-mono"
               aria-label={`Répétitions échauffement ${i + 1}, ${ex.name}`}
             />
             <button
@@ -1752,6 +1784,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           data={data}
           onUpdateData={onUpdateData}
           onClose={() => { setHistoryExercise(null); setMode(selectedType ? 'recap' : 'select'); }}
+          liveSession={selectedType ? {
+            date: selectedDate || new Date().toISOString().split('T')[0],
+            sets: sets.filter(s => s.completed),
+            exerciseDifficulty,
+          } : undefined}
         />
         {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />}
       </>
@@ -2516,7 +2553,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     }
   });
 
-  const doAbandon = () => {
+  // Shared by both exit paths below — always leaves 'recap' and clears this component's
+  // own local session state. `deleteDraft` is the only thing that differs: keeping it
+  // false leaves AppData.draftSession exactly as the continuous-sync effect above last
+  // wrote it (that effect no-ops once selectedType/mode change here, so nothing gets
+  // silently overwritten) — resuming from the Séance picker finds that same draft.
+  const leaveSession = (deleteDraft: boolean) => {
     setMode('select');
     setSelectedType(null);
     setSets([]);
@@ -2526,25 +2568,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
     setExerciseDifficulty({});
-    onUpdateData({ draftSession: undefined });
+    if (deleteDraft) onUpdateData({ draftSession: undefined });
   };
 
-  const abandonSession = () => {
-    if (sets.some(s => s.completed)) {
-      setShowAbandonConfirm(true);
-      return;
-    }
-    doAbandon();
-  };
+  const doAbandon = () => leaveSession(true);
+  const leaveAsDraft = () => leaveSession(false);
 
   return (
     <>
     <div className="px-4 pt-12 pb-24 animate-slide-up">
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={abandonSession} className="text-muted-foreground touch-target p-1" aria-label="Abandonner la séance">
+        <button onClick={() => setShowAbandonConfirm(true)} className="text-muted-foreground touch-target p-1" aria-label="Quitter la séance">
           <ArrowLeft size={20} />
         </button>
-        <h1 className="text-xl font-bold text-foreground">{selectedType?.name}</h1>
+        <h1 className="text-xl font-bold text-foreground flex-1 min-w-0 truncate">{selectedType?.name}</h1>
         <SessionElapsedBadge startTime={startTime} />
       </div>
 
@@ -3037,6 +3074,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             });
             setLinkPickerFor(null);
           };
+          // Splits a superset back into its two standalone exercises for the rest of this
+          // session — each side keeps its own already-logged rounds/weights, just loses the
+          // shared supersetGroupId/role. Reversible (Lier can re-pair them any time), so no
+          // confirmation prompt, same as the drop-set toggle right next to it.
+          const unlinkSuperset = (groupId: string) => {
+            setSets(prev => prev.map(s => (
+              s.supersetGroupId === groupId ? { ...s, supersetGroupId: undefined, supersetRole: undefined } : s
+            )));
+          };
           return (
             <>
             <SortableList items={sortableBlocks} onReorder={reorderBlocks}>
@@ -3079,6 +3125,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                       title="Drop set"
                     >
                       <TrendingDown size={14} />
+                    </button>
+                    <button
+                      onClick={() => unlinkSuperset(block.groupId)}
+                      className="min-h-9 flex items-center gap-1 px-2 shrink-0 rounded-lg text-[11px] font-medium text-muted-foreground active:text-primary transition-colors"
+                      aria-label={`Délier le superset ${block.aName} + ${block.bName}`}
+                      title="Délier ce superset"
+                    >
+                      <Unlink2 size={14} /> Délier
                     </button>
                     <span className="text-[10px] text-muted-foreground">{block.series.length} séries</span>
                     {templateAEx && renderReminderNoteButton(templateAEx)}
@@ -3680,18 +3734,27 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           <h3 id="abandon-title" className="text-lg font-bold text-foreground mb-2">
             Voulez-vous vraiment quitter cette séance ?
           </h3>
-          <div className="flex gap-3 mt-4">
+          <p className="text-xs text-muted-foreground mb-4">
+            En brouillon, tu la retrouveras telle quelle depuis l'écran Séance.
+          </p>
+          <div className="space-y-2">
             <button
-              onClick={() => setShowAbandonConfirm(false)}
-              className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
+              onClick={() => { setShowAbandonConfirm(false); leaveAsDraft(); }}
+              className="w-full bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
             >
-              Annuler
+              Enregistrer comme brouillon
             </button>
             <button
               onClick={() => { setShowAbandonConfirm(false); doAbandon(); }}
-              className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
+              className="w-full bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
             >
-              Oui
+              Oui, supprimer la séance
+            </button>
+            <button
+              onClick={() => setShowAbandonConfirm(false)}
+              className="w-full text-muted-foreground font-medium py-2 rounded-xl text-sm touch-target"
+            >
+              Annuler
             </button>
           </div>
         </div>
