@@ -3,6 +3,7 @@ import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABEL
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getFranceRecord, getRecordMessage, getLevel, getLevelMessage } from '@/lib/strengthStandards';
+import { LOW_LOAD_REASON_LABELS } from '@/lib/loadAnomaly';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy } from 'lucide-react';
@@ -366,6 +367,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             const method = methodByName.get(name);
             const hasMethod = !!method;
             const methodColorClass = method?.type === 'cluster' ? 'text-accent-purple' : method?.type === 'emom' ? 'text-accent-blue' : 'text-primary';
+            const lowLoadFlag = sets.find(s => s.lowLoadFlag)?.lowLoadFlag;
 
             return (
               <div key={name} className="glass-card p-4">
@@ -403,6 +405,12 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                       {prog.weightDiff === 0 && prog.repDiff === 0 && 'Identique à la dernière fois'}
                     </span>
                   </div>
+                )}
+                {lowLoadFlag && (
+                  <p className="text-xs text-anomaly font-medium mt-2">
+                    Charge basse : {LOW_LOAD_REASON_LABELS[lowLoadFlag.reason]}
+                    {lowLoadFlag.note ? ` — ${lowLoadFlag.note}` : ''}
+                  </p>
                 )}
               </div>
             );

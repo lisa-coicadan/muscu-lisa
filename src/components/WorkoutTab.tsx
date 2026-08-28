@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession } from '@/lib/types';
+import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, LowLoadReason } from '@/lib/types';
 import { getWeekSets, getWeekLabel, computeNextFiveThreeOneWeekState, FiveThreeOneWeekState } from '@/lib/531';
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
-import { isBodyweightOptionalExercise, splitEquipmentVariant, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
+import { isBodyweightOptionalExercise, splitEquipmentVariant, detectEquipmentFromName, detectUnilateralFromName, resolveSetVariantName } from '@/lib/exerciseNormalize';
 import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
-import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
+import { detectLowLoad, LOW_LOAD_REASON_LABELS } from '@/lib/loadAnomaly';
 import { estimateTrainingMax, estimateOneRepMax } from '@/lib/trainingMax';
 import { RAMP_STAGES, generateRampPlan, generateBonusStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
 import { roundWeightSmart } from '@/lib/weightRounding';
@@ -229,6 +230,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // finishWorkout(). Reset whenever a session starts/ends, same lifecycle as sets/etc.
   const [exerciseDifficulty, setExerciseDifficulty] = useState<Record<string, number>>({});
   const [difficultyEditor, setDifficultyEditor] = useState<{ exerciseId: string; name: string; draft: number } | null>(null);
+  // Exercices "résolus" pour le bandeau charge-basse cette séance — répondu par une raison
+  // OU par "Non, c'est normal". N'est volontairement PAS persisté dans le brouillon de
+  // séance (état UI éphémère) : dans le pire cas (app tuée puis reprise), le bandeau
+  // réapparaît une fois de plus, ce qui est sans conséquence sur les données.
+  const [lowLoadResolvedExerciseIds, setLowLoadResolvedExerciseIds] = useState<Set<string>>(new Set());
+  const [lowLoadNoteDraft, setLowLoadNoteDraft] = useState<Record<string, string>>({});
   // Renaming a regular exercise mid-session (e.g. "Hack squat ou leg press" -> whichever
   // one she actually did today) reuses updateExerciseName below — the card's displayed
   // name already reads live from `sets`, not from the WorkoutType template, so this is
@@ -1610,6 +1617,98 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     );
   };
 
+  // Le meilleur set complété (non warm-up, non raté) actuellement dans le brouillon pour cet
+  // exercice — exactement le set que StatsTab/ExerciseHistory choisiront comme point de
+  // cette séance sur les courbes e1RM, pour que le bandeau et le marquage visuel pointent
+  // toujours sur le même set.
+  const getBestLiveSet = (ex: Exercise): { set: SetLog; globalIdx: number } | null => {
+    let best: { set: SetLog; globalIdx: number; e1rm: number } | null = null;
+    const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
+    sets.forEach((s, i) => {
+      if (s.exerciseId !== ex.id || !s.completed || s.failed || s.isWarmup || s.reps <= 0) return;
+      if (s.weight <= 0 && !isBodyweightOptionalExercise(s.exerciseName)) return;
+      const e1 = computeBodyweightAdjustedE1RM(s, bw);
+      if (!best || e1 > best.e1rm) best = { set: s, globalIdx: i, e1rm: e1 };
+    });
+    return best ? { set: best.set, globalIdx: best.globalIdx } : null;
+  };
+
+  const answerLowLoad = (ex: Exercise, globalIdx: number, reason: LowLoadReason) => {
+    const trimmed = (lowLoadNoteDraft[ex.id] ?? '').trim();
+    setSets(prev => prev.map((s, i) => i === globalIdx
+      ? { ...s, lowLoadFlag: { reason, ...(trimmed ? { note: trimmed } : {}) } }
+      : s));
+    setLowLoadResolvedExerciseIds(prev => new Set(prev).add(ex.id));
+    setLowLoadNoteDraft(prev => { const next = { ...prev }; delete next[ex.id]; return next; });
+  };
+
+  // "Non, c'est normal" : résout le bandeau (ne redemande plus cette séance) sans poser de
+  // lowLoadFlag — la baisse était volontaire, ce point ne doit pas être marqué sur les
+  // courbes.
+  const dismissLowLoadAsNormal = (ex: Exercise) => {
+    setLowLoadResolvedExerciseIds(prev => new Set(prev).add(ex.id));
+    setLowLoadNoteDraft(prev => { const next = { ...prev }; delete next[ex.id]; return next; });
+  };
+
+  // Bandeau non-bloquant, immédiat, au plus une fois par exercice par séance — même esprit
+  // que renderLowRpeBanner ci-dessus. Détection volontairement sensible (voir
+  // src/lib/loadAnomaly.ts) : un faux positif se règle en un tap sur "Non, c'est normal".
+  const renderLowLoadBanner = (ex: Exercise) => {
+    if (lowLoadResolvedExerciseIds.has(ex.id)) return null;
+    const best = getBestLiveSet(ex);
+    if (!best || best.set.lowLoadFlag) return null;
+    const deloadActive = getActiveDeload(data);
+    const isCurrentSessionDeload = !!(selectedType && deloadActive?.pendingWorkoutTypeIds.includes(selectedType.id));
+    const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
+    const candidateE1rm = computeBodyweightAdjustedE1RM(best.set, bw);
+    const variantName = resolveSetVariantName(best.set);
+    const check = detectLowLoad({
+      candidateE1rm,
+      variantName,
+      isCurrentSessionDeload,
+      pastSessions: data.sessions,
+      bodyWeightAt: (date) => resolveBodyWeightAtDate(data.bodyWeightLogs, date),
+    });
+    if (!check.isLow) return null;
+
+    return (
+      <div className="flex flex-col gap-2 bg-anomaly/10 border border-anomaly/30 rounded-lg px-3 py-2 mb-3">
+        <div className="flex items-start gap-2">
+          <TrendingDown size={14} className="text-anomaly shrink-0 mt-0.5" />
+          <p className="text-xs text-foreground/90 flex-1">
+            Charge nettement plus basse que d'habitude ({check.dropPercent}% sous ta charge récente). Une raison particulière ?
+          </p>
+        </div>
+        <div className="flex gap-1.5 flex-wrap">
+          {(Object.keys(LOW_LOAD_REASON_LABELS) as LowLoadReason[]).map(reason => (
+            <button
+              key={reason}
+              type="button"
+              onClick={() => answerLowLoad(ex, best.globalIdx, reason)}
+              className="touch-target px-2.5 rounded-lg text-[11px] font-medium bg-anomaly/15 text-anomaly active:bg-anomaly/25 transition-colors"
+            >
+              {LOW_LOAD_REASON_LABELS[reason]}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => dismissLowLoadAsNormal(ex)}
+            className="touch-target px-2.5 rounded-lg text-[11px] font-medium bg-secondary text-muted-foreground active:text-foreground transition-colors"
+          >
+            Non, c'est normal
+          </button>
+        </div>
+        <input
+          type="text"
+          value={lowLoadNoteDraft[ex.id] ?? ''}
+          onChange={e => setLowLoadNoteDraft(prev => ({ ...prev, [ex.id]: e.target.value }))}
+          placeholder="Préciser (optionnel, avec un des 3 boutons ci-dessus)"
+          className="w-full bg-transparent border border-anomaly/20 rounded-lg px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 touch-target"
+        />
+      </div>
+    );
+  };
+
   const updateWeekSelection = (exerciseId: string, week: number) => {
     setSelectedWeeks(prev => ({ ...prev, [exerciseId]: week }));
     const ex = selectedType?.exercises.find(e => e.id === exerciseId);
@@ -2699,6 +2798,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             {renderTagsPanel(ex)}
             {renderReminderNoteBanner(ex)}
             {renderLowRpeBanner(ex)}
+            {renderLowLoadBanner(ex)}
             {!isTestMaxActive && renderWarmupSection(ex)}
 
             {isTestMaxActive ? renderTestMaxRamp(ex, liveSets) : (
@@ -2880,6 +2980,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             {renderTagsPanel(ex)}
             {renderReminderNoteBanner(ex)}
             {renderLowRpeBanner(ex)}
+            {renderLowLoadBanner(ex)}
             {!isTestMaxActive && renderWarmupSection(ex)}
             {isTestMaxActive ? renderTestMaxRamp(ex, liveSets) : (
               <>
@@ -2987,6 +3088,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             {renderTagsPanel(ex)}
             {renderReminderNoteBanner(ex)}
             {renderLowRpeBanner(ex)}
+            {renderLowLoadBanner(ex)}
             {!isTestMaxActive && renderWarmupSection(ex)}
             {isTestMaxActive ? renderTestMaxRamp(ex, liveSets) : (
               <>
@@ -3141,6 +3243,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 </div>
                 {templateAEx && renderReminderNoteBanner(templateAEx)}
                 {templateAEx && renderLowRpeBanner(templateAEx)}
+                {templateAEx && renderLowLoadBanner(templateAEx)}
 
                 <div className="flex items-center gap-1 text-xs text-foreground font-semibold mb-3 flex-wrap">
                   <span className="text-primary">A</span>
@@ -3499,6 +3602,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
               {templateEx && renderReminderNoteBanner(templateEx)}
               {templateEx && renderLowRpeBanner(templateEx)}
+              {templateEx && renderLowLoadBanner(templateEx)}
               {!isTestMaxActive && renderWarmupSection(rpeEx)}
 
               {!isTestMaxActive && methodEx && <MethodPickerRow active="none" onSelect={opt => applyMethodOverride(methodEx, opt)} />}

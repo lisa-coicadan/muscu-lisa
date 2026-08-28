@@ -159,6 +159,20 @@ export interface SetLog {
   // parsing the exercise name text (splitEquipmentVariant) in that case.
   equipment?: ExerciseEquipment;
   unilateral?: boolean;
+  // Set live (WorkoutTab's "charge basse" banner, src/lib/loadAnomaly.ts) when this set's
+  // e1RM comes in notably below her recent baseline on the same equipment variant, or
+  // retroactively (ExerciseHistory's HistoryList) on an already-saved session. Purely
+  // informational — never changes tonnage/e1RM/PR math, only tells StatsTab/ExerciseHistory
+  // to render this point's chart dot/segment differently so it doesn't read as a genuine
+  // regression. Tapping "Non, c'est normal" resolves the banner without setting this field.
+  lowLoadFlag?: LowLoadFlag;
+}
+
+export type LowLoadReason = 'equipment' | 'fatigue' | 'injury';
+
+export interface LowLoadFlag {
+  reason: LowLoadReason;
+  note?: string;
 }
 
 export interface SessionLog {

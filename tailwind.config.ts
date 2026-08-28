@@ -54,6 +54,10 @@ export default {
           foreground: "hsl(var(--success-foreground))",
         },
         warning: "hsl(var(--warning))",
+        anomaly: {
+          DEFAULT: "hsl(var(--anomaly))",
+          foreground: "hsl(var(--anomaly-foreground))",
+        },
         "accent-purple": "hsl(var(--accent-purple))",
         "accent-blue": "hsl(var(--accent-blue))",
         tab: {

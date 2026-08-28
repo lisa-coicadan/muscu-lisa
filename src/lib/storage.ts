@@ -1,6 +1,12 @@
 import { AppData, DEFAULT_APP_DATA, Exercise } from './types';
 
 const STORAGE_KEY = 'fitness-tracker-data';
+const BACKUP_KEY = 'fitness-tracker-data-backup';
+
+export interface DataBackup {
+  savedAt: string;
+  data: AppData;
+}
 
 // Migrates the legacy global 5/3/1 config (AppData.fiveThreeOne + squatSessionId) into a
 // real per-exercise `method` on the matching workout type, preserving the user's actual
@@ -137,8 +143,63 @@ export function loadData(): AppData {
   }
 }
 
+// Guards against the one truly catastrophic failure mode: something upstream (a bad read,
+// a botched merge) producing an AppData that's silently empty, which would then overwrite
+// the real data on disk via the very next render's save. A deliberate full wipe (Réglages
+// "Réinitialiser l'app", ou restauration d'une sauvegarde) passes by clearStoredData() first,
+// so there's no "previous" left here to compare against and this never blocks them.
+function looksLikeAccidentalWipe(previous: AppData, next: AppData): boolean {
+  const hadRealData = (previous.sessions?.length || 0) > 0 || (previous.workoutTypes?.length || 0) > 0;
+  const nowEmpty = (next.sessions?.length || 0) === 0 && (next.workoutTypes?.length || 0) === 0;
+  return hadRealData && nowEmpty;
+}
+
 export function saveData(data: AppData): void {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const previous = JSON.parse(raw) as AppData;
+      if (looksLikeAccidentalWipe(previous, data)) {
+        console.error(
+          '[storage] saveData refusée : les nouvelles données sont vides (séances et types de séance) ' +
+          "alors que l'appareil en avait déjà — probable bug, écriture ignorée pour protéger l'historique existant."
+        );
+        return;
+      }
+      const backup: DataBackup = { savedAt: new Date().toISOString(), data: previous };
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(backup));
+    } catch {
+      // Ancienne valeur illisible (JSON corrompu) — rien de fiable à comparer ni à sauvegarder,
+      // on laisse passer l'écriture des nouvelles données.
+    }
+  }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// Efface les données actuelles sans passer par la sauvegarde automatique ci-dessus —
+// nécessaire avant une remise à zéro ou une restauration volontaires, pour que saveData()
+// n'ait pas de "previous" non-vide à comparer et ne bloque pas une vraie intention de
+// l'utilisatrice. Ne touche pas à BACKUP_KEY : la dernière sauvegarde automatique reste
+// disponible pour annuler une remise à zéro faite par erreur.
+export function clearStoredData(): void {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+export function readBackup(): DataBackup | null {
+  try {
+    const raw = localStorage.getItem(BACKUP_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as DataBackup;
+  } catch {
+    return null;
+  }
+}
+
+export function restoreFromBackup(): AppData | null {
+  const backup = readBackup();
+  if (!backup) return null;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(backup.data));
+  return backup.data;
 }
 
 export function updateData(updater: (data: AppData) => AppData): AppData {

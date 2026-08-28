@@ -7,9 +7,9 @@ import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cl
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { withNameDetectedTags, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
-import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2 } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
-import { loadData, saveData } from '@/lib/storage';
+import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
 import { useSwipeToClose } from '@/hooks/useSwipeToClose';
@@ -181,6 +181,12 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // ou recommandé), jamais caché derrière un clic supplémentaire.
   const [deloadOpen, setDeloadOpen] = useState(() => !!activeDeload || recCriteria.anyTrue);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [autoBackup, setAutoBackup] = useState<DataBackup | null>(() => readBackup());
+  // Relit la copie de secours à chaque ouverture de la section plutôt qu'en continu — elle
+  // ne change qu'au rythme des sauvegardes de fond (voir saveData), pas besoin de plus.
+  useEffect(() => {
+    if (backupOpen) setAutoBackup(readBackup());
+  }, [backupOpen]);
 
   // Program management ----------------------------------------------------------
   const createProgram = () => {
@@ -397,6 +403,10 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         confirmLabel: 'Restaurer',
         danger: true,
         onConfirm: () => {
+          // Efface d'abord l'existant : la restauration est une intention explicite déjà
+          // confirmée (compteurs affichés ci-dessus), saveData() ne doit pas la refuser au
+          // prétexte qu'elle remplace des données par un fichier plus petit.
+          clearStoredData();
           saveData(imported);
           toast({ title: 'Sauvegarde restaurée', description: 'Rechargement…' });
           setTimeout(() => window.location.reload(), 400);
@@ -420,7 +430,30 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         `As-tu bien exporté une sauvegarde JSON récente ? Cette action est irréversible.`,
       confirmLabel: 'Réinitialiser',
       danger: true,
-      onConfirm: () => onUpdateData(DEFAULT_APP_DATA),
+      onConfirm: () => {
+        // Même raison que pour la restauration d'un export : intention explicite déjà
+        // confirmée, saveData() ne doit pas la refuser au prétexte qu'elle vide les données.
+        clearStoredData();
+        onUpdateData(DEFAULT_APP_DATA);
+      },
+    });
+  };
+
+  const handleRestoreAutoBackup = () => {
+    if (!autoBackup) return;
+    setConfirmDialog({
+      title: 'Restaurer la copie de secours ?',
+      message:
+        `Copie du ${new Date(autoBackup.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} ` +
+        `(${autoBackup.data.sessions?.length || 0} séances, ${autoBackup.data.workoutTypes?.length || 0} types de séance).\n\n` +
+        `Cela remplacera les données actuelles de cet appareil.`,
+      confirmLabel: 'Restaurer',
+      danger: true,
+      onConfirm: () => {
+        restoreFromBackup();
+        toast({ title: 'Copie de secours restaurée', description: 'Rechargement…' });
+        setTimeout(() => window.location.reload(), 400);
+      },
     });
   };
 
@@ -1820,6 +1853,22 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             <p className="text-[10px] text-muted-foreground mt-2">
               {(data.sessions?.length || 0)} séances enregistrées sur cet appareil.
             </p>
+
+            <div className="h-px bg-border my-3" />
+
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Copie de secours automatique</p>
+            <p className="text-[11px] text-muted-foreground mb-3">
+              {autoBackup
+                ? `Copie du ${new Date(autoBackup.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${autoBackup.data.sessions?.length || 0} séances. Gardée automatiquement en plus de tes exports, pour annuler un pépin sans fichier à portée de main.`
+                : "Pas encore de copie — elle apparaît dès le prochain enregistrement."}
+            </p>
+            <button
+              onClick={handleRestoreAutoBackup}
+              disabled={!autoBackup}
+              className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none"
+            >
+              <Undo2 size={14} /> Restaurer la copie de secours
+            </button>
 
             <div className="h-px bg-border my-3" />
 

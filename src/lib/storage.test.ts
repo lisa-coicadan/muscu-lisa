@@ -1,8 +1,18 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { loadData, saveData } from './storage';
+import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup } from './storage';
 import { AppData } from './types';
 
 const STORAGE_KEY = 'fitness-tracker-data';
+const BACKUP_KEY = 'fitness-tracker-data-backup';
+
+const baseData: AppData = {
+  workoutTypes: [{ id: 'w1', name: 'Legs', color: '330 81% 60%', exercises: [] }],
+  sessions: [{ id: 's1', date: '2026-08-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0 }],
+  weeklyGoal: 4,
+  setupComplete: true,
+  restDuration: 90,
+  bodyWeightLogs: [],
+};
 
 describe('loadData — legacy 5/3/1 migration', () => {
   beforeEach(() => {
@@ -189,5 +199,92 @@ describe('loadData — pruneExpiredPlannedSessions', () => {
     const data = loadData();
 
     expect(data.plannedSessions).toHaveLength(1);
+  });
+});
+
+describe('saveData — accidental wipe protection', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('refuses to overwrite when sessions AND workoutTypes both go from non-empty to empty', () => {
+    saveData(baseData);
+    const emptied: AppData = { ...baseData, sessions: [], workoutTypes: [] };
+
+    saveData(emptied);
+
+    const stillStored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stillStored.sessions).toHaveLength(1);
+    expect(stillStored.workoutTypes).toHaveLength(1);
+  });
+
+  it('allows saving real data over an already-empty install (nothing to lose)', () => {
+    // No prior saveData call — STORAGE_KEY is empty, exactly like a fresh install.
+    saveData(baseData);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.sessions).toHaveLength(1);
+  });
+
+  it('does not block a legitimate deletion that only empties one of the two fields', () => {
+    saveData(baseData);
+    const onlySessionsCleared: AppData = { ...baseData, sessions: [] };
+
+    saveData(onlySessionsCleared);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.sessions).toHaveLength(0);
+    expect(stored.workoutTypes).toHaveLength(1);
+  });
+
+  it('rotates the previous state into the backup key on every successful save', () => {
+    saveData(baseData);
+    const updated: AppData = { ...baseData, weeklyGoal: 5 };
+
+    saveData(updated);
+
+    const backup = JSON.parse(localStorage.getItem(BACKUP_KEY)!);
+    expect(backup.data.weeklyGoal).toBe(baseData.weeklyGoal);
+    expect(typeof backup.savedAt).toBe('string');
+  });
+
+  it('clearStoredData() lets a deliberate full reset through despite the wipe check', () => {
+    saveData(baseData);
+
+    clearStoredData();
+    saveData({ ...baseData, sessions: [], workoutTypes: [] });
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.sessions).toHaveLength(0);
+    expect(stored.workoutTypes).toHaveLength(0);
+  });
+});
+
+describe('readBackup / restoreFromBackup', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('readBackup returns null when nothing has been backed up yet', () => {
+    expect(readBackup()).toBeNull();
+  });
+
+  it('restoreFromBackup returns null and changes nothing when there is no backup', () => {
+    saveData(baseData);
+
+    const result = restoreFromBackup();
+
+    expect(result).toBeNull();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).sessions).toHaveLength(1);
+  });
+
+  it('restoreFromBackup replaces the current data with the last backed-up state', () => {
+    saveData(baseData);
+    saveData({ ...baseData, sessions: [], weeklyGoal: 99 }); // creates a backup of baseData
+
+    const restored = restoreFromBackup();
+
+    expect(restored?.sessions).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).sessions).toHaveLength(1);
   });
 });

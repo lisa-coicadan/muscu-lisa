@@ -59,6 +59,16 @@
     --success-foreground: 150 45% 8%;
     --warning: 38 92% 52%;
 
+    /* Anomaly = "don't read this data point at face value" (low-load flag on a set) —
+       distinct from every other token above and from VARIANT_PALETTE in ExerciseHistory.tsx
+       (which already cycles through primary/accent-blue/accent-purple/success/warning), so a
+       movement with 5 logged equipment variants never has its 5th variant color collide with
+       the anomaly marking on its chart. A vivid orange-red (not a green — green already reads
+       as "success" everywhere else in this app) sitting between --warning (38°, amber) and
+       --destructive (356°, red) but distinct enough from both to read as its own signal. */
+    --anomaly: 18 92% 58%;
+    --anomaly-foreground: 18 45% 8%;
+
     --tab-active: 322 100% 60%;
     --tab-inactive: 240 8% 52%;
     --progress-track: 240 12% 20%;
