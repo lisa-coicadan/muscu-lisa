@@ -74,15 +74,6 @@ type DotProps = { cx: number; cy: number; index: number; payload: {
   flagged?: boolean; flagReason?: LowLoadReason; flagNote?: string;
 } };
 
-// One combined point per date for the "1RM & RPE" chart below — e1rm/weight/reps and
-// difficulty are tracked independently (a day can have one without the other) so each
-// <Line> can skip the dates it has no value for instead of plotting a false zero.
-type ComboPoint = {
-  date: number; e1rm?: number | null; weight?: number; reps?: number; difficulty?: number;
-  flagged?: boolean; flagReason?: LowLoadReason; flagNote?: string;
-};
-type ComboDotProps = { cx: number; cy: number; index: number; payload: ComboPoint };
-
 const chartStyle = { fontSize: 10, fill: 'hsl(240 12% 72%)' };
 const tooltipStyle = {
   background: 'hsl(240 16% 12%)',
@@ -118,29 +109,6 @@ function assignVariantColors(labels: (string | null)[]): Map<string, string> {
   return map;
 }
 
-// Tooltip for the combined "1RM & RPE" chart — shows whichever of the two the hovered
-// date actually has (a day can have a logged set without a rated RPE, or vice versa).
-const CombinedE1rmRpeTooltip = (bodyweightOptional: boolean) => ({ active, payload }: { active?: boolean; payload?: { payload: ComboPoint }[] }) => {
-  if (!active || !payload || payload.length === 0) return null;
-  const p = payload[0].payload;
-  if (p.e1rm === undefined && p.difficulty === undefined) return null;
-  return (
-    <div style={{ ...tooltipStyle, padding: '8px 10px' }}>
-      <div style={{ color: 'hsl(0 0% 95%)' }}>
-        {new Date(p.date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
-      </div>
-      {p.e1rm !== undefined && (
-        <div style={{ color: 'hsl(322 100% 70%)', fontWeight: 600 }}>
-          {formatWeightDisplayFor(p.weight ?? 0, bodyweightOptional)} × {p.reps} — 1RM {p.e1rm} kg
-        </div>
-      )}
-      {p.difficulty !== undefined && (
-        <div style={{ color: 'hsl(262 83% 72%)' }}>RPE {p.difficulty}/10</div>
-      )}
-    </div>
-  );
-};
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Multi-series tooltip for CombinedVariantChart. Each <Line> below has its OWN sparse
@@ -152,7 +120,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // under the cursor.
 const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
   active?: boolean;
-  payload?: { payload: DotProps['payload']; name?: string; color?: string }[];
+  payload?: { payload: DotProps['payload'] | { date: number; difficulty?: number }; name?: string; color?: string }[];
 }) => {
   if (!active || !payload || payload.length === 0) return null;
   const anchor = payload[0].payload.date;
@@ -162,16 +130,30 @@ const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
       <div style={{ color: 'hsl(0 0% 95%)', marginBottom: 2 }}>
         {new Date(anchor).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
       </div>
-      {visible.map((p, i) => (
-        <div key={`${p.name}-${i}`} style={{ color: p.color }}>
-          <span style={{ fontWeight: 600 }}>{p.name}</span> — {formatWeightDisplayFor(p.payload.weight, bodyweightOptional)} × {p.payload.reps} (1RM {p.payload.value} kg)
-          {p.payload.flagged && p.payload.flagReason && (
-            <div style={{ color: 'hsl(var(--anomaly))', fontSize: 10 }}>
-              Charge basse : {LOW_LOAD_REASON_LABELS[p.payload.flagReason]}
+      {visible.map((p, i) => {
+        // The RPE line's own sparse series only ever carries `difficulty` (no
+        // weight/reps/value) — rendered as its own line instead of forcing it through the
+        // weight×reps format the equipment-variant series use.
+        if (p.name === 'RPE') {
+          const difficulty = (p.payload as { difficulty?: number }).difficulty;
+          return difficulty === undefined ? null : (
+            <div key="rpe" style={{ color: p.color }}>
+              <span style={{ fontWeight: 600 }}>RPE</span> — {difficulty}/10
             </div>
-          )}
-        </div>
-      ))}
+          );
+        }
+        const dp = p.payload as DotProps['payload'];
+        return (
+          <div key={`${p.name}-${i}`} style={{ color: p.color }}>
+            <span style={{ fontWeight: 600 }}>{p.name}</span> — {formatWeightDisplayFor(dp.weight, bodyweightOptional)} × {dp.reps} (1RM {dp.value} kg)
+            {dp.flagged && dp.flagReason && (
+              <div style={{ color: 'hsl(var(--anomaly))', fontSize: 10 }}>
+                Charge basse : {LOW_LOAD_REASON_LABELS[dp.flagReason]}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -432,7 +414,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         </div>
       )}
 
-      {showSubGroups && (
+      {variantGroups.length > 0 && (
         <CombinedVariantChart groups={variantGroups} bodyweightOptional={bodyweightOptional} />
       )}
 
@@ -525,17 +507,20 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 };
 
 interface CombinedVariantChartProps {
-  groups: VariantGroup[]; // full variantGroups (>1 guaranteed by the showSubGroups check at the call site)
+  groups: VariantGroup[];
   bodyweightOptional: boolean;
 }
 
-// Overlays every equipment variant's e1RM progression on ONE chart (one line per
-// variant) so it's possible to see at a glance whether e.g. barbell strength and
-// dumbbell strength move together — the per-variant VariantSection charts below stay
-// exactly as they are (PR, RPE, retroactive editor), this is purely an additional
-// overview. Never renormalizes/converts kg between variants — raw values on a shared
-// axis, even if that makes a lighter variant look visually "flat" near the bottom;
-// that's expected, not a bug (see CLAUDE.md: equipment loads are never comparable).
+// The ONE chart for this exercise: every equipment variant's e1RM progression overlaid
+// (one line per variant, so it's possible to see at a glance whether e.g. barbell and
+// dumbbell strength move together) plus RPE on its own secondary scale — RPE is a single
+// session-wide value, not equipment-specific, so it's one line regardless of how many
+// variants are shown. A flagged point (see src/lib/loadAnomaly.ts) renders in the anomaly
+// color, with the segment connecting it to its neighbors dashed instead of solid (see
+// buildFlagSplitSeries) — never touches its own real value, just how that segment reads.
+// Never renormalizes/converts kg between variants — raw values on a shared axis, even if
+// that makes a lighter variant look visually "flat" near the bottom; that's expected, not
+// a bug (see CLAUDE.md: equipment loads are never comparable).
 const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantChartProps) => {
   const [range, setRange] = useState<RangeFilter>('3m');
   const colorMap = useMemo(() => assignVariantColors(groups.map(g => g.label)), [groups]);
@@ -565,16 +550,34 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
       .filter(s => s.data.length > 0); // drop variants the range filter emptied out, from both chart and legend
   }, [groups, range, colorMap]);
 
+  // RPE is logged once per session for this exercise (WorkoutTab's per-exercise rating),
+  // the same regardless of which equipment variant was used that day — a single line
+  // pooling every variant's history, unlike the per-variant e1RM lines above.
+  const rpeSeries = useMemo(() => {
+    const cutoff = rangeCutoffDate(range);
+    const byDate: Record<string, number> = {};
+    groups.forEach(g => g.history.forEach(h => {
+      if (h.difficulty === undefined) return;
+      if (cutoff && new Date(h.date + 'T00:00:00') < cutoff) return;
+      byDate[h.date] = h.difficulty;
+    }));
+    return Object.entries(byDate)
+      .map(([date, difficulty]) => ({ date: new Date(date + 'T00:00:00').getTime(), difficulty }))
+      .sort((a, b) => a.date - b.date);
+  }, [groups, range]);
+
+  const hasData = series.length > 0 || rpeSeries.length > 1;
+
   return (
     <div className="glass-card p-4 mb-4">
       <div className="flex items-center justify-between mb-2">
         <h4 className="text-xs font-semibold text-muted-foreground">
-          Comparatif toutes variantes{bodyweightOptional ? ' (relatif au poids de corps)' : ''}
+          1RM estimé & RPE{bodyweightOptional ? ' (1RM relatif au poids de corps)' : ''}
         </h4>
         <RangeButtons value={range} onChange={setRange} />
       </div>
 
-      {series.length > 0 && (
+      {hasData && (
         <div className="flex items-center gap-3 flex-wrap mb-3">
           {series.map(s => (
             <div key={s.key} className="flex items-center gap-1.5">
@@ -582,11 +585,15 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
               <span className="text-[10px] text-muted-foreground">{s.key}</span>
             </div>
           ))}
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(262 83% 66%)', boxShadow: '0 0 6px hsl(262 83% 66%)' }} />
+            <span className="text-[10px] text-muted-foreground">RPE (/10)</span>
+          </div>
         </div>
       )}
 
-      {series.length > 0 ? (
-        <ResponsiveContainer width="100%" height={140}>
+      {hasData ? (
+        <ResponsiveContainer width="100%" height={160}>
           <LineChart>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
             <XAxis
@@ -598,16 +605,24 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
               tick={chartStyle} axisLine={false} tickLine={false}
             />
             <YAxis
+              yAxisId="e1rm"
               domain={bodyweightOptional ? [(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)] : undefined}
               tick={chartStyle} axisLine={false} tickLine={false} width={40}
             />
+            <YAxis
+              yAxisId="rpe"
+              orientation="right"
+              domain={[0, 10]}
+              tick={{ ...chartStyle, fill: 'hsl(262 83% 76%)' }} axisLine={false} tickLine={false} width={22}
+            />
             <Tooltip content={CombinedTooltip(bodyweightOptional)} />
             {bodyweightOptional && (
-              <ReferenceLine y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
+              <ReferenceLine yAxisId="e1rm" y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
                 label={{ value: 'Poids de corps', position: 'insideBottomLeft', fill: 'hsl(240 12% 60%)', fontSize: 9 }} />
             )}
             {series.map(s => (
               <Line
+                yAxisId="e1rm"
                 key={s.key}
                 type="monotone"
                 data={s.data}
@@ -620,6 +635,7 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
             ))}
             {series.map(s => (
               <Line
+                yAxisId="e1rm"
                 key={`${s.key}-flag`}
                 type="monotone"
                 data={s.flagOverlay}
@@ -634,6 +650,19 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
                 legendType="none"
               />
             ))}
+            <Line
+              yAxisId="rpe"
+              type="monotone"
+              data={rpeSeries}
+              dataKey="difficulty"
+              name="RPE"
+              stroke="hsl(262 83% 66%)"
+              strokeWidth={2}
+              strokeDasharray="4 3"
+              connectNulls
+              dot={{ r: 2.5, fill: 'hsl(262 83% 66%)', strokeWidth: 0 }}
+              legendType="none"
+            />
           </LineChart>
         </ResponsiveContainer>
       ) : (
@@ -649,182 +678,24 @@ interface VariantSectionProps {
   bodyweightOptional: boolean;
 }
 
+// Header-only now (record badge per equipment variant) — the chart used to live here too,
+// duplicating CombinedVariantChart above (once per variant, on top of the one overview
+// chart) with its own separate "1RM & RPE" combo chart. Consolidated into a single chart
+// per her explicit request: the equipment-variant overview above is now the only graph.
 const VariantSection = ({ group, showHeader, bodyweightOptional }: VariantSectionProps) => {
-  const [range, setRange] = useState<RangeFilter>('3m');
-  const [selected, setSelected] = useState<ComboPoint | null>(null);
-
-  // One combined point per date: e1rm (best non-warmup set) and difficulty (session-wide
-  // RPE, same for every set of this exercise that day) tracked independently, so the two
-  // lines below can be read on the same date axis without forcing a value where none was
-  // logged (RPE and 1RM are captured at different times, not always both).
-  const comboChartData = useMemo(() => {
-    const cutoff = rangeCutoffDate(range);
-    const byDate: Record<string, ComboPoint> = {};
-    group.history.forEach(h => {
-      if (cutoff && new Date(h.date + 'T00:00:00') < cutoff) return;
-      const ts = new Date(h.date + 'T00:00:00').getTime();
-      if (!byDate[h.date]) byDate[h.date] = { date: ts };
-      if (!h.isWarmup && (byDate[h.date].e1rm === undefined || h.e1rm > byDate[h.date].e1rm!)) {
-        byDate[h.date].e1rm = h.e1rm;
-        byDate[h.date].weight = h.weight;
-        byDate[h.date].reps = h.reps;
-        byDate[h.date].flagged = !!h.lowLoadFlag;
-        byDate[h.date].flagReason = h.lowLoadFlag?.reason;
-        byDate[h.date].flagNote = h.lowLoadFlag?.note;
-      }
-      if (h.difficulty !== undefined) byDate[h.date].difficulty = h.difficulty;
-    });
-    return Object.values(byDate).sort((a, b) => a.date - b.date);
-  }, [group.history, range]);
-
-  // Overlay pointillé "ne pas prendre ce point au pied de la lettre" : ne couvre que le
-  // point flaggé et ses voisins immédiats (voir buildFlagSplitSeries), rendu PAR-DESSUS la
-  // <Line> e1rm normale ci-dessous sans y toucher — même tracé, donc le pointillé remplace
-  // visuellement le plein exactement sur ce segment.
-  const flaggedE1rmOverlay = useMemo(
-    () => buildFlagSplitSeries(comboChartData, 'e1rm').dashed,
-    [comboChartData]
-  );
-
-  useEffect(() => setSelected(null), [range]);
-
   const nonWarmupHistory = useMemo(() => group.history.filter(h => !h.isWarmup), [group.history]);
   const prSet = nonWarmupHistory.length > 0
     ? nonWarmupHistory.reduce((best, h) => (h.e1rm > best.e1rm ? h : best), nonWarmupHistory[0])
     : null;
   const pr = prSet?.e1rm ?? 0;
 
-  return (
-    <div className="mb-4">
-      {showHeader && (
-        <div className="flex items-center justify-between mb-2 px-1">
-          <h3 className="text-sm font-semibold text-foreground">{group.label ?? 'Sans précision'}</h3>
-          {pr > 0 && prSet && (
-            <span className="text-xs text-primary font-medium">Record : {pr} kg — {formatWeightDisplayFor(prSet.weight, bodyweightOptional)} × {prSet.reps}</span>
-          )}
-        </div>
-      )}
+  if (!showHeader) return null;
 
-      {group.history.length > 1 && (
-        <div className="glass-card p-4 mb-3">
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="text-xs font-semibold text-muted-foreground">
-              1RM estimé & RPE{bodyweightOptional ? ' (1RM relatif au poids de corps)' : ''}
-            </h4>
-            <RangeButtons value={range} onChange={setRange} />
-          </div>
-          {comboChartData.length > 1 ? (
-          <>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(322 100% 60%)', boxShadow: '0 0 6px hsl(322 100% 60%)' }} />
-              <span className="text-[10px] text-muted-foreground">1RM estimé (kg)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(262 83% 66%)', boxShadow: '0 0 6px hsl(262 83% 66%)' }} />
-              <span className="text-[10px] text-muted-foreground">RPE (/10)</span>
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={160}>
-            <LineChart data={comboChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-              <XAxis
-                dataKey="date"
-                type="number"
-                domain={['dataMin', 'dataMax']}
-                scale="time"
-                tickFormatter={(ts: number) => new Date(ts).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
-                tick={chartStyle} axisLine={false} tickLine={false}
-              />
-              <YAxis
-                yAxisId="e1rm"
-                domain={bodyweightOptional ? [(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)] : ['auto', 'auto']}
-                tick={{ ...chartStyle, fill: 'hsl(322 100% 75%)' }} axisLine={false} tickLine={false} width={36}
-              />
-              <YAxis
-                yAxisId="rpe"
-                orientation="right"
-                domain={[0, 10]}
-                tick={{ ...chartStyle, fill: 'hsl(262 83% 76%)' }} axisLine={false} tickLine={false} width={22}
-              />
-              <Tooltip content={CombinedE1rmRpeTooltip(bodyweightOptional)} />
-              {bodyweightOptional && (
-                <ReferenceLine yAxisId="e1rm" y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
-                  label={{ value: 'Poids de corps', position: 'insideBottomLeft', fill: 'hsl(240 12% 60%)', fontSize: 9 }} />
-              )}
-              <Line
-                yAxisId="e1rm"
-                type="monotone"
-                dataKey="e1rm"
-                stroke="hsl(322 100% 60%)"
-                strokeWidth={2.5}
-                connectNulls
-                dot={(props: ComboDotProps) => props.payload.e1rm === undefined ? undefined : (
-                  <circle
-                    key={`dot-${props.index}`}
-                    cx={props.cx}
-                    cy={props.cy}
-                    r={3}
-                    fill="hsl(322 100% 60%)"
-                    onClick={() => setSelected(props.payload)}
-                    style={{ cursor: 'pointer' }}
-                  />
-                )}
-                style={{ filter: 'drop-shadow(0 0 5px hsl(322 100% 60% / 0.6))' }}
-              />
-              <Line
-                yAxisId="e1rm"
-                type="monotone"
-                data={flaggedE1rmOverlay}
-                dataKey="e1rm"
-                stroke="hsl(var(--anomaly))"
-                strokeWidth={2.5}
-                strokeDasharray="5 4"
-                dot={(props: ComboDotProps) => !props.payload.flagged ? undefined : (
-                  <circle
-                    key={`flag-dot-${props.index}`}
-                    cx={props.cx}
-                    cy={props.cy}
-                    r={4}
-                    fill="hsl(var(--anomaly))"
-                    onClick={() => setSelected(props.payload)}
-                    style={{ cursor: 'pointer' }}
-                  />
-                )}
-                legendType="none"
-              />
-              <Line
-                yAxisId="rpe"
-                type="monotone"
-                dataKey="difficulty"
-                stroke="hsl(262 83% 66%)"
-                strokeWidth={2}
-                strokeDasharray="4 3"
-                connectNulls
-                dot={(props: ComboDotProps) => props.payload.difficulty === undefined ? undefined : (
-                  <circle key={`rpe-dot-${props.index}`} cx={props.cx} cy={props.cy} r={2.5} fill="hsl(262 83% 66%)" />
-                )}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-          </>
-          ) : (
-            <p className="text-xs text-muted-foreground text-center py-6">Pas assez de données sur cette période</p>
-          )}
-          {selected && selected.e1rm !== undefined && (
-            <div className="text-center mt-2">
-              <p className="text-xs text-primary font-medium">
-                {new Date(selected.date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })} : {formatWeightDisplayFor(selected.weight ?? 0, bodyweightOptional)} × {selected.reps}
-                {' '}(1RM {selected.e1rm} kg)
-              </p>
-              {selected.flagged && selected.flagReason && (
-                <p className="text-[11px] text-anomaly mt-0.5">
-                  Charge basse : {LOW_LOAD_REASON_LABELS[selected.flagReason]}{selected.flagNote ? ` — ${selected.flagNote}` : ''}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+  return (
+    <div className="flex items-center justify-between mb-2 px-1">
+      <h3 className="text-sm font-semibold text-foreground">{group.label ?? 'Sans précision'}</h3>
+      {pr > 0 && prSet && (
+        <span className="text-xs text-primary font-medium">Record : {pr} kg — {formatWeightDisplayFor(prSet.weight, bodyweightOptional)} × {prSet.reps}</span>
       )}
     </div>
   );
