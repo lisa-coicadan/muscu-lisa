@@ -1,14 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AppData, SessionLog, CardioSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
+import { generateDemoData } from '@/lib/demoData';
 import SetupWizard from '@/components/SetupWizard';
 import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTab from '@/components/StatsTab';
+import { Briefcase, X } from 'lucide-react';
 
 const Index = () => {
   const [data, setData] = useState<AppData>(loadData);
+  // Mode démo (bouton recruteur sur l'écran d'accueil) : `data` contient alors un jeu de
+  // données 100% fictif généré en mémoire (voir src/lib/demoData.ts) — jamais persisté,
+  // pour ne jamais risquer les vraies séances de l'utilisatrice ou de ses amis. Le
+  // useEffect de sauvegarde ci-dessous est explicitement coupé tant que ce flag est actif.
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState(1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sessionProgress, setSessionProgress] = useState<number | null>(null);
@@ -20,8 +27,20 @@ const Index = () => {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
+    if (isDemoMode) return;
     saveData(data);
-  }, [data]);
+  }, [data, isDemoMode]);
+
+  const handleDemoRequest = useCallback(() => {
+    setData(generateDemoData());
+    setIsDemoMode(true);
+  }, []);
+
+  const handleExitDemo = useCallback(() => {
+    setIsDemoMode(false);
+    setData(loadData());
+    setActiveTab(1);
+  }, []);
 
   useEffect(() => {
     const opensKeyboard = (target: EventTarget | null): boolean => {
@@ -97,11 +116,23 @@ const Index = () => {
   }, []);
 
   if (!data.setupComplete) {
-    return <SetupWizard onComplete={handleSetupComplete} />;
+    return <SetupWizard onComplete={handleSetupComplete} onDemoRequest={handleDemoRequest} />;
   }
 
   return (
     <div className="min-h-screen bg-background max-w-lg mx-auto relative overflow-x-hidden">
+      {isDemoMode && (
+        <div className="sticky top-0 z-40 flex items-center gap-2 bg-accent-blue text-primary-foreground px-4 py-2.5 text-sm font-medium">
+          <Briefcase size={14} className="shrink-0" />
+          <span className="flex-1 min-w-0">Demo mode — fictional data, nothing is saved</span>
+          <button
+            onClick={handleExitDemo}
+            className="flex items-center gap-1 shrink-0 bg-black/15 rounded-full px-2.5 py-1 text-xs font-semibold touch-target active:scale-95 transition-transform"
+          >
+            <X size={12} /> Exit
+          </button>
+        </div>
+      )}
       {activeTab === 0 && (
         <CalendarTab data={data} onDaySelect={handleDaySelect} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onDeleteCardioSession={handleDeleteCardioSession} onUpdateCardioSession={handleUpdateCardioSession} onUpdateData={handleUpdateData} />
       )}

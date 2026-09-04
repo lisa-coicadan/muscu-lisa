@@ -7,12 +7,12 @@ import { parseMultiSessionNotes, NOTES_SYNTAX_HELP } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
 import { parseBackupFile } from '@/lib/backupFile';
-import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Zap, Timer, Clock, FileText, X, Calculator, TrendingDown, Infinity as InfinityIcon, Link2, Link2Off, User, Scale, Upload } from 'lucide-react';
+import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Zap, Timer, Clock, FileText, X, Calculator, TrendingDown, Infinity as InfinityIcon, Link2, Link2Off, User, Scale, Upload, Briefcase, GraduationCap } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import BrandMark from './BrandMark';
 import { SortableList, DragHandle } from './SortableBlock';
 
-type WizStep = 'welcome' | 'programName' | 'list' | 'build' | 'notes' | 'goal' | 'methodParams' | 'recap';
+type WizStep = 'welcome' | 'demoIntro' | 'programName' | 'list' | 'build' | 'notes' | 'goal' | 'methodParams' | 'recap';
 type MethodType = '531' | 'cluster' | 'emom';
 
 const METHOD_LABELS: Record<MethodType, string> = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' };
@@ -66,9 +66,10 @@ const WizardProgress = ({ step, total }: { step: number; total: number }) => (
 
 interface SetupWizardProps {
   onComplete: (data: Partial<AppData>) => void;
+  onDemoRequest?: () => void;
 }
 
-const SetupWizard = ({ onComplete }: SetupWizardProps) => {
+const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   const [step, setStep] = useState<WizStep>('welcome');
   const [workoutTypes, setWorkoutTypes] = useState<WorkoutType[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -376,6 +377,66 @@ const SetupWizard = ({ onComplete }: SetupWizardProps) => {
           className="hidden"
           onChange={handleImportBackup}
         />
+
+        {onDemoRequest && (
+          <button
+            onClick={() => setStep('demoIntro')}
+            className="relative flex items-center gap-1.5 text-sm font-medium text-accent-blue touch-target mt-3 active:scale-95 transition-transform"
+          >
+            <Briefcase size={14} /> I'm a recruiter, view a demo
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // ============================================================ Step — Avant la démo (recruteur)
+  if (step === 'demoIntro') {
+    return (
+      <div className="relative min-h-screen bg-app px-4 pt-12 pb-8 overflow-hidden animate-slide-up">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-[-10%] left-[20%] w-64 h-64 bg-accent-blue/15 rounded-full blur-3xl" />
+          <div className="absolute top-[5%] right-[10%] w-56 h-56 bg-accent-purple/15 rounded-full blur-3xl" />
+        </div>
+
+        <div className="relative flex items-center gap-3 mb-6">
+          <button onClick={() => setStep('welcome')} aria-label="Back to home" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
+          <div className="w-9 h-9 rounded-xl bg-accent-blue/10 border border-accent-blue/20 flex items-center justify-center text-accent-blue shrink-0">
+            <Briefcase size={16} />
+          </div>
+          <h2 className="text-2xl font-bold text-foreground">Before you start</h2>
+        </div>
+
+        <div className="relative glass-card p-5 mb-6 space-y-4">
+          <p className="text-sm text-foreground/90 leading-relaxed">
+            This app was born from a personal need: track my workouts exactly how I want, with my own training methods somewhere between strength and hypertrophy.
+          </p>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Built on <span className="text-[#FF5FA2] font-medium">Lovable</span> from March to June, then moved to <span className="text-[#D97757] font-medium">Claude Code</span> to take it to another level: reworked UI, deeper features, new training methods added...
+          </p>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Today, about ten friends use it daily and send me regular feedback. It's constantly evolving — still some small bugs and improvements in progress. I've got plenty of ideas left to build.
+          </p>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            This project gave me a real passion for AI-assisted development, <span className="text-[#D97757] font-medium">Claude Code</span> especially. I completed the <span className="text-foreground font-medium">Claude Code in Action</span> training, and I'm currently preparing for the <span className="text-foreground font-medium">Claude Code Foundation Architect</span> certification, scheduled for late September.
+          </p>
+
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium rounded-full px-2.5 py-1 border text-primary bg-primary/10 border-primary/20">
+              <GraduationCap size={10} /> Claude Code in Action — completed
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium rounded-full px-2.5 py-1 border text-accent-purple bg-accent-purple/10 border-accent-purple/20">
+              <GraduationCap size={10} /> Claude Code Foundation Architect — late September
+            </span>
+          </div>
+        </div>
+
+        <button
+          onClick={onDemoRequest}
+          className="relative w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
+        >
+          See the demo <ChevronRight size={20} />
+        </button>
       </div>
     );
   }
