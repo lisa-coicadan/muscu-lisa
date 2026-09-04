@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog, LowLoadFlag, LowLoadReason } from '@/lib/types';
+import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplay, formatWeightDisplayFor, bodyweightTonnageFraction } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getRecordMessage, getLevel, getLevelMessage, isForceFocusExercise } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate } from '@/lib/tonnage';
-import { LOW_LOAD_REASON_LABELS } from '@/lib/loadAnomaly';
-import { buildFlagSplitSeries } from '@/lib/chartFlagSplit';
-import { ArrowLeft, Trophy, Dumbbell, Plus, Repeat, Flag } from 'lucide-react';
+import { ArrowLeft, Trophy, Dumbbell, Plus, Repeat } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import RangeButtons, { RangeFilter, rangeCutoffDate } from './RangeButtons';
 
@@ -59,9 +57,6 @@ interface HistoryEntry {
   dropSetStage?: number;
   methodType?: '531' | 'cluster' | 'emom';
   supersetGroupId?: string;
-  // "Ne pas prendre ce point au pied de la lettre" — posé en direct (WorkoutTab's bandeau
-  // charge-basse) ou rétroactivement (HistoryList ci-dessous). Voir src/lib/loadAnomaly.ts.
-  lowLoadFlag?: LowLoadFlag;
 }
 
 interface VariantGroup {
@@ -71,7 +66,6 @@ interface VariantGroup {
 
 type DotProps = { cx: number; cy: number; index: number; payload: {
   date: number; value: number | null; weight: number; reps: number;
-  flagged?: boolean; flagReason?: LowLoadReason; flagNote?: string;
 } };
 
 const chartStyle = { fontSize: 10, fill: 'hsl(240 12% 72%)' };
@@ -146,11 +140,6 @@ const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
         return (
           <div key={`${p.name}-${i}`} style={{ color: p.color }}>
             <span style={{ fontWeight: 600 }}>{p.name}</span> — {formatWeightDisplayFor(dp.weight, bodyweightOptional)} × {dp.reps} (1RM {dp.value} kg)
-            {dp.flagged && dp.flagReason && (
-              <div style={{ color: 'hsl(var(--anomaly))', fontSize: 10 }}>
-                Charge basse : {LOW_LOAD_REASON_LABELS[dp.flagReason]}
-              </div>
-            )}
           </div>
         );
       })}
@@ -205,7 +194,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           supersetGroupId: s.supersetGroupId,
           equipment: s.equipment,
           unilateral: s.unilateral,
-          lowLoadFlag: s.lowLoadFlag,
         });
       });
     };
@@ -306,18 +294,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     const sessions = data.sessions.map(s => {
       if (s.id !== sessionId) return s;
       return { ...s, sets: s.sets.map((set, i) => setIndexes.includes(i) ? { ...set, ...patch } : set) };
-    });
-    onUpdateData({ sessions });
-  };
-
-  // Marquage rétroactif "charge basse" sur un set précis d'une séance déjà enregistrée —
-  // un seul set à la fois (contrairement à updateSetVariant qui patch toute une date),
-  // puisque le flag est propre à ce set précis et pas à toute la séance. flag=undefined
-  // retire le marquage.
-  const updateSetLowLoadFlag = (sessionId: string, setIndex: number, flag: LowLoadFlag | undefined) => {
-    const sessions = data.sessions.map(s => {
-      if (s.id !== sessionId) return s;
-      return { ...s, sets: s.sets.map((set, i) => i === setIndex ? { ...set, lowLoadFlag: flag } : set) };
     });
     onUpdateData({ sessions });
   };
@@ -431,7 +407,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             entries={variantGroups.flatMap(g => g.history)}
             bodyweightOptional={bodyweightOptional}
             onUpdateSetVariant={updateSetVariant}
-            onUpdateLowLoadFlag={updateSetLowLoadFlag}
           />
         </>
       )}
@@ -515,12 +490,9 @@ interface CombinedVariantChartProps {
 // (one line per variant, so it's possible to see at a glance whether e.g. barbell and
 // dumbbell strength move together) plus RPE on its own secondary scale — RPE is a single
 // session-wide value, not equipment-specific, so it's one line regardless of how many
-// variants are shown. A flagged point (see src/lib/loadAnomaly.ts) renders in the anomaly
-// color, with the segment connecting it to its neighbors dashed instead of solid (see
-// buildFlagSplitSeries) — never touches its own real value, just how that segment reads.
-// Never renormalizes/converts kg between variants — raw values on a shared axis, even if
-// that makes a lighter variant look visually "flat" near the bottom; that's expected, not
-// a bug (see CLAUDE.md: equipment loads are never comparable).
+// variants are shown. Never renormalizes/converts kg between variants — raw values on a
+// shared axis, even if that makes a lighter variant look visually "flat" near the bottom;
+// that's expected, not a bug (see CLAUDE.md: equipment loads are never comparable).
 const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantChartProps) => {
   const [range, setRange] = useState<RangeFilter>('3m');
   const colorMap = useMemo(() => assignVariantColors(groups.map(g => g.label)), [groups]);
@@ -542,10 +514,9 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
         const data = Object.values(byDate)
           .map(h => ({
             date: new Date(h.date + 'T00:00:00').getTime(), value: h.e1rm, weight: h.weight, reps: h.reps,
-            flagged: !!h.lowLoadFlag, flagReason: h.lowLoadFlag?.reason, flagNote: h.lowLoadFlag?.note,
           }))
           .sort((a, b) => a.date - b.date);
-        return { key, data, color: colorMap.get(key) ?? VARIANT_PALETTE[0], flagOverlay: buildFlagSplitSeries(data, 'value').dashed };
+        return { key, data, color: colorMap.get(key) ?? VARIANT_PALETTE[0] };
       })
       .filter(s => s.data.length > 0); // drop variants the range filter emptied out, from both chart and legend
   }, [groups, range, colorMap]);
@@ -633,23 +604,6 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
                 dot={{ r: 2.5, fill: s.color, strokeWidth: 0 }}
               />
             ))}
-            {series.map(s => (
-              <Line
-                yAxisId="e1rm"
-                key={`${s.key}-flag`}
-                type="monotone"
-                data={s.flagOverlay}
-                dataKey="value"
-                name={s.key}
-                stroke="hsl(var(--anomaly))"
-                strokeWidth={2.5}
-                strokeDasharray="5 4"
-                dot={(props: DotProps) => !props.payload.flagged ? undefined : (
-                  <circle key={`flag-dot-${s.key}-${props.index}`} cx={props.cx} cy={props.cy} r={3.5} fill="hsl(var(--anomaly))" />
-                )}
-                legendType="none"
-              />
-            ))}
             <Line
               yAxisId="rpe"
               type="monotone"
@@ -705,7 +659,6 @@ interface HistoryListProps {
   entries: HistoryEntry[];
   bodyweightOptional: boolean;
   onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => void;
-  onUpdateLowLoadFlag: (sessionId: string, setIndex: number, flag: LowLoadFlag | undefined) => void;
 }
 
 // One unified, most-recent-first list across every equipment variant of this movement —
@@ -715,12 +668,8 @@ interface HistoryListProps {
 // itself stays purely chronological. The charts above stay split by variant on purpose
 // (e1RM isn't comparable across equipment — see exerciseNormalize.ts), only this raw log
 // is merged.
-const HistoryList = ({ entries, bodyweightOptional, onUpdateSetVariant, onUpdateLowLoadFlag }: HistoryListProps) => {
+const HistoryList = ({ entries, bodyweightOptional, onUpdateSetVariant }: HistoryListProps) => {
   const [editingDate, setEditingDate] = useState<string | null>(null);
-  // Édition rétroactive du flag charge-basse, un set à la fois — clé `${sessionId}:${setIndex}`
-  // pour identifier précisément quel set de quelle séance est en cours d'édition.
-  const [editingLowLoadKey, setEditingLowLoadKey] = useState<string | null>(null);
-  const [lowLoadNoteDraft, setLowLoadNoteDraft] = useState<string>('');
 
   const groupedByDate = useMemo(() => {
     const map: Record<string, HistoryEntry[]> = {};
@@ -809,33 +758,13 @@ const HistoryList = ({ entries, bodyweightOptional, onUpdateSetVariant, onUpdate
               </div>
             ) : null}
             <div className="space-y-1">
-              {sets.map((s, i) => {
-                const lowLoadKey = `${s.sessionId}:${s.setIndex}`;
-                const isEditingLowLoad = editingLowLoadKey === lowLoadKey;
-                return (
+              {sets.map((s, i) => (
                 <div key={i} className="bg-secondary rounded-lg px-3 py-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between">
                     <span className="text-sm text-foreground font-mono">{formatWeightDisplayFor(s.weight, bodyweightOptional)} × {s.reps}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-xs text-muted-foreground">1RM: {s.e1rm} kg</span>
-                      {!isLive && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLowLoadNoteDraft(s.lowLoadFlag?.note ?? '');
-                            setEditingLowLoadKey(isEditingLowLoad ? null : lowLoadKey);
-                          }}
-                          className={`touch-target p-1 -m-1 ${s.lowLoadFlag ? 'text-anomaly' : 'text-muted-foreground/50 active:text-anomaly'}`}
-                          aria-label={s.lowLoadFlag ? `Charge basse : ${LOW_LOAD_REASON_LABELS[s.lowLoadFlag.reason]}` : 'Marquer cette charge comme non représentative'}
-                          aria-pressed={isEditingLowLoad}
-                          title="Charge basse"
-                        >
-                          <Flag size={12} />
-                        </button>
-                      )}
-                    </div>
+                    <span className="text-xs text-muted-foreground">1RM: {s.e1rm} kg</span>
                   </div>
-                  {(s.isWarmup || s.dropSetStage || s.methodType || s.supersetGroupId || s.lowLoadFlag) && (
+                  {(s.isWarmup || s.dropSetStage || s.methodType || s.supersetGroupId) && (
                     <div className="flex items-center gap-1 mt-1 flex-wrap">
                       {s.isWarmup && (
                         <span className="text-[9px] text-muted-foreground bg-background/60 px-1.5 py-0.5 rounded-full">Échauffement</span>
@@ -858,49 +787,10 @@ const HistoryList = ({ entries, bodyweightOptional, onUpdateSetVariant, onUpdate
                       {s.supersetGroupId && (
                         <span className="text-[9px] text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">Superset</span>
                       )}
-                      {s.lowLoadFlag && (
-                        <span className="text-[9px] text-anomaly bg-anomaly/10 px-1.5 py-0.5 rounded-full">
-                          {LOW_LOAD_REASON_LABELS[s.lowLoadFlag.reason]}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {isEditingLowLoad && (
-                    <div className="flex flex-col gap-1.5 mt-2 bg-background/40 rounded-lg p-2">
-                      <div className="flex gap-1.5 flex-wrap">
-                        {(Object.keys(LOW_LOAD_REASON_LABELS) as LowLoadReason[]).map(reason => (
-                          <button
-                            key={reason}
-                            type="button"
-                            onClick={() => {
-                              const note = lowLoadNoteDraft.trim();
-                              onUpdateLowLoadFlag(s.sessionId, s.setIndex, { reason, ...(note ? { note } : {}) });
-                              setEditingLowLoadKey(null);
-                            }}
-                            className="touch-target px-2 rounded-lg text-[10px] font-medium bg-anomaly/15 text-anomaly active:bg-anomaly/25 transition-colors"
-                          >
-                            {LOW_LOAD_REASON_LABELS[reason]}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => { onUpdateLowLoadFlag(s.sessionId, s.setIndex, undefined); setEditingLowLoadKey(null); }}
-                          className="touch-target px-2 rounded-lg text-[10px] font-medium bg-secondary text-muted-foreground active:text-foreground transition-colors"
-                        >
-                          {s.lowLoadFlag ? 'Retirer le marquage' : 'Annuler'}
-                        </button>
-                      </div>
-                      <input
-                        type="text"
-                        value={lowLoadNoteDraft}
-                        onChange={e => setLowLoadNoteDraft(e.target.value)}
-                        placeholder="Préciser (optionnel, avec un des boutons ci-dessus)"
-                        className="w-full bg-transparent border border-anomaly/20 rounded-lg px-2 py-1 text-[11px] text-foreground placeholder:text-muted-foreground/60 touch-target"
-                      />
                     </div>
                   )}
                 </div>
-              );})}
+              ))}
             </div>
           </div>
         );

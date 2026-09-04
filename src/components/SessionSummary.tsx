@@ -3,7 +3,6 @@ import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABEL
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getFranceRecord, getRecordMessage, getLevel, getLevelMessage } from '@/lib/strengthStandards';
-import { LOW_LOAD_REASON_LABELS } from '@/lib/loadAnomaly';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy } from 'lucide-react';
@@ -367,7 +366,6 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             const method = methodByName.get(name);
             const hasMethod = !!method;
             const methodColorClass = method?.type === 'cluster' ? 'text-accent-purple' : method?.type === 'emom' ? 'text-accent-blue' : 'text-primary';
-            const lowLoadFlag = sets.find(s => s.lowLoadFlag)?.lowLoadFlag;
 
             return (
               <div key={name} className="glass-card p-4">
@@ -406,12 +404,6 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                     </span>
                   </div>
                 )}
-                {lowLoadFlag && (
-                  <p className="text-xs text-anomaly font-medium mt-2">
-                    Charge basse : {LOW_LOAD_REASON_LABELS[lowLoadFlag.reason]}
-                    {lowLoadFlag.note ? ` — ${lowLoadFlag.note}` : ''}
-                  </p>
-                )}
               </div>
             );
           })}
@@ -434,7 +426,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
           {/* Difficulty 1-10 */}
           <div className="glass-card p-4 mb-4">
             <div className="flex items-center justify-between mb-3">
-              <label className="text-xs text-muted-foreground">Comment tu t'es sentie ?</label>
+              <label className="text-xs text-muted-foreground">RPE de la séance</label>
               <span className="text-sm font-bold text-foreground">{difficulty}/10</span>
             </div>
             <input

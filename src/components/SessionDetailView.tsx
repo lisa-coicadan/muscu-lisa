@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { SessionLog, SetLog, AppData, calculate1RM, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
+import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
 
 interface SessionDetailViewProps {
@@ -251,13 +252,25 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   const cancelEdit = () => setEditing(false);
 
   const saveEdit = () => {
+    // Same rule as WorkoutTab: a Force exercise's RPE is the average of its own sets'
+    // per-set rating, not a separately-entered manual value — recomputed here in case a
+    // per-set slider changed since editExerciseDifficulty was last set.
+    const mergedExerciseDifficulty = { ...editExerciseDifficulty };
+    new Set(editSets.map(s => s.exerciseId)).forEach(exerciseId => {
+      const exerciseSets = editSets.filter(s => s.exerciseId === exerciseId);
+      const exName = exerciseSets[0]?.exerciseName;
+      if (!exName || !isForceFocusExercise({ name: exName })) return;
+      const rated = exerciseSets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
+      if (rated.length === 0) return;
+      mergedExerciseDifficulty[exerciseId] = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
+    });
     onUpdate({
       ...session,
       date: editDate,
       sets: editSets,
       duration: editDuration || 60,
       difficulty: editDifficulty,
-      exerciseDifficulty: editExerciseDifficulty,
+      exerciseDifficulty: mergedExerciseDifficulty,
       notes: editNotes,
     });
     setEditing(false);
@@ -314,7 +327,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   // Retroactive équipement/unilatéral/échauffement/drop-set correction — everything except
   // reps/weight (above) and method, which stays out of scope for a past session (531/
   // Cluster/EMOM's week/cycle bookkeeping isn't something this screen re-derives).
-  const updateEditSetTags = (index: number, patch: Partial<Pick<SetLog, 'equipment' | 'unilateral' | 'isWarmup' | 'dropSetStage'>>) => {
+  const updateEditSetTags = (index: number, patch: Partial<Pick<SetLog, 'equipment' | 'unilateral' | 'isWarmup' | 'dropSetStage' | 'rpe'>>) => {
     const updated = [...editSets];
     updated[index] = { ...updated[index], ...patch };
     setEditSets(updated);
@@ -831,22 +844,35 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                     <Trash2 size={14} />
                   </button>
                 </div>
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-[10px] text-muted-foreground shrink-0">RPE</span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={editExerciseDifficulty[exerciseId] ?? 5}
-                    onChange={e => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: parseInt(e.target.value) }))}
-                    className="flex-1 accent-accent-blue"
-                    aria-label={`RPE, ${name}`}
-                  />
-                  <span className="text-xs text-accent-blue font-mono w-10 text-right shrink-0">
-                    {editExerciseDifficulty[exerciseId] ?? '—'}/10
-                  </span>
-                </div>
+                {isForceFocusExercise({ name }) ? (
+                  (() => {
+                    const rated = sets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
+                    if (rated.length === 0) return null;
+                    const avg = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
+                    return (
+                      <p className="text-[10px] text-accent-blue font-medium mb-3">
+                        RPE moyen des séries : {avg}/10
+                      </p>
+                    );
+                  })()
+                ) : (
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-[10px] text-muted-foreground shrink-0">RPE</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={10}
+                      step={1}
+                      value={editExerciseDifficulty[exerciseId] ?? 5}
+                      onChange={e => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: parseInt(e.target.value) }))}
+                      className="flex-1 accent-accent-blue"
+                      aria-label={`RPE, ${name}`}
+                    />
+                    <span className="text-xs text-accent-blue font-mono w-10 text-right shrink-0">
+                      {editExerciseDifficulty[exerciseId] ?? '—'}/10
+                    </span>
+                  </div>
+                )}
                 <div className="space-y-2">
                   {sets.map((s, localIdx) => {
                     const gi = globalIndices[localIdx];
@@ -918,6 +944,24 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                             ))}
                           </select>
                         </div>
+                        {isForceFocusExercise({ name }) && !s.isWarmup && (
+                          <div className="flex items-center gap-2 mt-1.5 pl-10">
+                            <span className="text-[10px] text-muted-foreground shrink-0">RPE</span>
+                            <input
+                              type="range"
+                              min={1}
+                              max={10}
+                              step={1}
+                              value={s.rpe ?? 5}
+                              onChange={e => updateEditSetTags(gi, { rpe: parseInt(e.target.value, 10) })}
+                              className="flex-1 accent-accent-blue"
+                              aria-label={`RPE série ${localIdx + 1}, ${name}`}
+                            />
+                            <span className="text-[10px] text-accent-blue font-mono w-8 text-right shrink-0">
+                              {s.rpe ?? '—'}/10
+                            </span>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

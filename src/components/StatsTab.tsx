@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName, LowLoadReason } from '@/lib/types';
+import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
-import { LOW_LOAD_REASON_LABELS } from '@/lib/loadAnomaly';
-import { buildFlagSplitSeries } from '@/lib/chartFlagSplit';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { calculatePaceMinPerKm, formatCardioDuration, formatPace, formatCardioDistance } from '@/lib/cardio';
 import { Trophy, Scale, Crown, ChevronDown, Search, X, Plus, Dumbbell } from 'lucide-react';
@@ -26,7 +24,6 @@ type PR = { name: string; e1rm: number; weight: number; reps: number; date: stri
 type DotRenderProps = { cx: number; cy: number; index: number; payload: { id: string; programName?: string; isCardio?: boolean; isDeload?: boolean; isPRTest?: boolean } };
 type E1rmDotProps = { cx: number; cy: number; index: number; payload: {
   date: number; e1rm: number | null; weight: number; reps: number;
-  flagged?: boolean; flagReason?: LowLoadReason; flagNote?: string;
 } };
 
 const daysAgo = (dateStr: string) => {
@@ -233,18 +230,18 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   // an active 5/3/1 / Cluster / EMOM method — one line chart each so she can see whether
   // the structured programming is actually driving progress.
   const methodE1rmEvolution = useMemo(() => {
-    const byName: Record<string, { date: string; e1rm: number; weight: number; reps: number; lowLoadFlag?: { reason: LowLoadReason; note?: string } }[]> = {};
+    const byName: Record<string, { date: string; e1rm: number; weight: number; reps: number }[]> = {};
     methodExerciseNames.forEach(name => { byName[name] = []; });
     data.sessions.forEach(session => {
       const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
-      const bestByName: Record<string, { e1rm: number; weight: number; reps: number; lowLoadFlag?: { reason: LowLoadReason; note?: string } }> = {};
+      const bestByName: Record<string, { e1rm: number; weight: number; reps: number }> = {};
       session.sets.forEach(s => {
         if (!s.completed || s.failed || s.isWarmup || s.reps <= 0) return;
         if (s.weight <= 0 && !isBodyweightOptionalExercise(s.exerciseName)) return;
         const canon = resolveSetVariantName(s);
         if (!methodExerciseNames.has(canon)) return;
         const e1 = computeBodyweightAdjustedE1RM(s, bw);
-        if (!bestByName[canon] || e1 > bestByName[canon].e1rm) bestByName[canon] = { e1rm: e1, weight: s.weight, reps: s.reps, lowLoadFlag: s.lowLoadFlag };
+        if (!bestByName[canon] || e1 > bestByName[canon].e1rm) bestByName[canon] = { e1rm: e1, weight: s.weight, reps: s.reps };
       });
       Object.entries(bestByName).forEach(([name, best]) => {
         byName[name].push({ date: session.date, ...best });
@@ -257,9 +254,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           .sort((a, b) => a.date.localeCompare(b.date))
           .map(p => ({
             date: new Date(p.date).getTime(), e1rm: p.e1rm as number | null, weight: p.weight, reps: p.reps,
-            flagged: !!p.lowLoadFlag, flagReason: p.lowLoadFlag?.reason, flagNote: p.lowLoadFlag?.note,
           }));
-        return { name, points: sortedPoints, flagOverlay: buildFlagSplitSeries(sortedPoints, 'e1rm').dashed };
+        return { name, points: sortedPoints };
       });
   }, [methodExerciseNames, data.sessions, data.bodyWeightLogs]);
 
@@ -589,7 +585,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 {pr ? (
                   <p className="text-xs text-muted-foreground mt-0.5">
                     <span className="text-base font-bold text-primary">{pr.e1rm} kg</span>
-                    {' '}1RM théorique · {pr.reps} × {formatWeightDisplay(pr.weight, name)} — il y a {daysAgo(pr.date)}j
+                    {' '}1RM théorique · <span className="text-sm font-semibold text-foreground">{pr.reps} × {formatWeightDisplay(pr.weight, name)}</span> — il y a {daysAgo(pr.date)}j
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground mt-0.5">Pas encore de série enregistrée pour ce mouvement.</p>
@@ -622,7 +618,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             <span className="text-sm text-muted-foreground">1RM théorique</span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            {pr.reps} × {formatWeightDisplay(pr.weight, pr.name)} — il y a {daysAgo(pr.date)} jour{daysAgo(pr.date) > 1 ? 's' : ''}
+            <span className="text-sm font-semibold text-foreground">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span> — il y a {daysAgo(pr.date)} jour{daysAgo(pr.date) > 1 ? 's' : ''}
           </p>
         </div>
       ))}
@@ -666,7 +662,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           </button>
           {e1rmOpen && (
           <div className="px-4 pb-4 space-y-4">
-            {methodE1rmEvolution.map(({ name, points, flagOverlay }) => (
+            {methodE1rmEvolution.map(({ name, points }) => (
               <div key={name}>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-medium text-foreground">{name}</span>
@@ -712,26 +708,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                       )}
                       style={{ filter: 'drop-shadow(0 0 5px hsl(322 100% 60% / 0.7))' }}
                     />
-                    <Line
-                      type="monotone"
-                      data={flagOverlay}
-                      dataKey="e1rm"
-                      stroke="hsl(var(--anomaly))"
-                      strokeWidth={2.5}
-                      strokeDasharray="5 4"
-                      dot={(props: E1rmDotProps) => !props.payload.flagged ? undefined : (
-                        <circle
-                          key={`e1rm-flag-dot-${name}-${props.index}`}
-                          cx={props.cx}
-                          cy={props.cy}
-                          r={3}
-                          fill="hsl(var(--anomaly))"
-                          onClick={() => setSelectedE1rmPoint(prev => ({ ...prev, [name]: props.payload }))}
-                          style={{ cursor: 'pointer' }}
-                        />
-                      )}
-                      legendType="none"
-                    />
                   </LineChart>
                 </ResponsiveContainer>
                 {selectedE1rmPoint[name] && (
@@ -739,12 +715,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                     <p className="text-[10px] text-primary font-medium">
                       {new Date(selectedE1rmPoint[name].date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })} : {formatWeightDisplay(selectedE1rmPoint[name].weight, name)} × {selectedE1rmPoint[name].reps}
                     </p>
-                    {selectedE1rmPoint[name].flagged && selectedE1rmPoint[name].flagReason && (
-                      <p className="text-[9px] text-anomaly mt-0.5">
-                        Charge basse : {LOW_LOAD_REASON_LABELS[selectedE1rmPoint[name].flagReason]}
-                        {selectedE1rmPoint[name].flagNote ? ` — ${selectedE1rmPoint[name].flagNote}` : ''}
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
