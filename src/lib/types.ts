@@ -353,10 +353,10 @@ export const WORKOUT_COLORS = [
   '262 83% 66%',  // violet (= --accent-purple)
   '322 100% 60%', // magenta (= --primary)
   '38 92% 52%',   // amber (= --warning)
-  '231 90% 65%',  // indigo
-  '174 88% 50%',  // teal
+  '221 83% 63%',  // blue (distinct from cyan and violet)
+  '145 85% 50%',  // green (= --success)
   '356 88% 58%',  // red (= --destructive)
-  '54 95% 58%',   // yellow
+  '88 85% 55%',   // lime
 ];
 
 export const DEFAULT_APP_DATA: AppData = {
