@@ -45,6 +45,28 @@ describe('linkSuperset / unlinkSuperset', () => {
   });
 });
 
+describe('linkSuperset — setsCount fallback', () => {
+  it('falls back to 4 sets when exercise A is not found in the list', () => {
+    const exercises = [exercise({ id: 'b', sets: 2 })];
+    const linked = linkSuperset(exercises, 'missing-a', 'b');
+    const b = linked.find(e => e.id === 'b')!;
+    expect(b.sets).toBe(4);
+    expect(b.supersetRole).toBe('B');
+  });
+
+  it('falls back to 4 sets when exercise A has no sets defined', () => {
+    const exercises: Exercise[] = [
+      { id: 'a', name: 'a', sets: undefined as unknown as number, reps: 10 },
+      exercise({ id: 'b', sets: 2 }),
+    ];
+    const linked = linkSuperset(exercises, 'a', 'b');
+    const a = linked.find(e => e.id === 'a')!;
+    const b = linked.find(e => e.id === 'b')!;
+    expect(a.sets).toBe(4);
+    expect(b.sets).toBe(4);
+  });
+});
+
 describe('getSupersetPartner', () => {
   it('returns the linked partner regardless of which id is queried', () => {
     const linked = linkSuperset([exercise({ id: 'a' }), exercise({ id: 'b' })], 'a', 'b');
@@ -88,5 +110,14 @@ describe('buildExerciseBlocks / flattenBlocks', () => {
     );
     const blocks = buildExerciseBlocks(linked);
     expect(flattenBlocks(blocks, linked).map(e => e.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('collapses an orphaned superset (partner deleted from the list) into a solo block without crashing', () => {
+    const orphan = exercise({ id: 'a', supersetGroupId: 'ss-orphan', supersetRole: 'A' as const });
+    const blocks = buildExerciseBlocks([orphan, exercise({ id: 'c' })]);
+    expect(blocks).toEqual([
+      { key: 'ss-orphan', exerciseIds: ['a'], isSuperset: false },
+      { key: 'c', exerciseIds: ['c'], isSuperset: false },
+    ]);
   });
 });

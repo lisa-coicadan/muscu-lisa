@@ -33,6 +33,13 @@ describe('generateBonusStage', () => {
     expect(bonus.weight).toBe(100);
     expect(bonus.reps).toBe(1);
   });
+
+  it('rounds a small target through the light (<15kg, 0.5kg step) roundWeightSmart tier', () => {
+    const bonus = generateBonusStage(14);
+    // 14 * 1.02 = 14.28 -> 0.5kg tier: 14.28/0.5 = 28.56 -> rounds to 29 -> 14.5
+    expect(bonus.weight).toBe(14.5);
+    expect(bonus.reps).toBe(1);
+  });
 });
 
 describe('getOuvertureGuidance', () => {

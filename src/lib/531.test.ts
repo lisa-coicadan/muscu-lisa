@@ -74,6 +74,11 @@ describe('computeNextFiveThreeOneWeekState', () => {
       .toEqual({ currentWeek: 3, currentCycle: 2, cycleAdvanced: false });
   });
 
+  it('advances naturally from week 3 into week 4 (deload) without skipNextDeload', () => {
+    expect(computeNextFiveThreeOneWeekState({ currentWeek: 3, currentCycle: 2 }))
+      .toEqual({ currentWeek: 4, currentCycle: 2, skipNextDeload: undefined, cycleAdvanced: false });
+  });
+
   it('advances to a new cycle after the natural week 4', () => {
     expect(computeNextFiveThreeOneWeekState({ currentWeek: 4, currentCycle: 2 }))
       .toEqual({ currentWeek: 1, currentCycle: 3, cycleAdvanced: true });

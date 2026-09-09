@@ -113,4 +113,40 @@ describe('compareCardioSession', () => {
     expect(result.distance?.last).toBe(4.5);
     expect(result.distance?.average).toBe(3.75);
   });
+
+  it('falls back to distance for the headline when pace is not computable (current distance logged as 0)', () => {
+    // distanceKm: 0 on the current session makes calculatePaceMinPerKm return null (pace
+    // block stays null entirely), but distance is still !== undefined so its block exists
+    // and is comparable against a prior session with real distance.
+    const result = compareCardioSession(
+      { durationMinutes: 30, distanceKm: 0 },
+      [{ date: '2026-07-01', durationMinutes: 25, distanceKm: 5 }]
+    );
+    expect(result.pace).toBeNull();
+    expect(result.headline).toEqual({ metric: 'distance', improved: false });
+  });
+
+  it('treats an explicit distanceKm: 0 as a real logged value, distinct from "not logged" (undefined)', () => {
+    // Unlike the "no distance logged" case above (where distance is null), a session
+    // explicitly logged at 0km still produces a real (non-null) distance metric.
+    const result = compareCardioSession({ durationMinutes: 20, distanceKm: 0 }, []);
+    expect(result.distance).not.toBeNull();
+    expect(result.distance?.current).toBe(0);
+    expect(result.distance?.last).toBeNull();
+    expect(result.distance?.improved).toBeNull();
+  });
+
+  it('treats a strict equality with the last session as "not improved" (uses > , not >=)', () => {
+    const result = compareCardioSession(
+      { durationMinutes: 30, distanceKm: 5 },
+      [{ date: '2026-07-01', durationMinutes: 30, distanceKm: 5 }]
+    );
+    expect(result.distance?.improved).toBe(false);
+    expect(result.distance?.changePercent).toBe(0);
+    expect(result.pace?.improved).toBe(false);
+    expect(result.pace?.changePercent).toBe(0);
+    expect(result.duration.improved).toBe(false);
+    expect(result.duration.changePercent).toBe(0);
+    expect(result.headline).toEqual({ metric: 'pace', improved: false });
+  });
 });

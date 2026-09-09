@@ -123,6 +123,23 @@ describe('parseSessionNotes', () => {
       { name: 'Dips', sets: 3, reps: 10 },
     ]);
   });
+
+  it('rejects the whole line — including a valid clause A — when clause B has no usable name', () => {
+    const result = parseSessionNotes('Push\n3x8 Squat + 10kg');
+    expect(result.exercises).toHaveLength(0);
+    expect(result.unrecognizedLines).toEqual(['3x8 Squat + 10kg']);
+  });
+
+  it('rejects the whole line when clause A itself has no sets/reps, even if clause B does', () => {
+    const result = parseSessionNotes('Push\ndéveloppé militaire + 3x8 dips');
+    expect(result.exercises).toHaveLength(0);
+    expect(result.unrecognizedLines).toEqual(['développé militaire + 3x8 dips']);
+  });
+
+  it('parses a French decimal-comma weight ("10,5kg")', () => {
+    const result = parseSessionNotes('Push\nDéveloppé couché : 3x8 à 10,5kg');
+    expect(result.exercises).toEqual([{ name: 'Développé couché', sets: 3, reps: 8, weight: 10.5 }]);
+  });
 });
 
 describe('parseMultiSessionNotes', () => {
@@ -154,5 +171,16 @@ describe('parseMultiSessionNotes', () => {
       'Séance : Push\nDips : 3x10\nSéance : Pull\nTractions : 3x8\nSéance : Legs\nSquat : 3x5'
     );
     expect(results.map(r => r.sessionName)).toEqual(['Push', 'Pull', 'Legs']);
+  });
+
+  it('yields a session with 0 exercises when all its lines are unrecognized', () => {
+    const results = parseMultiSessionNotes(
+      'Séance : Push\nne pas oublier de bien manger\nSéance : Pull\nTractions : 3x8'
+    );
+    expect(results).toHaveLength(2);
+    expect(results[0].sessionName).toBe('Push');
+    expect(results[0].exercises).toHaveLength(0);
+    expect(results[0].unrecognizedLines).toEqual(['ne pas oublier de bien manger']);
+    expect(results[1].exercises).toHaveLength(1);
   });
 });

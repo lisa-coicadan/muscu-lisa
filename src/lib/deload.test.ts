@@ -112,6 +112,42 @@ describe('getFatigueCriterion', () => {
     ];
     expect(getFatigueCriterion(sessions, now).consecutiveTrue).toBe(false);
   });
+
+  it('does not trigger avgTrue at exactly 7.7 (just under the 7.8 threshold), with 4 valid sessions', () => {
+    const sessions = [
+      session({ date: '2026-06-19', difficulty: 8 }),
+      session({ date: '2026-06-17', difficulty: 8 }),
+      session({ date: '2026-06-15', difficulty: 7.5 }),
+      session({ date: '2026-06-10', difficulty: 7.3 }),
+    ];
+    const result = getFatigueCriterion(sessions, now);
+    expect(result.avgValue).toBe(7.7);
+    expect(result.avgTrue).toBe(false);
+  });
+});
+
+describe('getFatigueCriterion — 14-day window boundary (FATIGUE_WINDOW_DAYS)', () => {
+  const now = new Date('2026-06-20T12:00:00');
+
+  it('includes a session exactly 13 days old', () => {
+    const sessions = [
+      session({ date: '2026-06-19', difficulty: 8 }),
+      session({ date: '2026-06-18', difficulty: 8 }),
+      session({ date: '2026-06-17', difficulty: 8 }),
+      session({ date: '2026-06-07', difficulty: 8 }), // 13 days before now
+    ];
+    expect(getFatigueCriterion(sessions, now).avgValue).toBe(8);
+  });
+
+  it('excludes a session exactly 14 days old, leaving avgValue null (only 3 count)', () => {
+    const sessions = [
+      session({ date: '2026-06-19', difficulty: 8 }),
+      session({ date: '2026-06-18', difficulty: 8 }),
+      session({ date: '2026-06-17', difficulty: 8 }),
+      session({ date: '2026-06-06', difficulty: 8 }), // 14 days before now
+    ];
+    expect(getFatigueCriterion(sessions, now).avgValue).toBeNull();
+  });
 });
 
 describe('getTonnageStagnationCriterion', () => {
@@ -142,6 +178,62 @@ describe('getTonnageStagnationCriterion', () => {
     const sessions = [session({ date: '2026-06-25', sets: [set(100, 10)] })];
     const result = getTonnageStagnationCriterion(sessions, [], now);
     expect(result.stagnant).toBe(false);
+    expect(result.pctChange).toBeNull();
+  });
+
+  it('is stagnant at exactly +2% (on the threshold)', () => {
+    const sessions = [
+      session({ date: '2026-06-24', sets: [set(1020, 1)] }), // day 5 -> window A: 1020
+      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B: 1000
+    ];
+    const result = getTonnageStagnationCriterion(sessions, [], now);
+    expect(result.pctChange).toBe(2);
+    expect(result.stagnant).toBe(true);
+  });
+
+  it('is no longer stagnant at +2.1% (just past the threshold)', () => {
+    const sessions = [
+      session({ date: '2026-06-24', sets: [set(1021, 1)] }), // day 5 -> window A: 1021
+      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B: 1000
+    ];
+    const result = getTonnageStagnationCriterion(sessions, [], now);
+    expect(result.pctChange).toBe(2.1);
+    expect(result.stagnant).toBe(false);
+  });
+
+  it('counts day 13 in window A, not window B', () => {
+    const sessions = [
+      session({ date: '2026-06-16', sets: [set(500, 1)] }), // day 13 -> window A
+      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B
+    ];
+    const result = getTonnageStagnationCriterion(sessions, [], now);
+    expect(result.pctChange).toBe(-50); // (500-1000)/1000
+  });
+
+  it('counts day 14 in window B, not window A', () => {
+    const sessions = [
+      session({ date: '2026-06-15', sets: [set(500, 1)] }), // day 14 -> window B, not A
+      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B
+    ];
+    const result = getTonnageStagnationCriterion(sessions, [], now);
+    expect(result.pctChange).toBe(-100); // window A empty (0), window B = 500+1000=1500
+  });
+
+  it('counts day 27 in window B', () => {
+    const sessions = [
+      session({ date: '2026-06-24', sets: [set(200, 1)] }), // day 5 -> window A
+      session({ date: '2026-06-02', sets: [set(500, 1)] }), // day 27 -> window B
+    ];
+    const result = getTonnageStagnationCriterion(sessions, [], now);
+    expect(result.pctChange).toBe(-60); // (200-500)/500
+  });
+
+  it('excludes day 28 entirely (past window B), leaving pctChange null when nothing else is in window B', () => {
+    const sessions = [
+      session({ date: '2026-06-24', sets: [set(200, 1)] }), // day 5 -> window A
+      session({ date: '2026-06-01', sets: [set(500, 1)] }), // day 28 -> outside both windows
+    ];
+    const result = getTonnageStagnationCriterion(sessions, [], now);
     expect(result.pctChange).toBeNull();
   });
 });
@@ -211,6 +303,17 @@ describe('evaluateDeloadCriteria reasons', () => {
     });
     const { timeWeeks } = evaluateDeloadCriteria(d, new Date('2026-06-25T12:00:00'));
     expect(timeWeeks).toBe(2);
+  });
+});
+
+describe('evaluateDeloadCriteria — time threshold boundary', () => {
+  it('does not trigger `time` at exactly 3 consecutive weeks (just under the 4-week threshold)', () => {
+    const sessions = [
+      session({ date: '2026-06-30' }), session({ date: '2026-07-07' }), session({ date: '2026-07-14' }),
+    ];
+    const { time, timeWeeks } = evaluateDeloadCriteria(data({ sessions }), new Date('2026-07-20'));
+    expect(timeWeeks).toBe(3);
+    expect(time).toBe(false);
   });
 });
 

@@ -72,6 +72,13 @@ describe('computeSetTonnage', () => {
   it('doubles a unilateral bodyweight-driven set on top of the bodyweight fraction', () => {
     expect(computeSetTonnage({ weight: 0, reps: 8, exerciseName: 'Tractions lestées', unilateral: true }, 70)).toBe(1120); // 70*8*2
   });
+
+  it('combines assistance AND unilateral together: clamp/assist first, doubling applied after', () => {
+    // (70*1 + -20) = 50 effective weight, *10 reps = 500, doubled for unilateral = 1000.
+    expect(computeSetTonnage({ weight: -20, reps: 10, exerciseName: 'Tractions élastique', unilateral: true }, 70)).toBe(1000);
+    // Assistance clamp still applies before doubling: 0 effective weight stays 0 even doubled.
+    expect(computeSetTonnage({ weight: -100, reps: 10, exerciseName: 'Dips élastique', unilateral: true }, 70)).toBe(0);
+  });
 });
 
 describe('computeBodyweightAdjustedE1RM', () => {

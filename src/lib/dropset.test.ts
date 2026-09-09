@@ -57,4 +57,10 @@ describe('getDropSetStage', () => {
   it('does not clamp an assisted (negative) weight to 0', () => {
     expect(getDropSetStage(-20, 10, 1, config).weight).toBe(-23);
   });
+
+  it('rounds to the nearest 0.5kg for a light anchor load (< 15kg)', () => {
+    // 12 - 12*0.15*1 = 10.2 -> rounds to nearest 0.5kg = 10 (finest rounding tier,
+    // unlike the 1kg/2.5kg tiers exercised by the other cases above)
+    expect(getDropSetStage(12, 8, 1, config)).toEqual({ weight: 10, reps: 6 });
+  });
 });

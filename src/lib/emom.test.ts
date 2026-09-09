@@ -49,4 +49,14 @@ describe('getEmomConfig', () => {
     expect(config.repsPerMinute).toBe(3);
     expect(config.percentage).toBe(0.77);
   });
+
+  it('recomputes the default percentage from the provided duration/reps when percentage is omitted', () => {
+    const config = getEmomConfig({ type: 'emom', trainingMax: 100, durationMinutes: 15, repsPerMinute: 3 });
+    expect(config.durationMinutes).toBe(15);
+    expect(config.repsPerMinute).toBe(3);
+    // 92 - 2*(15-6) - 7*(3-1) = 92 - 18 - 14 = 60, using the PROVIDED duration/reps,
+    // not EMOM_DEFAULT_DURATION_MINUTES/EMOM_DEFAULT_REPS_PER_MINUTE.
+    expect(config.percentage).toBeCloseTo(0.60);
+    expect(config.percentage).not.toBeCloseTo(getDefaultEmomPercentage(EMOM_DEFAULT_DURATION_MINUTES, EMOM_DEFAULT_REPS_PER_MINUTE));
+  });
 });

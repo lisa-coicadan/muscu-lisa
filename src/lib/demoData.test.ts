@@ -36,5 +36,12 @@ describe('generateDemoData', () => {
     const b = generateDemoData();
     expect(a.sessions.map(s => s.id)).toEqual(b.sessions.map(s => s.id));
     expect(a.sessions.map(s => s.sets.length)).toEqual(b.sessions.map(s => s.sets.length));
+    // Comparer aussi les valeurs réellement générées (pas seulement les compteurs) : un bug
+    // qui décale l'ordre de consommation du générateur aléatoire (ex. un appel rng() en plus
+    // ou en moins quelque part) pourrait produire les mêmes compteurs par coïncidence tout en
+    // renvoyant des poids/reps différents.
+    const valuesA = a.sessions.flatMap(s => s.sets.map(set => ({ weight: set.weight, reps: set.reps })));
+    const valuesB = b.sessions.flatMap(s => s.sets.map(set => ({ weight: set.weight, reps: set.reps })));
+    expect(valuesA).toEqual(valuesB);
   });
 });

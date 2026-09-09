@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup } from './storage';
+import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, updateData } from './storage';
 import { AppData } from './types';
 
 const STORAGE_KEY = 'fitness-tracker-data';
@@ -75,6 +75,39 @@ describe('loadData — legacy 5/3/1 migration', () => {
 
     const type = second.workoutTypes.find(t => t.id === '3')!;
     expect(type.exercises.filter(e => e.method?.type === '531')).toHaveLength(1);
+  });
+
+  it('is idempotent for real: legacy fields still present AND the exercise was already migrated (app reopened before the first saveData() stripped them, or a JSON restored from an old backup) — must not duplicate the 5/3/1 exercise', () => {
+    const legacy = {
+      workoutTypes: [{
+        id: '3', name: 'jambes (squat)', color: '330 81% 60%',
+        exercises: [
+          // The migration already ran once and inserted this — but squatSessionId/fiveThreeOne
+          // below were never cleared from disk (e.g. the tab was closed before saveData() ran).
+          { id: '531-squat', name: '5/3/1 Squat', sets: 3, reps: 1, method: { type: '531', trainingMax: 92.5, currentCycle: 2, currentWeek: 3, increment: 2.5 } },
+          { id: 'e1', name: 'RDL barre', sets: 3, reps: 8 },
+        ],
+      }],
+      sessions: [],
+      fiveThreeOne: { trainingMax: 90, currentCycle: 2, currentWeek: 3, startDate: '2026-03-08' },
+      squatSessionId: '3',
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    const type = data.workoutTypes.find(t => t.id === '3')!;
+    expect(type.exercises.filter(e => e.method?.type === '531')).toHaveLength(1);
+    // The pre-existing migrated exercise must be preserved as-is, not replaced by a fresh one.
+    expect(type.exercises.find(e => e.id === '531-squat')!.method).toMatchObject({ trainingMax: 92.5, currentCycle: 2, currentWeek: 3 });
+    expect(type.exercises.find(e => e.id === 'e1')).toMatchObject({ name: 'RDL barre' });
+    // Legacy fields are stripped regardless.
+    expect(data.squatSessionId).toBeUndefined();
+    expect(data.fiveThreeOne).toBeUndefined();
   });
 
   it('strips legacy fields without crashing when squatSessionId points to a missing workout type', () => {
@@ -286,5 +319,258 @@ describe('readBackup / restoreFromBackup', () => {
 
     expect(restored?.sessions).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).sessions).toHaveLength(1);
+  });
+});
+
+describe('loadData — migrateToPrograms', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('falls back to the first program when activeProgramId points to a program that no longer exists', () => {
+    const legacy: AppData = {
+      programs: [{ id: 'p1', name: 'Force' }, { id: 'p2', name: 'Hypertrophie' }],
+      activeProgramId: 'does-not-exist',
+      workoutTypes: [{ id: 'w1', name: 'Legs', color: '330 81% 60%', exercises: [], programId: 'p1' }],
+      sessions: [],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    expect(data.activeProgramId).toBe('p1');
+  });
+
+  it('re-attaches an orphan workoutType (missing programId) to the active program', () => {
+    const legacy: AppData = {
+      programs: [{ id: 'p1', name: 'Force' }],
+      activeProgramId: 'p1',
+      workoutTypes: [
+        { id: 'w1', name: 'Legs', color: '330 81% 60%', exercises: [] }, // orphan: no programId
+        { id: 'w2', name: 'Push', color: '189 94% 55%', exercises: [], programId: 'p1' },
+      ],
+      sessions: [],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    expect(data.workoutTypes.find(t => t.id === 'w1')!.programId).toBe('p1');
+    expect(data.workoutTypes.find(t => t.id === 'w2')!.programId).toBe('p1');
+  });
+});
+
+describe('loadData — migrateSessionProgramNames', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('backfills programName (and programId) only on sessions missing it, leaving sessions that already have one untouched', () => {
+    const legacy = {
+      programs: [{ id: 'p1', name: 'Force' }],
+      activeProgramId: 'p1',
+      workoutTypes: [{ id: 'w1', name: 'Legs', color: '330 81% 60%', exercises: [], programId: 'p1' }],
+      sessions: [
+        { id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0 }, // missing programName
+        { id: 's2', date: '2026-01-02', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0, programName: 'Ancien nom déjà figé' },
+      ],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    const s1 = data.sessions.find(s => s.id === 's1')!;
+    const s2 = data.sessions.find(s => s.id === 's2')!;
+    expect(s1.programId).toBe('p1');
+    expect(s1.programName).toBe('Force');
+    expect(s2.programName).toBe('Ancien nom déjà figé'); // untouched
+  });
+
+  it('is idempotent — a backfilled programName is a permanent snapshot, not recomputed on later loads even if the program is renamed', () => {
+    const legacy = {
+      programs: [{ id: 'p1', name: 'Force' }],
+      activeProgramId: 'p1',
+      workoutTypes: [{ id: 'w1', name: 'Legs', color: '330 81% 60%', exercises: [], programId: 'p1' }],
+      sessions: [
+        { id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0 },
+      ],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const first = loadData();
+    expect(first.sessions[0].programName).toBe('Force');
+    saveData(first);
+
+    // Program renamed after the session was already backfilled.
+    saveData({ ...first, programs: [{ id: 'p1', name: 'Force 2.0' }] });
+    const second = loadData();
+
+    expect(second.sessions[0].programName).toBe('Force'); // snapshot preserved, not re-derived
+  });
+});
+
+describe('loadData — migrateRpeScale', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('doubles 1-5 RPE values to 1-10 on sessions and cardioSessions, and sets the rpeScaleV2 flag', () => {
+    const legacy = {
+      workoutTypes: [],
+      sessions: [
+        { id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0, difficulty: 3 },
+        { id: 's2', date: '2026-01-02', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0 }, // no difficulty logged
+      ],
+      cardioSessions: [
+        { id: 'c1', date: '2026-01-01', activityType: 'Course à pied', durationMinutes: 30, difficulty: 4 },
+      ],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    expect(data.sessions.find(s => s.id === 's1')!.difficulty).toBe(6);
+    expect(data.sessions.find(s => s.id === 's2')!.difficulty).toBeUndefined();
+    expect(data.cardioSessions![0].difficulty).toBe(8);
+    expect(data.rpeScaleV2).toBe(true);
+  });
+
+  it('does not double a second time once rpeScaleV2 is already set', () => {
+    const already: AppData = {
+      workoutTypes: [],
+      sessions: [{ id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0, difficulty: 6 }],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+      rpeScaleV2: true,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(already));
+
+    const data = loadData();
+
+    expect(data.sessions.find(s => s.id === 's1')!.difficulty).toBe(6);
+  });
+});
+
+describe('loadData — fixRpeOverflow', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('halves a difficulty value above 10 back into range, on sessions and cardioSessions', () => {
+    const legacy: AppData = {
+      workoutTypes: [],
+      sessions: [{ id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0, difficulty: 20 }],
+      cardioSessions: [{ id: 'c1', date: '2026-01-01', activityType: 'Course à pied', durationMinutes: 30, difficulty: 16 }],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+      rpeScaleV2: true, // already on v2 so migrateRpeScale doesn't double this further
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    expect(data.sessions.find(s => s.id === 's1')!.difficulty).toBe(10);
+    expect(data.cardioSessions![0].difficulty).toBe(8);
+  });
+
+  it('leaves a value of exactly 10 untouched (boundary — not > 10)', () => {
+    const legacy: AppData = {
+      workoutTypes: [],
+      sessions: [{ id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0, difficulty: 10 }],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+      rpeScaleV2: true,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    expect(data.sessions.find(s => s.id === 's1')!.difficulty).toBe(10);
+  });
+
+  it('recovers a value that was already on /10 before migrateRpeScale ran (doubled to 20, then corrected back to 10)', () => {
+    const legacy: AppData = {
+      workoutTypes: [],
+      sessions: [{ id: 's1', date: '2026-01-01', workoutTypeId: 'w1', workoutTypeName: 'Legs', sets: [], startTime: 0, difficulty: 10 }],
+      weeklyGoal: 4,
+      setupComplete: true,
+      restDuration: 90,
+      bodyWeightLogs: [],
+      // rpeScaleV2 not set: migrateRpeScale doubles 10 -> 20, then fixRpeOverflow must halve it back to 10.
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy));
+
+    const data = loadData();
+
+    expect(data.sessions.find(s => s.id === 's1')!.difficulty).toBe(10);
+    expect(data.rpeScaleV2).toBe(true);
+  });
+});
+
+describe('loadData / saveData — corrupted JSON resilience', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('loadData falls back to defaults when the stored value is not valid JSON, without throwing', () => {
+    localStorage.setItem(STORAGE_KEY, '{not valid json');
+
+    const data = loadData();
+
+    expect(data.workoutTypes).toEqual([]);
+    expect(data.sessions).toEqual([]);
+    expect(data.forceExerciseSelectionAcknowledged).toBe(true);
+  });
+
+  it('saveData still writes the new data when the previously stored value is corrupted JSON (nothing reliable to back up, but the write must go through)', () => {
+    localStorage.setItem(STORAGE_KEY, '{not valid json');
+
+    saveData(baseData);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.sessions).toHaveLength(1);
+    expect(readBackup()).toBeNull(); // no valid "previous" state existed to rotate into the backup
+  });
+});
+
+describe('updateData', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('loads current data, applies the updater, persists the result, and returns it', () => {
+    saveData(baseData);
+
+    const result = updateData(data => ({ ...data, weeklyGoal: 6 }));
+
+    expect(result.weeklyGoal).toBe(6);
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stored.weeklyGoal).toBe(6);
   });
 });

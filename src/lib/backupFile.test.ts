@@ -45,4 +45,9 @@ describe('parseBackupFile', () => {
     await expect(parseBackupFile(jsonFile(JSON.stringify({ foo: 'bar' }))))
       .rejects.toThrow(/Structure inattendue/);
   });
+
+  it('rejects when the { data } envelope is present but data itself has no workoutTypes/sessions', async () => {
+    await expect(parseBackupFile(jsonFile(JSON.stringify({ __app: 'fittrack', data: { foo: 'bar' } }))))
+      .rejects.toThrow(/Structure inattendue/);
+  });
 });
