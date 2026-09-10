@@ -89,6 +89,28 @@ describe('WorkoutTab — changement de méthode en cours de séance (override, j
   });
 });
 
+describe('WorkoutTab — 5/3/1 ne peut jamais être basculé en Cluster/EMOM/Normal en séance', () => {
+  it("n'affiche aucun sélecteur de méthode (Cluster/EMOM/Normal) sur un exercice 5/3/1", () => {
+    const data = appData({
+      workoutTypes: [
+        workoutType({
+          exercises: [{ id: 'ex1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } }],
+        }),
+      ],
+    });
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+
+    // Aucun des boutons du sélecteur de méthode ne doit exister sur cet écran — la
+    // garantie vit maintenant dans getEffectiveMethod lui-même (pas seulement dans le
+    // fait que le bouton n'est pas affiché), voir le commentaire dans WorkoutTab.tsx.
+    expect(screen.queryByRole('button', { name: 'Cluster' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'EMOM' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Normal' })).not.toBeInTheDocument();
+  });
+});
+
 describe('WorkoutTab — anti-régression : ligne de série chargée (piège fb335fc)', () => {
   it('affiche simultanément le toggle lesté/assisté, poids, reps, poubelle ET Valider sur une série bodyweight-optional', () => {
     // Tractions est reconnu bodyweight-optional (isBodyweightOptionalExercise) : sa ligne
@@ -134,6 +156,124 @@ describe('WorkoutTab — écran de fin de séance (summary)', () => {
     expect(saved.workoutTypeName).toBe('Push');
     expect(saved.sets).toHaveLength(1);
     expect(saved.sets[0]).toMatchObject({ exerciseId: 'ex1', exerciseName: 'Développé couché', completed: true });
+  });
+});
+
+describe('WorkoutTab — ce que handleSummaryComplete écrit réellement dans AppData', () => {
+  it('fait avancer la semaine 5/3/1 partagée et efface le brouillon, dans le même appel à onUpdateData', () => {
+    const onUpdateData = vi.fn();
+    const data = appData({
+      workoutTypes: [
+        workoutType({
+          exercises: [{ id: 'ex1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } }],
+        }),
+      ],
+    });
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
+
+    const patchCall = onUpdateData.mock.calls.find(([patch]) => 'draftSession' in patch && patch.draftSession === undefined);
+    expect(patchCall).toBeDefined();
+    const patch = patchCall![0];
+    // Le brouillon est effacé exactement dans le patch qui fait avancer la semaine — pas
+    // dans un appel séparé qui pourrait manquer si l'un des deux régresse indépendamment.
+    expect(patch.draftSession).toBeUndefined();
+    const advancedMethod = patch.workoutTypes[0].exercises[0].method;
+    expect(advancedMethod.currentWeek).toBe(2);
+    expect(advancedMethod.currentCycle).toBe(1);
+    expect(advancedMethod.trainingMax).toBe(100); // pas de cycle complet -> TM inchangée
+  });
+
+  it('consomme le deload actif (retire le type de séance de la liste en attente) à l\'enregistrement', () => {
+    const onUpdateData = vi.fn();
+    const data = appData({
+      workoutTypes: [workoutType({ exercises: [{ id: 'ex1', name: 'Développé couché', sets: 1, reps: 8 }] })],
+      deload: {
+        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: '2026-09-01' },
+      },
+    });
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    fireEvent.click(screen.getByLabelText('Valider Série 1'));
+    fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
+
+    const patchCall = onUpdateData.mock.calls.find(([patch]) => 'draftSession' in patch && patch.draftSession === undefined);
+    const patch = patchCall![0];
+    // Seul type en attente -> la liste se vide et le deload actif se termine.
+    expect(patch.deload.active).toBeUndefined();
+    expect(patch.deload.lastDeloadCompletedAt).toBeDefined();
+  });
+
+  it('retire la séance planifiée correspondante de plannedSessions à l\'enregistrement', () => {
+    const onUpdateData = vi.fn();
+    const data = appData({
+      workoutTypes: [workoutType({ exercises: [{ id: 'ex1', name: 'Développé couché', sets: 1, reps: 8 }] })],
+      plannedSessions: [{ id: 'p1', date: '2026-08-01', workoutTypeId: 'wt1' }],
+    });
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} selectedDate="2026-08-01" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    fireEvent.click(screen.getByLabelText('Valider Série 1'));
+    fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
+
+    const patchCall = onUpdateData.mock.calls.find(([patch]) => 'draftSession' in patch && patch.draftSession === undefined);
+    const patch = patchCall![0];
+    expect(patch.plannedSessions).toEqual([]);
+  });
+});
+
+describe('WorkoutTab — série AMRAP (Exercise.amrap)', () => {
+  it('démarre à 0 rep (placeholder "Max"), et le nombre tapé est bien celui enregistré', () => {
+    const onSaveSession = vi.fn();
+    const data = appData({
+      workoutTypes: [workoutType({ exercises: [{ id: 'ex1', name: 'Tractions', sets: 1, reps: 6, amrap: true }] })],
+    });
+    render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+
+    const repsInput = screen.getByLabelText('Répétitions Série 1, Tractions') as HTMLInputElement;
+    expect(repsInput).toHaveValue(null); // 0 reps affiché vide (placeholder "Max"), pas "0"
+    expect(repsInput).toHaveAttribute('placeholder', 'Max');
+
+    fireEvent.change(repsInput, { target: { value: '14' } });
+    fireEvent.click(screen.getByLabelText('Valider Série 1'));
+    fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
+
+    const saved = onSaveSession.mock.calls[0][0];
+    expect(saved.sets[0]).toMatchObject({ exerciseId: 'ex1', reps: 14, amrap: true });
+  });
+});
+
+describe('WorkoutTab — pré-remplissage du poids de la dernière séance (sans deload)', () => {
+  it('propose le poids de la dernière séance loggée sur cet exercice', () => {
+    const data = appData({
+      workoutTypes: [workoutType({ exercises: [{ id: 'ex1', name: 'Développé couché', sets: 1, reps: 8 }] })],
+      sessions: [
+        {
+          id: 's0',
+          date: '2026-08-01',
+          workoutTypeId: 'wt1',
+          workoutTypeName: 'Push',
+          sets: [{ exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: 1, reps: 8, weight: 62.5, completed: true }],
+          startTime: 0,
+          endTime: 0,
+          duration: 60,
+        },
+      ],
+    });
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+
+    expect(screen.getByLabelText('Poids Série 1, Développé couché (kg)')).toHaveValue('62.5');
   });
 });
 

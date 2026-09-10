@@ -79,6 +79,14 @@ describe('computeSetTonnage', () => {
     // Assistance clamp still applies before doubling: 0 effective weight stays 0 even doubled.
     expect(computeSetTonnage({ weight: -100, reps: 10, exerciseName: 'Dips élastique', unilateral: true }, 70)).toBe(0);
   });
+
+  it('counts full bodyweight for a Muscle up set too (the third fraction === 1 exercise, alongside tractions/dips lestés)', () => {
+    expect(computeSetTonnage({ weight: 0, reps: 5, exerciseName: 'Muscle up' }, 70)).toBe(350);
+  });
+
+  it('is 0 for a set logged with 0 reps', () => {
+    expect(computeSetTonnage({ weight: 100, reps: 0, exerciseName: 'Squat' }, 70)).toBe(0);
+  });
 });
 
 describe('computeBodyweightAdjustedE1RM', () => {

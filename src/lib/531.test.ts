@@ -20,6 +20,10 @@ describe('getWeekSets', () => {
   it('computes week 3 (5/3/1) sets', () => {
     const sets = getWeekSets(100, 3);
     expect(sets.map(s => s.reps)).toEqual(['5', '3', '1+']);
+    // Week 3 uses its own (heavier) percentages (0.75/0.85/0.95), distinct from every
+    // other week — a typo swapping these in would leave reps untouched, so weight needs
+    // its own check here.
+    expect(sets.map(s => s.weight)).toEqual([75, 85, 95]);
   });
 
   it('computes week 4 (deload) sets', () => {

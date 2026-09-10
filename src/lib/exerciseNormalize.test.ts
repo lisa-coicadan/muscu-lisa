@@ -6,7 +6,14 @@ describe('normalizeExerciseName', () => {
     expect(normalizeExerciseName('squat')).toBe('Squat');
     expect(normalizeExerciseName('Back Squat')).toBe('Squat');
     expect(normalizeExerciseName('5/3/1 Squat')).toBe('Squat');
+    expect(normalizeExerciseName('531 squat')).toBe('Squat'); // no-slash spelling, distinct keyword string from "5/3/1 squat"
     expect(normalizeExerciseName('SQUAT')).toBe('Squat');
+  });
+
+  it('keeps the barbell Squat equipment-isolated from other variants, same as Développé couché', () => {
+    expect(normalizeExerciseName('Squat haltères')).toBe('Squat haltères');
+    expect(normalizeExerciseName('Squat haltères')).not.toBe('Squat');
+    expect(splitEquipmentVariant('Squat haltères')).toEqual({ base: 'Squat', variantLabel: 'aux haltères' });
   });
 
   it('isolates Squat variants as distinct analytical entities (never merged with Squat)', () => {
@@ -19,6 +26,19 @@ describe('normalizeExerciseName', () => {
     // and none of them collapses to plain Squat
     expect(normalizeExerciseName('front squat')).not.toBe('Squat');
     expect(normalizeExerciseName('hack squat')).not.toBe('Squat');
+  });
+
+  it('isolates Squat variants under their French-typed alternate keywords too — regression guard for the "more specific rules must come before the plain squat rule" ordering', () => {
+    // These are the actual French phrasings a user would type (as opposed to the
+    // already-canonical English forms above) — they exercise the RULES ordering directly,
+    // since a reordering that let the plain "squat" rule match first would collapse every
+    // one of these into plain "Squat", silently polluting the Squat PR/record history.
+    expect(normalizeExerciseName('squat bulgare')).toBe('Bulgarian Split Squat');
+    expect(normalizeExerciseName('squat avant')).toBe('Front Squat');
+    expect(normalizeExerciseName('squat goblet')).toBe('Goblet Squat');
+    expect(normalizeExerciseName('squat bulgare')).not.toBe('Squat');
+    expect(normalizeExerciseName('squat avant')).not.toBe('Squat');
+    expect(normalizeExerciseName('squat goblet')).not.toBe('Squat');
   });
 
   it('treats Hack Squat, Squat pendule, and Leg press as three separate entities (no longer merged)', () => {
@@ -101,6 +121,17 @@ describe('normalizeExerciseName', () => {
     expect(normalizeExerciseName('row unilatéral')).toBe('Row unilatéral');
   });
 
+  it('expands the "ohp" gym-slang abbreviation (documented in WORD_CANONICAL)', () => {
+    expect(normalizeExerciseName('ohp')).toBe('Overhead press');
+    expect(normalizeExerciseName('OHP haltères')).toBe('Overhead press haltères');
+  });
+
+  it('recognizes the Smith-machine variant end to end, distinct from the barbell canonical', () => {
+    expect(normalizeExerciseName('Développé couché Smith')).toBe('Développé couché Smith');
+    expect(normalizeExerciseName('Développé couché Smith')).not.toBe('Développé couché');
+    expect(splitEquipmentVariant('Squat smith')).toEqual({ base: 'Squat', variantLabel: 'à la Smith' });
+  });
+
   it('preserves accents on words untouched by abbreviation expansion', () => {
     expect(normalizeExerciseName('rowing bûcheron')).toBe('Rowing bûcheron');
     expect(normalizeExerciseName('ROWING BÛCHERON')).toBe('Rowing bûcheron');
@@ -123,6 +154,73 @@ describe('normalizeExerciseName', () => {
 
   it('does not auto-convert equipment variants into a single shared number (kept distinct)', () => {
     expect(normalizeExerciseName('curl haltere')).not.toBe(normalizeExerciseName('curl barre'));
+  });
+});
+
+describe('Développé couché variants: incliné/décliné/militaire never collapse into flat bench', () => {
+  it('recognizes "développé incliné" under every phrasing, including the abbreviated "dc incliné"', () => {
+    expect(normalizeExerciseName('Développé incliné')).toBe('Développé incliné');
+    expect(normalizeExerciseName('dev incliné')).toBe('Développé incliné');
+    expect(normalizeExerciseName('DC incliné')).toBe('Développé incliné');
+    expect(normalizeExerciseName('incline bench')).toBe('Développé incliné');
+    expect(normalizeExerciseName('DC incliné')).not.toBe('Développé couché');
+  });
+
+  it('recognizes "développé décliné" under every phrasing, including the abbreviated "dc décliné"', () => {
+    expect(normalizeExerciseName('Développé décliné')).toBe('Développé décliné');
+    expect(normalizeExerciseName('DC décliné')).toBe('Développé décliné');
+    expect(normalizeExerciseName('decline bench press')).toBe('Développé décliné');
+    expect(normalizeExerciseName('DC décliné')).not.toBe('Développé couché');
+  });
+
+  it('recognizes "développé militaire" under every phrasing, including "dc militaire" and the short "dc mil" abbreviation', () => {
+    expect(normalizeExerciseName('Développé militaire')).toBe('Développé militaire');
+    expect(normalizeExerciseName('DC militaire')).toBe('Développé militaire');
+    expect(normalizeExerciseName('dc mil')).toBe('Développé militaire');
+    expect(normalizeExerciseName('bench militaire')).toBe('Développé militaire');
+    expect(normalizeExerciseName('DC militaire')).not.toBe('Développé couché');
+  });
+
+  it('none of the three variants is PR-tracked (no official France record for them, same as Squat variants)', () => {
+    expect(isPrTracked('Développé incliné')).toBe(false);
+    expect(isPrTracked('Développé décliné')).toBe(false);
+    expect(isPrTracked('Développé militaire')).toBe(false);
+    expect(PR_TRACKED_CANONICAL).not.toContain('Développé incliné');
+    expect(PR_TRACKED_CANONICAL).not.toContain('Développé décliné');
+    expect(PR_TRACKED_CANONICAL).not.toContain('Développé militaire');
+  });
+
+  it('still supports equipment suffixing on the new variants, same as flat bench', () => {
+    expect(normalizeExerciseName('Développé incliné haltères')).toBe('Développé incliné haltères');
+    expect(splitEquipmentVariant('Développé incliné haltères')).toEqual({ base: 'Développé incliné', variantLabel: 'aux haltères' });
+  });
+
+  it('bare "DC"/"bench" alone, or qualified only by equipment, still means flat bench — unaffected by the new variant rules', () => {
+    expect(normalizeExerciseName('DC')).toBe('Développé couché');
+    expect(normalizeExerciseName('bench')).toBe('Développé couché');
+    expect(normalizeExerciseName('DC barre')).toBe('Développé couché');
+    expect(normalizeExerciseName('DC haltères')).toBe('Développé couché haltères');
+  });
+});
+
+describe('RDL vs Soulevé de terre ordering (regression guard)', () => {
+  // The source has an explicit comment warning that RDL must be checked BEFORE Soulevé de
+  // terre, since "soulevé de terre roumain" contains "soulevé de terre" as a bounded
+  // substring — a reordering here would silently miscount every RDL set as a plain
+  // deadlift PR, so this locks in the actual French phrasings, not just the "RDL" acronym.
+  it('keeps RDL distinct from Soulevé de terre under every phrasing', () => {
+    expect(normalizeExerciseName('RDL')).toBe('RDL');
+    expect(normalizeExerciseName('rdl')).toBe('RDL');
+    expect(normalizeExerciseName('Romanian Deadlift')).toBe('RDL');
+    expect(normalizeExerciseName('Soulevé roumain')).toBe('RDL');
+    expect(normalizeExerciseName('Soulevé de terre roumain')).toBe('RDL');
+    expect(normalizeExerciseName('Soulevé de terre roumain')).not.toBe('Soulevé de terre');
+  });
+
+  it('still recognizes plain Soulevé de terre (not swallowed by the RDL rule)', () => {
+    expect(normalizeExerciseName('Soulevé de terre')).toBe('Soulevé de terre');
+    expect(normalizeExerciseName('deadlift')).toBe('Soulevé de terre');
+    expect(normalizeExerciseName('sdt')).toBe('Soulevé de terre');
   });
 });
 

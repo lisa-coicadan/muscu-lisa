@@ -7,9 +7,18 @@ function toISODate(d: Date): string {
   return d.toISOString().split('T')[0];
 }
 
+// A stored date string (bodyweight log date, snooze date) is always a UTC calendar date
+// (see toISODate / how BodyWeightLog.date is written elsewhere via the same
+// toISOString().split('T')[0] pattern) — parsed back here as UTC ('Z' suffix), and `toDate`
+// (typically a real wall-clock `now`) is truncated to its own UTC calendar day before
+// diffing, mirroring deload.ts's daysBetween. Parsing fromISO as LOCAL time instead (the
+// previous behavior here) would silently shift the day count depending on what time of day
+// and in what timezone the app happens to run — most noticeable for an entry logged in the
+// hour or two around local midnight.
 function daysBetween(fromISO: string, toDate: Date): number {
-  const from = new Date(fromISO + 'T00:00:00');
-  return Math.floor((toDate.getTime() - from.getTime()) / 86_400_000);
+  const from = new Date(fromISO + 'T00:00:00Z');
+  const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return Math.round((utcDay(toDate) - utcDay(from)) / 86_400_000);
 }
 
 export function shouldShowBodyweightReminder(

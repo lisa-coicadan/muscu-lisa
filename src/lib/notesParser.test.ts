@@ -74,8 +74,16 @@ describe('parseSessionNotes', () => {
     expect(a).toMatchObject({ name: 'Développé militaire', sets: 3, reps: 12 });
     // Previously: weight lost, reps wrongly read as 20, name polluted with "kg".
     expect(b).toMatchObject({ name: 'Élévations latérales', sets: 3, weight: 20 });
-    expect(b.reps).toBeFalsy();
+    expect(b.reps).toBe(0);
     expect(a.supersetGroupId).toBe(b.supersetGroupId);
+  });
+
+  it('rejects a line linking three or more exercises with "+" instead of corrupting clause B\'s name', () => {
+    const result = parseSessionNotes(
+      'Push\n3x8 Développé + 3x8 Tractions + 3x8 Dips'
+    );
+    expect(result.exercises).toHaveLength(0);
+    expect(result.unrecognizedLines).toEqual(['3x8 Développé + 3x8 Tractions + 3x8 Dips']);
   });
 
   it('flags lines that match no pattern instead of guessing', () => {
@@ -92,6 +100,16 @@ describe('parseSessionNotes', () => {
   it('accepts bullet markers on exercise lines', () => {
     const result = parseSessionNotes('Push\n- Développé couché : 3x8\n* Dips : 3x10\n• Squat 4x5');
     expect(result.exercises.map(e => e.name)).toEqual(['Développé couché', 'Dips', 'Squat']);
+  });
+
+  it('strips a numbered-list marker ("1.", "2)") the same way as a bullet, so it never pollutes the name', () => {
+    const result = parseSessionNotes('Push\n1. Développé couché : 3x8\n2) Dips : 3x10');
+    expect(result.exercises.map(e => e.name)).toEqual(['Développé couché', 'Dips']);
+  });
+
+  it('strips a trailing em-dash (iOS smart-punctuation auto-converts "--" to "—")', () => {
+    const result = parseSessionNotes('Push\nDéveloppé couché — 3x8');
+    expect(result.exercises).toEqual([{ name: 'Développé couché', sets: 3, reps: 8 }]);
   });
 
   it('ignores blank lines', () => {
@@ -139,6 +157,16 @@ describe('parseSessionNotes', () => {
   it('parses a French decimal-comma weight ("10,5kg")', () => {
     const result = parseSessionNotes('Push\nDéveloppé couché : 3x8 à 10,5kg');
     expect(result.exercises).toEqual([{ name: 'Développé couché', sets: 3, reps: 8, weight: 10.5 }]);
+  });
+
+  it('parses a period-decimal weight ("10.5kg") the same as the French comma form', () => {
+    const result = parseSessionNotes('Push\nDéveloppé couché : 3x8 à 10.5kg');
+    expect(result.exercises).toEqual([{ name: 'Développé couché', sets: 3, reps: 8, weight: 10.5 }]);
+  });
+
+  it('recognizes the most natural "SxR WEIGHTkg" phrasing with no "à"/"@" marker at all', () => {
+    const result = parseSessionNotes('Push\nSquat 3x10 80kg');
+    expect(result.exercises).toEqual([{ name: 'Squat', sets: 3, reps: 10, weight: 80 }]);
   });
 });
 

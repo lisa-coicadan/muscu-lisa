@@ -57,6 +57,10 @@ describe('getOuvertureGuidance', () => {
     expect(getOuvertureGuidance(8.5)).toBeNull();
     expect(getOuvertureGuidance(9)).toBeNull();
   });
+
+  it('stays quiet right up to the edge of the "too heavy" threshold', () => {
+    expect(getOuvertureGuidance(9.4)).toBeNull();
+  });
 });
 
 describe('getFailureGuidance', () => {

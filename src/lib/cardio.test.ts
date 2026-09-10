@@ -15,6 +15,11 @@ describe('calculatePaceMinPerKm', () => {
   it('returns null when duration is zero', () => {
     expect(calculatePaceMinPerKm(0, 5)).toBeNull();
   });
+
+  it('returns null for negative duration or distance rather than a negative pace', () => {
+    expect(calculatePaceMinPerKm(-30, 5)).toBeNull();
+    expect(calculatePaceMinPerKm(30, -5)).toBeNull();
+  });
 });
 
 describe('formatCardioDistance', () => {
@@ -31,6 +36,11 @@ describe('formatCardioDistance', () => {
   it('rounds a km value to 2 decimals (e.g. an averaged distance)', () => {
     expect(formatCardioDistance(5.333333333333, 'Course à pied')).toBe('5.33 km');
   });
+
+  it('actually rounds (not truncates) a swim distance that lands mid-meter', () => {
+    // 0.4567 * 1000 = 456.7 -> must round to 457, not floor/truncate to 456.
+    expect(formatCardioDistance(0.4567, 'Natation')).toBe('457 m');
+  });
 });
 
 describe('formatCardioDuration', () => {
@@ -41,6 +51,16 @@ describe('formatCardioDuration', () => {
   it('formats minutes with seconds', () => {
     expect(formatCardioDuration(25.5)).toBe('25min30');
     expect(formatCardioDuration(25 + 5 / 60)).toBe('25min05');
+  });
+
+  it('formats a zero-duration session', () => {
+    expect(formatCardioDuration(0)).toBe('0 min');
+  });
+
+  it('does not roll over into an hour format past 60 minutes — stays in raw minutes', () => {
+    // Locks in the current (no-hour-rollover) display so a future change to this format
+    // is a deliberate choice, not a silent regression.
+    expect(formatCardioDuration(90)).toBe('90 min');
   });
 });
 
@@ -134,6 +154,21 @@ describe('compareCardioSession', () => {
     expect(result.distance?.current).toBe(0);
     expect(result.distance?.last).toBeNull();
     expect(result.distance?.improved).toBeNull();
+  });
+
+  it('averages pace and distance correctly when some prior sessions have no distance logged at all', () => {
+    const result = compareCardioSession(
+      { durationMinutes: 30, distanceKm: 6 },
+      [
+        { date: '2026-07-01', durationMinutes: 30, distanceKm: 5 }, // pace 6
+        { date: '2026-07-08', durationMinutes: 20 }, // no distance -> excluded from both averages
+        { date: '2026-07-15', durationMinutes: 24, distanceKm: 4 }, // pace 6, most recent -> "last"
+      ]
+    );
+    expect(result.distance?.average).toBe(4.5); // (5+4)/2, the distance-less session excluded
+    expect(result.pace?.average).toBe(6); // (6+6)/2, not poisoned by a null/NaN entry
+    expect(result.distance?.last).toBe(4);
+    expect(result.pace?.last).toBe(6);
   });
 
   it('treats a strict equality with the last session as "not improved" (uses > , not >=)', () => {

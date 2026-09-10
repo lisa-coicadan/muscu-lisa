@@ -9,6 +9,7 @@ import {
   applyDeloadToWeight,
   applyDeloadToTrainingMax,
   getDeloadSetCount,
+  shouldReduceSets,
   buildDeloadAcceptPatch,
   buildDeloadDismissPatch,
   buildDeloadSkipPatch,
@@ -113,6 +114,22 @@ describe('getFatigueCriterion', () => {
     expect(getFatigueCriterion(sessions, now).consecutiveTrue).toBe(false);
   });
 
+  it('breaks a same-day tie by startTime when picking the 3rd of the "3 most recent" sessions', () => {
+    // Two sessions share the newest date (both take slots 1-2 regardless of order between
+    // them). Two more share an OLDER date — the 3rd slot must go to whichever of that pair
+    // was logged LATER in the day, not whichever was inserted first in the array.
+    const sessions = [
+      session({ date: '2026-06-19', difficulty: 9 }),
+      session({ date: '2026-06-19', difficulty: 9 }),
+      session({ date: '2026-06-15', startTime: new Date('2026-06-15T08:00:00').getTime(), difficulty: 9 }),
+      session({ date: '2026-06-15', startTime: new Date('2026-06-15T18:00:00').getTime(), difficulty: 3 }),
+    ];
+    // The 3rd slot goes to the 18:00 session (difficulty 3) — below 8.5, so the streak breaks.
+    // A tie-break bug that fell back to array/insertion order would instead pick the 08:00
+    // session (difficulty 9) and wrongly report consecutiveTrue: true.
+    expect(getFatigueCriterion(sessions, now).consecutiveTrue).toBe(false);
+  });
+
   it('does not trigger avgTrue at exactly 7.7 (just under the 7.8 threshold), with 4 valid sessions', () => {
     const sessions = [
       session({ date: '2026-06-19', difficulty: 8 }),
@@ -161,7 +178,7 @@ describe('getTonnageStagnationCriterion', () => {
     ];
     const result = getTonnageStagnationCriterion(sessions, [], now);
     expect(result.stagnant).toBe(true);
-    expect(result.pctChange).toBeCloseTo(-1, 0);
+    expect(result.pctChange).toBe(-1);
   });
 
   it('does not detect stagnation with a real change', () => {
@@ -304,6 +321,24 @@ describe('evaluateDeloadCriteria reasons', () => {
     const { timeWeeks } = evaluateDeloadCriteria(d, new Date('2026-06-25T12:00:00'));
     expect(timeWeeks).toBe(2);
   });
+
+  it('prefers a real, more recent lastDeloadCompletedAt over an older expired-manual-deload date', () => {
+    // A manual deload expired 2026-06-07 (never consumed), but a REAL deload has completed
+    // since then, on 2026-06-20 — the count must restart from the real, later date, not the
+    // stale expired one, even though both are "in the past".
+    const d = data({
+      sessions: [
+        session({ date: '2026-06-15' }), // before the real deload — must NOT count
+        session({ date: '2026-06-22' }), // after the real deload — counts
+      ],
+      deload: {
+        lastDeloadCompletedAt: '2026-06-20',
+        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' },
+      },
+    });
+    const { timeWeeks } = evaluateDeloadCriteria(d, new Date('2026-06-25T12:00:00'));
+    expect(timeWeeks).toBe(1);
+  });
 });
 
 describe('evaluateDeloadCriteria — time threshold boundary', () => {
@@ -409,6 +444,36 @@ describe('shouldShowDeloadRecommendation', () => {
     expect(shouldShowDeloadRecommendation(d, new Date('2026-06-22')).show).toBe(false);
   });
 
+  it('shows a time-only trigger immediately when there is no 5/3/1 program at all (nothing to hold back for)', () => {
+    const sessions = [
+      session({ date: '2026-06-02' }), session({ date: '2026-06-09' }),
+      session({ date: '2026-06-16' }), session({ date: '2026-06-23' }),
+    ];
+    const workoutTypes: WorkoutType[] = [{
+      id: 't1', name: 'A', color: '0 0% 0%',
+      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 8, method: { type: 'cluster', trainingMax: 60 } }],
+    }];
+    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-06-24'));
+    expect(result.criteria.time).toBe(true);
+    expect(result.show).toBe(true);
+  });
+
+  it('never holds back a stagnation-driven trigger either, same as fatigue', () => {
+    const set = (weight: number, reps: number) => ({ exerciseId: 'e1', exerciseName: 'Squat', setNumber: 1, reps, weight, completed: true });
+    const now = new Date('2026-06-29T12:00:00');
+    const sessions = [
+      session({ date: '2026-06-25', sets: [set(100, 10)] }), // window A: 1000
+      session({ date: '2026-06-11', sets: [set(101, 10)] }), // window B: 1010 (~-1%, stagnant)
+    ];
+    const workoutTypes: WorkoutType[] = [{
+      id: 't1', name: 'A', color: '0 0% 0%',
+      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } }],
+    }];
+    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), now);
+    expect(result.criteria.stagnation).toBe(true);
+    expect(result.show).toBe(true);
+  });
+
   it('does not show while snoozed', () => {
     const d = data({
       sessions: [session({ date: '2026-06-20', difficulty: 9 }), session({ date: '2026-06-21', difficulty: 9 }), session({ date: '2026-06-22', difficulty: 9 })],
@@ -432,8 +497,9 @@ describe('applyDeloadToWeight', () => {
 
   it('increases assistance magnitude for a negative (assisted) weight, never reduces it', () => {
     // -20kg of assistance should become MORE negative (more assisted = easier), not less.
+    // -20 - 20*0.08 = -21.6 -> rounds (1kg tier, |value|<40) to -22.
     const result = applyDeloadToWeight(-20, 'charges', 'light');
-    expect(result).toBeLessThan(-20);
+    expect(result).toBe(-22);
   });
 
   it('leaves 0 untouched', () => {
@@ -449,6 +515,14 @@ describe('applyDeloadToTrainingMax', () => {
   it('is untouched for volume type', () => {
     expect(applyDeloadToTrainingMax(100, 'volume', 'medium')).toBe(100);
   });
+
+  it('reduces by the "both" fraction (a smaller cut than charges-only)', () => {
+    expect(applyDeloadToTrainingMax(100, 'both', 'medium')).toBe(92.5); // 100*(1-0.08)=92
+  });
+
+  it('reduces by the light-intensity fraction', () => {
+    expect(applyDeloadToTrainingMax(100, 'charges', 'light')).toBe(92.5); // 100*(1-0.08)=92
+  });
 });
 
 describe('getDeloadSetCount', () => {
@@ -460,8 +534,25 @@ describe('getDeloadSetCount', () => {
     expect([1, 2, 3, 4, 5, 6].map(n => getDeloadSetCount(n, 'light'))).toEqual([1, 2, 2, 3, 4, 5]);
   });
 
-  it('extrapolates beyond 6 sets', () => {
-    expect(getDeloadSetCount(8, 'medium')).toBeGreaterThanOrEqual(1);
+  it('extrapolates beyond 6 sets using the ratio of the last tabulated step', () => {
+    // medium table[6]=4 -> ratio 4/6, 8*4/6=5.33 -> rounds to 5.
+    expect(getDeloadSetCount(8, 'medium')).toBe(5);
+  });
+
+  it('passes a non-positive set count through untouched (nothing to reduce)', () => {
+    expect(getDeloadSetCount(0, 'medium')).toBe(0);
+    expect(getDeloadSetCount(-1, 'medium')).toBe(-1);
+  });
+});
+
+describe('shouldReduceSets', () => {
+  it('reduces sets for a volume or both deload', () => {
+    expect(shouldReduceSets('volume')).toBe(true);
+    expect(shouldReduceSets('both')).toBe(true);
+  });
+
+  it('does not reduce sets for a charges-only deload', () => {
+    expect(shouldReduceSets('charges')).toBe(false);
   });
 });
 
@@ -472,6 +563,25 @@ describe('getDeloadTargetWorkoutTypes / buildDeloadAcceptPatch', () => {
       { id: 't2', name: 'B', color: '0 0% 0%', exercises: [], hidden: true },
     ];
     expect(getDeloadTargetWorkoutTypes(data({ workoutTypes })).map(t => t.id)).toEqual(['t1']);
+  });
+
+  it('with two programs running in parallel, only targets workout types belonging to the active program', () => {
+    const workoutTypes: WorkoutType[] = [
+      { id: 't1', name: 'Force A', color: '0 0% 0%', exercises: [], programId: 'force' },
+      { id: 't2', name: 'Force B', color: '0 0% 0%', exercises: [], programId: 'force' },
+      { id: 't3', name: 'PPL Push', color: '0 0% 0%', exercises: [], programId: 'ppl' },
+    ];
+    const targets = getDeloadTargetWorkoutTypes(data({ workoutTypes, activeProgramId: 'force' }));
+    expect(targets.map(t => t.id)).toEqual(['t1', 't2']);
+  });
+
+  it('a workout type with no programId at all is always included, regardless of which program is active', () => {
+    const workoutTypes: WorkoutType[] = [
+      { id: 't1', name: 'Force A', color: '0 0% 0%', exercises: [], programId: 'force' },
+      { id: 't2', name: 'Unassigned', color: '0 0% 0%', exercises: [] },
+    ];
+    const targets = getDeloadTargetWorkoutTypes(data({ workoutTypes, activeProgramId: 'ppl' }));
+    expect(targets.map(t => t.id)).toEqual(['t2']);
   });
 
   it('never touches a 5/3/1 exercise\'s week/cycle at accept time — only the pending list is set', () => {
@@ -539,6 +649,13 @@ describe('consumeDeloadOnSessionSave', () => {
     expect(result.wasDeload).toBe(true);
     expect(result.deload?.active?.pendingWorkoutTypeIds).toEqual(['t1']);
     expect(result.deload?.active?.expiresAt).toBe('2026-06-26');
+  });
+
+  it('still counts as deload for a session logged exactly ON expiresAt (inclusive last day)', () => {
+    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20', expiresAt: '2026-06-26' } } });
+    const result = consumeDeloadOnSessionSave(d, 't1', new Date('2026-06-26'));
+    expect(result.wasDeload).toBe(true);
+    expect(result.deload?.active).toBeDefined();
   });
 
   it('clears a manual deload once a session lands after expiresAt', () => {

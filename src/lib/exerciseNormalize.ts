@@ -152,6 +152,38 @@ const RULES: NormalizationRule[] = [
     prTracked: true,
     keywords: ['squat', '5/3/1 squat', '531 squat', 'back squat'],
   },
+  // Isolated Développé couché variants — same principle as the Squat variants above:
+  // each is its own analytical entity, never merged with flat Développé couché, and none
+  // has official France-record data (prTracked: false), same as the Squat variants.
+  // Must come BEFORE the plain 'Développé couché' rule below, otherwise its short/generic
+  // keywords ('dc', 'bench') would match first and swallow the qualifier word entirely —
+  // e.g. "dc incliné" would collapse straight to plain "Développé couché", silently
+  // merging an incline-bench set into the flat-bench PR history.
+  {
+    canonical: 'Développé incliné',
+    baseLabel: 'Développé incliné',
+    prTracked: false,
+    keywords: ['developpe incline', 'dev incline', 'dc incline', 'incline bench', 'incline bench press', 'bench incline'],
+  },
+  {
+    canonical: 'Développé décliné',
+    baseLabel: 'Développé décliné',
+    prTracked: false,
+    keywords: ['developpe decline', 'dev decline', 'dc decline', 'decline bench', 'decline bench press', 'bench decline'],
+  },
+  {
+    canonical: 'Développé militaire',
+    baseLabel: 'Développé militaire',
+    prTracked: false,
+    // Covers both the full word ("militaire") and the short "mil"/"milit" gym abbreviation
+    // (see WORD_CANONICAL) combined with "dev"/"dc" — "dc mil" is exactly as plausible a
+    // shorthand as "dc militaire", and would otherwise hit the same collision this whole
+    // set of rules exists to prevent.
+    keywords: [
+      'developpe militaire', 'dev militaire', 'dc militaire', 'bench militaire', 'militaire',
+      'dev mil', 'dev milit', 'dc mil', 'dc milit',
+    ],
+  },
   {
     canonical: 'Développé couché',
     baseLabel: 'Développé couché',

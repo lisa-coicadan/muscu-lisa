@@ -39,4 +39,13 @@ describe('resolveProgramName', () => {
     const session = { workoutTypeId: 'wt1', programName: 'Ancien nom figé' };
     expect(resolveProgramName(session, data)).toBe('Ancien nom figé');
   });
+
+  it('falls back to the frozen programName when the workout type still exists but has no programId (pre-migration state)', () => {
+    const data = {
+      workoutTypes: [{ id: 'wt1', name: 'Push', color: '0 0% 0%', exercises: [] }],
+      programs: [{ id: 'p1', name: 'Powerbuilding' }],
+    };
+    const session = { workoutTypeId: 'wt1', programName: 'Ancien nom figé' };
+    expect(resolveProgramName(session, data)).toBe('Ancien nom figé');
+  });
 });

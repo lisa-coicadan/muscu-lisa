@@ -50,8 +50,8 @@ describe('getDropSetStage', () => {
     // -20kg assistance -> stage 1 must be a bigger assist (more negative), never smaller
     const stage1 = getDropSetStage(-20, 10, 1, config);
     const stage2 = getDropSetStage(-20, 10, 2, config);
-    expect(stage1.weight).toBeLessThan(-20);
-    expect(stage2.weight).toBeLessThan(stage1.weight);
+    expect(stage1.weight).toBe(-23);
+    expect(stage2.weight).toBe(-26);
   });
 
   it('does not clamp an assisted (negative) weight to 0', () => {

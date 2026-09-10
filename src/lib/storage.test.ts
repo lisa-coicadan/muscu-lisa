@@ -270,15 +270,33 @@ describe('saveData — accidental wipe protection', () => {
     expect(stored.workoutTypes).toHaveLength(1);
   });
 
-  it('rotates the previous state into the backup key on every successful save', () => {
+  it('rotates the previous state into the backup key on every successful save, preserving every field', () => {
     saveData(baseData);
-    const updated: AppData = { ...baseData, weeklyGoal: 5 };
+    const updated: AppData = { ...baseData, weeklyGoal: 5, workoutTypes: [] };
 
     saveData(updated);
 
     const backup = JSON.parse(localStorage.getItem(BACKUP_KEY)!);
-    expect(backup.data.weeklyGoal).toBe(baseData.weeklyGoal);
+    // A full comparison, not just weeklyGoal — a future regression that backs up a
+    // partial object (e.g. drops workoutTypes) would slip through a spot-check on a
+    // field that happens to survive, but not this.
+    expect(backup.data).toEqual(baseData);
     expect(typeof backup.savedAt).toBe('string');
+  });
+
+  it('refuses to overwrite when only workoutTypes had real data and both go empty (sessions were already empty)', () => {
+    // The wipe guard is `hadRealData = sessions>0 OR workoutTypes>0` — this exercises the
+    // workoutTypes-alone branch, distinct from the "both non-empty" case above: right after
+    // onboarding (types configured, not a single session logged yet), deleting every
+    // workout type must still be caught, not just the "had sessions too" case.
+    const configuredNoSessionsYet: AppData = { ...baseData, sessions: [] };
+    saveData(configuredNoSessionsYet);
+    const emptied: AppData = { ...configuredNoSessionsYet, workoutTypes: [] };
+
+    saveData(emptied);
+
+    const stillStored = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(stillStored.workoutTypes).toHaveLength(1);
   });
 
   it('clearStoredData() lets a deliberate full reset through despite the wipe check', () => {
@@ -311,14 +329,22 @@ describe('readBackup / restoreFromBackup', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).sessions).toHaveLength(1);
   });
 
-  it('restoreFromBackup replaces the current data with the last backed-up state', () => {
+  it('restoreFromBackup replaces the current data with the last backed-up state, in full', () => {
     saveData(baseData);
     saveData({ ...baseData, sessions: [], weeklyGoal: 99 }); // creates a backup of baseData
 
     const restored = restoreFromBackup();
 
-    expect(restored?.sessions).toHaveLength(1);
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).sessions).toHaveLength(1);
+    // Full comparison — a restore that dropped or corrupted some other field (e.g.
+    // workoutTypes) would still pass a sessions-count-only check.
+    expect(restored).toEqual(baseData);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual(baseData);
+  });
+
+  it('readBackup returns null (rather than throwing) when the backup entry itself is corrupted JSON', () => {
+    localStorage.setItem(BACKUP_KEY, '{not valid json');
+    expect(readBackup()).toBeNull();
+    expect(restoreFromBackup()).toBeNull();
   });
 });
 
@@ -343,6 +369,23 @@ describe('loadData — migrateToPrograms', () => {
     const data = loadData();
 
     expect(data.activeProgramId).toBe('p1');
+  });
+
+  it('creates empty programs (not a default "Mon programme") for partial, interrupted-onboarding data still mid-setup', () => {
+    // Distinct from a true fresh install (no `raw` at all, handled by loadData's own early
+    // return) — this is a crash/close mid-onboarding, where a partial AppData already made
+    // it to localStorage with setupComplete still false and no workout types yet. She
+    // should land back in the setup wizard cleanly, not get an auto-created program.
+    const partial: AppData = {
+      workoutTypes: [], sessions: [], weeklyGoal: 4, setupComplete: false,
+      restDuration: 90, bodyWeightLogs: [],
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(partial));
+
+    const data = loadData();
+
+    expect(data.programs).toEqual([]);
+    expect(data.activeProgramId).toBeNull();
   });
 
   it('re-attaches an orphan workoutType (missing programId) to the active program', () => {

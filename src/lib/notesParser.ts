@@ -36,9 +36,9 @@ const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*kg\b/i;
 const FULL_SETS_REPS_RE = /(\d+)\s*[x×]\s*(\d+)/i;
 const SETS_ONLY_RE = /(\d+)\s*[x×](?!\s*\d)/i; // e.g. "4x tractions" — reps unknown
 const REPS_ONLY_RE = /(?<!\d)[x×]\s*(\d+)/i; // e.g. "x12 tractions" — sets unknown
-const BULLET_RE = /^[-*•]\s*/;
+const BULLET_RE = /^(?:[-*•]|\d+[.)])\s*/;
 const BRACKETS_RE = /\[[^\]]*\]/g;
-const EDGE_PUNCT_RE = /^[:\-–]+|[:\-–]+$/g;
+const EDGE_PUNCT_RE = /^[:\-–—]+|[:\-–—]+$/g;
 
 // Strips bullet markers and bracketed fragments (checklist copy-paste artifacts like
 // "[ ]" or "[x]") from a raw line, and collapses the resulting whitespace.
@@ -92,10 +92,15 @@ function parseLine(line: string): ParsedExercise[] | null {
 
   const plusIndex = line.indexOf('+');
   if (plusIndex !== -1) {
+    const rightRaw = line.slice(plusIndex + 1);
+    // A superset links exactly two exercises — a third "+" (e.g. "A + B + C") isn't a
+    // shape the app's superset model supports, so reject the whole line rather than
+    // silently folding the extra clause(s) into clause B's name.
+    if (rightRaw.includes('+')) return null;
+
     const a = parseClause(line.slice(0, plusIndex));
     if (!a || (a.sets === undefined && a.reps === undefined)) return null;
 
-    const rightRaw = line.slice(plusIndex + 1);
     let b: Clause | null = null;
     if (FULL_SETS_REPS_RE.test(rightRaw)) {
       b = parseClause(rightRaw);

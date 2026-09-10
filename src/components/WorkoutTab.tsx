@@ -329,14 +329,22 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // read as 4 (deload) while a deload is genuinely active and pending for this session's
   // workout type — never persisted, see buildDeloadAcceptPatch's comment in deload.ts.
   const getEffectiveMethod = useCallback((ex: Exercise): ExerciseMethod | undefined => {
+    // 5/3/1 is a permanent program — it can NEVER be overridden for a single session
+    // (unlike Cluster/EMOM/Normal), so this is checked before methodOverrides is even
+    // consulted. Today the picker is never rendered for a 531 exercise in the first place
+    // (see methodConfigMap), but that's UI wiring, not a guarantee — this is the actual
+    // guarantee, so a future rendering change can't accidentally let it through.
+    if (ex.method?.type === '531') {
+      if (ex.method.currentWeek !== 4 && selectedType) {
+        const deloadActive = getActiveDeload(data);
+        if (deloadActive?.pendingWorkoutTypeIds.includes(selectedType.id)) {
+          return { ...ex.method, currentWeek: 4 };
+        }
+      }
+      return ex.method;
+    }
     const override = methodOverrides[ex.id];
     if (override && override !== 'default') return resolveOverrideMethod(ex, override as 'cluster' | 'emom' | 'none');
-    if (ex.method?.type === '531' && ex.method.currentWeek !== 4 && selectedType) {
-      const deloadActive = getActiveDeload(data);
-      if (deloadActive?.pendingWorkoutTypeIds.includes(selectedType.id)) {
-        return { ...ex.method, currentWeek: 4 };
-      }
-    }
     return ex.method;
   }, [methodOverrides, data, selectedType]);
 

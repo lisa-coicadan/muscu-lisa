@@ -52,6 +52,27 @@ describe('shouldShowBodyweightReminder', () => {
     };
     expect(shouldShowBodyweightReminder(data, now)).toBe(true);
   });
+
+  it('shows again exactly ON the stored snooze date, not just the day after (snoozedUntil is exclusive)', () => {
+    // buildBodyweightReminderSnoozePatch stores the day the snooze itself ends — opening
+    // the app on that exact day must already show the reminder again, not one day later.
+    const now = new Date('2026-08-05T12:00:00');
+    const data = {
+      bodyWeightLogs: [{ date: '2026-07-01', weight: 60 }],
+      bodyweightReminderSnoozedUntil: '2026-08-05',
+    };
+    expect(shouldShowBodyweightReminder(data, now)).toBe(true);
+  });
+
+  it('counts elapsed days by UTC calendar date, unaffected by what time of day "now" is', () => {
+    // 2026-07-01 -> 2026-07-22 is exactly 21 calendar days either way; this must hold
+    // whether "now" lands right after or right before that day's own midnight, not just at
+    // noon like every test above — this is what actually guards against a log entered near
+    // a local midnight being read back as off by a day.
+    const data = { bodyWeightLogs: [{ date: '2026-07-01', weight: 60 }] };
+    expect(shouldShowBodyweightReminder(data, new Date('2026-07-22T00:00:01Z'))).toBe(true);
+    expect(shouldShowBodyweightReminder(data, new Date('2026-07-22T23:59:00Z'))).toBe(true);
+  });
 });
 
 describe('buildBodyweightReminderSnoozePatch', () => {
@@ -67,6 +88,10 @@ describe('formatDaysSince', () => {
   it('says "aujourd\'hui" / "hier" for the first two days', () => {
     expect(formatDaysSince('2026-08-11', now)).toBe('aujourd\'hui');
     expect(formatDaysSince('2026-08-10', now)).toBe('hier');
+  });
+
+  it('also says "aujourd\'hui" for a future-dated log (clock skew), never a negative count', () => {
+    expect(formatDaysSince('2026-08-15', now)).toBe('aujourd\'hui');
   });
 
   it('counts in plain days under a week', () => {

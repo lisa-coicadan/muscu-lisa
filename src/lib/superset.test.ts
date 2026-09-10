@@ -112,6 +112,20 @@ describe('buildExerciseBlocks / flattenBlocks', () => {
     expect(flattenBlocks(blocks, linked).map(e => e.id)).toEqual(['a', 'b', 'c']);
   });
 
+  it('re-orders a linked pair back to A-then-B even when B appears first in the list (e.g. after a drag reorder)', () => {
+    const linked = linkSuperset(
+      [exercise({ id: 'a', name: 'Dips' }), exercise({ id: 'b', name: 'Tractions' })],
+      'a',
+      'b'
+    );
+    // Simulate the array order changing (SortableBlock drag) without touching the roles.
+    const reordered = [linked[1], linked[0]];
+    const blocks = buildExerciseBlocks(reordered);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].isSuperset).toBe(true);
+    expect(blocks[0].exerciseIds).toEqual(['a', 'b']);
+  });
+
   it('collapses an orphaned superset (partner deleted from the list) into a solo block without crashing', () => {
     const orphan = exercise({ id: 'a', supersetGroupId: 'ss-orphan', supersetRole: 'A' as const });
     const blocks = buildExerciseBlocks([orphan, exercise({ id: 'c' })]);
