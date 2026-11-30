@@ -6,7 +6,8 @@ import { computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, resolveBod
 import { ArrowLeft, Trophy, Dumbbell, Plus, Repeat } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import RangeButtons, { RangeFilter, rangeCutoffDate } from './RangeButtons';
-import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+import { parseDecimalInput } from '@/lib/decimalInput';
+import SignedWeightInput from './SignedWeightInput';
 import SwipeBackScreen from './SwipeBackScreen';
 import { ScreenId } from '@/lib/screenMemory';
 
@@ -447,15 +448,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             </div>
             <div>
               <label className="text-xs text-muted-foreground block mb-1">Poids (kg)</label>
-              <input
-                autoFocus
-                type="text"
-                inputMode="decimal"
-                aria-label="Poids du vrai 1RM (kg)"
+              <SignedWeightInput
                 value={addTrueOneRMDraft.weight}
-                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight: sanitizeDecimalInput(e.target.value, { allowNegative: true }) })}
-                className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono"
-                placeholder="kg"
+                onChange={weight => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight })}
+                signed={isBodyweightOptionalExercise(base)}
               />
             </div>
           </div>

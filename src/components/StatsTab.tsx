@@ -13,7 +13,8 @@ import RangeButtons, { RangeFilter, rangeWeeks, rangeCutoffDate } from './RangeB
 import ExerciseHistory from './ExerciseHistory';
 import RememberedScreen from './RememberedScreen';
 import SessionDetailView from './SessionDetailView';
-import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+import { parseDecimalInput } from '@/lib/decimalInput';
+import SignedWeightInput from './SignedWeightInput';
 import { formatLoad } from '@/lib/formatLoad';
 
 interface StatsTabProps {
@@ -1182,15 +1183,10 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             </div>
             <div>
               <label className="text-xs text-muted-foreground block mb-1">Poids (kg)</label>
-              <input
-                autoFocus
-                type="text"
-                inputMode="decimal"
-                aria-label="Poids du vrai 1RM (kg)"
+              <SignedWeightInput
                 value={addTrueOneRMDraft.weight}
-                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight: sanitizeDecimalInput(e.target.value, { allowNegative: true }) })}
-                className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono"
-                placeholder="kg"
+                onChange={weight => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight })}
+                signed={isBodyweightOptionalExercise(addTrueOneRMFor)}
               />
             </div>
           </div>
