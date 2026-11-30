@@ -9,6 +9,14 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    coverage: {
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/components/ui/**", "src/**/*.test.{ts,tsx}", "src/test/**"],
+      reporter: ["text-summary"],
+      // Planchers : la part du code couverte ne doit pas baisser (mesurée à 66 / 81 / 49 %
+      // le 30/11/2026). À relever quand elle monte, jamais à abaisser sans son accord.
+      thresholds: { statements: 66, branches: 81, functions: 49, lines: 66 },
+    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

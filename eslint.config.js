@@ -5,7 +5,8 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  // src/components/ui : composants prêts à l'emploi, jamais retouchés à la main.
+  { ignores: ["dist", "coverage", "playwright-report", "test-results", "src/components/ui", ".claude"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

@@ -975,7 +975,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                 <input
                                   type="number"
                                   value={ex.sets || ''}
-                                  onChange={e => updateExercise(ti, ei, 'sets', e.target.value === '' ? '' as any : parseInt(e.target.value) || 0)}
+                                  onChange={e => updateExercise(ti, ei, 'sets', e.target.value === '' ? ('' as unknown as number) : parseInt(e.target.value) || 0)}
                                   className="w-10 min-w-0 shrink-0 bg-secondary text-foreground rounded-lg px-1 py-1.5 text-sm text-center outline-none"
                                   placeholder="S"
                                   aria-label={`Séries, ${ex.name || 'exercice'}`}
@@ -985,7 +985,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                               <input
                                 type="number"
                                 value={ex.reps || ''}
-                                onChange={e => updateExercise(ti, ei, 'reps', e.target.value === '' ? '' as any : parseInt(e.target.value) || 0)}
+                                onChange={e => updateExercise(ti, ei, 'reps', e.target.value === '' ? ('' as unknown as number) : parseInt(e.target.value) || 0)}
                                 className="w-10 min-w-0 shrink-0 bg-secondary text-foreground rounded-lg px-1 py-1.5 text-sm text-center outline-none"
                                 placeholder="R"
                                 aria-label={`Répétitions, ${ex.name || 'exercice'}`}
@@ -1112,7 +1112,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                         <input
                                           type="number"
                                           value={a.sets || ''}
-                                          onChange={e => updateExercise(ti, aIdx, 'sets', e.target.value === '' ? '' as any : parseInt(e.target.value) || 0)}
+                                          onChange={e => updateExercise(ti, aIdx, 'sets', e.target.value === '' ? ('' as unknown as number) : parseInt(e.target.value) || 0)}
                                           className="w-10 bg-secondary text-foreground rounded-md px-1 py-0.5 text-xs text-center outline-none"
                                           aria-label={`Nombre de séries, superset ${a.name}${b ? ' + ' + b.name : ''}`}
                                         />

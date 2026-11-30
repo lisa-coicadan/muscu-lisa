@@ -1,0 +1,41 @@
+{
+  "__app": "fittrack",
+  "__version": 1,
+  "exportedAt": "2026-01-10T10:00:00.000Z",
+  "data": {
+    "setupComplete": true,
+    "weeklyGoal": 3,
+    "restDuration": 90,
+    "rpeScaleV2": true,
+    "forceExerciseSelectionAcknowledged": true,
+    "bodyWeightLogs": [],
+    "programs": [{ "id": "p1", "name": "Programme fictif" }],
+    "activeProgramId": "p1",
+    "workoutTypes": [
+      {
+        "id": "wt1",
+        "name": "Séance fictive",
+        "color": "189 94% 55%",
+        "programId": "p1",
+        "exercises": [{ "id": "ex1", "name": "Curl pupitre", "sets": 2, "reps": 10 }]
+      }
+    ],
+    "sessions": [
+      {
+        "id": "s1",
+        "date": "2026-01-08",
+        "workoutTypeId": "wt1",
+        "workoutTypeName": "Séance fictive",
+        "programName": "Programme fictif",
+        "programId": "p1",
+        "duration": 40,
+        "difficulty": 6,
+        "sets": [{ "exerciseId": "ex1", "exerciseName": "Curl pupitre", "setNumber": 1, "reps": 10, "weight": 20, "completed": true }]
+      }
+    ],
+    "cardioSessions": [],
+    "plannedSessions": [],
+    "trueOneRepMaxes": [],
+    "forceExercises": []
+  }
+}

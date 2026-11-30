@@ -2,8 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import fs from "fs";
-import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
+import { AppChannel, appIdentity, applyIdentityToHtml, channelFromVercel } from "./src/lib/appChannel";
 
 // Identifiant unique par build, injecté dans index.html (voir le plugin ci-dessous) pour
 // que le client puisse détecter une nouvelle version par un simple fetch de la page —
@@ -17,7 +17,12 @@ const appVersion = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, "package.json"), "utf-8")
 ).version as string;
 
-export default defineConfig(({ mode }) => ({
+// APP_CHANNEL permet d'essayer la version « Muscu DEV » en local.
+const channel: AppChannel = process.env.APP_CHANNEL === "dev" ? "dev" : channelFromVercel(process.env.VERCEL_ENV);
+const identity = appIdentity(channel);
+
+export default defineConfig(() => ({
+  define: { "import.meta.env.VITE_APP_CHANNEL": JSON.stringify(channel) },
   server: {
     host: "::",
     port: 8080,
@@ -25,11 +30,10 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    mode === "development" && componentTagger(),
     {
       name: "inject-build-id",
       transformIndexHtml(html: string) {
-        return html.replace(
+        return applyIdentityToHtml(html, channel).replace(
           "<head>",
           `<head>\n    <meta name="app-build-id" content="${buildId}" />\n    <meta name="app-version" content="${appVersion}" />`
         );
@@ -57,7 +61,6 @@ export default defineConfig(({ mode }) => ({
         navigateFallback: null,
         skipWaiting: true,
         clientsClaim: true,
-        navigateFallbackDenylist: [/^\/~oauth/],
         // Piège restant même avec navigateFallback:null (confirmé en lisant le code source
         // de workbox-precaching/PrecacheRoute.js) : le SW précache "index.html" et ajoute
         // une route qui matche explicitement "/" vers cette entrée précachée (résolution
@@ -71,16 +74,16 @@ export default defineConfig(({ mode }) => ({
         globIgnores: ["**/index.html"],
       },
       manifest: {
-        name: "Lisa Muscu",
-        short_name: "Lisa Muscu",
+        name: identity.name,
+        short_name: identity.name,
         description: "Personal fitness tracker with 5/3/1 programming",
         theme_color: "#111114",
         background_color: "#111114",
         display: "standalone",
         orientation: "portrait",
         icons: [
-          { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          { src: identity.icon192, sizes: "192x192", type: "image/png" },
+          { src: identity.icon512, sizes: "512x512", type: "image/png" },
         ],
       },
     }),

@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    # Les mises à jour arrivent sur la version d'essai, jamais directement en production.
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      correctifs:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
