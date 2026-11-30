@@ -37,6 +37,18 @@ const ExportButton = ({ label, className }: { label: string; className: string }
   );
 };
 
+// La nouvelle adresse, cliquable. Elle s'ouvre hors de l'app, qui reste en place pour l'export.
+const NewAddressLink = () => (
+  <a
+    href={`https://${NEW_ADDRESS}`}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-block font-bold text-accent-blue underline underline-offset-4"
+  >
+    {NEW_ADDRESS}
+  </a>
+);
+
 interface MigrationNoticeProps {
   /** Ancienne adresse : bandeau et fenêtre d'annonce. */
   announce?: boolean;
@@ -87,7 +99,7 @@ const MigrationNotice = ({
 
       {announce && !inSession && (
         <div role="region" aria-label="Changement d'adresse" style={topPadding} className="mx-auto max-w-lg border-b border-primary/50 bg-card px-4 pb-3">
-          <p className="mb-2 text-sm text-foreground">L’app déménage sur <b>{NEW_ADDRESS}</b>.</p>
+          <p className="mb-2 text-sm text-foreground">L’app déménage sur <NewAddressLink />.</p>
           <div className="flex flex-wrap gap-2">
             <ExportButton label="Exporter" className={secondary} />
             <button type="button" onClick={() => setOpen(true)} className={`${secondary} order-first`}>
@@ -105,7 +117,7 @@ const MigrationNotice = ({
           >
             <DialogTitle className="pr-6 text-2xl font-bold">L’app change d’adresse</DialogTitle>
             <DialogDescription className="text-base text-foreground">
-              Nouvelle adresse : <b>{NEW_ADDRESS}</b>. Tes séances ne suivent pas toutes seules. Fais le changement
+              Nouvelle adresse : <NewAddressLink />. Tes séances ne suivent pas toutes seules. Fais le changement
               hors séance.
             </DialogDescription>
             <ol className="list-decimal space-y-3 pl-5 text-sm text-foreground">
@@ -115,9 +127,12 @@ const MigrationNotice = ({
                   <ExportButton label="Exporter ma sauvegarde" className="btn-neon flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold" />
                 </div>
               </li>
-              <li>Tape <b>{NEW_ADDRESS}</b> dans Safari, puis Partager &gt; <b>Sur l’écran d’accueil</b>.</li>
+              <li>
+                Ouvre <NewAddressLink /> <b>dans Safari</b> (si la page s’ouvre par-dessus l’app, passe-la dans
+                Safari), puis Partager &gt; <b>Sur l’écran d’accueil</b>.
+              </li>
               <li>Ouvre la <b>nouvelle icône</b> et importe ton fichier dès le premier écran (pas dans Safari).</li>
-              <li>Vérifie tes séances, réponds « OK » à Lisa, et n’enregistre plus rien ici.</li>
+              <li>Vérifie tes séances, et n’enregistre plus rien ici.</li>
             </ol>
             <button type="button" onClick={() => setOpen(false)} className={`${secondary} w-full`}>
               Fermer

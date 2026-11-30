@@ -42,6 +42,26 @@ describe('annonce du changement d\'adresse', () => {
     expect(dialog()).toBeInTheDocument();
   });
 
+  it('rend la nouvelle adresse cliquable, dans le bandeau comme dans la fenêtre', () => {
+    render(<MigrationNotice announce />);
+    const links = () => screen.getAllByRole('link', { name: 'muscu-lisa.fr' });
+    // Fenêtre ouverte : seuls ses deux liens comptent, le bandeau derrière est masqué.
+    expect(links()).toHaveLength(2);
+    links().forEach(link => {
+      expect(link).toHaveAttribute('href', 'https://muscu-lisa.fr');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+    close();
+    expect(links()).toHaveLength(1);
+  });
+
+  it('ne demande pas de répondre « OK »', () => {
+    render(<MigrationNotice announce />);
+    expect(dialog()).not.toHaveTextContent(/« OK »/);
+    expect(dialog()).toHaveTextContent('Vérifie tes séances, et n’enregistre plus rien ici.');
+  });
+
   it('revient au démarrage d\'une séance, puis laisse l\'écran de séance libre', () => {
     render(<MigrationNotice announce />);
     close();
