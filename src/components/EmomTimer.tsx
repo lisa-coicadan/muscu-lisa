@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { getSharedAudioContext, scheduleBeep, scheduleFinalBeep, cancelBeep } from '@/lib/beep';
 import OrbitRing from './OrbitRing';
+import SwapIcon from './SwapIcon';
 
 interface EmomTimerProps {
   totalMinutes: number;
@@ -200,7 +201,7 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete }: EmomTimerProps) => {
             onClick={isRunning ? pause : start}
             className="flex-1 touch-target bg-primary text-primary-foreground rounded-xl py-2.5 font-medium text-sm flex items-center justify-center gap-1.5 transition-transform active:scale-95"
           >
-            {isRunning ? <Pause size={14} /> : <Play size={14} />}
+            <SwapIcon running={isRunning} />
             {isRunning ? 'Pause' : 'Démarrer'}
           </button>
           <button

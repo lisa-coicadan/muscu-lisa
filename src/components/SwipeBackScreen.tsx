@@ -1,0 +1,69 @@
+import { CSSProperties, ReactNode, useCallback } from 'react';
+import { useSwipeToClose } from '@/hooks/useSwipeToClose';
+import { useRememberedScreen } from '@/hooks/useRememberedScreen';
+import { ScreenId, markRevealed, recallScreen } from '@/lib/screenMemory';
+import ScreenUnderlay from './ScreenUnderlay';
+
+interface SwipeBackScreenProps {
+  /** Ce que fait la flèche retour de la page. */
+  onClose: () => void;
+  /** Retourne false pour empêcher la fermeture ; `onBlocked` prend alors le relais. */
+  canClose?: () => boolean;
+  onBlocked?: () => void;
+  /** Nom de cette page, si une autre peut la recouvrir. */
+  id?: ScreenId;
+  /** Page sur laquelle on revient : montrée dessous pendant le glissement. */
+  under?: ScreenId;
+  className?: string;
+  children: ReactNode;
+}
+
+// La page qui glisse doit cacher entièrement celle du dessous là où elle se trouve.
+const LIFTED: CSSProperties = {
+  position: 'relative',
+  zIndex: 31,
+  minHeight: '100vh',
+  boxShadow: '-12px 0 24px -12px rgb(0 0 0 / 0.7)',
+};
+
+// Page à flèche retour qu'on peut aussi fermer en glissant depuis le bord gauche. Un
+// composant plutôt que le hook seul : l'état du glissement disparaît avec la page, il ne
+// peut pas laisser la suivante décalée hors de l'écran. Quand deux pages se succèdent au
+// même endroit de l'arbre, leur donner des `key` différentes.
+const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, children }: SwipeBackScreenProps) => {
+  const { panelRef, panelStyle, dragX, dragging, revealing } = useSwipeToClose({
+    onClose: () => {
+      if (under && recallScreen(under)) markRevealed(under);
+      onClose();
+    },
+    canClose,
+    onBlocked,
+  });
+  const memory = useRememberedScreen(id, className);
+  const { nodeRef } = memory;
+  const setRefs = useCallback((node: HTMLDivElement | null) => {
+    nodeRef.current = node;
+    panelRef(node);
+  }, [nodeRef, panelRef]);
+
+  const snapshot = revealing && under ? recallScreen(under) : undefined;
+
+  return (
+    <>
+      {snapshot && dragX >= 0 && (
+        <ScreenUnderlay snapshot={snapshot} progress={dragX / window.innerWidth} settling={!dragging} />
+      )}
+      <div
+        ref={setRefs}
+        // `bg-background` seulement pendant le glissement ; une page qui a déjà son fond
+        // (Réglages) le garde tel quel.
+        className={snapshot ? `${memory.className} bg-background` : memory.className}
+        style={snapshot ? { ...panelStyle, ...LIFTED } : panelStyle}
+      >
+        {children}
+      </div>
+    </>
+  );
+};
+
+export default SwipeBackScreen;

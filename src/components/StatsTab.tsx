@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
@@ -11,7 +11,10 @@ import {
 } from 'recharts';
 import RangeButtons, { RangeFilter, rangeWeeks, rangeCutoffDate } from './RangeButtons';
 import ExerciseHistory from './ExerciseHistory';
+import RememberedScreen from './RememberedScreen';
 import SessionDetailView from './SessionDetailView';
+import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+import { formatLoad } from '@/lib/formatLoad';
 
 interface StatsTabProps {
   data: AppData;
@@ -97,6 +100,15 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const [weeklyTimeRange, setWeeklyTimeRange] = useState<RangeFilter>('all');
   const [monthlyTimeRange, setMonthlyTimeRange] = useState<RangeFilter>('all');
   const [e1rmOpen, setE1rmOpen] = useState(false);
+  // Le haut de la page (poids, records) s'affiche d'abord ; les graphiques, plus lourds à
+  // dessiner, arrivent juste après le premier affichage.
+  const [chartsReady, setChartsReady] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    // rAF puis tâche différée : garantit que le haut a été peint avant de dessiner la suite.
+    const frame = requestAnimationFrame(() => { timer = setTimeout(() => setChartsReady(true), 0); });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, []);
   const [selectedE1rmPoint, setSelectedE1rmPoint] = useState<Record<string, E1rmDotProps['payload']>>({});
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -474,12 +486,12 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   }
 
   if (historyExercise) {
-    return <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} />;
+    return <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" />;
   }
 
   return (
     <>
-    <div className="px-4 pt-12 pb-24 animate-slide-up">
+    <RememberedScreen id="stats:main" className="px-4 pt-12 pb-24 animate-tab-fade">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">Statistiques</h1>
         <button
@@ -690,7 +702,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                       }
                       labelFormatter={(ts: number) => new Date(ts).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
                     />
-                    <Line
+                    <Line isAnimationActive={false}
                       type="monotone"
                       dataKey="e1rm"
                       stroke="hsl(322 100% 60%)"
@@ -724,6 +736,13 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         </div>
       )}
 
+      {!chartsReady ? (
+        <div role="status" aria-label="Chargement des graphiques" className="space-y-4">
+          <div className="h-48 rounded-[0.625rem] bg-secondary/60" />
+          <div className="h-48 rounded-[0.625rem] bg-secondary/60" />
+        </div>
+      ) : (
+      <>
       {/* Weekly Frequency */}
       {weeklyData.length > 0 && (
         <div className="glass-card p-4 mb-4">
@@ -738,7 +757,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={30} allowDecimals={false} />
               <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} />
               <ReferenceLine y={data.weeklyGoal + (data.cardioWeeklyGoal ?? 2)} stroke="hsl(38 92% 52%)" strokeDasharray="4 4" strokeWidth={1.5} />
-              <Bar
+              <Bar isAnimationActive={false}
                 dataKey="sessions"
                 fill="hsl(189 94% 55%)"
                 radius={[4, 4, 0, 0]}
@@ -799,7 +818,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
                   <XAxis dataKey="date" tick={chartStyle} axisLine={false} tickLine={false} />
                   <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={45} />
-                  <Line
+                  <Line isAnimationActive={false}
                     type="monotone"
                     dataKey="volume"
                     stroke="hsl(322 100% 60%)"
@@ -866,7 +885,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                         <X size={9} />
                       </button>
                       <p style={{ color: 'hsl(0 0% 95%)' }} className="text-[11px] mb-0.5">{point?.date}</p>
-                      <p className="text-xs font-semibold mb-1" style={{ color: 'hsl(322 100% 60%)' }}>{point?.volume} kg</p>
+                      <p className="text-xs font-semibold mb-1" style={{ color: 'hsl(322 100% 60%)' }}>{point ? formatLoad(point.volume) : ''} kg</p>
                       {(point?.isDeload || point?.isPRTest) && (
                         <p className="text-[9px] font-medium mb-1" style={{ color: point.isDeload ? 'hsl(38 92% 52%)' : 'hsl(174 88% 50%)' }}>
                           {point.isDeload ? '↘ Deload — non comparable' : '🎯 Test PR — non comparable'}
@@ -926,7 +945,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
                 <XAxis dataKey="date" tick={chartStyle} axisLine={false} tickLine={false} />
                 <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={30} domain={[0, 10]} />
-                <Line
+                <Line isAnimationActive={false}
                   type="monotone"
                   dataKey="difficulty"
                   stroke="hsl(262 83% 66%)"
@@ -1056,7 +1075,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   labelStyle={{ color: 'hsl(0 0% 95%)' }}
                   formatter={(v: number) => [formatPace(v), 'Allure']}
                 />
-                <Line
+                <Line isAnimationActive={false}
                   type="monotone"
                   dataKey="pace"
                   stroke="hsl(189 94% 55%)"
@@ -1095,7 +1114,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <XAxis dataKey="week" tick={chartStyle} axisLine={false} tickLine={false} />
               <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={35} />
               <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} formatter={(value: number) => [formatHM(value), 'Temps']} />
-              <Bar
+              <Bar isAnimationActive={false}
                 dataKey="minutes"
                 fill="hsl(189 94% 55%)"
                 radius={[4, 4, 0, 0]}
@@ -1119,7 +1138,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <XAxis dataKey="month" tick={chartStyle} axisLine={false} tickLine={false} />
               <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={35} />
               <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} formatter={(value: number) => [formatHM(value), 'Temps']} />
-              <Bar
+              <Bar isAnimationActive={false}
                 dataKey="minutes"
                 fill="hsl(262 83% 66%)"
                 radius={[4, 4, 0, 0]}
@@ -1129,7 +1148,9 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           </ResponsiveContainer>
         </div>
       )}
-    </div>
+      </>
+      )}
+    </RememberedScreen>
 
     {addTrueOneRMFor && (
       <div
@@ -1163,9 +1184,11 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <label className="text-xs text-muted-foreground block mb-1">Poids (kg)</label>
               <input
                 autoFocus
-                type="number"
+                type="text"
+                inputMode="decimal"
+                aria-label="Poids du vrai 1RM (kg)"
                 value={addTrueOneRMDraft.weight}
-                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight: e.target.value })}
+                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight: sanitizeDecimalInput(e.target.value, { allowNegative: true }) })}
                 className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono"
                 placeholder="kg"
               />
@@ -1179,9 +1202,10 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               Annuler
             </button>
             <button
-              disabled={addTrueOneRMDraft.weight === ''}
+              disabled={parseDecimalInput(addTrueOneRMDraft.weight, { allowNegative: true }) === null}
               onClick={() => {
-                const enteredWeight = parseFloat(addTrueOneRMDraft.weight) || 0;
+                const enteredWeight = parseDecimalInput(addTrueOneRMDraft.weight, { allowNegative: true });
+                if (enteredWeight === null) return;
                 const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, addTrueOneRMDraft.date);
                 const effectiveLoad = computeEffectiveLoadAtOneRep({ weight: enteredWeight, exerciseName: addTrueOneRMFor }, bodyWeight);
                 const entry = { id: `true1rm-${Date.now()}`, date: addTrueOneRMDraft.date, exerciseName: addTrueOneRMFor, weight: effectiveLoad };

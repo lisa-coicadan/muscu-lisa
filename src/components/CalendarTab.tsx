@@ -5,7 +5,8 @@ import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDi
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
-import { useSwipeToClose } from '@/hooks/useSwipeToClose';
+import SwipeBackScreen from './SwipeBackScreen';
+import RememberedScreen from './RememberedScreen';
 
 interface CalendarTabProps {
   data: AppData;
@@ -81,12 +82,6 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     setCardioDraft(null);
   };
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
-  // Swipe-to-close on the day view — same left-edge-swipe-right gesture as Réglages→Séance
-  // (see useSwipeToClose). No dirty-state concern here, so no canClose/onBlocked needed.
-  const { panelRef, handleTouchStart, handleTouchEnd, panelStyle } = useSwipeToClose({
-    onClose: () => setSelectedDate(null),
-  });
-
   // Default focus to the safe action, and let Escape back out — same expectations any
   // confirm dialog needs, easy to miss when a modal is hand-rolled instead of using a
   // shared primitive.
@@ -245,13 +240,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     const plannedForDay = plannedByDate[selectedDate];
 
     return (
-      <div
-        ref={panelRef}
-        className="px-4 pt-12 pb-24 animate-slide-up"
-        style={panelStyle}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
+      <SwipeBackScreen under="calendar:month" className="px-4 pt-12 pb-24 animate-tab-fade" onClose={() => setSelectedDate(null)}>
         {/* Delete confirmation modal */}
         {confirmDeleteId && (
           <div
@@ -622,12 +611,12 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
             <Plus size={18} /> Ajouter une séance
           </button>
         )}
-      </div>
+      </SwipeBackScreen>
     );
   }
 
   return (
-    <div className="px-4 pt-12 pb-24 animate-slide-up">
+    <RememberedScreen id="calendar:month" className="px-4 pt-12 pb-24 animate-tab-fade">
       <h1 className="text-2xl font-bold text-foreground mb-4">Calendrier</h1>
 
       <div className="grid grid-cols-2 gap-3 mb-6">
@@ -780,7 +769,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           <span className="text-xs text-muted-foreground">Deload</span>
         </div>
       </div>
-    </div>
+    </RememberedScreen>
   );
 };
 

@@ -12,9 +12,10 @@ import { SortableList, DragHandle } from './SortableBlock';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
-import { useSwipeToClose } from '@/hooks/useSwipeToClose';
+import SwipeBackScreen from './SwipeBackScreen';
 import { getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
+import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
 
 
@@ -126,6 +127,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // so editing/reordering later never re-triggers a scroll.
   const [newlyAddedTypeId, setNewlyAddedTypeId] = useState<string | null>(null);
   const typeCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  // Séances repliées par défaut (la page était trop longue). Une séance créée pendant que
+  // Réglages est ouvert — bouton d'ajout ou notes — est ouverte d'office. Pur état d'écran :
+  // replier ne perd aucune modification, tout vit dans `workoutTypes`.
+  const initialTypeIds = useRef(new Set(data.workoutTypes.map(t => t.id)));
+  const [openTypes, setOpenTypes] = useState<Record<string, boolean>>({});
   useEffect(() => {
     if (!newlyAddedTypeId) return;
     typeCardRefs.current[newlyAddedTypeId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -494,10 +500,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     };
 
     // Add body weight log if entered
-    if (bodyWeight) {
+    const enteredBodyWeight = parseDecimalInput(bodyWeight);
+    if (enteredBodyWeight !== null && enteredBodyWeight > 0) {
       const newLog: BodyWeightLog = {
         date: new Date().toISOString().split('T')[0],
-        weight: parseFloat(bodyWeight),
+        weight: enteredBodyWeight,
       };
       partial.bodyWeightLogs = [...(data.bodyWeightLogs || []), newLog];
     }
@@ -514,17 +521,10 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     onClose();
   };
 
-  // Left-edge swipe right, mirroring the OS back gesture (see useSwipeToClose) — this
-  // panel is rendered as a `fixed` overlay ON TOP of the Séance screen (see WorkoutTab),
-  // which stays mounted underneath, so as the drag grows, the Séance screen is what's
-  // actually being revealed, not a plain background. `canClose` vetoes the close when
-  // there are unsaved changes; `onBlocked` then raises the same confirm dialog the
-  // back-arrow button uses instead of closing silently.
-  const { panelRef, handleTouchStart, handleTouchEnd, panelStyle } = useSwipeToClose({
-    onClose,
-    canClose: () => !isDirty,
-    onBlocked: () => setShowUnsavedConfirm(true),
-  });
+  // The swipe-to-close gesture (see <SwipeBackScreen> below) reveals the Séance screen:
+  // this panel is rendered as a `fixed` overlay ON TOP of it (see WorkoutTab), which stays
+  // mounted underneath. `canClose` vetoes the close when there are unsaved changes;
+  // `onBlocked` then raises the same confirm dialog the back-arrow button uses.
 
   // Appended at the end (not prepended) so the "Ajouter un type de séance" button — itself
   // at the bottom of the list — lands right next to the card it just created; newlyAddedTypeId
@@ -646,12 +646,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
   return (
     <>
-    <div
-      ref={panelRef}
+    <SwipeBackScreen
       className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-12 pb-24 animate-slide-up"
-      style={panelStyle}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
+      onClose={onClose}
+      canClose={() => !isDirty}
+      onBlocked={() => setShowUnsavedConfirm(true)}
     >
       <div className="flex items-center gap-3 mb-6">
         <button onClick={attemptClose} className="text-muted-foreground touch-target p-1" aria-label="Fermer les réglages">
@@ -690,9 +689,10 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         </div>
         <div className="flex items-center gap-3">
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             value={bodyWeight}
-            onChange={e => setBodyWeight(e.target.value)}
+            onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))}
             className="flex-1 bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center"
             placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : 'ex. 75'}
             aria-label="Bodyweight (kg)"
@@ -836,6 +836,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         <div className="space-y-3">
           {workoutTypes.map((type, ti) => {
             if (type.hidden) return null;
+            const isOpen = openTypes[type.id] ?? !initialTypeIds.current.has(type.id);
             return (
               <div key={type.id} ref={el => { typeCardRefs.current[type.id] = el; }} className="glass-card p-4">
                 <div className="flex items-center gap-2 mb-3">
@@ -895,6 +896,18 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                     ))}
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setOpenTypes(prev => ({ ...prev, [type.id]: !isOpen }))}
+                  className="w-full touch-target flex items-center justify-between gap-2 rounded-lg bg-secondary/60 px-3 text-xs font-medium text-muted-foreground"
+                  aria-expanded={isOpen}
+                  aria-label={`${isOpen ? 'Replier' : 'Ouvrir'} ${type.name || 'cette séance'}`}
+                >
+                  <span>{type.exercises.length} exercice{type.exercises.length > 1 ? 's' : ''}</span>
+                  <ChevronDown size={16} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {isOpen && (
+                <div className="mt-3">
                 {type.exercises.length === 0 && (
                   notesOpen && notesTargetId === type.id ? (
                     <div className="mb-3 bg-secondary/40 rounded-xl p-3">
@@ -1638,6 +1651,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                     <Plus size={12} /> Ajouter un exercice
                   </button>
                 </div>
+                </div>
+                )}
               </div>
             );
           })}
@@ -1906,7 +1921,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
       >
         Enregistrer les réglages
       </button>
-    </div>
+    </SwipeBackScreen>
 
     {/* Exercices en Force popup — presence in forceExercises IS the checked state (see the
         state declaration above); "Autre" opens namePrompt on top of this modal (both fixed,

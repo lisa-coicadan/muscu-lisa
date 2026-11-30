@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
@@ -6,6 +6,10 @@ import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getFranceRecord, getRecordMe
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy } from 'lucide-react';
+import { formatLoad } from '@/lib/formatLoad';
+import LevelUpSparks from './LevelUpSparks';
+import SwipeBackScreen from './SwipeBackScreen';
+import LeaveConfirmDialog from './LeaveConfirmDialog';
 
 // One-line summary of what a method's config actually means for this session — 531's
 // week/cycle (the one piece of state that actually advances between sessions), Cluster's
@@ -35,7 +39,12 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   const [duration, setDuration] = useState(session.duration || 0);
   const [difficulty, setDifficulty] = useState(session.difficulty || 5);
   const [notes, setNotes] = useState(session.notes || '');
-  const recapRef = useRef<HTMLDivElement>(null);
+  // Revenir en arrière oublie ce qui a été modifié ici : on demande d'abord.
+  const isDirty = !readOnly && (
+    duration !== (session.duration || 0) || difficulty !== (session.difficulty || 5) || notes !== (session.notes || '')
+  );
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const requestBack = () => { if (isDirty) setConfirmLeave(true); else onBack(); };
 
   const completedSets = session.sets.filter(s => s.completed);
   const sessionBodyWeight = useMemo(
@@ -245,9 +254,16 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   });
 
   return (
-    <div className="px-4 pt-12 pb-24 animate-slide-up" ref={recapRef}>
+    <>
+    <SwipeBackScreen
+      className="px-4 pt-12 pb-24 animate-tab-fade"
+      under="seance:recap"
+      onClose={onBack}
+      canClose={() => !isDirty}
+      onBlocked={() => setConfirmLeave(true)}
+    >
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={onBack} className="text-muted-foreground touch-target p-1">
+        <button onClick={requestBack} className="text-muted-foreground touch-target p-1" aria-label="Retour à la séance">
           <ArrowLeft size={20} />
         </button>
         <div className="flex-1">
@@ -262,6 +278,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       </div>
 
       {!readOnly && levelUps.length > 0 && (
+        <LevelUpSparks>
         <div className="glass-card p-4 mb-6 border border-primary/40 bg-primary/5">
           <div className="flex items-center gap-1.5 mb-2">
             <Trophy size={16} className="text-primary" />
@@ -282,6 +299,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             ))}
           </div>
         </div>
+        </LevelUpSparks>
       )}
 
       {/* Stats summary */}
@@ -291,7 +309,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
           <p className="text-[10px] text-muted-foreground">Séries faites</p>
         </div>
         <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-foreground">{Math.round(totalVolume)}</p>
+          <p className="text-2xl font-bold text-foreground">{formatLoad(totalVolume)}</p>
           <p className="text-[10px] text-muted-foreground">Total kg</p>
         </div>
         <div className="glass-card p-3 text-center">
@@ -329,7 +347,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
               {volumePct > 0 ? '+' : ''}{volumePct}% de volume
             </p>
             <p className="text-[10px] text-muted-foreground">
-              vs dernière séance {session.workoutTypeName} ({Math.round(lastTotalVolume)} kg)
+              vs dernière séance {session.workoutTypeName} ({formatLoad(lastTotalVolume)} kg)
             </p>
           </div>
         </div>
@@ -350,7 +368,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
               {avgPct > 0 ? '+' : ''}{avgPct}% vs moyenne
             </p>
             <p className="text-[10px] text-muted-foreground">
-              Moyenne {session.workoutTypeName} : {avgTonnage} kg sur {avgSampleSize} séance{avgSampleSize > 1 ? 's' : ''}
+              Moyenne {session.workoutTypeName} : {formatLoad(avgTonnage)} kg sur {avgSampleSize} séance{avgSampleSize > 1 ? 's' : ''}
             </p>
           </div>
         </div>
@@ -478,7 +496,15 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
           <p className="text-sm text-foreground">{session.notes}</p>
         </div>
       )}
-    </div>
+    </SwipeBackScreen>
+    {confirmLeave && (
+      <LeaveConfirmDialog
+        description="La durée, la difficulté et les notes modifiées ici seront perdues. Tes séries restent dans la séance."
+        onLeave={() => { setConfirmLeave(false); onBack(); }}
+        onCancel={() => setConfirmLeave(false)}
+      />
+    )}
+    </>
   );
 };
 

@@ -13,6 +13,17 @@
   border-radius: 2px;
 }
 
+/* Fenêtres de confirmation : le voile (.animate-fade-in) apparaît en fondu et la fenêtre
+   qu'il contient avance légèrement. Hors @layer, comme :focus-visible ci-dessus. */
+.animate-fade-in > * {
+  animation: dialog-zoom 0.15s ease-out;
+}
+
+@keyframes dialog-zoom {
+  from { transform: scale(0.92); }
+  to { transform: scale(1); }
+}
+
 @layer base {
   :root {
     /* Carbon black canvas, technical charcoal surfaces */
@@ -149,6 +160,17 @@
 
   .touch-target {
     @apply min-h-[44px] min-w-[44px];
+  }
+
+  /* Bouton secondaire : un seul style, contour cyan. Le magenta et le dégradé restent à
+     l'action principale ; l'état activé (aria-pressed) se remplit. */
+  .btn-secondary-outline {
+    border: 1px solid hsl(var(--accent-blue) / 0.5);
+    color: hsl(var(--accent-blue));
+  }
+  .btn-secondary-outline:active,
+  .btn-secondary-outline[aria-pressed='true'] {
+    background-color: hsl(var(--accent-blue) / 0.18);
   }
 
   /* Neon primary CTA: cyan -> violet -> magenta flow gradient, layered outer glow, thin

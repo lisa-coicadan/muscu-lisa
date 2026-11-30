@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import ExerciseMenu, { ExerciseMenuAction } from './ExerciseMenu';
+
+const actions = (over: Partial<ExerciseMenuAction> = {}): ExerciseMenuAction[] => [
+  { key: 'drop', label: 'Drop set', ariaLabel: 'Activer le mode drop set pour cet exercice', icon: null, onSelect: vi.fn(), ...over },
+  { key: 'note', label: 'Note', icon: null, onSelect: vi.fn() },
+];
+
+const toggle = () => screen.getByRole('button', { name: 'Options de Dips lestés' });
+
+describe('ExerciseMenu — actions secondaires rangées dans « ⋯ »', () => {
+  it('cache les actions tant que le menu est fermé', () => {
+    render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle()).toHaveClass('touch-target');
+    expect(screen.queryByText('Drop set')).not.toBeInTheDocument();
+  });
+
+  it('les montre toutes à l\'ouverture, sur des lignes de 44 px', () => {
+    render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
+    fireEvent.click(toggle());
+    expect(screen.getByRole('button', { name: 'Note' })).toHaveClass('min-h-11');
+    expect(screen.getByRole('button', { name: 'Activer le mode drop set pour cet exercice' })).toBeInTheDocument();
+  });
+
+  it('lance l\'action choisie puis se referme', () => {
+    const list = actions();
+    render(<ExerciseMenu label="Options de Dips lestés" actions={list} />);
+    fireEvent.click(toggle());
+    fireEvent.click(screen.getByRole('button', { name: 'Note' }));
+    expect(list[1].onSelect).toHaveBeenCalledTimes(1);
+    expect(list[0].onSelect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Note' })).not.toBeInTheDocument();
+  });
+
+  it('signale menu fermé ce qui est réglé', () => {
+    const { container } = render(<ExerciseMenu label="Options de Dips lestés" actions={actions({ active: true, detail: 'RPE 7' })} />);
+    expect(screen.getByText('RPE 7')).toBeInTheDocument();
+    expect(container.querySelector('[data-active-dot]')).not.toBeNull();
+  });
+
+  it("n'annonce comme bascule que les actions qui s'activent et se désactivent", () => {
+    render(<ExerciseMenu label="Options de Dips lestés" actions={actions({ toggle: true, active: true })} />);
+    fireEvent.click(toggle());
+    expect(screen.getByRole('button', { name: 'Activer le mode drop set pour cet exercice' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Note' })).not.toHaveAttribute('aria-pressed');
+  });
+
+  it("n'affiche ni point ni valeur quand rien n'est réglé", () => {
+    const { container } = render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
+    expect(container.querySelector('[data-active-dot]')).toBeNull();
+  });
+});

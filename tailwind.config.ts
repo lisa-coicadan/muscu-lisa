@@ -105,12 +105,64 @@ export default {
           from: { transform: "translateY(8px)", opacity: "0" },
           to: { transform: "translateY(0)", opacity: "1" },
         },
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
+        "set-pulse": {
+          "0%": { transform: "scale(1)" },
+          "40%": { transform: "scale(1.4)" },
+          "70%": { transform: "scale(0.92)" },
+          "100%": { transform: "scale(1)" },
+        },
+        "saved-veil": {
+          "0%": { opacity: "0" },
+          "15%, 75%": { opacity: "1" },
+          "100%": { opacity: "0" },
+        },
+        "saved-pop": {
+          "0%": { transform: "scale(0.3)" },
+          "25%": { transform: "scale(1.18)" },
+          "40%, 100%": { transform: "scale(1)" },
+        },
+        "level-pop": {
+          "0%": { opacity: "0", transform: "scale(0.6)" },
+          "45%": { opacity: "1", transform: "scale(1.07)" },
+          "70%": { transform: "scale(0.97)" },
+          "100%": { opacity: "1", transform: "scale(1)" },
+        },
+        "timer-grow": {
+          from: { opacity: "0", transform: "scale(0.2)" },
+          to: { opacity: "1", transform: "scale(1)" },
+        },
+        "timer-fold": {
+          from: { opacity: "1", transform: "scale(1)" },
+          to: { opacity: "0", transform: "scale(0.2)" },
+        },
+        spark: {
+          "0%": { opacity: "0", transform: "translate(0, 0)" },
+          "20%": { opacity: "1" },
+          "100%": { opacity: "0", transform: "translate(var(--spark-x), var(--spark-y))" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "slide-up": "slide-up 0.3s ease-out",
+        // Changement d'onglet : volontairement court, vu des dizaines de fois par séance.
+        "tab-fade": "fade-in 0.15s ease-out",
+        // Durées alignées sur les minuteries de CheckPulse, SavedCheckOverlay et LevelUpSparks.
+        "set-pulse": "set-pulse 0.4s ease-out",
+        "saved-veil": "saved-veil 1.1s ease-out both",
+        "saved-pop": "saved-pop 1.1s ease-out both",
+        "level-pop": "level-pop 0.6s ease-out",
+        spark: "spark 1.1s ease-out 0.15s",
+        "timer-grow": "timer-grow 0.2s ease-out",
+        // Durée alignée sur FOLD_MS (RestTimer).
+        "timer-fold": "timer-fold 0.16s ease-in forwards",
+        // Voile des fenêtres de confirmation (leur contenu zoome, voir src/index.css).
+        "fade-in": "fade-in 0.15s ease-out",
       },
     },
   },

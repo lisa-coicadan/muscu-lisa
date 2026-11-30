@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Pause, Play, RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
+import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
 import { getSharedAudioContext, scheduleBeep, cancelBeep } from '@/lib/beep';
+import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
+import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
+import SwapIcon from './SwapIcon';
 
 interface RestTimerProps {
   defaultSeconds?: number;
@@ -44,12 +47,23 @@ function nearestCorner(x: number, y: number): Corner {
   return `${vertical}-${horizontal}` as Corner;
 }
 
+// Élan de la bulle lancée au doigt : on vise le coin le plus proche de l'endroit où le
+// geste allait, pas de celui où le doigt s'est levé.
+const THROW_DECELERATION = 0.998;
+export const FLIGHT_MS = 500;
+// Léger rebond à l'arrivée ; simple ralentissement sur les navigateurs sans `linear()`.
+const BOUNCE_EASING = springEasing(0.75, 0.4, FLIGHT_MS / 1000);
+const PLAIN_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
 const formatDurationLabel = (totalSeconds: number): string => {
   if (totalSeconds < 60) return `${totalSeconds}s`;
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
   return s === 0 ? `${m}m` : `${m}m${s.toString().padStart(2, '0')}`;
 };
+
+// Durée du repli du panneau vers la bulle (animation `timer-fold`, tailwind.config.ts).
+export const FOLD_MS = 160;
 
 // Imperative handle so other cards (e.g. the Cluster block) can start a rest countdown
 // of their own duration on tap, synchronously within the click — needed so the audio
@@ -67,6 +81,8 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const [isRunning, setIsRunning] = useState(false);
   const [total, setTotal] = useState(defaultSeconds);
   const [expanded, setExpanded] = useState(false);
+  const [folding, setFolding] = useState(false);
+  const foldTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const [customOpen, setCustomOpen] = useState(false);
   const [customMin, setCustomMin] = useState('');
   const [customSec, setCustomSec] = useState('');
@@ -84,7 +100,13 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const suspectedMissRef = useRef(false);
   // Not state: read synchronously in the pointerup/click handlers to distinguish a tap
   // (open the panel) from a drag (reposition) without waiting for a re-render.
-  const dragStateRef = useRef<{ startX: number; startY: number; dragging: boolean } | null>(null);
+  const dragStateRef = useRef<{
+    startX: number; startY: number; baseX: number; baseY: number; dragging: boolean; samples: MotionSample[];
+  } | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  // Position à l'écran d'où la bulle doit repartir vers son coin, et le vol en cours.
+  const flightFromRef = useRef<DOMRect | null>(null);
+  const flightRef = useRef<Animation | null>(null);
 
   // Recompute remaining time from wall-clock time rather than trusting the interval's
   // tick count: iOS throttles/pauses setInterval when the tab is backgrounded or the
@@ -220,15 +242,31 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     beginCountdown(runFor);
   };
 
+  const cancelFold = useCallback(() => {
+    clearTimeout(foldTimerRef.current);
+    setFolding(false);
+  }, []);
+  useEffect(() => () => clearTimeout(foldTimerRef.current), []);
+
+  // Le panneau reste monté le temps de se replier vers son coin, puis redevient une bulle.
+  const foldPanel = () => {
+    setFolding(true);
+    foldTimerRef.current = setTimeout(() => {
+      setFolding(false);
+      setExpanded(false);
+    }, FOLD_MS);
+  };
+
   useImperativeHandle(ref, () => ({
     startWithDuration: (secs: number) => {
       stopAndCancel();
       setTotal(secs);
       setSeconds(secs);
+      cancelFold();
       setExpanded(true);
       beginCountdown(secs);
     },
-  }), [stopAndCancel, beginCountdown]);
+  }), [stopAndCancel, beginCountdown, cancelFold]);
 
   const pause = () => {
     syncFromWallClock();
@@ -260,32 +298,69 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
   // Drag-to-reposition on the collapsed circle only — a 10px threshold before it counts
   // as a drag (rather than a tap) keeps normal taps opening the panel as before, and the
-  // button visually follows the finger via a transform so it doesn't feel inert mid-drag.
+  // bubble visually follows the finger via a transform so it doesn't feel inert mid-drag.
   const onDragPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    dragStateRef.current = { startX: e.clientX, startY: e.clientY, dragging: false };
+    // Rattrapée en plein vol : elle s'arrête sous le doigt au lieu de finir sa course.
+    let baseX = 0;
+    let baseY = 0;
+    const bubble = bubbleRef.current;
+    if (bubble && flightRef.current?.playState === 'running') {
+      const inFlight = bubble.getBoundingClientRect();
+      flightRef.current.cancel();
+      const resting = bubble.getBoundingClientRect();
+      baseX = inFlight.left - resting.left;
+      baseY = inFlight.top - resting.top;
+      setDragOffset({ x: baseX, y: baseY });
+    }
+    // Dès l'appui : un geste vif sort de la bulle avant le premier mouvement reçu.
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      startX: e.clientX, startY: e.clientY, baseX, baseY, dragging: false,
+      samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
+    };
   };
 
   const onDragPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const state = dragStateRef.current;
     if (!state) return;
+    state.samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
     const dx = e.clientX - state.startX;
     const dy = e.clientY - state.startY;
     if (!state.dragging && Math.hypot(dx, dy) > 10) {
       state.dragging = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
     }
-    if (state.dragging) setDragOffset({ x: dx, y: dy });
+    if (state.dragging) setDragOffset({ x: state.baseX + dx, y: state.baseY + dy });
   };
 
   const onDragPointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const state = dragStateRef.current;
     if (state?.dragging) {
-      const next = nearestCorner(e.clientX, e.clientY);
+      const { vx, vy } = releaseVelocity([...state.samples, { x: e.clientX, y: e.clientY, t: e.timeStamp }]);
+      const next = nearestCorner(
+        e.clientX + project(vx, THROW_DECELERATION),
+        e.clientY + project(vy, THROW_DECELERATION),
+      );
+      flightFromRef.current = bubbleRef.current?.getBoundingClientRect() ?? null;
       setCorner(next);
       saveCorner(next);
     }
     setDragOffset(null);
   };
+
+  // La bulle est déjà rangée dans son nouveau coin : on la fait partir visuellement de
+  // l'endroit du lâcher pour qu'elle y glisse, au lieu de sauter.
+  useLayoutEffect(() => {
+    const from = flightFromRef.current;
+    const bubble = bubbleRef.current;
+    flightFromRef.current = null;
+    if (!from || !bubble?.animate) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const to = bubble.getBoundingClientRect();
+    flightRef.current = bubble.animate(
+      [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'translate(0px, 0px)' }],
+      { duration: FLIGHT_MS, easing: supportsLinearEasing() ? BOUNCE_EASING : PLAIN_EASING },
+    );
+  }, [corner, dragOffset]);
 
   const onCollapsedClick = () => {
     // A drag that just ended shouldn't also open the panel — pointerup already handled it.
@@ -304,10 +379,15 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // Floating button when collapsed
   if (!expanded) {
     return createPortal(
-      <div style={cornerStyle(corner)} className="z-40">
+      <div
+        ref={bubbleRef}
+        style={{ ...cornerStyle(corner), ...(dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}) }}
+        className="z-40"
+      >
         {isRunning && <div className="absolute inset-0 bg-primary/40 rounded-full blur-xl animate-pulse-glow" />}
         <button
           onClick={onCollapsedClick}
+          aria-label={isRunning ? undefined : 'Ouvrir le minuteur de repos'}
           onPointerDown={onDragPointerDown}
           onPointerMove={onDragPointerMove}
           onPointerUp={onDragPointerUp}
@@ -318,7 +398,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
           // they've claimed it. Setting this only while `dragOffset` is truthy (i.e. after
           // dragging was already detected) was too late, which read as "slow/difficult to
           // drag" since most attempts got eaten as a page scroll before ever registering.
-          style={{ touchAction: 'none', ...(dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}) }}
+          style={{ touchAction: 'none' }}
           className={`relative w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-90 ${
             dragOffset ? '' : 'transition-all'
           } ${isRunning ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-foreground'}`}
@@ -343,10 +423,13 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // was the one place that combined both classes on the same node.
   return createPortal(
     <div style={cornerStyle(corner)} className="z-40 w-72">
-      <div className="glass-card p-4 shadow-2xl">
+      <div
+        className={`glass-card p-4 shadow-2xl ${folding ? 'animate-timer-fold' : 'animate-timer-grow'}`}
+        style={{ transformOrigin: corner.replace('-', ' ') }}
+      >
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm font-medium text-muted-foreground">Minuteur de repos</span>
-          <button onClick={() => setExpanded(false)} className="text-muted-foreground p-1">
+          <button onClick={foldPanel} className="text-muted-foreground p-1" aria-label="Fermer le minuteur">
             <X size={16} />
           </button>
         </div>
@@ -419,7 +502,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
               onClick={isRunning ? pause : start}
               className="flex-1 touch-target bg-primary text-primary-foreground rounded-xl py-2.5 font-medium text-sm flex items-center justify-center gap-1.5 transition-transform active:scale-95"
             >
-              {isRunning ? <Pause size={14} /> : <Play size={14} />}
+              <SwapIcon running={isRunning} />
               {isRunning ? 'Pause' : 'Démarrer'}
             </button>
             <button

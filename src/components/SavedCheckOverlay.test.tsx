@@ -1,0 +1,48 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import SavedCheckOverlay, { SAVED_CHECK_MS } from './SavedCheckOverlay';
+import WorkoutTab from './WorkoutTab';
+import { DEFAULT_APP_DATA } from '@/lib/types';
+
+describe('SavedCheckOverlay — confirmation de séance enregistrée', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('annonce la séance enregistrée puis se referme seule', () => {
+    const onDone = vi.fn();
+    render(<SavedCheckOverlay onDone={onDone} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Séance enregistrée');
+    expect(onDone).not.toHaveBeenCalled();
+
+    act(() => { vi.advanceTimersByTime(SAVED_CHECK_MS); });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("ne bloque pas les touchers pendant qu'elle est affichée", () => {
+    render(<SavedCheckOverlay onDone={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveClass('pointer-events-none');
+  });
+
+  it("en séance : apparaît après « Enregistrer la séance », pas avant, puis disparaît", () => {
+    const data = {
+      ...DEFAULT_APP_DATA,
+      workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'ex1', name: 'Développé couché', sets: 1, reps: 8 }] }],
+    };
+    const onSaveSession = vi.fn();
+    render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    fireEvent.click(screen.getByLabelText('Valider Série 1'));
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
+    // Le récap s'ouvre en haut de page, là où s'affiche un éventuel nouveau niveau.
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(screen.queryByText('Séance enregistrée')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
+    expect(onSaveSession).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Séance enregistrée')).toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(SAVED_CHECK_MS); });
+    expect(screen.queryByText('Séance enregistrée')).not.toBeInTheDocument();
+  });
+});

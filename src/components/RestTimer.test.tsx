@@ -1,0 +1,138 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import RestTimer, { FLIGHT_MS, FOLD_MS } from './RestTimer';
+
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le minuteur de repos' }));
+const close = () => fireEvent.click(screen.getByRole('button', { name: 'Fermer le minuteur' }));
+const panel = () => screen.getByText('Minuteur de repos').closest('.glass-card') as HTMLElement;
+
+describe('RestTimer — le panneau grandit depuis la bulle et s\'y replie', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('grandit depuis le coin bas droit par défaut', () => {
+    render(<RestTimer />);
+    open();
+    expect(panel()).toHaveClass('animate-timer-grow');
+    expect(panel().style.transformOrigin).toBe('bottom right');
+  });
+
+  it.each([
+    ['top-left', 'top left'],
+    ['top-right', 'top right'],
+    ['bottom-left', 'bottom left'],
+  ])('grandit depuis le coin où se trouve la bulle (%s)', (corner, origin) => {
+    localStorage.setItem('fitness-tracker-timer-corner', corner);
+    render(<RestTimer />);
+    open();
+    expect(panel().style.transformOrigin).toBe(origin);
+  });
+
+  it('se replie avant de redevenir une bulle', () => {
+    render(<RestTimer />);
+    open();
+    close();
+    expect(panel()).toHaveClass('animate-timer-fold');
+
+    act(() => { vi.advanceTimersByTime(FOLD_MS); });
+    expect(screen.queryByText('Minuteur de repos')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ouvrir le minuteur de repos' })).toBeInTheDocument();
+  });
+
+  it('se rouvre et grandit à nouveau après un repli', () => {
+    render(<RestTimer />);
+    open();
+    close();
+    act(() => { vi.advanceTimersByTime(FOLD_MS); });
+    open();
+    expect(panel()).toHaveClass('animate-timer-grow');
+  });
+});
+
+describe('RestTimer — bulle déplacée ou lancée au doigt', () => {
+  // Écran de jsdom : 1024 × 768. La bulle part du coin bas droit.
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.setPointerCapture = vi.fn(); // absent de jsdom
+  });
+
+  const bubble = () => screen.getByRole('button', { name: 'Ouvrir le minuteur de repos' });
+  type Point = [x: number, y: number, t: number];
+
+  function pointer(type: 'pointerdown' | 'pointermove' | 'pointerup', [x, y, t]: Point) {
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+    Object.defineProperty(event, 'timeStamp', { value: t });
+    fireEvent(bubble(), event);
+  }
+
+  /** Va de `from` à `to` en `ms`, puis attend `hold` ms avant de lâcher. */
+  function drag(from: [number, number], to: [number, number], ms: number, hold = 5) {
+    pointer('pointerdown', [...from, 1000]);
+    for (let i = 1; i <= 5; i++) {
+      pointer('pointermove', [from[0] + ((to[0] - from[0]) * i) / 5, from[1] + ((to[1] - from[1]) * i) / 5, 1000 + (ms * i) / 5]);
+    }
+    pointer('pointerup', [...to, 1000 + ms + hold]);
+  }
+
+  const savedCorner = () => localStorage.getItem('fitness-tracker-timer-corner');
+
+  it('file vers le coin visé quand on la lance, même lâchée loin de lui', () => {
+    render(<RestTimer />);
+    drag([960, 640], [760, 640], 100); // lâchée encore dans la moitié droite
+    expect(savedCorner()).toBe('bottom-left');
+  });
+
+  it('porte l\'élan dans les deux directions', () => {
+    render(<RestTimer />);
+    drag([960, 640], [800, 520], 100);
+    expect(savedCorner()).toBe('top-left');
+  });
+
+  it('se range au coin le plus proche quand on la pose sans élan', () => {
+    render(<RestTimer />);
+    drag([960, 640], [760, 640], 100, 400); // doigt immobile avant de lâcher
+    expect(savedCorner()).toBe('bottom-right');
+  });
+
+  it('suit le doigt pendant le déplacement', () => {
+    render(<RestTimer />);
+    pointer('pointerdown', [960, 640, 1000]);
+    pointer('pointermove', [900, 600, 1050]);
+    expect(bubble().parentElement!.style.transform).toBe('translate(-60px, -40px)');
+  });
+
+  it('glisse jusqu\'à son coin au lieu de sauter', () => {
+    const animate = vi.fn();
+    Element.prototype.animate = animate; // absent de jsdom
+    render(<RestTimer />);
+    drag([960, 640], [760, 640], 100);
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0][1].duration).toBe(FLIGHT_MS);
+    delete (Element.prototype as { animate?: unknown }).animate;
+  });
+
+  it.each([
+    [true, /^linear\(/],
+    [false, /^cubic-bezier\(/],
+  ])('rebondit à l\'arrivée si le navigateur le permet (%s)', (supported, easing) => {
+    vi.stubGlobal('CSS', { supports: () => supported });
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    render(<RestTimer />);
+    drag([960, 640], [760, 640], 100);
+    expect(animate.mock.calls[0][1].easing).toMatch(easing);
+    delete (Element.prototype as { animate?: unknown }).animate;
+    vi.unstubAllGlobals();
+  });
+
+  it('un simple appui ouvre toujours le panneau', () => {
+    render(<RestTimer />);
+    pointer('pointerdown', [960, 640, 1000]);
+    pointer('pointerup', [962, 641, 1080]);
+    fireEvent.click(bubble());
+    expect(screen.getByText('Minuteur de repos')).toBeInTheDocument();
+  });
+});

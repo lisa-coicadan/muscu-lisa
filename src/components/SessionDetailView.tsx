@@ -4,6 +4,7 @@ import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exercis
 import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
+import { formatLoad } from '@/lib/formatLoad';
 
 interface SessionDetailViewProps {
   session: SessionLog;
@@ -668,7 +669,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
         ctx.font = "700 58px 'JetBrains Mono', monospace";
         if (draw) {
           ctx.fillStyle = hsl(color);
-          ctx.fillText(`${Math.round(totalVolume)} kg`, innerLeft, cy);
+          ctx.fillText(`${formatLoad(totalVolume)} kg`, innerLeft, cy);
         }
         cy += 52;
 
@@ -801,7 +802,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   if (editing) {
     const editGrouped = groupSets(editSets);
     return (
-      <div className="px-4 pt-12 pb-24 animate-slide-up">
+      <div className="px-4 pt-12 pb-24 animate-tab-fade">
         <div className="flex items-center gap-3 mb-6">
           <button onClick={cancelEdit} className="text-muted-foreground touch-target p-1">
             <X size={20} />
@@ -1038,11 +1039,20 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
 
   // =========== READ-ONLY MODE ===========
   return (
-    <div className="px-4 pt-12 pb-24 animate-slide-up">
+    <div className="px-4 pt-12 pb-24 animate-tab-fade">
       {/* Delete confirmation modal */}
       {showConfirm && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in">
-          <div className="glass-card p-6 max-w-sm w-full">
+        <div
+          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+          onClick={() => setShowConfirm(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Supprimer la séance ?"
+            className="glass-card p-6 max-w-sm w-full"
+            onClick={e => e.stopPropagation()}
+          >
             <h3 className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
             <p className="text-sm text-muted-foreground mb-6">
               Es-tu sûre de vouloir supprimer cette séance ? Cette action est irréversible.
@@ -1112,7 +1122,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           <p className="text-[10px] text-muted-foreground">Séries</p>
         </div>
         <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-foreground">{Math.round(totalVolume)}</p>
+          <p className="text-2xl font-bold text-foreground">{formatLoad(totalVolume)}</p>
           <p className="text-[10px] text-muted-foreground">Total kg</p>
         </div>
         <div className="glass-card p-3 text-center">

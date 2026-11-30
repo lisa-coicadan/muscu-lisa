@@ -6,12 +6,17 @@ import { computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, resolveBod
 import { ArrowLeft, Trophy, Dumbbell, Plus, Repeat } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import RangeButtons, { RangeFilter, rangeCutoffDate } from './RangeButtons';
+import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+import SwipeBackScreen from './SwipeBackScreen';
+import { ScreenId } from '@/lib/screenMemory';
 
 interface ExerciseHistoryProps {
   exerciseName: string;
   data: AppData;
   onUpdateData: (partial: Partial<AppData>) => void;
   onClose: () => void;
+  /** Page sur laquelle on revient, montrée dessous quand on glisse pour fermer. */
+  under?: ScreenId;
   // The session currently being logged in WorkoutTab hasn't been saved into data.sessions
   // yet (only happens at end-of-session), so without this, opening a "Historique" mid-
   // session from a live exercise silently hid every set validated earlier in that very
@@ -147,7 +152,7 @@ const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
   );
 };
 
-const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession }: ExerciseHistoryProps) => {
+const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, under }: ExerciseHistoryProps) => {
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
@@ -300,7 +305,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   return (
     <>
-    <div className="px-4 pt-12 pb-24 animate-slide-up">
+    <SwipeBackScreen className="px-4 pt-12 pb-24 animate-tab-fade" onClose={onClose} under={under}>
       <div className="flex items-center gap-3 mb-6">
         <button onClick={onClose} className="text-muted-foreground touch-target p-1">
           <ArrowLeft size={20} />
@@ -410,7 +415,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           />
         </>
       )}
-    </div>
+    </SwipeBackScreen>
 
     {showAddTrueOneRM && (
       <div
@@ -444,9 +449,11 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
               <label className="text-xs text-muted-foreground block mb-1">Poids (kg)</label>
               <input
                 autoFocus
-                type="number"
+                type="text"
+                inputMode="decimal"
+                aria-label="Poids du vrai 1RM (kg)"
                 value={addTrueOneRMDraft.weight}
-                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight: e.target.value })}
+                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight: sanitizeDecimalInput(e.target.value, { allowNegative: true }) })}
                 className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono"
                 placeholder="kg"
               />
@@ -460,9 +467,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
               Annuler
             </button>
             <button
-              disabled={addTrueOneRMDraft.weight === ''}
+              disabled={parseDecimalInput(addTrueOneRMDraft.weight, { allowNegative: true }) === null}
               onClick={() => {
-                const enteredWeight = parseFloat(addTrueOneRMDraft.weight) || 0;
+                const enteredWeight = parseDecimalInput(addTrueOneRMDraft.weight, { allowNegative: true });
+                if (enteredWeight === null) return;
                 const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, addTrueOneRMDraft.date);
                 const effectiveLoad = computeEffectiveLoadAtOneRep({ weight: enteredWeight, exerciseName: base }, bodyWeight);
                 const entry = { id: `true1rm-${Date.now()}`, date: addTrueOneRMDraft.date, exerciseName: base, weight: effectiveLoad };
@@ -592,7 +600,7 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
                 label={{ value: 'Poids de corps', position: 'insideBottomLeft', fill: 'hsl(240 12% 60%)', fontSize: 9 }} />
             )}
             {series.map(s => (
-              <Line
+              <Line isAnimationActive={false}
                 yAxisId="e1rm"
                 key={s.key}
                 type="monotone"
@@ -604,7 +612,7 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
                 dot={{ r: 2.5, fill: s.color, strokeWidth: 0 }}
               />
             ))}
-            <Line
+            <Line isAnimationActive={false}
               yAxisId="rpe"
               type="monotone"
               data={rpeSeries}

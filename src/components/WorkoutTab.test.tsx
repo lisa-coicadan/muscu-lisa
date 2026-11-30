@@ -309,6 +309,7 @@ describe('WorkoutTab — drop set', () => {
 
     expect(screen.queryByText('Drop 1')).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
     fireEvent.click(screen.getByLabelText('Activer le mode drop set pour cet exercice'));
     fireEvent.click(screen.getByRole('button', { name: /\+ Drop set/i }));
 
@@ -340,8 +341,8 @@ describe('WorkoutTab — superset', () => {
     expect(screen.queryByLabelText('Poids série 3, Développé couché (kg)')).not.toBeInTheDocument();
 
     // "Lier" sur la carte de Développé couché (le premier bouton — Squat est la 2e cible).
-    const linkButtons = screen.getAllByLabelText('Lier cet exercice à un autre en superset');
-    fireEvent.click(linkButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
+    fireEvent.click(screen.getByLabelText('Lier cet exercice à un autre en superset'));
     fireEvent.click(screen.getByRole('button', { name: 'Squat' }));
 
     // Le superset est affiché, et Développé couché (plus court) est complété à 3 séries

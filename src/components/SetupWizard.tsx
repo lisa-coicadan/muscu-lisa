@@ -11,6 +11,7 @@ import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Zap, Timer, Clock, File
 import { toast } from '@/hooks/use-toast';
 import BrandMark from './BrandMark';
 import { SortableList, DragHandle } from './SortableBlock';
+import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
 type WizStep = 'welcome' | 'demoIntro' | 'programName' | 'list' | 'build' | 'notes' | 'goal' | 'methodParams' | 'recap';
 type MethodType = '531' | 'cluster' | 'emom';
@@ -307,8 +308,8 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
     // Profile/bodyweight are all optional here — only set keys that were actually
     // filled in, so an empty field doesn't stomp DEFAULT_APP_DATA's [] with undefined.
     if (gender) partial.gender = gender;
-    const weight = parseFloat(bodyWeight);
-    if (bodyWeight.trim() !== '' && weight > 0) {
+    const weight = parseDecimalInput(bodyWeight);
+    if (weight !== null && weight > 0) {
       partial.bodyWeightLogs = [{ date: new Date().toISOString().split('T')[0], weight }];
     }
     onComplete(partial);
@@ -980,9 +981,10 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
           </div>
           <div className="flex items-center gap-3">
             <input
-              type="number"
+              type="text"
+              inputMode="decimal"
               value={bodyWeight}
-              onChange={e => setBodyWeight(e.target.value)}
+              onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))}
               className="flex-1 bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center"
               placeholder="ex. 75"
               aria-label="Bodyweight (kg)"
