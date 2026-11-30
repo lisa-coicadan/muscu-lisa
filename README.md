@@ -1,5 +1,9 @@
 # Lisa Muscu
 
+**New address (not live yet):** `muscu-lisa.fr`
+
+> **[update à venir]** — this README is being updated while the app moves off Lovable to its own domain.
+
 > A mobile-first PWA for hybrid strength training (weightlifting + calisthenics) — first built by prompting on Lovable, then rebuilt as a real engineering project with Claude Code.
 
 **Stack:** React, TypeScript, Tailwind CSS, Vite, Vitest
