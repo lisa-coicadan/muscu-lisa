@@ -36,6 +36,16 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     MOVED.forEach(name => expect(query(name)).toBeInTheDocument());
   });
 
+  it('place « ⋯ » sur la ligne du titre, avec la poignée, l\'historique et le renommage', () => {
+    start([curl]);
+    // La ligne d'en-tête d'ExerciseMenu : son contenu (le titre) puis le bouton « ⋯ ».
+    const titleRow = screen.getByRole('button', { name: 'Options de Curl pupitre' }).parentElement!.parentElement!;
+    expect(titleRow).toContainElement(screen.getByRole('heading', { name: 'Curl pupitre' }));
+    ['Réorganiser', 'Historique de Curl pupitre', 'Changer le nom de Curl pupitre pour cette séance'].forEach(name =>
+      expect(titleRow).toContainElement(screen.getByRole('button', { name })),
+    );
+  });
+
   it('note le RPE depuis le menu, et la valeur reste visible menu fermé', () => {
     start([curl]);
     click('Options de Curl pupitre');

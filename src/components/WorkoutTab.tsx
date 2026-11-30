@@ -3507,45 +3507,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
           return (
             <div key={exerciseId} className="glass-card p-4">
-              <div className="flex items-center gap-1.5 mb-1">
-                <DragHandle />
-
-                {renamingExerciseId === exerciseId ? (
-                  <input
-                    autoFocus
-                    value={renameValue}
-                    onChange={e => setRenameValue(e.target.value)}
-                    onBlur={() => { updateExerciseName(exerciseId, renameValue.trim() || name); setRenamingExerciseId(null); }}
-                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                    className="bg-transparent text-foreground font-semibold outline-none flex-1 text-sm border-b border-primary/40"
-                    placeholder="Nom de l'exercice"
-                  />
-                ) : (
-                  <>
-                    {/* History and Modifier kept apart (not two adjacent icons) so a
-                        mid-set thumb doesn't mis-tap one for the other: History sits
-                        before the name, Modifier after it. */}
-                    <button
-                      onClick={() => { setHistoryExercise(name); setMode('history'); }}
-                      className="min-h-11 flex items-center p-1 text-muted-foreground active:text-primary shrink-0"
-                      aria-label={`Historique de ${name}`}
-                      title="Historique"
-                    >
-                      <History size={14} />
-                    </button>
-                    <h3 className="text-sm font-semibold text-foreground truncate min-w-0 flex-1">{name}</h3>
-                    <button
-                      onClick={() => { setRenamingExerciseId(exerciseId); setRenameValue(name); }}
-                      className="touch-target p-1 text-muted-foreground active:text-primary shrink-0"
-                      aria-label={`Changer le nom de ${name} pour cette séance`}
-                      title="Renommer pour cette séance (ex. quel équipement utilisé)"
-                    >
-                      <Pencil size={12} />
-                    </button>
-                  </>
-                )}
-              </div>
-
               {/* Les actions secondaires sont rangées dans « ⋯ » pour que les séries restent
                   au premier plan. Équipement et RPE sont un état de séance indexé par
                   exerciseId : un exercice temporaire y a droit via rpeEx. La note reste liée
@@ -3578,7 +3539,46 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   templateEx && noteAction(templateEx),
                   rpeAction(rpeEx),
                 )}
-              />
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <DragHandle />
+
+                  {renamingExerciseId === exerciseId ? (
+                    <input
+                      autoFocus
+                      value={renameValue}
+                      onChange={e => setRenameValue(e.target.value)}
+                      onBlur={() => { updateExerciseName(exerciseId, renameValue.trim() || name); setRenamingExerciseId(null); }}
+                      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      className="bg-transparent text-foreground font-semibold outline-none flex-1 min-w-0 text-sm border-b border-primary/40"
+                      placeholder="Nom de l'exercice"
+                    />
+                  ) : (
+                    <>
+                      {/* History and Modifier kept apart (not two adjacent icons) so a
+                          mid-set thumb doesn't mis-tap one for the other: History sits
+                          before the name, Modifier after it. */}
+                      <button
+                        onClick={() => { setHistoryExercise(name); setMode('history'); }}
+                        className="min-h-11 flex items-center p-1 text-muted-foreground active:text-primary shrink-0"
+                        aria-label={`Historique de ${name}`}
+                        title="Historique"
+                      >
+                        <History size={14} />
+                      </button>
+                      <h3 className="text-sm font-semibold text-foreground truncate min-w-0 flex-1">{name}</h3>
+                      <button
+                        onClick={() => { setRenamingExerciseId(exerciseId); setRenameValue(name); }}
+                        className="touch-target p-1 text-muted-foreground active:text-primary shrink-0"
+                        aria-label={`Changer le nom de ${name} pour cette séance`}
+                        title="Renommer pour cette séance (ex. quel équipement utilisé)"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </ExerciseMenu>
 
               {linkPickerFor === exerciseId && (
                 <div className="mb-3 p-2 rounded-lg bg-primary/5 border border-primary/20 space-y-0.5">
