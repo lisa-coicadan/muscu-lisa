@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import PWAUpdatePrompt from "@/components/PWAUpdatePrompt";
+import MigrationNotice from "@/components/MigrationNotice";
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -15,6 +16,7 @@ const App = () => (
       <PWAUpdatePrompt />
       <Toaster />
       <Sonner />
+      <MigrationNotice />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />

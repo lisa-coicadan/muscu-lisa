@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
+import { Toaster } from '@/components/ui/toaster';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 
 const data = {
@@ -55,5 +56,22 @@ describe('Réglages — séances repliées', () => {
     fireEvent.change(screen.getByLabelText('Bodyweight (kg)'), { target: { value: '62,5' } });
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls[0][0].bodyWeightLogs.at(-1).weight).toBe(62.5);
+  });
+});
+
+describe('Réglages — export de la sauvegarde', () => {
+  it('annonce un export annulé, sans message de réussite', async () => {
+    Object.assign(navigator, {
+      canShare: () => true,
+      share: vi.fn(async () => { throw new DOMException('fermé', 'AbortError'); }),
+    });
+    render(<><SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} /><Toaster /></>);
+    fireEvent.click(screen.getByRole('button', { name: /sauvegarde et mise à jour/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
+    expect(await screen.findByText('Export annulé')).toBeInTheDocument();
+    expect(screen.queryByText(/sauvegarde exportée|sauvegarde envoyée/i)).not.toBeInTheDocument();
+    expect(navigator.share).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'canShare');
   });
 });

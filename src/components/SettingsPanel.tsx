@@ -10,7 +10,7 @@ import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2 } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
-import { parseBackupFile } from '@/lib/backupFile';
+import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
 import SwipeBackScreen from './SwipeBackScreen';
 import { getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
@@ -370,26 +370,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     }
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     try {
-      const current = loadData();
-      const payload = {
-        __app: 'fittrack',
-        __version: 1,
-        exportedAt: new Date().toISOString(),
-        data: current,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const stamp = new Date().toISOString().split('T')[0];
-      a.href = url;
-      a.download = `fittrack-backup-${stamp}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast({ title: 'Sauvegarde exportée', description: 'Le fichier JSON a été téléchargé.' });
+      toast(EXPORT_MESSAGES[await exportBackup(loadData())]);
     } catch (e) {
       toast({ title: 'Erreur export', description: String(e), variant: 'destructive' });
     }

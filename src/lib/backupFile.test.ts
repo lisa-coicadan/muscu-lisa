@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { parseBackupFile } from './backupFile';
+import { vi, afterEach, describe, it, expect } from 'vitest';
+import { exportBackup, parseBackupFile } from './backupFile';
+import { AppData, DEFAULT_APP_DATA } from './types';
 
 // jsdom's File/Blob doesn't implement .text() — parseBackupFile only needs that one
 // method, so patch it directly rather than pulling in a full polyfill for the suite.
@@ -93,5 +94,82 @@ describe('parseBackupFile', () => {
     const imported = await parseBackupFile(wrapped);
 
     expect(imported).toEqual(richData);
+  });
+});
+
+describe('exportBackup', () => {
+  const data: AppData = {
+    ...DEFAULT_APP_DATA,
+    setupComplete: true,
+    workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [] }],
+    sessions: [],
+  };
+  const now = new Date('2026-11-30T10:00:00Z');
+  // jsdom n'a pas File.text() : on relit le fichier avec FileReader.
+  const read = (file: Blob) => new Promise<string>(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsText(file);
+  });
+  const share = (impl: (d: ShareData) => Promise<void>, accepts = true) => {
+    const fn = vi.fn(impl);
+    Object.assign(navigator, { share: fn, canShare: () => accepts });
+    return fn;
+  };
+  const spyDownload = () => {
+    URL.createObjectURL = vi.fn(() => 'blob:test');
+    URL.revokeObjectURL = vi.fn();
+    const downloaded: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloaded.push(this.download);
+    });
+    return downloaded;
+  };
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'canShare');
+    vi.restoreAllMocks();
+  });
+
+  it('passe par la feuille de partage, avec un fichier que l\'import sait relire', async () => {
+    const downloaded = spyDownload();
+    const fn = share(async () => {});
+    await expect(exportBackup(data, now)).resolves.toBe('shared');
+    expect(downloaded).toEqual([]);
+    const file = fn.mock.calls[0][0].files![0];
+    expect(file.name).toBe('fittrack-backup-2026-11-30.json');
+    const text = await read(file);
+    expect(JSON.parse(text)).toMatchObject({ __app: 'fittrack', __version: 1, exportedAt: now.toISOString() });
+    await expect(parseBackupFile({ text: async () => text } as unknown as File)).resolves.toEqual(data);
+  });
+
+  it('ouvre le partage immédiatement, sans attente (exigé par iOS)', () => {
+    spyDownload();
+    const fn = share(async () => {});
+    void exportBackup(data, now);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('ne prétend pas avoir réussi quand le partage est refermé', async () => {
+    const downloaded = spyDownload();
+    share(async () => { throw new DOMException('fermé', 'AbortError'); });
+    await expect(exportBackup(data, now)).resolves.toBe('cancelled');
+    expect(downloaded).toEqual([]);
+  });
+
+  it('télécharge le fichier si le partage échoue pour une autre raison', async () => {
+    const downloaded = spyDownload();
+    share(async () => { throw new DOMException('refusé', 'NotAllowedError'); });
+    await expect(exportBackup(data, now)).resolves.toBe('downloaded');
+    expect(downloaded).toEqual(['fittrack-backup-2026-11-30.json']);
+  });
+
+  it('télécharge le fichier quand le partage de fichiers n\'existe pas', async () => {
+    const downloaded = spyDownload();
+    await expect(exportBackup(data, now)).resolves.toBe('downloaded');
+    share(async () => {}, false);
+    await expect(exportBackup(data, now)).resolves.toBe('downloaded');
+    expect(downloaded).toHaveLength(2);
   });
 });

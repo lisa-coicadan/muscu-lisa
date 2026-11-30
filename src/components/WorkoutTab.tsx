@@ -28,6 +28,7 @@ import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, Chevro
 import { SortableList, DragHandle } from './SortableBlock';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
 import CheckPulse, { Pulse } from './CheckPulse';
 import SavedCheckOverlay from './SavedCheckOverlay';
 import SwipeBackScreen from './SwipeBackScreen';
@@ -410,6 +411,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     if (mode === 'history' || mode === 'summary') window.scrollTo(0, 0);
   }, [mode, historyExercise]);
 
+  // L'annonce de changement d'adresse ne doit jamais déranger une séance (voir migration.ts).
+  const hasLiveSession = !!selectedType && sets.length > 0;
+  useEffect(() => {
+    setSessionInProgress(hasLiveSession);
+    return () => setSessionInProgress(false);
+  }, [hasLiveSession]);
+
   useEffect(() => {
     if (!onProgressChange) return;
     if (mode !== 'recap' || sets.length === 0) {
@@ -536,6 +544,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   }, [data.sessions]);
 
   const startWorkout = (type: WorkoutType) => {
+    announceSessionStart();
     setSelectedType(type);
     setMode('recap');
     setStartTime(Date.now());
