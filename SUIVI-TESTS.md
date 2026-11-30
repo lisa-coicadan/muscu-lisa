@@ -1,6 +1,14 @@
 # Suivi des modifications à tester
 
-Une fiche par modification pas encore enregistrée dans git (état du 30/11/2026).
+Une fiche par modification à essayer. **État au 30/11/2026, 15 h 57 :**
+
+| Modifications | Dans git (GitHub) | Publiées dans l'app | Essayées sur iPhone |
+|---|---|---|---|
+| Fiches T01 à T25 (version du 30/11 à 11 h 29) | oui | oui, « Publish » fait dans Lovable | pas encore |
+| T26, « ⋯ » sur la ligne du titre (fait dans une autre session) | commité sur le Mac, pas envoyé | non | non |
+| T19, bouton « + / − » pour le 1RM assisté | commité sur le Mac, pas envoyé | non | non |
+
+La version en ligne a été contrôlée en retrouvant dans ses fichiers des textes issus de ces changements. Ce contrôle ne remplace pas tes essais.
 
 ## Comment me faire tes retours
 
@@ -12,9 +20,17 @@ Tu peux aussi répondre directement dans la discussion, par exemple « T06 ❌, 
 
 ## Où tester
 
-**Ces changements ne sont ni enregistrés dans git ni publiés : l'app installée sur ton iPhone ne les contient pas.**
+**Dans ton app installée sur iPhone**, les changements publiés sont disponibles : ferme-la complètement, rouvre-la et accepte la bannière « Nouvelle version disponible » si elle apparaît. Vérifie d'abord que tes séances passées sont là.
 
-**Sur ton iPhone, sans rien publier** (nécessaire pour les gestes de glissement) :
+⚠️ **Ton app installée contient tes vraies données.** Une séance, un réglage, un poids ou un 1RM enregistré pendant un essai y reste. Pour les essais qui enregistrent quelque chose, utilise la démo.
+
+**Avec la démo, sans risque pour tes données** :
+
+1. Dans Safari sur l'iPhone, ouvre `https://musculisa.lovable.app`.
+2. Si l'écran d'accueil s'affiche, touche « I'm a recruiter, view a demo ».
+3. Avant d'essayer, vérifie que le bandeau « Demo mode — fictional data, nothing is saved » est bien affiché. S'il ne l'est pas, n'enregistre rien.
+
+**Pour un changement pas encore publié**, depuis le Mac :
 
 1. Garde ton Mac et ton iPhone sur le même réseau.
 2. Sur le Mac, dans le dossier du projet, lance l'app :
@@ -34,7 +50,7 @@ ipconfig getifaddr en0
 
 **Sur l'ordinateur**, tu peux tester tout sauf les glissements de fermeture, qui demandent un écran tactile.
 
-Je n'ai pas essayé cette méthode depuis un iPhone. Les résultats « Attendu » ci-dessous décrivent ce qui doit se passer, pas ce qui a été confirmé sur ton téléphone.
+Je n'ai essayé aucune de ces méthodes depuis un iPhone. Les résultats « Attendu » ci-dessous décrivent ce qui doit se passer, pas ce qui a été confirmé sur ton téléphone.
 
 ---
 
@@ -208,7 +224,7 @@ Fichiers : `src/components/RestTimer.tsx`, `tailwind.config.ts`
 ### T09 · Icône Lecture / Pause en fondu
 
 1. Dans le minuteur de repos, touche Démarrer puis Pause.
-2. Passe un exercice en EMOM et fais la même chose sur son minuteur.
+2. Sur un exercice réglé en Cluster ou en EMOM, choisis « EMOM » et fais la même chose sur son minuteur (dans la démo : Réglages, programme « Force & Powerlifting », puis enregistre).
 
 **Attendu :** l'icône se transforme dans un fondu un peu flou.
 
@@ -248,7 +264,7 @@ Fichiers : `src/components/SavedCheckOverlay.tsx`, `src/components/WorkoutTab.ts
 
 ### T12 · Célébration d'un nouveau niveau
 
-1. Dans la démo, fais une séance avec un développé couché à la barre et valide une charge très lourde (par exemple 120 kg).
+1. Dans la démo, démarre la séance « Push », mets 80 kg à la première série des dips lestés et valide les séries des dips.
 2. Touche « Terminer la séance ».
 
 **Attendu :** le récap s'ouvre en haut de page ; si l'encart « Nouveau niveau ! » s'affiche, il rebondit une fois avec des éclats colorés.
@@ -334,7 +350,7 @@ Fichiers : `src/components/StatsTab.tsx`
 ### T18 · Milliers séparés dans les tonnages
 
 1. Regarde le total en kg du récap de fin de séance et d'une séance passée.
-2. Dans Stats, touche une barre du graphique de tonnage.
+2. Dans Stats, touche un point de la courbe « Tonnage par séance ».
 3. Partage le récap d'une séance passée et regarde l'image.
 
 **Attendu :** les grands nombres s'écrivent « 4 762 » et non « 4762 ».
@@ -348,20 +364,22 @@ Fichiers : `src/lib/formatLoad.ts`, `src/components/SessionSummary.tsx`, `src/co
 
 ### T19 · Virgule pour le poids du corps et le 1RM
 
+**Mise à jour du 30/11 :** un bouton « + / − » a été ajouté à côté du poids du 1RM pour les tractions et les dips, car le clavier à virgule de l'iPhone n'a normalement pas de touche « − ». Pas encore publié.
+
 1. Dans les Réglages, saisis un poids du corps avec une virgule (62,5), enregistre, rouvre.
 2. Ajoute un vrai 1RM avec une virgule, depuis Stats (« +1RM ») puis depuis l'historique d'un exercice.
-3. Pour des tractions ou des dips, essaie une valeur négative (assistance).
+3. Pour des tractions ou des dips, touche « + » pour le passer en « − » (assistance), saisis un poids et enregistre.
 4. Si le rappel de pesée s'affiche sur l'écran Séance, essaie aussi la virgule.
 5. Au tout premier démarrage de l'app, l'étape du poids accepte aussi la virgule.
 
-**Attendu :** la valeur enregistrée est exactement celle tapée.
+**Attendu :** le poids du corps enregistré est exactement celui tapé, et un poids à 0 n'est pas enregistré. Pour un 1RM, le bouton « + / − » n'apparaît que sur les exercices au poids du corps ; une assistance donne un total inférieur à ton poids.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
 
 > Pourquoi :
 
-Fichiers : `src/lib/decimalInput.ts`, `src/components/SettingsPanel.tsx`, `src/components/StatsTab.tsx`, `src/components/ExerciseHistory.tsx`, `src/components/WorkoutTab.tsx`, `src/components/SetupWizard.tsx`
+Fichiers : `src/lib/decimalInput.ts`, `src/components/SignedWeightInput.tsx`, `src/components/SettingsPanel.tsx`, `src/components/StatsTab.tsx`, `src/components/ExerciseHistory.tsx`, `src/components/WorkoutTab.tsx`, `src/components/SetupWizard.tsx`
 
 ### T20 · « Tester un 1RM » en lien discret
 
@@ -378,10 +396,13 @@ Fichiers : `src/components/WorkoutTab.tsx`
 
 ### T21 · Boutons secondaires en contour cyan
 
-1. Pendant une séance, regarde « Drop set », « Lier », « Échauffement » et « Ajouter un exercice ».
-2. Active « Drop set ».
+**Mise à jour :** « Drop set » et « Lier » sont maintenant dans le menu « ⋯ » (voir T23).
 
-**Attendu :** un même style à contour cyan, rempli quand l'option est activée. Les boutons restent faciles à toucher.
+1. Pendant une séance, regarde « Échauffement », « Ajouter une série » et « Ajouter un exercice ».
+2. Active « Drop set » depuis « ⋯ » et regarde les boutons « + Drop set » qui apparaissent sous les séries.
+3. Sur un superset, regarde le bouton « Délier ».
+
+**Attendu :** tous ces boutons ont le même contour cyan et se remplissent brièvement quand on les touche. Ils restent faciles à toucher. Ce style n'est appliqué qu'à l'écran de séance.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -426,6 +447,23 @@ Fichiers : `src/components/SettingsPanel.tsx`
 > Pourquoi :
 
 Fichiers : `src/components/ExerciseMenu.tsx`, `src/components/WorkoutTab.tsx`
+
+### T26 · « ⋯ » sur la ligne du titre
+
+**Changement :** sur une carte d'exercice classique, « ⋯ » remonte sur la ligne du nom, à droite du crayon. Le nom a moins de place : un nom long est coupé par « … ».
+
+1. Démarre une séance avec un exercice au nom long, par exemple « Développé militaire machine ».
+2. Regarde la première ligne de la carte.
+3. Touche le crayon, puis « ⋯ », et fais glisser la carte par sa poignée.
+
+**Attendu :** poignée, historique, nom, crayon et « ⋯ » sont sur une seule ligne ; chaque bouton répond comme avant ; le nom reste reconnaissable.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/WorkoutTab.tsx`
 
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
