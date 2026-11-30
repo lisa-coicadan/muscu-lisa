@@ -3567,9 +3567,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                         <History size={14} />
                       </button>
                       <h3 className="text-sm font-semibold text-foreground truncate min-w-0 flex-1">{name}</h3>
+                      {/* Marges négatives : la zone de 44px chevauche la fin du nom (non
+                          cliquable) et l'icône se colle à « ⋯ », au profit du nom. */}
                       <button
                         onClick={() => { setRenamingExerciseId(exerciseId); setRenameValue(name); }}
-                        className="touch-target p-1 text-muted-foreground active:text-primary shrink-0"
+                        className="touch-target -ml-[30px] -mr-2 inline-flex items-center justify-end p-1 text-muted-foreground active:text-primary shrink-0"
                         aria-label={`Changer le nom de ${name} pour cette séance`}
                         title="Renommer pour cette séance (ex. quel équipement utilisé)"
                       >

@@ -46,6 +46,14 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     );
   });
 
+  it('colle le crayon à « ⋯ » pour laisser de la place au nom, sans réduire sa zone de 44px', () => {
+    start([curl]);
+    // La mise en page ne se mesure pas ici : on verrouille les réglages qui la produisent.
+    const pencil = query('Changer le nom de Curl pupitre pour cette séance')!;
+    expect(pencil).toHaveClass('touch-target', 'justify-end', '-ml-[30px]', '-mr-2');
+    expect(pencil.parentElement!.lastElementChild).toBe(pencil);
+  });
+
   it('note le RPE depuis le menu, et la valeur reste visible menu fermé', () => {
     start([curl]);
     click('Options de Curl pupitre');
