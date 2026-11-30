@@ -1,0 +1,641 @@
+<meta charset="utf-8">
+<title>Choix UX Muscu</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Une colonne de fiches classées ; chaque fiche : maquettes réelles de l'app, options à cocher, plan. Thème sombre unique, comme l'app. */
+:root{
+  color-scheme:dark;
+  --bg:hsl(240 16% 7%);--app:hsl(240 18% 5%);--card:hsl(240 14% 9%);--sec:hsl(240 12% 15%);
+  --line:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 8% 64%);
+  --pink:hsl(322 100% 60%);--violet:hsl(262 83% 66%);--cyan:hsl(189 94% 55%);
+  --ok:hsl(145 85% 50%);--warn:hsl(38 92% 52%);--bad:hsl(356 88% 58%);--ink:hsl(240 18% 8%);
+  --sans:"Space Grotesk",-apple-system,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 140px}
+main{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.12;margin:0;text-wrap:balance}
+h2{font-size:22px;margin:0;text-wrap:balance}
+h3{font-size:12px;margin:0;color:var(--mut);text-transform:uppercase;letter-spacing:.09em}
+p{margin:0;max-width:68ch}
+a{color:var(--cyan)}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.intro{display:flex;flex-direction:column;gap:12px}
+.intro p{color:var(--mut)}
+.tool{align-self:flex-start;min-height:44px;padding:0 16px;border-radius:10px;background:var(--sec);border:1px solid var(--line);cursor:pointer}
+.rank{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 20px}
+.rank a{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
+.rank a:hover{color:var(--cyan)}
+.num{font-family:var(--mono);font-size:13px;color:var(--mut);width:22px;flex:none}
+.rank .t{flex:1;min-width:0}
+.pill{font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.p4{color:var(--pink)}.p3{color:var(--violet)}.p2{color:var(--cyan)}.p1{color:var(--mut)}
+.chosen{font-family:var(--mono);font-size:12px;color:var(--ok)}
+section.feat{border-top:1px solid var(--line);padding-top:26px;display:flex;flex-direction:column;gap:14px;scroll-margin-top:12px}
+.fhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.src{font-size:12px;color:var(--mut);font-family:var(--mono)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;align-items:start}
+.group{display:flex;flex-direction:column;gap:8px}
+.rule{font-size:12px;color:var(--mut)}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.opt.on{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+.opt.now{border-style:dashed;background:transparent}
+.cap{padding:12px 12px 10px;display:flex;flex-direction:column;gap:4px}
+.cap b{font-size:15px}
+.cap span{font-size:13px;color:var(--mut)}
+.cap .code{font-family:var(--mono);color:var(--cyan);font-size:12px;margin-right:6px}
+.stage{background:var(--app);padding:12px 8px;border-block:1px solid var(--line);min-height:96px;display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:hidden;position:relative;user-select:none}
+.pc{display:flex;flex-direction:column;gap:10px;padding:12px;border-bottom:1px solid var(--line);font-size:13px}
+.pc h4{margin:0 0 3px;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.pc ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.pc li{position:relative;padding-left:16px}
+.pc li::before{position:absolute;left:0;font-family:var(--mono);font-weight:700}
+.pc .plus h4,.pc .plus li::before{color:var(--ok)}.pc .plus li::before{content:"+"}
+.pc .minus h4,.pc .minus li::before{color:var(--warn)}.pc .minus li::before{content:"−"}
+.pick{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 12px;cursor:pointer;font-weight:600;font-size:14px}
+.pick input{width:22px;height:22px;accent-color:var(--ok);margin:0;flex:none}
+.pick small{margin-left:auto;color:var(--mut);font-weight:400;font-size:12px;text-align:right}
+details{border:1px solid var(--line);border-radius:12px;background:var(--card)}
+summary{cursor:pointer;min-height:46px;display:flex;align-items:center;padding:0 14px;font-weight:600}
+details .in{padding:0 14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+details ol,details ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+details li{margin-bottom:5px}
+code{font-family:var(--mono);font-size:.88em;color:var(--cyan);overflow-wrap:anywhere}
+textarea{width:100%;min-height:64px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical}
+label.note{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:460px}
+td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:hsl(240 14% 9% / .97);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar>div{max-width:1120px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar strong{flex:1;min-width:140px}
+.go{min-height:46px;padding:0 18px;border:0;border-radius:12px;cursor:pointer;font-weight:700;color:var(--ink);background:linear-gradient(135deg,var(--cyan),var(--violet) 50%,var(--pink))}
+.ghost{min-height:46px;padding:0 16px;border-radius:12px;cursor:pointer;background:var(--sec);border:1px solid var(--line)}
+#sheet{position:fixed;inset:0;z-index:30;background:hsl(0 0% 0% / .72);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#sheet>div{background:var(--card);border:1px solid var(--line);border-radius:16px;width:min(640px,100%);max-height:100%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+#out{min-height:220px;font-family:var(--mono);font-size:12px}
+#status{font-size:14px;min-height:1.4em}
+.row-btns{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- Maquettes de l'app ---------- */
+.m{width:100%;max-width:343px;margin:0 auto;font-size:14px;line-height:1.35}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i.s{width:13px;height:13px}.i.l{width:20px;height:20px}
+.set{display:flex;align-items:center;gap:6px;background:hsl(240 12% 15% / .55);border:1px solid transparent;border-radius:12px;padding:6px 8px;position:relative}
+.set.done{background:hsl(145 85% 50% / .1);border-color:hsl(145 85% 50% / .25)}
+.lab{font-size:11px;color:var(--mut);width:44px;flex:none;white-space:nowrap}
+.fld{font-family:var(--mono);text-align:center;background:var(--app);border-radius:6px;height:28px;width:48px;display:grid;place-items:center;flex:none;position:relative}
+.fld.r{width:36px}
+.u{font-size:11px;color:var(--mut);white-space:nowrap}
+.tb{width:44px;height:44px;display:grid;place-items:center;color:var(--mut);flex:none;border-radius:10px;position:relative}
+.tb.last{margin-left:0}.sp{flex:1}
+.tb.ok{color:var(--ok);filter:drop-shadow(0 0 5px hsl(145 85% 50% / .9))}
+.hit::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100%,44px);height:44px;border:1px dashed var(--cyan);border-radius:8px;background:hsl(189 94% 55% / .09)}
+.big .fld{height:44px;width:54px;font-size:17px;border:1px solid var(--line)}
+.big .fld.r{width:44px}.big .lab{width:20px}.big{gap:5px}
+.step{width:44px;height:44px;border-radius:10px;background:var(--sec);display:grid;place-items:center;font-size:20px;flex:none}
+.dots{display:flex;gap:10px;align-items:center;padding:2px 4px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sec);border:1px solid var(--line);position:relative}
+.dot.on{background:var(--ok);border-color:var(--ok);box-shadow:0 0 6px var(--ok)}
+.neon{background:linear-gradient(135deg,var(--cyan),var(--violet) 50%,var(--pink));color:var(--ink);border-radius:12px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;box-shadow:0 0 18px -3px hsl(322 100% 60% / .6)}
+.quiet{border:1px solid var(--line);background:var(--sec);border-radius:12px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:500}
+.name{display:flex;align-items:center;gap:8px;font-weight:600}
+.sw{width:10px;height:10px;border-radius:50%;flex:none}
+.exos{font-size:11px;color:var(--mut)}
+.tag{margin-left:auto;font-size:10px;padding:2px 8px;border-radius:99px;background:hsl(38 92% 52% / .13);color:var(--warn)}
+.tag.g{background:hsl(145 85% 50% / .14);color:var(--ok)}
+.chips{display:flex;gap:4px}
+.chip{flex:1;min-width:0;height:27px;border-radius:8px;background:var(--sec);display:grid;place-items:center;font-size:10px}
+.chip.on{background:var(--pink);color:var(--ink);font-weight:600}
+.chips.two{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chips.two .chip,.chips.scr .chip{height:44px;font-size:13px}
+.chips.scr{overflow:hidden}.chips.scr .chip{flex:0 0 58px}
+.tmr{display:flex;gap:10px;align-items:center}
+.ring{position:relative;width:56px;height:56px;flex:none}
+.ring span{position:absolute;inset:0;display:grid;place-items:center;font:700 12px var(--mono)}
+.pbtn{flex:1;min-height:44px;border-radius:12px;background:var(--pink);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+.sq{width:44px;height:44px;border-radius:12px;background:var(--sec);display:grid;place-items:center;flex:none}
+.bubble{width:56px;height:56px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;position:absolute;right:16px;bottom:14px}
+.screen{height:232px;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--app)}
+.pane{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;gap:8px}
+.h{font-weight:700;font-size:17px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:46px;border-top:1px solid var(--line);background:var(--card);display:flex;justify-content:space-around;align-items:center;color:var(--mut)}
+.tabs .on{color:var(--pink)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal i{height:26px;border-radius:7px;background:var(--card)}
+.cal i:nth-child(5n+2){background:hsl(225 60% 30%)}.cal i:nth-child(7n+4){background:hsl(130 40% 24%)}
+.toast{position:absolute;left:10px;right:10px;top:10px;border-radius:12px;background:var(--sec);border:1px solid var(--ok);padding:10px 12px;display:flex;gap:8px;align-items:center;color:var(--ok);font-weight:600;z-index:3}
+.veil{position:absolute;inset:0;background:hsl(0 0% 0% / .68);display:grid;place-items:center;z-index:3;padding:18px}
+.bigcheck{width:92px;height:92px;border-radius:50%;background:var(--ok);color:var(--ink);display:grid;place-items:center;box-shadow:0 0 40px hsl(145 85% 50% / .6)}
+.bigcheck .i{width:48px;height:48px;stroke-width:3}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;width:100%;display:flex;flex-direction:column;gap:8px}
+.dlg .two{display:flex;gap:8px}.dlg .two span{flex:1;border-radius:10px;background:var(--sec);display:grid;place-items:center;height:38px;font-size:13px}
+.dlg .two span:last-child{background:var(--bad)}
+.veil.low{place-items:end stretch;padding:0}
+.veil.low .dlg{border-radius:18px 18px 0 0}.veil.low .two{flex-direction:column-reverse}.veil.low .two span{height:48px;flex:none}
+.stat{display:flex;gap:8px}
+.stat div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:center;padding:8px 4px}
+.stat b{font-size:22px;display:block;font-variant-numeric:tabular-nums}
+.stat small{font-size:10px;color:var(--mut)}
+.rec{border:1px solid hsl(262 83% 66% / .7);box-shadow:0 0 28px -10px var(--pink)}
+.rec .val{font-size:30px;font-weight:700;color:var(--pink);text-shadow:0 0 18px hsl(322 100% 60% / .5)}
+.rec .val.w{color:var(--fg);text-shadow:none}
+.act{display:flex;align-items:center;gap:6px;min-height:36px;font-size:11px;font-weight:500}
+.act span{display:flex;align-items:center;gap:4px;padding:0 6px;min-height:36px;border-radius:8px}
+.act .col{flex-direction:column;justify-content:center;gap:1px;font-size:9px;color:var(--mut);min-width:44px;min-height:44px}
+.warnbtn{border:1px solid hsl(38 92% 52% / .35);background:hsl(38 92% 52% / .1);color:var(--warn);border-radius:12px;min-height:44px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+.menu{align-self:flex-end;background:var(--sec);border:1px solid var(--line);border-radius:10px;padding:4px;width:190px;display:flex;flex-direction:column}
+.menu span{min-height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:13px}
+.fold{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.fold small{margin-left:auto;color:var(--mut);font-size:11px}
+.inp{background:var(--sec);border-radius:12px;height:44px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:18px;gap:1px}
+.car{width:2px;height:20px;background:var(--cyan)}
+.skel{border-radius:10px;background:var(--sec);height:62px}
+.finger{position:absolute;width:30px;height:30px;border-radius:50%;background:hsl(0 0% 100% / .35);border:2px solid hsl(0 0% 100% / .75);opacity:0;pointer-events:none;z-index:4}
+
+/* ---------- Animations (l'état au repos = résultat final) ---------- */
+.a{animation-duration:3.4s;animation-iteration-count:infinite;animation-timing-function:ease-out}
+.tap{animation-name:tap}
+@keyframes tap{0%,18%{opacity:0;transform:scale(1.4)}24%{opacity:1;transform:scale(1)}30%{opacity:1;transform:scale(.75)}40%,100%{opacity:0;transform:scale(1)}}
+.show{animation-name:show}@keyframes show{0%,29.9%{opacity:0}30%,92%{opacity:1}92.1%,100%{opacity:0}}
+.hide{animation-name:hide;opacity:0}@keyframes hide{0%,29.9%{opacity:1}30%,92%{opacity:0}92.1%,100%{opacity:1}}
+.rowdone{animation-name:rowdone}@keyframes rowdone{0%,29%{background:hsl(240 12% 15% / .55);border-color:transparent}33%,92%{background:hsl(145 85% 50% / .1);border-color:hsl(145 85% 50% / .25)}93%,100%{background:hsl(240 12% 15% / .55);border-color:transparent}}
+.chk{animation-name:chk}@keyframes chk{0%,29%{color:var(--mut);filter:none}31%,92%{color:var(--ok)}93%,100%{color:var(--mut);filter:none}}
+.pulse{animation-name:pulse}@keyframes pulse{0%,29%{transform:scale(1);color:var(--mut)}34%{transform:scale(1.55);color:var(--ok)}40%{transform:scale(.9);color:var(--ok)}45%,92%{transform:scale(1);color:var(--ok)}93%,100%{color:var(--mut)}}
+.dpulse{animation-name:dpulse}@keyframes dpulse{0%,29%{transform:scale(1);background:var(--sec);border-color:var(--line);box-shadow:none}35%{transform:scale(2.1)}45%,92%{transform:scale(1);background:var(--ok);border-color:var(--ok)}93%,100%{background:var(--sec);border-color:var(--line);box-shadow:none}}
+.sweep::before{content:"";position:absolute;inset:0;border-radius:inherit;background:hsl(145 85% 50% / .22);transform-origin:right;animation:sweep 3.4s ease-out infinite}
+@keyframes sweep{0%,29%{transform:scaleX(0)}44%,92%{transform:scaleX(1)}93%,100%{transform:scaleX(0)}}
+.next{animation-name:next}@keyframes next{0%,45%{box-shadow:0 0 0 0 transparent}55%,92%{box-shadow:0 0 0 2px var(--cyan),0 0 16px -2px var(--cyan)}93%,100%{box-shadow:0 0 0 0 transparent}}
+.dflat{animation-name:dflat}@keyframes dflat{0%,29.9%{background:var(--sec);border-color:var(--line)}30%,92%{background:var(--ok);border-color:var(--ok)}92.1%,100%{background:var(--sec);border-color:var(--line)}}
+.popin{animation-name:popin}@keyframes popin{0%,29%{opacity:0;transform:scale(.3)}38%{opacity:1;transform:scale(1.18)}45%,70%{opacity:1;transform:scale(1)}78%,100%{opacity:0;transform:scale(1)}}
+.veilin{animation-name:veilin;opacity:0}@keyframes veilin{0%,29%{opacity:0}34%,70%{opacity:1}78%,100%{opacity:0}}
+.drop{animation-name:drop}@keyframes drop{0%,29%{transform:translateY(-130%)}37%,82%{transform:translateY(0)}90%,100%{transform:translateY(-130%)}}
+.badge{animation-name:badge}@keyframes badge{0%,29%{opacity:0;transform:scale(.5)}37%{opacity:1;transform:scale(1.25)}44%,92%{opacity:1;transform:scale(1)}93%,100%{opacity:0}}
+.grow{animation-name:grow;transform-origin:bottom right}@keyframes grow{0%,29%{opacity:0;transform:scale(.18)}40%,92%{opacity:1;transform:scale(1)}93%,100%{opacity:0;transform:scale(.18)}}
+.blurout{animation-name:blurout;opacity:0}@keyframes blurout{0%,29%{opacity:1;filter:blur(0)}37%,92%{opacity:0;filter:blur(6px)}93%,100%{opacity:1;filter:blur(0)}}
+.blurin{animation-name:blurin}@keyframes blurin{0%,29%{opacity:0;filter:blur(6px)}37%,92%{opacity:1;filter:blur(0)}93%,100%{opacity:0;filter:blur(6px)}}
+/* changement d'onglet : 300 ms = 8,8 % du cycle, 150 ms = 4,4 % */
+.slide300{animation-name:slide300}@keyframes slide300{0%,29.9%{opacity:0;transform:translateY(8px)}30%{opacity:0;transform:translateY(8px)}38.8%,92%{opacity:1;transform:none}92.1%,100%{opacity:0}}
+.fade150{animation-name:fade150}@keyframes fade150{0%,30%{opacity:0}34.4%,92%{opacity:1}92.1%,100%{opacity:0}}
+.draw{stroke-dasharray:420;animation:draw 3.4s ease-out infinite}
+.d15{animation-name:d15}@keyframes d15{0%,10%{stroke-dashoffset:420}54%,100%{stroke-dashoffset:0}}
+.d03{animation-name:d03}@keyframes d03{0%,10%{stroke-dashoffset:420}18.8%,100%{stroke-dashoffset:0}}
+.zoom{animation-name:zoom}@keyframes zoom{0%,29%{opacity:0;transform:scale(.9)}36%,92%{opacity:1;transform:none}93%,100%{opacity:0;transform:scale(.9)}}
+.up{animation-name:up}@keyframes up{0%,29%{transform:translateY(105%)}38%,92%{transform:none}93%,100%{transform:translateY(105%)}}
+.mask{animation-name:mask}@keyframes mask{0%,22%{clip-path:inset(0 100% 0 0)}48%,100%{clip-path:inset(0 0 0 0)}}
+.spring{animation-name:spring}@keyframes spring{0%,22%{opacity:0;transform:scale(.6)}34%{opacity:1;transform:scale(1.09)}41%{transform:scale(.96)}47%,100%{opacity:1;transform:scale(1)}}
+.spark{position:absolute;width:7px;height:7px;border-radius:50%;left:50%;top:45%;opacity:0;animation:spark 3.4s ease-out infinite}
+@keyframes spark{0%,25%{opacity:0;transform:translate(0,0)}30%{opacity:1}55%,100%{opacity:0;transform:translate(var(--x),var(--y))}}
+.late{animation-name:late}@keyframes late{0%,45%{opacity:0}55%,100%{opacity:1}}
+.soon{animation-name:soon;opacity:0}@keyframes soon{0%,45%{opacity:1}55%,100%{opacity:0}}
+.bounce{animation-name:bounce}@keyframes bounce{0%,25%{transform:none}38%{transform:translateY(-34px)}52%{transform:translateY(6px)}60%,100%{transform:none}}
+.rubber{animation-name:rubber}@keyframes rubber{0%,22%{transform:none}38%{transform:translateX(-30px)}52%{transform:translateX(5px)}60%,100%{transform:none}}
+.stop{animation-name:stopk}@keyframes stopk{0%,25%{transform:translateY(22px)}38%,100%{transform:none}}
+.caret{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+body.still .stage *,body.still .stage *::before{animation:none!important}
+body.still .finger{display:none}
+/* en pause, certaines maquettes montrent leur moment clé plutôt qu'un écran vide */
+body.still .veilin,body.still [data-card="7D"] .veil{opacity:1}
+body.still .spark{opacity:1;transform:translate(var(--x),var(--y))}
+@media (prefers-reduced-motion:reduce){.rank a{scroll-behavior:auto}}
+</style>
+
+<main>
+  <div class="intro">
+    <h1>Quelles améliorations veux-tu dans l'app&nbsp;?</h1>
+    <p>15 fonctionnalités, de la plus utile à la moins utile pour une app utilisée à une main, entre deux séries. Compare le cadre « Aujourd'hui » aux options, coche celles que tu veux, puis ouvre « Mon choix » en bas.</p>
+    <p>Les images sont des maquettes qui imitent l'app, avec des données d'exemple. Le rendu final peut différer un peu. Rien n'est encore modifié dans l'app.</p>
+    <button class="tool" id="motion" type="button">Mettre les animations en pause</button>
+  </div>
+  <ol class="rank" id="rank"></ol>
+  <div id="features" style="display:flex;flex-direction:column;gap:28px"></div>
+
+  <section class="feat">
+    <h2>Principes écartés</h2>
+    <p>Ils figuraient dans les reels mais n'apportent rien ici, ou sont déjà en place.</p>
+    <div class="scroll"><table>
+      <tr><th>Principe</th><th>Pourquoi</th></tr>
+      <tr><td>Anticipation, trajectoires courbes, continuation du mouvement, relief 3D</td><td>Décoratifs, et ils ralentissent des gestes répétés en séance.</td></tr>
+      <tr><td>Pose à pose, accélération et freinage</td><td>Déjà respectés par les transitions de l'app.</td></tr>
+      <tr><td>Écrasement au toucher</td><td>Déjà présent sur les grands boutons. La coche est traitée en fiche 2.</td></tr>
+      <tr><td>Fond à 60&nbsp;% et cartes à 30&nbsp;%</td><td>Déjà conformes.</td></tr>
+      <tr><td>Charme d'ensemble</td><td>Principe général, aucune action précise.</td></tr>
+    </table></div>
+  </section>
+
+  <section class="feat">
+    <h2>Comment la mise en place se passera</h2>
+    <p>Une fonctionnalité à la fois, dans l'ordre du classement. Pour chacune : modification, vérification des types et des tests, contrôle dans le navigateur à la taille d'un téléphone, puis ton essai sur iPhone après publication dans Lovable. Aucune option ne prévoit de changer la forme de tes données enregistrées. Aucun bouton existant ne sera supprimé.</p>
+  </section>
+</main>
+
+<div class="bar"><div>
+  <strong id="count" aria-live="polite">Aucune option cochée</strong>
+  <button class="go" id="open" type="button">Mon choix</button>
+</div></div>
+
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="stitle"><div>
+  <h2 id="stitle">Mon choix</h2>
+  <label class="note" for="out">Voici ce qui sera transmis</label>
+  <textarea id="out" readonly></textarea>
+  <div class="row-btns">
+    <button class="go" id="send" type="button" hidden>Enregistrer pour Claude</button>
+    <button class="ghost" id="copy" type="button">Copier le texte</button>
+    <button class="ghost" id="close" type="button">Fermer</button>
+  </div>
+  <p id="status" role="status"></p>
+</div></div>
+
+<script>
+const ICONS={check:'<path d="M20 6 9 17l-5-5"/>',trash:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',pencil:'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',down:'<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',swap:'<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',timer:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',play:'<polygon points="6 3 20 12 6 21 6 3"/>',pause:'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',reset:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',grip:'<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',chev:'<path d="m9 18 6-6-6-6"/>',trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',crown:'<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',cal:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',gym:'<path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/>',chart:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+const m=h=>`<div class="m">${h}</div>`;
+const finger=(s,delay='')=>`<span class="finger a tap" style="${s}${delay}"></span>`;
+
+/* ---------- briques de maquette ---------- */
+function setRow(n,{done=false,cls='',check='',w='22',r='10',hit=false,extra=''}={}){
+  const h=hit?' hit':'';
+  return `<div class="set ${done?'done':''} ${cls}">${extra}<span class="lab">${cls.includes('big')?'S'+n:'Série '+n}</span><span class="fld${h}">${w}</span><span class="u">${cls.includes('big')?'×':'kg ×'}</span><span class="fld r${h}">${r}</span><span class="sp"></span><span class="tb">${ic('trash','s')}</span>${check||`<span class="tb ${done?'ok':''}">${ic('check','l')}</span>`}</div>`;
+}
+const vis=(style)=>m(`<div class="mcard">${setRow(1,{done:true})}${[2,3].map(n=>setRow(n,{check:`<span class="tb" style="${style.s}">${style.t||ic('check','l')}</span>`})).join('')}</div>`);
+function feedback(kind){
+  const check=kind==='pulse'||kind==='next'?`<span class="tb a pulse">${ic('check','l')}</span>`:`<span class="tb a chk">${ic('check','l')}</span>`;
+  const cls=kind==='sweep'?'sweep':'a rowdone';
+  return m(`<div class="mcard"><div class="dots"><span class="dot on"></span><span class="dot a ${kind==='pulse'||kind==='next'?'dpulse':'dflat'}"></span><span class="dot"></span></div><div style="position:relative">${setRow(2,{cls,check})}${finger('right:13px;top:13px')}</div>${setRow(3,{cls:kind==='next'?'a next':''})}</div>`);
+}
+const sess=(name,color,list,btn,tag='')=>`<div class="mcard"><div class="name"><span class="sw" style="background:${color}"></span>${name}${tag}</div><div class="exos">${list}</div>${btn}</div>`;
+const startN=`<div class="neon">${ic('check','s')} Démarrer la séance</div>`;
+const startQ=`<div class="quiet">${ic('check','s')} Démarrer la séance</div>`;
+function ring(){let d='';for(let i=0;i<32;i++){const a=i/32*Math.PI*2,c=i<11?'var(--cyan)':i<22?'var(--violet)':'var(--pink)';d+=`<circle cx="${32+27*Math.cos(a)}" cy="${32+27*Math.sin(a)}" r="1.8" fill="${c}"/>`}return `<div class="ring"><svg width="56" height="56" viewBox="0 0 64 64">${d}</svg><span>1:30</span></div>`}
+const durs=['30s','1m','1m30','2m','3m','5m','+'].map(d=>`<span class="chip ${d==='1m30'?'on':''}">${d}</span>`).join('');
+function panel(chips='',big=false,icon=ic('play','s'),label='Démarrer',cls=''){
+  return `<div class="mcard ${cls}"><div style="display:flex;justify-content:space-between;align-items:center;color:var(--mut)"><span>Minuteur de repos</span><span class="${big?'sq':''}">${ic('x')}</span></div><div class="chips ${chips}">${durs}</div><div class="tmr">${ring()}<div class="pbtn">${icon} ${label}</div><div class="sq">${ic('reset','s')}</div></div></div>`;
+}
+const tabs=on=>`<div class="tabs">${['cal','gym','chart'].map((n,i)=>`<span class="${i===on?'on':''}">${ic(n,'l')}</span>`).join('')}</div>`;
+const seancePane=`<div class="h">Séance</div>${sess('Push','var(--warn)','Développé couché · Élévations',startN)}`;
+const calPane=`<div class="h">Calendrier</div><div class="cal">${'<i></i>'.repeat(28)}</div>`;
+const tabDemo=anim=>m(`<div class="screen"><div class="pane a hide">${seancePane}</div><div class="pane a ${anim}" style="background:var(--app)">${calPane}</div>${finger('left:42px;bottom:8px')}${tabs(0)}</div>`);
+const line='M5 70 L45 58 L85 62 L125 44 L165 48 L205 30 L245 34 L305 12';
+const chartDemo=cls=>m(`<div class="mcard"><span style="font-size:12px;font-weight:600">Progression 1RM</span><svg viewBox="0 0 310 84" width="100%"><path d="M0 80H310M0 45H310M0 10H310" stroke="var(--line)" fill="none"/><path class="${cls}" d="${line}" fill="none" stroke="var(--pink)" stroke-width="2.5"/></svg></div>`);
+const saved=extra=>m(`<div class="screen"><div class="pane">${seancePane}</div>${extra}${tabs(1)}</div>`);
+const dialog=(cls='',v='',low=false)=>m(`<div class="screen"><div class="pane">${seancePane}</div><div class="veil ${low?'low':''} a ${v}"><div class="dlg a ${cls}"><b>Supprimer la séance&nbsp;?</b><span class="exos">Cette action est irréversible.</span><div class="two"><span>Annuler</span><span>Supprimer</span></div></div></div></div>`);
+const recap=(a,b)=>m(`<div class="stat"><div><b>12</b><small>Séries faites</small></div><div><b>${a}</b><small>${b}</small></div><div><b>58</b><small>Minutes</small></div></div>`);
+function exo({labels=false,menu=false,test='loud'}={}){
+  const t=test==='loud'?'<div class="warnbtn">🎯 Jour de test — tester un 1RM</div>':'<div style="align-self:flex-end;min-height:44px;display:flex;align-items:center;font-size:12px;color:var(--mut);text-decoration:underline">Tester un 1RM</div>';
+  const actions=menu?`<div class="act" style="justify-content:flex-end"><span class="sq" style="background:none;font-size:20px">⋯</span></div><div class="menu"><span style="color:var(--warn)">${ic('down','s')} Drop set</span><span style="color:var(--pink)">${ic('link','s')} Lier</span><span>${ic('swap','s')} Changer de méthode</span><span>${ic('bulb','s')} Note</span></div>`
+   :`<div class="act"><span style="color:var(--warn)">${ic('down','s')} Drop set</span><span style="color:var(--pink)">${ic('link','s')} Lier</span><span class="sp"></span>${labels?`<span class="col">${ic('swap')}Méthode</span><span class="col">${ic('bulb')}Note</span>`:`<span class="tb">${ic('swap')}</span><span class="tb">${ic('bulb')}</span>`}</div>`;
+  return m(`${t}<div class="mcard" style="margin-top:8px"><div class="name">${ic('grip')}${labels?`<span class="act col" style="flex-direction:column;font-size:9px;color:var(--mut)">${ic('history','s')}Historique</span>`:ic('history','s')}<span style="flex:1;min-width:0">Développé couché</span>${ic('pencil','s')}</div>${actions}${setRow(1)}</div>`);
+}
+const record=(w,btn)=>m(`<div class="mcard rec"><div class="name" style="font-size:13px"><span style="color:${w?'var(--mut)':'var(--pink)'}">${ic('crown')}</span>Record — Développé militaire</div><div><span class="val ${w?'w':''}">32 kg</span> <span class="exos">1RM théorique</span></div><div style="display:flex;gap:8px">${btn}</div></div>`);
+const bt=(t,s)=>`<span style="min-height:40px;padding:0 14px;border-radius:10px;display:flex;align-items:center;font-size:12px;font-weight:600;${s}">${t}</span>`;
+const sType=(n,c)=>`<div class="fold">${ic('grip')}<span class="sw" style="background:${c}"></span><b>${n}</b><small>4 exercices</small>${ic('chev')}</div>`;
+const fullType=n=>`<div class="mcard"><div class="name">${ic('grip')}${n}<span class="sp"></span><span style="color:var(--bad)">${ic('trash')}</span></div>${['Développé couché','Développé militaire','Élévations latérales'].map(e=>`<div class="set"><span style="flex:1;font-size:12px">${e}</span><span class="fld r">3</span><span class="u">×</span><span class="fld r">10</span></div>`).join('')}</div>`;
+const level=cls=>`<div class="mcard a ${cls}" style="border-color:var(--pink)"><div class="name" style="color:var(--pink)">${ic('trophy')} Nouveau niveau&nbsp;!</div><b>Squat — Intermédiaire</b><span class="exos">1RM estimé : 92 kg</span></div>`;
+const field=(txt,label,extra='')=>m(`<div class="mcard"><span style="font-size:12px">${label}</span><div class="inp">${txt}</div>${extra}</div>`);
+
+/* ---------- les 15 fonctionnalités ---------- */
+const F=[
+{t:"Saisir une série",p:4,src:"A8 · B13 · B14",
+ why:"C'est le geste le plus répété. Les champs font 28 px de haut, la répétition 36 px de large, pour un repère de 44 px dans ton projet.",
+ now:["Les champs sont petits et sans contour net.",()=>m(`<div class="mcard">${setRow(1)}${setRow(2)}</div>`)],
+ groups:[{one:true,opts:[
+  ["1A","Zone tactile invisible","Même dessin qu'aujourd'hui. Seule la zone qui réagit au doigt s'agrandit, montrée ici en pointillés (invisible dans l'app).","Petit",()=>m(`<div class="mcard">${setRow(1,{hit:true})}${setRow(2)}</div>`)],
+  ["1B","Champs visiblement plus grands","Champs de 44 px avec contour. La ligne ne grandit presque pas, car « Valider » fait déjà 44 px. Pour la largeur, « Série 1 » devient « S1 » et « kg × » devient « × ».","Moyen",()=>m(`<div class="mcard">${setRow(1,{cls:'big'})}${setRow(2,{cls:'big'})}</div>`)],
+  ["1C","Boutons − et + pour le poids","Ajuster la charge sans clavier, par pas de 2,5 kg. La ligne passe sur deux étages. Idée ajoutée par moi, absente des reels.","Grand",()=>m(`<div class="mcard"><div class="set" style="flex-direction:column;align-items:stretch"><div style="display:flex;align-items:center;gap:8px"><span class="lab">Série 1</span><span class="step">−</span><span class="fld" style="height:44px;width:64px;font-size:17px;position:relative"><span class="a hide" style="position:absolute">22</span><span class="a show">24,5</span></span><span class="step" style="position:relative">+${finger('left:7px;top:7px')}</span><span class="u">kg</span></div><div style="display:flex;align-items:center;gap:8px"><span class="lab">Reps</span><span class="fld r" style="height:44px;width:60px;font-size:17px">10</span><span class="sp"></span><span class="tb">${ic('trash','s')}</span><span class="tb">${ic('check','l')}</span></div></div></div>`)]
+ ]},{one:false,opts:[
+  ["1D","Agrandir aussi les petites commandes","Bascule lesté/assisté (20 px), poignée (28 px), historique (22 px de large). Zone invisible, rien ne bouge.","Petit",()=>m(`<div class="mcard"><div class="name" style="gap:26px;padding:12px 8px"><span class="tb hit" style="width:20px;height:20px">+</span><span class="tb hit" style="width:28px;height:28px">${ic('grip')}</span><span class="tb hit" style="width:22px;height:44px">${ic('history','s')}</span><span style="flex:1;font-size:13px">Dips lestés</span></div></div>`)]
+ ]}],
+ steps:["Appliquer l'option choisie aux séries normales, puis aux versions échauffement, 5/3/1, cluster, EMOM, drop set et superset.","Vérifier qu'aucune zone ne recouvre sa voisine, surtout près de la poubelle.","Contrôler à 375 px de large que tout tient sur la ligne."],
+ files:"WorkoutTab.tsx, SessionDetailView.tsx (édition d'une séance), SortableBlock.tsx (poignée partagée par trois écrans)",
+ check:"Mesure des tailles dans le navigateur, tests existants, essai sur iPhone avec le clavier ouvert.",
+ risk:"Ligne déjà très remplie. Si ça ne tient pas, je m'arrête et je te demande. Aucun bouton retiré."},
+
+{t:"Valider une série",p:4,src:"A1 · B3 · B8 · C4",
+ why:"En floutant l'écran de séance, la coche grise disparaît presque. Une fois touchée, elle devient verte sans mouvement.",
+ now:["Coche grise, puis verte d'un coup.",()=>feedback('plain')],
+ groups:[{title:"Avant de valider : la rendre visible",one:true,opts:[
+  ["2A","Contour","Un cercle cyan autour de la coche. Discret et net.","Petit",()=>vis({s:'border:2px solid var(--cyan);border-radius:50%;color:var(--cyan)'})],
+  ["2B","Pastille magenta","Ta couleur de marque signale « touche ici ». Le vert reste réservé au « fait ».","Petit",()=>vis({s:'background:var(--pink);color:var(--ink);border-radius:50%'})],
+  ["2C","Bouton « OK »","Un mot plutôt qu'une icône, sur fond clair.","Petit",()=>vis({s:'background:var(--fg);color:var(--ink);border-radius:10px;font-weight:700;font-size:13px',t:'OK'})]
+ ]},{title:"Au moment de valider : confirmer",one:true,opts:[
+  ["2D","Pulsation","La coche et le point de progression grossissent puis se posent.","Petit",()=>feedback('pulse')],
+  ["2E","Balayage vert","La ligne se remplit de vert depuis la coche.","Petit",()=>feedback('sweep')],
+  ["2F","Pulsation et série suivante","Après la pulsation, la prochaine série s'entoure de cyan pour guider l'œil.","Moyen",()=>feedback('next')]
+ ]}],
+ steps:["Créer un seul composant de coche, utilisé par toutes les méthodes d'entraînement.","Animer seulement à la validation, jamais quand on annule.","Garder la zone tactile de 44 px."],
+ files:"WorkoutTab.tsx, SetDots.tsx",
+ check:"Test existant sur la validation, contrôle de chaque méthode dans le navigateur, nouveau flou de l'écran.",
+ risk:"La vibration n'est pas proposée : le navigateur de l'iPhone ne la permet pas."},
+
+{t:"Confirmer l'enregistrement d'une séance",p:4,src:"A1",
+ why:"Après « Enregistrer la séance », tu reviens au choix de séance sans aucun message.",
+ now:["Retour direct, rien ne confirme.",()=>saved('')],
+ groups:[{one:true,opts:[
+  ["3A","Grande coche","Une coche plein écran pendant environ une seconde. Impossible à manquer.","Petit",()=>saved(`<div class="veil a veilin"><div class="bigcheck a popin">${ic('check')}</div></div>`)],
+  ["3B","Bandeau bref","Un message en haut qui disparaît seul, sans bloquer l'écran.","Petit",()=>saved(`<div class="toast a drop">${ic('check')} Séance enregistrée</div>`)]
+ ]},{one:false,opts:[
+  ["3C","Marquer la séance faite","La carte de la séance affiche « Faite aujourd'hui ».","Petit",()=>m(sess('Push','var(--warn)','Développé couché · Élévations',startQ,'<span class="tag g a badge">✓ Faite aujourd\'hui</span>'))]
+ ]}],
+ steps:["Déclencher la confirmation une fois l'enregistrement effectué.","La faire disparaître seule, sans geste de ta part.","3C : lire les séances du jour, sans rien enregistrer de plus."],
+ files:"WorkoutTab.tsx",
+ check:"Test de la fin de séance, essai en mode démo.",
+ risk:"Aucun changement de tes données."},
+
+{t:"Minuteur de repos",p:3,src:"A2 · A3 · A8",
+ why:"Les durées mesurent 33 × 27 px et la fermeture 24 px. La bulle se transforme en panneau d'un coup.",
+ now:["Petites durées sur une ligne.",()=>m(panel())],
+ groups:[{title:"Taille des boutons",one:true,opts:[
+  ["4A","Deux rangées","Toutes les durées visibles, en 44 px. Le panneau grandit en hauteur.","Petit",()=>m(panel('two',true))],
+  ["4B","Une rangée qui défile","Boutons de 44 px qu'on fait glisser du doigt. Panneau compact, mais certaines durées sont hors de vue.","Petit",()=>m(panel('scr',true))]
+ ]},{title:"Animations",one:false,opts:[
+  ["4C","Le panneau grandit depuis la bulle","On voit d'où il vient. Il s'y replie à la fermeture.","Moyen",()=>m(`<div class="screen" style="height:190px">${'<span class="bubble a hide">'+ic('timer','l')+'</span>'}<div class="a grow" style="position:absolute;inset:8px">${panel()}</div>${finger('right:29px;bottom:27px')}</div>`)],
+  ["4D","Lecture et pause en fondu flouté","L'icône semble se transformer.","Petit",()=>m(`<div class="mcard"><div class="tmr">${ring()}<div class="pbtn" style="position:relative"><span style="position:relative;width:16px;height:16px"><span class="a blurout" style="position:absolute;inset:0">${ic('play','s')}</span><span class="a blurin" style="position:absolute;inset:0">${ic('pause','s')}</span></span>Minuteur${finger('left:55px;top:7px')}</div></div></div>`)]
+ ]}],
+ steps:["Agrandir les durées et la fermeture.","Ajouter l'animation d'ouverture depuis le coin où se trouve la bulle.","Vérifier les quatre coins et le déplacement de la bulle."],
+ files:"RestTimer.tsx, EmomTimer.tsx (4D)",
+ check:"Essai du son et du compte à rebours après la modification, puis sur iPhone.",
+ risk:"Le son du minuteur a déjà posé problème sur iPhone : je ne touche pas à sa logique."},
+
+{t:"Animations des onglets et des graphiques",p:3,src:"A7 · B9 · B20",
+ why:"Chaque changement d'onglet rejoue un glissement de 0,3 s. Les graphiques se dessinent en 1,5 s à chaque visite de Stats.",
+ now:["Glissement à chaque fois, graphique lent.",()=>tabDemo('slide300')+chartDemo('draw d15')],
+ groups:[{title:"Changement d'onglet",one:true,opts:[
+  ["5A","Instantané","Aucune animation entre les onglets.","Très petit",()=>tabDemo('show')],
+  ["5B","Fondu rapide","0,15 s, à peine perceptible.","Très petit",()=>tabDemo('fade150')]
+ ]},{title:"Graphiques",one:true,opts:[
+  ["5C","Affichage direct","La courbe est là tout de suite.","Très petit",()=>chartDemo('')],
+  ["5D","Tracé court","La courbe se dessine en 0,3 s.","Très petit",()=>chartDemo('draw d03')]
+ ]},{one:false,opts:[
+  ["5E","Suivre le réglage « réduire les animations »","Si le téléphone le demande, l'app coupe ses animations. Aujourd'hui seul le logo le fait.","Petit",()=>m(`<div class="fold"><span>Réduire les animations</span><small>activé</small><span style="width:40px;height:24px;border-radius:99px;background:var(--ok);display:flex;justify-content:flex-end;padding:2px"><span style="width:20px;height:20px;border-radius:50%;background:#fff"></span></span></div>`)]
+ ]}],
+ steps:["Retirer ou raccourcir le glissement sur les trois écrans principaux seulement.","Régler la durée de chaque graphique.","5E : ajouter une règle générale dans le style de l'app."],
+ files:"CalendarTab.tsx, WorkoutTab.tsx, StatsTab.tsx, ExerciseHistory.tsx, index.css",
+ check:"Navigation entre onglets dans le navigateur, séance en cours conservée.",
+ risk:"Faible."},
+
+{t:"Choisir sa séance",p:3,src:"A6 · B3 · C4",
+ why:"Chaque séance a le même bouton lumineux : rien ne guide le regard.",
+ now:["Tous les boutons au même niveau.",()=>m(sess('Push','var(--warn)','Développé couché · Dips',startN)+'<div style="height:8px"></div>'+sess('Pull','hsl(225 80% 62%)','Tractions · Rowing',startN))],
+ groups:[{one:true,opts:[
+  ["6A","Un seul bouton lumineux","La séance suggérée garde le néon. Les autres restent identiques en taille, en plus sobre.","Petit",()=>m(sess('Push','var(--warn)','Développé couché · Dips',startN,'<span class="tag g">Suggérée</span>')+'<div style="height:8px"></div>'+sess('Pull','hsl(225 80% 62%)','Tractions · Rowing',startQ))],
+  ["6B","Suggérée en haut, en grand","Elle remonte en tête. Les autres deviennent des lignes compactes. L'ordre change d'un jour à l'autre.","Moyen",()=>m(sess('Pull','hsl(225 80% 62%)','Tractions lestées · Rowing poulie · Curl · Face pull',startN,'<span class="tag g">Suggérée</span>')+`<div style="height:8px"></div><div class="fold"><span class="sw" style="background:var(--warn)"></span><b>Push</b><small>Démarrer</small>${ic('chev')}</div><div style="height:6px"></div><div class="fold"><span class="sw" style="background:hsl(130 60% 55%)"></span><b>Legs</b><small>Démarrer</small>${ic('chev')}</div>`)]
+ ]}],
+ steps:["Suggérer la séance prévue aujourd'hui si elle existe, sinon la suivante après la dernière faite, dans l'ordre du programme.","Changer seulement l'apparence : toutes les séances restent lançables en un toucher."],
+ files:"WorkoutTab.tsx, plus un petit calcul testé à part",
+ check:"Nouveaux tests sur la règle de suggestion.",
+ risk:"La règle « séance suivante » est à confirmer avec toi avant de coder."},
+
+{t:"Fenêtres de confirmation",p:2,src:"A5 · B19 · trouvé dans le code",
+ why:"Un fondu est prévu 19 fois dans l'app mais n'a jamais été défini : les fenêtres apparaissent d'un coup.",
+ now:["Apparition brutale, boutons d'environ 40 px.",()=>dialog('','show')],
+ groups:[{one:true,opts:[
+  ["8A","Fondu","Le fondu prévu à l'origine, en 0,15 s.","Très petit",()=>dialog('','fade150')],
+  ["8B","Fondu et léger zoom","La fenêtre avance un peu vers toi.","Très petit",()=>dialog('zoom','fade150')],
+  ["8C","Panneau en bas","Monte du bas, grands boutons près du pouce.","Moyen",()=>dialog('up','fade150',true)]
+ ]},{one:false,opts:[
+  ["8D","Fermer en touchant à côté, partout","Une seule fenêtre ne le fait pas : « Supprimer la séance ? » dans le détail d'une séance.","Très petit",()=>m(`<div class="screen" style="height:170px"><div class="veil a hide"><div class="dlg"><b>Supprimer la séance&nbsp;?</b><div class="two"><span>Annuler</span><span>Supprimer</span></div></div></div>${finger('left:30px;top:12px')}</div>`)]
+ ]}],
+ steps:["Déclarer l'animation manquante.","Appliquer le style choisi aux 19 fenêtres.","Vérifier que les boutons de suppression restent bien séparés."],
+ files:"tailwind.config.ts, les écrans qui ouvrent une fenêtre",
+ check:"Ouverture de chaque fenêtre dans le navigateur.",
+ risk:"7C touche beaucoup d'endroits."},
+
+{t:"Lire les gros chiffres",p:2,src:"B16",
+ why:"Le récap affiche « 4762 kg » en un seul bloc.",
+ now:["Sans séparateur.",()=>recap('4762','Total kg')],
+ groups:[{one:true,opts:[
+  ["9A","Séparer les milliers","Format français : 4 762 kg.","Très petit",()=>recap('4 762','Total kg')],
+  ["9B","Passer en tonnes","Au-delà de 1 000 kg : 4,8 t. Plus court, moins précis.","Petit",()=>recap('4,8','Tonnes')]
+ ]}],
+ steps:["Créer une seule règle d'écriture des charges totales, avec ses tests.","L'utiliser dans le récap, le détail d'une séance, les statistiques et l'image partagée."],
+ files:"SessionSummary.tsx, SessionDetailView.tsx, StatsTab.tsx",
+ check:"Tests de la règle, bouton Partager essayé en conditions réelles.",
+ risk:"Seul l'affichage change."},
+
+{t:"Carte d'exercice en séance",p:2,src:"A9 · B15 · B19 · C4",
+ why:"Environ 9 commandes avant la première série, certaines en icône seule. La bannière « Jour de test » ressort plus que tout le reste.",
+ now:["Icônes sans nom, bannière très visible.",()=>exo()],
+ groups:[{one:true,title:"Les commandes",opts:[
+  ["10A","Nommer les icônes","Un petit nom sous chaque icône. Plus clair pour tes amis, un peu plus dense.","Petit",()=>exo({labels:true})],
+  ["10B","Ranger dans un menu ⋯","Carte allégée. Chaque action demande un toucher de plus.","Moyen",()=>exo({menu:true})]
+ ]},{one:false,opts:[
+  ["10C","« Jour de test » discret","Action rare : un simple lien suffit.","Très petit",()=>exo({test:'quiet'})]
+ ]}],
+ steps:["Appliquer à toutes les variantes de cartes.","Garder chaque commande accessible, avec 44 px."],
+ files:"WorkoutTab.tsx",
+ check:"Essai de chaque commande après la modification.",
+ risk:"9B déplace des boutons : je confirme avec toi la liste exacte avant."},
+
+{t:"Usage des couleurs",p:2,src:"C3",
+ why:"Le magenta sert à des chiffres non touchables, et certains boutons sont en ambre ou en gris. Ta palette ne change pas.",
+ now:["Chiffre magenta, bouton ambre.",()=>record(false,bt('+ 1RM','color:var(--warn);border:1px solid hsl(38 92% 52% / .4)'))],
+ groups:[{one:true,opts:[
+  ["11A","Magenta = touchable","Les chiffres passent en blanc, les boutons prennent le magenta.","Moyen",()=>record(true,bt('+ 1RM','background:var(--pink);color:var(--ink)'))],
+  ["11B","Garder les records en magenta","Les chiffres ne changent pas. Tous les boutons secondaires adoptent le même contour cyan.","Moyen",()=>record(false,bt('+ 1RM','color:var(--cyan);border:1px solid var(--cyan)'))]
+ ]}],
+ steps:["Écrire la règle : couleur de ce qui se touche, couleurs d'information.","L'appliquer d'abord à la séance, te la montrer, puis aux autres écrans."],
+ files:"WorkoutTab.tsx, StatsTab.tsx, CalendarTab.tsx",
+ check:"Flou des écrans avant et après.",
+ risk:"Choix de goût : tu valides sur un premier écran avant la suite."},
+
+{t:"Écran Réglages",p:2,src:"A9 · B15",
+ why:"Environ 240 champs et boutons sur une seule page avec les données de démonstration.",
+ now:["Toutes les séances ouvertes.",()=>m(fullType('Push'))],
+ groups:[{one:true,opts:[
+  ["12A","Séances repliées","Un toucher ouvre celle que tu modifies, sur place.","Moyen",()=>m(`<div style="display:flex;flex-direction:column;gap:6px">${sType('Push','var(--warn)')}${sType('Pull','hsl(225 80% 62%)')}${sType('Legs','hsl(130 60% 55%)')}</div>`)],
+  ["12B","Une page par séance","La liste ouvre un écran dédié, avec retour.","Grand",()=>m(`<div class="screen"><div class="pane a hide">${sType('Push','var(--warn)')}${sType('Pull','hsl(225 80% 62%)')}</div><div class="pane a slide300" style="background:var(--app)"><span class="exos">‹ Réglages</span>${fullType('Push')}</div>${finger('right:18px;top:18px')}</div>`)]
+ ]}],
+ steps:["Replier sans perdre les modifications non enregistrées.","Garder le réordonnancement des séances au doigt.","Ouvrir automatiquement une séance qu'on vient d'ajouter."],
+ files:"SettingsPanel.tsx",
+ check:"Modifier, replier, enregistrer, quitter sans enregistrer.",
+ risk:"Écran qui touche à tes programmes : vérification poussée."},
+
+{t:"Taper un poids avec une virgule",p:2,src:"B18",
+ why:"En séance, la virgule est acceptée. Le poids du corps et l'ajout d'un 1RM utilisent un autre type de champ. Leur comportement sur iPhone n'est pas testé.",
+ now:["À vérifier sur iPhone.",()=>field('62,5<span class="car caret"></span>','Poids du corps (kg)','<span class="exos">Résultat sur iPhone : inconnu</span>')],
+ groups:[{one:true,opts:[
+  ["13A","Je teste d'abord","En mode démo dans Safari, tu tapes « 62,5 » dans ces champs et tu me dis ce qui s'affiche après enregistrement.","Aucun code",()=>field('62,5<span class="car caret"></span>','1. Taper puis enregistrer','<span class="exos">2. Rouvrir et lire la valeur</span>')],
+  ["13B","Aligner sur les champs de séance","Virgule et point acceptés partout, sans attendre le test.","Petit",()=>field('62,5','Poids du corps (kg)','<span class="tag g a badge" style="margin:0 auto">✓ 62,5 kg enregistré</span>')]
+ ]}],
+ steps:["Reprendre la méthode des champs de séance.","Tester virgule, point, champ vide."],
+ files:"SettingsPanel.tsx, WorkoutTab.tsx, StatsTab.tsx, ExerciseHistory.tsx",
+ check:"Tests, puis valeur relue après enregistrement.",
+ risk:"Touche à la saisie de données enregistrées : sauvegarde exportée conseillée avant publication."},
+
+{t:"Vitesse de l'onglet Stats",p:1,src:"A10 · B17",
+ why:"Affichage en 550 à 770 ms avec un an de données fictives, en version de développement sur Mac. Repère : 400 ms. Ni la version publiée ni l'iPhone n'ont été mesurés.",
+ now:["Toute la page arrive d'un bloc.",()=>m(`<div class="a late" style="display:flex;flex-direction:column;gap:8px">${recap('62,6','Poids (kg)')}${chartDemo('')}</div>`)],
+ groups:[{one:false,opts:[
+  ["14A","Mesurer d'abord","Mesure sur la version publiée, puis sur iPhone. On décide ensuite.","Petit",()=>m(`<div class="stat"><div><b>?</b><small>Mac, version publiée</small></div><div><b>?</b><small>iPhone</small></div></div>`)],
+  ["14B","Le haut d'abord","Les records s'affichent tout de suite, les graphiques juste après.","Moyen",()=>m(`${recap('62,6','Poids (kg)')}<div style="position:relative;margin-top:8px"><div class="skel a soon" style="position:absolute;inset:0"></div><div class="a late">${chartDemo('')}</div></div>`)]
+ ]}],
+ steps:["Mesurer.","Seulement si c'est confirmé, différer l'affichage des graphiques."],
+ files:"StatsTab.tsx",
+ check:"Même mesure avant et après.",
+ risk:"Inutile si la version publiée est déjà rapide."},
+
+{t:"Fêter un nouveau niveau",p:1,src:"A5 · B10",
+ why:"« Nouveau niveau ! » est un moment rare, et l'encart apparaît comme le reste.",
+ now:["Encart sans effet propre.",()=>m(level(''))],
+ groups:[{one:true,opts:[
+  ["15A","Balayage","L'encart se dévoile de gauche à droite.","Petit",()=>m(level('mask'))],
+  ["15B","Entrée élastique","Il grossit, dépasse un peu, puis se pose.","Petit",()=>m(level('spring'))],
+  ["15C","Éclats","Quelques points aux trois couleurs jaillissent.","Moyen",()=>m(`<div style="position:relative">${level('spring')}${Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2;return `<span class="spark" style="--x:${Math.round(Math.cos(a)*145)}px;--y:${Math.round(Math.sin(a)*62)}px;background:${['var(--cyan)','var(--violet)','var(--pink)'][i%3]}"></span>`}).join('')}</div>`)]
+ ]}],
+ steps:["Animer une seule fois, à la fin de séance.","Pas d'animation quand on relit une ancienne séance."],
+ files:"SessionSummary.tsx",
+ check:"Provoquer un nouveau niveau en mode démo ou en test.",
+ risk:"Faible."},
+
+{t:"Rebond en bout de page",p:1,src:"A4",
+ why:"L'app contient un réglage qui vise à bloquer le rebond. Son effet réel sur iPhone n'a pas été vérifié.",
+ now:["Arrêt net (effet visé par le réglage).",()=>m(`<div class="screen" style="height:150px"><div class="pane a stop">${sType('Push','var(--warn)')}${sType('Legs','hsl(130 60% 55%)')}</div></div>`)],
+ groups:[{one:false,opts:[
+  ["16A","Rétablir le rebond","D'abord un essai sur iPhone. Le retrait peut réactiver « tirer pour rafraîchir ».","Petit",()=>m(`<div class="screen" style="height:150px"><div class="pane a bounce">${sType('Push','var(--warn)')}${sType('Legs','hsl(130 60% 55%)')}</div></div>`)],
+  ["16B","Résistance au glissement de fermeture","Un panneau tiré dans le mauvais sens cède un peu puis revient.","Petit",()=>m(`<div class="screen" style="height:150px"><div class="pane a rubber">${sType('Réglages','var(--violet)')}</div></div>`)]
+ ]}],
+ steps:["Essai sur iPhone.","Appliquer seulement si le blocage est confirmé."],
+ files:"index.css, useSwipeToClose.ts",
+ check:"Essai sur iPhone installé en application.",
+ risk:"Comportement propre à l'iPhone, difficile à vérifier ailleurs."}
+];
+
+/* ---------- points forts et points faibles : [forts, faibles] par code ---------- */
+const PC={
+'1A':[["L'écran reste exactement comme tu le connais","Aucun risque que la ligne déborde"],["Les champs restent petits à lire","Le gain ne se voit pas, il faut l'essayer pour le juger"]],
+'1B':[["Plus faciles à lire et à viser","Hauteur de la ligne presque inchangée"],["Largeur très juste, surtout avec le bouton lesté/assisté","« S1 » et « × » sont moins explicites"]],
+'1C':[["Change la charge sans ouvrir le clavier","Gros boutons faciles à toucher à une main"],["Séries deux fois plus hautes, donc plus de défilement","Un pas de 2,5 kg ne convient pas à tous les haltères et machines","Le plus long à mettre en place"]],
+'1D':[["Corrige les plus petites cibles, jusqu'à 20 px","Rien ne bouge à l'écran"],["Zones voisines à surveiller pour éviter les erreurs de toucher","Invisible à l'œil"]],
+'2A':[["Visible sans alourdir l'écran","Ne se confond pas avec le vert « fait »"],["Moins frappant que la pastille","Le cyan sert déjà à l'EMOM et au cardio"]],
+'2B':[["L'option qui ressort le plus","Va avec la règle « magenta = touchable » (10A)"],["Beaucoup de magenta quand de nombreuses séries sont à l'écran","Les séries faites attirent moins l'œil que les séries à faire"]],
+'2C':[["Très contrasté","Le mot dit clairement qu'il faut toucher"],["Le blanc est agressif sur fond sombre","S'éloigne de ton style néon"]],
+'2D':[["Courte et discrète, supportable des dizaines de fois","Relie la coche au point de progression"],["Peut passer inaperçue si tu regardes ailleurs","Le point de progression n'est pas toujours à l'écran"]],
+'2E':[["Se voit du coin de l'œil, toute la ligne change","Montre clairement quelle série est faite"],["Plus voyant, répété à chaque série","Le point de progression change sans mouvement"]],
+'2F':[["Indique quoi faire ensuite","Utile dans une longue séance"],["Superset et drop set : la « suivante » est plus délicate à choisir","Le contour cyan reste affiché à l'écran","Plus long à mettre en place"]],
+'3A':[["Impossible à manquer","Moment rare, une animation y est justifiée"],["Couvre l'écran environ une seconde","Peut lasser si tu la trouves trop démonstrative"]],
+'3B':[["Ne bloque rien","Dit en toutes lettres ce qui s'est passé"],["Facile à rater si tu poses le téléphone","Cache un instant le haut de l'écran"]],
+'3C':[["Reste visible toute la journée","Peut éviter de lancer deux fois la même séance par erreur"],["Se remarque moins sur le moment","Un badge de plus sur des cartes qui en ont déjà"]],
+'4A':[["Toutes les durées visibles, un seul toucher","Boutons confortables"],["Panneau plus haut, qui cache davantage la séance"]],
+'4B':[["Panneau compact","Boutons confortables"],["Des durées sont cachées","Il faut parfois faire glisser avant de choisir"]],
+'4C':[["On comprend d'où vient le panneau et où il repart","Effet fluide"],["Surtout esthétique","Plus délicat : la bulle peut être dans quatre coins"]],
+'4D':[["Petite finition soignée","Touche limitée aux deux minuteurs"],["Gain à peine perceptible","N'aide pas à utiliser le minuteur"]],
+'5A':[["Réaction immédiate","Aucune animation répétée à supporter"],["Peut sembler sec","L'app perd un peu de fluidité"]],
+'5B':[["Garde une transition douce","Deux fois plus court qu'aujourd'hui"],["Toujours une animation à chaque changement d'onglet"]],
+'5C':[["Données lisibles tout de suite","Un peu moins de travail pour l'onglet Stats"],["Perd l'effet de courbe qui se dessine"]],
+'5D':[["Garde du mouvement avec très peu d'attente","Cinq fois plus court qu'aujourd'hui"],["Se rejoue encore à chaque visite"]],
+'5E':[["Plus confortable pour les personnes gênées par le mouvement","Chacun décide avec le réglage de son téléphone"],["Aucun effet si le réglage n'est pas activé","Coupe aussi les confirmations animées (2D à 2F, 3A)"]],
+'6A':[["L'œil sait où aller","Les séances ne changent pas de place"],["La suggestion peut se tromper si tu ne suis pas l'ordre","Les autres boutons paraissent secondaires"]],
+'6B':[["La bonne séance est en tête, en grand","Écran plus court"],["L'ordre change, tes repères aussi","Les exercices des autres séances ne sont plus visibles","Plus long à mettre en place"]],
+'7A':[["Rend l'effet prévu à l'origine","Changement minime et sûr"],["Effet discret"]],
+'7B':[["Donne une impression de profondeur","Attire un peu plus l'attention que le fondu seul"],["Gain faible par rapport à 7A"]],
+'7C':[["Grands boutons à portée du pouce","Présentation habituelle sur iPhone"],["Beaucoup de fenêtres à adapter","Fenêtres avec saisie : le clavier risque de gêner, à tester"]],
+'7D':[["Toutes les fenêtres se comportent pareil","Très petit changement"],["Un toucher à côté peut fermer la fenêtre sans le vouloir (rien n'est supprimé)"]],
+'8A':[["Se lit d'un coup d'œil","Aucune précision perdue"],["Le chiffre reste long"]],
+'8B':[["Très court","Parle bien pour les gros volumes"],["Perd en précision","L'unité change selon la valeur, comparaison moins directe"]],
+'9A':[["Chaque icône devient compréhensible, utile pour tes amis","Aucun toucher en plus"],["Carte plus dense","Les noms d'exercices longs risquent d'être davantage coupés"]],
+'9B':[["Carte nettement allégée","Moins de risques de toucher une commande par erreur"],["Un toucher de plus en pleine séance","Les fonctions cachées se découvrent moins"]],
+'9C':[["La séance démarre au calme","Rend la priorité aux séries"],["La fonction se remarque moins"]],
+'10A':[["Règle simple : magenta, je peux toucher","Les actions deviennent évidentes"],["Les records perdent de leur éclat","Beaucoup d'endroits à modifier"]],
+'10B':[["Les records gardent leur identité","Les boutons secondaires deviennent cohérents"],["Du magenta reste sur du non touchable","Deux couleurs signalent « touchable »"]],
+'11A':[["Page beaucoup plus courte","On modifie sur place"],["Un toucher de plus avant de modifier","Comparer deux séances oblige à les ouvrir"]],
+'11B':[["Un écran consacré à une seule séance","Liste très lisible"],["Gros chantier sur un écran sensible","Plus d'allers-retours, et l'enregistrement à repenser"]],
+'12A':[["Évite de coder pour rien","À essayer en mode démo dans Safari, sans toucher à tes données"],["Ne corrige rien tout de suite","Dans ton app habituelle, le test enregistrerait une vraie pesée"]],
+'12B':[["Règle le sujet d'un coup","Même comportement que les poids en séance"],["Peut-être inutile si l'iPhone gère déjà la virgule","Touche à la saisie de données enregistrées"]],
+'13A':[["Décision fondée sur de vrais chiffres","Aucun risque pour l'app"],["N'accélère rien à lui seul"]],
+'13B':[["La page paraît arriver plus vite","Les records, vus en premier, sont prêts tout de suite"],["La page se remplit en deux temps","Effort peut-être inutile tant que rien n'est mesuré"]],
+'14A':[["Sobre et élégant","Simple à mettre en place"],["Effet modéré pour une célébration"]],
+'14B':[["Plus festif, on sent la récompense","Simple à mettre en place"],["Les effets élastiques peuvent paraître datés"]],
+'14C':[["La plus belle fête","Reprend tes trois couleurs"],["La plus chargée","Plus longue à mettre en place"]],
+'15A':[["Retrouve le comportement habituel de l'iPhone","Le bout de page se comprend mieux"],["Peut recharger l'app par accident en tirant vers le bas, y compris en séance","Effet incertain avant essai sur iPhone"]],
+'15B':[["Geste plus naturel","Limité aux panneaux qui se ferment"],["Presque imperceptible","Concerne un geste rare"]]
+};
+const pcList=(cls,title,items)=>`<div class="${cls}"><h4>${title}</h4><ul>${items.map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
+const pc=id=>PC[id]?`<div class="pc">${pcList('plus','Points forts',PC[id][0])}${pcList('minus','Points faibles',PC[id][1])}</div>`:'';
+
+/* ---------- rendu ---------- */
+const PL={4:"Très forte",3:"Forte",2:"Moyenne",1:"Faible"};
+const $=s=>document.querySelector(s);
+/* Les codes affichés suivent le rang de la fiche (1A, 2B…). */
+F.forEach((f,i)=>{let k=0;f.groups.forEach(g=>g.opts.forEach(o=>{o[0]=(i+1)+'ABCDEFGH'[k++]}))});
+$('#rank').innerHTML=F.map((f,i)=>`<li><a href="#f${i+1}" data-go="f${i+1}"><span class="num">${i+1}</span><span class="t">${f.t}</span><span class="chosen" id="c${i+1}"></span><span class="pill p${f.p}">${PL[f.p]}</span></a></li>`).join('');
+$('#features').innerHTML=F.map((f,i)=>`<section class="feat" id="f${i+1}">
+ <div class="fhead"><span class="num">${i+1}</span><h2>${f.t}</h2><span class="pill p${f.p}">${PL[f.p]}</span><span class="src" title="Conseils d'origine : reel A, B ou C">${f.src}</span></div>
+ <p>${f.why}</p>
+ <div class="grid"><div class="opt now"><div class="cap"><b>Aujourd'hui</b><span>${f.now[0]}</span></div><div class="stage">${f.now[1]()}</div></div></div>
+ ${f.groups.map((g,gi)=>`<div class="group">${g.title?`<h3>${g.title}</h3>`:''}<span class="rule">${g.one&&g.opts.length>1?'Un seul choix dans ce groupe':'Option indépendante, cumulable'}</span><div class="grid">${g.opts.map(o=>`<div class="opt" data-card="${o[0]}"><div class="cap"><b><span class="code">${o[0]}</span>${o[1]}</b><span>${o[2]}</span></div><div class="stage">${o[4]()}</div>${pc(o[0])}<label class="pick"><input type="checkbox" id="o${o[0]}" data-id="${o[0]}" ${g.one?`data-group="${i}-${gi}"`:''}>Je choisis ${o[0]}<small>Effort : ${o[3].toLowerCase()}</small></label></div>`).join('')}</div></div>`).join('')}
+ <details><summary>Plan de mise en place</summary><div class="in"><div><h3>Étapes</h3><ol>${f.steps.map(s=>`<li>${s}</li>`).join('')}</ol></div><div><h3>Fichiers concernés</h3><ul><li><code>${f.files}</code></li></ul><h3 style="margin-top:12px">Vérification</h3><ul><li>${f.check}</li></ul><h3 style="margin-top:12px">Attention</h3><ul><li>${f.risk}</li></ul></div></div></details>
+ <label class="note" for="n${i+1}">Ta remarque sur « ${f.t} » (facultatif)<textarea id="n${i+1}" data-note="${i+1}"></textarea></label>
+</section>`).join('');
+
+/* ---------- choix ---------- */
+const KEY='choix-ux-muscu';
+const boxes=[...document.querySelectorAll('input[data-id]')];
+const notes=[...document.querySelectorAll('textarea[data-note]')];
+const read=()=>({selected:boxes.filter(b=>b.checked).map(b=>b.dataset.id),notes:Object.fromEntries(notes.filter(n=>n.value.trim()).map(n=>[n.dataset.note,n.value.trim()]))});
+function apply(s){if(!s)return;boxes.forEach(b=>b.checked=(s.selected||[]).includes(b.dataset.id));notes.forEach(n=>n.value=(s.notes||{})[n.dataset.note]||'');refresh(false)}
+function refresh(save=true){
+  boxes.forEach(b=>document.querySelector(`[data-card="${b.dataset.id}"]`).classList.toggle('on',b.checked));
+  const s=read();
+  F.forEach((f,i)=>{const got=s.selected.filter(id=>parseInt(id,10)===i+1);$('#c'+(i+1)).textContent=got.join(' ')});
+  const n=s.selected.length;
+  $('#count').textContent=n?`${n} option${n>1?'s':''} cochée${n>1?'s':''}`:'Aucune option cochée';
+  if(save){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+}
+function summary(){
+  const s=read();const L=['Mes choix UX'];
+  F.forEach((f,i)=>{
+    const opts=f.groups.flatMap(g=>g.opts).filter(o=>s.selected.includes(o[0]));
+    const note=s.notes[i+1];
+    if(!opts.length&&!note)return;
+    L.push('',`Fiche ${i+1}. ${f.t}`);
+    opts.forEach(o=>L.push(`- ${o[0]} ${o[1]}`));
+    if(note)L.push(`Remarque : ${note}`);
+  });
+  if(L.length===1)L.push('','Rien de coché pour le moment.');
+  return L.join('\n');
+}
+document.addEventListener('change',e=>{
+  const b=e.target.closest('input[data-id]');if(!b)return;
+  if(b.checked&&b.dataset.group)boxes.filter(o=>o!==b&&o.dataset.group===b.dataset.group).forEach(o=>o.checked=false);
+  refresh();
+});
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.note)refresh()});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(!a)return;e.preventDefault();document.getElementById(a.dataset.go).scrollIntoView({block:'start'})});
+
+let db=null;
+$('#open').onclick=()=>{$('#out').value=summary();$('#status').textContent='';$('#sheet').hidden=false;$('#close').focus()};
+$('#close').onclick=()=>{$('#sheet').hidden=true;$('#open').focus()};
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#close').onclick()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)$('#close').onclick()});
+$('#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('#out').value);$('#status').textContent='Texte copié. Colle-le dans la conversation avec Claude.'}
+  catch(e){$('#out').select();$('#status').textContent='Copie automatique impossible. Le texte est sélectionné, copie-le à la main.'}
+};
+$('#send').onclick=async()=>{
+  const s=read();$('#send').disabled=true;$('#status').textContent='Enregistrement…';
+  try{await db.doc('selection/current').set({selected:s.selected,notes:s.notes,summary:summary(),savedAt:new Date().toISOString()});
+    $('#status').textContent='Choix enregistré. Claude n\'est pas prévenu automatiquement : écris « c\'est coché » dans la conversation.'}
+  catch(e){$('#status').textContent='Échec de l\'enregistrement. Utilise « Copier le texte » et colle-le dans la conversation.'}
+  $('#send').disabled=false;
+};
+function setStill(v){document.body.classList.toggle('still',v);$('#motion').textContent=v?'Lancer les animations':'Mettre les animations en pause'}
+$('#motion').onclick=()=>setStill(!document.body.classList.contains('still'));
+setStill(matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+let draft=null;try{draft=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+apply(draft);
+(async()=>{
+  try{db=window.claude?.use?await window.claude.use('db'):null}catch(e){db=null}
+  if(!db)return;
+  $('#send').hidden=false;
+  if(draft)return;
+  try{const snap=await db.doc('selection/current').get();if(snap.exists&&!boxes.some(b=>b.checked))apply(snap.data())}catch(e){}
+})();
+</script>
