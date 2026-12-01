@@ -1,0 +1,853 @@
+{
+  "__app": "fittrack",
+  "__version": 1,
+  "exportedAt": "2026-12-01T08:17:02.527Z",
+  "data": {
+    "workoutTypes": [
+      {
+        "id": "l-t1",
+        "name": "Séance au nom volontairement très long pour vérifier la coupure sur petit écran",
+        "color": "189 94% 55%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-squat",
+            "name": "Squat",
+            "sets": 3,
+            "reps": 5,
+            "equipment": "barre",
+            "method": {
+              "type": "531",
+              "trainingMax": 220,
+              "currentCycle": 12,
+              "currentWeek": 4,
+              "increment": 5
+            }
+          },
+          {
+            "id": "l-sdt",
+            "name": "sdt",
+            "sets": 3,
+            "reps": 5,
+            "equipment": "barre",
+            "method": {
+              "type": "531",
+              "trainingMax": 260,
+              "currentCycle": 12,
+              "currentWeek": 4,
+              "increment": 5
+            }
+          },
+          {
+            "id": "l-dips",
+            "name": "Dips lestés",
+            "sets": 3,
+            "reps": 1,
+            "weight": 165
+          },
+          {
+            "id": "l-trac",
+            "name": "pull ups",
+            "sets": 3,
+            "reps": 8,
+            "weight": 0
+          },
+          {
+            "id": "l-long",
+            "name": "Développé militaire machine convergente prise neutre unilatéral alterné",
+            "sets": 3,
+            "reps": 12,
+            "weight": 1.25,
+            "equipment": "machine",
+            "unilateral": true
+          }
+        ]
+      },
+      {
+        "id": "l-t2",
+        "name": "Superset et drop sets",
+        "color": "322 100% 60%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-a",
+            "name": "Curl barre",
+            "sets": 3,
+            "reps": 12,
+            "weight": 32.5,
+            "equipment": "barre",
+            "supersetGroupId": "ss-lim",
+            "supersetRole": "A",
+            "dropSet": {}
+          },
+          {
+            "id": "l-b",
+            "name": "Dips machine assistés",
+            "sets": 3,
+            "reps": 10,
+            "weight": -22.5,
+            "equipment": "machine",
+            "supersetGroupId": "ss-lim",
+            "supersetRole": "B",
+            "dropSet": {
+              "stepPercentage": 0.25,
+              "stepReps": 3
+            }
+          },
+          {
+            "id": "l-vide",
+            "name": "Exercice sans charge",
+            "sets": 3,
+            "reps": 10
+          }
+        ]
+      },
+      {
+        "id": "l-t3",
+        "name": "Séance sans exercice",
+        "color": "262 83% 66%",
+        "programId": "p-lim",
+        "exercises": []
+      },
+      {
+        "id": "l-c0",
+        "name": "Rouge",
+        "color": "38 92% 52%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-ce0",
+            "name": "Exercice rouge",
+            "sets": 1,
+            "reps": 10,
+            "weight": 10
+          }
+        ]
+      },
+      {
+        "id": "l-c1",
+        "name": "Vert",
+        "color": "221 83% 63%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-ce1",
+            "name": "Exercice vert",
+            "sets": 1,
+            "reps": 10,
+            "weight": 11
+          }
+        ]
+      },
+      {
+        "id": "l-c2",
+        "name": "Bleu",
+        "color": "145 85% 50%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-ce2",
+            "name": "Exercice bleu",
+            "sets": 1,
+            "reps": 10,
+            "weight": 12
+          }
+        ]
+      },
+      {
+        "id": "l-c3",
+        "name": "Ambre",
+        "color": "356 88% 58%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-ce3",
+            "name": "Exercice ambre",
+            "sets": 1,
+            "reps": 10,
+            "weight": 13
+          }
+        ]
+      },
+      {
+        "id": "l-c4",
+        "name": "Citron",
+        "color": "88 85% 55%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-ce4",
+            "name": "Exercice citron",
+            "sets": 1,
+            "reps": 10,
+            "weight": 14
+          }
+        ]
+      },
+      {
+        "id": "l-c5",
+        "name": "Violet",
+        "color": "189 94% 55%",
+        "programId": "p-lim",
+        "exercises": [
+          {
+            "id": "l-ce5",
+            "name": "Exercice violet",
+            "sets": 1,
+            "reps": 10,
+            "weight": 15
+          }
+        ]
+      }
+    ],
+    "sessions": [
+      {
+        "id": "ls-0",
+        "date": "2026-11-01",
+        "workoutTypeId": "l-supprime",
+        "workoutTypeName": "Séance d'un type supprimé",
+        "sets": [
+          {
+            "exerciseId": "l-vide",
+            "exerciseName": "Exercice sans charge",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 20,
+            "completed": true
+          }
+        ],
+        "startTime": 1793520000000,
+        "duration": 60,
+        "difficulty": 7
+      },
+      {
+        "id": "ls-1",
+        "date": "2026-11-10",
+        "workoutTypeId": "l-t1",
+        "workoutTypeName": "Séance au nom volontairement très long pour vérifier la coupure sur petit écran",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 180,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 2,
+            "reps": 10,
+            "weight": 180,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 3,
+            "reps": 10,
+            "weight": 180,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 4,
+            "reps": 10,
+            "weight": 180,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 5,
+            "reps": 10,
+            "weight": 180,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 1,
+            "reps": 8,
+            "weight": 210,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 2,
+            "reps": 8,
+            "weight": 210,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 3,
+            "reps": 8,
+            "weight": 210,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 4,
+            "reps": 8,
+            "weight": 210,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 5,
+            "reps": 8,
+            "weight": 210,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-dips",
+            "exerciseName": "Dips lestés",
+            "setNumber": 1,
+            "reps": 1,
+            "weight": 140,
+            "completed": true
+          },
+          {
+            "exerciseId": "l-dips",
+            "exerciseName": "Dips lestés",
+            "setNumber": 2,
+            "reps": 1,
+            "weight": 170,
+            "completed": false
+          },
+          {
+            "exerciseId": "l-trac",
+            "exerciseName": "pull ups",
+            "setNumber": 1,
+            "reps": 8,
+            "weight": 0,
+            "completed": true
+          },
+          {
+            "exerciseId": "l-long",
+            "exerciseName": "Développé militaire machine convergente prise neutre unilatéral alterné",
+            "setNumber": 1,
+            "reps": 12,
+            "weight": 1.25,
+            "completed": true,
+            "equipment": "machine",
+            "unilateral": true
+          }
+        ],
+        "startTime": 1794301200000,
+        "duration": 60,
+        "difficulty": 7
+      },
+      {
+        "id": "ls-2",
+        "date": "2026-11-17",
+        "workoutTypeId": "l-t1",
+        "workoutTypeName": "Séance au nom volontairement très long pour vérifier la coupure sur petit écran",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 185,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 2,
+            "reps": 10,
+            "weight": 185,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 3,
+            "reps": 10,
+            "weight": 185,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 4,
+            "reps": 10,
+            "weight": 185,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 5,
+            "reps": 10,
+            "weight": 185,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 1,
+            "reps": 8,
+            "weight": 215,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 2,
+            "reps": 8,
+            "weight": 215,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 3,
+            "reps": 8,
+            "weight": 215,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 4,
+            "reps": 8,
+            "weight": 215,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 5,
+            "reps": 8,
+            "weight": 215,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-dips",
+            "exerciseName": "Dips lestés",
+            "setNumber": 1,
+            "reps": 1,
+            "weight": 152.5,
+            "completed": true
+          },
+          {
+            "exerciseId": "l-dips",
+            "exerciseName": "Dips lestés",
+            "setNumber": 2,
+            "reps": 1,
+            "weight": 170,
+            "completed": false
+          },
+          {
+            "exerciseId": "l-trac",
+            "exerciseName": "pull ups",
+            "setNumber": 1,
+            "reps": 8,
+            "weight": 0,
+            "completed": true
+          },
+          {
+            "exerciseId": "l-long",
+            "exerciseName": "Développé militaire machine convergente prise neutre unilatéral alterné",
+            "setNumber": 1,
+            "reps": 12,
+            "weight": 1.25,
+            "completed": true,
+            "equipment": "machine",
+            "unilateral": true
+          }
+        ],
+        "startTime": 1794909600000,
+        "duration": 60,
+        "difficulty": 7
+      },
+      {
+        "id": "ls-3",
+        "date": "2026-11-24",
+        "workoutTypeId": "l-t1",
+        "workoutTypeName": "Séance au nom volontairement très long pour vérifier la coupure sur petit écran",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 190,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 2,
+            "reps": 10,
+            "weight": 190,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 3,
+            "reps": 10,
+            "weight": 190,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 4,
+            "reps": 10,
+            "weight": 190,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-squat",
+            "exerciseName": "Squat",
+            "setNumber": 5,
+            "reps": 10,
+            "weight": 190,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 1,
+            "reps": 8,
+            "weight": 220,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 2,
+            "reps": 8,
+            "weight": 220,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 3,
+            "reps": 8,
+            "weight": 220,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 4,
+            "reps": 8,
+            "weight": 220,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-sdt",
+            "exerciseName": "sdt",
+            "setNumber": 5,
+            "reps": 8,
+            "weight": 220,
+            "completed": true,
+            "equipment": "barre"
+          },
+          {
+            "exerciseId": "l-dips",
+            "exerciseName": "Dips lestés",
+            "setNumber": 1,
+            "reps": 1,
+            "weight": 165,
+            "completed": true
+          },
+          {
+            "exerciseId": "l-dips",
+            "exerciseName": "Dips lestés",
+            "setNumber": 2,
+            "reps": 1,
+            "weight": 170,
+            "completed": false
+          },
+          {
+            "exerciseId": "l-trac",
+            "exerciseName": "pull ups",
+            "setNumber": 1,
+            "reps": 8,
+            "weight": 0,
+            "completed": true
+          },
+          {
+            "exerciseId": "l-long",
+            "exerciseName": "Développé militaire machine convergente prise neutre unilatéral alterné",
+            "setNumber": 1,
+            "reps": 12,
+            "weight": 1.25,
+            "completed": true,
+            "equipment": "machine",
+            "unilateral": true
+          }
+        ],
+        "startTime": 1795518000000,
+        "duration": 60,
+        "difficulty": 7,
+        "notes": "Note très longue : échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. échauffement correct, sensations « bizarres » à la barre, 100 % concentrée. "
+      },
+      {
+        "id": "ls-4",
+        "date": "2026-11-27",
+        "workoutTypeId": "l-c0",
+        "workoutTypeName": "Rouge",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-ce0",
+            "exerciseName": "Exercice rouge",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 10,
+            "completed": true
+          }
+        ],
+        "startTime": 1795780800000,
+        "duration": 60,
+        "difficulty": 1
+      },
+      {
+        "id": "ls-5",
+        "date": "2026-11-27",
+        "workoutTypeId": "l-c1",
+        "workoutTypeName": "Vert",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-ce1",
+            "exerciseName": "Exercice vert",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 11,
+            "completed": true
+          }
+        ],
+        "startTime": 1795784400000,
+        "duration": 60,
+        "difficulty": 10
+      },
+      {
+        "id": "ls-6",
+        "date": "2026-11-27",
+        "workoutTypeId": "l-c2",
+        "workoutTypeName": "Bleu",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-ce2",
+            "exerciseName": "Exercice bleu",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 12,
+            "completed": true
+          }
+        ],
+        "startTime": 1795788000000,
+        "duration": 60,
+        "difficulty": 10
+      },
+      {
+        "id": "ls-7",
+        "date": "2026-11-27",
+        "workoutTypeId": "l-c3",
+        "workoutTypeName": "Ambre",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-ce3",
+            "exerciseName": "Exercice ambre",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 13,
+            "completed": true
+          }
+        ],
+        "startTime": 1795791600000,
+        "duration": 60,
+        "difficulty": 10
+      },
+      {
+        "id": "ls-8",
+        "date": "2026-11-29",
+        "workoutTypeId": "l-t2",
+        "workoutTypeName": "Superset et drop sets",
+        "programId": "p-lim",
+        "programName": "Programme au nom lui aussi très long, bras et jambes compris",
+        "sets": [
+          {
+            "exerciseId": "l-a",
+            "exerciseName": "Curl barre",
+            "setNumber": 1,
+            "reps": 12,
+            "weight": 32.5,
+            "completed": true,
+            "equipment": "barre",
+            "supersetGroupId": "ss-lim",
+            "supersetRole": "A"
+          },
+          {
+            "exerciseId": "l-a",
+            "exerciseName": "Curl barre",
+            "setNumber": 2,
+            "reps": 10,
+            "weight": 27.5,
+            "completed": true,
+            "equipment": "barre",
+            "supersetGroupId": "ss-lim",
+            "supersetRole": "A",
+            "dropSetStage": 1
+          },
+          {
+            "exerciseId": "l-b",
+            "exerciseName": "Dips machine assistés",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": -22.5,
+            "completed": true,
+            "equipment": "machine",
+            "supersetGroupId": "ss-lim",
+            "supersetRole": "B"
+          },
+          {
+            "exerciseId": "l-b",
+            "exerciseName": "Dips machine assistés",
+            "setNumber": 2,
+            "reps": 7,
+            "weight": -27.5,
+            "completed": true,
+            "equipment": "machine",
+            "supersetGroupId": "ss-lim",
+            "supersetRole": "B",
+            "dropSetStage": 1
+          },
+          {
+            "exerciseId": "l-vide",
+            "exerciseName": "Exercice sans charge",
+            "setNumber": 1,
+            "reps": 10,
+            "weight": 0,
+            "completed": true
+          }
+        ],
+        "startTime": 1795968000000
+      }
+    ],
+    "weeklyGoal": 1,
+    "setupComplete": true,
+    "restDuration": 10,
+    "bodyWeightLogs": [
+      {
+        "date": "2026-10-22",
+        "weight": 113
+      },
+      {
+        "date": "2026-11-30",
+        "weight": 112.5
+      }
+    ],
+    "programs": [
+      {
+        "id": "p-lim",
+        "name": "Programme au nom lui aussi très long, bras et jambes compris"
+      }
+    ],
+    "activeProgramId": "p-lim",
+    "gender": "H",
+    "cardioSessions": [
+      {
+        "id": "lc-1",
+        "date": "2026-11-27",
+        "activityType": "Course à pied",
+        "durationMinutes": 245.75,
+        "distanceKm": 42.195,
+        "difficulty": 10,
+        "notes": "Marathon"
+      },
+      {
+        "id": "lc-2",
+        "date": "2026-11-27",
+        "activityType": "Autre",
+        "durationMinutes": 1,
+        "difficulty": 1
+      },
+      {
+        "id": "lc-3",
+        "date": "2026-11-27",
+        "activityType": "Natation",
+        "durationMinutes": 0.5,
+        "distanceKm": 0.025
+      }
+    ],
+    "cardioWeeklyGoal": 0,
+    "plannedSessions": [],
+    "trueOneRepMaxes": [
+      {
+        "id": "lv1",
+        "date": "2026-11-21",
+        "exerciseName": "Dips lestés",
+        "weight": 277.5
+      }
+    ],
+    "forceExercises": [
+      "Squat",
+      "Soulevé de terre",
+      "Dips lestés",
+      "Tractions lestées"
+    ],
+    "forceExerciseSelectionAcknowledged": true,
+    "rpeScaleV2": true,
+    "deload": {
+      "lastDeloadCompletedAt": "2026-11-26"
+    }
+  }
+}

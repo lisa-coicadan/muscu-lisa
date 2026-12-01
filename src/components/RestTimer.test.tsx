@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
-import RestTimer, { FLIGHT_MS, FOLD_MS } from './RestTimer';
+import RestTimer, { BOTTOM_OFFSET, FLIGHT_MS, FOLD_MS } from './RestTimer';
 
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le minuteur de repos' }));
 const close = () => fireEvent.click(screen.getByRole('button', { name: 'Fermer le minuteur' }));
@@ -134,5 +134,78 @@ describe('RestTimer — bulle déplacée ou lancée au doigt', () => {
     pointer('pointerup', [962, 641, 1080]);
     fireEvent.click(bubble());
     expect(screen.getByText('Minuteur de repos')).toBeInTheDocument();
+  });
+});
+
+describe('RestTimer — panneau ouvert déplaçable au doigt', () => {
+  // Écran de jsdom : 1024 × 768. Le panneau part du coin bas droit.
+  beforeEach(() => {
+    localStorage.clear();
+    Element.prototype.setPointerCapture = vi.fn(); // absent de jsdom
+  });
+
+  const title = () => screen.getByText('Minuteur de repos');
+  const wrapper = () => title().closest('[data-timer-panel]') as HTMLElement;
+  function pointer(target: Element, type: string, x: number, y: number, t: number) {
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+    Object.defineProperty(event, 'timeStamp', { value: t });
+    fireEvent(target, event);
+  }
+  function drag(target: Element, from: [number, number], to: [number, number]) {
+    pointer(target, 'pointerdown', ...from, 1000);
+    for (let i = 1; i <= 5; i++) {
+      pointer(target, 'pointermove', from[0] + ((to[0] - from[0]) * i) / 5, from[1] + ((to[1] - from[1]) * i) / 5, 1000 + 20 * i);
+    }
+    pointer(target, 'pointerup', ...to, 1105);
+  }
+  const savedCorner = () => localStorage.getItem('fitness-tracker-timer-corner');
+
+  it('suit le doigt puis se range dans le coin visé, sans se refermer', () => {
+    render(<RestTimer />);
+    open();
+    pointer(title(), 'pointerdown', 800, 600, 1000);
+    pointer(title(), 'pointermove', 700, 560, 1050);
+    expect(wrapper().style.transform).toBe('translate(-100px, -40px)');
+    pointer(title(), 'pointerup', 700, 560, 1060);
+    drag(title(), [800, 600], [200, 100]);
+    expect(savedCorner()).toBe('top-left');
+    expect(title()).toBeInTheDocument();
+  });
+
+  it('ne se déplace pas quand le geste part d’un bouton', () => {
+    render(<RestTimer />);
+    open();
+    drag(screen.getByRole('button', { name: /démarrer/i }), [800, 600], [200, 100]);
+    expect(savedCorner()).toBeNull();
+    expect(wrapper().style.transform).toBe('');
+  });
+
+  it('en bas, se tient au-dessus de la barre d’onglets quelle que soit la zone de sécurité', () => {
+    // jsdom ne calcule pas env() : on verrouille la formule. 80px = barre (64px + filet) + marge.
+    expect(BOTTOM_OFFSET).toBe('max(96px, calc(env(safe-area-inset-bottom, 0px) + 80px))');
+  });
+});
+
+describe('RestTimer — essai « sonner en mode silencieux »', () => {
+  const nav = navigator as Navigator & { audioSession?: { type: string } };
+  beforeEach(() => localStorage.clear());
+  afterEach(() => { delete nav.audioSession; });
+  const box = () => screen.getByRole('checkbox', { name: 'Sonner en mode silencieux' }) as HTMLInputElement;
+
+  it('est décoché de base, et prévient pour la musique', () => {
+    nav.audioSession = { type: 'auto' };
+    render(<RestTimer />);
+    open();
+    expect(box().checked).toBe(false);
+    expect(screen.getByText('Peut couper ta musique.')).toBeInTheDocument();
+    fireEvent.click(box());
+    expect(nav.audioSession.type).toBe('playback');
+  });
+
+  it('est grisé avec une explication quand le navigateur ne le permet pas', () => {
+    render(<RestTimer />);
+    open();
+    expect(box()).toBeDisabled();
+    expect(screen.getByText('Indisponible sur ce navigateur.')).toBeInTheDocument();
   });
 });

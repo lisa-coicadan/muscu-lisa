@@ -76,7 +76,8 @@ describe('WorkoutTab — changement de méthode en cours de séance (override, j
     // En Cluster : les mini-séries sont des boutons poids×reps, pas de "Valider Série N".
     expect(screen.queryByLabelText(/valider série/i)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Normal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Tractions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Méthode Normal' }));
 
     // Repassé en Normal : buildSetsForExercise régénère ex.sets (3) séries classiques.
     expect(screen.getByLabelText('Valider Série 1')).toBeInTheDocument();
@@ -105,9 +106,10 @@ describe('WorkoutTab — 5/3/1 ne peut jamais être basculé en Cluster/EMOM/Nor
     // Aucun des boutons du sélecteur de méthode ne doit exister sur cet écran — la
     // garantie vit maintenant dans getEffectiveMethod lui-même (pas seulement dans le
     // fait que le bouton n'est pas affiché), voir le commentaire dans WorkoutTab.tsx.
-    expect(screen.queryByRole('button', { name: 'Cluster' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'EMOM' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Normal' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Squat' }));
+    expect(screen.queryByRole('button', { name: 'Méthode Cluster' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Méthode EMOM' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Méthode Normal' })).not.toBeInTheDocument();
   });
 });
 
@@ -160,7 +162,7 @@ describe('WorkoutTab — écran de fin de séance (summary)', () => {
 });
 
 describe('WorkoutTab — ce que handleSummaryComplete écrit réellement dans AppData', () => {
-  it('fait avancer la semaine 5/3/1 partagée et efface le brouillon, dans le même appel à onUpdateData', () => {
+  it('fait avancer la semaine 5/3/1 du mouvement fait et efface le brouillon, dans le même appel à onUpdateData', () => {
     const onUpdateData = vi.fn();
     const data = appData({
       workoutTypes: [
@@ -172,6 +174,10 @@ describe('WorkoutTab — ce que handleSummaryComplete écrit réellement dans Ap
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} />);
 
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    // La semaine n'avance que si les trois séries sont faites, réussies ou en échec.
+    fireEvent.click(screen.getByRole('button', { name: 'Valider la série 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valider la série 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Série 3 échouée/ }));
     fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
     fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
 
@@ -342,8 +348,7 @@ describe('WorkoutTab — superset', () => {
 
     // "Lier" sur la carte de Développé couché (le premier bouton — Squat est la 2e cible).
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
-    fireEvent.click(screen.getByLabelText('Lier cet exercice à un autre en superset'));
-    fireEvent.click(screen.getByRole('button', { name: 'Squat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lier avec Squat' }));
 
     // Le superset est affiché, et Développé couché (plus court) est complété à 3 séries
     // pour matcher le nombre de rounds de Squat.

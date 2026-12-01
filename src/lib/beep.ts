@@ -4,8 +4,32 @@
 // Web Audio API by default mixes with background media (Spotify/Apple Music on iOS)
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
+// Essai (désactivé par défaut) : sur iPhone, le mode silencieux coupe le son des pages web.
+// Déclarer une session audio « playback » le fait passer outre, au prix de la musique en
+// cours. Réglage d'interface, rangé à part des données d'entraînement.
+const SILENT_RING_KEY = 'fitness-tracker-beep-in-silent-mode';
+type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+
+export const canRingInSilentMode = (): boolean => !!(navigator as AudioSessionNavigator).audioSession;
+
+export const getRingInSilentMode = (): boolean => {
+  try { return localStorage.getItem(SILENT_RING_KEY) === '1'; } catch { return false; }
+};
+
+const setAudioSessionType = (type: 'playback' | 'auto') => {
+  const session = (navigator as AudioSessionNavigator).audioSession;
+  if (session) session.type = type;
+};
+
+export const setRingInSilentMode = (enabled: boolean) => {
+  try { localStorage.setItem(SILENT_RING_KEY, enabled ? '1' : '0'); } catch { /* ignore */ }
+  try { setAudioSessionType(enabled ? 'playback' : 'auto'); } catch { /* refusé par le navigateur */ }
+};
+
 export const getSharedAudioContext = (): AudioContext | null => {
   try {
+    // Avant la création ou le réveil du moteur audio. Désactivé : on ne touche à rien.
+    if (getRingInSilentMode()) setAudioSessionType('playback');
     if (!sharedCtx) {
       const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
       if (!AC) return null;

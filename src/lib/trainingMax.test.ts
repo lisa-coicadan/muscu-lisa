@@ -1,6 +1,34 @@
 import { describe, it, expect } from 'vitest';
-import { estimateOneRepMax, estimateTrainingMax } from './trainingMax';
+import { estimateOneRepMax, estimateTrainingMax, failedLastTimeToo, suggestTrainingMaxAfterMiss, suggestTrainingMaxesAfterSession } from './trainingMax';
 import { calculate1RM } from './types';
+
+describe('suggestTrainingMaxAfterMiss', () => {
+  it('ne propose rien quand l’estimation dépasse le TM actuel (rater ne le fait jamais monter)', () => {
+    expect(estimateTrainingMax(estimateOneRepMax(84, 2))).toBeGreaterThan(62.5);
+    expect(suggestTrainingMaxAfterMiss(62.5, 84, 2)).toBeNull();
+  });
+
+  it('propose la baisse quand l’estimation est plus basse', () => {
+    const suggestion = suggestTrainingMaxAfterMiss(100, 85, 2);
+    expect(suggestion).toBe(estimateTrainingMax(estimateOneRepMax(85, 2)));
+    expect(suggestion!).toBeLessThan(100);
+  });
+
+  it('ne propose rien pour un écart de moins de 0,5 kg, ni sans reps ni sans charge', () => {
+    expect(suggestTrainingMaxAfterMiss(90.3, 100, 1)).toBeNull();
+    expect(suggestTrainingMaxAfterMiss(100, 85, 0)).toBeNull();
+    expect(suggestTrainingMaxAfterMiss(100, 0, 3)).toBeNull();
+  });
+
+  it('ne dépasse jamais le TM actuel, quelles que soient la charge et les reps', () => {
+    for (let weight = 20; weight <= 200; weight += 2.5) {
+      for (let reps = 0; reps <= 8; reps++) {
+        const s = suggestTrainingMaxAfterMiss(80, weight, reps);
+        if (s !== null) expect(s).toBeLessThan(80);
+      }
+    }
+  });
+});
 
 describe('estimateOneRepMax', () => {
   it('returns the weight itself (rounded) at reps === 1 — no Brzycki formula applied', () => {
@@ -47,5 +75,57 @@ describe('estimateTrainingMax', () => {
 
   it('returns 0 for a 0 input', () => {
     expect(estimateTrainingMax(0)).toBe(0);
+  });
+});
+
+describe('suggestTrainingMaxesAfterSession', () => {
+  const set = (exerciseId: string, weight: number, reps: number, over = {}) =>
+    ({ exerciseId, weight, reps, completed: true, failed: true, ...over });
+
+  it('garde la baisse la plus forte de chaque exercice raté', () => {
+    expect(suggestTrainingMaxesAfterSession([set('a', 85, 2), set('a', 80, 1), set('b', 100, 4, { failed: false })], { a: 100, b: 100 }))
+      .toEqual([{ exerciseId: 'a', newTM: suggestTrainingMaxAfterMiss(100, 80, 1) }]);
+  });
+
+  it('ignore les échauffements, le test 1RM et les séries non faites', () => {
+    expect(suggestTrainingMaxesAfterSession(
+      [set('a', 50, 1, { isWarmup: true }), set('a', 50, 1, { isTestMax: true }), set('a', 50, 1, { completed: false })],
+      { a: 100 },
+    )).toEqual([]);
+  });
+});
+
+describe('failedLastTimeToo — deux séances de suite en échec', () => {
+  const squat = (failed: boolean) => [{ exerciseName: 'Squat', completed: true, failed }];
+  const session = (id: string, date: string, failed: boolean, over = {}) => ({ id, date, startTime: Date.parse(`${date}T10:00:00`), sets: squat(failed), ...over });
+  const key = 'squat||';
+  const now = session('now', '2026-12-10', true);
+
+  it('est vrai quand la séance d’avant pour ce mouvement avait aussi un échec', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true)], now, key)).toBe(true);
+  });
+
+  it('est faux pour un échec isolé, ou après une séance réussie', () => {
+    expect(failedLastTimeToo([], now, key)).toBe(false);
+    expect(failedLastTimeToo([session('a', '2026-12-03', false)], now, key)).toBe(false);
+  });
+
+  it('ne regarde que la séance juste avant, pas une plus ancienne', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-01', true), session('b', '2026-12-05', false)], now, key)).toBe(false);
+  });
+
+  it('ignore les autres mouvements et les séances sans ce mouvement', () => {
+    const other = { id: 'o', date: '2026-12-08', startTime: 1, sets: [{ exerciseName: 'Développé couché', completed: true, failed: true }] };
+    expect(failedLastTimeToo([session('a', '2026-12-03', true), other], now, key)).toBe(true);
+  });
+
+  it('ne compte pas un échec expliqué par une raison notée', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2, feelingReasons: ['recuperation'] })], now, key)).toBe(false);
+    expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2 })], now, key)).toBe(true);
+  });
+
+  it('repart de zéro après la dernière réponse', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true)], now, key, '2026-12-03')).toBe(false);
+    expect(failedLastTimeToo([session('a', '2026-12-03', true)], now, key, '2026-12-02')).toBe(true);
   });
 });

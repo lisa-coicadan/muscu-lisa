@@ -1,7 +1,6 @@
 import {
   AppData, WorkoutType, Exercise, Program, SessionLog, SetLog, CardioSession,
-  BodyWeightLog, TrueOneRepMax, WORKOUT_COLORS, PlannedSession,
-} from './types';
+  BodyWeightLog, TrueOneRepMax, WORKOUT_COLORS, PlannedSession, Feeling } from './types';
 import { getWeekSets, computeNextFiveThreeOneWeekState, FiveThreeOneWeekState } from './531';
 import { getClusterConfig, getMiniSeriesWeight } from './cluster';
 import { getEmomConfig, getEmomWeight } from './emom';
@@ -299,7 +298,14 @@ export function generateDemoData(): AppData {
 
     const startTime = date.getTime();
     const duration = 45 + Math.floor(rng() * 30);
-    const difficulty = isDeloadSession ? 4 + Math.floor(rng() * 2) : 6 + Math.floor(rng() * 4);
+    // Un seul tirage, pour que le reste de la démo garde les mêmes valeurs.
+    const roll = rng();
+    const mood: Pick<SessionLog, 'feeling' | 'feelingReasons'> = isDeloadSession ? { feeling: 4, feelingReasons: ['recuperation'] }
+      : roll < 0.07 ? { feeling: 2, feelingReasons: ['recuperation'] }
+      : roll < 0.12 ? { feeling: 2, feelingReasons: ['moral'] }
+      : roll < 0.55 ? { feeling: 3 }
+      : roll < 0.85 ? { feeling: 4 }
+      : { feeling: 5, feelingReasons: ['moral'] };
     const notes = rng() < 0.18 ? pick(rng, NOTES_POOL) : undefined;
     const program = type.programId === programForce.id ? programForce : programPPL;
 
@@ -314,7 +320,7 @@ export function generateDemoData(): AppData {
       startTime,
       endTime: startTime + duration * 60000,
       duration,
-      difficulty,
+      ...mood,
       exerciseDifficulty,
       notes,
       isDeload: isDeloadSession,
@@ -348,7 +354,7 @@ export function generateDemoData(): AppData {
     if (isHyrox) {
       return {
         id: `demo-c-${i}`, date: fmt(date), activityType: 'Hyrox', durationMinutes: 78,
-        difficulty: 9, notes: 'Première Hyrox, hyper dur mais hyper fière du chrono !',
+        feeling: 5, feelingReasons: ['moral'], notes: 'Première Hyrox, hyper dur mais hyper fière du chrono !',
       } satisfies CardioSession;
     }
     const roll = rng();
@@ -358,20 +364,20 @@ export function generateDemoData(): AppData {
       return {
         id: `demo-c-${i}`, date: fmt(date), activityType: 'Course à pied',
         durationMinutes: Math.round(distanceKm * paceMinPerKm), distanceKm,
-        difficulty: 5 + Math.floor(rng() * 4),
+        feeling: (3 + Math.floor(rng() * 3)) as Feeling,
       } satisfies CardioSession;
     }
     if (roll < 0.87) {
       return {
         id: `demo-c-${i}`, date: fmt(date), activityType: 'Vélo',
         durationMinutes: 30 + Math.floor(rng() * 30), distanceKm: Math.round((12 + rng() * 13) * 10) / 10,
-        difficulty: 4 + Math.floor(rng() * 4),
+        feeling: (3 + Math.floor(rng() * 3)) as Feeling,
       } satisfies CardioSession;
     }
     return {
       id: `demo-c-${i}`, date: fmt(date), activityType: 'Natation',
       durationMinutes: 30 + Math.floor(rng() * 15),
-      difficulty: 5 + Math.floor(rng() * 3),
+      feeling: (2 + Math.floor(rng() * 3)) as Feeling,
     } satisfies CardioSession;
   });
 

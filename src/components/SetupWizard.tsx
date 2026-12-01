@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import { AppData, WorkoutType, Exercise, ExerciseMethod, FiveThreeOneMethod, ClusterMethod, EMOMMethod, WORKOUT_COLORS, Gender } from '@/lib/types';
 import { CLUSTER_PRESETS } from '@/lib/cluster';
 import { getDefaultEmomPercentage } from '@/lib/emom';
@@ -7,6 +7,7 @@ import { parseMultiSessionNotes, NOTES_SYNTAX_HELP } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
 import { parseBackupFile } from '@/lib/backupFile';
+import { migrateData } from '@/lib/storage';
 import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Zap, Timer, Clock, FileText, X, Calculator, TrendingDown, Infinity as InfinityIcon, Link2, Link2Off, User, Scale, Upload, Briefcase, GraduationCap } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import BrandMark from './BrandMark';
@@ -72,6 +73,10 @@ interface SetupWizardProps {
 
 const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   const [step, setStep] = useState<WizStep>('welcome');
+  // Chaque étape s'ouvre en haut : le bouton qui y mène est souvent en bas de la précédente.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
   const [workoutTypes, setWorkoutTypes] = useState<WorkoutType[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [expandedMethodFor, setExpandedMethodFor] = useState<string | null>(null);
@@ -96,7 +101,8 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
     if (!file) return;
     try {
       const imported = await parseBackupFile(file);
-      onComplete(imported);
+      // Sans rechargement ici : une ancienne sauvegarde doit être convertie maintenant.
+      onComplete(migrateData(imported));
     } catch (err) {
       toast({
         title: 'Import impossible',
@@ -394,7 +400,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   // ============================================================ Step — Avant la démo (recruteur)
   if (step === 'demoIntro') {
     return (
-      <div className="relative min-h-screen bg-app px-4 pt-12 pb-8 overflow-hidden animate-slide-up">
+      <div className="relative min-h-screen bg-app px-4 pt-screen pb-8 overflow-hidden animate-slide-up">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-[-10%] left-[20%] w-64 h-64 bg-accent-blue/15 rounded-full blur-3xl" />
           <div className="absolute top-[5%] right-[10%] w-56 h-56 bg-accent-purple/15 rounded-full blur-3xl" />
@@ -445,7 +451,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   // ============================================================ Step — Nom du programme
   if (step === 'programName') {
     return (
-      <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
           <button onClick={() => setStep('welcome')} aria-label="Retour à l'accueil" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Ton programme</h2>
@@ -479,7 +485,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   // ============================================================ Step — Tes séances (list)
   if (step === 'list') {
     return (
-      <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
           <button onClick={() => setStep('programName')} aria-label="Retour au nom du programme" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Tes séances</h2>
@@ -565,7 +571,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   // ============================================================ Step — Créer depuis les notes
   if (step === 'notes') {
     return (
-      <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
           <button onClick={() => setStep('list')} aria-label="Retour à tes séances" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Depuis tes notes</h2>
@@ -608,7 +614,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
     if (!type) { setStep('list'); return null; }
 
     return (
-      <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
           <button onClick={finishBuild} aria-label="Retour à tes séances" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Séance</h2>
@@ -747,9 +753,9 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
                               type="checkbox"
                               checked={!!ex.dropSet}
                               onChange={e => updateExercise(ei, 'dropSet', e.target.checked ? { stepPercentage: 0.15, stepReps: 2 } : undefined)}
-                              className="w-3.5 h-3.5 accent-warning"
+                              className="w-3.5 h-3.5 accent-accent-blue"
                             />
-                            <TrendingDown size={10} className="text-warning" /> Drop set
+                            <TrendingDown size={10} className="text-accent-blue" /> Drop set
                           </label>
                           <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
                             <input
@@ -764,28 +770,28 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
                         </>
                       )}
                     </div>
-                    {/* Own line, amber like the Drop set toggle above — sharing the wrap
+                    {/* Own line, cyan like the Drop set toggle above — sharing the wrap
                         with Méthode/Max de reps read as unrelated overflow, not "these two
                         numbers configure Drop set". */}
                     {!methodType && ex.dropSet && (
                       <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                        <TrendingDown size={10} className="text-warning shrink-0" />
+                        <TrendingDown size={10} className="text-accent-blue shrink-0" />
                         <input
                           type="number"
                           value={Math.round((ex.dropSet.stepPercentage ?? 0.15) * 100)}
                           onChange={e => updateExercise(ei, 'dropSet', { ...ex.dropSet, stepPercentage: (parseFloat(e.target.value) || 0) / 100 })}
-                          className="w-10 bg-warning/10 text-warning rounded-md px-1 py-1 text-[10px] text-center outline-none"
+                          className="w-10 bg-accent-blue/10 text-accent-blue rounded-md px-1 py-1 text-[10px] text-center outline-none"
                           aria-label={`Pourcentage de réduction par palier de drop set, ${ex.name || 'exercice'}`}
                         />
-                        <span className="text-[10px] text-warning">% / palier</span>
+                        <span className="text-[10px] text-accent-blue">% / palier</span>
                         <input
                           type="number"
                           value={ex.dropSet.stepReps ?? 2}
                           onChange={e => updateExercise(ei, 'dropSet', { ...ex.dropSet, stepReps: parseInt(e.target.value) || 0 })}
-                          className="w-8 bg-warning/10 text-warning rounded-md px-1 py-1 text-[10px] text-center outline-none"
+                          className="w-8 bg-accent-blue/10 text-accent-blue rounded-md px-1 py-1 text-[10px] text-center outline-none"
                           aria-label={`Répétitions en moins par palier de drop set, ${ex.name || 'exercice'}`}
                         />
-                        <span className="text-[10px] text-warning">reps / palier</span>
+                        <span className="text-[10px] text-accent-blue">reps / palier</span>
                       </div>
                     )}
                     {!methodType && supersetPickerChips}
@@ -921,7 +927,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   // ============================================================ Step — Objectif hebdo
   if (step === 'goal') {
     return (
-      <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
           <button onClick={() => setStep('list')} aria-label="Retour à tes séances" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Ton objectif</h2>
@@ -1006,7 +1012,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   // ============================================================ Step — Method params (TM + specifics)
   if (step === 'methodParams') {
     return (
-      <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
           <button onClick={() => setStep('goal')} aria-label="Retour à ton objectif" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Réglages des méthodes</h2>
@@ -1196,7 +1202,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
 
   // ============================================================ Step — Recap
   return (
-    <div className="min-h-screen bg-background px-4 pt-12 pb-8 animate-slide-up">
+    <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
       <div className="flex items-center gap-3 mb-1">
         <button onClick={() => setStep(taggedExercises.length > 0 ? 'methodParams' : 'goal')} aria-label="Retour à l'étape précédente" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
         <h2 className="text-2xl font-bold text-foreground">C'est prêt !</h2>

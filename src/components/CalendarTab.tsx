@@ -7,6 +7,10 @@ import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
 import SwipeBackScreen from './SwipeBackScreen';
 import RememberedScreen from './RememberedScreen';
+import FeelingPicker from './FeelingPicker';
+import LegacyDifficulty from './LegacyDifficulty';
+import FeelingLine from './FeelingLine';
+import { FeelingRecord } from '@/lib/feeling';
 
 interface CalendarTabProps {
   data: AppData;
@@ -27,7 +31,8 @@ interface CardioEditDraft {
   durationMin: string;
   durationSec: string;
   distance: string;
-  difficulty: number;
+  mood: FeelingRecord;
+  difficulty: number | undefined;
   date: string;
   notes: string;
 }
@@ -56,7 +61,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
       durationMin: String(Math.floor(totalSeconds / 60)),
       durationSec: String(totalSeconds % 60),
       distance: distanceDisplay,
-      difficulty: cardio.difficulty ?? 5,
+      mood: { feeling: cardio.feeling, feelingReasons: cardio.feelingReasons },
+      difficulty: cardio.difficulty,
       date: cardio.date,
       notes: cardio.notes || '',
     });
@@ -74,6 +80,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
       customActivityLabel: cardioDraft.activityType === 'Autre' ? cardioDraft.customLabel.trim() || undefined : undefined,
       durationMinutes,
       distanceKm,
+      ...cardioDraft.mood,
       difficulty: cardioDraft.difficulty,
       date: cardioDraft.date,
       notes: cardioDraft.notes.trim() || undefined,
@@ -240,7 +247,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     const plannedForDay = plannedByDate[selectedDate];
 
     return (
-      <SwipeBackScreen under="calendar:month" className="px-4 pt-12 pb-24 animate-tab-fade" onClose={() => setSelectedDate(null)}>
+      <SwipeBackScreen under="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade" onClose={() => setSelectedDate(null)}>
         {/* Delete confirmation modal */}
         {confirmDeleteId && (
           <div
@@ -394,18 +401,10 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                 className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none font-mono text-center mb-3"
               />
 
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs text-muted-foreground">Comment tu t'es sentie ?</label>
-                <span className="text-sm font-bold text-foreground">{cardioDraft.difficulty}/10</span>
+              <div className="mb-3">
+                <FeelingPicker value={cardioDraft.mood} onChange={mood => setCardioDraft({ ...cardioDraft, mood })} />
+                <LegacyDifficulty value={cardioDraft.difficulty} onChange={difficulty => setCardioDraft({ ...cardioDraft, difficulty })} />
               </div>
-              <input
-                type="range"
-                min={1}
-                max={10}
-                value={cardioDraft.difficulty}
-                onChange={e => setCardioDraft({ ...cardioDraft, difficulty: parseInt(e.target.value) })}
-                className="w-full accent-accent-blue h-2 mb-3"
-              />
 
               <label className="text-xs text-muted-foreground mb-1.5 block">Notes</label>
               <textarea
@@ -465,8 +464,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                       const pace = calculatePaceMinPerKm(cardio.durationMinutes, cardio.distanceKm);
                       return pace !== null && <span>{formatPace(pace)}</span>;
                     })()}
-                    {cardio.difficulty && <span>RPE {cardio.difficulty}/10</span>}
                   </div>
+                  <FeelingLine record={cardio} className="mt-1" />
                 </button>
                 <button
                   onClick={() => setConfirmDeleteCardioId(cardio.id)}
@@ -502,8 +501,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                 <div className="flex gap-4 text-xs text-muted-foreground ml-6">
                   {session.duration && <span>{session.duration} min</span>}
                   <span>{session.sets.filter(s => s.completed).length}/{session.sets.length} séries</span>
-                  {session.difficulty && <span>RPE {session.difficulty}/10</span>}
                 </div>
+                <FeelingLine record={session} className="ml-6 mt-1" />
               </button>
               <button
                 onClick={() => setConfirmDeleteId(session.id)}
@@ -616,7 +615,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   }
 
   return (
-    <RememberedScreen id="calendar:month" className="px-4 pt-12 pb-24 animate-tab-fade">
+    <RememberedScreen id="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade">
       <h1 className="text-2xl font-bold text-foreground mb-4">Calendrier</h1>
 
       <div className="grid grid-cols-2 gap-3 mb-6">

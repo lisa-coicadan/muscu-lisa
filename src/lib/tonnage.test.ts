@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep } from './tonnage';
+import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, trueOneRepMaxDisplayWeight, bestSuccessfulSet } from './tonnage';
 import { calculate1RM } from './types';
 
 describe('resolveBodyWeightAtDate', () => {
@@ -166,5 +166,43 @@ describe('computeEffectiveLoadAtOneRep', () => {
 
   it('treats missing bodyweight data as 0 rather than throwing', () => {
     expect(computeEffectiveLoadAtOneRep({ weight: 0, exerciseName: 'Tractions lestées' }, undefined)).toBe(0);
+  });
+});
+
+describe('trueOneRepMaxDisplayWeight', () => {
+  const logs = [{ date: '2026-08-01', weight: 61.5 }, { date: '2026-10-01', weight: 70 }];
+  const entry = (exerciseName: string, weight: number) => ({ exerciseName, weight, date: '2026-09-01' });
+
+  it('retire le poids du corps connu à la date du test pour les tractions et les dips', () => {
+    expect(trueOneRepMaxDisplayWeight(entry('Tractions lestées', 72.7), logs)).toBe(11.2);
+    expect(trueOneRepMaxDisplayWeight(entry('Dips lestés', 51.5), logs)).toBe(-10);
+  });
+
+  it('retrouve exactement la saisie faite avec computeEffectiveLoadAtOneRep', () => {
+    const total = computeEffectiveLoadAtOneRep({ weight: 12.5, exerciseName: 'Muscle up' }, 61.5);
+    expect(trueOneRepMaxDisplayWeight(entry('Muscle up', total), logs)).toBe(12.5);
+  });
+
+  it('laisse les autres mouvements inchangés', () => {
+    expect(trueOneRepMaxDisplayWeight(entry('Squat', 87.5), logs)).toBe(87.5);
+  });
+});
+
+describe('bestSuccessfulSet', () => {
+  type Serie = { weight: number; failed?: boolean; ordre?: number };
+  const sets: Serie[] = [{ weight: 40 }, { weight: 60, failed: true }, { weight: 44 }, { weight: 44, ordre: 2 }];
+  const score = (s: Serie) => s.weight;
+
+  it('ignore les tentatives ratées et garde la première des ex æquo', () => {
+    expect(bestSuccessfulSet(sets, score)).toBe(sets[2]);
+  });
+
+  it('ne renvoie rien quand il n’y a aucune série réussie', () => {
+    expect(bestSuccessfulSet<Serie>([{ weight: 60, failed: true }], score)).toBeUndefined();
+    expect(bestSuccessfulSet([], score)).toBeUndefined();
+  });
+
+  it('accepte des scores négatifs (assistance)', () => {
+    expect(bestSuccessfulSet<Serie>([{ weight: -20 }, { weight: -10 }], score)).toEqual({ weight: -10 });
   });
 });

@@ -3,7 +3,7 @@ import {
   getConsecutiveTrainingWeeks,
   getFatigueCriterion,
   getTonnageStagnationCriterion,
-  getFiveThreeOneCurrentWeek,
+  isFiveThreeOneDeloadAhead,
   evaluateDeloadCriteria,
   shouldShowDeloadRecommendation,
   applyDeloadToWeight,
@@ -73,97 +73,43 @@ describe('getConsecutiveTrainingWeeks', () => {
 
 describe('getFatigueCriterion', () => {
   const now = new Date('2026-06-20T12:00:00');
+  const weak = (date: string) => session({ date, feeling: 2 });
+  const fine = (date: string) => session({ date, feeling: 3 });
 
-  it('triggers avgTrue with >=4 rated sessions in the last 14 days averaging >=7.8', () => {
-    const sessions = [
-      session({ date: '2026-06-19', difficulty: 8 }),
-      session({ date: '2026-06-17', difficulty: 8 }),
-      session({ date: '2026-06-15', difficulty: 7.5 }),
-      session({ date: '2026-06-10', difficulty: 7.7 }),
-    ];
-    const result = getFatigueCriterion(sessions, now);
-    expect(result.avgTrue).toBe(true);
-    expect(result.avgValue).toBeCloseTo(7.8, 1);
+  it('triggers with 3 weak sessions among the last 5', () => {
+    const sessions = [weak('2026-06-19'), fine('2026-06-17'), session({ date: '2026-06-15', feeling: 1 }), fine('2026-06-12'), weak('2026-06-10')];
+    expect(getFatigueCriterion(sessions, now)).toEqual({ triggered: true, weakCount: 3, ratedCount: 5 });
   });
 
-  it('does not trigger avgTrue with fewer than 4 rated sessions', () => {
-    const sessions = [
-      session({ date: '2026-06-19', difficulty: 10 }),
-      session({ date: '2026-06-17', difficulty: 10 }),
-      session({ date: '2026-06-15', difficulty: 10 }),
-    ];
-    expect(getFatigueCriterion(sessions, now).avgTrue).toBe(false);
+  it('does not trigger with only 2 weak sessions among the last 5, whatever came before', () => {
+    const sessions = [weak('2026-06-19'), fine('2026-06-17'), weak('2026-06-15'), fine('2026-06-12'), fine('2026-06-10'), weak('2026-06-08')];
+    expect(getFatigueCriterion(sessions, now)).toMatchObject({ triggered: false, weakCount: 2 });
   });
 
-  it('triggers consecutiveTrue with the 3 most recent rated sessions all >= 8.5', () => {
-    const sessions = [
-      session({ date: '2026-06-01', difficulty: 3 }),
-      session({ date: '2026-06-10', difficulty: 9 }),
-      session({ date: '2026-06-15', difficulty: 8.5 }),
-      session({ date: '2026-06-19', difficulty: 9.5 }),
-    ];
-    expect(getFatigueCriterion(sessions, now).consecutiveTrue).toBe(true);
+  it('ignores a session that was only held back by a contretemps', () => {
+    const sessions = [weak('2026-06-19'), weak('2026-06-17'), session({ date: '2026-06-15', feeling: 1, feelingReasons: ['contretemps'] })];
+    expect(getFatigueCriterion(sessions, now).triggered).toBe(false);
   });
 
-  it('does not trigger consecutiveTrue if any of the last 3 is below 8.5', () => {
-    const sessions = [
-      session({ date: '2026-06-10', difficulty: 9 }),
-      session({ date: '2026-06-15', difficulty: 5 }),
-      session({ date: '2026-06-19', difficulty: 9.5 }),
-    ];
-    expect(getFatigueCriterion(sessions, now).consecutiveTrue).toBe(false);
+  it('never reads the old /10 note, nor counts a session without a feeling as weak', () => {
+    const sessions = [session({ date: '2026-06-19', difficulty: 10 }), session({ date: '2026-06-17', difficulty: 10 }), session({ date: '2026-06-15', difficulty: 10 })];
+    expect(getFatigueCriterion(sessions, now)).toEqual({ triggered: false, weakCount: 0, ratedCount: 0 });
   });
 
-  it('breaks a same-day tie by startTime when picking the 3rd of the "3 most recent" sessions', () => {
-    // Two sessions share the newest date (both take slots 1-2 regardless of order between
-    // them). Two more share an OLDER date — the 3rd slot must go to whichever of that pair
-    // was logged LATER in the day, not whichever was inserted first in the array.
+  it('breaks a same-day tie by startTime when picking the 5th most recent session', () => {
+    // La 5e place revient à la séance de 18 h (normale) : la séance faible de 8 h reste dehors.
     const sessions = [
-      session({ date: '2026-06-19', difficulty: 9 }),
-      session({ date: '2026-06-19', difficulty: 9 }),
-      session({ date: '2026-06-15', startTime: new Date('2026-06-15T08:00:00').getTime(), difficulty: 9 }),
-      session({ date: '2026-06-15', startTime: new Date('2026-06-15T18:00:00').getTime(), difficulty: 3 }),
+      weak('2026-06-19'), weak('2026-06-18'), fine('2026-06-17'), fine('2026-06-16'),
+      session({ date: '2026-06-15', startTime: new Date('2026-06-15T08:00:00').getTime(), feeling: 2 }),
+      session({ date: '2026-06-15', startTime: new Date('2026-06-15T18:00:00').getTime(), feeling: 3 }),
     ];
-    // The 3rd slot goes to the 18:00 session (difficulty 3) — below 8.5, so the streak breaks.
-    // A tie-break bug that fell back to array/insertion order would instead pick the 08:00
-    // session (difficulty 9) and wrongly report consecutiveTrue: true.
-    expect(getFatigueCriterion(sessions, now).consecutiveTrue).toBe(false);
+    expect(getFatigueCriterion(sessions, now).triggered).toBe(false);
   });
 
-  it('does not trigger avgTrue at exactly 7.7 (just under the 7.8 threshold), with 4 valid sessions', () => {
-    const sessions = [
-      session({ date: '2026-06-19', difficulty: 8 }),
-      session({ date: '2026-06-17', difficulty: 8 }),
-      session({ date: '2026-06-15', difficulty: 7.5 }),
-      session({ date: '2026-06-10', difficulty: 7.3 }),
-    ];
-    const result = getFatigueCriterion(sessions, now);
-    expect(result.avgValue).toBe(7.7);
-    expect(result.avgTrue).toBe(false);
-  });
-});
-
-describe('getFatigueCriterion — 14-day window boundary (FATIGUE_WINDOW_DAYS)', () => {
-  const now = new Date('2026-06-20T12:00:00');
-
-  it('includes a session exactly 13 days old', () => {
-    const sessions = [
-      session({ date: '2026-06-19', difficulty: 8 }),
-      session({ date: '2026-06-18', difficulty: 8 }),
-      session({ date: '2026-06-17', difficulty: 8 }),
-      session({ date: '2026-06-07', difficulty: 8 }), // 13 days before now
-    ];
-    expect(getFatigueCriterion(sessions, now).avgValue).toBe(8);
-  });
-
-  it('excludes a session exactly 14 days old, leaving avgValue null (only 3 count)', () => {
-    const sessions = [
-      session({ date: '2026-06-19', difficulty: 8 }),
-      session({ date: '2026-06-18', difficulty: 8 }),
-      session({ date: '2026-06-17', difficulty: 8 }),
-      session({ date: '2026-06-06', difficulty: 8 }), // 14 days before now
-    ];
-    expect(getFatigueCriterion(sessions, now).avgValue).toBeNull();
+  it('stays quiet for 3 weeks after a deload, then speaks again', () => {
+    const sessions = [weak('2026-06-19'), weak('2026-06-17'), weak('2026-06-15')];
+    expect(getFatigueCriterion(sessions, now, '2026-05-31').triggered).toBe(false); // 20 jours
+    expect(getFatigueCriterion(sessions, now, '2026-05-30').triggered).toBe(true); // 21 jours
   });
 });
 
@@ -255,32 +201,31 @@ describe('getTonnageStagnationCriterion', () => {
   });
 });
 
-describe('getFiveThreeOneCurrentWeek', () => {
-  it('finds the week from the first 531 exercise', () => {
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 3 } }],
-    }];
-    expect(getFiveThreeOneCurrentWeek(workoutTypes)).toBe(3);
+describe('isFiveThreeOneDeloadAhead', () => {
+  const types = (...weeks: number[]): WorkoutType[] => [{
+    id: 't1', name: 'A', color: '0 0% 0%',
+    exercises: weeks.map((currentWeek, i) => ({ id: `e${i}`, name: `Lift ${i}`, sets: 3, reps: 5, method: { type: '531' as const, trainingMax: 100, currentCycle: 1, currentWeek } })),
+  }];
+
+  it('is true while no 5/3/1 movement has reached its week 4', () => {
+    expect(isFiveThreeOneDeloadAhead(types(1, 3))).toBe(true);
   });
 
-  it('returns null with no 531 exercise', () => {
-    const workoutTypes: WorkoutType[] = [{ id: 't1', name: 'A', color: '0 0% 0%', exercises: [] }];
-    expect(getFiveThreeOneCurrentWeek(workoutTypes)).toBeNull();
+  it('is false as soon as one movement is at week 4', () => {
+    expect(isFiveThreeOneDeloadAhead(types(2, 4))).toBe(false);
+  });
+
+  it('is false without any 5/3/1 exercise', () => {
+    expect(isFiveThreeOneDeloadAhead(types())).toBe(false);
   });
 });
 
 describe('evaluateDeloadCriteria reasons', () => {
-  it('states the fatigue-avg window explicitly, not just the value', () => {
+  it('states how many of the last sessions were weak', () => {
     const now = new Date('2026-06-29T12:00:00');
-    const sessions = [
-      session({ date: '2026-06-25', difficulty: 8 }),
-      session({ date: '2026-06-22', difficulty: 8 }),
-      session({ date: '2026-06-19', difficulty: 7.5 }),
-      session({ date: '2026-06-16', difficulty: 8.5 }),
-    ];
+    const sessions = ['2026-06-25', '2026-06-22', '2026-06-19'].map(date => session({ date, feeling: 2 }));
     const { reasons } = evaluateDeloadCriteria(data({ sessions }), now);
-    expect(reasons).toContain('Moyenne RPE des 2 dernières semaines : 8,0');
+    expect(reasons).toContain('3 des 5 dernières séances « À plat » ou « En dessous »');
   });
 
   it('states the tonnage stagnation percentage explicitly, not just a generic label', () => {
@@ -423,22 +368,22 @@ describe('shouldShowDeloadRecommendation', () => {
 
   it('never holds back a fatigue-driven trigger, 5/3/1 alignment or not', () => {
     const sessions = [
-      session({ date: '2026-06-20', difficulty: 9 }),
-      session({ date: '2026-06-21', difficulty: 9 }),
-      session({ date: '2026-06-22', difficulty: 9 }),
+      session({ date: '2026-06-20', feeling: 2 }),
+      session({ date: '2026-06-21', feeling: 2 }),
+      session({ date: '2026-06-22', feeling: 2 }),
     ];
     const workoutTypes: WorkoutType[] = [{
       id: 't1', name: 'A', color: '0 0% 0%',
       exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } }],
     }];
     const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-06-22'));
-    expect(result.criteria.fatigueConsecutive).toBe(true);
+    expect(result.criteria.fatigue).toBe(true);
     expect(result.show).toBe(true);
   });
 
   it('does not show while a deload is already active', () => {
     const d = data({
-      sessions: [session({ date: '2026-06-20', difficulty: 9 }), session({ date: '2026-06-21', difficulty: 9 }), session({ date: '2026-06-22', difficulty: 9 })],
+      sessions: [session({ date: '2026-06-20', feeling: 2 }), session({ date: '2026-06-21', feeling: 2 }), session({ date: '2026-06-22', feeling: 2 })],
       deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-22' } },
     });
     expect(shouldShowDeloadRecommendation(d, new Date('2026-06-22')).show).toBe(false);
@@ -476,7 +421,7 @@ describe('shouldShowDeloadRecommendation', () => {
 
   it('does not show while snoozed', () => {
     const d = data({
-      sessions: [session({ date: '2026-06-20', difficulty: 9 }), session({ date: '2026-06-21', difficulty: 9 }), session({ date: '2026-06-22', difficulty: 9 })],
+      sessions: [session({ date: '2026-06-20', feeling: 2 }), session({ date: '2026-06-21', feeling: 2 }), session({ date: '2026-06-22', feeling: 2 })],
       deload: { dismissedUntil: '2026-06-25' },
     });
     expect(shouldShowDeloadRecommendation(d, new Date('2026-06-22')).show).toBe(false);

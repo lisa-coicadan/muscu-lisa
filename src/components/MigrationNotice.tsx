@@ -83,12 +83,11 @@ const MigrationNotice = ({
   }, [announce]);
 
   const secondary = 'flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-secondary px-3 text-sm font-medium text-foreground active:scale-95 transition-transform';
-  const topPadding = { paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)' };
 
   return (
     <>
       {advise && (
-        <div role="note" style={topPadding} className="mx-auto max-w-lg border-b-2 border-accent-blue bg-card px-5 pb-6 text-foreground">
+        <div role="note" className="pt-banner mx-auto max-w-lg border-b-2 border-accent-blue bg-card px-5 pb-6 text-foreground">
           <div className="mb-4 flex items-center gap-3">
             <Share size={32} className="shrink-0 text-accent-blue" />
             <p className="text-xl font-bold leading-snug">Installe l’app avant d’importer ta sauvegarde</p>
@@ -102,7 +101,7 @@ const MigrationNotice = ({
       )}
 
       {announce && !inSession && (
-        <div role="region" aria-label="Changement d'adresse" style={topPadding} className="mx-auto max-w-lg border-b border-primary/50 bg-card px-4 pb-3">
+        <div role="region" aria-label="Changement d'adresse" className="pt-banner mx-auto max-w-lg border-b border-primary/50 bg-card px-4 pb-3">
           <p className="mb-2 text-sm text-foreground">L’app déménage sur <NewAddressLink />.</p>
           <div className="flex flex-wrap gap-2">
             <ExportButton label="Exporter" className={secondary} />

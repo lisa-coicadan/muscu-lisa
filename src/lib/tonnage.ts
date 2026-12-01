@@ -74,3 +74,24 @@ export function computeEffectiveLoadAtOneRep(
   if (fraction === 0) return set.weight;
   return Math.round(((bodyWeightKg ?? 0) * fraction + set.weight) * 10) / 10;
 }
+
+// Inverse de computeEffectiveLoadAtOneRep, pour l'affichage : un vrai 1RM est stocké en
+// charge totale, mais se lit comme tout le reste de l'app (« pdc +11,2 kg » pour tractions,
+// dips et muscle up). Le poids du corps retiré est celui de la date du test. Sans effet
+// pour les autres mouvements.
+export function trueOneRepMaxDisplayWeight(
+  entry: { weight: number; date: string; exerciseName: string },
+  logs: BodyWeightLog[] | undefined
+): number {
+  const fraction = bodyweightTonnageFraction(entry.exerciseName);
+  if (fraction === 0) return entry.weight;
+  return Math.round((entry.weight - (resolveBodyWeightAtDate(logs, entry.date) ?? 0) * fraction) * 10) / 10;
+}
+
+// Meilleure série réussie selon `score`. Une tentative ratée reste « completed » (elle a été
+// tentée) mais n'est jamais une performance : ni 1RM affiché, ni comparaison de progression.
+export function bestSuccessfulSet<T extends Pick<SetLog, 'failed'>>(sets: T[], score: (set: T) => number): T | undefined {
+  return sets
+    .filter(s => !s.failed)
+    .reduce<T | undefined>((best, s) => (best === undefined || score(s) > score(best) ? s : best), undefined);
+}
