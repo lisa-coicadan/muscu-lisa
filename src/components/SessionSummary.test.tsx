@@ -112,3 +112,19 @@ describe('récap — un test 1RM sur un exercice EMOM', () => {
     expect(screen.queryByText(/EMOM —/)).not.toBeInTheDocument();
   });
 });
+
+describe('récap — le volume se compare à la séance qui précède', () => {
+  it('ignore une séance plus récente, même enregistrée plus tôt', () => {
+    render(
+      <SessionSummary
+        session={session('s2', '2026-09-08', [bench(40)])}
+        previousSessions={[session('s3', '2026-09-15', [bench(60)]), session('s1', '2026-09-01', [bench(35)])]}
+        workoutTypes={[]}
+        onSave={vi.fn()}
+        onBack={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/vs dernière séance/)).toHaveTextContent('(35 kg)');
+    expect(screen.getByText(/Moyenne/)).toHaveTextContent('sur 1 séance');
+  });
+});

@@ -13,6 +13,10 @@ export interface FiveThreeOneMethod {
   // straight into a new cycle instead) so two deloads don't land within the same stretch.
   // Cleared once consumed.
   skipNextDeload?: boolean;
+  // Date (AAAA-MM-JJ) où elle a répondu à la proposition de baisser le Training Max après
+  // deux séances de suite en échec : les séances jusqu'à cette date ne comptent plus pour la
+  // suivante. Facultatif, absent tant qu'elle n'a jamais répondu.
+  tmReviewedAt?: string;
 }
 
 // One mini-series within a cluster series: its own rep count and its own %TM,

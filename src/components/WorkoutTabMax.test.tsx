@@ -179,3 +179,41 @@ describe('« 1RM ? » seulement pour la barre et le poids du corps', () => {
     expect(screen.getByRole('button', { name: '1RM ?' })).toBeInTheDocument();
   });
 });
+
+describe('Jour de test — repères supplémentaires', () => {
+  const cibles = () => Array.from(document.querySelectorAll<HTMLInputElement>('input[type=number]')).map(i => i.value);
+
+  it('une variante haltères avec un Training Max part de ce Training Max, pas du 1RM à la barre', () => {
+    start([ex('Développé couché', { equipment: 'halteres', method: { type: '531', trainingMax: 45, currentCycle: 1, currentWeek: 1, increment: 2.5 } })], {
+      trueOneRepMaxes: [vrai('Développé couché', 90)],
+    });
+    click('Jour de test — tester un 1RM');
+    expect(cibles()).toEqual(['50']);
+  });
+
+  it('un exercice unilatéral ne reprend pas non plus le 1RM à la barre', () => {
+    start([ex('Squat', { unilateral: true })], { trueOneRepMaxes: [vrai('Squat', 110)] });
+    click('Jour de test — tester un 1RM');
+    expect(cibles()).toEqual(['']);
+  });
+
+  it('l’assistance proposée ignore les échauffements et les séries échouées', () => {
+    const serie = (weight: number, more: Partial<SetLog> = {}): SetLog =>
+      ({ exerciseId: 'Tractions assistées', exerciseName: 'Tractions assistées', setNumber: 1, reps: 3, weight, completed: true, ...more });
+    start([ex('Tractions assistées')], {
+      sessions: [{ id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets: [serie(-20), serie(-5, { isWarmup: true }), serie(-2.5, { failed: true })] }],
+    });
+    click('Jour de test — tester un 1RM');
+    expect(cibles()).toEqual(['20']);
+  });
+
+  it('un test 1RM est ignoré même quand c’est la dernière séance : on remonte à la précédente', () => {
+    const dips = (weight: number, more: Partial<SetLog> = {}): SetLog =>
+      ({ exerciseId: 'Dips lestés', exerciseName: 'Dips lestés', setNumber: 1, reps: 3, weight, completed: true, ...more });
+    const seance = (id: string, date: string, sets: SetLog[]) => ({ id, date, workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets });
+    start([ex('Dips lestés'), ex('Squat')], {
+      sessions: [seance('s1', '2026-09-01', [dips(20)]), seance('s2', '2026-09-08', [dips(45, { isTestMax: true })])],
+    });
+    expect(screen.getByLabelText('Poids Série 1, Dips lestés (kg)')).toHaveValue('20');
+  });
+});

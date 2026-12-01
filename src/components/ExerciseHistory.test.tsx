@@ -85,3 +85,25 @@ describe('Historique — niveau et record de France en vert', () => {
     expect(screen.getByText(record[0]!).closest('p')).toHaveTextContent('Plus que');
   });
 });
+
+describe('Historique — la méthode enregistrée avec la série', () => {
+  const types: WorkoutType[] = [
+    { id: 't1', name: 'A', color: '0 0% 0%', exercises: [{ id: 'emom', name: 'Tractions lestées', sets: 8, reps: 2, method: { type: 'emom', trainingMax: 15 } }] },
+  ];
+
+  it('une série faite en « Normal » n’a pas d’étiquette, même si l’exercice est un EMOM aujourd’hui', () => {
+    show('Tractions lestées', { workoutTypes: types, sessions: [session([set('emom', 'Tractions lestées', 5, 5, { methodUsed: 'none' })])] });
+    expect(screen.queryByText('EMOM')).not.toBeInTheDocument();
+  });
+
+  it('une série faite en Cluster est étiquetée Cluster', () => {
+    show('Tractions lestées', { workoutTypes: types, sessions: [session([set('emom', 'Tractions lestées', 5, 5, { methodUsed: 'cluster' })])] });
+    expect(screen.getByText('Cluster')).toBeInTheDocument();
+    expect(screen.queryByText('EMOM')).not.toBeInTheDocument();
+  });
+
+  it('un palier de test 1RM n’est jamais étiqueté', () => {
+    show('Tractions lestées', { workoutTypes: types, sessions: [session([set('emom', 'Tractions lestées', 5, 1, { isTestMax: true })])] });
+    expect(screen.queryByText('EMOM')).not.toBeInTheDocument();
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise } from '@/lib/types';
 
@@ -56,5 +56,28 @@ describe('séance enregistrée — la méthode réellement utilisée', () => {
     const save = start({ id: 'e1', name: 'Tractions lestées', sets: 2, reps: 5, method: { type: 'emom', trainingMax: 15 } });
     screen.getAllByRole('button', { name: /^Valider|minute/i }).slice(0, 1).forEach(b => fireEvent.click(b));
     expect(new Set(enregistre(save))).toEqual(new Set(['emom']));
+  });
+});
+
+describe('séance enregistrée — les autres méthodes', () => {
+  const enregistre = (onSaveSession: ReturnType<typeof vi.fn>) => {
+    click(/terminer la séance/i);
+    click(/enregistrer la séance/i);
+    return onSaveSession.mock.calls[0][0].sets.map((s: { methodUsed?: string }) => s.methodUsed);
+  };
+
+  it('un EMOM passé en Cluster est enregistré comme Cluster', () => {
+    const save = start({ id: 'e1', name: 'Tractions lestées', sets: 3, reps: 5, method: { type: 'emom', trainingMax: 15 } });
+    click('Options de Tractions lestées');
+    click('Méthode Cluster');
+    expect(new Set(enregistre(save))).toEqual(new Set(['cluster']));
+  });
+
+  it('un 5/3/1 reste un 5/3/1, et un exercice sans méthode est enregistré « Normal »', () => {
+    const save = start({ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1, increment: 2.5 } });
+    expect(new Set(enregistre(save))).toEqual(new Set(['531']));
+    cleanup();
+    const libre = start({ id: 'e2', name: 'Curl pupitre', sets: 2, reps: 10 });
+    expect(new Set(enregistre(libre))).toEqual(new Set(['none']));
   });
 });

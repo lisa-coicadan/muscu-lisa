@@ -644,3 +644,29 @@ describe('loadData — une nouvelle installation note déjà son RPE sur 10', ()
     expect(loadData().rpeScaleV2).toBe(true);
   });
 });
+
+describe('méthode enregistrée avec les séries (methodUsed)', () => {
+  beforeEach(() => localStorage.clear());
+  const serie = (more: object) => ({ exerciseId: 'e', exerciseName: 'Tractions lestées', setNumber: 1, reps: 5, weight: 5, completed: true, ...more });
+  const avec = (sets: object[]): AppData => ({ ...baseData, sessions: [{ ...baseData.sessions[0], sets: sets as AppData['sessions'][0]['sets'] }] });
+
+  it('survit à un enregistrement puis un rechargement, sur chaque série', () => {
+    saveData(avec([serie({ methodUsed: 'none' }), serie({ methodUsed: 'emom', setNumber: 2 }), serie({ isTestMax: true, setNumber: 3 })]));
+    const sets = loadData().sessions[0].sets;
+    expect(sets.map(s => s.methodUsed)).toEqual(['none', 'emom', undefined]);
+    expect(sets[2].isTestMax).toBe(true);
+  });
+
+  it('n’est jamais ajouté aux anciennes séances au chargement', () => {
+    saveData(avec([serie({})]));
+    expect('methodUsed' in loadData().sessions[0].sets[0]).toBe(false);
+  });
+
+  it('passe par l’export et l’import d’une sauvegarde', async () => {
+    const { buildBackupFile, parseBackupFile } = await import('./backupFile');
+    const fichier = buildBackupFile(avec([serie({ methodUsed: 'cluster' })]));
+    const texte = await new Promise<string>(resolve => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.readAsText(fichier); });
+    const lu = await parseBackupFile({ text: async () => texte } as unknown as File);
+    expect(lu.sessions[0].sets[0].methodUsed).toBe('cluster');
+  });
+});

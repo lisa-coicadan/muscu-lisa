@@ -1420,7 +1420,7 @@ Fichiers : `src/lib/feeling.ts`, `src/lib/types.ts`, `src/lib/deload.ts`, `src/l
 3. Dans « Bench lourd », valide le premier tour du superset.
 4. Ouvre l'historique du Squat, déplie le programme, change de semaine.
 
-**Attendu :** un seul repère magenta par carte, qui avance à chaque validation ; un échauffement sauté ne le retient pas ; il disparaît quand tout est fait ; les répétitions restent magenta sur chaque semaine ; seuls « top … % », le niveau et le 1RM estimé sont en vert.
+**Attendu :** un seul repère magenta par carte (la coche seule, jamais un cadre), qui avance à chaque validation ; un échauffement sauté ne le retient pas ; il disparaît quand tout est fait ; les répétitions restent magenta sur chaque semaine ; seuls « top … % », le niveau et le 1RM estimé sont en vert.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -1616,6 +1616,5 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
 
-- `src/components/WorkoutTab.tsx`
-- `src/index.css`
+- `src/lib/types.ts`
 <!-- journal-auto:fin -->
