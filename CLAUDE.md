@@ -61,6 +61,9 @@ Règle de Lisa : **rien ne part sur une branche de production sans avoir été e
 - Seuls les changements qui ne se voient pas (documentation, tests, numéro de version, fichiers `.claude/`, CI) partent sans essai.
 - Ne jamais contourner le hook (`git -C`, script, autre remote) : un refus est une information pour Lisa, pas un obstacle.
 
+## Numéro de version
+Le hook `.claude/hooks/version-bump/` augmente le numéro mineur de `package.json` (et de `package-lock.json`) à chaque commit : l'app affiche « vX.Y » dans l'onglet Séance. Décision de Lisa (01/12/2026) : **les versions restent en 1.x jusqu'à la validation de la migration vers muscu-lisa.fr, puis le commit de la bascule met `2.0.0` à la main** (le hook respecte un numéro déjà modifié) et chaque commit suivant fait +1 (2.1, 2.2…). Le hook compte dans le dépôt où le commit est fait (copie de travail comprise) ; pour un commit avec liste de fichiers (`git commit -- a b`) il ne fait rien : ajoute alors `package.json` et `package-lock.json` à la liste si le numéro doit changer.
+
 ## Données utilisateur
 - Stockage 100% local (`localStorage`, clé `fitness-tracker-data`, voir `src/lib/storage.ts`). Pas de backend.
 - Mode démo recruteur (`demoData.ts`, ~1 an de données fictives à seed fixe) : `Index.tsx` (`isDemoMode`) court-circuite le `useEffect` qui appelle `saveData` dès que ce mode est actif — ça ne touche jamais au `localStorage` réel. Ne jamais rebrancher le mode démo sur le vrai flux de sauvegarde.
