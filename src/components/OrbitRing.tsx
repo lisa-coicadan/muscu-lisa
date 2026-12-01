@@ -8,7 +8,7 @@ const DOTS = 32;
 
 // Circular timer progress rendered as a ring of dots instead of a solid stroke —
 // the same dotted-workflow language as BrandMark's orbit, reused functionally here
-// as the rest/EMOM countdown indicator. Lit dots run cyan -> violet -> magenta.
+// as the rest/EMOM countdown indicator. A reading, not an action: neutral.
 const OrbitRing = ({ progress, size = 56 }: OrbitRingProps) => {
   const clamped = Math.max(0, Math.min(1, progress));
   const lit = Math.round(clamped * DOTS);
@@ -20,7 +20,7 @@ const OrbitRing = ({ progress, size = 56 }: OrbitRingProps) => {
         const cx = 32 + 27 * Math.cos(angle);
         const cy = 32 + 27 * Math.sin(angle);
         const isLit = i < lit;
-        const color = i < DOTS / 3 ? 'hsl(189 94% 55%)' : i < (2 * DOTS) / 3 ? 'hsl(262 83% 66%)' : 'hsl(322 100% 60%)';
+        const color = 'hsl(var(--foreground))';
         return (
           <circle
             key={i}

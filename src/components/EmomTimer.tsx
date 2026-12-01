@@ -9,13 +9,15 @@ interface EmomTimerProps {
   // Fired once per minute boundary crossed while running (1-indexed), including the
   // final minute — lets the caller auto-check the matching set.
   onMinuteComplete?: (minuteNumber: number) => void;
+  // Charge et reps communes à toutes les minutes, affichées sous le chrono.
+  detail?: string;
 }
 
 // One continuous countdown for the whole EMOM duration, auto-beeping at every minute
 // boundary (unlike RestTimer, which is manually re-triggered for each rest period).
 // Beeps are (re)scheduled from the elapsed time so pausing/resuming keeps the same
 // minute cadence instead of drifting.
-const EmomTimer = ({ totalMinutes, onMinuteComplete }: EmomTimerProps) => {
+const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) => {
   const totalSeconds = totalMinutes * 60;
   const [seconds, setSeconds] = useState(totalSeconds);
   const [isRunning, setIsRunning] = useState(false);
@@ -195,6 +197,7 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete }: EmomTimerProps) => {
       <div className="flex-1">
         <p className="text-xs text-muted-foreground mb-1.5">
           {isRunning || elapsedSeconds > 0 ? `Minute ${currentMinute}/${totalMinutes}` : `${totalMinutes} minutes`}
+          {detail && <> · <span className="font-mono text-foreground">{detail}</span></>}
         </p>
         <div className="flex gap-2">
           <button

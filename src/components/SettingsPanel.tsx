@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { AppData, WorkoutType, Exercise, ExerciseMethod, ExerciseEquipment, EQUIPMENT_LABELS, Program, WORKOUT_COLORS, BodyWeightLog, DEFAULT_APP_DATA, Gender, DeloadType, DeloadIntensity } from '@/lib/types';
 import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
+import { setFiveThreeOneWeek } from '@/lib/531';
 import { parseSessionNotes, parseMultiSessionNotes, NOTES_SYNTAX_HELP, NOTES_SYNTAX_HELP_FILL } from '@/lib/notesParser';
 import { getEmomConfig, getEmomWeight, getDefaultEmomPercentage } from '@/lib/emom';
 import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cluster';
@@ -580,21 +581,10 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     setWorkoutTypes(updated);
   };
 
-  // 5/3/1 exercises always share the same week/cycle (see src/lib/deload.ts and
-  // WorkoutTab's handleSummaryComplete, which advance them all in lockstep) — a manual
-  // override here must propagate to every 5/3/1 exercise app-wide too, not just the one
-  // whose buttons she tapped, or they'd immediately fall back out of sync. Training Max
-  // stays untouched (per-exercise), and any pending forced-deload bookkeeping is cleared
-  // since a manual edit supersedes it.
-  const syncFiveThreeOneWeekCycle = (currentWeek: number, currentCycle: number) => {
-    setWorkoutTypes(prev => prev.map(t => ({
-      ...t,
-      exercises: t.exercises.map(ex =>
-        ex.method?.type === '531'
-          ? { ...ex, method: { ...ex.method, currentWeek, currentCycle, deloadResumeWeek: undefined, skipNextDeload: undefined } }
-          : ex
-      ),
-    })));
+  // Chaque mouvement 5/3/1 suit sa propre semaine : la correction manuelle ne touche que
+  // celui dont elle touche les boutons (voir setFiveThreeOneWeek).
+  const correctFiveThreeOneWeek = (movement: Exercise, currentWeek: number, currentCycle: number) => {
+    setWorkoutTypes(prev => setFiveThreeOneWeek(prev, movement, currentWeek, currentCycle));
   };
 
   const linkExerciseSuperset = (typeIndex: number, exId: string, partnerId: string) => {
@@ -630,7 +620,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   return (
     <>
     <SwipeBackScreen
-      className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-12 pb-24 animate-slide-up"
+      className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-slide-up"
       onClose={onClose}
       canClose={() => !isDirty}
       onBlocked={() => setShowUnsavedConfirm(true)}
@@ -1080,9 +1070,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                         type="checkbox"
                                         checked={!!subEx.dropSet}
                                         onChange={e => updateExercise(ti, subExIdx, 'dropSet', e.target.checked ? {} : undefined)}
-                                        className="w-3.5 h-3.5 accent-warning"
+                                        className="w-3.5 h-3.5 accent-accent-blue"
                                       />
-                                      <TrendingDown size={10} className="text-warning" /> Drop set
+                                      <TrendingDown size={10} className="text-accent-blue" /> Drop set
                                     </label>
                                     <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
                                       <input
@@ -1275,7 +1265,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                     <span className="text-[10px] text-muted-foreground block mb-1">Cycle actuel</span>
                                     <div className="flex items-center gap-2">
                                       <button
-                                        onClick={() => syncFiveThreeOneWeekCycle(method531.currentWeek, Math.max(1, method531.currentCycle - 1))}
+                                        onClick={() => correctFiveThreeOneWeek(ex, method531.currentWeek, Math.max(1, method531.currentCycle - 1))}
                                         className="bg-background/60 text-foreground rounded-lg w-9 h-9 text-base font-bold touch-target"
                                         aria-label="Cycle précédent"
                                       >
@@ -1283,7 +1273,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                       </button>
                                       <span className="text-foreground text-base font-bold flex-1 text-center">{method531.currentCycle}</span>
                                       <button
-                                        onClick={() => syncFiveThreeOneWeekCycle(method531.currentWeek, method531.currentCycle + 1)}
+                                        onClick={() => correctFiveThreeOneWeek(ex, method531.currentWeek, method531.currentCycle + 1)}
                                         className="bg-background/60 text-foreground rounded-lg w-9 h-9 text-base font-bold touch-target"
                                         aria-label="Cycle suivant"
                                       >
@@ -1297,7 +1287,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                       {[1, 2, 3, 4].map(w => (
                                         <button
                                           key={w}
-                                          onClick={() => syncFiveThreeOneWeekCycle(w, method531.currentCycle)}
+                                          onClick={() => correctFiveThreeOneWeek(ex, w, method531.currentCycle)}
                                           className={`flex-1 py-2 rounded-lg text-xs font-medium transition-all ${
                                             method531.currentWeek === w ? 'bg-primary text-primary-foreground' : 'bg-background/60 text-muted-foreground'
                                           }`}
@@ -1581,9 +1571,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                           type="checkbox"
                                           checked={!!ex.dropSet}
                                           onChange={e => updateExercise(ti, exIdx, 'dropSet', e.target.checked ? {} : undefined)}
-                                          className="w-3.5 h-3.5 accent-warning"
+                                          className="w-3.5 h-3.5 accent-accent-blue"
                                         />
-                                        <TrendingDown size={10} className="text-warning" /> Drop set
+                                        <TrendingDown size={10} className="text-accent-blue" /> Drop set
                                       </label>
                                       <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
                                         <input
@@ -1774,10 +1764,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                           {data.deload?.lastDeloadCompletedAt ? ' depuis ton dernier deload' : ' d\'entraînement'}
                         </li>
                       )}
-                      {recCriteria.fatigueAvgValue !== null && (
+                      {recCriteria.ratedCount > 0 && (
                         <li className="text-xs text-foreground/90 flex items-start gap-1.5">
                           <Check size={12} className="text-success shrink-0 mt-0.5" />
-                          RPE moyen (14j) : {recCriteria.fatigueAvgValue.toFixed(1).replace('.', ',')}/10
+                          Forme : {recCriteria.weakCount === 0 ? 'aucune séance faible'
+                            : `${recCriteria.weakCount} séance${recCriteria.weakCount > 1 ? 's faibles' : ' faible'}`} sur les 5 dernières
                         </li>
                       )}
                       {recCriteria.progressionPctChange !== null && recCriteria.progressionPctChange > 0 && (

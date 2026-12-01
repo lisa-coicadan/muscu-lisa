@@ -617,3 +617,30 @@ describe('updateData', () => {
     expect(stored.weeklyGoal).toBe(6);
   });
 });
+
+describe('loadData — une nouvelle installation note déjà son RPE sur 10', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('ne double pas les RPE saisis avant la première réouverture', () => {
+    // Premier lancement : configuration puis séances notées, sans relancer l'app.
+    const premier = loadData();
+    const seance = (id: string, difficulty: number) =>
+      ({ id, date: '2026-09-01', workoutTypeId: 't', workoutTypeName: 'A', startTime: 0, sets: [], difficulty });
+    saveData({
+      ...premier,
+      setupComplete: true,
+      workoutTypes: [{ id: 't', name: 'A', color: '', exercises: [] }],
+      sessions: [seance('a', 4), seance('b', 7)],
+      cardioSessions: [{ id: 'c', date: '2026-09-01', activityType: 'Vélo', durationMinutes: 30, difficulty: 3 }],
+    });
+
+    const relu = loadData();
+    expect(relu.sessions.map(s => s.difficulty)).toEqual([4, 7]);
+    expect(relu.cardioSessions![0].difficulty).toBe(3);
+  });
+
+  it('fait de même après un stockage illisible', () => {
+    localStorage.setItem('fitness-tracker-data', '{abîmé');
+    expect(loadData().rpeScaleV2).toBe(true);
+  });
+});

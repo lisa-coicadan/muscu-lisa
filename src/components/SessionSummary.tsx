@@ -1,14 +1,20 @@
 import { useState, useMemo } from 'react';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
+import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { buildSetMethodResolver } from '@/lib/setMethod';
+import { sessionsBefore } from '@/lib/sessionOrder';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getFranceRecord, getRecordMessage, getLevel, getLevelMessage } from '@/lib/strengthStandards';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
 import LevelUpSparks from './LevelUpSparks';
+import EffortPicker from './EffortPicker';
+import { topSet } from '@/lib/effort';
 import SwipeBackScreen from './SwipeBackScreen';
+import FeelingPicker from './FeelingPicker';
+import { describeFeeling, FeelingRecord } from '@/lib/feeling';
 import LeaveConfirmDialog from './LeaveConfirmDialog';
 
 // One-line summary of what a method's config actually means for this session — 531's
@@ -37,11 +43,20 @@ interface SessionSummaryProps {
 
 const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false }: SessionSummaryProps) => {
   const [duration, setDuration] = useState(session.duration || 0);
-  const [difficulty, setDifficulty] = useState(session.difficulty || 5);
+  const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
+  // Rattrapage : les exercices faits mais restés sans note pendant la séance.
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const unrated = useMemo(() => [...new Set(session.sets.map(s => s.exerciseId))].flatMap(id => {
+    if (session.exerciseDifficulty?.[id] !== undefined) return [];
+    const top = topSet(session.sets.filter(s => s.exerciseId === id));
+    return top ? [{ id, top }] : [];
+  }), [session.sets, session.exerciseDifficulty]);
   // Revenir en arrière oublie ce qui a été modifié ici : on demande d'abord.
   const isDirty = !readOnly && (
-    duration !== (session.duration || 0) || difficulty !== (session.difficulty || 5) || notes !== (session.notes || '')
+    duration !== (session.duration || 0) || notes !== (session.notes || '')
+    || mood.feeling !== session.feeling || String(mood.feelingReasons) !== String(session.feelingReasons)
+    || Object.keys(ratings).length > 0
   );
   const [confirmLeave, setConfirmLeave] = useState(false);
   const requestBack = () => { if (isDirty) setConfirmLeave(true); else onBack(); };
@@ -57,14 +72,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
   // 1RM is only a meaningful headline number for exercises actively following a
   // structured method (5/3/1, Cluster, EMOM) — for everything else, volume (already
-  // compared above vs last session / vs average) is the metric that matters. Keyed by
-  // name -> the method itself (not just a Set) so its week/cycle/config can be shown too.
-  const methodByName = useMemo(() => {
-    const map = new Map<string, ExerciseMethod>();
-    workoutTypes.forEach(t => t.exercises.forEach(e => { if (e.method) map.set(e.name, e.method); }));
-    return map;
-  }, [workoutTypes]);
-  const methodExerciseNames = useMemo(() => new Set(methodByName.keys()), [methodByName]);
+  // compared above vs last session / vs average) is the metric that matters. The method
+  // follows the exercise that was done, not its name (see setMethod.ts); the whole method
+  // is returned so its week/cycle/config can be shown too.
+  const methodOfSet = useMemo(() => buildSetMethodResolver(workoutTypes), [workoutTypes]);
 
   // Group completed sets by exercise
   const groupedExercises = useMemo(() => {
@@ -83,8 +94,8 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // overstated the total for these two methods. Tonnage is unaffected (already a sum).
   const logicalSetsCount = useMemo(() => {
     let count = 0;
-    groupedExercises.forEach(([name, exSets]) => {
-      const method = methodByName.get(name);
+    groupedExercises.forEach(([, exSets]) => {
+      const method = methodOfSet(exSets[0]);
       if (method?.type === 'emom') {
         if (exSets.length > 0) count += 1;
         return;
@@ -97,7 +108,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       count += exSets.length;
     });
     return count;
-  }, [groupedExercises, methodByName]);
+  }, [groupedExercises, methodOfSet]);
 
   // A deload or PR-test session's tonnage isn't comparable to a normal session (deload
   // deliberately cuts load/volume, a PR test swaps working sets for a handful of near-max
@@ -109,12 +120,15 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     [previousSessions]
   );
 
+  // Celles du même type qui précèdent la séance, la plus récente d'abord — une séance saisie
+  // après coup ne se compare pas à une plus récente.
+  const pastSameType = useMemo(
+    () => sessionsBefore(comparableSessions.filter(s => s.workoutTypeId === session.workoutTypeId), session),
+    [comparableSessions, session]
+  );
+
   // Last session of same type (for volume comparison and per-exercise progression)
-  const lastSameTypeSession = useMemo(() => {
-    return comparableSessions
-      .filter(s => s.workoutTypeId === session.workoutTypeId && s.id !== session.id)
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
-  }, [comparableSessions, session]);
+  const lastSameTypeSession = pastSameType[0] as SessionLog | undefined;
 
   const lastTotalVolume = useMemo(() => {
     if (!lastSameTypeSession) return 0;
@@ -132,7 +146,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // so a big session that beats one bad previous session doesn't feel like a real breakthrough
   // if it's still below her long-term average.
   const { avgTonnage, avgSampleSize, avgPct } = useMemo(() => {
-    const past = comparableSessions.filter(s => s.workoutTypeId === session.workoutTypeId && s.id !== session.id);
+    const past = pastSameType;
     if (past.length === 0) return { avgTonnage: 0, avgSampleSize: 0, avgPct: null as number | null };
     const total = past.reduce((acc, s) => {
       const bw = resolveBodyWeightAtDate(bodyWeightLogs, s.date);
@@ -144,7 +158,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       avgSampleSize: past.length,
       avgPct: avg > 0 ? Math.round(((totalVolume - avg) / avg) * 100) : null,
     };
-  }, [comparableSessions, session.workoutTypeId, session.id, totalVolume, bodyWeightLogs]);
+  }, [pastSameType, totalVolume, bodyWeightLogs]);
 
   // Progression vs last session of same type
   const progressions = useMemo(() => {
@@ -154,18 +168,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     const lastBodyWeight = resolveBodyWeightAtDate(bodyWeightLogs, lastSameTypeSession.date);
 
     groupedExercises.forEach(([name, sets]) => {
-      const bestSet = sets.reduce((best, s) => {
-        const e1rm = computeBodyweightAdjustedE1RM(s, sessionBodyWeight);
-        return e1rm > computeBodyweightAdjustedE1RM(best, sessionBodyWeight) ? s : best;
-      }, sets[0]);
-
+      const bestSet = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
       const lastSets = lastSameTypeSession.sets.filter(s => s.exerciseName === name && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
-      if (lastSets.length === 0) return;
-
-      const lastBest = lastSets.reduce((best, s) => {
-        const e1rm = computeBodyweightAdjustedE1RM(s, lastBodyWeight);
-        return e1rm > computeBodyweightAdjustedE1RM(best, lastBodyWeight) ? s : best;
-      }, lastSets[0]);
+      const lastBest = bestSuccessfulSet(lastSets, s => computeBodyweightAdjustedE1RM(s, lastBodyWeight));
+      if (!bestSet || !lastBest) return;
 
       result[name] = {
         weightDiff: Math.round((bestSet.weight - lastBest.weight) * 10) / 10,
@@ -197,7 +203,8 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       // equipment word, so a set tagged "Haltères" via the in-session chips doesn't get
       // miscounted as a barbell PR just because its name is still "Développé couché".
       const qualifies = (s: SetLog) => {
-        if (!s.completed || splitEquipmentVariant(s.exerciseName).base !== movement) return false;
+        // Une tentative ratée reste « completed » mais n'est jamais une performance.
+        if (!s.completed || s.failed || splitEquipmentVariant(s.exerciseName).base !== movement) return false;
         const variant = resolveSetVariant(s);
         if (variant.unilateral) return false;
         if (variant.equipmentLabel !== null && variant.equipmentLabel !== EQUIPMENT_LABELS.barre) return false;
@@ -230,16 +237,30 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   }, [gender, latestBodyweight, session.sets, previousSessions, sessionBodyWeight, bodyWeightLogs]);
 
   const handleSave = () => {
-    onSave({ ...session, duration: duration || 60, difficulty, notes });
+    const rated = unrated.filter(u => ratings[u.id] !== undefined);
+    onSave({
+      ...session, ...mood, duration: duration || 60, notes,
+      ...(rated.length > 0 && {
+        exerciseDifficulty: { ...session.exerciseDifficulty, ...ratings },
+        sets: session.sets.map(s => {
+          const match = rated.find(u => u.top === s);
+          return match ? { ...s, rpe: ratings[match.id] } : s;
+        }),
+      }),
+    });
   };
 
   const handleShare = async () => {
+    // Le partage donne la forme, jamais ses raisons (sommeil, douleur… restent privées).
+    const form = describeFeeling({ feeling: mood.feeling, difficulty: session.difficulty });
     const text = `${session.workoutTypeName} — ${new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'long', day: 'numeric', year: 'numeric' })}\n\n` +
       groupedExercises.map(([name, sets]) => {
-        const best = sets.reduce((b, s) => computeBodyweightAdjustedE1RM(s, sessionBodyWeight) > computeBodyweightAdjustedE1RM(b, sessionBodyWeight) ? s : b, sets[0]);
+        const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
+        if (!best) return `${name}: raté`;
         return `${name}: ${formatWeightDisplay(best.weight, name)} × ${best.reps} (1RM: ${computeBodyweightAdjustedE1RM(best, sessionBodyWeight)}kg)`;
       }).join('\n') +
-      `\n\nDurée : ${duration || session.duration || 60} min | RPE : ${difficulty || session.difficulty || '?'}/10` +
+      `\n\nDurée : ${duration || session.duration || 60} min` +
+      (form ? ` | ${mood.feeling ? `Forme : ${form}` : form}` : '') +
       (notes ? `\n${notes}` : '');
 
     if (navigator.share) {
@@ -256,7 +277,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   return (
     <>
     <SwipeBackScreen
-      className="px-4 pt-12 pb-24 animate-tab-fade"
+      className="px-4 pt-screen pb-24 animate-tab-fade"
       under="seance:recap"
       onClose={onBack}
       canClose={() => !isDirty}
@@ -279,10 +300,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
       {!readOnly && levelUps.length > 0 && (
         <LevelUpSparks>
-        <div className="glass-card p-4 mb-6 border border-primary/40 bg-primary/5">
+        <div className="glass-card record-card p-4 mb-6">
           <div className="flex items-center gap-1.5 mb-2">
             <Trophy size={16} className="text-primary" />
-            <h3 className="text-sm font-bold text-primary">Nouveau niveau !</h3>
+            <h3 className="text-sm font-bold text-success">Nouveau niveau !</h3>
           </div>
           <div className="space-y-2.5">
             {levelUps.map(({ movement, level, record, newPR }) => (
@@ -378,10 +399,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       {groupedExercises.length > 0 && (
         <div className="space-y-3 mb-6">
           {groupedExercises.map(([name, sets]) => {
-            const best = sets.reduce((b, s) => computeBodyweightAdjustedE1RM(s, sessionBodyWeight) > computeBodyweightAdjustedE1RM(b, sessionBodyWeight) ? s : b, sets[0]);
-            const e1rm = computeBodyweightAdjustedE1RM(best, sessionBodyWeight);
+            const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
+            const e1rm = best ? computeBodyweightAdjustedE1RM(best, sessionBodyWeight) : 0;
             const prog = progressions[name];
-            const method = methodByName.get(name);
+            const method = methodOfSet(sets[0]);
             const hasMethod = !!method;
             const methodColorClass = method?.type === 'cluster' ? 'text-accent-purple' : method?.type === 'emom' ? 'text-accent-blue' : 'text-primary';
 
@@ -390,7 +411,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                 <div className="flex items-center justify-between mb-1">
                   <h3 className="text-sm font-semibold text-foreground">{name}</h3>
                   {hasMethod && e1rm > 0 && (
-                    <span className="text-xs text-primary font-medium">1RM: {e1rm} kg</span>
+                    <span className="text-xs text-foreground font-medium">1RM: {e1rm} kg</span>
                   )}
                 </div>
                 {method && (
@@ -399,8 +420,11 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                 <div className="space-y-1.5 mb-2">
                   {sets.map((s, i) => (
                     <div key={i} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2">
-                      <span className="text-xs text-muted-foreground">Série {i + 1}</span>
-                      <span className="text-sm text-foreground font-mono">{formatWeightDisplay(s.weight, name)} × {s.reps}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground">Série {i + 1}</span>
+                        {s.failed && <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>}
+                      </span>
+                      <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {s.reps}</span>
                     </div>
                   ))}
                 </div>
@@ -441,24 +465,26 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             />
           </div>
 
-          {/* Difficulty 1-10 */}
+          {unrated.length > 0 && (
+            <div className="glass-card p-4 mb-4">
+              <p className="text-xs text-muted-foreground">
+                {unrated.length} exercice{unrated.length > 1 ? 's' : ''} sans note (facultatif)
+              </p>
+              {unrated.map(u => (
+                <EffortPicker
+                  key={u.id}
+                  showName
+                  exerciseName={u.top.exerciseName}
+                  top={u.top}
+                  value={ratings[u.id]}
+                  onPick={value => setRatings(prev => ({ ...prev, [u.id]: value }))}
+                />
+              ))}
+            </div>
+          )}
+
           <div className="glass-card p-4 mb-4">
-            <div className="flex items-center justify-between mb-3">
-              <label className="text-xs text-muted-foreground">RPE de la séance</label>
-              <span className="text-sm font-bold text-foreground">{difficulty}/10</span>
-            </div>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              value={difficulty}
-              onChange={e => setDifficulty(parseInt(e.target.value))}
-              className="w-full accent-primary h-2"
-            />
-            <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-              <span>Facile</span>
-              <span>Difficile</span>
-            </div>
+            <FeelingPicker value={mood} onChange={setMood} />
           </div>
 
           {/* Notes */}
@@ -481,11 +507,11 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         </>
       )}
 
-      {readOnly && session.difficulty && (
+      {readOnly && describeFeeling(session) && (
         <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">RPE</span>
-            <span className="text-sm font-bold text-foreground">{session.difficulty}/10</span>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">Forme</span>
+            <span className="text-right text-sm font-bold text-foreground">{describeFeeling(session)}</span>
           </div>
         </div>
       )}
@@ -499,7 +525,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     </SwipeBackScreen>
     {confirmLeave && (
       <LeaveConfirmDialog
-        description="La durée, la difficulté et les notes modifiées ici seront perdues. Tes séries restent dans la séance."
+        description="La durée, la forme et les notes modifiées ici seront perdus. Tes séries restent dans la séance."
         onLeave={() => { setConfirmLeave(false); onBack(); }}
         onCancel={() => setConfirmLeave(false)}
       />

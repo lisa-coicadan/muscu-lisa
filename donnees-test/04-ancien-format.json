@@ -1,0 +1,435 @@
+{
+  "workoutTypes": [
+    {
+      "id": "o-squat",
+      "name": "Jambes",
+      "color": "189 94% 55%",
+      "exercises": [
+        {
+          "id": "o-e1",
+          "name": "squat smith",
+          "sets": 3,
+          "reps": 8,
+          "weight": 40
+        }
+      ]
+    },
+    {
+      "id": "o-haut",
+      "name": "Haut du corps",
+      "color": "262 83% 66%",
+      "exercises": [
+        {
+          "id": "o-e2",
+          "name": "dev militaire",
+          "sets": 4,
+          "reps": 8,
+          "weight": 22.5
+        },
+        {
+          "id": "o-e3",
+          "name": "Tractions",
+          "sets": 3,
+          "reps": 5,
+          "weight": 0
+        }
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "id": "os-0",
+      "date": "2026-10-02",
+      "workoutTypeId": "o-squat",
+      "workoutTypeName": "Jambes",
+      "startTime": 1790960400000,
+      "duration": 50,
+      "difficulty": 1,
+      "sets": [
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-1",
+      "date": "2026-10-09",
+      "workoutTypeId": "o-haut",
+      "workoutTypeName": "Haut du corps",
+      "startTime": 1791565200000,
+      "duration": 50,
+      "difficulty": 2,
+      "sets": [
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 1,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 2,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 3,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-2",
+      "date": "2026-10-16",
+      "workoutTypeId": "o-squat",
+      "workoutTypeName": "Jambes",
+      "startTime": 1792170000000,
+      "duration": 50,
+      "difficulty": 3,
+      "sets": [
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-3",
+      "date": "2026-10-23",
+      "workoutTypeId": "o-haut",
+      "workoutTypeName": "Haut du corps",
+      "startTime": 1792774800000,
+      "duration": 50,
+      "difficulty": 4,
+      "sets": [
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 1,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 2,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 3,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-4",
+      "date": "2026-10-30",
+      "workoutTypeId": "o-squat",
+      "workoutTypeName": "Jambes",
+      "startTime": 1793379600000,
+      "duration": 50,
+      "difficulty": 5,
+      "sets": [
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-5",
+      "date": "2026-11-06",
+      "workoutTypeId": "o-haut",
+      "workoutTypeName": "Haut du corps",
+      "startTime": 1793984400000,
+      "duration": 50,
+      "difficulty": 3,
+      "sets": [
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 1,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 2,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 3,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-6",
+      "date": "2026-11-13",
+      "workoutTypeId": "o-squat",
+      "workoutTypeName": "Jambes",
+      "startTime": 1794589200000,
+      "duration": 50,
+      "difficulty": 4,
+      "sets": [
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e1",
+          "exerciseName": "squat smith",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 40,
+          "completed": true
+        }
+      ]
+    },
+    {
+      "id": "os-7",
+      "date": "2026-11-20",
+      "workoutTypeId": "o-haut",
+      "workoutTypeName": "Haut du corps",
+      "startTime": 1795194000000,
+      "duration": 50,
+      "difficulty": 10,
+      "sets": [
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 1,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 2,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e2",
+          "exerciseName": "dev militaire",
+          "setNumber": 3,
+          "reps": 8,
+          "weight": 22.5,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 1,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 2,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        },
+        {
+          "exerciseId": "o-e3",
+          "exerciseName": "Tractions",
+          "setNumber": 3,
+          "reps": 5,
+          "weight": 0,
+          "completed": true
+        }
+      ]
+    }
+  ],
+  "weeklyGoal": 3,
+  "setupComplete": true,
+  "restDuration": 90,
+  "bodyWeightLogs": [],
+  "fiveThreeOne": {
+    "trainingMax": 70,
+    "currentCycle": 2,
+    "currentWeek": 3,
+    "startDate": "2026-09-02"
+  },
+  "squatSessionId": "o-squat",
+  "plannedSessions": [
+    {
+      "id": "op-1",
+      "date": "2026-11-29",
+      "workoutTypeId": "o-haut"
+    }
+  ]
+}

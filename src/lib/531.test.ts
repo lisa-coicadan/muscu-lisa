@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getWeekSets, getWeekLabel, computeNextFiveThreeOneWeekState } from './531';
+import { getWeekSets, getWeekLabel, computeNextFiveThreeOneWeekState, advanceFiveThreeOne, setFiveThreeOneWeek, fiveThreeOneMovementKey, isFiveThreeOneDone } from './531';
+import { Exercise, FiveThreeOneMethod, SetLog, WorkoutType } from './types';
 
 describe('getWeekSets', () => {
   it('computes week 1 (5s) sets rounded to nearest 2.5kg', () => {
@@ -101,5 +102,68 @@ describe('computeNextFiveThreeOneWeekState', () => {
   it('carries skipNextDeload forward untouched until week 3 is reached', () => {
     expect(computeNextFiveThreeOneWeekState({ currentWeek: 2, currentCycle: 2, skipNextDeload: true }))
       .toEqual({ currentWeek: 3, currentCycle: 2, skipNextDeload: true, cycleAdvanced: false });
+  });
+});
+
+const lift = (id: string, name: string, over: Partial<FiveThreeOneMethod> = {}, extra: Partial<Exercise> = {}): Exercise =>
+  ({ id, name, sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1, increment: 2.5, ...over }, ...extra });
+const types = (...exercises: Exercise[]): WorkoutType[] => exercises.map(e => ({ id: `t-${e.id}`, name: e.id, color: '0 0% 0%', exercises: [e] }));
+const state = (list: WorkoutType[]) => list.map(t => {
+  const m = t.exercises[0].method as FiveThreeOneMethod;
+  return [m.currentWeek, m.currentCycle, m.trainingMax];
+});
+
+describe('chaque mouvement avance seul', () => {
+  it('n’avance que le mouvement fait', () => {
+    const next = advanceFiveThreeOne(types(lift('s', 'Squat'), lift('b', 'Développé couché')), ['s'], false);
+    expect(state(next)).toEqual([[2, 1, 100], [1, 1, 100]]);
+  });
+
+  it('augmente son seul Training Max à la fin de son cycle', () => {
+    const next = advanceFiveThreeOne(types(lift('s', 'Squat', { currentWeek: 4 }), lift('b', 'Développé couché', { currentWeek: 4 })), ['s'], false);
+    expect(state(next)).toEqual([[1, 2, 102.5], [4, 1, 100]]);
+  });
+
+  it('garde ensemble le même mouvement placé dans deux séances', () => {
+    const next = advanceFiveThreeOne(types(lift('s1', 'Squat'), lift('s2', 'squat', {}, { equipment: 'barre' })), ['s1'], false);
+    expect(state(next)).toEqual([[2, 1, 100], [2, 1, 100]]);
+  });
+
+  it('laisse à part un autre matériel, ou le même mouvement réglé sur une autre semaine', () => {
+    const next = advanceFiveThreeOne(types(
+      lift('s', 'Développé couché'),
+      lift('h', 'Développé couché', {}, { equipment: 'halteres' }),
+      lift('o', 'Développé couché', { currentWeek: 3 }),
+    ), ['s'], false);
+    expect(state(next)).toEqual([[2, 1, 100], [1, 1, 100], [3, 1, 100]]);
+    expect(fiveThreeOneMovementKey({ name: 'Squat' })).not.toBe(fiveThreeOneMovementKey({ name: 'Squat', unilateral: true }));
+  });
+
+  it('pendant un deload, la séance compte comme semaine 4 puis le mouvement reprend la sienne', () => {
+    const next = advanceFiveThreeOne(types(lift('s', 'Squat', { currentWeek: 2 }), lift('b', 'Développé couché', { currentWeek: 2 })), ['s'], true);
+    expect(next[0].exercises[0].method).toMatchObject({ currentWeek: 2, currentCycle: 1, skipNextDeload: true, trainingMax: 100 });
+    expect(next[1].exercises[0].method).not.toHaveProperty('skipNextDeload');
+  });
+
+  it('une correction dans les Réglages ne touche que ce mouvement', () => {
+    const list = types(lift('s', 'Squat', { deloadResumeWeek: 2 }), lift('b', 'Développé couché'));
+    const next = setFiveThreeOneWeek(list, list[0].exercises[0], 3, 4);
+    expect(state(next)).toEqual([[3, 4, 100], [1, 1, 100]]);
+    expect((next[0].exercises[0].method as FiveThreeOneMethod).deloadResumeWeek).toBeUndefined();
+  });
+});
+
+describe('isFiveThreeOneDone', () => {
+  const set = (over: Partial<SetLog> = {}): SetLog => ({ exerciseId: 's', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 60, completed: true, ...over });
+
+  it('demande toutes les séries de travail, réussies ou en échec', () => {
+    expect(isFiveThreeOneDone([set(), set(), set({ failed: true, reps: 0 })], 's')).toBe(true);
+    expect(isFiveThreeOneDone([set(), set(), set({ completed: false })], 's')).toBe(false);
+  });
+
+  it('ignore les échauffements, et ne compte ni un test 1RM ni un autre exercice', () => {
+    expect(isFiveThreeOneDone([set(), set({ isWarmup: true, completed: false })], 's')).toBe(true);
+    expect(isFiveThreeOneDone([set({ isTestMax: true })], 's')).toBe(false);
+    expect(isFiveThreeOneDone([set({ exerciseId: 'b' })], 's')).toBe(false);
   });
 });

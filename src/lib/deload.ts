@@ -1,6 +1,7 @@
 import { AppData, DeloadIntensity, DeloadState, DeloadType, SessionLog, WorkoutType } from './types';
 import { computeSetTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { roundWeightSmart } from './weightRounding';
+import { isWeakSession } from './feeling';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -61,31 +62,29 @@ export function getConsecutiveTrainingWeeks(sessions: SessionLog[], sinceDate: s
 }
 
 // ---------------------------------------------------------------------------------------
-// Critère 2 — Fatigue (RPE), sur SessionLog.difficulty (RPE de fin de séance, pas le RPE
-// par exercice) : deux sous-conditions indépendantes, chacune peut déclencher seule.
+// Critère 2 — Fatigue, sur la forme notée en fin de séance (voir feeling.ts) : 3 séances
+// de musculation faibles sur les 5 dernières, sauf si un deload date de moins de 3 semaines.
 // ---------------------------------------------------------------------------------------
 
-const FATIGUE_WINDOW_DAYS = 14;
+const FATIGUE_SESSIONS = 5;
+const FATIGUE_WEAK_THRESHOLD = 3;
+const FATIGUE_COOLDOWN_DAYS = 21;
 
 export interface FatigueCriterion {
-  avgTrue: boolean;
-  avgValue: number | null;
-  consecutiveTrue: boolean;
+  triggered: boolean;
+  weakCount: number;
+  /** Combien des dernières séances ont une forme notée. */
+  ratedCount: number;
 }
 
-export function getFatigueCriterion(sessions: SessionLog[], now: Date): FatigueCriterion {
-  const rated = sessions.filter(s => s.difficulty !== undefined);
-
-  const last14 = rated.filter(s => daysBetween(now, parseISODate(s.date)) < FATIGUE_WINDOW_DAYS);
-  const avgValue = last14.length >= 4
-    ? Math.round((last14.reduce((sum, s) => sum + (s.difficulty ?? 0), 0) / last14.length) * 10) / 10
-    : null;
-  const avgTrue = avgValue !== null && avgValue >= 7.8;
-
-  const mostRecent3 = [...rated].sort((a, b) => b.date.localeCompare(a.date) || (b.startTime - a.startTime)).slice(0, 3);
-  const consecutiveTrue = mostRecent3.length === 3 && mostRecent3.every(s => (s.difficulty ?? 0) >= 8.5);
-
-  return { avgTrue, avgValue, consecutiveTrue };
+export function getFatigueCriterion(sessions: SessionLog[], now: Date, lastDeload?: string): FatigueCriterion {
+  const recent = [...sessions]
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.startTime - a.startTime))
+    .slice(0, FATIGUE_SESSIONS);
+  const weakCount = recent.filter(isWeakSession).length;
+  const ratedCount = recent.filter(s => s.feeling !== undefined).length;
+  const justDeloaded = !!lastDeload && daysBetween(now, parseISODate(lastDeload)) < FATIGUE_COOLDOWN_DAYS;
+  return { triggered: weakCount >= FATIGUE_WEAK_THRESHOLD && !justDeloaded, weakCount, ratedCount };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -122,17 +121,14 @@ export function getTonnageStagnationCriterion(
 }
 
 // ---------------------------------------------------------------------------------------
-// Alignement 5/3/1 : toutes les semaines 5/3/1 sont toujours synchronisées (voir 531.ts /
-// WorkoutTab.tsx), donc le premier exercice 5/3/1 trouvé reflète l'état partagé.
+// Alignement 5/3/1 : chaque mouvement suit sa propre semaine (voir 531.ts). Le deload
+// « préventif » peut attendre tant qu'aucun d'eux n'est arrivé à sa semaine 4.
 // ---------------------------------------------------------------------------------------
 
-export function getFiveThreeOneCurrentWeek(workoutTypes: WorkoutType[]): number | null {
-  for (const t of workoutTypes) {
-    for (const ex of t.exercises) {
-      if (ex.method?.type === '531') return ex.method.currentWeek;
-    }
-  }
-  return null;
+export function isFiveThreeOneDeloadAhead(workoutTypes: WorkoutType[]): boolean {
+  const weeks = workoutTypes.flatMap(t => t.exercises)
+    .flatMap(ex => (ex.method?.type === '531' ? [ex.method.currentWeek] : []));
+  return weeks.length > 0 && !weeks.includes(4);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -142,9 +138,9 @@ export function getFiveThreeOneCurrentWeek(workoutTypes: WorkoutType[]): number 
 export interface DeloadCriteria {
   time: boolean;
   timeWeeks: number;
-  fatigueAvg: boolean;
-  fatigueAvgValue: number | null;
-  fatigueConsecutive: boolean;
+  fatigue: boolean;
+  weakCount: number;
+  ratedCount: number;
   stagnation: boolean;
   // Raw tonnage window A-vs-B change (see getTonnageStagnationCriterion), exposed regardless
   // of the `stagnation` flag — lets a caller show "progression is healthy/up" reassurance
@@ -175,9 +171,8 @@ export function evaluateDeloadCriteria(data: AppData, now: Date = new Date()): D
   const sinceDate = getDeloadSinceDate(data, now);
   const timeWeeks = getConsecutiveTrainingWeeks(data.sessions, sinceDate);
   const time = timeWeeks >= 4;
-  const fatigue = getFatigueCriterion(data.sessions, now);
+  const fatigue = getFatigueCriterion(data.sessions, now, sinceDate);
   const stagnation = getTonnageStagnationCriterion(data.sessions, data.bodyWeightLogs, now);
-  const fatigueWindowWeeks = FATIGUE_WINDOW_DAYS / 7;
 
   const reasons: string[] = [];
   // Once a deload has actually happened, the count is explicitly framed as relative to it —
@@ -186,10 +181,7 @@ export function evaluateDeloadCriteria(data: AppData, now: Date = new Date()): D
   if (time) {
     reasons.push(sinceDate ? `${timeWeeks} semaines depuis ton dernier deload` : `${timeWeeks} semaines d'entraînement consécutives`);
   }
-  if (fatigue.avgTrue) {
-    reasons.push(`Moyenne RPE des ${fatigueWindowWeeks} dernières semaines : ${fatigue.avgValue!.toFixed(1).replace('.', ',')}`);
-  }
-  if (fatigue.consecutiveTrue) reasons.push('3 dernières séances très intenses (RPE ≥ 8,5)');
+  if (fatigue.triggered) reasons.push(`${fatigue.weakCount} des 5 dernières séances « À plat » ou « En dessous »`);
   if (stagnation.stagnant && stagnation.pctChange !== null) {
     const signed = `${stagnation.pctChange >= 0 ? '+' : ''}${stagnation.pctChange.toFixed(1).replace('.', ',')}%`;
     reasons.push(`Progression ralentie : tonnage quasi stable sur 2 semaines (${signed})`);
@@ -197,11 +189,10 @@ export function evaluateDeloadCriteria(data: AppData, now: Date = new Date()): D
 
   return {
     time, timeWeeks,
-    fatigueAvg: fatigue.avgTrue, fatigueAvgValue: fatigue.avgValue,
-    fatigueConsecutive: fatigue.consecutiveTrue,
+    fatigue: fatigue.triggered, weakCount: fatigue.weakCount, ratedCount: fatigue.ratedCount,
     stagnation: stagnation.stagnant,
     progressionPctChange: stagnation.pctChange,
-    anyTrue: time || fatigue.avgTrue || fatigue.consecutiveTrue || stagnation.stagnant,
+    anyTrue: time || fatigue.triggered || stagnation.stagnant,
     reasons,
   };
 }
@@ -215,10 +206,9 @@ export function shouldShowDeloadRecommendation(data: AppData, now: Date = new Da
   if (getActiveDeload(data, now)) return { show: false, criteria };
   if (data.deload?.dismissedUntil && toISODate(now) < data.deload.dismissedUntil) return { show: false, criteria };
   if (!criteria.anyTrue) return { show: false, criteria };
-  if (criteria.fatigueAvg || criteria.fatigueConsecutive || criteria.stagnation) return { show: true, criteria };
+  if (criteria.fatigue || criteria.stagnation) return { show: true, criteria };
 
-  const week531 = getFiveThreeOneCurrentWeek(data.workoutTypes);
-  if (week531 !== null && week531 !== 4 && criteria.timeWeeks < 5) {
+  if (isFiveThreeOneDeloadAhead(data.workoutTypes) && criteria.timeWeeks < 5) {
     return { show: false, criteria };
   }
   return { show: true, criteria };

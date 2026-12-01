@@ -1,0 +1,64 @@
+{
+  "__app": "fittrack",
+  "__version": 1,
+  "exportedAt": "2026-12-01T08:17:02.527Z",
+  "data": {
+    "workoutTypes": [
+      {
+        "id": "n-a",
+        "name": "Séance A",
+        "color": "189 94% 55%",
+        "programId": "p-n",
+        "exercises": [
+          {
+            "id": "n-1",
+            "name": "Squat",
+            "sets": 3,
+            "reps": 5,
+            "equipment": "barre"
+          },
+          {
+            "id": "n-2",
+            "name": "Pompes",
+            "sets": 3,
+            "reps": 10
+          }
+        ]
+      },
+      {
+        "id": "n-b",
+        "name": "Séance B",
+        "color": "322 100% 60%",
+        "programId": "p-n",
+        "exercises": [
+          {
+            "id": "n-3",
+            "name": "Développé couché",
+            "sets": 3,
+            "reps": 5,
+            "equipment": "barre"
+          }
+        ]
+      }
+    ],
+    "sessions": [],
+    "weeklyGoal": 3,
+    "setupComplete": true,
+    "restDuration": 90,
+    "bodyWeightLogs": [],
+    "programs": [
+      {
+        "id": "p-n",
+        "name": "Mon premier programme"
+      }
+    ],
+    "activeProgramId": "p-n",
+    "cardioSessions": [],
+    "cardioWeeklyGoal": 2,
+    "plannedSessions": [],
+    "trueOneRepMaxes": [],
+    "forceExercises": [],
+    "forceExerciseSelectionAcknowledged": true,
+    "rpeScaleV2": true
+  }
+}

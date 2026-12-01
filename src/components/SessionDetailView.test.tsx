@@ -46,3 +46,98 @@ describe('SessionDetailView — fermer « Supprimer la séance ? » en touchant 
     expect(onDelete).toHaveBeenCalledWith('s1');
   });
 });
+
+describe('SessionDetailView — une tentative ratée ne compte pas comme performance', () => {
+  const dc = (id: string, date: string, reussie: number, ratee: number): SessionLog => ({
+    id, date, workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, duration: 60,
+    sets: [
+      { exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: 1, reps: 1, weight: reussie, completed: true },
+      { exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: 2, reps: 1, weight: ratee, completed: true, failed: true },
+    ],
+  });
+
+  it('l’écarte du 1RM, de « Dernière fois » et de la progression', () => {
+    const avant = dc('s0', '2026-08-25', 40, 60);
+    const jour = dc('s1', '2026-09-01', 44, 70);
+    render(<SessionDetailView session={jour} data={{ ...DEFAULT_APP_DATA, sessions: [avant, jour] }} onClose={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByText('1RM: 45.5 kg')).toBeInTheDocument();
+    expect(screen.getByText(/^Dernière fois :/)).toHaveTextContent('Dernière fois : 40 kg × 1');
+    expect(screen.getByText('+10.2% vs séance précédente')).toBeInTheDocument();
+  });
+});
+
+describe('SessionDetailView — une séance ancienne', () => {
+  const bench = (id: string, date: string, weight: number, failed?: boolean): SessionLog => ({
+    ...session, id, date, sets: [{ exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: 1, reps: 8, weight, completed: true, failed }],
+  });
+  const voir = (vue: SessionLog, autres: SessionLog[]) => render(
+    <SessionDetailView session={vue} data={{ ...DEFAULT_APP_DATA, sessions: [...autres, vue] }} onClose={vi.fn()} onUpdate={vi.fn()} />,
+  );
+
+  it('se compare à la séance qui la précède, pas à une plus récente', () => {
+    voir(bench('s2', '2026-09-08', 40), [bench('s1', '2026-09-01', 35), bench('s3', '2026-09-15', 60)]);
+    expect(screen.getByText(/Dernière fois/)).toHaveTextContent('35 kg × 8');
+    expect(screen.getByText(/% vs séance précédente/)).toHaveTextContent('+14.4%');
+  });
+
+  it('la toute première n’a rien à quoi se comparer', () => {
+    voir(bench('s1', '2026-09-01', 35), [bench('s3', '2026-09-15', 60)]);
+    expect(screen.queryByText(/Dernière fois/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/vs séance précédente|à la séance précédente/)).not.toBeInTheDocument();
+  });
+
+  it('étiquette la série ratée « Raté »', () => {
+    voir(bench('s1', '2026-09-01', 60, true), []);
+    expect(screen.getByText('Raté').parentElement!.parentElement).toHaveTextContent('60 kg × 8');
+  });
+});
+
+describe('SessionDetailView — série ratée en gris', () => {
+  const doux = (weight: number, failed?: boolean): SessionLog => ({
+    ...session, id: 'sg', sets: [{ exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: 1, reps: 8, weight, completed: true, failed }],
+  });
+  it('affiche la charge d’une série ratée en gris, celle d’une série réussie en blanc', () => {
+    const { unmount } = render(<SessionDetailView session={doux(60, true)} data={{ ...DEFAULT_APP_DATA, sessions: [doux(60, true)] }} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    expect(screen.getByText('60 kg × 8')).toHaveClass('text-muted-foreground');
+    expect(screen.getByText('60 kg × 8')).not.toHaveClass('text-foreground');
+    unmount();
+    render(<SessionDetailView session={doux(60)} data={{ ...DEFAULT_APP_DATA, sessions: [doux(60)] }} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    expect(screen.getByText('60 kg × 8')).toHaveClass('text-foreground');
+  });
+});
+
+describe('SessionDetailView — corriger l’ancienne note à la main', () => {
+  const ouvrir = (difficulty: number | undefined) => {
+    const vue = { ...session, difficulty };
+    const onUpdate = vi.fn();
+    render(<SessionDetailView session={vue} data={{ ...DEFAULT_APP_DATA, sessions: [vue] }} onClose={vi.fn()} onUpdate={onUpdate} />);
+    fireEvent.click(screen.getByRole('button', { name: /modifier la séance/i }));
+    return onUpdate;
+  };
+
+  it('la baisse d’un cran et l’enregistre', () => {
+    const onUpdate = ouvrir(8);
+    fireEvent.click(screen.getByRole('button', { name: 'Baisser l’ancienne note' }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer/i }));
+    expect(onUpdate.mock.calls[0][0].difficulty).toBe(7);
+  });
+
+  it('la retire', () => {
+    const onUpdate = ouvrir(8);
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer l’ancienne note' }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer/i }));
+    expect(onUpdate.mock.calls[0][0].difficulty).toBeUndefined();
+  });
+
+  it('annuler la laisse intacte', () => {
+    const onUpdate = ouvrir(8);
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer l’ancienne note' }));
+    fireEvent.click(screen.getByRole('button', { name: /annuler/i }));
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('rien à corriger sans ancienne note', () => {
+    ouvrir(undefined);
+    expect(screen.queryByRole('button', { name: 'Retirer l’ancienne note' })).not.toBeInTheDocument();
+  });
+});

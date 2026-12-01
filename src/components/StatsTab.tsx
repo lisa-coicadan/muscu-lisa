@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSetTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
+import { computeSetTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { calculatePaceMinPerKm, formatCardioDuration, formatPace, formatCardioDistance } from '@/lib/cardio';
 import { Trophy, Scale, Crown, ChevronDown, Search, X, Plus, Dumbbell } from 'lucide-react';
@@ -25,7 +25,7 @@ interface StatsTabProps {
 }
 
 type PR = { name: string; e1rm: number; weight: number; reps: number; date: string };
-type DotRenderProps = { cx: number; cy: number; index: number; payload: { id: string; programName?: string; isCardio?: boolean; isDeload?: boolean; isPRTest?: boolean } };
+type DotRenderProps = { cx: number; cy: number; index: number; payload: { id: string; programName?: string; isDeload?: boolean; isPRTest?: boolean } };
 type E1rmDotProps = { cx: number; cy: number; index: number; payload: {
   date: number; e1rm: number | null; weight: number; reps: number;
 } };
@@ -94,8 +94,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const [volumeFilter, setVolumeFilter] = useState<string | null>(null);
   const [weeklyRange, setWeeklyRange] = useState<RangeFilter>('all');
   const [volumeRange, setVolumeRange] = useState<RangeFilter>('3m');
-  const [difficultyRange, setDifficultyRange] = useState<RangeFilter>('3m');
-  const [difficultySourceFilter, setDifficultySourceFilter] = useState<'all' | 'strength' | 'cardio'>('all');
   const [paceRange, setPaceRange] = useState<RangeFilter>('3m');
   const [paceActivityFilter, setPaceActivityFilter] = useState<CardioActivityType | null>(null);
   const [weeklyTimeRange, setWeeklyTimeRange] = useState<RangeFilter>('all');
@@ -115,7 +113,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const [searchOpen, setSearchOpen] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
-  const [previewSessionId, setPreviewSessionId] = useState<{ chart: 'volume' | 'difficulty'; id: string; cx: number; cy: number } | null>(null);
+  const [previewSessionId, setPreviewSessionId] = useState<{ chart: 'volume'; id: string; cx: number; cy: number } | null>(null);
 
   // Every distinct PARENT movement ever logged, regardless of weight (so bodyweight-only
   // tractions/dips are searchable too) — the candidate list for "rechercher un exercice".
@@ -330,50 +328,16 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
   // Assigns a stable color per distinct programName encountered (in order of first
   // appearance) so points from different programs are visually distinguishable at a glance.
-  // `startIndex` lets a caller reserve the first palette slot(s) for something else — the
-  // RPE chart reserves accent-blue (index 0) for cardio, so a program can never coincidentally
-  // land on the exact same hue used for the cardio marker.
-  const programColorFor = (points: { programName?: string }[], startIndex = 0) => {
+  const programColorFor = (points: { programName?: string }[]) => {
     const colors = new Map<string, string>();
     points.forEach(p => {
       if (p.programName && !colors.has(p.programName)) {
-        colors.set(p.programName, WORKOUT_COLORS[(startIndex + colors.size) % WORKOUT_COLORS.length]);
+        colors.set(p.programName, WORKOUT_COLORS[colors.size % WORKOUT_COLORS.length]);
       }
     });
     return colors;
   };
   const volumeProgramColors = useMemo(() => programColorFor(volumeData), [volumeData]);
-
-  // Difficulty over time — cardio isn't counted in weeklyGoal/tonnage, but RPE is
-  // tracked on the same /10 scale — worth seeing on the same effort-over-time chart,
-  // just visually distinct (cardio's accent-blue vs a program color) so the two aren't
-  // mistaken for each other.
-  const difficultyData = useMemo(() => {
-    const cutoff = rangeCutoffDate(difficultyRange);
-    const strengthPoints = difficultySourceFilter === 'cardio' ? [] : data.sessions
-      .filter(s => s.difficulty && s.difficulty > 0)
-      .filter(s => !cutoff || new Date(s.date + 'T00:00:00') >= cutoff)
-      .map(s => ({ rawDate: s.date, id: s.id, difficulty: s.difficulty || 0, type: s.workoutTypeName, programName: resolveProgramName(s, data), isCardio: false }));
-    const cardioPoints = difficultySourceFilter === 'strength' ? [] : (data.cardioSessions || [])
-      .filter(s => s.difficulty && s.difficulty > 0)
-      .filter(s => !cutoff || new Date(s.date + 'T00:00:00') >= cutoff)
-      .map(s => ({ rawDate: s.date, id: s.id, difficulty: s.difficulty || 0, type: s.activityType, programName: undefined as string | undefined, isCardio: true }));
-    return [...strengthPoints, ...cardioPoints]
-      .sort((a, b) => a.rawDate.localeCompare(b.rawDate))
-      .map(p => ({
-        id: p.id,
-        date: new Date(p.rawDate).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' }),
-        difficulty: p.difficulty,
-        type: p.type,
-        programName: p.programName,
-        isCardio: p.isCardio,
-      }));
-  }, [data, difficultyRange, difficultySourceFilter]);
-  // startIndex 2 (not 1): index 0 is reserved for cardio's hardcoded cyan dot color above,
-  // and index 1 is the exact violet the line itself is stroked with — without skipping it
-  // too, a single-program view's dots become the same hue as the line they sit on and
-  // nearly disappear into it.
-  const difficultyProgramColors = useMemo(() => programColorFor(difficultyData, 2), [difficultyData]);
 
   const cardioActivityTypesPresent = useMemo(() => {
     const set = new Set<CardioActivityType>();
@@ -470,7 +434,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   };
   const noData = data.sessions.length === 0;
   const activeTypes = data.workoutTypes.filter(t => !t.hidden);
-  // Deduplicated by name for the Tonnage/RPE filter buttons: a session name reused across
+  // Deduplicated by name for the Tonnage filter buttons: a session name reused across
   // programs (e.g. "Push") should offer a single filter button, not one per program.
   const activeTypeNames = Array.from(new Set(activeTypes.map(t => t.name))).filter(Boolean);
 
@@ -492,7 +456,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
   return (
     <>
-    <RememberedScreen id="stats:main" className="px-4 pt-12 pb-24 animate-tab-fade">
+    <RememberedScreen id="stats:main" className="px-4 pt-screen pb-24 animate-tab-fade">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">Statistiques</h1>
         <button
@@ -597,14 +561,14 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 </div>
                 {pr ? (
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    <span className="text-base font-bold text-primary">{pr.e1rm} kg</span>
+                    <span className="text-base font-bold text-success">{pr.e1rm} kg</span>
                     {' '}1RM théorique · <span className="text-sm font-semibold text-foreground">{pr.reps} × {formatWeightDisplay(pr.weight, name)}</span> — il y a {daysAgo(pr.date)}j
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground mt-0.5">Pas encore de série enregistrée pour ce mouvement.</p>
                 )}
                 {trueOneRM && (
-                  <p className="text-[10px] text-warning mt-0.5">Vrai 1RM : {trueOneRM.weight} kg</p>
+                  <p className="text-[10px] text-foreground mt-0.5">Vrai 1RM : {formatWeightDisplay(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</p>
                 )}
               </div>
             );
@@ -627,7 +591,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             <h3 className="text-sm font-semibold text-foreground flex-1">Record — {pr.name}</h3>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-primary text-glow-primary">{pr.e1rm} kg</span>
+            <span className="text-3xl font-bold text-success">{pr.e1rm} kg</span>
             <span className="text-sm text-muted-foreground">1RM théorique</span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
@@ -647,13 +611,13 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             {otherPRs.map(pr => {
               const d = daysAgo(pr.date);
               return (
-                <div key={pr.name} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2 border border-primary/15">
+                <div key={pr.name} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2 border border-border/40">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-foreground truncate">{pr.name}</p>
                     <p className="text-[10px] text-muted-foreground">Il y a {d} jour{d > 1 ? 's' : ''}</p>
                   </div>
                   <div className="text-right shrink-0 ml-2">
-                    <span className="text-sm font-bold text-primary">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span>
+                    <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span>
                     <p className="text-[10px] text-muted-foreground">1RM {pr.e1rm} kg</p>
                   </div>
                 </div>
@@ -680,7 +644,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-medium text-foreground">{name}</span>
                   <span className="text-[10px] text-muted-foreground">
-                    {points[0].e1rm} → <span className="text-primary font-bold">{points[points.length - 1].e1rm}</span> kg
+                    {points[0].e1rm} → <span className="text-foreground font-bold">{points[points.length - 1].e1rm}</span> kg
                   </span>
                 </div>
                 <ResponsiveContainer width="100%" height={100}>
@@ -725,7 +689,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 </ResponsiveContainer>
                 {selectedE1rmPoint[name] && (
                   <div className="text-center mt-1">
-                    <p className="text-[10px] text-primary font-medium">
+                    <p className="text-[10px] text-foreground font-medium">
                       {new Date(selectedE1rmPoint[name].date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })} : {formatWeightDisplay(selectedE1rmPoint[name].weight, name)} × {selectedE1rmPoint[name].reps}
                     </p>
                   </div>
@@ -912,113 +876,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             </div>
           ) : (
             <p className="text-xs text-muted-foreground text-center py-8">Aucune donnée pour ce type de séance</p>
-          )}
-        </div>
-      )}
-
-      {/* Difficulty Over Time */}
-      {(data.sessions.some(s => s.difficulty && s.difficulty > 0) ||
-        (data.cardioSessions || []).some(s => s.difficulty && s.difficulty > 0)) && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-foreground">Effort perçu (RPE /10)</h3>
-            <RangeButtons value={difficultyRange} onChange={setDifficultyRange} />
-          </div>
-          <div className="flex gap-1 mb-3">
-            {([['all', 'Tout'], ['strength', 'Muscu'], ['cardio', 'Cardio']] as const).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setDifficultySourceFilter(key)}
-                className={`touch-target inline-flex items-center justify-center px-2 rounded-lg text-[10px] font-medium transition-colors ${
-                  difficultySourceFilter === key ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {difficultyData.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-8">Aucune donnée pour ce filtre</p>
-          ) : (
-          <div className="relative">
-            <ResponsiveContainer width="100%" height={180}>
-              <LineChart data={difficultyData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-                <XAxis dataKey="date" tick={chartStyle} axisLine={false} tickLine={false} />
-                <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={30} domain={[0, 10]} />
-                <Line isAnimationActive={false}
-                  type="monotone"
-                  dataKey="difficulty"
-                  stroke="hsl(262 83% 66%)"
-                  strokeWidth={2.5}
-                  dot={(props: DotRenderProps) => {
-                    const color = props.payload.isCardio ? '189 94% 55%' : (difficultyProgramColors.get(props.payload.programName) || '240 8% 58%');
-                    return (
-                      <g
-                        key={`ddot-${props.index}`}
-                        onClick={() => setPreviewSessionId({ chart: 'difficulty', id: props.payload.id, cx: props.cx, cy: props.cy })}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <circle cx={props.cx} cy={props.cy} r={14} fill="transparent" />
-                        {/* Light ring so a dot still pops even when its color is close to
-                            (or, for a lone program, identical to) the line's own stroke. */}
-                        <circle cx={props.cx} cy={props.cy} r={4} fill="none" stroke="hsl(0 0% 100% / 0.85)" strokeWidth={1.25} />
-                        <circle cx={props.cx} cy={props.cy} r={3} fill={`hsl(${color})`} />
-                      </g>
-                    );
-                  }}
-                  style={{ filter: 'drop-shadow(0 0 5px hsl(262 83% 66% / 0.6))' }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-            {previewSessionId?.chart === 'difficulty' && (() => {
-              const point = difficultyData.find(p => p.id === previewSessionId.id);
-              if (!point) return null;
-              const session = point.isCardio ? undefined : data.sessions.find(s => s.id === previewSessionId.id);
-              const cardio = point.isCardio ? (data.cardioSessions || []).find(s => s.id === previewSessionId.id) : undefined;
-              if (!session && !cardio) return null;
-              const dotColor = point.isCardio ? 'hsl(189 94% 55%)' : 'hsl(262 83% 66%)';
-              return (
-                <div
-                  style={{ left: previewSessionId.cx, top: previewSessionId.cy, transform: 'translate(-50%, calc(-100% - 10px))' }}
-                  className="absolute z-10 w-36"
-                >
-                  <div style={tooltipStyle} className="px-2 py-1.5 relative">
-                    <button
-                      onClick={() => setPreviewSessionId(null)}
-                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-secondary flex items-center justify-center text-muted-foreground"
-                      aria-label="Fermer"
-                    >
-                      <X size={9} />
-                    </button>
-                    <p style={{ color: 'hsl(0 0% 95%)' }} className="text-[11px] mb-0.5">{point.date}</p>
-                    <p className="text-xs font-semibold mb-1" style={{ color: dotColor }}>RPE {point.difficulty}/10</p>
-                    {session && (
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="min-w-0">
-                          <p className="text-[9px] text-foreground/80 truncate">{session.workoutTypeName}</p>
-                          {resolveProgramName(session, data) && <p className="text-[8px] text-muted-foreground truncate">{resolveProgramName(session, data)}</p>}
-                        </div>
-                        <button
-                          onClick={() => { setViewingSession(session); setPreviewSessionId(null); }}
-                          className="shrink-0 w-6 h-6 flex items-center justify-center bg-primary/80 text-primary-foreground rounded-md"
-                          aria-label="Voir la séance complète"
-                        >
-                          <Plus size={12} />
-                        </button>
-                      </div>
-                    )}
-                    {cardio && (
-                      <p className="text-[9px] text-foreground/80">
-                        {cardio.activityType === 'Autre' ? (cardio.customActivityLabel || 'Autre') : cardio.activityType} · {formatCardioDuration(cardio.durationMinutes)}
-                        {cardio.distanceKm !== undefined && ` · ${formatCardioDistance(cardio.distanceKm, cardio.activityType)}`}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
           )}
         </div>
       )}

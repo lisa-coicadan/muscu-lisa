@@ -132,14 +132,29 @@ function migrateForceExerciseAcknowledgement(data: AppData): AppData {
   return { ...data, forceExerciseSelectionAcknowledged: false };
 }
 
+// Complète puis convertit des données enregistrées, quelle que soit leur ancienneté. Partagé
+// entre la lecture du stockage (loadData) et l'import depuis le premier écran (SetupWizard),
+// qui les met à l'écran sans passer par un rechargement. Chaque étape est idempotente.
+export function migrateData(stored: Partial<AppData>): AppData {
+  const parsed: AppData = { ...DEFAULT_APP_DATA, ...stored };
+  return pruneExpiredPlannedSessions(fixRpeOverflow(migrateRpeScale(migrateSessionProgramNames(migrateToPrograms(migrateForceExerciseAcknowledgement(migrateLegacyFiveThreeOne(parsed)))))));
+}
+
+// Point de départ sans rien à convertir (nouvelle installation, ou stockage illisible) : les
+// conversions ponctuelles sont marquées comme faites. Sans rpeScaleV2, des RPE saisis sur 10
+// avant la première réouverture seraient doublés au chargement suivant. Ce marqueur reste
+// hors de DEFAULT_APP_DATA, sinon une ancienne sauvegarde ne serait plus convertie.
+function freshData(): AppData {
+  return { ...DEFAULT_APP_DATA, forceExerciseSelectionAcknowledged: true, rpeScaleV2: true };
+}
+
 export function loadData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_APP_DATA, forceExerciseSelectionAcknowledged: true };
-    const parsed = { ...DEFAULT_APP_DATA, ...JSON.parse(raw) };
-    return pruneExpiredPlannedSessions(fixRpeOverflow(migrateRpeScale(migrateSessionProgramNames(migrateToPrograms(migrateForceExerciseAcknowledgement(migrateLegacyFiveThreeOne(parsed)))))));
+    if (!raw) return freshData();
+    return migrateData(JSON.parse(raw));
   } catch {
-    return { ...DEFAULT_APP_DATA, forceExerciseSelectionAcknowledged: true };
+    return freshData();
   }
 }
 

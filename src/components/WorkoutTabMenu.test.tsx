@@ -16,25 +16,29 @@ const query = (name: string | RegExp) => screen.queryByRole('button', { name });
 const curl: Exercise = { id: 'ex1', name: 'Curl pupitre', sets: 2, reps: 10 };
 const rows: Exercise = { id: 'ex2', name: 'Rowing poulie', sets: 2, reps: 10 };
 
+// Réglages et actions rangés dans « ⋯ » : absents de la carte, disponibles dans le pop-up.
 const MOVED = [
   'Activer le mode drop set pour cet exercice',
-  'Lier cet exercice à un autre en superset',
-  'Unilatéral / équipement pour Curl pupitre',
+  'Lier avec Rowing poulie',
+  'Unilatéral pour Curl pupitre',
   'Ajouter une note pour Curl pupitre',
-  'Noter le RPE pour Curl pupitre',
 ];
+const material = (name: string) => screen.queryByLabelText(`Matériel de ${name}`) as HTMLSelectElement | null;
+const pick = (name: string, value: string) => fireEvent.change(material(name)!, { target: { value } });
 
 describe("menu ⋯ de la carte d'exercice en séance", () => {
-  it('range les cinq actions, et laisse la poignée, l\'historique et le renommage visibles', () => {
+  it('range les réglages et actions, et laisse la poignée, l\'historique et le renommage visibles', () => {
     start([curl, rows]);
     MOVED.forEach(name => expect(query(name)).not.toBeInTheDocument());
+    expect(material('Curl pupitre')).not.toBeInTheDocument();
     expect(query('Historique de Curl pupitre')).toBeInTheDocument();
     expect(query('Changer le nom de Curl pupitre pour cette séance')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Réorganiser' }).length).toBeGreaterThan(0);
 
     click('Options de Curl pupitre');
     MOVED.forEach(name => expect(query(name)).toBeInTheDocument());
-  });
+    expect(material('Curl pupitre')).toBeInTheDocument();
+  }, 20_000); // beaucoup de recherches par nom : dépasse 5 s quand toute la suite tourne en parallèle
 
   it('place « ⋯ » sur la ligne du titre, avec la poignée, l\'historique et le renommage', () => {
     start([curl]);
@@ -54,49 +58,82 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(pencil.parentElement!.lastElementChild).toBe(pencil);
   });
 
-  it('note le RPE depuis le menu, et la valeur reste visible menu fermé', () => {
+  it('règle le matériel et l’unilatéral dans le pop-up, qui reste ouvert', () => {
     start([curl]);
     click('Options de Curl pupitre');
-    click('Noter le RPE pour Curl pupitre');
-    click('Enregistrer');
-    expect(query('Noter le RPE pour Curl pupitre')).not.toBeInTheDocument();
-    expect(screen.getByText('RPE 5/10')).toBeInTheDocument();
+    pick('Curl pupitre', 'halteres');
+    click('Unilatéral pour Curl pupitre');
+    expect(material('Curl pupitre')!.value).toBe('halteres');
+    expect(query('Unilatéral pour Curl pupitre')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('(pour cette séance)')).toBeInTheDocument();
+
+    // « Non précisé » le retire ; le réglage par défaut se retrouve d'un toucher.
+    pick('Curl pupitre', '');
+    expect(material('Curl pupitre')!.value).toBe('');
+    click('Revenir au réglage par défaut');
+    expect(query('Unilatéral pour Curl pupitre')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it("ouvre le réglage d'équipement depuis le menu", () => {
+  it('« Drop set » montre « + Drop set » sous chaque série, comme avant', () => {
     start([curl]);
     click('Options de Curl pupitre');
-    click('Unilatéral / équipement pour Curl pupitre');
-    expect(screen.getByLabelText('Équipement de Curl pupitre')).toBeInTheDocument();
+    expect(query(/^Drop set après/)).not.toBeInTheDocument();
+    click('Activer le mode drop set pour cet exercice');
+    const plus = screen.getAllByRole('button', { name: /\+ Drop set/ });
+    expect(plus).toHaveLength(curl.sets);
+    fireEvent.click(plus[1]);
+    expect(screen.getByText('Drop 1')).toBeInTheDocument();
+  });
+
+  it('met « Note » tout en haut, et les exercices à lier deux par ligne', () => {
+    start([curl, rows]);
+    click('Options de Curl pupitre');
+    const note = query('Ajouter une note pour Curl pupitre')!;
+    const buttons = Array.from(screen.getByRole('dialog', { hidden: true }).querySelectorAll('button'));
+    expect(buttons[0]).toBe(note);
+    const link = query('Lier avec Rowing poulie')!;
+    expect(link.parentElement).toHaveClass('grid-cols-2');
+    expect(link).toHaveClass('min-h-11');
+  });
+
+  it('propose les cinq matériels dans un menu déroulant, à part de l’unilatéral', () => {
+    start([curl]);
+    click('Options de Curl pupitre');
+    const select = material('Curl pupitre')!;
+    expect([...select.options].map(o => o.textContent)).toEqual(['Non précisé', 'Barre', 'Haltères', 'Machine', 'Smith', 'Poulie']);
+    expect(select).toHaveClass('min-h-11');
+    expect(select).not.toContainElement(query('Unilatéral pour Curl pupitre'));
   });
 
   it('existe aussi sur une carte Cluster, sans Drop set ni Lier', () => {
     start([{ id: 'ex1', name: 'Face pull', sets: 3, reps: 5, method: { type: 'cluster', trainingMax: 60 } }]);
-    expect(query('Noter le RPE pour Face pull')).not.toBeInTheDocument();
     click('Options de Face pull');
     expect(query('Ajouter une note pour Face pull')).toBeInTheDocument();
-    expect(query('Noter le RPE pour Face pull')).toBeInTheDocument();
     expect(query(/drop set pour cet exercice/i)).not.toBeInTheDocument();
+    expect(query(/^Lier avec/)).not.toBeInTheDocument();
+    expect(material('Face pull')).toBeInTheDocument();
   });
 
-  it("n'offre pas de note RPE globale sur un mouvement Force, noté série par série", () => {
-    start([{ id: 'ex1', name: 'Tractions', sets: 2, reps: 5 }]);
-    click('Options de Tractions');
-    expect(query('Ajouter une note pour Tractions')).toBeInTheDocument();
-    expect(query('Noter le RPE pour Tractions')).not.toBeInTheDocument();
+  it('ne contient plus la note d’effort, demandée sur la carte', () => {
+    start([curl]);
+    click('Options de Curl pupitre');
+    expect(query(/RPE/)).not.toBeInTheDocument();
   });
 
-  it('existe sur un superset : drop set et équipement des deux exercices dans le menu, Délier visible', () => {
+  it('existe sur un superset : drop set et matériel des deux exercices dans le pop-up, Délier visible', () => {
     start([curl, rows]);
     click('Options de Curl pupitre');
-    click('Lier cet exercice à un autre en superset');
-    click('Rowing poulie');
+    click('Lier avec Rowing poulie');
     expect(query('Délier le superset Curl pupitre + Rowing poulie')).toBeInTheDocument();
-    expect(query('Unilatéral / équipement pour Rowing poulie')).not.toBeInTheDocument();
+    expect(query('Unilatéral pour Rowing poulie')).not.toBeInTheDocument();
 
     click('Options du superset Curl pupitre + Rowing poulie');
-    expect(query('Activer le mode drop set pour ce superset')).toBeInTheDocument();
-    expect(query('Unilatéral / équipement pour Curl pupitre')).toBeInTheDocument();
-    expect(query('Unilatéral / équipement pour Rowing poulie')).toBeInTheDocument();
+    ['Unilatéral pour Curl pupitre', 'Unilatéral pour Rowing poulie', 'Activer le mode drop set pour ce superset'].forEach(name =>
+      expect(query(name)).toBeInTheDocument(),
+    );
+    expect(material('Rowing poulie')).toBeInTheDocument();
+    click('Activer le mode drop set pour ce superset');
+    fireEvent.click(screen.getAllByRole('button', { name: /\+ Drop set/ })[1]);
+    expect(screen.getByText('Drop 1')).toBeInTheDocument();
   });
 });

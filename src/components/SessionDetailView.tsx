@@ -1,10 +1,17 @@
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, calculate1RM, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
+import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
+import { sessionsBefore } from '@/lib/sessionOrder';
+import { getPlannedReps, isAllowedReps } from '@/lib/missedReps';
+import RpeSlider from './RpeSlider';
+import { formatRpe } from '@/lib/effort';
+import FeelingPicker from './FeelingPicker';
+import LegacyDifficulty from './LegacyDifficulty';
+import { describeFeeling, isWeakSession, FeelingRecord } from '@/lib/feeling';
 
 interface SessionDetailViewProps {
   session: SessionLog;
@@ -86,6 +93,10 @@ function downloadBlob(blob: Blob, filename: string): void {
 const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: SessionDetailViewProps) => {
   const [showConfirm, setShowConfirm] = useState(false);
   const [editing, setEditing] = useState(false);
+  // La séance, puis sa modification, s'ouvrent chacune en haut.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [editing, session.id]);
   const recapRef = useRef<HTMLDivElement>(null);
   // Pre-loaded ahead of the share click (see the effect below) so handleShare has zero
   // `await` before it can call navigator.share — iOS Safari only allows the Web Share API
@@ -114,7 +125,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   // committing it, forcing a full select-all to overwrite instead of just deleting.
   const [editRepsDraft, setEditRepsDraft] = useState<Record<number, string>>({});
   const [editDuration, setEditDuration] = useState(0);
-  const [editDifficulty, setEditDifficulty] = useState(5);
+  const [editMood, setEditMood] = useState<FeelingRecord>({});
+  const [editDifficulty, setEditDifficulty] = useState<number | undefined>(undefined);
   const [editNotes, setEditNotes] = useState('');
   const [editDate, setEditDate] = useState('');
   const [editExerciseDifficulty, setEditExerciseDifficulty] = useState<Record<string, number>>({});
@@ -128,18 +140,19 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   // but don't count toward tonnage — a warm-up ramp isn't real training volume.
   const totalVolume = completedSets.filter(s => !s.isWarmup).reduce((acc, s) => acc + computeSetTonnage(s, sessionBodyWeight), 0);
 
-  const getLastPerformance = useCallback((exerciseName: string, excludeSessionId: string) => {
-    for (let i = data.sessions.length - 1; i >= 0; i--) {
-      const s = data.sessions[i];
-      if (s.id === excludeSessionId) continue;
-      const matchingSets = s.sets.filter(set => set.exerciseName === exerciseName && set.completed && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
+  // Toutes les comparaisons de cette vue partent des séances antérieures à celle affichée.
+  const earlierSessions = useMemo(() => sessionsBefore(data.sessions, session), [data.sessions, session]);
+
+  const getLastPerformance = useCallback((exerciseName: string) => {
+    for (const s of earlierSessions) {
+      const matchingSets = s.sets.filter(set => set.exerciseName === exerciseName && set.completed && !set.failed && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
       if (matchingSets.length > 0) {
         const best = matchingSets.reduce((b, set) => set.weight > b.weight ? set : b, matchingSets[0]);
         return { weight: best.weight, reps: best.reps, date: s.date };
       }
     }
     return null;
-  }, [data.sessions]);
+  }, [earlierSessions]);
 
   const groupSets = (sets: SetLog[]) => {
     const map: Record<string, SetLog[]> = {};
@@ -178,18 +191,16 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
 
   // Progression vs last session of same type
   const progressions = useMemo(() => {
-    const lastSession = data.sessions
-      .filter(s => s.workoutTypeId === session.workoutTypeId && s.id !== session.id)
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const lastSession = earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
     if (!lastSession) return {};
 
     const lastSessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, lastSession.date);
     const result: Record<string, { weightDiff: number; repDiff: number; e1rmDiff: number; e1rmPct: number }> = {};
     groupedExercises.forEach(([name, sets]) => {
-      const bestSet = sets.reduce((best, s) => effectiveE1RM(s, sessionBodyWeight) > effectiveE1RM(best, sessionBodyWeight) ? s : best, sets[0]);
+      const bestSet = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
       const lastSets = lastSession.sets.filter(s => s.exerciseName === name && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
-      if (lastSets.length === 0) return;
-      const lastBest = lastSets.reduce((best, s) => effectiveE1RM(s, lastSessionBodyWeight) > effectiveE1RM(best, lastSessionBodyWeight) ? s : best, lastSets[0]);
+      const lastBest = bestSuccessfulSet(lastSets, s => effectiveE1RM(s, lastSessionBodyWeight));
+      if (!bestSet || !lastBest) return;
       const current1RM = effectiveE1RM(bestSet, sessionBodyWeight);
       const last1RM = effectiveE1RM(lastBest, lastSessionBodyWeight);
       result[name] = {
@@ -200,13 +211,11 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
       };
     });
     return result;
-  }, [data.sessions, data.bodyWeightLogs, session, groupedExercises, sessionBodyWeight]);
+  }, [earlierSessions, data.bodyWeightLogs, session, groupedExercises, sessionBodyWeight]);
 
   // Overall session comparison
   const overallComparison = useMemo(() => {
-    const lastSession = data.sessions
-      .filter(s => s.workoutTypeId === session.workoutTypeId && s.id !== session.id)
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const lastSession = earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
     if (!lastSession) return null;
 
     const lastCompleted = lastSession.sets.filter(s => s.completed);
@@ -224,7 +233,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
     else if (volDiff < -2 || avg1RMDiff < -1) verdict = 'below';
 
     return { volDiff: Math.round(volDiff * 10) / 10, avg1RMDiff: Math.round(avg1RMDiff * 10) / 10, verdict };
-  }, [data.sessions, data.bodyWeightLogs, session, totalVolume, progressions]);
+  }, [earlierSessions, data.bodyWeightLogs, session, totalVolume, progressions]);
 
   const sessionDate = new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
@@ -243,7 +252,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
     // and then hitting "Annuler" would leave the change applied anyway.
     setEditSets(completedSets.map(s => ({ ...s })));
     setEditDuration(session.duration || 0);
-    setEditDifficulty(session.difficulty || 5);
+    setEditMood({ feeling: session.feeling, feelingReasons: session.feelingReasons });
+    setEditDifficulty(session.difficulty);
     setEditNotes(session.notes || '');
     setEditDate(session.date);
     setEditExerciseDifficulty(session.exerciseDifficulty || {});
@@ -270,6 +280,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
       date: editDate,
       sets: editSets,
       duration: editDuration || 60,
+      ...editMood,
       difficulty: editDifficulty,
       exerciseDifficulty: mergedExerciseDifficulty,
       notes: editNotes,
@@ -282,6 +293,15 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
     // she's clearing it to type a new number — finalized on blur instead
     // (finalizeEditWeightOnBlur/finalizeEditRepsOnBlur). 0kg is a legitimate value on any
     // exercise.
+    // Même règle qu'en séance : une série échouée reste sous le nombre de reps prévu.
+    if (field === 'reps' && value !== '' && !isAllowedReps(editSets[index], parseInt(value.replace(',', '.'), 10) || 0)) {
+      setEditRepsDraft(prev => {
+        const next = { ...prev };
+        delete next[index];
+        return next;
+      });
+      return;
+    }
     if (field === 'weight') {
       // Track exactly what she's typing, independent of the committed number below — a
       // controlled <input value={s.weight}> would otherwise get reformatted back to a bare
@@ -529,8 +549,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
       const drawExerciseBody = (entry: [string, SetLog[]], cyStart: number, innerLeft: number, innerRight: number, prefix?: string): number => {
         const [name, sets] = entry;
         let cy = cyStart;
-        const bestSet = sets.reduce((b, s) => effectiveE1RM(s, sessionBodyWeight) > effectiveE1RM(b, sessionBodyWeight) ? s : b, sets[0]);
-        const e1rm = effectiveE1RM(bestSet, sessionBodyWeight);
+        const bestSet = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
+        const e1rm = bestSet ? effectiveE1RM(bestSet, sessionBodyWeight) : 0;
         const prog = progressions[name];
         const exerciseId = sets[0]?.exerciseId;
         const rpe = exerciseId ? session.exerciseDifficulty?.[exerciseId] : undefined;
@@ -552,14 +572,14 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           ctx.font = "500 24px 'Space Grotesk', -apple-system, sans-serif";
           if (draw) {
             ctx.fillStyle = mutedColor;
-            ctx.fillText(`RPE ${rpe}/10`, innerLeft, cy);
+            ctx.fillText(`RPE ${formatRpe(rpe)}/10`, innerLeft, cy);
           }
           cy += 34;
         }
 
         // "Dernière fois" is shown on screen (getLastPerformance) but used to silently
         // disappear from the shared PNG — same info, drawn here too.
-        const lastPerf = getLastPerformance(name, session.id);
+        const lastPerf = getLastPerformance(name);
         if (lastPerf) {
           ctx.font = "400 22px 'Space Grotesk', -apple-system, sans-serif";
           if (draw) {
@@ -675,7 +695,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
 
         const secondary: string[] = [`Séries ${completedSets.length}`];
         if (session.duration) secondary.push(`Durée ${session.duration} min`);
-        if (session.difficulty) secondary.push(`RPE ${session.difficulty}/10`);
+        // L'image partagée donne la forme, jamais ses raisons (sommeil, douleur…).
+        const form = describeFeeling({ feeling: session.feeling, difficulty: session.difficulty });
+        if (form) secondary.push(session.feeling ? `Forme : ${form}` : form);
         if (secondary.length > 0) {
           ctx.font = "500 26px 'Space Grotesk', -apple-system, sans-serif";
           if (draw) {
@@ -802,7 +824,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   if (editing) {
     const editGrouped = groupSets(editSets);
     return (
-      <div className="px-4 pt-12 pb-24 animate-tab-fade">
+      <div className="px-4 pt-screen pb-24 animate-tab-fade">
         <div className="flex items-center gap-3 mb-6">
           <button onClick={cancelEdit} className="text-muted-foreground touch-target p-1">
             <X size={20} />
@@ -852,27 +874,17 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                     const avg = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
                     return (
                       <p className="text-[10px] text-accent-blue font-medium mb-3">
-                        RPE moyen des séries : {avg}/10
+                        RPE moyen des séries : {formatRpe(avg)}/10
                       </p>
                     );
                   })()
                 ) : (
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-[10px] text-muted-foreground shrink-0">RPE</span>
-                    <input
-                      type="range"
-                      min={1}
-                      max={10}
-                      step={1}
-                      value={editExerciseDifficulty[exerciseId] ?? 5}
-                      onChange={e => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: parseInt(e.target.value) }))}
-                      className="flex-1 accent-accent-blue"
-                      aria-label={`RPE, ${name}`}
-                    />
-                    <span className="text-xs text-accent-blue font-mono w-10 text-right shrink-0">
-                      {editExerciseDifficulty[exerciseId] ?? '—'}/10
-                    </span>
-                  </div>
+                  <RpeSlider
+                    value={editExerciseDifficulty[exerciseId]}
+                    onChange={rpe => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: rpe }))}
+                    label={`RPE, ${name}`}
+                    className="mb-3 py-1"
+                  />
                 )}
                 <div className="space-y-2">
                   {sets.map((s, localIdx) => {
@@ -894,7 +906,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                           <span className="text-muted-foreground text-xs">kg ×</span>
                           <input
                             type="number"
-                            value={editRepsDraft[gi] ?? (s.reps || '')}
+                            value={editRepsDraft[gi] ?? (s.failed ? s.reps : (s.reps || ''))}
+                            aria-label={`Répétitions série ${localIdx + 1}, ${name}`}
                             onChange={e => updateEditSet(gi, 'reps', e.target.value)}
                             onFocus={e => e.target.select()}
                             onBlur={e => finalizeEditRepsOnBlur(gi, e.target.value)}
@@ -905,6 +918,11 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                             <X size={14} />
                           </button>
                         </div>
+                        {s.failed && (
+                          <p className="text-[10px] text-destructive mt-1 pl-10">
+                            Échec{getPlannedReps(s) !== undefined ? ` · moins de ${getPlannedReps(s)} rep${getPlannedReps(s)! > 1 ? 's' : ''}` : ''}
+                          </p>
+                        )}
                         <div className="flex items-center gap-3 flex-wrap mt-1.5 pl-10">
                           <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
                             <input
@@ -920,7 +938,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                               type="checkbox"
                               checked={!!s.dropSetStage}
                               onChange={e => updateEditSetTags(gi, { dropSetStage: e.target.checked ? 1 : undefined })}
-                              className="w-3.5 h-3.5 accent-warning"
+                              className="w-3.5 h-3.5 accent-accent-blue"
                             />
                             Drop set
                           </label>
@@ -946,22 +964,12 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                           </select>
                         </div>
                         {isForceFocusExercise({ name }) && !s.isWarmup && (
-                          <div className="flex items-center gap-2 mt-1.5 pl-10">
-                            <span className="text-[10px] text-muted-foreground shrink-0">RPE</span>
-                            <input
-                              type="range"
-                              min={1}
-                              max={10}
-                              step={1}
-                              value={s.rpe ?? 5}
-                              onChange={e => updateEditSetTags(gi, { rpe: parseInt(e.target.value, 10) })}
-                              className="flex-1 accent-accent-blue"
-                              aria-label={`RPE série ${localIdx + 1}, ${name}`}
-                            />
-                            <span className="text-[10px] text-accent-blue font-mono w-8 text-right shrink-0">
-                              {s.rpe ?? '—'}/10
-                            </span>
-                          </div>
+                          <RpeSlider
+                            value={s.rpe}
+                            onChange={rpe => updateEditSetTags(gi, { rpe })}
+                            label={`RPE série ${localIdx + 1}, ${name}`}
+                            className="mt-1.5 py-1 pl-10"
+                          />
                         )}
                       </div>
                     );
@@ -996,22 +1004,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           />
         </div>
 
-        {/* RPE */}
+        {/* Forme */}
         <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <label className="text-xs text-muted-foreground">RPE</label>
-            <span className="text-sm font-bold text-foreground">{editDifficulty}/10</span>
-          </div>
-          <input
-            type="range"
-            min={1} max={10}
-            value={editDifficulty}
-            onChange={e => setEditDifficulty(parseInt(e.target.value))}
-            className="w-full accent-primary h-2"
-          />
-          <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-            <span>Facile</span><span>Difficile</span>
-          </div>
+          <FeelingPicker value={editMood} onChange={setEditMood} />
+          <LegacyDifficulty value={editDifficulty} onChange={setEditDifficulty} />
         </div>
 
         {/* Notes */}
@@ -1039,7 +1035,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
 
   // =========== READ-ONLY MODE ===========
   return (
-    <div className="px-4 pt-12 pb-24 animate-tab-fade">
+    <div className="px-4 pt-screen pb-24 animate-tab-fade">
       {/* Delete confirmation modal */}
       {showConfirm && (
         <div
@@ -1136,10 +1132,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           two unrelated solo cards here vs a single paired panel on the canvas). */}
       {(() => {
         const renderExerciseCard = ([name, sets]: [string, SetLog[]]) => {
-          const best = sets.reduce((b, s) => effectiveE1RM(s, sessionBodyWeight) > effectiveE1RM(b, sessionBodyWeight) ? s : b, sets[0]);
-          const e1rm = effectiveE1RM(best, sessionBodyWeight);
+          const best = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
+          const e1rm = best ? effectiveE1RM(best, sessionBodyWeight) : 0;
           const prog = progressions[name];
-          const lastPerf = getLastPerformance(name, session.id);
+          const lastPerf = getLastPerformance(name);
           const rpe = session.exerciseDifficulty?.[sets[0].exerciseId];
           return (
             <div key={name}>
@@ -1147,10 +1143,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                 <h3 className="text-sm font-semibold text-foreground">{name}</h3>
                 <div className="flex items-center gap-2 shrink-0">
                   {rpe !== undefined && (
-                    <span className="text-[10px] text-accent-blue font-medium">RPE {rpe}/10</span>
+                    <span className="text-[10px] text-accent-blue font-medium">RPE {formatRpe(rpe)}/10</span>
                   )}
                   {e1rm > 0 && (
-                    <span className="text-xs text-primary font-medium">1RM: {e1rm} kg</span>
+                    <span className="text-xs text-foreground font-medium">1RM: {e1rm} kg</span>
                   )}
                 </div>
               </div>
@@ -1162,8 +1158,11 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
               <div className="space-y-1.5 mb-2">
                 {sets.map((s, i) => (
                   <div key={i} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2">
-                    <span className="text-xs text-muted-foreground">Série {i + 1}</span>
-                    <span className="text-sm text-foreground font-mono">{formatWeightDisplay(s.weight, name)} × {s.reps}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">Série {i + 1}</span>
+                      {s.failed && <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>}
+                    </span>
+                    <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {s.reps}</span>
                   </div>
                 ))}
               </div>
@@ -1210,12 +1209,12 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
         );
       })()}
 
-      {/* RPE & Notes */}
-      {session.difficulty && (
+      {/* Forme & Notes */}
+      {describeFeeling(session) && (
         <div className="glass-card p-4 mb-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">RPE</span>
-            <span className="text-sm font-bold text-foreground">{session.difficulty}/10</span>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">Forme</span>
+            <span className={`text-right text-sm font-bold ${isWeakSession(session) ? 'text-warning' : 'text-foreground'}`}>{describeFeeling(session)}</span>
           </div>
         </div>
       )}

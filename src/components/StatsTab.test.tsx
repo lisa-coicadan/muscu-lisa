@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import StatsTab from './StatsTab';
 import { generateDemoData } from '@/lib/demoData';
+import { DEFAULT_APP_DATA } from '@/lib/types';
 
 describe('Stats — le haut d\'abord, les graphiques ensuite', () => {
   beforeEach(() => {
@@ -32,5 +33,31 @@ describe('Stats — le haut d\'abord, les graphiques ensuite', () => {
     expect(screen.queryByRole('status', { name: 'Chargement des graphiques' })).not.toBeInTheDocument();
     expect(screen.getByText('Séances par semaine')).toBeInTheDocument();
     expect(screen.getByText('Tonnage par séance (kg)')).toBeInTheDocument();
+    // La note de séance n'a plus de courbe : l'effort se lit avec la charge, dans l'historique.
+    expect(screen.queryByText(/Ressenti des séances/)).not.toBeInTheDocument();
   }, 20000);
+});
+
+describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
+  beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  const vrai = (exerciseName: string, weight: number) => ({ id: exerciseName, date: '2026-09-01', exerciseName, weight });
+
+  it('compte à partir du poids du corps pour tractions, dips et muscle up', () => {
+    render(<StatsTab
+      data={{
+        ...DEFAULT_APP_DATA,
+        // Pesée ultérieure plus lourde : c'est celle du jour du test qui compte.
+        bodyWeightLogs: [{ date: '2026-08-01', weight: 61.5 }, { date: '2026-10-01', weight: 70 }],
+        forceExercises: ['Squat', 'Tractions lestées', 'Muscle up'],
+        trueOneRepMaxes: [vrai('Squat', 87.5), vrai('Tractions lestées', 72.7), vrai('Muscle up', 51.5)],
+      }}
+      onUpdateSession={vi.fn()}
+      onUpdateData={vi.fn()}
+    />);
+    expect(screen.getByText('Vrai 1RM : 87.5 kg')).toBeInTheDocument();
+    expect(screen.getByText('Vrai 1RM : pdc +11.2 kg')).toBeInTheDocument();
+    expect(screen.getByText('Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
+  });
 });

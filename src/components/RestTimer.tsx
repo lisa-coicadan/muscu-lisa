@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, scheduleBeep, cancelBeep, canRingInSilentMode, getRingInSilentMode, setRingInSilentMode } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
@@ -29,13 +29,16 @@ function saveCorner(corner: Corner) {
   try { localStorage.setItem(CORNER_STORAGE_KEY, corner); } catch { /* ignore */ }
 }
 
-// Bottom stays a fixed 96px (clears the bottom tab bar, unchanged from the original,
-// already-tested position) — top needs the notch/status-bar safe area instead, since
-// nothing else on this fixed/portaled overlay accounts for it.
+// En bas : au-dessus de la barre d'onglets (64px + son filet), qui s'agrandit de la zone de
+// l'indicateur d'accueil sur les iPhone sans bouton — une distance fixe la chevauchait. En
+// haut : sous la barre d'état et sa bande floutée (même marge que `.pt-screen`).
+export const BOTTOM_OFFSET = 'max(96px, calc(env(safe-area-inset-bottom, 0px) + 80px))';
+export const TOP_OFFSET = 'calc(env(safe-area-inset-top, 0px) + 32px)';
+
 function cornerStyle(corner: Corner): CSSProperties {
   const style: CSSProperties = { position: 'fixed' };
-  if (corner.startsWith('top')) style.top = 'calc(env(safe-area-inset-top, 0px) + 16px)';
-  else style.bottom = 96;
+  if (corner.startsWith('top')) style.top = TOP_OFFSET;
+  else style.bottom = BOTTOM_OFFSET;
   if (corner.endsWith('left')) style.left = 16;
   else style.right = 16;
   return style;
@@ -87,6 +90,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const [customMin, setCustomMin] = useState('');
   const [customSec, setCustomSec] = useState('');
   const [corner, setCorner] = useState<Corner>(loadCorner);
+  const [ringInSilent, setRingInSilent] = useState(getRingInSilentMode);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const endAtRef = useRef<number | null>(null);
   const scheduledBeepRef = useRef<OscillatorNode[]>([]);
@@ -296,10 +300,13 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
 
-  // Drag-to-reposition on the collapsed circle only — a 10px threshold before it counts
-  // as a drag (rather than a tap) keeps normal taps opening the panel as before, and the
-  // bubble visually follows the finger via a transform so it doesn't feel inert mid-drag.
-  const onDragPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  // Drag-to-reposition, on the collapsed circle as on the open panel — a 10px threshold
+  // before it counts as a drag (rather than a tap) keeps normal taps opening the panel as
+  // before, and the timer visually follows the finger via a transform so it doesn't feel
+  // inert mid-drag.
+  const onDragPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    // Panneau ouvert : un appui sur un bouton ou un champ reste un appui, jamais un déplacement.
+    if (expanded && (e.target as Element).closest('button, input, label')) return;
     // Rattrapée en plein vol : elle s'arrête sous le doigt au lieu de finir sa course.
     let baseX = 0;
     let baseY = 0;
@@ -320,7 +327,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     };
   };
 
-  const onDragPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onDragPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const state = dragStateRef.current;
     if (!state) return;
     state.samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -332,20 +339,28 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     if (state.dragging) setDragOffset({ x: state.baseX + dx, y: state.baseY + dy });
   };
 
-  const onDragPointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const onDragPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
     const state = dragStateRef.current;
     if (state?.dragging) {
       const { vx, vy } = releaseVelocity([...state.samples, { x: e.clientX, y: e.clientY, t: e.timeStamp }]);
+      const rect = bubbleRef.current?.getBoundingClientRect();
+      // La bulle est petite : le doigt la situe. Le panneau, large, se range d'après son
+      // centre — on le saisit souvent près d'un bord.
+      const byCenter = expanded && !!rect?.width;
       const next = nearestCorner(
-        e.clientX + project(vx, THROW_DECELERATION),
-        e.clientY + project(vy, THROW_DECELERATION),
+        (byCenter ? rect!.left + rect!.width / 2 : e.clientX) + project(vx, THROW_DECELERATION),
+        (byCenter ? rect!.top + rect!.height / 2 : e.clientY) + project(vy, THROW_DECELERATION),
       );
-      flightFromRef.current = bubbleRef.current?.getBoundingClientRect() ?? null;
+      flightFromRef.current = rect ?? null;
       setCorner(next);
       saveCorner(next);
     }
+    // Pas de clic à neutraliser après un déplacement du panneau, contrairement à la bulle.
+    if (expanded) dragStateRef.current = null;
     setDragOffset(null);
   };
+
+  const onDragPointerCancel = () => { dragStateRef.current = null; setDragOffset(null); };
 
   // La bulle est déjà rangée dans son nouveau coin : on la fait partir visuellement de
   // l'endroit du lâcher pour qu'elle y glisse, au lieu de sauter.
@@ -391,7 +406,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
           onPointerDown={onDragPointerDown}
           onPointerMove={onDragPointerMove}
           onPointerUp={onDragPointerUp}
-          onPointerCancel={() => { dragStateRef.current = null; setDragOffset(null); }}
+          onPointerCancel={onDragPointerCancel}
           // touch-action must be 'none' from the very first touch, not just once the 10px
           // threshold trips — iOS/Android decide whether a touch is a scroll gesture right
           // at touchstart, and won't hand pointermove events back to us mid-gesture once
@@ -422,7 +437,16 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // on separate elements (see the confirm dialogs in SettingsPanel/WorkoutTab) — this
   // was the one place that combined both classes on the same node.
   return createPortal(
-    <div style={cornerStyle(corner)} className="z-40 w-72">
+    <div
+      ref={bubbleRef}
+      data-timer-panel
+      onPointerDown={onDragPointerDown}
+      onPointerMove={onDragPointerMove}
+      onPointerUp={onDragPointerUp}
+      onPointerCancel={onDragPointerCancel}
+      style={{ ...cornerStyle(corner), touchAction: 'none', ...(dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}) }}
+      className="z-40 w-72 cursor-grab"
+    >
       <div
         className={`glass-card p-4 shadow-2xl ${folding ? 'animate-timer-fold' : 'animate-timer-grow'}`}
         style={{ transformOrigin: corner.replace('-', ' ') }}
@@ -513,6 +537,22 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
             </button>
           </div>
         </div>
+        <label className="mt-2 flex min-h-11 items-center gap-2 border-t border-border/60 pt-1 text-[11px] text-muted-foreground">
+          <span className="flex-1">
+            Sonner en mode silencieux (essai)
+            <span className="block text-[10px]">
+              {canRingInSilentMode() ? 'Peut couper ta musique.' : 'Indisponible sur ce navigateur.'}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={ringInSilent && canRingInSilentMode()}
+            disabled={!canRingInSilentMode()}
+            onChange={e => { setRingInSilent(e.target.checked); setRingInSilentMode(e.target.checked); }}
+            className="h-5 w-5 shrink-0 accent-accent-blue"
+            aria-label="Sonner en mode silencieux"
+          />
+        </label>
       </div>
     </div>,
     document.body

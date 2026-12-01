@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { AppData, SessionLog, CardioSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
 import { generateDemoData } from '@/lib/demoData';
@@ -25,6 +25,12 @@ const Index = () => {
   // bottom of the shrunk viewport. Tracked globally via focus events rather than per-modal
   // state so any current or future text input gets this for free.
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Un autre onglet s'ouvre en haut. En effet (pas au clic) pour que la page quittée soit
+  // mémorisée avec son vrai défilement avant qu'on remonte.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
 
   useEffect(() => {
     if (isDemoMode) return;
@@ -122,7 +128,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background max-w-lg mx-auto relative overflow-x-hidden">
       {isDemoMode && (
-        <div className="sticky top-0 z-40 flex items-center gap-2 bg-accent-blue text-primary-foreground px-4 py-2.5 text-sm font-medium">
+        <div className="sticky top-0 z-40 flex items-center gap-2 bg-accent-blue text-primary-foreground px-4 pb-2.5 pt-banner text-sm font-medium">
           <Briefcase size={14} className="shrink-0" />
           <span className="flex-1 min-w-0">Demo mode — fictional data, nothing is saved</span>
           <button
@@ -149,7 +155,12 @@ const Index = () => {
       </div>
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {!keyboardOpen && (
-        <BottomTabBar activeTab={activeTab} onTabChange={(tab) => { setActiveTab(tab); }} sessionProgress={sessionProgress} />
+        <BottomTabBar
+          activeTab={activeTab}
+          // Retoucher l'onglet affiché remonte aussi en haut.
+          onTabChange={(tab) => { if (tab === activeTab) window.scrollTo(0, 0); setActiveTab(tab); }}
+          sessionProgress={sessionProgress}
+        />
       )}
     </div>
   );

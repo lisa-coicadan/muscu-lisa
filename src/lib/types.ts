@@ -134,12 +134,15 @@ export interface SetLog {
   // — a dedicated PR-testing flow, distinct from the normal per-exercise RPE
   // (SessionLog.exerciseDifficulty) which is a single session-wide value per exercise, not
   // per set. Absent on every other set in the app.
-  rpe?: number; // 1-10, self-reported effort on THIS ramp stage specifically
+  rpe?: number; // 1-10, self-reported effort on THIS set: ramp stages, Force sets, or the heaviest set of an exercise (src/lib/effort.ts)
   failed?: boolean; // explicit miss on a max attempt — distinct from `completed` (not done yet)
+  // Planned reps, frozen when the set is marked failed: its logged `reps` must stay strictly
+  // below this (see src/lib/missedReps.ts). Absent on sets that never failed, and on misses
+  // logged before this field existed.
+  targetReps?: number;
   // Marks a set as belonging to a 1RM-test ramp rather than the exercise's normal
-  // prescribed sets — excluded from the shared 5/3/1 week/cycle advance in WorkoutTab's
-  // handleSummaryComplete, so testing a max on one exercise never desyncs its week/cycle
-  // from every other 5/3/1 exercise (which stay in lockstep, see computeNextFiveThreeOneWeekState).
+  // prescribed sets — excluded from the 5/3/1 week/cycle advance in WorkoutTab's
+  // handleSummaryComplete: testing a max doesn't count as doing the movement's week.
   isTestMax?: boolean;
   // A warm-up ramp-up set (see "+ Échauffement" in WorkoutTab, only offered for 531/Cluster/
   // EMOM exercises) — pre-filled from a % of the exercise's working weight, displayed above
@@ -166,6 +169,11 @@ export interface SetLog {
   // to render this point's chart dot/segment differently so it doesn't read as a genuine
   // regression. Tapping "Non, c'est normal" resolves the banner without setting this field.
   lowLoadFlag?: LowLoadFlag;
+  // Méthode réellement suivie pour cette série, figée à l'enregistrement de la séance : 'none'
+  // quand l'exercice a été passé en « Normal » pour la séance, même si ses Réglages disent
+  // EMOM ou Cluster. Absent sur les séances enregistrées avant ce champ : on retombe alors sur
+  // la méthode des Réglages (src/lib/setMethod.ts).
+  methodUsed?: ExerciseMethod['type'] | 'none';
 }
 
 export type LowLoadReason = 'equipment' | 'fatigue' | 'injury';
@@ -174,6 +182,10 @@ export interface LowLoadFlag {
   reason: LowLoadReason;
   note?: string;
 }
+
+/** De « À plat » (1) à « Au top » (5). */
+export type Feeling = 1 | 2 | 3 | 4 | 5;
+export type FeelingReason = 'recuperation' | 'douleur' | 'moral' | 'contretemps' | 'conditions';
 
 export interface SessionLog {
   id: string;
@@ -186,7 +198,13 @@ export interface SessionLog {
   startTime: number;
   endTime?: number;
   duration?: number; // minutes
-  difficulty?: number; // 1-10, overall session feel (filled in the end-of-session recap)
+  // Ancienne note de séance (1-10) : plus saisie depuis la « forme » ci-dessous, mais gardée
+  // et affichée telle quelle sur les séances qui l'ont.
+  difficulty?: number;
+  // Forme du jour et ce qui l'explique (voir src/lib/feeling.ts). Absents quand elle n'a
+  // pas répondu : rien n'est prérempli.
+  feeling?: Feeling;
+  feelingReasons?: FeelingReason[];
   // Per-exercise RPE (1-10), filled live during the session (WorkoutTab), keyed by
   // exerciseId — distinct from `difficulty` above, which is a single session-wide value.
   // Optional/sparse: only exercises she actually rated are present.
@@ -242,7 +260,9 @@ export interface CardioSession {
   customActivityLabel?: string; // only when activityType === 'Autre'
   durationMinutes: number;
   distanceKm?: number;
-  difficulty?: number; // RPE /10, same scale as SessionLog.difficulty
+  difficulty?: number; // ancienne note /10, comme SessionLog.difficulty
+  feeling?: Feeling;
+  feelingReasons?: FeelingReason[];
   notes?: string;
 }
 

@@ -3,14 +3,16 @@ import { Pulse } from './CheckPulse';
 interface SetDotsProps {
   /** One entry per set, true = completed. */
   states: boolean[];
+  /** Position de la prochaine série à faire, en magenta ; -1 quand elle n'est pas ici. */
+  next?: number;
   className?: string;
 }
 
 // Compact row of workflow dots summarizing an exercise's sets at a glance — the same
 // orbit-dot language as BrandMark/OrbitRing, here strung along a line instead of a
-// ring. Done sets glow green (the app's one "validated step" signal); everything else
-// stays dim so the eye finds what's left, not what's already logged.
-const SetDots = ({ states, className = '' }: SetDotsProps) => {
+// ring. Done sets glow green (the app's one "validated step" signal), the next one to do
+// is magenta ("you are here"), everything else stays dim.
+const SetDots = ({ states, next = -1, className = '' }: SetDotsProps) => {
   if (states.length === 0) return null;
   return (
     <div className={`relative flex items-center gap-2 ${className}`}>
@@ -19,7 +21,7 @@ const SetDots = ({ states, className = '' }: SetDotsProps) => {
         <Pulse key={i} done={done} className="relative inline-flex shrink-0">
           <span
             className={`w-2 h-2 rounded-full transition-colors ${
-              done ? 'bg-success glow-success' : 'bg-secondary border border-border'
+              done ? 'bg-success glow-success' : i === next ? 'bg-primary' : 'bg-secondary border border-border'
             }`}
           />
         </Pulse>

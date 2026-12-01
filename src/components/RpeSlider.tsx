@@ -1,0 +1,49 @@
+import { PointerEvent } from 'react';
+import { RPE_FLOOR, formatRpe } from '@/lib/effort';
+
+interface RpeSliderProps {
+  value?: number;
+  onChange: (value: number) => void;
+  /** Nom lu par les lecteurs d'écran (« RPE Série 1, Squat »). */
+  label: string;
+  className?: string;
+}
+
+const STEPS = [RPE_FLOOR, 7, 8, 9, 10];
+/** Où repose le curseur tant qu'il n'est pas touché. */
+const RESTING = 8;
+
+// Le même curseur pour noter un exercice ou une série, partout dans l'app : « ≤6 » à 10.
+// Rien n'est prérempli : tant qu'il n'est pas touché, il reste grisé et affiche « — ».
+const RpeSlider = ({ value, onChange, label, className = '' }: RpeSliderProps) => {
+  const unrated = value === undefined;
+  // Toucher la position grisée ne change pas la valeur du curseur : sans cela, aucune note.
+  const commit = (e: PointerEvent<HTMLInputElement>) => { if (unrated) onChange(Number(e.currentTarget.value)); };
+  return (
+    <div className={`flex flex-wrap items-center gap-x-2 ${className}`}>
+      <span className="w-6 shrink-0 text-[10px] text-muted-foreground">RPE</span>
+      <input
+        type="range"
+        min={RPE_FLOOR}
+        max={10}
+        step={1}
+        value={unrated ? RESTING : Math.max(RPE_FLOOR, value)}
+        onChange={e => onChange(Number(e.target.value))}
+        onPointerUp={commit}
+        // 44px à toucher sans agrandir la ligne.
+        className={`-my-2.5 h-11 min-w-0 flex-1 ${unrated ? 'accent-muted-foreground opacity-60' : 'accent-accent-blue'}`}
+        aria-label={label}
+        aria-valuetext={unrated ? 'Pas encore noté' : `${value <= RPE_FLOOR ? `${RPE_FLOOR} ou moins` : value} sur 10`}
+      />
+      <span className={`w-6 shrink-0 text-right font-mono text-xs ${unrated ? 'text-muted-foreground' : 'text-accent-blue'}`}>
+        {unrated ? '—' : formatRpe(value)}
+      </span>
+      {/* Les crans, sous la course du curseur ; un toucher les traverse. */}
+      <div aria-hidden="true" className="pointer-events-none flex basis-full justify-between px-[42px] font-mono text-[10px] text-muted-foreground">
+        {STEPS.map(step => <span key={step} className="flex w-0 justify-center whitespace-nowrap">{formatRpe(step)}</span>)}
+      </div>
+    </div>
+  );
+};
+
+export default RpeSlider;

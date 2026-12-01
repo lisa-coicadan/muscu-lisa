@@ -47,6 +47,38 @@ describe('ExerciseMenu — actions secondaires rangées dans « ⋯ »', () => {
     expect(screen.getByRole('button', { name: 'Note' })).not.toHaveAttribute('aria-pressed');
   });
 
+  it('flotte par-dessus la carte : la liste est rendue hors du flux, rien ne se décale', () => {
+    const { container } = render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
+    const before = container.innerHTML.length;
+    fireEvent.click(toggle());
+    const item = screen.getByRole('button', { name: 'Note', hidden: true });
+    expect(container).not.toContainElement(item);
+    expect(container.querySelector('ul')).toBeNull();
+    expect(Math.abs(container.innerHTML.length - before)).toBeLessThan(120); // seuls les attributs du bouton changent
+  });
+
+  it('se referme avec Échap sans lancer d\'action', () => {
+    const list = actions();
+    render(<ExerciseMenu label="Options de Dips lestés" actions={list} />);
+    fireEvent.click(toggle());
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByText('Note')).not.toBeInTheDocument();
+    expect(list[0].onSelect).not.toHaveBeenCalled();
+    expect(list[1].onSelect).not.toHaveBeenCalled();
+  });
+
+  it('place les actions « en tête » avant les réglages, les autres après', () => {
+    const list = actions();
+    list[1].first = true;
+    render(<ExerciseMenu label="Options de Dips lestés" actions={list} panel={() => <p>Réglages</p>} />);
+    fireEvent.click(toggle());
+    const note = screen.getByRole('button', { name: 'Note' });
+    const settings = screen.getByText('Réglages');
+    const drop = screen.getByRole('button', { name: 'Activer le mode drop set pour cet exercice' });
+    expect(note.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(settings.compareDocumentPosition(drop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("n'affiche ni point ni valeur quand rien n'est réglé", () => {
     const { container } = render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
     expect(container.querySelector('[data-active-dot]')).toBeNull();
