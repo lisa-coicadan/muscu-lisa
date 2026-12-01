@@ -88,12 +88,16 @@ const MigrationNotice = ({
   return (
     <>
       {advise && (
-        <div role="note" style={topPadding} className="mx-auto flex max-w-lg items-start gap-3 border-b border-accent-blue/50 bg-card px-4 pb-3 text-sm text-foreground">
-          <Share size={18} className="mt-0.5 shrink-0 text-accent-blue" />
-          <p>
-            Avant d’importer ta sauvegarde : touche <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>, et continue
-            dans la nouvelle icône.
-          </p>
+        <div role="note" style={topPadding} className="mx-auto max-w-lg border-b-2 border-accent-blue bg-card px-5 pb-6 text-foreground">
+          <div className="mb-4 flex items-center gap-3">
+            <Share size={32} className="shrink-0 text-accent-blue" />
+            <p className="text-xl font-bold leading-snug">Installe l’app avant d’importer ta sauvegarde</p>
+          </div>
+          <ol className="list-decimal space-y-3 pl-8 text-lg leading-snug">
+            <li>Touche <b>Partager</b>.</li>
+            <li>Choisis <b>Sur l’écran d’accueil</b>.</li>
+            <li>Ouvre la <b>nouvelle icône</b> et importe ton fichier dedans, pas dans Safari.</li>
+          </ol>
         </div>
       )}
 
