@@ -145,35 +145,28 @@ describe('écran Séance', () => {
 
 describe('Training Max après un échec expliqué', () => {
   const squat = { id: 'a', name: 'Squat', sets: 3, reps: 5, method: { type: '531' as const, trainingMax: 80, currentWeek: 3, currentCycle: 5 } };
-  const failThenSave = () => {
-    const onUpdateData = vi.fn();
-    const data = { ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'wt1', name: 'Force', color: '0 0% 0%', exercises: [squat] }] } as AppData;
-    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} />);
+  const previousMiss: SessionLog = {
+    ...base, id: 'prev', date: '2020-01-01', workoutTypeId: 'wt1',
+    sets: [{ exerciseId: 'a', exerciseName: 'Squat', setNumber: 2, reps: 1, weight: 67.5, completed: true, failed: true }],
+  };
+  const failAndSave = (reason: boolean) => {
+    const data = { ...DEFAULT_APP_DATA, sessions: [previousMiss], workoutTypes: [{ id: 'wt1', name: 'Force', color: '0 0% 0%', exercises: [squat] }] } as AppData;
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
     click(/démarrer la séance/i);
     click(/^Série 2 échouée/);
     click(/terminer la séance/i);
     click('En dessous');
-    click(/^Récupération/);
+    if (reason) click(/^Récupération/);
     click(/enregistrer la séance/i);
-    return onUpdateData;
   };
-  const savedMax = (spy: ReturnType<typeof vi.fn>) => spy.mock.calls.map(c => c[0].workoutTypes).filter(Boolean).pop()[0].exercises[0].method.trainingMax;
 
-  it('met en avant « Garder » et donne la raison notée', () => {
-    const spy = failThenSave();
-    const dialog = screen.getByRole('dialog', { name: 'Training Max conservé' });
-    expect(dialog).toHaveTextContent('Tu as raté une série de Squat, et noté Récupération');
-    const keep = screen.getByRole('button', { name: 'Garder 80 kg' });
-    expect(keep).toHaveClass('btn-neon');
-    const before = spy.mock.calls.length;
-    fireEvent.click(keep);
-    expect(spy.mock.calls.length).toBe(before);
+  it('ne dit rien quand une raison explique l’échec, même après deux échecs de suite', () => {
+    failAndSave(true);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('laisse quand même la possibilité de baisser', () => {
-    const spy = failThenSave();
-    click('Baisser quand même');
-    expect(savedMax(spy)).toBeLessThan(80);
+  it('propose la baisse quand aucune raison n’explique le deuxième échec', () => {
+    failAndSave(false);
+    expect(screen.getByRole('dialog', { name: 'Mettre à jour le TM ?' })).toHaveTextContent('deux séances de suite');
   });
 });

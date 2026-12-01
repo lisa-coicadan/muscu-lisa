@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { estimateOneRepMax, estimateTrainingMax, suggestTrainingMaxAfterMiss, suggestTrainingMaxesAfterSession } from './trainingMax';
+import { estimateOneRepMax, estimateTrainingMax, failedLastTimeToo, suggestTrainingMaxAfterMiss, suggestTrainingMaxesAfterSession } from './trainingMax';
 import { calculate1RM } from './types';
 
 describe('suggestTrainingMaxAfterMiss', () => {
@@ -92,5 +92,40 @@ describe('suggestTrainingMaxesAfterSession', () => {
       [set('a', 50, 1, { isWarmup: true }), set('a', 50, 1, { isTestMax: true }), set('a', 50, 1, { completed: false })],
       { a: 100 },
     )).toEqual([]);
+  });
+});
+
+describe('failedLastTimeToo — deux séances de suite en échec', () => {
+  const squat = (failed: boolean) => [{ exerciseName: 'Squat', completed: true, failed }];
+  const session = (id: string, date: string, failed: boolean, over = {}) => ({ id, date, startTime: Date.parse(`${date}T10:00:00`), sets: squat(failed), ...over });
+  const key = 'squat||';
+  const now = session('now', '2026-12-10', true);
+
+  it('est vrai quand la séance d’avant pour ce mouvement avait aussi un échec', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true)], now, key)).toBe(true);
+  });
+
+  it('est faux pour un échec isolé, ou après une séance réussie', () => {
+    expect(failedLastTimeToo([], now, key)).toBe(false);
+    expect(failedLastTimeToo([session('a', '2026-12-03', false)], now, key)).toBe(false);
+  });
+
+  it('ne regarde que la séance juste avant, pas une plus ancienne', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-01', true), session('b', '2026-12-05', false)], now, key)).toBe(false);
+  });
+
+  it('ignore les autres mouvements et les séances sans ce mouvement', () => {
+    const other = { id: 'o', date: '2026-12-08', startTime: 1, sets: [{ exerciseName: 'Développé couché', completed: true, failed: true }] };
+    expect(failedLastTimeToo([session('a', '2026-12-03', true), other], now, key)).toBe(true);
+  });
+
+  it('ne compte pas un échec expliqué par une raison notée', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2, feelingReasons: ['recuperation'] })], now, key)).toBe(false);
+    expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2 })], now, key)).toBe(true);
+  });
+
+  it('repart de zéro après la dernière réponse', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true)], now, key, '2026-12-03')).toBe(false);
+    expect(failedLastTimeToo([session('a', '2026-12-03', true)], now, key, '2026-12-02')).toBe(true);
   });
 });

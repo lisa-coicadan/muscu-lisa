@@ -9,13 +9,13 @@ import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
-import { estimateTrainingMax, suggestTrainingMaxesAfterSession } from '@/lib/trainingMax';
+import { estimateTrainingMax, suggestTrainingMaxesAfterSession, failedLastTimeToo, movementKeyOf } from '@/lib/trainingMax';
 import { clearMissed, isAllowedReps, markMissed } from '@/lib/missedReps';
 import { nextPosition, nextSetOf } from '@/lib/nextSet';
 import { compareEffort, findPreviousEffort, topSet, formatRpe } from '@/lib/effort';
 import EffortPicker from './EffortPicker';
 import FeelingPicker from './FeelingPicker';
-import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling, describeReasons, isExplainedSession } from '@/lib/feeling';
+import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling, isExplainedSession } from '@/lib/feeling';
 import RpeSlider from './RpeSlider';
 import { RAMP_STAGES, FALLBACK_SET_NUMBER, generateRampPlan, generateAssistedRampPlan, generateHeavierStage, generateFallbackStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
 import { roundWeightSmart } from '@/lib/weightRounding';
@@ -254,7 +254,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Shown right after a true 1RM is saved, only when it implies a different TM than the
   // one currently set on that exercise's method — never automatic (see item 5 design note).
   // Propositions de Training Max en attente de réponse, montrées une à une.
-  const [tmPrompts, setTmPrompts] = useState<{ exerciseId: string; name?: string; currentTM: number; newTM: number; reason: 'trueOneRM' | 'failedSet'; explainedBy?: string }[]>([]);
+  const [tmPrompts, setTmPrompts] = useState<{ exerciseId: string; name?: string; currentTM: number; newTM: number; reason: 'trueOneRM' | 'failedSet' }[]>([]);
   const tmUpdatePrompt = tmPrompts[0];
   const dismissTmPrompt = () => setTmPrompts(prev => prev.slice(1));
   // Nombre de douleurs récentes à signaler au lancement d'une séance (voir feeling.ts).
@@ -1087,21 +1087,28 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     }
   };
 
-  const applyTmUpdate = () => {
+  // Répondre à la proposition : baisser le TM, ou le garder. Après un échec, les deux
+  // réponses notent la date, et le décompte des échecs de suite repart de là.
+  const answerTmPrompt = (lower: boolean) => {
     if (!tmUpdatePrompt) return;
     const { exerciseId, newTM, reason } = tmUpdatePrompt;
+    const answeredOn = new Date().toISOString().split('T')[0];
     // Après un échec en 5/3/1, le même mouvement placé dans une autre séance suit aussi.
     const target = data.workoutTypes.flatMap(t => t.exercises).find(e => e.id === exerciseId);
     const twinKey = reason === 'failedSet' && target?.method?.type === '531' ? fiveThreeOneMovementKey(target) : null;
     const patchExercise = (ex: Exercise) => {
       const concerned = ex.id === exerciseId || (twinKey !== null && ex.method?.type === '531' && fiveThreeOneMovementKey(ex) === twinKey);
-      return concerned && ex.method ? { ...ex, method: { ...ex.method, trainingMax: newTM } } : ex;
+      if (!concerned || !ex.method) return ex;
+      const method = { ...ex.method, ...(lower ? { trainingMax: newTM } : {}), ...(reason === 'failedSet' && ex.method.type === '531' ? { tmReviewedAt: answeredOn } : {}) };
+      return { ...ex, method };
     };
     onUpdateData({ workoutTypes: data.workoutTypes.map(t => ({ ...t, exercises: t.exercises.map(patchExercise) })) });
     // Same reason as setExerciseReminderNote above: selectedType is a snapshot, not live.
     setSelectedType(prev => prev ? { ...prev, exercises: prev.exercises.map(patchExercise) } : prev);
     dismissTmPrompt();
   };
+  const applyTmUpdate = () => answerTmPrompt(true);
+  const keepTmPrompt = () => (tmUpdatePrompt?.reason === 'failedSet' ? answerTmPrompt(false) : dismissTmPrompt());
 
   // The tags actually in effect for this session — the session-only override if she set
   // one, otherwise the exercise's planned default from Réglages. Used both to display the
@@ -1903,12 +1910,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         ex.method?.type === '531' ? [[ex.id, ex.method.trainingMax]] : []
       )));
       const saved = (updatePatch.workoutTypes ?? data.workoutTypes).flatMap(t => t.exercises);
-      const explainedBy = isExplainedSession(session) ? describeReasons(session) : undefined;
+      // Un échec seul ne propose rien : il faut que la séance d'avant, pour le même mouvement,
+      // ait aussi eu une série échouée (et qu'aucune raison notée n'explique celle-ci).
       setTmPrompts(suggestTrainingMaxesAfterSession(session.sets, usedTMs).flatMap(({ exerciseId, newTM }) => {
         const ex = saved.find(e => e.id === exerciseId);
         const currentTM = ex?.method?.trainingMax;
-        return ex && currentTM !== undefined && currentTM - newTM >= 0.5
-          ? [{ exerciseId, name: ex.name, currentTM, newTM, reason: 'failedSet' as const, explainedBy }]
+        const key = movementKeyOf(exerciseId, session.sets);
+        const reviewedAt = ex?.method?.type === '531' ? ex.method.tmReviewedAt : undefined;
+        const twiceInARow = !isExplainedSession(session) && key !== null && failedLastTimeToo(data.sessions, session, key, reviewedAt);
+        return ex && currentTM !== undefined && currentTM - newTM >= 0.5 && twiceInARow
+          ? [{ exerciseId, name: ex.name, currentTM, newTM, reason: 'failedSet' as const }]
           : [];
       }));
     }
@@ -1936,12 +1947,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Keeping RestTimer at the same position (right after the screen's own root) in
   // every branch lets React's reconciliation preserve the same instance across mode
   // switches instead of remounting it.
-  // Échec expliqué par la forme du jour : le bouton mis en avant garde le Training Max.
-  const keptTM = tmUpdatePrompt?.explainedBy;
   const tmDialog = tmUpdatePrompt && (
       <div
         className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-        onClick={dismissTmPrompt}
+        onClick={keepTmPrompt}
       >
         <div
           role="dialog"
@@ -1950,28 +1959,24 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           className="glass-card p-6 max-w-sm w-full"
           onClick={e => e.stopPropagation()}
         >
-          <h3 id="tm-update-title" className="text-sm font-bold text-foreground mb-2">
-            {keptTM ? 'Training Max conservé' : 'Mettre à jour le TM ?'}
-          </h3>
+          <h3 id="tm-update-title" className="text-sm font-bold text-foreground mb-2">Mettre à jour le TM ?</h3>
           <p className="text-sm text-muted-foreground mb-4">
-            {keptTM
-              ? <>Tu as raté une série de {tmUpdatePrompt.name}, et noté <span className="text-foreground font-medium">{keptTM}</span>. Ça ne veut pas dire que la charge est trop haute : on garde <span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>.</>
-              : tmUpdatePrompt.reason === 'trueOneRM'
+            {tmUpdatePrompt.reason === 'trueOneRM'
               ? <>Ce vrai 1RM implique un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, différent de celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>
-              : <>Tu as raté une série de {tmUpdatePrompt.name}. Pour la prochaine fois, cet échec suggère un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, plus bas que celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>}
+              : <>Tu as raté une série de {tmUpdatePrompt.name} deux séances de suite. Pour la prochaine fois, cela suggère un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, plus bas que celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>}
           </p>
           <div className="flex gap-3">
             <button
-              onClick={keptTM ? applyTmUpdate : dismissTmPrompt}
+              onClick={keepTmPrompt}
               className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
             >
-              {keptTM ? 'Baisser quand même' : tmUpdatePrompt.reason === 'failedSet' ? `Garder ${tmUpdatePrompt.currentTM} kg` : 'Non'}
+              {tmUpdatePrompt.reason === 'failedSet' ? `Garder ${tmUpdatePrompt.currentTM} kg` : 'Non'}
             </button>
             <button
-              onClick={keptTM ? dismissTmPrompt : applyTmUpdate}
+              onClick={applyTmUpdate}
               className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
             >
-              {keptTM ? `Garder ${tmUpdatePrompt.currentTM} kg` : tmUpdatePrompt.reason === 'failedSet' ? `Baisser à ${tmUpdatePrompt.newTM} kg` : 'Mettre à jour'}
+              {tmUpdatePrompt.reason === 'failedSet' ? `Baisser à ${tmUpdatePrompt.newTM} kg` : 'Mettre à jour'}
             </button>
           </div>
         </div>

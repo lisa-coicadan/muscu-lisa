@@ -1372,37 +1372,37 @@ Fichiers : `src/lib/531.ts`, `src/lib/deload.ts`, `src/lib/types.ts`, `src/compo
 
 Fichiers : `src/components/ExerciseHistory.tsx`, `src/components/StatsTab.tsx`, `src/lib/effort.ts`
 
-### T63 · Training Max : la proposition arrive en fin de séance
+### T63 · Training Max : la baisse n'est proposée qu'au deuxième échec de suite
 
-**Changement (pas encore publié) :** un échec en 5/3/1 n'ouvre plus de fenêtre pendant la séance. Une fois la séance enregistrée, « Mettre à jour le TM ? » propose, pour la prochaine fois, de garder le Training Max ou de le baisser, un exercice après l'autre. La baisse s'applique au même mouvement dans ses autres séances. La proposition après un vrai 1RM, elle, reste immédiate.
+**Changement (pas encore publié) :** un échec en 5/3/1 n'ouvre plus de fenêtre pendant la séance, ni après un échec isolé. Une fois la séance enregistrée, « Mettre à jour le TM ? » ne s'ouvre que si la séance d'avant, pour le même mouvement, avait aussi une série échouée. Un échec expliqué par une raison notée (voir T64) ne compte pas. Quelle que soit ta réponse (« Garder » ou « Baisser »), le décompte repart de zéro. La baisse s'applique au même mouvement dans ses autres séances. La proposition après un vrai 1RM, elle, reste immédiate.
 
-1. Avec `01`, démarre « Squat lourd », marque la série 2 du Squat en échec et corrige les répétitions.
-2. Vérifie qu'aucune fenêtre de Training Max ne s'ouvre, puis termine et enregistre **sans toucher à la forme** (avec une raison, voir T64).
+1. Avec `01`, démarre « Squat lourd », marque la série 2 du Squat en échec, corrige les répétitions, termine et enregistre : aucune fenêtre.
+2. Refais exactement la même chose juste après : la fenêtre s'ouvre.
 3. Choisis « Baisser à … », puis ouvre les Réglages et regarde le Training Max. Réimporte `01`.
 
-**Attendu :** rien pendant la séance ; une seule fenêtre après l'enregistrement ; « Garder » ne change rien ; « Baisser » met à jour le Training Max affiché.
+**Attendu :** rien pendant la séance ni après un échec isolé ; une seule fenêtre au deuxième échec de suite ; « Garder » ne change rien et remet le décompte à zéro ; « Baisser » met à jour le Training Max affiché ; avec « En dessous » et une raison cochée, aucune fenêtre.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
 
 > Pourquoi :
 
-Fichiers : `src/lib/trainingMax.ts`, `src/components/WorkoutTab.tsx`
+Fichiers : `src/lib/trainingMax.ts`, `src/lib/types.ts`, `src/components/WorkoutTab.tsx`
 
 ### T64 · La forme de la séance remplace la note de ressenti
 
-**Changement (pas encore publié) :** en fin de séance et en cardio, « Comment tu t'es senti·e ? » propose cinq visages (À plat, En dessous, Normal, En forme, Au top). Rien n'est choisi d'avance et un second toucher efface. Des raisons facultatives apparaissent (cumulables) : Récupération, Douleur, Moral, Contretemps pour les petits jours ; Récupération, Moral, Conditions pour les bons ; sur « Normal », elles sont derrière « + Ajouter une raison ». La forme s'affiche dans le Calendrier, la séance passée et l'historique d'un exercice (en ambre si faible). Les anciennes notes restent lisibles : « Difficulté 7/10 ». Le partage donne la forme sans ses raisons. Le deload est conseillé quand 3 des 5 dernières séances de musculation sont « À plat » ou « En dessous » (un simple contretemps ne compte pas), sauf si le dernier deload date de moins de 3 semaines. Après un échec 5/3/1 avec une raison notée (jusqu'à « Normal »), la fenêtre « Training Max conservé » met « Garder » en avant. Après 3 séances avec « Douleur » en 2 semaines, un rappel s'ouvre au démarrage d'une séance. La démo contient des formes.
+**Changement (pas encore publié) :** en fin de séance et en cardio, « Comment tu t'es senti·e ? » propose cinq visages (À plat, En dessous, Normal, En forme, Au top). Rien n'est choisi d'avance et un second toucher efface. Des raisons facultatives apparaissent (cumulables) : Récupération, Douleur, Moral, Contretemps pour les petits jours ; Récupération, Moral, Conditions pour les bons ; sur « Normal », elles sont derrière « + Ajouter une raison ». La forme s'affiche dans le Calendrier, la séance passée et l'historique d'un exercice (en ambre si faible). Les anciennes notes restent lisibles : « Difficulté 7/10 ». Le partage donne la forme sans ses raisons. Le deload est conseillé quand 3 des 5 dernières séances de musculation sont « À plat » ou « En dessous » (un simple contretemps ne compte pas), sauf si le dernier deload date de moins de 3 semaines. Un échec 5/3/1 avec une raison notée ne dit rien du tout. Après 3 séances avec « Douleur » en 2 semaines, un rappel s'ouvre au démarrage d'une séance. La démo contient des formes.
 
 ⚠️ **Avant de publier :** exporte une sauvegarde depuis ta vraie app.
 
 1. Avec `01`, touche « Démarrer la séance » sur « Squat lourd » : lis la fenêtre, touche « Compris ».
-2. Marque la série 2 du Squat en échec, termine, choisis « En dessous » puis « Récupération », enregistre.
-3. Lis la fenêtre et touche « Garder ».
+2. Marque la série 2 du Squat en échec, termine, choisis « En dessous » puis « Récupération », enregistre : aucune fenêtre de Training Max (voir T63 pour la règle des deux échecs).
+3. Refais-le sans cocher de raison : rien non plus au premier échec.
 4. Dans le Calendrier, ouvre aujourd'hui, puis le jour d'il y a 8 jours. Ouvre une séance, partage-la, touche « Modifier ».
 5. Enregistre une activité cardio avec « Au top », puis une autre sans rien choisir.
 6. Réimporte `01`.
 
-**Attendu :** la saisie tient en un toucher ; les cinq visages se distinguent ; « Training Max conservé » cite « Récupération » ; les raisons se lisent à côté des séances ; les activités anciennes affichent « Difficulté x/10 » ; rien n'est noté quand tu ne touches à rien.
+**Attendu :** la saisie tient en un toucher ; les cinq visages se distinguent ; l'échec expliqué ne déclenche aucune fenêtre ; les raisons se lisent à côté des séances ; les activités anciennes affichent « Difficulté x/10 » ; rien n'est noté quand tu ne touches à rien.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -1616,5 +1616,5 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
 
-- `src/lib/types.ts`
+_Rien en attente : chaque modification a sa fiche._
 <!-- journal-auto:fin -->
