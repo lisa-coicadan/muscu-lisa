@@ -1,0 +1,6 @@
+{
+  "protectedBranches": ["main", "migration"],
+  "devBranch": "dev",
+  "productionBranch": "migration",
+  "remote": "origin"
+}

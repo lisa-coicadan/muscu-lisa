@@ -53,6 +53,14 @@ Générée via un `<canvas>`, donc aucune classe Tailwind ni variable CSS (`var(
 ### Workflow de design (`/impeccable`)
 Le repo utilise le skill `impeccable` (`.claude/skills/impeccable/`) pour tout le travail de design/UX — `PRODUCT.md` à la racine est sa source de vérité produit (persona, positionnement, principes), généré et maintenu par `/impeccable init`. Pas de `DESIGN.md` séparé à ce jour : le système visuel vit dans le code (`src/index.css`, `tailwind.config.ts`) et fait foi. Un hook de détection tourne après les édits de fichiers UI (config dans `.impeccable/config.json`) ; ses ignores enregistrés (ex. `overused-font: space grotesk`) sont des faux positifs déjà tranchés, pas des règles à réappliquer.
 
+## Workflow : tester sur `dev` avant `main` (hook `dev-gate`)
+Règle de Lisa : **rien ne part sur une branche de production sans avoir été essayé sur son iPhone dans « Muscu DEV »**. Le hook `.claude/hooks/dev-gate/` la fait respecter pour toutes les sessions (il refuse le `git push`).
+- Branches de production protégées : `main` et `migration` (celle-ci tant qu'elle alimente `muscu-lisa.fr`), voir `.claude/hooks/dev-gate/config.json`.
+- Circuit : `git push origin <version>:dev` → Vercel met « Muscu DEV » à jour → **tu donnes à Lisa la liste exacte de ce qu'elle doit essayer** (le hook l'affiche après l'envoi, et `node .claude/hooks/dev-gate/a-tester.mjs` la recalcule : fiches « pas encore publié » de `SUIVI-TESTS.md`, parcours de base, fichiers sans fiche) → elle répond « validé » → `node .claude/hooks/dev-gate/validate.mjs <version> "<ses mots exacts>"` → l'envoi vers la branche de production de cette version **exacte** passe.
+- Ne jamais enregistrer une validation sans l'accord explicite de Lisa, ni avec d'autres mots que les siens. Un seul commit de plus rend la validation caduque.
+- Seuls les changements qui ne se voient pas (documentation, tests, numéro de version, fichiers `.claude/`, CI) partent sans essai.
+- Ne jamais contourner le hook (`git -C`, script, autre remote) : un refus est une information pour Lisa, pas un obstacle.
+
 ## Données utilisateur
 - Stockage 100% local (`localStorage`, clé `fitness-tracker-data`, voir `src/lib/storage.ts`). Pas de backend.
 - Mode démo recruteur (`demoData.ts`, ~1 an de données fictives à seed fixe) : `Index.tsx` (`isDemoMode`) court-circuite le `useEffect` qui appelle `saveData` dès que ce mode est actif — ça ne touche jamais au `localStorage` réel. Ne jamais rebrancher le mode démo sur le vrai flux de sauvegarde.

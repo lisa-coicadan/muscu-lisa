@@ -764,7 +764,7 @@ Fichiers : `src/components/WorkoutTab.tsx`
 
 ### T27 · Crayon collé à « ⋯ »
 
-**Changement (pas encore publié) :** le crayon se rapproche de « ⋯ » pour laisser plus de place au nom de l'exercice. Sa zone tactile garde la même taille et recouvre la toute fin du nom.
+**Changement (publié le 30/11/2026, version 1.73) :** le crayon se rapproche de « ⋯ » pour laisser plus de place au nom de l'exercice. Sa zone tactile garde la même taille et recouvre la toute fin du nom.
 
 1. Avec `01`, dans « Muscu TEST », démarre « Bench lourd » : « Développé couché haltères » et « Développé militaire machine ».
 2. Regarde si le nom s'affiche en entier.
@@ -781,7 +781,7 @@ Fichiers : `src/components/WorkoutTab.tsx`
 
 ### T28 · Export de la sauvegarde par la feuille de partage
 
-**Changement (pas encore publié) :** « Exporter » ouvre la feuille de partage de l'iPhone, avec un téléchargement en secours. Le message n'affirme plus que le fichier est enregistré.
+**Changement (publié le 30/11/2026, version 1.73) :** « Exporter » ouvre la feuille de partage de l'iPhone, avec un téléchargement en secours. Le message n'affirme plus que le fichier est enregistré.
 
 **À faire après publication, dans ton app habituelle** (la feuille de partage ne fonctionne pas dans « Muscu TEST »). Avant de publier, fais un export avec la version actuelle. Exporter ne modifie rien ; **n'importe aucun fichier** pendant cet essai.
 
@@ -800,7 +800,7 @@ Fichiers : `src/lib/backupFile.ts`, `src/components/SettingsPanel.tsx`
 
 ### T29 · Annonce du changement d'adresse (éteinte)
 
-**Changement (pas encore publié) :** un bandeau et une grande fenêtre annoncent `muscu-lisa.fr`. Ils restent éteints jusqu'à ton « on valide la migration ». Un conseil d'installation apparaîtra sur la nouvelle adresse ouverte dans Safari.
+**Changement (publié le 30/11/2026, version 1.73) :** un bandeau et une grande fenêtre annoncent `muscu-lisa.fr`. Ils restent éteints jusqu'à ton « on valide la migration ». Un conseil d'installation apparaîtra sur la nouvelle adresse ouverte dans Safari.
 
 1. Dans **Safari** (pas l'icône), tape `http://ADRESSE:8080/?apercu-migration` (voir « Où tester »).
 2. Lis la fenêtre, touche « Fermer », puis « Voir les étapes ».
@@ -1608,6 +1608,76 @@ Fichiers : `src/lib/types.ts`, `src/lib/setMethod.ts`, `src/components/WorkoutTa
 > Pourquoi :
 
 Fichiers : `src/components/LegacyDifficulty.tsx`, `src/components/SessionDetailView.tsx`, `src/components/CalendarTab.tsx`
+
+### T77 · Nom, logo et icônes « Muscu Lisa »
+
+**Changement (pas encore publié) :** l'app s'appelle « Muscu Lisa » (et plus « Lisa Muscu »), avec le nouveau logo : un haltère penché en dégradé cyan, violet et magenta. Il remplace l'ancien sur l'écran d'accueil, l'icône, l'onglet du navigateur, l'aperçu d'un lien et l'image de séance partagée.
+
+1. Ouvre `muscu-lisa.fr` dans Safari, regarde l'écran d'accueil, puis ajoute l'app à l'écran d'accueil.
+2. Regarde le nom et l'icône sous l'icône installée.
+3. Ouvre une séance passée et touche « Partager ».
+4. Envoie-toi le lien `muscu-lisa.fr` dans une conversation et regarde l'aperçu.
+
+**Attendu :** le logo est net et reconnaissable en petit ; le nom sous l'icône est « Muscu Lisa » ; l'image partagée porte « MUSCU LISA » avec le même haltère ; l'aperçu du lien montre le logo et « muscu lisa ».
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/BrandMark.tsx`, `src/lib/brandMark.ts`, `src/components/SessionDetailView.tsx`, `index.html`, `vite.config.ts`, `public/pwa-192x192.png`, `public/pwa-512x512.png`, `public/apple-touch-icon.png`, `public/favicon.ico`, `public/og-image.png`, `public/logo.svg`
+
+### T78 · Version « Muscu DEV »
+
+**Changement (pas encore publié) :** toute mise en ligne qui n'est pas la production s'installe sous le nom « Muscu DEV », avec une icône ambre portant « DEV » et un repère « DEV » en haut de l'écran. Ses sauvegardes s'appellent `fittrack-backup-DEV-….json`.
+
+1. Ouvre l'adresse de la version d'essai dans Safari et ajoute-la à l'écran d'accueil.
+2. Compare son icône et son nom avec ceux de « Muscu Lisa ».
+3. Ouvre-la, regarde le haut de l'écran, puis fais un export.
+4. Essaie de toucher les boutons tout en haut de l'écran.
+
+**Attendu :** deux icônes bien distinctes (noire et colorée pour Muscu Lisa, ambre « DEV » pour l'autre) ; le repère « DEV » ne gêne aucun bouton ; le fichier exporté contient « DEV » dans son nom.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`, `src/lib/backupFile.ts`, `public/dev/pwa-192x192.png`, `public/dev/pwa-512x512.png`, `public/dev/apple-touch-icon.png`
+
+### T79 · Conseil d'installation en grand format sur la nouvelle adresse
+
+**Changement (pas encore publié) :** ouverte dans Safari, la nouvelle adresse affiche en haut, en gros caractères, trois étapes pour installer l'app avant d'importer sa sauvegarde.
+
+1. Ouvre `muscu-lisa.fr` dans Safari (pas dans l'icône installée).
+2. Lis le bandeau sans zoomer, d'une seule main.
+3. Installe l'app, ouvre la nouvelle icône et regarde si le bandeau a disparu.
+
+**Attendu :** le bandeau est lisible d'un coup d'œil, les trois étapes sont numérotées, rien ne cache « Commencer » ni « J'ai déjà une sauvegarde JSON », et il n'apparaît pas dans l'app installée.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
+
+### T80 · Mise à jour de l'app installée depuis muscu-lisa.fr
+
+**Changement (pas encore publié) :** l'app est servie par Vercel avec les réglages qui forcent le téléphone à vérifier une nouvelle version à chaque ouverture, et sans l'outillage Lovable.
+
+1. Installe l'app depuis `muscu-lisa.fr`, ferme-la complètement et rouvre-la : tes séances doivent être là.
+2. Après une mise en ligne, rouvre l'app et attends une minute.
+3. Coupe le réseau et rouvre l'app.
+
+**Attendu :** la bannière « Nouvelle version disponible » apparaît après une mise en ligne ; « Recharger » affiche la nouvelle version ; l'app s'ouvre hors ligne avec tes séances.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `vercel.json`, `tailwind.config.ts`, `package.json`, `src/components/SettingsPanel.tsx`
 
 ## Anomalies encore ouvertes
 
