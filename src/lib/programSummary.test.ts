@@ -57,4 +57,39 @@ describe('détail du programme dans l’historique', () => {
     expect(summarizePrograms(types, 'Squat')).toEqual([]);
     expect(summarizePrograms([type('push', 'Push', { ...bench, method: undefined })], 'Développé couché')).toEqual([]);
   });
+
+  describe('cycles du 5/3/1', () => {
+    const [program] = summarizePrograms(types, 'Développé couché');
+    const cycles = program.cycles!;
+
+    it('montre les cycles passés, le cycle en cours et les trois suivants', () => {
+      expect(cycles.map(c => `${c.number}:${c.status}`)).toEqual(['1:past', '2:past', '3:past', '4:past', '5:current', '6:future', '7:future', '8:future']);
+    });
+
+    it('recalcule le Training Max de chaque cycle avec l\'incrément', () => {
+      expect(cycles.map(c => c.trainingMax)).toEqual(['90 kg', '92.5 kg', '95 kg', '97.5 kg', '100 kg', '102.5 kg', '105 kg', '107.5 kg']);
+    });
+
+    it('calcule les charges d\'un autre cycle depuis son propre Training Max', () => {
+      // TM 97,5 : 65/75/85 % = 63,4 / 73,1 / 82,9, arrondis au pas de 2,5 kg.
+      expect(cycles[3].rows[0].blocks!.map(b => b.load)).toEqual(['62.5 kg', '72.5 kg', '82.5 kg']);
+      expect(cycles[5].rows[0].blocks![0].reps).toBe('5');
+    });
+
+    it('ne marque la semaine en cours que dans le cycle en cours', () => {
+      expect(cycles.filter(c => c.rows.some(r => r.current)).map(c => c.number)).toEqual([5]);
+      expect(cycles[4].rows.filter(r => r.current).map(r => r.label)).toEqual(['Semaine 2']);
+    });
+
+    it('saute un cycle passé dont le Training Max tomberait à zéro ou moins', () => {
+      const low: Exercise = { ...bench, method: { type: '531', trainingMax: 5, currentCycle: 4, currentWeek: 1, increment: 2.5 } };
+      const [p] = summarizePrograms([type('push', 'Push', low)], 'Développé couché');
+      expect(p.cycles!.map(c => c.number)).toEqual([3, 4, 5, 6, 7]);
+    });
+
+    it('n\'existe pas pour Cluster et EMOM', () => {
+      const ex: Exercise = { id: 'c', name: 'Squat', sets: 4, reps: 2, method: { type: 'cluster', trainingMax: 100 } };
+      expect(summarizePrograms([type('legs', 'Jambes', ex)], 'Squat')[0].cycles).toBeUndefined();
+    });
+  });
 });

@@ -1,30 +1,36 @@
 import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ProgramRow, ProgramSummary } from '@/lib/programSummary';
+import { ProgramCycle, ProgramSummary } from '@/lib/programSummary';
 
-// Le menu des semaines : un simple texte cyan à toucher (zone de 44 px), qui ouvre un pop-up de lignes.
-const WeekMenu = ({ rows, shown, onShow }: { rows: ProgramRow[]; shown: number; onShow: (index: number) => void }) => {
+interface MenuItem {
+  label: string;
+  /** Petite mention grise à droite : « en cours », « à venir »… */
+  note?: string;
+}
+
+// Un menu de choix (semaines, cycles) : un simple texte cyan à toucher (zone de 44 px), qui ouvre un pop-up de lignes.
+const PickMenu = ({ items, shown, onShow, ariaLabel }: { items: MenuItem[]; shown: number; onShow: (index: number) => void; ariaLabel: string }) => {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Semaine affichée"
+          aria-label={ariaLabel}
           className="flex min-h-11 items-center gap-1 text-sm text-accent-blue"
         >
-          {rows[shown].label}
+          {items[shown].label}
           <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-52 rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]"
+        className="max-h-72 w-56 overflow-y-auto rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]"
       >
         <ul>
-          {rows.map((row, i) => (
-            <li key={row.label}>
+          {items.map((item, i) => (
+            <li key={item.label}>
               <button
                 type="button"
                 aria-pressed={i === shown}
@@ -33,8 +39,8 @@ const WeekMenu = ({ rows, shown, onShow }: { rows: ProgramRow[]; shown: number; 
                   i === shown ? 'text-accent-blue' : 'text-foreground'
                 }`}
               >
-                <span className="flex-1">{row.label}</span>
-                {row.current && <span className="text-[11px] text-muted-foreground">en cours</span>}
+                <span className="flex-1">{item.label}</span>
+                {item.note && <span className="text-[11px] text-muted-foreground">{item.note}</span>}
                 <Check size={14} className={i === shown ? '' : 'invisible'} />
               </button>
             </li>
@@ -63,7 +69,14 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
   const [open, setOpen] = useState(false);
   const current = Math.max(0, program.rows.findIndex(row => row.current));
   const [shown, setShown] = useState(current);
-  const week = program.rows[shown]?.blocks ? program.rows[shown] : undefined;
+  // 5/3/1 : les cycles passés (Training Max recalculé), le cycle en cours et les suivants.
+  const cycles = program.cycles;
+  const currentCycle = Math.max(0, cycles?.findIndex(c => c.status === 'current') ?? 0);
+  const [shownCycle, setShownCycle] = useState(currentCycle);
+  const cycle: ProgramCycle | undefined = cycles?.[shownCycle];
+  const rows = cycle?.rows ?? program.rows;
+  const week = rows[shown]?.blocks ? rows[shown] : undefined;
+  const future = cycle?.status === 'future';
 
   return (
     <section className="border-t border-border/50 first:border-t-0" aria-label={`Programme, ${program.exerciseName}, ${program.workoutName}`}>
@@ -86,7 +99,25 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
           {week ? (
             <>
               <div className="flex min-h-11 items-center justify-between gap-2">
-                <WeekMenu rows={program.rows} shown={shown} onShow={setShown} />
+                <div className="flex items-center gap-4">
+                  {cycles && cycles.length > 1 && (
+                    <PickMenu
+                      ariaLabel="Cycle affiché"
+                      shown={shownCycle}
+                      onShow={setShownCycle}
+                      items={cycles.map(c => ({
+                        label: `Cycle ${c.number}`,
+                        note: c.status === 'current' ? 'en cours' : c.status === 'future' ? 'à venir' : undefined,
+                      }))}
+                    />
+                  )}
+                  <PickMenu
+                    ariaLabel="Semaine affichée"
+                    shown={shown}
+                    onShow={setShown}
+                    items={rows.map(row => ({ label: row.label, note: row.current ? 'en cours' : undefined }))}
+                  />
+                </div>
                 {week.current && (
                   <span className="flex items-center gap-1.5 text-right text-xs text-muted-foreground">
                     <i className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
@@ -94,7 +125,12 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
                   </span>
                 )}
               </div>
-              <ul aria-current={week.current ? 'true' : undefined}>
+              {cycle && cycle.status !== 'current' && (
+                <p className="pb-1.5 text-[11px] text-muted-foreground">
+                  TM {cycle.trainingMax} · {future ? 'prévision si tu valides chaque cycle' : 'estimé : le TM exact de ce cycle n\u2019est pas gardé'}
+                </p>
+              )}
+              <ul aria-current={week.current ? 'true' : undefined} className={future ? 'opacity-50' : undefined}>
                 {week.blocks!.map((block, i) => (
                   <li key={i} data-program-block className="flex min-h-12 items-center border-t border-white/[0.07]">
                     <span className="w-[22px] text-xs text-muted-foreground">{i + 1}</span>

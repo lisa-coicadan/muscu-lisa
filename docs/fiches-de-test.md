@@ -1545,6 +1545,8 @@ Fichiers : `src/components/LegacyDifficulty.tsx`, `src/components/SessionDetailV
 
 > Pourquoi :
 
+> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+
 Fichiers : `src/components/BrandMark.tsx`, `src/lib/brandMark.ts`, `src/components/SessionDetailView.tsx`, `index.html`, `vite.config.ts`, `public/pwa-192x192.png`, `public/pwa-512x512.png`, `public/apple-touch-icon.png`, `public/favicon.ico`, `public/og-image.png`, `public/logo.svg`
 
 ### T78 · Version « Muscu DEV »
@@ -1563,6 +1565,8 @@ Fichiers : `src/components/BrandMark.tsx`, `src/lib/brandMark.ts`, `src/componen
 
 > Pourquoi :
 
+> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+
 Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`, `src/lib/backupFile.ts`, `public/dev/pwa-192x192.png`, `public/dev/pwa-512x512.png`, `public/dev/apple-touch-icon.png`
 
 ### T79 · Conseil d'installation en grand format sur la nouvelle adresse
@@ -1579,6 +1583,8 @@ Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
 
 > Pourquoi :
+
+> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
 
 Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
 
@@ -1597,28 +1603,31 @@ Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
 
 > Pourquoi :
 
+> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+
 Fichiers : `vercel.json`, `tailwind.config.ts`, `package.json`, `src/components/SettingsPanel.tsx`
 
 ### T81 · Nouvelle fiche exercice : record en grand, deux onglets
 
-**Changement (pas encore publié) :** la fiche d'un exercice (Stats → recherche → un exercice) est refaite. En haut : le record (1RM estimé) en grand et en blanc, la progression sur 3 mois en vert, la meilleure série réalisée en vert et son ancienneté. Dessous, deux onglets : « Progression » (ouvert d'abord) et « Historique ». Progression : une courbe de 1RM estimé (une variante d'équipement à la fois, choisie par des pastilles quand il y en a au moins deux), périodes 1m · 3m · 1a · Tout, points colorés selon le RPE (vert facile, jaune moyen, rouge clair difficile) avec un interrupteur RPE (seulement si un RPE a été noté), un toucher sur un point ouvre une bulle avec « Voir la séance ». Sous la courbe, trois lignes : Programme (se déplie dans un encadré gris clair), Vrai 1RM (avec « + Ajouter »), Niveau et record de France (se déplie). Historique : une ligne par séance (date, étiquettes, séries en pastilles, ratés visibles) qui s'ouvre sur place avec échauffements, 1RM de chaque série, RPE, forme du jour et la correction équipement / unilatéral. Aucune donnée, calcul ni format de sauvegarde ne change.
+**Changement (pas encore publié) :** la fiche d'un exercice (Stats → recherche → un exercice) est refaite. En haut : le record (1RM estimé) en grand et en blanc, la progression sur 3 mois en vert, la meilleure série réalisée en vert et son ancienneté. Dessous, deux onglets : « Progression » (ouvert d'abord) et « Historique ». Progression : une courbe de 1RM estimé (une variante d'équipement à la fois, choisie par des pastilles quand il y en a au moins deux), périodes 1m · 3m · 1a · Tout, points colorés selon le RPE (vert facile, jaune moyen, rouge clair difficile) avec un interrupteur RPE (seulement si un RPE a été noté), un toucher sur un point ouvre une bulle avec « Voir la séance ». Sous la courbe, trois lignes : Programme (se déplie dans un encadré gris clair), Vrai 1RM (avec « + Ajouter »), Niveau et record de France (se déplie). Historique (remanié après ton premier essai sur « Muscu DEV », la ligne était trop chargée) : en haut, le Niveau en grand dans un encadré (plus dans Progression) ; puis, si l'exercice n'est pas en 5/3/1, une ligne grise « Volume des 7 derniers jours » comparé aux 7 jours d'avant ; puis une ligne par séance : une petite icône de calendrier devant la date (une icône magenta « lecture » pour la séance en cours), l'équipement, un petit stylo pour corriger équipement / unilatéral, et dessous un résumé (« 6 séries · meilleure 45×3 · 1 raté ») avec le tonnage en petit et gris à droite (pas pour un 5/3/1, où le volume varie exprès). Toucher la ligne l'ouvre : échauffements, chaque série avec son 1RM, RPE, forme du jour. Dans Programme (5/3/1) : un second menu « Cycle » avec les cycles passés, le cycle en cours et les 3 suivants ; les charges des autres cycles sont recalculées avec l'incrément par cycle (l'app ne garde pas le Training Max ni la date de chaque cycle passé : ce sont des estimations, et les cycles à venir sont grisés). Aucune donnée, calcul existant ni format de sauvegarde ne change.
 
 1. Avec `01`, ouvre la fiche du « Squat » : lis le haut de page, change de période, touche une pastille d'équipement, coupe puis rallume l'interrupteur RPE.
 2. Touche un point de la courbe, puis « Voir la séance » : tu arrives dans Historique sur cette séance, ouverte.
 3. Reviens dans Progression, déplie « Programme » (change de semaine), « Niveau », et touche « + Ajouter » à côté du vrai 1RM.
-4. Dans Historique, ouvre une séance, puis une autre (une seule reste ouverte), et essaie « Corriger équipement / unilatéral ».
+4. Dans Historique, regarde le Niveau en haut, ouvre une séance, puis une autre (une seule reste ouverte), et touche le petit stylo pour corriger équipement / unilatéral. Avec un exercice sans 5/3/1 (ex. « Curl pupitre »), regarde le tonnage gris ; avec le Squat, vérifie qu'il n'y en a pas. Commence une séance, valide une série et rouvre la fiche : la séance du jour porte l'icône « en cours » et n'a pas de stylo.
+   Dans Progression, déplie « Programme » d'un exercice en 5/3/1 et ouvre le menu « Cycle » : vérifie les cycles passés, le cycle en cours (« en cours ») et les 3 à venir (grisés, « prévision »).
 5. Ouvre la fiche d'un exercice sans séance enregistrée, et celle d'un exercice avec une seule variante.
 
 **Attendu :** record en blanc, meilleure série et évolution en vert ; pastilles d'équipement seulement à partir de deux variantes ; interrupteur RPE absent quand aucun RPE n'est noté ; programme déplié en lignes (poids en gras, reps écrites, « au max » en jaune sur « 3+ ») dans un encadré gris clair ; période vide : message et bouton « Voir tout » ; exercice sans séance : seulement « Pas encore d'historique ».
 
-Déjà observé dans l'aperçu sur ordinateur (données de test, Squat et Développé couché) : haut de page, onglets, pastilles, points colorés, bulle et « Voir la séance », programme et niveau dépliés, séance ouverte. Pas encore essayé sur iPhone, ni les périodes sans séance.
+Déjà observé dans l'aperçu sur ordinateur (données de test) : haut de page, onglets, pastilles, points colorés, bulle et « Voir la séance », programme déplié, séance ouverte, et pour la nouvelle version de l'Historique : niveau en haut, lignes à deux lignes avec icône, stylo et tonnage (Curl pupitre), pas de tonnage sur Développé couché (5/3/1), menu des cycles avec cycle 7 grisé. Pas encore observé : la séance en cours à l'écran, la ligne « Volume des 7 derniers jours » (les séances de test sont trop anciennes), ni sur iPhone ni les périodes sans séance.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
 
 > Pourquoi :
 
-Fichiers : `src/components/ExerciseHistory.tsx`, `src/components/ProgramCard.tsx`, `src/components/RangeButtons.tsx`, `src/components/exercise/ExerciseProgressChart.tsx`, `src/components/exercise/ExerciseSessionList.tsx`, `src/components/exercise/types.ts`, `src/lib/exerciseProgress.ts`, `src/components/ExerciseHistory.new.tsx`, `src/components/ProgramCard.new.tsx`
+Fichiers : `src/components/ExerciseHistory.tsx`, `src/components/ProgramCard.tsx`, `src/components/RangeButtons.tsx`, `src/components/exercise/ExerciseProgressChart.tsx`, `src/components/exercise/ExerciseSessionList.tsx`, `src/components/exercise/types.ts`, `src/lib/exerciseProgress.ts`, `src/lib/programSummary.ts`, `src/components/ExerciseHistory.new.tsx`, `src/components/ProgramCard.new.tsx`
 
 Note : les deux fichiers `.new.tsx` étaient des brouillons de travail, renommés en `ExerciseHistory.tsx` et `ProgramCard.tsx` ; ils n'existent plus et ne changent rien dans l'app.
 
@@ -1629,5 +1638,26 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
 
-_Rien en attente : chaque modification a sa fiche._
+- `index.html`
+- `public/apple-touch-icon.png`
+- `public/dev/apple-touch-icon.png`
+- `public/dev/pwa-192x192.png`
+- `public/dev/pwa-512x512.png`
+- `public/favicon.ico`
+- `public/logo.svg`
+- `public/og-image.png`
+- `public/pwa-192x192.png`
+- `public/pwa-512x512.png`
+- `src/App.tsx`
+- `src/components/BrandMark.tsx`
+- `src/components/DevBadge.tsx`
+- `src/components/MigrationNotice.tsx`
+- `src/components/SessionDetailView.tsx`
+- `src/components/SettingsPanel.tsx`
+- `src/lib/appChannel.ts`
+- `src/lib/backupFile.ts`
+- `src/lib/beep.ts`
+- `src/lib/brandMark.ts`
+- `tailwind.config.ts`
+- `vite.config.ts`
 <!-- journal-auto:fin -->

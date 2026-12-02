@@ -10,6 +10,8 @@ export interface HistoryEntry {
   reps: number;
   // 1RM estimé via computeBodyweightAdjustedE1RM (voir ExerciseHistory).
   e1rm: number;
+  // Tonnage de la série (charge × reps, poids de corps et unilatéral compris, voir computeSetTonnage).
+  tonnage: number;
   exerciseId: string;
   // RPE noté pour cet exercice ce jour-là (absent si non noté).
   difficulty?: number;

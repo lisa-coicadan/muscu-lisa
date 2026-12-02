@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import ExerciseHistory from './ExerciseHistory';
 import { AppData, DEFAULT_APP_DATA, SessionLog, SetLog, WorkoutType } from '@/lib/types';
 
@@ -29,14 +29,18 @@ describe('Historique — une tentative ratée ne compte pas comme record', () =>
     show('Développé couché', data);
     expect(screen.getByLabelText('Record')).toHaveTextContent('41,3kg');
     expect(screen.getByLabelText('Record')).toHaveTextContent('Meilleure série : 1 × 40 kg');
-    fireEvent.click(screen.getByRole('button', { name: /^Niveau/ }));
+    tab('Historique');
     expect(screen.getByText(/Basé sur ton 1RM estimé/)).toHaveTextContent('Basé sur ton 1RM estimé (41.3 kg)');
   });
 
   it('laisse la tentative visible dans l’historique, marquée « Raté »', () => {
     show('Développé couché', data);
     tab('Historique');
-    expect(screen.getByText(/57\.5×1/)).toBeInTheDocument();
+    // Ligne fermée : un résumé, la tentative ratée est comptée à part et n'est pas « la meilleure ».
+    expect(screen.getByText(/2 séries/)).toHaveTextContent('2 séries · meilleure 40×1 · 1 raté');
+    // Ligne ouverte : chaque série, la ratée marquée.
+    fireEvent.click(screen.getByRole('button', { name: /sept/ }));
+    expect(screen.getByText(/57\.5 kg × 1/)).toBeInTheDocument();
     expect(screen.getAllByText('Raté')).toHaveLength(1);
   });
 
@@ -73,16 +77,19 @@ describe('Historique — niveau et record de France', () => {
   };
   const green = () => [...document.querySelectorAll('strong.text-success')].map(e => e.textContent);
 
-  it('tient sur une ligne repliée : niveau et record de France', () => {
+  it('met le niveau en grand tout en haut de l’Historique, déjà déplié', () => {
     show('Développé couché', data);
-    const row = screen.getByRole('button', { name: /^Niveau/ });
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    expect(row).toHaveTextContent(/Niveau\s*\S+.*record de France/);
+    expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument(); // plus dans Progression
+    tab('Historique');
+    const card = screen.getByLabelText('Niveau');
+    expect(card).toHaveTextContent(/Niveau\s*\S+.*record de France/);
+    // Avant la liste des séances.
+    expect(card.compareDocumentPosition(screen.getByRole('list', { name: 'Séances' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('déplie le détail au toucher, avec le niveau atteint et le 1RM estimé en vert, ni l’écart ni le record', () => {
+  it('donne le niveau atteint et le 1RM estimé en vert, ni l’écart ni le record', () => {
     show('Développé couché', data);
-    fireEvent.click(screen.getByRole('button', { name: /^Niveau/ }));
+    tab('Historique');
     const parts = green();
     expect(parts.some(p => /^top /.test(p!))).toBe(true);
     expect(parts[parts.length - 1]).toBe(`${Math.round(55 * (1 + 1 / 30) * 10) / 10} kg`);
@@ -169,5 +176,75 @@ describe('Historique — la méthode enregistrée avec la série', () => {
     show('Tractions lestées', { workoutTypes: types, sessions: [session([set('emom', 'Tractions lestées', 5, 1, { isTestMax: true })])] });
     tab('Historique');
     expect(screen.queryByText('EMOM')).not.toBeInTheDocument();
+  });
+});
+
+describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
+  const curl = (date: string, id: string, weight: number): SessionLog =>
+    ({ id, date, workoutTypeId: 't1', workoutTypeName: 'Pull', startTime: 1788278400000, sets: [
+      set('c', 'Curl pupitre', weight, 10), set('c', 'Curl pupitre', weight, 8), set('c', 'Curl pupitre', weight, 8, { isWarmup: true }),
+    ] });
+  const today = () => new Date().toISOString().slice(0, 10);
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+  it('résume la séance sur une ligne : nombre de séries et meilleure série, sans pastille par série', () => {
+    show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
+    tab('Historique');
+    expect(screen.getByText(/2 séries/)).toHaveTextContent('2 séries · meilleure 20×10');
+  });
+
+  it('met une icône de calendrier devant une date passée', () => {
+    const { container } = show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
+    tab('Historique');
+    expect(container.querySelector('[data-session-date] svg.lucide-calendar-days')).not.toBeNull();
+  });
+
+  it('marque la séance en cours d’une icône magenta et du mot « en cours »', () => {
+    const { container } = render(
+      <ExerciseHistory exerciseName="Curl pupitre" data={{ ...DEFAULT_APP_DATA, sessions: [curl('2026-09-01', 's1', 20)] }}
+        liveSession={{ date: today(), sets: [set('c', 'Curl pupitre', 22, 10)] }} onUpdateData={vi.fn()} onClose={vi.fn()} />
+    );
+    tab('Historique');
+    expect(screen.getByText("Aujourd'hui (en cours)")).toBeInTheDocument();
+    expect(screen.getByLabelText('Séance en cours')).toHaveClass('text-primary');
+    // La séance en cours n'a pas de stylo : ses séries ne sont pas encore enregistrées.
+    const live = container.querySelector(`[data-session-date="${today()}"]`)!;
+    expect(within(live as HTMLElement).queryByRole('button', { name: /Corriger/ })).not.toBeInTheDocument();
+  });
+
+  it('remplace le gros bouton par un petit stylo qui ouvre la correction', () => {
+    show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
+    tab('Historique');
+    expect(screen.queryByText(/Corriger équipement/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Équipement utilisé ce jour-là')).not.toBeInTheDocument();
+    const pen = screen.getByRole('button', { name: "Corriger l'équipement et l'unilatéral" });
+    expect(pen).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pen);
+    expect(pen).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('Équipement utilisé ce jour-là')).toBeInTheDocument();
+  });
+
+  it('montre le tonnage des séries de travail, échauffement exclu, en petit', () => {
+    show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
+    tab('Historique');
+    // 20×10 + 20×8 = 360 ; l'échauffement (20×8) ne compte pas.
+    expect(screen.getByTitle('Tonnage des séries de travail')).toHaveTextContent(/^360\s+kg$/);
+  });
+
+  it('compare le volume des 7 derniers jours aux 7 d’avant', () => {
+    show('Curl pupitre', { sessions: [curl(daysAgo(1), 's1', 30), curl(daysAgo(8), 's2', 20)] });
+    tab('Historique');
+    // 540 contre 360 : +50 %.
+    expect(screen.getByText(/Volume des 7 derniers jours/)).toHaveTextContent(/540\s+kg \(\+50 % vs les 7 jours d'avant\)/);
+  });
+
+  it('n’affiche aucun tonnage pour un exercice en 5/3/1 : le volume y varie exprès', () => {
+    const type: WorkoutType = { id: 't1', name: 'Push', color: '0 0% 0%', exercises: [
+      { id: 'b', name: 'Développé couché', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } },
+    ] };
+    show('Développé couché', { workoutTypes: [type], sessions: [session([set('b', 'Développé couché', 60, 5)])] });
+    tab('Historique');
+    expect(screen.queryByTitle('Tonnage des séries de travail')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Volume des 7 derniers jours/)).not.toBeInTheDocument();
   });
 });

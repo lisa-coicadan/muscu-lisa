@@ -106,3 +106,50 @@ describe('Historique — programme associé', () => {
     expect(isCurrent()).toBe(true);
   });
 });
+
+describe('Historique — cycles du programme 5/3/1', () => {
+  const cycleMenu = () => within(card()).getByRole('button', { name: 'Cycle affiché' });
+  const pick = (name: RegExp) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+
+  it('propose les cycles passés, celui en cours et les trois suivants', () => {
+    show('Développé couché');
+    unfold();
+    expect(cycleMenu()).toHaveTextContent('Cycle 5');
+    fireEvent.click(cycleMenu());
+    expect(options().map(b => b.textContent)).toEqual([
+      'Cycle 1', 'Cycle 2', 'Cycle 3', 'Cycle 4', 'Cycle 5en cours', 'Cycle 6à venir', 'Cycle 7à venir', 'Cycle 8à venir',
+    ]);
+  });
+
+  it('montre les charges d’un cycle passé avec son Training Max estimé, sans « en cours »', () => {
+    show('Développé couché');
+    unfold();
+    fireEvent.click(cycleMenu());
+    pick(/^Cycle 3/);
+    expect(card()).toHaveTextContent('TM 95 kg · estimé');
+    // Semaine 2 (celle du cycle en cours), TM 95 : 70 % = 66,5 → 67.5 kg au pas de 2,5.
+    expect(blocks()[0]).toContain('67.5');
+    expect(isCurrent()).toBe(false);
+    expect(within(card()).queryByText('en cours')).not.toBeInTheDocument();
+  });
+
+  it('grise un cycle à venir et le dit prévision', () => {
+    show('Développé couché');
+    unfold();
+    fireEvent.click(cycleMenu());
+    pick(/^Cycle 7/);
+    expect(card()).toHaveTextContent('TM 105 kg · prévision');
+    expect(card().querySelector('ul')!.className).toContain('opacity-50');
+  });
+
+  it('revient au cycle en cours avec sa semaine marquée', () => {
+    show('Développé couché');
+    unfold();
+    fireEvent.click(cycleMenu());
+    pick(/^Cycle 2/);
+    fireEvent.click(cycleMenu());
+    pick(/^Cycle 5/);
+    expect(isCurrent()).toBe(true);
+    expect(within(card()).getByText('en cours')).toBeInTheDocument();
+  });
+});

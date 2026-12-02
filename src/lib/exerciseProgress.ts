@@ -68,3 +68,33 @@ export function recordDelta(points: RecordPoint[], today: Date, days = 91): Reco
   const delta = Math.round((best - baseline) * 10) / 10;
   return delta > 0 ? { delta, since } : null;
 }
+
+/** Un tonnage lisible : 4250 → « 4 250 kg » (espace insécable, jamais coupé en fin de ligne). */
+export const formatTonnage = (kg: number): string =>
+  `${String(Math.round(kg)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} kg`;
+
+export interface TonnageTrend {
+  current: number;
+  previous: number;
+  /** Évolution en %, arrondie à l'entier. */
+  deltaPct: number;
+}
+
+/**
+ * Tonnage des 7 derniers jours contre les 7 jours d'avant (aujourd'hui compris dans les
+ * premiers). Des fenêtres glissantes plutôt que des semaines civiles : en milieu de semaine,
+ * une semaine civile à moitié faite paraîtrait toujours en baisse. Rien si l'une des deux
+ * fenêtres est vide : pas de pourcentage à inventer.
+ */
+export function tonnageTrend(points: { date: string; tonnage: number }[], today: Date): TonnageTrend | null {
+  const now = dayNumber(toIsoDay(today));
+  let current = 0;
+  let previous = 0;
+  points.forEach(p => {
+    const age = now - dayNumber(p.date);
+    if (age >= 0 && age < 7) current += p.tonnage;
+    else if (age >= 7 && age < 14) previous += p.tonnage;
+  });
+  if (current <= 0 || previous <= 0) return null;
+  return { current, previous, deltaPct: Math.round(((current - previous) / previous) * 100) };
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rpeTone, agoLabel, recordDelta, formatKgNumber, toIsoDay } from './exerciseProgress';
+import { rpeTone, agoLabel, recordDelta, formatKgNumber, toIsoDay, formatTonnage, tonnageTrend } from './exerciseProgress';
 
 const today = new Date(2026, 10, 24); // 24 nov. 2026, heure locale
 
@@ -51,5 +51,38 @@ describe('formatKgNumber / toIsoDay', () => {
   });
   it('donne le jour local', () => {
     expect(toIsoDay(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  });
+});
+
+describe('formatTonnage', () => {
+  it('sépare les milliers par une espace insécable', () => {
+    expect(formatTonnage(4250)).toBe('4\u00A0250\u00A0kg');
+    expect(formatTonnage(980.4)).toBe('980\u00A0kg');
+    expect(formatTonnage(12000)).toBe('12\u00A0000\u00A0kg');
+  });
+});
+
+describe('tonnageTrend', () => {
+  it('compare les 7 derniers jours aux 7 jours d\'avant', () => {
+    const trend = tonnageTrend([
+      { date: '2026-11-24', tonnage: 3000 }, // aujourd'hui
+      { date: '2026-11-18', tonnage: 3000 }, // il y a 6 jours : encore dans la fenêtre
+      { date: '2026-11-17', tonnage: 4000 }, // il y a 7 jours : fenêtre d'avant
+      { date: '2026-11-11', tonnage: 2000 }, // il y a 13 jours : fenêtre d'avant
+      { date: '2026-11-10', tonnage: 9999 }, // trop ancien : ignoré
+    ], today);
+    expect(trend).toEqual({ current: 6000, previous: 6000, deltaPct: 0 });
+  });
+  it('donne une hausse et une baisse en pourcentage entier', () => {
+    expect(tonnageTrend([{ date: '2026-11-24', tonnage: 5400 }, { date: '2026-11-15', tonnage: 4000 }], today)?.deltaPct).toBe(35);
+    expect(tonnageTrend([{ date: '2026-11-24', tonnage: 3000 }, { date: '2026-11-15', tonnage: 4000 }], today)?.deltaPct).toBe(-25);
+  });
+  it('ne dit rien si une des deux fenêtres est vide', () => {
+    expect(tonnageTrend([{ date: '2026-11-24', tonnage: 3000 }], today)).toBeNull();
+    expect(tonnageTrend([{ date: '2026-11-15', tonnage: 3000 }], today)).toBeNull();
+    expect(tonnageTrend([], today)).toBeNull();
+  });
+  it('ignore les séances dans le futur', () => {
+    expect(tonnageTrend([{ date: '2026-11-30', tonnage: 3000 }, { date: '2026-11-15', tonnage: 4000 }], today)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getRecordMessage, getLevel, getLevelMessage, isForceFocusExercise, LEVEL_LABELS } from '@/lib/strengthStandards';
-import { computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
 import { parseDecimalInput } from '@/lib/decimalInput';
@@ -16,7 +16,7 @@ import { HistoryEntry, LIVE_SESSION_ID, VariantGroup } from './exercise/types';
 import { summarizePrograms } from '@/lib/programSummary';
 import { getActiveDeload } from '@/lib/deload';
 import { ScreenId } from '@/lib/screenMemory';
-import { agoLabel, formatKgNumber, recordDelta } from '@/lib/exerciseProgress';
+import { agoLabel, formatKgNumber, formatTonnage, recordDelta, tonnageTrend } from '@/lib/exerciseProgress';
 
 // Fait ressortir en vert (le progrès) le niveau atteint ; le record de France lui-même
 // reste en blanc, et ce qu'il reste à soulever n'est pas souligné.
@@ -87,6 +87,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           weight: s.weight,
           reps: s.reps,
           e1rm: computeBodyweightAdjustedE1RM(s, sessionBodyWeight),
+          tonnage: computeSetTonnage(s, sessionBodyWeight),
           exerciseId: s.exerciseId,
           difficulty: session.exerciseDifficulty?.[s.exerciseId],
           sessionId: session.id,
@@ -204,7 +205,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const [range, setRange] = useState<RangeFilter>('3m');
   const [variantKey, setVariantKey] = useState<string | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
-  const [levelOpen, setLevelOpen] = useState(false);
 
   const keyOf = (g: VariantGroup) => g.label ?? '__default__';
   // La variante la plus loggée d'abord ; une seule à la fois, jamais de conversion entre équipements.
@@ -218,6 +218,17 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     [variantGroups]
   );
   const trend = useMemo(() => recordDelta(recordPoints, today), [recordPoints, today]);
+
+  // Le tonnage n'a de sens que si le volume n'est pas imposé par un programme qui le fait
+  // varier exprès (5/3/1 : semaine lourde, deload...) : on ne l'affiche alors pas du tout.
+  const showTonnage = useMemo(
+    () => !programs.some(p => p.cycles) && !variantGroups.some(g => g.history.some(h => h.methodType === '531')),
+    [programs, variantGroups]
+  );
+  const volumeTrend = useMemo(
+    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
+    [variantGroups, today]
+  );
 
   const openSession = (isoDate: string) => { setFocusDate(isoDate); setTab('history'); };
 
@@ -346,53 +357,52 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                   </div>
                 )}
 
-                {isStandardMovement && defaultVariantPR > 0 && (
-                  <div className="border-t border-border/50">
-                    <button
-                      type="button"
-                      onClick={() => setLevelOpen(v => !v)}
-                      aria-expanded={levelOpen}
-                      className="flex min-h-12 w-full items-center justify-between gap-3 py-1.5 text-left"
-                    >
-                      <span className="min-w-0 text-sm text-foreground">
-                        Niveau{' '}
-                        {level ? <strong className="font-semibold">{LEVEL_LABELS[level].name}</strong> : <span className="text-xs text-muted-foreground">à renseigner</span>}
-                        {franceRecord && <span className="text-xs text-muted-foreground"> · record de France {franceRecord.recordKg} kg</span>}
-                      </span>
-                      <ChevronDown size={16} className={`shrink-0 text-accent-blue transition-transform ${levelOpen ? 'rotate-180' : ''}`} />
-                    </button>
-                    {levelOpen && (
-                      !data.gender || !latestBodyweight ? (
-                        <p className="pb-3 text-xs text-muted-foreground">
-                          Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau et ta comparaison au record de France.
-                        </p>
-                      ) : (
-                        <div className="space-y-1.5 pb-3">
-                          {level && <p className="text-sm font-semibold text-foreground">{highlight(getLevelMessage(level))}</p>}
-                          {franceRecord && (
-                            <p className="text-[10px] text-muted-foreground">
-                              Catégorie de poids : <span className="font-medium text-foreground/80">{franceRecord.categoryLabel}</span>
-                            </p>
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            {franceRecord ? highlight(getRecordMessage(franceRecord, defaultVariantPR)) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
-                          </p>
-                          <p className="text-[10px] text-muted-foreground/70">
-                            Basé sur ton 1RM estimé (<strong className="text-xs font-semibold text-success">{defaultVariantPR} kg</strong>) et ton dernier poids enregistré ({latestBodyweight} kg).
-                          </p>
-                        </div>
-                      )
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           ) : (
             <div role="tabpanel" aria-label="Historique">
+              {isStandardMovement && defaultVariantPR > 0 && (
+                <section className="glass-card mb-3 p-4" aria-label="Niveau">
+                  <p className="text-xs text-muted-foreground">Niveau</p>
+                  {!data.gender || !latestBodyweight ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau et ta comparaison au record de France.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-2xl font-bold leading-tight text-foreground">
+                        {level ? LEVEL_LABELS[level].name : <span className="text-sm font-normal text-muted-foreground">à renseigner</span>}
+                        {franceRecord && <span className="ml-2 text-xs font-normal text-muted-foreground">record de France {franceRecord.recordKg} kg</span>}
+                      </p>
+                      <div className="mt-1.5 space-y-1.5">
+                        {level && <p className="text-sm text-foreground">{highlight(getLevelMessage(level))}</p>}
+                        {franceRecord && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Catégorie de poids : <span className="font-medium text-foreground/80">{franceRecord.categoryLabel}</span>
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          {franceRecord ? highlight(getRecordMessage(franceRecord, defaultVariantPR)) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground/70">
+                          Basé sur ton 1RM estimé (<strong className="text-xs font-semibold text-success">{defaultVariantPR} kg</strong>) et ton dernier poids enregistré ({latestBodyweight} kg).
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
+              {showTonnage && volumeTrend && (
+                <p className="mb-2 px-1 text-[11px] text-muted-foreground">
+                  Volume des 7 derniers jours : <span className="tabular-nums text-foreground/80">{formatTonnage(volumeTrend.current)}</span>
+                  {' '}<span className={`tabular-nums ${volumeTrend.deltaPct > 0 ? 'text-success' : ''}`}>({volumeTrend.deltaPct > 0 ? '+' : ''}{volumeTrend.deltaPct} % vs les 7 jours d'avant)</span>
+                </p>
+              )}
               <ExerciseSessionList
                 entries={variantGroups.flatMap(g => g.history)}
                 sessions={data.sessions}
                 bodyweightOptional={bodyweightOptional}
+                showTonnage={showTonnage}
                 focusDate={focusDate}
                 onUpdateSetVariant={updateSetVariant}
               />
