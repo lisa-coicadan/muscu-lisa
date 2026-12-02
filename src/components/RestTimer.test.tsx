@@ -186,26 +186,10 @@ describe('RestTimer — panneau ouvert déplaçable au doigt', () => {
   });
 });
 
-describe('RestTimer — essai « sonner en mode silencieux »', () => {
-  const nav = navigator as Navigator & { audioSession?: { type: string } };
-  beforeEach(() => localStorage.clear());
-  afterEach(() => { delete nav.audioSession; });
-  const box = () => screen.getByRole('checkbox', { name: 'Sonner en mode silencieux' }) as HTMLInputElement;
-
-  it('est décoché de base, et prévient pour la musique', () => {
-    nav.audioSession = { type: 'auto' };
+describe('RestTimer — pas d’option « sonner en silencieux »', () => {
+  it('ne propose plus de case : le chrono ne touche jamais à la musique', () => {
     render(<RestTimer />);
     open();
-    expect(box().checked).toBe(false);
-    expect(screen.getByText('Peut couper ta musique.')).toBeInTheDocument();
-    fireEvent.click(box());
-    expect(nav.audioSession.type).toBe('playback');
-  });
-
-  it('est grisé avec une explication quand le navigateur ne le permet pas', () => {
-    render(<RestTimer />);
-    open();
-    expect(box()).toBeDisabled();
-    expect(screen.getByText('Indisponible sur ce navigateur.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Sonner en mode silencieux' })).toBeNull();
   });
 });

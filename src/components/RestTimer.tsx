@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, getUsableAudioContext, scheduleBeep, cancelBeep, canRingInSilentMode, getRingInSilentMode, setRingInSilentMode } from '@/lib/beep';
+import { getSharedAudioContext, scheduleBeep, cancelBeep } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
@@ -90,7 +90,6 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const [customMin, setCustomMin] = useState('');
   const [customSec, setCustomSec] = useState('');
   const [corner, setCorner] = useState<Corner>(loadCorner);
-  const [ringInSilent, setRingInSilent] = useState(getRingInSilentMode);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const endAtRef = useRef<number | null>(null);
   const scheduledBeepRef = useRef<OscillatorNode[]>([]);
@@ -232,7 +231,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
   const beginCountdown = useCallback((duration: number) => {
-    const ctx = getUsableAudioContext();
+    const ctx = getSharedAudioContext();
     endAtRef.current = Date.now() + duration * 1000;
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepRef.current);
@@ -460,7 +459,8 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
         {/* Duration selector */}
         <div className="flex gap-1 mb-3">
-          {[30, 60, 90, 120, 180, 300].map(t => (
+          {/* TEMPORAIRE (essais du son) : le bouton 10 s est à retirer avec la fin de l'essai T54. */}
+          {[10, 30, 60, 90, 120, 180, 300].map(t => (
             <button
               key={t}
               onClick={() => applyDuration(t)}
@@ -537,22 +537,6 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
             </button>
           </div>
         </div>
-        <label className="mt-2 flex min-h-11 items-center gap-2 border-t border-border/60 pt-1 text-[11px] text-muted-foreground">
-          <span className="flex-1">
-            Sonner en mode silencieux (essai)
-            <span className="block text-[10px]">
-              {canRingInSilentMode() ? 'Peut couper ta musique.' : 'Indisponible sur ce navigateur.'}
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={ringInSilent && canRingInSilentMode()}
-            disabled={!canRingInSilentMode()}
-            onChange={e => { setRingInSilent(e.target.checked); setRingInSilentMode(e.target.checked); }}
-            className="h-5 w-5 shrink-0 accent-accent-blue"
-            aria-label="Sonner en mode silencieux"
-          />
-        </label>
       </div>
     </div>,
     document.body

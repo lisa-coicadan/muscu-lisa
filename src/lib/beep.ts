@@ -4,47 +4,10 @@
 // Web Audio API by default mixes with background media (Spotify/Apple Music on iOS)
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
-// Essai (désactivé par défaut) : sur iPhone, le mode silencieux coupe le son des pages web.
-// On déclare alors une session audio « playback » : seule à passer outre le silencieux, au
-// prix de la musique en cours. (« transient » a été essayé : il ne sonnait plus du tout en
-// silencieux sur l'iPhone de Lisa.) Réglage d'interface, rangé à part des données d'entraînement.
-const SILENT_RING_KEY = 'fitness-tracker-beep-in-silent-mode';
-type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
-
-export const canRingInSilentMode = (): boolean => !!(navigator as AudioSessionNavigator).audioSession;
-
-export const getRingInSilentMode = (): boolean => {
-  try { return localStorage.getItem(SILENT_RING_KEY) === '1'; } catch { return false; }
-};
-
-// Vrai tant que CETTE page a elle-même modifié la session audio : seul cas où on doit la
-// rendre à « auto ». Sinon (option jamais activée) on ne touche strictement à rien.
-let sessionTouched = false;
-
-const setAudioSessionType = (type: 'playback' | 'auto') => {
-  const session = (navigator as AudioSessionNavigator).audioSession;
-  if (!session) return;
-  if (type === 'auto' && !sessionTouched) return;
-  if (session.type === type) return;
-  session.type = type;
-  sessionTouched = type !== 'auto';
-  // Changer de session audio laisse l'ancien moteur muet sur iOS : on en recrée un propre.
-  if (sharedCtx) {
-    const old = sharedCtx;
-    sharedCtx = null;
-    old.close?.().catch?.(() => {});
-  }
-};
-
-export const setRingInSilentMode = (enabled: boolean) => {
-  try { localStorage.setItem(SILENT_RING_KEY, enabled ? '1' : '0'); } catch { /* ignore */ }
-  try { setAudioSessionType(enabled ? 'playback' : 'auto'); } catch { /* refusé par le navigateur */ }
-};
-
+// Décision de Lisa : le chrono ne touche JAMAIS à la musique, donc jamais à la session audio
+// de l'iPhone (aucun navigator.audioSession). Conséquence : le bip suit l'interrupteur silencieux.
 export const getSharedAudioContext = (): AudioContext | null => {
   try {
-    // Avant la création ou le réveil du moteur audio. Désactivé : on ne touche à rien.
-    if (getRingInSilentMode()) setAudioSessionType('playback');
     if (!sharedCtx) {
       const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
       if (!AC) return null;
@@ -57,19 +20,6 @@ export const getSharedAudioContext = (): AudioContext | null => {
   } catch {
     return null;
   }
-};
-
-// À appeler au lancement d'un chrono (donc sur un geste de l'utilisateur). Si le moteur audio
-// est bloqué (« suspended » ou « interrupted » : sur iPhone il ne repart alors souvent plus de
-// toute la séance), on le jette et on en crée un neuf, comme à une première ouverture de l'app.
-// Un moteur en marche est gardé tel quel.
-export const getUsableAudioContext = (): AudioContext | null => {
-  if (sharedCtx && sharedCtx.state !== 'running') {
-    const stuck = sharedCtx;
-    sharedCtx = null;
-    try { stuck.close?.().catch?.(() => {}); } catch { /* déjà fermé */ }
-  }
-  return getSharedAudioContext();
 };
 
 // Schedules 2 sharp, loud beeps in a row starting at the given AudioContext time.
