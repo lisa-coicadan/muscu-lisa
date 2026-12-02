@@ -34,7 +34,7 @@ describe('lecture des commandes git push', () => {
     expect(parsePushes(commande, '/z')).toHaveLength(1);
     expect(parsePushes(commande, '/z')[0]).toMatchObject({ remote: 'origin', refspecs: ['main', '2>&1'] });
     expect(hasOpenQuote("echo l'app && git push origin main")).toBe(true);
-    expect(hasOpenQuote(commande)).toBe(false || hasOpenQuote(stripHeredocs(commande)));
+    expect(hasOpenQuote(commande)).toBe(false);
   });
 
   it('trouve la branche visée, même sans la nommer', () => {

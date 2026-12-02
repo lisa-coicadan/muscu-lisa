@@ -71,7 +71,7 @@ export function recordDelta(points: RecordPoint[], today: Date, days = 91): Reco
 
 /** Un tonnage lisible : 4250 → « 4 250 kg » (espace insécable, jamais coupé en fin de ligne). */
 export const formatTonnage = (kg: number): string =>
-  `${String(Math.round(kg)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} kg`;
+  `${String(Math.round(kg)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0kg`;
 
 export interface TonnageTrend {
   current: number;
