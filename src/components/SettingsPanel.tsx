@@ -8,6 +8,7 @@ import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cl
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { withNameDetectedTags, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
+import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experienceMode';
 import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2 } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
@@ -112,6 +113,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     return logs.length > 0 ? [...logs].sort((a, b) => b.date.localeCompare(a.date))[0] : undefined;
   }, [data.bodyWeightLogs]);
   const [gender, setGender] = useState<Gender | undefined>(data.gender);
+  // Simple / Complet (src/lib/experienceMode.ts) — appliqué à l'enregistrement, comme le reste.
+  const [experienceMode, setExperienceMode] = useState<ExperienceMode>(data.experienceMode ?? 'complete');
+  const simple = experienceMode === 'simple';
   const [weeklyGoal, setWeeklyGoal] = useState(data.weeklyGoal);
   const [cardioWeeklyGoal, setCardioWeeklyGoal] = useState(data.cardioWeeklyGoal ?? 2);
   // Movements tracked in Stats > Records Force — presence in the array IS the checked
@@ -144,11 +148,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // what save() would have produced if nothing changed, so isDirty below is a plain diff
   // against it instead of needing every one of the many mutators (updateExercise,
   // linkExerciseSuperset, toggleHide, ...) to separately flag a "dirty" flag by hand.
-  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises })).current;
+  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode })).current;
   const isDirty = useMemo(() => {
-    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises });
+    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode });
     return current !== initialSnapshot || bodyWeight.trim() !== '';
-  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, bodyWeight, initialSnapshot]);
+  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, bodyWeight, initialSnapshot]);
   // window.prompt() is silently disabled by iOS Safari in standalone (home-screen) PWAs —
   // it never shows anything and returns null, so "Nouveau"/"Renommer" would do nothing on
   // her phone. This in-app modal replaces it for both flows.
@@ -478,9 +482,13 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
 
   const save = () => {
+    // Simple : plus aucune méthode (mises de côté) ; Complet : on les remet.
+    const modeTypes = simple
+      ? disableMethods(workoutTypes, data.methodsBackup)
+      : { workoutTypes: restoreMethods(workoutTypes, data.methodsBackup), backup: undefined };
     const partial: Partial<AppData> = {
-      workoutTypes, weeklyGoal, cardioWeeklyGoal, programs, activeProgramId,
-      gender, forceExercises,
+      workoutTypes: modeTypes.workoutTypes, weeklyGoal, cardioWeeklyGoal, programs, activeProgramId,
+      gender, forceExercises, experienceMode, methodsBackup: modeTypes.backup,
     };
 
     // Add body weight log if entered
@@ -632,6 +640,32 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         <h1 className="text-xl font-bold text-foreground">Réglages</h1>
       </div>
 
+      {/* Mode d'utilisation : Simple masque RPE, ressenti, méthodes, test 1RM, deload et records
+          de force. Rien n'est supprimé : repasser en Complet les fait réapparaître. */}
+      <div className="glass-card p-4 mb-6">
+        <h3 className="text-sm font-bold text-foreground mb-1">Mode d'utilisation</h3>
+        <p className="text-xs text-muted-foreground mb-3">
+          {simple
+            ? 'Simple : séries, chrono, historique et stats. Les options avancées sont masquées (tes données sont conservées).'
+            : 'Complet : toutes les options (RPE, ressenti, méthodes, test 1RM, deload, records de force).'}
+        </p>
+        <div className="flex gap-2" role="radiogroup" aria-label="Mode d'utilisation">
+          {([['simple', 'Simple'], ['complete', 'Complet']] as const).map(([value, label]) => (
+            <button
+              key={value}
+              role="radio"
+              aria-checked={experienceMode === value}
+              onClick={() => setExperienceMode(value)}
+              className={`flex-1 touch-target rounded-lg text-sm font-medium transition-all ${
+                experienceMode === value ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Sexe : utilisé uniquement pour la comparaison "Record de France" / niveau-percentile
           dans l'historique d'exercice (src/lib/strengthStandards.ts). Purement local,
           jamais envoyé nulle part. */}
@@ -721,22 +755,24 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
       {/* Exercices en Force — feeds Stats > Records Force. Compact trigger row instead of
           the full checkbox list inline (that took too much vertical space for a setting
           she touches rarely) — the actual picker lives in a popup, see forceExercisesModalOpen. */}
-      <button
-        type="button"
-        onClick={() => setForceExercisesModalOpen(true)}
-        className="w-full glass-card p-4 mb-6 flex items-center justify-between gap-3 text-left touch-target"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <Dumbbell size={16} className="text-warning shrink-0" />
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-foreground">Exercices en Force</h3>
-            <p className="text-xs text-muted-foreground truncate">
-              {forceExercises.length === 0 ? 'Aucun sélectionné' : forceExercises.join(', ')}
-            </p>
+      {!simple && (
+        <button
+          type="button"
+          onClick={() => setForceExercisesModalOpen(true)}
+          className="w-full glass-card p-4 mb-6 flex items-center justify-between gap-3 text-left touch-target"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Dumbbell size={16} className="text-warning shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-foreground">Exercices en Force</h3>
+              <p className="text-xs text-muted-foreground truncate">
+                {forceExercises.length === 0 ? 'Aucun sélectionné' : forceExercises.join(', ')}
+              </p>
+            </div>
           </div>
-        </div>
-        <ChevronDown size={16} className="text-muted-foreground -rotate-90 shrink-0" />
-      </button>
+          <ChevronDown size={16} className="text-muted-foreground -rotate-90 shrink-0" />
+        </button>
+      )}
 
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-2 px-1">Séances</p>
 
@@ -1545,12 +1581,14 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                       doing; this toggle only pre-plans stage 1 at session start, "+ Drop
                                       set" in the session itself works on any exercise regardless. */}
                                   <div className="flex items-center gap-3 flex-wrap">
-                                    <button
-                                      onClick={() => setExpandedMethodFor(expandedMethodFor === ex.id ? null : ex.id)}
-                                      className="text-[10px] text-muted-foreground flex items-center gap-1"
-                                    >
-                                      <Zap size={10} /> Méthode
-                                    </button>
+                                    {!simple && (
+                                      <button
+                                        onClick={() => setExpandedMethodFor(expandedMethodFor === ex.id ? null : ex.id)}
+                                        className="text-[10px] text-muted-foreground flex items-center gap-1"
+                                      >
+                                        <Zap size={10} /> Méthode
+                                      </button>
+                                    )}
                                     {/* Drop set / Max de reps / Force are rarely touched after initial
                                         setup — collapsing them behind this disclosure (closed by
                                         default) was the fix for Réglages feeling overloaded with a
@@ -1683,119 +1721,121 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           recommandation automatique de WorkoutTab). Repliable, mais ouvert par défaut dès
           qu'il y a une action à prendre (deload actif ou recommandé) — jamais caché
           derrière un clic quand ça compte ; le badge "Actif" reste visible même repliée. */}
-      <div className="glass-card mb-6 overflow-hidden">
-        <button
-          onClick={() => setDeloadOpen(o => !o)}
-          className="w-full flex items-center justify-between p-4"
-          aria-expanded={deloadOpen}
-        >
-          <div className="flex items-center gap-2">
-            <TrendingDown size={16} className="text-warning" />
-            <h3 className="text-sm font-bold text-foreground">Semaine de deload</h3>
-            {activeDeload && (
-              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warning/15 text-warning">Actif</span>
-            )}
-          </div>
-          <ChevronDown size={16} className={`text-muted-foreground transition-transform ${deloadOpen ? 'rotate-180' : ''}`} />
-        </button>
-        {deloadOpen && (
-          <div className="px-4 pb-4">
-            {activeDeload ? (
-              <>
-                <p className="text-[11px] text-muted-foreground mb-3">
-                  Deload actif ({DELOAD_TYPE_LABELS[activeDeload.type]} · {DELOAD_INTENSITY_LABELS[activeDeload.intensity]})
-                  {activeDeload.expiresAt && ` jusqu'au ${new Date(activeDeload.expiresAt + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}.
-                </p>
-                <button
-                  onClick={() => onUpdateData({ deload: buildDeloadDeactivatePatch(data) })}
-                  className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
-                >
-                  Désactiver le deload
-                </button>
-              </>
-            ) : (
-              <>
-                {recCriteria.anyTrue ? (
-                  <div className="bg-warning/10 border border-warning/30 rounded-xl p-3 mb-3">
-                    <p className="text-sm font-semibold text-warning mb-2">
-                      💪 Semaine de récupération recommandée
-                    </p>
-                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1.5">Pourquoi ?</p>
-                    <ul className="space-y-1 mb-3">
-                      {recCriteria.reasons.map((reason, i) => (
-                        <li key={i} className="text-xs text-foreground/90 flex items-start gap-1.5">
-                          <Check size={12} className="text-warning shrink-0 mt-0.5" /> {reason}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => onUpdateData({ deload: buildDeloadDismissPatch(data) })}
-                        className="flex-1 bg-secondary text-secondary-foreground font-medium py-2 rounded-lg text-xs touch-target"
-                        title="On te reproposera un deload la semaine prochaine"
-                      >
-                        Plus tard
-                      </button>
-                      <button
-                        onClick={() => {
-                          setManualDeloadSource('recommendation');
-                          setManualDeloadType('both');
-                          setManualDeloadIntensity('medium');
-                          setManualDeloadOpen(true);
-                        }}
-                        className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target"
-                      >
-                        Accepter
-                      </button>
+      {!simple && (
+        <div className="glass-card mb-6 overflow-hidden">
+          <button
+            onClick={() => setDeloadOpen(o => !o)}
+            className="w-full flex items-center justify-between p-4"
+            aria-expanded={deloadOpen}
+          >
+            <div className="flex items-center gap-2">
+              <TrendingDown size={16} className="text-warning" />
+              <h3 className="text-sm font-bold text-foreground">Semaine de deload</h3>
+              {activeDeload && (
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warning/15 text-warning">Actif</span>
+              )}
+            </div>
+            <ChevronDown size={16} className={`text-muted-foreground transition-transform ${deloadOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {deloadOpen && (
+            <div className="px-4 pb-4">
+              {activeDeload ? (
+                <>
+                  <p className="text-[11px] text-muted-foreground mb-3">
+                    Deload actif ({DELOAD_TYPE_LABELS[activeDeload.type]} · {DELOAD_INTENSITY_LABELS[activeDeload.intensity]})
+                    {activeDeload.expiresAt && ` jusqu'au ${new Date(activeDeload.expiresAt + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}.
+                  </p>
+                  <button
+                    onClick={() => onUpdateData({ deload: buildDeloadDeactivatePatch(data) })}
+                    className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
+                  >
+                    Désactiver le deload
+                  </button>
+                </>
+              ) : (
+                <>
+                  {recCriteria.anyTrue ? (
+                    <div className="bg-warning/10 border border-warning/30 rounded-xl p-3 mb-3">
+                      <p className="text-sm font-semibold text-warning mb-2">
+                        💪 Semaine de récupération recommandée
+                      </p>
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1.5">Pourquoi ?</p>
+                      <ul className="space-y-1 mb-3">
+                        {recCriteria.reasons.map((reason, i) => (
+                          <li key={i} className="text-xs text-foreground/90 flex items-start gap-1.5">
+                            <Check size={12} className="text-warning shrink-0 mt-0.5" /> {reason}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => onUpdateData({ deload: buildDeloadDismissPatch(data) })}
+                          className="flex-1 bg-secondary text-secondary-foreground font-medium py-2 rounded-lg text-xs touch-target"
+                          title="On te reproposera un deload la semaine prochaine"
+                        >
+                          Plus tard
+                        </button>
+                        <button
+                          onClick={() => {
+                            setManualDeloadSource('recommendation');
+                            setManualDeloadType('both');
+                            setManualDeloadIntensity('medium');
+                            setManualDeloadOpen(true);
+                          }}
+                          className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target"
+                        >
+                          Accepter
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  // Inverse of the warning above — same criteria, reassuring framing, so
-                  // Réglages isn't silent about deload status when everything's actually fine.
-                  <div className="bg-success/10 border border-success/25 rounded-xl p-3 mb-3">
-                    <p className="text-sm font-semibold text-success mb-2">
-                      ✅ Pas besoin de deload pour l'instant
-                    </p>
-                    <ul className="space-y-1">
-                      {recCriteria.timeWeeks > 0 && (
-                        <li className="text-xs text-foreground/90 flex items-start gap-1.5">
-                          <Check size={12} className="text-success shrink-0 mt-0.5" />
-                          {recCriteria.timeWeeks} semaine{recCriteria.timeWeeks > 1 ? 's' : ''}
-                          {data.deload?.lastDeloadCompletedAt ? ' depuis ton dernier deload' : ' d\'entraînement'}
-                        </li>
-                      )}
-                      {recCriteria.ratedCount > 0 && (
-                        <li className="text-xs text-foreground/90 flex items-start gap-1.5">
-                          <Check size={12} className="text-success shrink-0 mt-0.5" />
-                          Forme : {recCriteria.weakCount === 0 ? 'aucune séance faible'
-                            : `${recCriteria.weakCount} séance${recCriteria.weakCount > 1 ? 's faibles' : ' faible'}`} sur les 5 dernières
-                        </li>
-                      )}
-                      {recCriteria.progressionPctChange !== null && recCriteria.progressionPctChange > 0 && (
-                        <li className="text-xs text-foreground/90 flex items-start gap-1.5">
-                          <TrendingUp size={12} className="text-success shrink-0 mt-0.5" />
-                          Progression en hausse : +{recCriteria.progressionPctChange.toFixed(1).replace('.', ',')}% de tonnage sur 2 semaines
-                        </li>
-                      )}
-                    </ul>
-                  </div>
-                )}
-                <p className="text-[11px] text-muted-foreground mb-3">
-                  {recCriteria.anyTrue
-                    ? 'Ou choisis une durée précise, sans attendre que ce soit fait automatiquement pour chaque séance.'
-                    : 'Active une semaine de récupération manuellement, sans attendre la recommandation automatique. Toutes les séances faites pendant la période choisie seront en deload.'}
-                </p>
-                <button
-                  onClick={() => { setManualDeloadSource('manual'); setManualDeloadType('both'); setManualDeloadIntensity('medium'); setManualDeloadDays(7); setManualDeloadOpen(true); }}
-                  className="w-full flex items-center justify-center gap-1.5 bg-warning/15 text-warning rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
-                >
-                  <TrendingDown size={14} /> Activer un deload
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+                  ) : (
+                    // Inverse of the warning above — same criteria, reassuring framing, so
+                    // Réglages isn't silent about deload status when everything's actually fine.
+                    <div className="bg-success/10 border border-success/25 rounded-xl p-3 mb-3">
+                      <p className="text-sm font-semibold text-success mb-2">
+                        ✅ Pas besoin de deload pour l'instant
+                      </p>
+                      <ul className="space-y-1">
+                        {recCriteria.timeWeeks > 0 && (
+                          <li className="text-xs text-foreground/90 flex items-start gap-1.5">
+                            <Check size={12} className="text-success shrink-0 mt-0.5" />
+                            {recCriteria.timeWeeks} semaine{recCriteria.timeWeeks > 1 ? 's' : ''}
+                            {data.deload?.lastDeloadCompletedAt ? ' depuis ton dernier deload' : ' d\'entraînement'}
+                          </li>
+                        )}
+                        {recCriteria.ratedCount > 0 && (
+                          <li className="text-xs text-foreground/90 flex items-start gap-1.5">
+                            <Check size={12} className="text-success shrink-0 mt-0.5" />
+                            Forme : {recCriteria.weakCount === 0 ? 'aucune séance faible'
+                              : `${recCriteria.weakCount} séance${recCriteria.weakCount > 1 ? 's faibles' : ' faible'}`} sur les 5 dernières
+                          </li>
+                        )}
+                        {recCriteria.progressionPctChange !== null && recCriteria.progressionPctChange > 0 && (
+                          <li className="text-xs text-foreground/90 flex items-start gap-1.5">
+                            <TrendingUp size={12} className="text-success shrink-0 mt-0.5" />
+                            Progression en hausse : +{recCriteria.progressionPctChange.toFixed(1).replace('.', ',')}% de tonnage sur 2 semaines
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-muted-foreground mb-3">
+                    {recCriteria.anyTrue
+                      ? 'Ou choisis une durée précise, sans attendre que ce soit fait automatiquement pour chaque séance.'
+                      : 'Active une semaine de récupération manuellement, sans attendre la recommandation automatique. Toutes les séances faites pendant la période choisie seront en deload.'}
+                  </p>
+                  <button
+                    onClick={() => { setManualDeloadSource('manual'); setManualDeloadType('both'); setManualDeloadIntensity('medium'); setManualDeloadDays(7); setManualDeloadOpen(true); }}
+                    className="w-full flex items-center justify-center gap-1.5 bg-warning/15 text-warning rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
+                  >
+                    <TrendingDown size={14} /> Activer un deload
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Backup / Restore — repliée par défaut, ses trois actions n'étant consultées
           qu'occasionnellement (contrairement au deload, rien ici ne réclame d'attention

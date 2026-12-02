@@ -107,3 +107,24 @@ describe('Historique — la méthode enregistrée avec la série', () => {
     expect(screen.queryByText('EMOM')).not.toBeInTheDocument();
   });
 });
+
+describe('Historique — mode Simple / Complet', () => {
+  const data: Partial<AppData> = {
+    gender: 'F',
+    bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }],
+    sessions: [session([set('b', 'Développé couché', 40, 5)])],
+  };
+
+  it('Complet : niveau et record de France, et courbe RPE', () => {
+    show('Développé couché', data);
+    expect(screen.getByText(/Niveau & record de France/)).toBeInTheDocument();
+    expect(screen.getByText(/1RM estimé & RPE/)).toBeInTheDocument();
+  });
+
+  it('Simple : ni niveau, ni record de France, ni RPE (le 1RM estimé reste)', () => {
+    show('Développé couché', { ...data, experienceMode: 'simple' });
+    expect(screen.queryByText(/Niveau & record de France/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
+    expect(screen.getByText('1RM estimé')).toBeInTheDocument();
+  });
+});

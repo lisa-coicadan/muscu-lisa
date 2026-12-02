@@ -9,6 +9,7 @@ import { brandMarkSvg } from '@/lib/brandMark';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { getPlannedReps, isAllowedReps } from '@/lib/missedReps';
 import RpeSlider from './RpeSlider';
+import { isSimpleMode } from '@/lib/experienceMode';
 import { formatRpe } from '@/lib/effort';
 import FeelingPicker from './FeelingPicker';
 import LegacyDifficulty from './LegacyDifficulty';
@@ -66,6 +67,9 @@ function downloadBlob(blob: Blob, filename: string): void {
 }
 
 const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: SessionDetailViewProps) => {
+  const simple = isSimpleMode(data);
+  // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
+  const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
   const [showConfirm, setShowConfirm] = useState(false);
   const [editing, setEditing] = useState(false);
   // La séance, puis sa modification, s'ouvrent chacune en haut.
@@ -528,7 +532,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
         const e1rm = bestSet ? effectiveE1RM(bestSet, sessionBodyWeight) : 0;
         const prog = progressions[name];
         const exerciseId = sets[0]?.exerciseId;
-        const rpe = exerciseId ? session.exerciseDifficulty?.[exerciseId] : undefined;
+        const rpe = exerciseId && !simple ? session.exerciseDifficulty?.[exerciseId] : undefined;
 
         ctx.font = "600 34px 'Space Grotesk', -apple-system, sans-serif";
         if (draw) {
@@ -671,7 +675,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
         const secondary: string[] = [`Séries ${completedSets.length}`];
         if (session.duration) secondary.push(`Durée ${session.duration} min`);
         // L'image partagée donne la forme, jamais ses raisons (sommeil, douleur…).
-        const form = describeFeeling({ feeling: session.feeling, difficulty: session.difficulty });
+        const form = describeFeeling({ feeling: session.feeling, difficulty: simple ? undefined : session.difficulty });
         if (form) secondary.push(session.feeling ? `Forme : ${form}` : form);
         if (secondary.length > 0) {
           ctx.font = "500 26px 'Space Grotesk', -apple-system, sans-serif";
@@ -842,7 +846,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                     <Trash2 size={14} />
                   </button>
                 </div>
-                {isForceFocusExercise({ name }) ? (
+                {simple ? null : isForceFocusExercise({ name }) ? (
                   (() => {
                     const rated = sets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
                     if (rated.length === 0) return null;
@@ -938,7 +942,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                             ))}
                           </select>
                         </div>
-                        {isForceFocusExercise({ name }) && !s.isWarmup && (
+                        {!simple && isForceFocusExercise({ name }) && !s.isWarmup && (
                           <RpeSlider
                             value={s.rpe}
                             onChange={rpe => updateEditSetTags(gi, { rpe })}
@@ -982,7 +986,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
         {/* Forme */}
         <div className="glass-card p-4 mb-4">
           <FeelingPicker value={editMood} onChange={setEditMood} />
-          <LegacyDifficulty value={editDifficulty} onChange={setEditDifficulty} />
+          {!simple && <LegacyDifficulty value={editDifficulty} onChange={setEditDifficulty} />}
         </div>
 
         {/* Notes */}
@@ -1111,7 +1115,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           const e1rm = best ? effectiveE1RM(best, sessionBodyWeight) : 0;
           const prog = progressions[name];
           const lastPerf = getLastPerformance(name);
-          const rpe = session.exerciseDifficulty?.[sets[0].exerciseId];
+          const rpe = simple ? undefined : session.exerciseDifficulty?.[sets[0].exerciseId];
           return (
             <div key={name}>
               <div className="flex items-center justify-between mb-1">
@@ -1185,11 +1189,11 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
       })()}
 
       {/* Forme & Notes */}
-      {describeFeeling(session) && (
+      {describeFeeling(sessionFeeling) && (
         <div className="glass-card p-4 mb-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">Forme</span>
-            <span className={`text-right text-sm font-bold ${isWeakSession(session) ? 'text-warning' : 'text-foreground'}`}>{describeFeeling(session)}</span>
+            <span className={`text-right text-sm font-bold ${isWeakSession(session) ? 'text-warning' : 'text-foreground'}`}>{describeFeeling(sessionFeeling)}</span>
           </div>
         </div>
       )}

@@ -16,6 +16,7 @@ import { isWeakSession } from '@/lib/feeling';
 import { clampRpe, formatRpe, RPE_FLOOR } from '@/lib/effort';
 import { summarizePrograms } from '@/lib/programSummary';
 import { getActiveDeload } from '@/lib/deload';
+import { isSimpleMode } from '@/lib/experienceMode';
 import { ScreenId } from '@/lib/screenMemory';
 
 // Fait ressortir en vert (le progrès) le niveau atteint ; le record de France lui-même
@@ -180,6 +181,7 @@ const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
 };
 
 const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under }: ExerciseHistoryProps) => {
+  const simple = isSimpleMode(data);
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
@@ -345,9 +347,9 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         </div>
       </div>
 
-      {programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
+      {!simple && programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
 
-      {isStandardMovement && defaultVariantPR > 0 && (
+      {!simple && isStandardMovement && defaultVariantPR > 0 && (
         <div className="glass-card p-4 mb-4">
           <div className="flex items-center gap-1.5 mb-2">
             <Trophy size={14} className="text-success" />
@@ -384,7 +386,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         </div>
       )}
 
-      {isForceEligible && (
+      {!simple && isForceEligible && (
         <div className="glass-card p-4 mb-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-1.5">
@@ -423,7 +425,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
       )}
 
       {variantGroups.length > 0 && (
-        <CombinedVariantChart groups={variantGroups} bodyweightOptional={bodyweightOptional} />
+        <CombinedVariantChart groups={variantGroups} bodyweightOptional={bodyweightOptional} hideRpe={simple} />
       )}
 
       {variantGroups.length === 0 ? (
@@ -515,6 +517,8 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 interface CombinedVariantChartProps {
   groups: VariantGroup[];
   bodyweightOptional: boolean;
+  // Mode Simple : pas de courbe ni d'axe RPE.
+  hideRpe?: boolean;
 }
 
 // The ONE chart for this exercise: every equipment variant's e1RM progression overlaid
@@ -524,7 +528,7 @@ interface CombinedVariantChartProps {
 // variants are shown. Never renormalizes/converts kg between variants — raw values on a
 // shared axis, even if that makes a lighter variant look visually "flat" near the bottom;
 // that's expected, not a bug (see CLAUDE.md: equipment loads are never comparable).
-const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantChartProps) => {
+const CombinedVariantChart = ({ groups, bodyweightOptional, hideRpe = false }: CombinedVariantChartProps) => {
   const [range, setRange] = useState<RangeFilter>('3m');
   const colorMap = useMemo(() => assignVariantColors(groups.map(g => g.label)), [groups]);
 
@@ -575,7 +579,7 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
     <div className="glass-card p-4 mb-4">
       <div className="flex items-center justify-between mb-2">
         <h4 className="text-xs font-semibold text-muted-foreground">
-          1RM estimé & RPE{bodyweightOptional ? ' (1RM relatif au poids de corps)' : ''}
+          {hideRpe ? '1RM estimé' : '1RM estimé & RPE'}{bodyweightOptional ? ' (1RM relatif au poids de corps)' : ''}
         </h4>
         <RangeButtons value={range} onChange={setRange} />
       </div>
@@ -588,10 +592,12 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
               <span className="text-[10px] text-muted-foreground">{s.key}</span>
             </div>
           ))}
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(262 83% 66%)', boxShadow: '0 0 6px hsl(262 83% 66%)' }} />
-            <span className="text-[10px] text-muted-foreground">RPE (/10)</span>
-          </div>
+          {!hideRpe && (
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(262 83% 66%)', boxShadow: '0 0 6px hsl(262 83% 66%)' }} />
+              <span className="text-[10px] text-muted-foreground">RPE (/10)</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -612,14 +618,14 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
               domain={bodyweightOptional ? [(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)] : undefined}
               tick={chartStyle} axisLine={false} tickLine={false} width={40}
             />
-            <YAxis
+            {!hideRpe && <YAxis
               yAxisId="rpe"
               orientation="right"
               domain={[RPE_FLOOR, 10]}
               ticks={[6, 7, 8, 9, 10]}
               tickFormatter={formatRpe}
               tick={{ ...chartStyle, fill: 'hsl(262 83% 76%)' }} axisLine={false} tickLine={false} width={22}
-            />
+            />}
             <Tooltip content={CombinedTooltip(bodyweightOptional)} />
             {bodyweightOptional && (
               <ReferenceLine yAxisId="e1rm" y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
@@ -638,7 +644,7 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
                 dot={{ r: 2.5, fill: s.color, strokeWidth: 0 }}
               />
             ))}
-            <Line isAnimationActive={false}
+            {!hideRpe && <Line isAnimationActive={false}
               yAxisId="rpe"
               type="monotone"
               data={rpeSeries}
@@ -650,7 +656,7 @@ const CombinedVariantChart = ({ groups, bodyweightOptional }: CombinedVariantCha
               connectNulls
               dot={{ r: 2.5, fill: 'hsl(262 83% 66%)', strokeWidth: 0 }}
               legendType="none"
-            />
+            />}
           </LineChart>
         </ResponsiveContainer>
       ) : (

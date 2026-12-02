@@ -363,6 +363,12 @@ export interface AppData {
   // in src/lib/storage.ts). A doubled value is indistinguishable in shape from one
   // already on /10, so this flag is the only way to make the migration idempotent.
   rpeScaleV2?: boolean;
+  // Mode d'utilisation choisi à l'accueil (src/lib/experienceMode.ts). Absent = « complete »,
+  // donc rien à migrer pour les comptes existants.
+  experienceMode?: 'simple' | 'complete';
+  // Méthodes (5/3/1, Cluster, EMOM) retirées des exercices au passage en Simple, par id d'exercice :
+  // repasser en Complet les remet (src/lib/experienceMode.ts). Absent = rien à restaurer.
+  methodsBackup?: Record<string, ExerciseMethod>;
   deload?: DeloadState;
   // "Plus tard" on the bodyweight-update reminder (src/lib/bodyweightReminder.ts) — an
   // ISO date; the reminder stays hidden until this date passes, even if the monthly

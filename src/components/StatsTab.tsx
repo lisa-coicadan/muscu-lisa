@@ -3,6 +3,7 @@ import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgram
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSetTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
+import { isSimpleMode } from '@/lib/experienceMode';
 import { calculatePaceMinPerKm, formatCardioDuration, formatPace, formatCardioDistance } from '@/lib/cardio';
 import { Trophy, Scale, Crown, ChevronDown, Search, X, Plus, Dumbbell } from 'lucide-react';
 import {
@@ -525,7 +526,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           the only place a Force movement's record shows, always in the same neon style as any
           other Record card. Empty state points back to Réglages instead of just disappearing,
           so the section stays discoverable even after the one-time onboarding nudge is gone. */}
-      {trackedMovements.length === 0 ? (
+      {isSimpleMode(data) ? null : trackedMovements.length === 0 ? (
         <div className="glass-card p-4 mb-4 border border-warning/20">
           <div className="flex items-center gap-2 mb-2">
             <Dumbbell size={16} className="text-warning" />

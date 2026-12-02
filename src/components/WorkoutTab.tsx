@@ -8,6 +8,7 @@ import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipment
 import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
+import { isSimpleMode } from '@/lib/experienceMode';
 import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { estimateTrainingMax, suggestTrainingMaxesAfterSession, failedLastTimeToo, movementKeyOf } from '@/lib/trainingMax';
 import { clearMissed, isAllowedReps, markMissed } from '@/lib/missedReps';
@@ -209,7 +210,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [clusterAutoTimer, setClusterAutoTimer] = useState(true);
   const [emomAutoCheck, setEmomAutoCheck] = useState(true);
   const resetAutoTimers = () => { setClusterAutoTimer(true); setEmomAutoCheck(true); };
-  const [methodOverrides, setMethodOverrides] = useState<Record<string, MethodOverride>>({});
+  // Mode Simple : on masque RPE, ressenti, méthodes de séance, test 1RM et deload (données gardées).
+  const simple = isSimpleMode(data);
+  const [methodOverrides, setMethodOverrides] = useState<Record<string, MethodOverride>>({})
   // Session-only unilatéral/équipement override, same pattern as methodOverrides above —
   // Réglages now owns the exercise's PLANNED default (see SettingsPanel's "Options
   // avancées"); this only lets her deviate from it for THIS session (e.g. the rack was
@@ -1424,7 +1427,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
   // Cluster / EMOM / Normal pour cette séance ; la méthode en cours reste écrite sur la
   // carte, à côté de « + Échauffement ».
-  const renderMethodControls = (ex: Exercise, active: 'cluster' | 'emom' | 'none', close: () => void) => menuSection('Méthode', (
+  const renderMethodControls = (ex: Exercise, active: 'cluster' | 'emom' | 'none', close: () => void) => simple ? null : menuSection('Méthode', (
     <div className="grid grid-cols-3 gap-1">
       {(['cluster', 'emom', 'none'] as const).map(opt => (
         <button
@@ -1631,7 +1634,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   </div>
                 </div>
                 {/* Le palier se note une fois fait, réussi ou non. */}
-                {set.completed && (
+                {set.completed && !simple && (
                   <RpeSlider
                     value={set.rpe}
                     onChange={rpe => setSetField(globalIdx, { rpe })}
@@ -1640,7 +1643,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   />
                 )}
               </div>
-              {stage?.key === 'ouverture' && set.completed && set.rpe !== undefined && getOuvertureGuidance(set.rpe) && (
+              {!simple && stage?.key === 'ouverture' && set.completed && set.rpe !== undefined && getOuvertureGuidance(set.rpe) && (
                 <p className="text-[11px] text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mt-1.5">
                   {getOuvertureGuidance(set.rpe)}
                 </p>
@@ -1666,7 +1669,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   <Plus size={12} /> Tentative allégée : {lighter.weight} kg × 1
                 </button>
               )}
-              {isMaxAttempt && set.completed && !set.failed && set.reps === 1 && countsAsTrueOneRepMax(ex) && (
+              {!simple && isMaxAttempt && set.completed && !set.failed && set.reps === 1 && countsAsTrueOneRepMax(ex) && (
                 <button
                   onClick={() => setTrueOneRMConfirm({ exerciseId: ex.id, name: ex.name, globalIdx, rpeConfirmed: false })}
                   className="btn-secondary-outline w-full mt-1.5 touch-target flex items-center justify-center gap-1 rounded-lg text-xs font-medium py-1.5"
@@ -1719,6 +1722,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // exercise-level number becomes a read-only average of those, shown beside « ⋯ », so
   // there's only one place to actually rate effort.
   const forceRpeSummary = (ex: Exercise): string | undefined => {
+    if (simple) return undefined;
     if (!isForceFocusExercise(ex)) return undefined;
     const rated = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && s.completed && s.rpe !== undefined).map(s => s.rpe!);
     if (rated.length === 0) return undefined;
@@ -1731,6 +1735,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Ailleurs, un mouvement Force est noté série par série.
   // `inMenu` : la même question dans « ⋯ », tant qu'il reste des séries à valider.
   const renderEffortPrompt = (exerciseId: string, showName = false, wholeBlock = false, inMenu = false) => {
+    if (simple) return null;
     const own = sets
       .map((set, globalIdx) => ({ ...set, globalIdx }))
       .filter(set => set.exerciseId === exerciseId && !set.isWarmup && !set.isTestMax);
@@ -1781,7 +1786,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // échec), sans attendre les autres. Seules les séries faites comptent dans la moyenne.
   const renderSetRpeSlider = (exerciseName: string, globalIdx: number, rowLabel: string) => {
     const set = sets[globalIdx];
-    if (!isForceFocusExercise({ name: exerciseName }) || set.isWarmup || !set.completed) return null;
+    if (simple || !isForceFocusExercise({ name: exerciseName }) || set.isWarmup || !set.completed) return null;
     return (
       <RpeSlider
         value={sets[globalIdx].rpe}
@@ -1796,6 +1801,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // she's rated this exercise for the current session, since at that point it's no longer
   // "last time" advice but this session's own number.
   const renderLowRpeBanner = (ex: Exercise) => {
+    if (simple) return null;
     if (exerciseDifficulty[ex.id] !== undefined) return null;
     const last = getLastExerciseDifficulty(ex.id);
     // A low RPE during a deload is expected (that's the point of a deload), not a sign
@@ -1905,7 +1911,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
     // Un échec en 5/3/1 propose un Training Max plus bas pour la fois suivante, une fois la
     // séance enregistrée : jamais au milieu des séries, et toujours au choix.
-    if (selectedType) {
+    if (selectedType && !simple) {
       const usedTMs = Object.fromEntries(selectedType.exercises.flatMap(ex => (
         ex.method?.type === '531' ? [[ex.id, ex.method.trainingMax]] : []
       )));
@@ -2006,6 +2012,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         bodyWeightLogs={data.bodyWeightLogs}
         onSave={handleSummaryComplete}
         onBack={() => setMode(selectedType ? 'recap' : 'select')}
+        simple={simple}
       />
     );
   }
@@ -2045,7 +2052,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const todayISO = new Date().toISOString().split('T')[0];
     const plannedToday = data.plannedSessions?.find(p => p.date === todayISO);
     const plannedTodayTypeId = plannedToday?.workoutTypeId;
-    const plannedTodayIsTestMax = !!plannedToday?.testMaxMode;
+    const plannedTodayIsTestMax = !simple && !!plannedToday?.testMaxMode;
     return (
       <>
       <RememberedScreen id="seance:select" className="px-4 pt-screen pb-24 animate-tab-fade">
@@ -2117,7 +2124,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         {/* One-time nudge to pick "exercices en Force" in Réglages — only for pre-existing
             users (see forceExerciseSelectionAcknowledged/migrateForceExerciseAcknowledgement),
             shown once on their very next open of the app, never again after. */}
-        {showForceOnboarding && !forceOnboardingDismissed && (
+        {!simple && showForceOnboarding && !forceOnboardingDismissed && (
           <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 mb-4">
             <p className="text-sm font-semibold text-foreground mb-1">🎯 Nouveau : suivi des records Force</p>
             <p className="text-xs text-muted-foreground mb-3">
@@ -2181,7 +2188,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
         {/* Deload recommendation — see src/lib/deload.ts for the trigger criteria. Shown
             above the session list so it's the first thing she sees on this screen. */}
-        {deloadRec.show && (
+        {!simple && deloadRec.show && (
           <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 mb-4">
             <p className="text-sm font-semibold text-warning mb-2">
               💪 Une semaine de récupération est recommandée
@@ -2601,9 +2608,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           />
         </div>
 
-        <div className="glass-card p-4 mb-6">
-          <FeelingPicker value={cardioMood} onChange={setCardioMood} />
-        </div>
+        {!simple && (
+          <div className="glass-card p-4 mb-6">
+            <FeelingPicker value={cardioMood} onChange={setCardioMood} />
+          </div>
+        )}
 
         <button
           onClick={() => setCardioRecapOpen(true)}
@@ -2839,7 +2848,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             {/* "Jour de test" — bulk 1RM test entry point, only when this séance has at
                 least one Force exercise. A quiet link on purpose: it is a rare action and
                 must not outshine the sets. */}
-            {selectedType.exercises.some(isForceFocusExercise) && (
+            {!simple && selectedType.exercises.some(isForceFocusExercise) && (
               <button
                 onClick={openTestDaySetup}
                 className="touch-target shrink-0 inline-flex items-center px-2 text-xs text-muted-foreground underline underline-offset-4 active:text-accent-blue"
@@ -3873,7 +3882,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 placeholder={sets[globalIdx].amrap ? 'Max' : 'reps'}
                                 aria-label={`Répétitions ${rowLabel}, ${name}`}
                               />
-                              {templateEx && isForceFocusExercise(templateEx) && countsAsTrueOneRepMax(templateEx) && sets[globalIdx].reps === 1 && (
+                              {!simple && templateEx && isForceFocusExercise(templateEx) && countsAsTrueOneRepMax(templateEx) && sets[globalIdx].reps === 1 && (
                                 <button
                                   onClick={() => setTrueOneRMConfirm({ exerciseId, name, globalIdx, rpeConfirmed: false })}
                                   className="touch-target shrink-0 flex items-center gap-0.5 px-1.5 rounded-lg text-[10px] font-medium text-accent-blue bg-accent-blue/10"
