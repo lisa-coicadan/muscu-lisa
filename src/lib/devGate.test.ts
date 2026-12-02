@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  buildTestList, changedFiches, isVisibleFile, parsePushes, pushTargets, sectionsOf, splitSegments, testListFor, tokenize,
+  buildTestList, changedFiches, hasOpenQuote, isVisibleFile, parsePushes, pushTargets, sectionsOf, splitSegments, stripHeredocs, testListFor, tokenize,
 } from '../../.claude/hooks/dev-gate/lib.mjs';
 
 const HOOK = path.resolve('.claude/hooks/dev-gate');
@@ -26,6 +26,15 @@ describe('lecture des commandes git push', () => {
     expect(parsePushes('git push --all', '/z')[0].flags.all).toBe(true);
     expect(parsePushes('git status && git log', '/z')).toEqual([]);
     expect(parsePushes('git pushd', '/z')).toEqual([]);
+  });
+
+  it('ne se laisse pas tromper par un message de commit écrit en here-document, avec une apostrophe', () => {
+    const commande = "git commit -F - <<'EOF'\nMet à jour l'app, d'accord\nEOF\ngit push origin main 2>&1 | tail -2";
+    expect(stripHeredocs(commande)).toBe("git commit -F - <<'EOF'\ngit push origin main 2>&1 | tail -2");
+    expect(parsePushes(commande, '/z')).toHaveLength(1);
+    expect(parsePushes(commande, '/z')[0]).toMatchObject({ remote: 'origin', refspecs: ['main', '2>&1'] });
+    expect(hasOpenQuote("echo l'app && git push origin main")).toBe(true);
+    expect(hasOpenQuote(commande)).toBe(false || hasOpenQuote(stripHeredocs(commande)));
   });
 
   it('trouve la branche visée, même sans la nommer', () => {
@@ -171,6 +180,20 @@ describe('le portail dans un vrai dépôt', () => {
     write('package.json', '{\n  "version": "1.1.0",\n  "dependencies": { "x": "1" }\n}\n');
     commit('Nouvelle bibliothèque');
     expect(guard('git push origin main')?.permissionDecision).toBe('deny');
+    sh(work, 'reset', '-q', '--hard', 'HEAD~1');
+  });
+
+  it('refuse une commande qu\'il ne sait pas lire, au lieu de la laisser passer', () => {
+    write('src/c.ts', 'export const c = 1;\n');
+    commit('Autre encore');
+    // Guillemet laissé ouvert : tout ce qui suit était ignoré, y compris le push.
+    expect(guard("echo l'app && git push origin main")?.permissionDecision).toBe('deny');
+    // Un message de commit en here-document, même avec des apostrophes, n'empêche pas de voir le push.
+    const avecMessage = "git commit -F - <<'EOF'\nMessage d'essai, l'app\nEOF\ngit push origin main 2>&1 | tail -2";
+    expect(guard(avecMessage)?.permissionDecision).toBe('deny');
+    // Un commit qui parle de « git push » dans son message n'est pas un envoi.
+    expect(guard("git commit -F - <<'EOF'\nExplique le git push origin main d'hier\nEOF")).toBeNull();
+    expect(guard('git commit -m "ne pas faire git push origin main ici"')).toBeNull();
     sh(work, 'reset', '-q', '--hard', 'HEAD~1');
   });
 

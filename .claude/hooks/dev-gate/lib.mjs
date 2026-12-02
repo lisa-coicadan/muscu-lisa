@@ -36,6 +36,38 @@ export const stateDir = projectDir => process.env.DEV_GATE_STATE_DIR || path.joi
 
 // ---------- Lecture d'une commande shell ----------
 
+/** Retire le texte des « here-documents » (<<'EOF' … EOF) : un message de commit avec une apostrophe
+ *  ne doit pas fausser la lecture des commandes qui suivent. */
+export function stripHeredocs(command) {
+  const lines = command.split('\n');
+  const kept = [];
+  let tag = null;
+  for (const line of lines) {
+    if (tag) {
+      if (line.trim() === tag) tag = null;
+      continue;
+    }
+    kept.push(line);
+    const m = line.match(/<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/);
+    if (m) tag = m[2];
+  }
+  return kept.join('\n');
+}
+
+/** Vrai si un guillemet reste ouvert à la fin : la commande ne peut pas être lue avec certitude. */
+export function hasOpenQuote(command) {
+  let quote = null;
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (quote) {
+      if (c === quote) quote = null;
+      else if (c === '\\' && quote === '"') i++;
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '\\') i++;
+  }
+  return quote !== null;
+}
+
 /** Découpe une ligne de commande sur && || ; | et retours à la ligne, hors guillemets. */
 export function splitSegments(command) {
   const segments = [];
@@ -97,7 +129,8 @@ export function tokenize(segment) {
 const PUSH_VALUE_FLAGS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec']);
 
 /** Tous les `git push` d'une commande, avec le dossier où chacun s'exécute. */
-export function parsePushes(command, startCwd = process.cwd()) {
+export function parsePushes(rawCommand, startCwd = process.cwd()) {
+  const command = stripHeredocs(rawCommand);
   const pushes = [];
   let cwd = startCwd;
   for (const segment of splitSegments(command)) {
