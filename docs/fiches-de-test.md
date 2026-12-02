@@ -1136,11 +1136,11 @@ Fichiers : `src/lib/oneRepMaxTest.ts`, `src/components/WorkoutTab.tsx`
 
 ### T54 · Essai : sonner en mode silencieux
 
-**Changement (pas encore publié, à essayer) :** une case « Sonner en mode silencieux (essai) » dans le minuteur ouvert, décochée au départ. Cochée, elle peut couper ta musique. Elle est grisée si le téléphone ou l'adresse ne le permet pas.
+**Changement (pas encore publié, à essayer) :** une case « Sonner en mode silencieux (essai) » dans le minuteur ouvert, décochée au départ. Cochée, elle doit faire sonner le bip malgré le silencieux en baissant ta musique au lieu de la couper. 2ᵉ version, après ton premier essai : la 1ʳᵉ coupait la musique, et le minuteur pouvait rester muet une fois la case décochée. Rien de tout ça n'est vérifié sur iPhone. Elle est grisée si le téléphone ou l'adresse ne le permet pas.
 
 1. Lance de la musique, mets l'iPhone en mode silencieux, ouvre le minuteur.
 2. Sans cocher, lance un repos de 30 s, écran allumé. Puis coche la case et recommence.
-3. Note si ça sonne, si la musique s'arrête et si elle reprend. Essaie dans « Muscu TEST » puis, après publication, dans l'app.
+3. Note si ça sonne, si la musique s'arrête ou seulement baisse, et si elle reprend. Refais un repos case décochée, iPhone hors silencieux : le bip doit sonner. Essaie dans « Muscu TEST » puis, après publication, dans l'app.
 
 **Attendu :** sans la case, rien ne change. Avec la case, le but est d'entendre le bip en silencieux : ce n'est pas vérifié, c'est l'objet de l'essai.
 

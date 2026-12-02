@@ -5,8 +5,9 @@
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
 // Essai (désactivé par défaut) : sur iPhone, le mode silencieux coupe le son des pages web.
-// Déclarer une session audio « playback » le fait passer outre, au prix de la musique en
-// cours. Réglage d'interface, rangé à part des données d'entraînement.
+// On déclare alors une session audio « transient » (son bref : sonne même en silencieux et
+// ne fait que baisser la musique, qui reprend ensuite). « playback » la coupait nette.
+// Réglage d'interface, rangé à part des données d'entraînement.
 const SILENT_RING_KEY = 'fitness-tracker-beep-in-silent-mode';
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
@@ -16,26 +17,41 @@ export const getRingInSilentMode = (): boolean => {
   try { return localStorage.getItem(SILENT_RING_KEY) === '1'; } catch { return false; }
 };
 
-const setAudioSessionType = (type: 'playback' | 'auto') => {
+// Vrai tant que CETTE page a elle-même modifié la session audio : seul cas où on doit la
+// rendre à « auto ». Sinon (option jamais activée) on ne touche strictement à rien.
+let sessionTouched = false;
+
+const setAudioSessionType = (type: 'transient' | 'auto') => {
   const session = (navigator as AudioSessionNavigator).audioSession;
-  if (session) session.type = type;
+  if (!session) return;
+  if (type === 'auto' && !sessionTouched) return;
+  if (session.type === type) return;
+  session.type = type;
+  sessionTouched = type !== 'auto';
+  // Changer de session audio laisse l'ancien moteur muet sur iOS : on en recrée un propre.
+  if (sharedCtx) {
+    const old = sharedCtx;
+    sharedCtx = null;
+    old.close?.().catch?.(() => {});
+  }
 };
 
 export const setRingInSilentMode = (enabled: boolean) => {
   try { localStorage.setItem(SILENT_RING_KEY, enabled ? '1' : '0'); } catch { /* ignore */ }
-  try { setAudioSessionType(enabled ? 'playback' : 'auto'); } catch { /* refusé par le navigateur */ }
+  try { setAudioSessionType(enabled ? 'transient' : 'auto'); } catch { /* refusé par le navigateur */ }
 };
 
 export const getSharedAudioContext = (): AudioContext | null => {
   try {
     // Avant la création ou le réveil du moteur audio. Désactivé : on ne touche à rien.
-    if (getRingInSilentMode()) setAudioSessionType('playback');
+    if (getRingInSilentMode()) setAudioSessionType('transient');
     if (!sharedCtx) {
       const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
       if (!AC) return null;
       sharedCtx = new AC({ latencyHint: 'interactive' });
     }
-    if (sharedCtx.state === 'suspended') sharedCtx.resume().catch(() => {});
+    // iOS met aussi le moteur en « interrupted » (pas seulement « suspended ») après une interruption.
+    if (sharedCtx.state !== 'running') sharedCtx.resume().catch(() => {});
     return sharedCtx;
   } catch {
     return null;
