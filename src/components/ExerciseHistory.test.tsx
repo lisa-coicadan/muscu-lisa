@@ -11,6 +11,8 @@ const session = (sets: SetLog[]): SessionLog =>
 const show = (exerciseName: string, data: Partial<AppData>) =>
   render(<ExerciseHistory exerciseName={exerciseName} data={{ ...DEFAULT_APP_DATA, ...data }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
 
+// Les boutons qui ouvrent une séance (les étiquettes d'équipement portent aussi aria-expanded).
+const rowToggles = (expanded = false) => screen.getAllByRole('button', { expanded }).filter(b => b.hasAttribute('data-session-toggle'));
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
@@ -144,12 +146,12 @@ describe('Historique — haut de page, onglets et cas particuliers', () => {
       ],
     });
     tab('Historique');
-    const rows = screen.getAllByRole('button', { expanded: false });
+    const rows = rowToggles();
     expect(screen.queryByText('Échauffement')).not.toBeInTheDocument();
     fireEvent.click(rows[0]);
     expect(screen.getByText('Échauffement')).toBeInTheDocument();
     expect(screen.getByText(/RPE de l'exercice/)).toHaveTextContent('8.5');
-    fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]);
+    fireEvent.click(rowToggles()[0]);
     expect(screen.queryByText('Échauffement')).not.toBeInTheDocument();
   });
 });
@@ -207,21 +209,88 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
     tab('Historique');
     expect(screen.getByText("Aujourd'hui (en cours)")).toBeInTheDocument();
     expect(screen.getByLabelText('Séance en cours')).toHaveClass('text-primary');
-    // La séance en cours n'a pas de stylo : ses séries ne sont pas encore enregistrées.
+    // La séance en cours n'a pas de correction : ses séries ne sont pas encore enregistrées.
     const live = container.querySelector(`[data-session-date="${today()}"]`)!;
-    expect(within(live as HTMLElement).queryByRole('button', { name: /Corriger/ })).not.toBeInTheDocument();
+    expect(within(live as HTMLElement).queryByRole('button', { name: /modifier$/ })).not.toBeInTheDocument();
   });
 
-  it('remplace le gros bouton par un petit stylo qui ouvre la correction', () => {
+  it('met la meilleure série en vert, dans le résumé et dans la séance ouverte, sans le faire pour les autres', () => {
+    show('Curl pupitre', { sessions: [{ ...curl('2026-09-01', 's1', 20), sets: [
+      set('c', 'Curl pupitre', 20, 10), set('c', 'Curl pupitre', 25, 8), set('c', 'Curl pupitre', 30, 5, { failed: true }),
+    ] }] });
+    tab('Historique');
+    expect(screen.getByText('25×8')).toHaveClass('text-success');
+    fireEvent.click(rowToggles()[0]);
+    expect(screen.getByText('25 kg × 8')).toHaveClass('text-success');
+    expect(screen.getByText('20 kg × 10')).not.toHaveClass('text-success');
+    // La tentative ratée n'est jamais « la meilleure », même plus lourde.
+    expect(screen.getByText(/30 kg × 5/)).not.toHaveClass('text-success');
+  });
+
+  it('met en vert toutes les séries à égalité pour la meilleure', () => {
+    show('Curl pupitre', { sessions: [{ ...curl('2026-09-01', 's1', 20), sets: [
+      set('c', 'Curl pupitre', 20, 10), set('c', 'Curl pupitre', 20, 10), set('c', 'Curl pupitre', 15, 10),
+    ] }] });
+    tab('Historique');
+    fireEvent.click(rowToggles()[0]);
+    screen.getAllByText('20 kg × 10').forEach(row => expect(row).toHaveClass('text-success'));
+    expect(screen.getAllByText('20 kg × 10')).toHaveLength(2);
+    expect(screen.getByText('15 kg × 10')).not.toHaveClass('text-success');
+  });
+
+  it('permet de corriger en touchant directement l’étiquette d’équipement, sans bouton en plus', () => {
     show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
     tab('Historique');
     expect(screen.queryByText(/Corriger équipement/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Équipement utilisé ce jour-là')).not.toBeInTheDocument();
-    const pen = screen.getByRole('button', { name: "Corriger l'équipement et l'unilatéral" });
-    expect(pen).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(pen);
-    expect(pen).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByLabelText('Équipement utilisé ce jour-là')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const tag = screen.getByRole('button', { name: /^Équipement : .*modifier$/ });
+    expect(tag).toHaveAttribute('aria-expanded', 'false');
+    expect(tag.querySelector('svg.lucide-chevron-down')).not.toBeNull();
+    fireEvent.click(tag);
+    expect(tag).toHaveAttribute('aria-expanded', 'true');
+    const menu = within(screen.getByRole('dialog', { name: 'Équipement utilisé ce jour-là' }));
+    expect(menu.getByRole('checkbox', { name: 'Unilatéral' })).not.toBeChecked();
+    const labels = menu.getAllByRole('button').map(b => b.textContent);
+    expect(labels[0]).toBe('Non précisé');
+    expect(labels).toEqual(expect.arrayContaining(['Barre', 'Haltères', 'Machine']));
+  });
+
+  it('le menu d’équipement est ancré à l’étiquette, au-dessus de la liste des séances et pas sous la séance ouverte', () => {
+    const { container } = show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
+    tab('Historique');
+    fireEvent.click(rowToggles()[0]);
+    fireEvent.click(screen.getByRole('button', { name: /^Équipement : .*modifier$/ }));
+    const row = container.querySelector('[data-session-date]')!;
+    // Le menu n'est pas inséré dans la séance (donc pas « après le RPE ») : il flotte, rattaché à l'étiquette.
+    expect(row.contains(screen.getByRole('dialog'))).toBe(false);
+  });
+
+  it('touche « Unilatéral » ouvre le même menu, et choisir un équipement l’enregistre puis referme', () => {
+    const onUpdateData = vi.fn();
+    render(<ExerciseHistory exerciseName="Curl pupitre" data={{ ...DEFAULT_APP_DATA, sessions: [{ ...curl('2026-09-01', 's1', 20), sets: [set('c', 'Curl pupitre', 20, 10, { unilateral: true })] }] }} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    tab('Historique');
+    fireEvent.click(screen.getByRole('button', { name: 'Unilatéral, modifier' }));
+    const menu = within(screen.getByRole('dialog'));
+    expect(menu.getByRole('checkbox', { name: 'Unilatéral' })).toBeChecked();
+    fireEvent.click(menu.getByRole('button', { name: /Haltères/ }));
+    const sessions = onUpdateData.mock.calls.at(-1)![0].sessions;
+    expect(sessions[0].sets[0].equipment).toBe('halteres');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('décocher « Unilatéral » dans le menu corrige les séries de la séance', () => {
+    const onUpdateData = vi.fn();
+    render(<ExerciseHistory exerciseName="Curl pupitre" data={{ ...DEFAULT_APP_DATA, sessions: [{ ...curl('2026-09-01', 's1', 20), sets: [set('c', 'Curl pupitre', 20, 10, { unilateral: true })] }] }} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    tab('Historique');
+    fireEvent.click(screen.getByRole('button', { name: 'Unilatéral, modifier' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Unilatéral' }));
+    expect(onUpdateData.mock.calls.at(-1)![0].sessions[0].sets[0].unilateral).toBeUndefined();
+  });
+
+  it('propose de préciser l’équipement quand il manque', () => {
+    show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
+    tab('Historique');
+    expect(screen.getByRole('button', { name: /^Équipement : /, expanded: false })).toBeInTheDocument();
   });
 
   it('montre le tonnage des séries de travail, échauffement exclu, en petit', () => {
@@ -262,7 +331,7 @@ describe('Historique — mode Simple / Complet', () => {
     expect(screen.getByRole('switch', { name: 'RPE' })).toBeInTheDocument();
     tab('Historique');
     expect(screen.getByLabelText('Niveau')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    fireEvent.click(rowToggles()[0]);
     expect(screen.getByText(/RPE de l'exercice/)).toBeInTheDocument();
   });
 
@@ -272,7 +341,7 @@ describe('Historique — mode Simple / Complet', () => {
     expect(screen.getByLabelText('Record')).toBeInTheDocument();
     tab('Historique');
     expect(screen.getByLabelText('Niveau')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    fireEvent.click(rowToggles()[0]);
     expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
   });
 });

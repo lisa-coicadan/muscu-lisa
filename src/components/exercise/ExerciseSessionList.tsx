@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, CirclePlay, Pencil } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, CirclePlay } from 'lucide-react';
+import { PopoverAnchor } from '@radix-ui/react-popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { EQUIPMENT_LABELS, ExerciseEquipment, SessionLog } from '@/lib/types';
 import { formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { formatRpe } from '@/lib/effort';
@@ -95,6 +97,8 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
         const done = working.filter(s => !s.failed);
         const best = done.length > 0 ? done.reduce((top, s) => (s.e1rm > top.e1rm ? s : top), done[0]) : undefined;
         const missed = working.length - done.length;
+        // Les meilleures séries (à égalité de 1RM estimé) : en vert dans la séance ouverte, comme « meilleure série » en haut de la fiche.
+        const isBest = (s: HistoryEntry) => !s.failed && !!best && s.e1rm === best.e1rm;
         const toggle = () => setOpenDate(isOpen ? null : date);
 
         return (
@@ -110,6 +114,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
                 type="button"
                 onClick={toggle}
                 aria-expanded={isOpen}
+                data-session-toggle
                 className="flex min-h-11 items-center gap-1.5 text-left"
               >
                 {isLive
@@ -118,19 +123,71 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
                 <span className="text-sm font-semibold text-foreground">{dateLabel}</span>
               </button>
               <span className="ml-auto flex flex-wrap items-center justify-end gap-1" onClick={toggle}>
-                {tags.params.map(t => <span key={t} className={PARAM_TAG}>{t}</span>)}
-                {tags.equipment && <span className={EQUIPMENT_TAG}>{tags.equipment}</span>}
+                {tags.params.filter(t => t !== 'Unilatéral' || isLive).map(t => <span key={t} className={PARAM_TAG}>{t}</span>)}
               </span>
-              {!isLive && (
-                <button
-                  type="button"
-                  onClick={() => setEditingDate(isEditing ? null : date)}
-                  aria-pressed={isEditing}
-                  aria-label="Corriger l'équipement et l'unilatéral"
-                  className={`-mx-1.5 flex min-h-11 min-w-9 shrink-0 items-center justify-center ${isEditing ? 'text-accent-blue' : 'text-muted-foreground'}`}
-                >
-                  <Pencil size={13} />
-                </button>
+              {/* Une séance passée : toucher « Unilatéral » ou l'équipement ouvre la correction, sans autre bouton. */}
+              {isLive ? (
+                tags.equipment && <span className={EQUIPMENT_TAG}>{tags.equipment}</span>
+              ) : (
+                <Popover open={isEditing} onOpenChange={open => setEditingDate(open ? date : null)}>
+                  <PopoverAnchor asChild>
+                    <span className="flex items-center">
+                      {tags.params.includes('Unilatéral') && (
+                        <PopoverTrigger asChild>
+                          <button type="button" aria-label="Unilatéral, modifier" className="flex min-h-11 items-center px-0.5">
+                            <span className={PARAM_TAG}>Unilatéral</span>
+                          </button>
+                        </PopoverTrigger>
+                      )}
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={tags.equipment ? `Équipement : ${tags.equipment}, modifier` : 'Équipement : à préciser, modifier'}
+                          className="flex min-h-11 items-center px-0.5"
+                        >
+                          <span className={`${EQUIPMENT_TAG} inline-flex items-center gap-0.5 ${isEditing ? 'ring-1 ring-accent-blue/60 text-accent-blue' : ''}`}>
+                            {tags.equipment ?? 'Équipement'}
+                            <ChevronDown size={10} aria-hidden className={`transition-transform ${isEditing ? 'rotate-180' : ''}`} />
+                          </span>
+                        </button>
+                      </PopoverTrigger>
+                    </span>
+                  </PopoverAnchor>
+                  {/* Le menu s'ouvre juste sous l'étiquette, pas plus bas dans la séance. */}
+                  <PopoverContent
+                    align="end"
+                    aria-label="Équipement utilisé ce jour-là"
+                    className="w-56 rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]"
+                  >
+                    <ul>
+                      {([['', 'Non précisé'], ...(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => [eq, EQUIPMENT_LABELS[eq]])] as [string, string][]).map(([value, label]) => {
+                        const selected = (sets[0].equipment ?? '') === value;
+                        return (
+                          <li key={value || 'none'}>
+                            <button
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => { patchAllSets({ equipment: value === '' ? undefined : value as ExerciseEquipment }); setEditingDate(null); }}
+                              className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${selected ? 'text-accent-blue' : 'text-foreground'}`}
+                            >
+                              <span className="flex-1">{label}</span>
+                              <Check size={14} className={selected ? '' : 'invisible'} />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <label className="mt-1 flex min-h-11 items-center gap-2 border-t border-border/60 px-3 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={!!sets[0].unilateral}
+                        onChange={e => patchAllSets({ unilateral: e.target.checked ? true : undefined })}
+                        className="h-4 w-4 accent-accent-blue"
+                      />
+                      Unilatéral
+                    </label>
+                  </PopoverContent>
+                </Popover>
               )}
               <button type="button" onClick={toggle} tabIndex={-1} aria-hidden className="-mr-1 flex min-h-11 min-w-9 shrink-0 items-center justify-center">
                 <ChevronDown size={14} className={`text-accent-blue transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -140,7 +197,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
               <div className="flex cursor-pointer items-baseline gap-2 pb-2.5 text-xs text-muted-foreground" onClick={toggle}>
                 <span className="min-w-0 flex-1">
                   {working.length} série{working.length > 1 ? 's' : ''}
-                  {best && <> · meilleure <span className="font-mono text-foreground">{pillLabel(best, bodyweightOptional)}</span></>}
+                  {best && <> · meilleure <span className="font-mono font-semibold text-success">{pillLabel(best, bodyweightOptional)}</span></>}
                   {missed > 0 && <span className="text-destructive"> · {missed} raté{missed > 1 ? 's' : ''}</span>}
                 </span>
                 {showTonnage && tonnage > 0 && (
@@ -169,7 +226,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
                     <p className="mb-1 text-[11px] font-semibold text-muted-foreground">Séries de travail</p>
                     {working.map((s, i) => (
                       <p key={i} className="flex justify-between py-0.5 font-mono text-sm">
-                        <span className="text-foreground">
+                        <span className={isBest(s) ? 'font-semibold text-success' : 'text-foreground'}>
                           {setLabel(s, bodyweightOptional)}
                           {s.failed && <span className="ml-2 font-sans text-[11px] text-destructive">Raté</span>}
                         </span>
@@ -187,34 +244,6 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
 
               </div>
             )}
-
-        {isEditing && (
-          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-secondary/40 px-2.5 py-2">
-            <label className="flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={!!sets[0].unilateral}
-                onChange={e => patchAllSets({ unilateral: e.target.checked ? true : undefined })}
-                className="h-4 w-4 accent-accent-blue"
-              />
-              Unilatéral
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              Équipement
-              <select
-                value={sets[0].equipment ?? ''}
-                onChange={e => patchAllSets({ equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
-                className="min-h-11 rounded-md bg-secondary px-2 text-xs text-foreground outline-none"
-                aria-label="Équipement utilisé ce jour-là"
-              >
-                <option value="">—</option>
-                {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
-                  <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
           </div>
         );
       })}

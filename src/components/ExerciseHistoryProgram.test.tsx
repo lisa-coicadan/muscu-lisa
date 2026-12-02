@@ -152,4 +152,41 @@ describe('Historique — cycles du programme 5/3/1', () => {
     expect(isCurrent()).toBe(true);
     expect(within(card()).getByText('en cours')).toBeInTheDocument();
   });
+
+  it('note en magenta, dans les menus, le cycle et la semaine en cours', () => {
+    show('Développé couché');
+    unfold();
+    fireEvent.click(cycleMenu());
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: /^Cycle 5/ })).toHaveClass('text-primary');
+    expect(dialog.getByText('en cours')).toHaveClass('text-primary');
+    expect(dialog.getByRole('button', { name: /^Cycle 4/ })).not.toHaveClass('text-primary');
+    dialog.getAllByText('à venir').forEach(note => expect(note).not.toHaveClass('text-primary'));
+    pick(/^Cycle 5/);
+    fireEvent.click(menu());
+    const weeks = within(screen.getByRole('dialog'));
+    expect(weeks.getByRole('button', { name: /^Semaine 2/ })).toHaveClass('text-primary');
+    expect(weeks.getByRole('button', { name: /^Semaine 1/ })).not.toHaveClass('text-primary');
+  });
+
+  it('colore le haut des menus : rose pour le cycle et la semaine en cours, bleu sinon', () => {
+    show('Développé couché');
+    unfold();
+    expect(cycleMenu()).toHaveClass('text-primary');
+    expect(menu()).toHaveClass('text-primary');
+    fireEvent.click(cycleMenu());
+    pick(/^Cycle 3/);
+    expect(cycleMenu()).toHaveClass('text-accent-blue');
+    expect(cycleMenu()).not.toHaveClass('text-primary');
+    // Dans un autre cycle, aucune semaine n'est « en cours » : même la semaine 2 reste bleue.
+    expect(menu()).toHaveClass('text-accent-blue');
+    fireEvent.click(cycleMenu());
+    pick(/^Cycle 5/);
+    fireEvent.click(menu());
+    pick(/^Semaine 1/);
+    expect(menu()).toHaveClass('text-accent-blue');
+    fireEvent.click(menu());
+    pick(/^Semaine 2/);
+    expect(menu()).toHaveClass('text-primary');
+  });
 });

@@ -1136,13 +1136,13 @@ Fichiers : `src/lib/oneRepMaxTest.ts`, `src/components/WorkoutTab.tsx`
 
 ### T54 · Essai : sonner en mode silencieux
 
-**Changement (pas encore publié, à essayer) :** une case « Sonner en mode silencieux (essai) » dans le minuteur ouvert, décochée au départ. Cochée, elle doit faire sonner le bip malgré le silencieux en baissant ta musique au lieu de la couper. 2ᵉ version, après ton premier essai : la 1ʳᵉ coupait la musique, et le minuteur pouvait rester muet une fois la case décochée. Rien de tout ça n'est vérifié sur iPhone. Elle est grisée si le téléphone ou l'adresse ne le permet pas.
+**Changement (pas encore publié, à essayer) :** une case « Sonner en mode silencieux (essai) » dans le minuteur ouvert, décochée au départ. Cochée, elle peut couper ta musique (c'est le prix pour sonner en silencieux). Elle est grisée si le téléphone ou l'adresse ne le permet pas. Case décochée, le chrono est remis exactement comme avant l'essai (la version précédente le faisait couper la musique au lancement et rester muet : ce n'était pas voulu). Rien de tout ça n'est vérifié sur iPhone.
 
-1. Lance de la musique, mets l'iPhone en mode silencieux, ouvre le minuteur.
-2. Sans cocher, lance un repos de 30 s, écran allumé. Puis coche la case et recommence.
-3. Note si ça sonne, si la musique s'arrête ou seulement baisse, et si elle reprend. Refais un repos case décochée, iPhone hors silencieux : le bip doit sonner. Essaie dans « Muscu TEST » puis, après publication, dans l'app.
+1. **Ferme complètement l'app** (balayer vers le haut puis la fermer), relance de la musique, garde ton iPhone en silencieux, rouvre « Muscu DEV » et le minuteur.
+2. Sans cocher, lance un repos de 30 s, écran allumé. Note si ça sonne et si la musique s'arrête.
+3. Coche la case, ferme et rouvre l'app, recommence. Note si ça sonne, si la musique s'arrête et si elle reprend.
 
-**Attendu :** sans la case, rien ne change. Avec la case, le but est d'entendre le bip en silencieux : ce n'est pas vérifié, c'est l'objet de l'essai.
+**Attendu :** case décochée, comme avant l'essai (musique intacte ; le bip, tu me diras s'il sonnait en silencieux avant). Case cochée, le but est d'entendre le bip en silencieux, au risque de couper la musique : ce n'est pas vérifié, c'est l'objet de l'essai.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -1545,7 +1545,7 @@ Fichiers : `src/components/LegacyDifficulty.tsx`, `src/components/SessionDetailV
 
 > Pourquoi :
 
-> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+Note : cette fiche vient de la branche `dev`, reprise par fusion le 2026-12-02 (dernière fusion : `893308e`). Son contenu n'a pas changé, je ne l'ai pas essayée, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
 
 Fichiers : `src/components/BrandMark.tsx`, `src/lib/brandMark.ts`, `src/components/SessionDetailView.tsx`, `index.html`, `vite.config.ts`, `public/pwa-192x192.png`, `public/pwa-512x512.png`, `public/apple-touch-icon.png`, `public/favicon.ico`, `public/og-image.png`, `public/logo.svg`
 
@@ -1565,7 +1565,7 @@ Fichiers : `src/components/BrandMark.tsx`, `src/lib/brandMark.ts`, `src/componen
 
 > Pourquoi :
 
-> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+Note : cette fiche vient de la branche `dev`, reprise par fusion le 2026-12-02 (dernière fusion : `893308e`). Son contenu n'a pas changé, je ne l'ai pas essayée, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
 
 Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`, `src/lib/backupFile.ts`, `public/dev/pwa-192x192.png`, `public/dev/pwa-512x512.png`, `public/dev/apple-touch-icon.png`
 
@@ -1584,7 +1584,7 @@ Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`
 
 > Pourquoi :
 
-> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+Note : cette fiche vient de la branche `dev`, reprise par fusion le 2026-12-02 (dernière fusion : `893308e`). Son contenu n'a pas changé, je ne l'ai pas essayée, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
 
 Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
 
@@ -1603,24 +1603,24 @@ Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
 
 > Pourquoi :
 
-> Repris de la branche `dev` par fusion le 2026-12-02 : le contenu de cette fiche n'a pas changé, je ne l'ai pas essayé, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
+Note : cette fiche vient de la branche `dev`, reprise par fusion le 2026-12-02 (dernière fusion : `893308e`). Son contenu n'a pas changé, je ne l'ai pas essayée, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
 
 Fichiers : `vercel.json`, `tailwind.config.ts`, `package.json`, `src/components/SettingsPanel.tsx`
 
 ### T81 · Nouvelle fiche exercice : record en grand, deux onglets
 
-**Changement (pas encore publié) :** la fiche d'un exercice (Stats → recherche → un exercice) est refaite. En haut : le record (1RM estimé) en grand et en blanc, la progression sur 3 mois en vert, la meilleure série réalisée en vert et son ancienneté. Dessous, deux onglets : « Progression » (ouvert d'abord) et « Historique ». Progression : une courbe de 1RM estimé (une variante d'équipement à la fois, choisie par des pastilles quand il y en a au moins deux), périodes 1m · 3m · 1a · Tout, points colorés selon le RPE (vert facile, jaune moyen, rouge clair difficile) avec un interrupteur RPE (seulement si un RPE a été noté), un toucher sur un point ouvre une bulle avec « Voir la séance ». Sous la courbe, trois lignes : Programme (se déplie dans un encadré gris clair), Vrai 1RM (avec « + Ajouter »), Niveau et record de France (se déplie). Historique (remanié après ton premier essai sur « Muscu DEV », la ligne était trop chargée) : en haut, le Niveau en grand dans un encadré (plus dans Progression) ; puis, si l'exercice n'est pas en 5/3/1, une ligne grise « Volume des 7 derniers jours » comparé aux 7 jours d'avant ; puis une ligne par séance : une petite icône de calendrier devant la date (une icône magenta « lecture » pour la séance en cours), l'équipement, un petit stylo pour corriger équipement / unilatéral, et dessous un résumé (« 6 séries · meilleure 45×3 · 1 raté ») avec le tonnage en petit et gris à droite (pas pour un 5/3/1, où le volume varie exprès). Toucher la ligne l'ouvre : échauffements, chaque série avec son 1RM, RPE, forme du jour. Dans Programme (5/3/1) : un second menu « Cycle » avec les cycles passés, le cycle en cours et les 3 suivants ; les charges des autres cycles sont recalculées avec l'incrément par cycle (l'app ne garde pas le Training Max ni la date de chaque cycle passé : ce sont des estimations, et les cycles à venir sont grisés). Aucune donnée, calcul existant ni format de sauvegarde ne change.
+**Changement (pas encore publié) :** la fiche d'un exercice (Stats → recherche → un exercice) est refaite. En haut : le record (1RM estimé) en grand et en blanc, la progression sur 3 mois en vert, la meilleure série réalisée en vert et son ancienneté. Dessous, deux onglets : « Progression » (ouvert d'abord) et « Historique ». Progression : une courbe de 1RM estimé (une variante d'équipement à la fois, choisie par des pastilles quand il y en a au moins deux), périodes 1m · 3m · 1a · Tout, points colorés selon le RPE (vert facile, jaune moyen, rouge clair difficile) avec un interrupteur RPE (seulement si un RPE a été noté), un toucher sur un point ouvre une bulle avec « Voir la séance ». Sous la courbe, trois lignes : Programme (se déplie dans un encadré gris clair), Vrai 1RM (avec « + Ajouter »), Niveau et record de France (se déplie). Historique (remanié après ton premier essai sur « Muscu DEV », la ligne était trop chargée) : en haut, le Niveau en grand dans un encadré (plus dans Progression) ; puis, si l'exercice n'est pas en 5/3/1, une ligne grise « Volume des 7 derniers jours » comparé aux 7 jours d'avant ; puis une ligne par séance : une petite icône de calendrier devant la date (une icône magenta « lecture » pour la séance en cours), l'équipement, l'équipement (avec un petit chevron : on le touche, ainsi que l'étiquette « Unilatéral » quand elle est là, pour corriger équipement / unilatéral dans un petit menu qui s'ouvre juste à côté de l'étiquette : la liste des équipements, avec une case Unilatéral, sans bouton en plus), et dessous un résumé (« 6 séries · meilleure 45×3 · 1 raté », la meilleure série en vert ; dans la séance ouverte, la ou les meilleures séries sont aussi en vert, la tentative ratée jamais) avec le tonnage en petit et gris à droite (pas pour un 5/3/1, où le volume varie exprès). Toucher la ligne l'ouvre : échauffements, chaque série avec son 1RM, RPE, forme du jour. Dans Programme (5/3/1) : un second menu « Cycle » (le cycle et la semaine en cours sont en magenta dans les menus et sur le bouton du menu ; bleu quand on regarde un autre cycle ou une autre semaine) avec les cycles passés, le cycle en cours et les 3 suivants ; les charges des autres cycles sont recalculées avec l'incrément par cycle (l'app ne garde pas le Training Max ni la date de chaque cycle passé : ce sont des estimations, et les cycles à venir sont grisés). Aucune donnée, calcul existant ni format de sauvegarde ne change.
 
 1. Avec `01`, ouvre la fiche du « Squat » : lis le haut de page, change de période, touche une pastille d'équipement, coupe puis rallume l'interrupteur RPE.
 2. Touche un point de la courbe, puis « Voir la séance » : tu arrives dans Historique sur cette séance, ouverte.
 3. Reviens dans Progression, déplie « Programme » (change de semaine), « Niveau », et touche « + Ajouter » à côté du vrai 1RM.
-4. Dans Historique, regarde le Niveau en haut, ouvre une séance, puis une autre (une seule reste ouverte), et touche le petit stylo pour corriger équipement / unilatéral. Avec un exercice sans 5/3/1 (ex. « Curl pupitre »), regarde le tonnage gris ; avec le Squat, vérifie qu'il n'y en a pas. Commence une séance, valide une série et rouvre la fiche : la séance du jour porte l'icône « en cours » et n'a pas de stylo.
+4. Dans Historique, regarde le Niveau en haut, ouvre une séance, puis une autre (une seule reste ouverte), et touche l'étiquette d'équipement (ex. « Barre ⌄ ») pour corriger équipement / unilatéral. Avec un exercice sans 5/3/1 (ex. « Curl pupitre »), regarde le tonnage gris ; avec le Squat, vérifie qu'il n'y en a pas. Commence une séance, valide une série et rouvre la fiche : la séance du jour porte l'icône « en cours » et son étiquette d'équipement n'est pas cliquable.
    Dans Progression, déplie « Programme » d'un exercice en 5/3/1 et ouvre le menu « Cycle » : vérifie les cycles passés, le cycle en cours (« en cours ») et les 3 à venir (grisés, « prévision »).
 5. Ouvre la fiche d'un exercice sans séance enregistrée, et celle d'un exercice avec une seule variante.
 
 **Attendu :** record en blanc, meilleure série et évolution en vert ; pastilles d'équipement seulement à partir de deux variantes ; interrupteur RPE absent quand aucun RPE n'est noté ; programme déplié en lignes (poids en gras, reps écrites, « au max » en jaune sur « 3+ ») dans un encadré gris clair ; période vide : message et bouton « Voir tout » ; exercice sans séance : seulement « Pas encore d'historique ».
 
-Déjà observé dans l'aperçu sur ordinateur (données de test) : haut de page, onglets, pastilles, points colorés, bulle et « Voir la séance », programme déplié, séance ouverte, et pour la nouvelle version de l'Historique : niveau en haut, lignes à deux lignes avec icône, stylo et tonnage (Curl pupitre), pas de tonnage sur Développé couché (5/3/1), menu des cycles avec cycle 7 grisé. Pas encore observé : la séance en cours à l'écran, la ligne « Volume des 7 derniers jours » (les séances de test sont trop anciennes), ni sur iPhone ni les périodes sans séance.
+Déjà observé dans l'aperçu sur ordinateur (données de test) : haut de page, onglets, pastilles, points colorés, bulle et « Voir la séance », programme déplié, séance ouverte, et pour la nouvelle version de l'Historique : niveau en haut, lignes à deux lignes avec icône, étiquette d'équipement cliquable (le menu s'ouvre à côté de l'étiquette, observé sur Curl pupitre) et tonnage (Curl pupitre), meilleure série en vert (ligne fermée et séance ouverte), pas de tonnage sur Développé couché (5/3/1), menu des cycles avec cycle 7 grisé. Pas encore observé : la séance en cours à l'écran, la ligne « Volume des 7 derniers jours » (les séances de test sont trop anciennes), ni sur iPhone ni les périodes sans séance.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -1631,6 +1631,24 @@ Fichiers : `src/components/ExerciseHistory.tsx`, `src/components/ProgramCard.tsx
 
 Note : les deux fichiers `.new.tsx` étaient des brouillons de travail, renommés en `ExerciseHistory.tsx` et `ProgramCard.tsx` ; ils n'existent plus et ne changent rien dans l'app.
 
+### T82 · Mode Simple / Complet
+
+**Changement (pas encore publié) :** à l'accueil (nouvelle étape « mode », « Simple » proposé d'abord), puis modifiable dans Réglages, l'app a deux modes. « Complet » est l'app entière, comme avant. « Simple » masque les options d'optimisation : RPE et ressenti par exercice, méthodes 5/3/1 · Cluster · EMOM, Training Max, test 1RM, deload, records de force, et dans la fiche d'un exercice la carte Programme, le vrai 1RM et le RPE (le Niveau et le record restent). Passer en Simple met les méthodes de côté, avec leur Training Max et leur semaine de cycle ; repasser en Complet les remet. Un compte existant sans choix vaut « Complet ». Un nouveau champ `experienceMode` est ajouté aux données (absent = Complet, rien à migrer). Cette fiche a été écrite après coup d'après le code et les messages de commit : je n'ai pas essayé le mode moi-même.
+
+1. Fais un export de sauvegarde, puis ouvre l'app avec `01` : tu es en « Complet » (RPE, Programme, deload visibles).
+2. Dans Réglages, passe en « Simple » : l'effet doit être immédiat, sans « Enregistrer ». Regarde les écrans Séance, Calendrier, Stats, une fiche d'exercice et un récap de séance.
+3. Repasse en « Complet » : les méthodes, le Training Max et la semaine de cycle des exercices doivent être revenus tels qu'avant.
+4. Avec `05` (app sans historique) ou après une réinitialisation, refais l'accueil : choisis « Simple », crée un programme, et vérifie qu'aucune étape « méthodes » n'est proposée.
+
+**Attendu :** en Simple, plus de RPE, de ressenti par exercice, de méthodes, de deload ni de test 1RM ; le Niveau et le record restent dans la fiche d'exercice ; repasser en Complet ne perd ni Training Max ni semaine de cycle ; un compte existant s'ouvre en Complet ; ton export reste lisible.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/experienceMode.ts`, `src/lib/types.ts`, `src/components/SetupWizard.tsx`, `src/components/SettingsPanel.tsx`, `src/components/WorkoutTab.tsx`, `src/components/StatsTab.tsx`, `src/components/CalendarTab.tsx`, `src/components/SessionSummary.tsx`, `src/components/SessionDetailView.tsx`, `src/components/ExerciseHistory.tsx`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
@@ -1638,26 +1656,5 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
 
-- `index.html`
-- `public/apple-touch-icon.png`
-- `public/dev/apple-touch-icon.png`
-- `public/dev/pwa-192x192.png`
-- `public/dev/pwa-512x512.png`
-- `public/favicon.ico`
-- `public/logo.svg`
-- `public/og-image.png`
-- `public/pwa-192x192.png`
-- `public/pwa-512x512.png`
-- `src/App.tsx`
-- `src/components/BrandMark.tsx`
-- `src/components/DevBadge.tsx`
-- `src/components/MigrationNotice.tsx`
-- `src/components/SessionDetailView.tsx`
-- `src/components/SettingsPanel.tsx`
-- `src/lib/appChannel.ts`
-- `src/lib/backupFile.ts`
-- `src/lib/beep.ts`
-- `src/lib/brandMark.ts`
-- `tailwind.config.ts`
-- `vite.config.ts`
+_Rien en attente : chaque modification a sa fiche._
 <!-- journal-auto:fin -->

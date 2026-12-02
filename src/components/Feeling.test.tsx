@@ -103,7 +103,7 @@ describe('enregistrement et relecture', () => {
     render(<ExerciseHistory data={data} exerciseName="Curl pupitre" onClose={vi.fn()} onUpdateData={vi.fn()} />);
     // La forme se lit dans la séance ouverte, onglet Historique.
     fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
-    fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]);
+    fireEvent.click(screen.getAllByRole('button', { expanded: false }).find(b => b.hasAttribute('data-session-toggle'))!);
     expect(screen.getByText('À plat · Récupération')).toBeInTheDocument();
   });
 });

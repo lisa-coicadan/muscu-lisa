@@ -5,8 +5,10 @@ import { ProgramCycle, ProgramSummary } from '@/lib/programSummary';
 
 interface MenuItem {
   label: string;
-  /** Petite mention grise à droite : « en cours », « à venir »… */
+  /** Petite mention à droite : « en cours », « à venir »… */
   note?: string;
+  /** Le cycle ou la semaine où elle en est : en magenta dans le menu. */
+  current?: boolean;
 }
 
 // Un menu de choix (semaines, cycles) : un simple texte cyan à toucher (zone de 44 px), qui ouvre un pop-up de lignes.
@@ -18,7 +20,7 @@ const PickMenu = ({ items, shown, onShow, ariaLabel }: { items: MenuItem[]; show
         <button
           type="button"
           aria-label={ariaLabel}
-          className="flex min-h-11 items-center gap-1 text-sm text-accent-blue"
+          className={`flex min-h-11 items-center gap-1 text-sm ${items[shown].current ? 'text-primary' : 'text-accent-blue'}`}
         >
           {items[shown].label}
           <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -36,11 +38,11 @@ const PickMenu = ({ items, shown, onShow, ariaLabel }: { items: MenuItem[]; show
                 aria-pressed={i === shown}
                 onClick={() => { onShow(i); setOpen(false); }}
                 className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${
-                  i === shown ? 'text-accent-blue' : 'text-foreground'
+                  item.current ? 'text-primary' : i === shown ? 'text-accent-blue' : 'text-foreground'
                 }`}
               >
                 <span className="flex-1">{item.label}</span>
-                {item.note && <span className="text-[11px] text-muted-foreground">{item.note}</span>}
+                {item.note && <span className={`text-[11px] ${item.current ? 'text-primary' : 'text-muted-foreground'}`}>{item.note}</span>}
                 <Check size={14} className={i === shown ? '' : 'invisible'} />
               </button>
             </li>
@@ -108,6 +110,7 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
                       items={cycles.map(c => ({
                         label: `Cycle ${c.number}`,
                         note: c.status === 'current' ? 'en cours' : c.status === 'future' ? 'à venir' : undefined,
+                        current: c.status === 'current',
                       }))}
                     />
                   )}
@@ -115,7 +118,7 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
                     ariaLabel="Semaine affichée"
                     shown={shown}
                     onShow={setShown}
-                    items={rows.map(row => ({ label: row.label, note: row.current ? 'en cours' : undefined }))}
+                    items={rows.map(row => ({ label: row.label, note: row.current ? 'en cours' : undefined, current: row.current }))}
                   />
                 </div>
                 {week.current && (
