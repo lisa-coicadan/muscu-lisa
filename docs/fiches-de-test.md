@@ -1233,6 +1233,8 @@ Fichiers : `src/components/WorkoutTab.tsx`
 
 > Pourquoi :
 
+> Remplacé par T81 (2 décembre) : la carte Programme est devenue une ligne dépliable dans l'onglet Progression ; le Training Max n'est plus en magenta, les séries sont en lignes et non en cases. Cases à refaire avec T81.
+
 Fichiers : `src/components/ProgramCard.tsx`, `src/lib/programSummary.ts`, `src/components/ExerciseHistory.tsx`, `src/components/WorkoutTab.tsx`
 
 ### T60 · RPE en superset, Cluster et EMOM, et depuis « ⋯ »
@@ -1285,6 +1287,8 @@ Fichiers : `src/lib/531.ts`, `src/lib/deload.ts`, `src/lib/types.ts`, `src/compo
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
 
 > Pourquoi :
+
+> Remplacé par T81 (2 décembre) : il n'y a plus de courbe RPE ni d'axe de droite ; le RPE colore les points de la courbe du 1RM. Cases à refaire avec T81.
 
 Fichiers : `src/components/ExerciseHistory.tsx`, `src/components/StatsTab.tsx`, `src/lib/effort.ts`
 
@@ -1594,6 +1598,29 @@ Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
 > Pourquoi :
 
 Fichiers : `vercel.json`, `tailwind.config.ts`, `package.json`, `src/components/SettingsPanel.tsx`
+
+### T81 · Nouvelle fiche exercice : record en grand, deux onglets
+
+**Changement (pas encore publié) :** la fiche d'un exercice (Stats → recherche → un exercice) est refaite. En haut : le record (1RM estimé) en grand et en blanc, la progression sur 3 mois en vert, la meilleure série réalisée en vert et son ancienneté. Dessous, deux onglets : « Progression » (ouvert d'abord) et « Historique ». Progression : une courbe de 1RM estimé (une variante d'équipement à la fois, choisie par des pastilles quand il y en a au moins deux), périodes 1m · 3m · 1a · Tout, points colorés selon le RPE (vert facile, jaune moyen, rouge clair difficile) avec un interrupteur RPE (seulement si un RPE a été noté), un toucher sur un point ouvre une bulle avec « Voir la séance ». Sous la courbe, trois lignes : Programme (se déplie dans un encadré gris clair), Vrai 1RM (avec « + Ajouter »), Niveau et record de France (se déplie). Historique : une ligne par séance (date, étiquettes, séries en pastilles, ratés visibles) qui s'ouvre sur place avec échauffements, 1RM de chaque série, RPE, forme du jour et la correction équipement / unilatéral. Aucune donnée, calcul ni format de sauvegarde ne change.
+
+1. Avec `01`, ouvre la fiche du « Squat » : lis le haut de page, change de période, touche une pastille d'équipement, coupe puis rallume l'interrupteur RPE.
+2. Touche un point de la courbe, puis « Voir la séance » : tu arrives dans Historique sur cette séance, ouverte.
+3. Reviens dans Progression, déplie « Programme » (change de semaine), « Niveau », et touche « + Ajouter » à côté du vrai 1RM.
+4. Dans Historique, ouvre une séance, puis une autre (une seule reste ouverte), et essaie « Corriger équipement / unilatéral ».
+5. Ouvre la fiche d'un exercice sans séance enregistrée, et celle d'un exercice avec une seule variante.
+
+**Attendu :** record en blanc, meilleure série et évolution en vert ; pastilles d'équipement seulement à partir de deux variantes ; interrupteur RPE absent quand aucun RPE n'est noté ; programme déplié en lignes (poids en gras, reps écrites, « au max » en jaune sur « 3+ ») dans un encadré gris clair ; période vide : message et bouton « Voir tout » ; exercice sans séance : seulement « Pas encore d'historique ».
+
+Déjà observé dans l'aperçu sur ordinateur (données de test, Squat et Développé couché) : haut de page, onglets, pastilles, points colorés, bulle et « Voir la séance », programme et niveau dépliés, séance ouverte. Pas encore essayé sur iPhone, ni les périodes sans séance.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/ExerciseHistory.tsx`, `src/components/ProgramCard.tsx`, `src/components/RangeButtons.tsx`, `src/components/exercise/ExerciseProgressChart.tsx`, `src/components/exercise/ExerciseSessionList.tsx`, `src/components/exercise/types.ts`, `src/lib/exerciseProgress.ts`, `src/components/ExerciseHistory.new.tsx`, `src/components/ProgramCard.new.tsx`
+
+Note : les deux fichiers `.new.tsx` étaient des brouillons de travail, renommés en `ExerciseHistory.tsx` et `ProgramCard.tsx` ; ils n'existent plus et ne changent rien dans l'app.
 
 ## Anomalies encore ouvertes
 

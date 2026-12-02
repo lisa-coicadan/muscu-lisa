@@ -1,0 +1,43 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Programme déplié — 3 options</title>
+<style>
+:root{--bg:240 18% 5%;--card:240 14% 9%;--sec:240 10% 15%;--pink:322 100% 60%;--cy:189 94% 55%;--ok:145 85% 50%;--warn:38 92% 52%}
+*{box-sizing:border-box}body{margin:0;background:hsl(var(--bg));color:#f2f2f7;font:14px -apple-system,system-ui,sans-serif;padding:24px;display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.col{width:330px}h2{font-size:15px;margin:0 0 4px}p.d{font-size:12px;color:#9a9ab0;margin:0 0 12px;line-height:1.4}
+.box{background:hsl(var(--card));border-radius:16px;padding:14px 16px}
+.mono{font-family:ui-monospace,Menlo,monospace}.mut{color:#9a9ab0}.xs{font-size:12px}.b{font-weight:700}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.tm{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:15px}
+.wk{min-height:44px;display:flex;align-items:center;justify-content:space-between;color:hsl(var(--cy));font-size:14px}
+.wk .st{color:#9a9ab0;font-size:12px}.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:hsl(var(--pink));margin-right:6px}
+.r{display:flex;align-items:center;min-height:48px;border-top:1px solid hsl(0 0% 100%/.07)}
+.r .n{width:22px;color:#9a9ab0;font-size:12px}
+.r .kg{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:18px;width:92px}
+.r .kg small{font-size:12px;font-weight:400;color:#9a9ab0;margin-left:2px}
+.r .x{font-size:15px;flex:1}.r .x b{font-family:ui-monospace,Menlo,monospace}
+.r .p{font-size:12px;color:#9a9ab0;font-variant-numeric:tabular-nums}
+.bar{height:4px;border-radius:2px;background:hsl(0 0% 100%/.08);flex:1;margin:0 10px;overflow:hidden}.bar i{display:block;height:100%;background:hsl(var(--cy)/.6)}
+.amrap{font-size:11px;color:hsl(var(--warn));margin-left:6px}
+.chip{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid hsl(var(--cy)/.45);background:hsl(var(--cy)/.1);color:hsl(var(--cy))}
+.tl{display:flex;justify-content:space-between;align-items:flex-end;height:96px;padding:0 6px;margin:6px 0 4px}
+.tl>div{text-align:center;width:30%}.tl .s{border-radius:6px 6px 0 0;background:hsl(var(--cy)/.22);border:1px solid hsl(var(--cy)/.5);border-bottom:0}
+</style>
+<div class="col"><h2>A · Liste en lignes</h2><p class="d">Comme les lignes en dessous : plus de cases. Le poids ressort (gras), les reps restent lisibles mais plus légères, le % passe en gris à droite. « Semaine 2 » devient un simple texte cyan tappable (zone 44 px), plus de gros cadre.</p>
+<div class="box"><div class="head"><span>Programme <span class="mut xs">· 5/3/1 · semaine 2</span></span><span class="tm">TM 100 kg <span style="color:hsl(var(--cy))">⌃</span></span></div>
+<div class="wk"><span>Semaine 2 ⌄</span><span class="st"><i class="dot"></i>en cours · cycle 3</span></div>
+<div class="r"><span class="n">1</span><span class="kg">70<small>kg</small></span><span class="x">3 reps</span><span class="p">70 %</span></div>
+<div class="r"><span class="n">2</span><span class="kg">80<small>kg</small></span><span class="x">3 reps</span><span class="p">80 %</span></div>
+<div class="r"><span class="n">3</span><span class="kg">90<small>kg</small></span><span class="x">3+ reps<span class="amrap">au max</span></span><span class="p">90 %</span></div></div></div>
+
+<div class="col"><h2>B · Lignes avec jauge du %</h2><p class="d">Pareil que A, mais le % est dessiné par une petite jauge cyan : on voit d'un coup d'œil la montée 70 → 80 → 90. Le chiffre du % reste écrit à droite.</p>
+<div class="box"><div class="head"><span>Programme <span class="mut xs">· 5/3/1 · semaine 2</span></span><span class="tm">TM 100 kg <span style="color:hsl(var(--cy))">⌃</span></span></div>
+<div class="wk"><span>Semaine 2 ⌄</span><span class="st"><i class="dot"></i>en cours · cycle 3</span></div>
+<div class="r"><span class="kg">70<small>kg</small></span><span class="x">3 reps</span><span class="bar"><i style="width:70%"></i></span><span class="p">70 %</span></div>
+<div class="r"><span class="kg">80<small>kg</small></span><span class="x">3 reps</span><span class="bar"><i style="width:80%"></i></span><span class="p">80 %</span></div>
+<div class="r"><span class="kg">90<small>kg</small></span><span class="x">3+ reps<span class="amrap">au max</span></span><span class="bar"><i style="width:90%"></i></span><span class="p">90 %</span></div></div></div>
+
+<div class="col"><h2>C · Une phrase par série</h2><p class="d">Lisible comme on le dit à voix haute : « 70 % → 70 kg × 3 ». Le poids reste en gras, tout le reste en texte normal. Plus compact (3 lignes de 40 px), mais moins « tableau ».</p>
+<div class="box"><div class="head"><span>Programme <span class="mut xs">· 5/3/1 · semaine 2</span></span><span class="tm">TM 100 kg <span style="color:hsl(var(--cy))">⌃</span></span></div>
+<div class="wk"><span>Semaine 2 ⌄</span><span class="st"><i class="dot"></i>en cours · cycle 3</span></div>
+<div class="r" style="min-height:42px"><span class="p" style="width:46px">70 %</span><span class="mut">→</span><span style="margin-left:10px"><b class="mono">70 kg</b> × 3 reps</span></div>
+<div class="r" style="min-height:42px"><span class="p" style="width:46px">80 %</span><span class="mut">→</span><span style="margin-left:10px"><b class="mono">80 kg</b> × 3 reps</span></div>
+<div class="r" style="min-height:42px"><span class="p" style="width:46px">90 %</span><span class="mut">→</span><span style="margin-left:10px"><b class="mono">90 kg</b> × 3+ reps<span class="amrap">au max</span></span></div></div></div>

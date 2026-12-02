@@ -13,6 +13,14 @@ const data = {
       { id: 'c', name: 'Curl pupitre', sets: 3, reps: 10 },
     ],
   }],
+  // Sans séance, la fiche n'affiche qu'un message : il faut un historique pour voir le programme.
+  sessions: [{
+    id: 's1', date: '2026-09-01', workoutTypeId: 'push', workoutTypeName: 'Push', startTime: 1788278400000,
+    sets: [
+      { exerciseId: 'b', exerciseName: 'Développé couché', setNumber: 1, weight: 50, reps: 5, completed: true },
+      { exerciseId: 'c', exerciseName: 'Curl pupitre', setNumber: 1, weight: 20, reps: 10, completed: true },
+    ],
+  }],
 } as AppData;
 
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
@@ -29,37 +37,39 @@ const blocks = () => [...card().querySelectorAll('[data-program-block]')].map(b 
 const isCurrent = () => card().querySelector('[aria-current="true"]') !== null;
 
 describe('Historique — programme associé', () => {
-  it('est replié par défaut, avec la semaine en cours et le Training Max en évidence', () => {
+  it('est une ligne repliée par défaut, avec la semaine en cours et le Training Max, sans magenta', () => {
     show('Développé couché');
-    expect(within(card()).getByText('5/3/1 · Cycle 5 · Semaine 2')).toBeInTheDocument();
-    expect(within(card()).getByText('100 kg')).toHaveClass('text-xl', 'font-bold', 'text-primary');
+    expect(within(card()).getByText('· 5/3/1 · Cycle 5 · Semaine 2')).toBeInTheDocument();
+    expect(within(card()).getByText('TM 100 kg')).toHaveClass('font-bold', 'text-foreground');
+    expect(card().innerHTML).not.toMatch(/text-primary/);
     expect(blocks()).toEqual([]);
     expect(within(card()).queryByRole('button', { name: 'Semaine affichée' })).not.toBeInTheDocument();
   });
 
-  it('déplié, ne montre que la semaine en cours', () => {
+  it('déplié, ne montre que la semaine en cours, une ligne par série avec ses reps écrites', () => {
     show('Développé couché');
     unfold();
-    expect(blocks()).toEqual(['70 kg× 370 %', '80 kg× 380 %', '90 kg× 3+90 %']);
+    expect(blocks()).toEqual(['170kg3 reps70 %', '280kg3 reps80 %', '390kg3+ repsau max90 %']);
     expect(menu()).toHaveTextContent('Semaine 2');
     expect(isCurrent()).toBe(true);
   });
 
-  it('range les trois séries sur une rangée, en gris : seuls le Training Max et les reps sont en magenta', () => {
+  it('pose le contenu déplié dans un encadré gris clair, en lignes plutôt qu’en cases', () => {
     show('Développé couché');
     unfold();
-    expect(card().querySelector('[data-program-block]')!.parentElement).toHaveClass('grid-cols-3');
-    expect([...card().querySelectorAll('.text-primary')].map(e => e.textContent)).toEqual(['100 kg', '3', '3', '3+']);
-    card().querySelectorAll('[data-program-block]').forEach(b => expect(b.className).not.toMatch(/primary/));
-    card().querySelectorAll('[data-program-block] strong').forEach(reps => expect(reps).toHaveClass('text-lg', 'font-bold'));
+    const box = card().querySelector('[data-program-block]')!.parentElement!.parentElement!;
+    expect(box.className).toMatch(/bg-white\/\[0\.05\]/);
+    expect(box.className).toMatch(/border/);
+    expect(card().querySelector('[data-program-block]')!.parentElement).not.toHaveClass('grid-cols-3');
+    card().querySelectorAll('[data-program-block]').forEach(b => expect(b.className).not.toMatch(/bg-secondary|primary/));
   });
 
-  it('garde les reps en magenta sur les autres semaines', () => {
+  it('le poids est le seul élément en gras de chaque ligne, et « au max » est en jaune', () => {
     show('Développé couché');
     unfold();
-    fireEvent.click(menu());
-    fireEvent.click(options()[0]);
-    card().querySelectorAll('[data-program-block] strong').forEach(reps => expect(reps).toHaveClass('text-lg', 'text-primary'));
+    const rows = [...card().querySelectorAll('[data-program-block]')];
+    rows.forEach(row => expect(row.querySelectorAll('.font-bold')).toHaveLength(1));
+    expect(within(card()).getByText('au max')).toHaveClass('text-warning');
   });
 
   it('montre une autre semaine par le menu déroulant, sans la marquer comme en cours', () => {
@@ -70,7 +80,7 @@ describe('Historique — programme associé', () => {
     fireEvent.click(options()[0]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(menu()).toHaveTextContent('Semaine 1');
-    expect(blocks()).toEqual(['65 kg× 565 %', '75 kg× 575 %', '85 kg× 5+85 %']);
+    expect(blocks()).toEqual(['165kg5 reps65 %', '275kg5 reps75 %', '385kg5+ repsau max85 %']);
     expect(isCurrent()).toBe(false);
   });
 

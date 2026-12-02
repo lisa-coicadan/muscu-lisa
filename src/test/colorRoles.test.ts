@@ -40,8 +40,11 @@ describe('règle de couleurs — records en vert', () => {
     expect(stats).toContain('text-sm font-bold text-success">{pr.reps} ×');
   });
 
-  it('écrit en vert les records de l’historique et « Nouveau niveau ! »', () => {
-    expect(read('ExerciseHistory').match(/text-success font-medium">\s*Record :/g)).toHaveLength(2);
+  it('écrit en vert la meilleure série réalisée de la fiche et « Nouveau niveau ! »', () => {
+    // Haut de la fiche : le record théorique (1RM estimé) en blanc, la meilleure série réalisée en vert.
+    const history = read('ExerciseHistory');
+    expect(history).toMatch(/text-5xl font-bold leading-tight tabular-nums text-foreground">\s*\{formatKgNumber\(overallPR\)\}/);
+    expect(history).toContain('font-semibold text-success">{overallPRSet.reps}');
     expect(read('SessionSummary')).toContain('text-success">Nouveau niveau !');
   });
 

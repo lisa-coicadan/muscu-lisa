@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Check, ChevronDown, ListChecks } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ProgramRow, ProgramSummary } from '@/lib/programSummary';
 
-// Le menu des semaines, au même dessin que « ⋯ » : un pop-up de lignes à toucher.
+// Le menu des semaines : un simple texte cyan à toucher (zone de 44 px), qui ouvre un pop-up de lignes.
 const WeekMenu = ({ rows, shown, onShow }: { rows: ProgramRow[]; shown: number; onShow: (index: number) => void }) => {
   const [open, setOpen] = useState(false);
   return (
@@ -12,7 +12,7 @@ const WeekMenu = ({ rows, shown, onShow }: { rows: ProgramRow[]; shown: number; 
         <button
           type="button"
           aria-label="Semaine affichée"
-          className="btn-secondary-outline flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
+          className="flex min-h-11 items-center gap-1 text-sm text-accent-blue"
         >
           {rows[shown].label}
           <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -45,8 +45,20 @@ const WeekMenu = ({ rows, shown, onShow }: { rows: ProgramRow[]; shown: number; 
   );
 };
 
-// Repliée par défaut : l'essentiel (où elle en est, son Training Max) tient dans l'en-tête.
-// Dépliée, la carte 5/3/1 ne montre qu'une semaine, la sienne, les autres au menu déroulant.
+// « 70 kg » → le chiffre en gras, l'unité en petit à côté ; une charge sans « kg » reste telle quelle.
+const Load = ({ value }: { value: string }) => {
+  const match = value.match(/^(.*?)\s*kg$/);
+  return (
+    <span className="text-lg font-bold tabular-nums text-foreground">
+      {match ? match[1] : value}
+      {match && <span className="ml-0.5 text-xs font-normal text-muted-foreground">kg</span>}
+    </span>
+  );
+};
+
+// Une ligne comme celles d'en dessous (Vrai 1RM, Niveau) : le Training Max à droite, un
+// chevron cyan. Dépliée, le contenu est posé dans un encadré gris clair pour qu'on voie
+// ce qui est déplié. Une seule semaine 5/3/1 à la fois, la sienne ; les autres au menu.
 const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string }) => {
   const [open, setOpen] = useState(false);
   const current = Math.max(0, program.rows.findIndex(row => row.current));
@@ -54,53 +66,53 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
   const week = program.rows[shown]?.blocks ? program.rows[shown] : undefined;
 
   return (
-    <section className="glass-card mb-4" aria-label={`Programme, ${program.exerciseName}, ${program.workoutName}`}>
+    <section className="border-t border-border/50 first:border-t-0" aria-label={`Programme, ${program.exerciseName}, ${program.workoutName}`}>
       <button
         type="button"
         onClick={() => setOpen(value => !value)}
         aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-3 p-4 text-left"
+        className="flex min-h-12 w-full items-center gap-3 py-1.5 text-left"
       >
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <ListChecks size={12} className="shrink-0" />
-            <span className="truncate">Programme · {program.workoutName}</span>
-          </span>
-          {program.exerciseName !== base && <span className="block text-[11px] text-muted-foreground">{program.exerciseName}</span>}
-          <span className="mt-1 block text-[13px] font-semibold text-foreground">{program.title}</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+          Programme <span className="text-xs text-muted-foreground">· {program.title}</span>
+          {program.exerciseName !== base && <span className="block truncate text-[11px] text-muted-foreground">{program.exerciseName} · {program.workoutName}</span>}
         </span>
-        <span className="shrink-0 rounded-lg bg-secondary px-2.5 py-1.5 text-right">
-          <span className="block text-[10px] font-semibold text-muted-foreground">Training Max</span>
-          {/* Magenta : le repère « où j'en suis » du programme, le seul de la carte. */}
-          <span className="block whitespace-nowrap font-mono text-xl font-bold leading-tight text-primary">{program.trainingMax}</span>
-        </span>
-        <ChevronDown size={16} className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="shrink-0 whitespace-nowrap font-mono text-sm font-bold text-foreground">TM {program.trainingMax}</span>
+        <ChevronDown size={16} className={`shrink-0 text-accent-blue transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="px-4 pb-3">
+        <div className="mb-2.5 mt-1 rounded-[14px] border border-white/[0.09] bg-white/[0.05] px-3">
           {week ? (
             <>
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex min-h-11 items-center justify-between gap-2">
                 <WeekMenu rows={program.rows} shown={shown} onShow={setShown} />
-                <span className="text-right text-[11px] text-muted-foreground">{program.facts.join(' · ')}</span>
+                {week.current && (
+                  <span className="flex items-center gap-1.5 text-right text-xs text-muted-foreground">
+                    <i className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
+                    en cours
+                  </span>
+                )}
               </div>
-              {/* Les trois séries sur une rangée. */}
-              <ul aria-current={week.current ? 'true' : undefined} className="grid grid-cols-3 gap-1.5">
+              <ul aria-current={week.current ? 'true' : undefined}>
                 {week.blocks!.map((block, i) => (
-                  <li key={i} data-program-block className="rounded-lg bg-secondary px-1 py-1.5 text-center">
-                    <span className="block font-mono text-[13px] font-bold leading-tight text-foreground">{block.load}</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      × {/* Le nombre de reps ressort en magenta, quelle que soit la semaine. */}
-                      <strong className="text-lg font-bold leading-tight text-primary">{block.reps}</strong>
+                  <li key={i} data-program-block className="flex min-h-12 items-center border-t border-white/[0.07]">
+                    <span className="w-[22px] text-xs text-muted-foreground">{i + 1}</span>
+                    <span className="w-[92px]"><Load value={block.load} /></span>
+                    <span className="flex-1 text-[15px] text-foreground">
+                      {block.reps} reps
+                      {block.reps.endsWith('+') && <span className="ml-1.5 whitespace-nowrap text-[11px] text-warning">au max</span>}
                     </span>
-                    <span className="ml-1.5 text-[10px] text-muted-foreground">{block.percent}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{block.percent}</span>
                   </li>
                 ))}
               </ul>
+              {program.facts.length > 0 && (
+                <p className="border-t border-white/[0.07] py-2 text-[11px] text-muted-foreground">{program.facts.join(' · ')}</p>
+              )}
             </>
           ) : (
-            <>
+            <div className="py-2.5">
               {program.facts.map(fact => (
                 <p key={fact} className="mb-2 text-[11px] text-muted-foreground">{fact}</p>
               ))}
@@ -114,7 +126,7 @@ const ProgramCard = ({ program, base }: { program: ProgramSummary; base: string 
                   </div>
                 ))}
               </dl>
-            </>
+            </div>
           )}
         </div>
       )}

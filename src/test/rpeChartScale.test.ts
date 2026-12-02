@@ -2,16 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 // Le graphique n'a pas de taille dans les tests : on vérifie ses réglages dans la source.
-describe('historique — courbe RPE de 6 à 10', () => {
-  const source = readFileSync('src/components/ExerciseHistory.tsx', 'utf-8');
+describe('fiche exercice — RPE en points colorés', () => {
+  const source = readFileSync('src/components/exercise/ExerciseProgressChart.tsx', 'utf-8');
 
-  it('gradue l’axe de 6 à 10, « ≤6 » en bas', () => {
-    expect(source).toContain('domain={[RPE_FLOOR, 10]}');
-    expect(source).toContain('tickFormatter={formatRpe}');
-    expect(source).not.toContain('domain={[0, 10]}');
+  it('n’a plus de courbe ni d’axe RPE : le RPE colore les points de la courbe du 1RM', () => {
+    expect(source).not.toContain('yAxisId');
+    expect(source).not.toContain('RPE_FLOOR');
+    expect(source).toContain('RPE_TONE_COLOR[rpeTone(p.rpe)]');
   });
 
-  it('plafonne les notes tracées à 6 au plus bas', () => {
-    expect(source).toContain('difficulty: clampRpe(difficulty)');
+  it('plafonne les notes à 6 au plus bas', () => {
+    expect(source).toContain('clampRpe(rpeByDate[h.date])');
+  });
+
+  it('n’affiche l’interrupteur RPE que si un RPE a été noté', () => {
+    expect(source).toMatch(/\{hasRpe && \(\s*<button/);
   });
 });

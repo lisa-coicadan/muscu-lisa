@@ -101,6 +101,9 @@ describe('enregistrement et relecture', () => {
   it('historique d’un exercice : la forme est rappelée à côté de la date', () => {
     const data = { ...DEFAULT_APP_DATA, sessions: [{ ...base, feeling: 1, feelingReasons: ['recuperation'] }] } as AppData;
     render(<ExerciseHistory data={data} exerciseName="Curl pupitre" onClose={vi.fn()} onUpdateData={vi.fn()} />);
+    // La forme se lit dans la séance ouverte, onglet Historique.
+    fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
+    fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]);
     expect(screen.getByText('À plat · Récupération')).toBeInTheDocument();
   });
 });

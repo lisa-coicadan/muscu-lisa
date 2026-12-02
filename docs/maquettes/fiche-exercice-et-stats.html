@@ -1,0 +1,317 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquettes — fiche exercice & statistiques</title>
+<style>
+:root{--bg:240 18% 5%;--card:240 14% 9%;--sec:240 12% 15%;--mut:240 8% 58%;--pink:322 100% 60%;--cyan:189 94% 55%;--pur:262 83% 66%;--ok:142 70% 50%;--warn:38 95% 55%}
+*{box-sizing:border-box;margin:0}
+body{background:#0b0b10;color:#eee;font:14px/1.4 -apple-system,system-ui,sans-serif;padding:24px 16px 60px}
+h1{font-size:22px;margin-bottom:4px}.lead{color:#9a9ab0;max-width:760px;margin-bottom:28px}
+h2{font-size:18px;margin:36px 0 4px;color:hsl(var(--cyan))}.why{color:#9a9ab0;max-width:760px;margin-bottom:18px;font-size:13px}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.opt{width:330px}.opt>h3{font-size:14px;margin-bottom:2px}.opt>p{font-size:12px;color:#9a9ab0;margin-bottom:10px;min-height:48px}
+.phone{width:330px;height:660px;overflow:hidden;position:relative;border-radius:34px;border:1px solid #2a2a38;background:hsl(var(--bg));padding:18px 14px}
+.phone:after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,hsl(var(--bg)))}
+.g{background:hsl(var(--card));border:1px solid hsl(240 12% 16%);border-radius:18px;padding:12px;margin-bottom:10px}
+.mut{color:hsl(var(--mut))}.s{font-size:11px}.xs{font-size:10px}.b{font-weight:700}
+.ok{color:hsl(var(--ok))}.pk{color:hsl(var(--pink))}.cy{color:hsl(var(--cyan))}.pu{color:hsl(var(--pur))}.wn{color:hsl(var(--warn))}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.hero{background:linear-gradient(135deg,hsl(var(--cyan)/.14),hsl(var(--pur)/.12) 50%,hsl(var(--pink)/.14));border:1px solid hsl(var(--cyan)/.3);border-radius:22px;padding:14px;margin-bottom:10px}
+.seg{display:flex;background:hsl(var(--sec));border-radius:12px;padding:3px;margin-bottom:10px}
+.seg span{flex:1;text-align:center;padding:7px 0;font-size:12px;border-radius:9px;color:hsl(var(--mut))}
+.seg .on{background:hsl(var(--cyan)/.18);color:hsl(var(--cyan));font-weight:600}
+.chips{display:flex;gap:6px;margin-bottom:10px}.chip{flex:1;background:hsl(var(--card));border:1px solid hsl(240 12% 16%);border-radius:14px;padding:8px}
+.chip .v{font-size:15px;font-weight:700}
+.ses{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid hsl(240 12% 16%)}
+.ses:first-child{border-top:0}
+.pill{font-size:10px;padding:2px 8px;border-radius:99px;background:hsl(var(--sec));color:hsl(var(--mut))}
+.pill.c{background:hsl(var(--cyan)/.12);color:hsl(var(--cyan))}
+.pill.k{background:hsl(var(--pink)/.12);color:hsl(var(--pink))}
+.bar{height:6px;border-radius:9px;background:hsl(var(--sec));overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,hsl(var(--cyan)),hsl(var(--pur)))}
+.sc{display:flex;gap:8px;overflow:hidden;margin-bottom:10px}.sc .g{min-width:128px;margin:0}
+.rg{display:flex;gap:4px;margin-bottom:6px}.rg span{font-size:10px;padding:3px 8px;border-radius:8px;background:hsl(var(--sec));color:hsl(var(--mut))}.rg .on{background:hsl(var(--cyan)/.18);color:hsl(var(--cyan))}
+.set{display:flex;justify-content:space-between;background:hsl(var(--sec));border-radius:10px;padding:6px 10px;margin-top:4px;font-size:12px}
+.note{margin-top:30px;padding:16px;border:1px solid #2a2a38;border-radius:16px;max-width:760px;font-size:13px;color:#c8c8d8}
+
+.hl{border-top:1px solid hsl(240 12% 16%)}
+.rail{position:relative;padding-left:22px}.rail:before{content:"";position:absolute;left:5px;top:6px;bottom:0;width:1px;background:hsl(240 12% 22%)}
+.ev{position:relative;padding:0 0 16px}.ev:before{content:"";position:absolute;left:-21px;top:5px;width:9px;height:9px;border-radius:50%;background:hsl(var(--bg));border:2px solid hsl(var(--cyan))}
+.ev.pr:before{border-color:hsl(var(--pink));background:hsl(var(--pink))}.ev.t:before{border-color:hsl(var(--warn));border-radius:2px;transform:rotate(45deg)}
+.ev .d{font-size:11px;color:hsl(var(--mut))}.ev .m{font-size:15px;font-weight:600}
+.pips{display:flex;gap:4px;margin-top:5px}.pips i{font-style:normal;font-size:11px;padding:2px 7px;border-radius:7px;background:hsl(var(--sec));font-variant-numeric:tabular-nums}
+.q{padding:14px 0;border-top:1px solid hsl(240 12% 16%)}.q:first-of-type{border-top:0}
+.q .t{font-size:15px;font-weight:600}.q .a{font-size:13px;margin-top:2px}
+.wk{display:flex;gap:6px;align-items:flex-end;height:96px;margin:6px 0 4px}.wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%}.wk i{display:block;width:100%;border-radius:6px 6px 2px 2px}.wk span{font-size:10px;color:hsl(var(--mut))}
+.rowl{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid hsl(240 12% 16%)}
+.sq{display:flex;gap:3px;margin-top:8px}.sq i{width:100%;height:14px;border-radius:3px;background:hsl(var(--sec))}
+.new{display:inline-block;font-size:10px;padding:2px 8px;border-radius:99px;border:1px solid hsl(var(--cyan)/.5);color:hsl(var(--cyan));margin-left:8px;vertical-align:middle}
+
+.keep{margin-top:12px;font-size:11.5px;line-height:1.5;color:#b4b4c6;border-top:1px solid #2a2a38;padding-top:10px}
+.keep b{color:#eee}.keep .k1{color:hsl(var(--ok))}.keep .k2{color:hsl(var(--cyan))}.keep .k3{color:hsl(var(--warn))}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.sheet{position:absolute;left:0;right:0;top:312px;bottom:0;background:hsl(240 14% 11%/.92);backdrop-filter:blur(18px);border-radius:26px 26px 0 0;border-top:1px solid hsl(0 0% 100%/.14);padding:8px 14px 0;box-shadow:0 -14px 30px -10px #000}
+.grab{width:36px;height:4px;border-radius:9px;background:#4a4a60;margin:0 auto 10px}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}.tbl th{font-weight:500;color:hsl(var(--mut));text-align:left;font-size:10px;padding:0 0 5px}.tbl td{padding:7px 0;border-top:1px solid hsl(240 12% 16%)}.tbl td:not(:first-child),.tbl th:not(:first-child){text-align:right}
+.tbtn{font-size:10px;padding:3px 7px;border-radius:8px;border:1px solid hsl(var(--warn)/.4);color:hsl(var(--warn))}
+.sm{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:hsl(240 12% 16%);margin:6px 0 10px;border-radius:14px;overflow:hidden}.sm>div{background:hsl(var(--bg));padding:10px}
+.bars{display:flex;gap:3px;align-items:flex-end;height:34px;margin-top:6px}.bars i{flex:1;border-radius:2px 2px 0 0;background:hsl(var(--cyan)/.7)}
+.live{background:hsl(var(--pink)/.10);border-radius:16px;padding:12px;margin-bottom:6px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:hsl(var(--pink));margin-right:6px}
+
+.bilan{margin-top:12px;border-top:1px solid #2a2a38;padding-top:10px;font-size:12px;line-height:1.5;color:#c3c3d4}
+.bilan div{margin-bottom:8px}.bilan b.l{display:inline-block;font-size:10px;letter-spacing:.02em;padding:1px 7px;border-radius:99px;margin-right:6px;font-weight:700}
+.l.sup{background:hsl(0 80% 60%/.16);color:hsl(0 90% 72%)}.l.ajo{background:hsl(var(--cyan)/.15);color:hsl(var(--cyan))}.l.ocu{background:hsl(var(--pur)/.2);color:hsl(262 83% 78%)}.l.old{background:hsl(var(--warn)/.15);color:hsl(var(--warn))}.l.why{background:hsl(240 12% 22%);color:#cfcfe0}
+.mx{width:100%;max-width:820px;border-collapse:collapse;font-size:12.5px;margin:10px 0 6px}.mx th{font-size:11px;color:#9a9ab0;font-weight:600;padding:6px 4px;text-align:center}.mx th:first-child,.mx td:first-child{text-align:left;padding-left:0}.mx td{padding:7px 4px;border-top:1px solid #20202c;text-align:center}
+.mx .v{color:hsl(var(--ok))}.mx .p{color:hsl(262 83% 78%)}.mx .x{color:hsl(0 90% 72%);font-weight:700}.mx .o{color:hsl(var(--warn))}.mx .r{color:hsl(var(--cyan))}
+.leg{font-size:12px;color:#b4b4c6;max-width:820px;margin-bottom:6px}.leg b{font-size:14px}
+.choix{max-width:760px;margin-top:20px;padding:16px;border:1px solid hsl(var(--cyan)/.4);border-radius:16px;font-size:13px}.choix li{margin:6px 0 6px 18px}
+
+.pills{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}.pills span{font-size:11px;padding:6px 11px;border-radius:99px;background:hsl(var(--sec));color:hsl(var(--mut))}.pills span b{margin-left:4px;color:#d8d8e6}.pills .on{background:hsl(var(--cyan)/.16);color:hsl(var(--cyan));font-weight:600}.pills .on b{color:hsl(var(--cyan))}
+.tg{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#cfcfe0;margin-left:auto}.tg i{width:24px;height:13px;border-radius:9px;background:hsl(var(--cyan)/.7);position:relative;display:inline-block}.tg i:after{content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;border-radius:50%;background:#fff}
+.rpl{font-size:10px;color:#9a9ab0;margin-top:2px}.rpl b{font-size:11px}
+</style></head><body>
+<h1>Maquettes — fiche exercice & statistiques</h1>
+<p class="lead">Rien n'est codé : ce sont des propositions visuelles avec des données fictives. Même palette néon qu'aujourd'hui (cyan / violet / magenta), je ne touche que l'organisation et la hiérarchie. Dis-moi laquelle tu préfères pour chaque écran (ou un mélange).</p>
+
+<h2>1 · Fiche exercice (ex. Squat)</h2>
+<p class="why"><b>Ce que je vois aujourd'hui :</b> 5 blocs de même poids visuel empilés (programme, niveau France, vrai 1RM, graphique, historique). Le record tient dans une petite ligne verte sous le titre. L'historique liste chaque série une par une avec son 1RM, donc très long.</p>
+<div class="row">
+
+<div class="opt"><h3>A — « Chiffre héros + onglets »</h3><p>Le record devient le héros de l'écran. Trois onglets (Progression / Historique / Niveau) : un seul sujet à la fois, plus de mur de cartes.</p>
+<div class="phone">
+<div class="top"><span class="mut">‹</span><b style="font-size:17px">Squat</b></div>
+<div class="hero"><div class="s mut">Record · 1RM estimé</div><div class="big ok" style="margin:4px 0">116,7<span style="font-size:18px"> kg</span></div><div class="s mut">5 × 100 kg · il y a 12 j</div>
+<div style="display:flex;gap:6px;margin-top:10px"><span class="pill c">Vrai 1RM 110 kg</span><span class="pill k">5/3/1 · sem. 2</span></div></div>
+<div class="seg"><span class="on">Progression</span><span>Historique</span><span>Niveau</span></div>
+<div class="g"><div class="pills"><span class="on">Barre <b>116,7</b></span><span>Haltères <b>34</b></span></div><div class="rg"><span>1m</span><span class="on">3m</span><span>1a</span><span>Tout</span><span class="tg"><i></i> RPE</span></div>
+<svg viewBox="0 0 280 120" width="100%"><g stroke="#262636" stroke-dasharray="3 3"><path d="M0 20H280M0 60H280M0 100H280"/></g><polyline fill="none" stroke="#8b8ba2" stroke-width="2" stroke-linejoin="round" points="5,95 45,88 85,78 125,80 165,60 205,48 245,32 275,22"/><circle cx="5" cy="95" r="3.8" fill="hsl(189 94% 55%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="45" cy="88" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="85" cy="78" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="125" cy="80" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="165" cy="60" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="205" cy="48" r="3.8" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="245" cy="32" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="275" cy="22" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/></svg>
+<div class="rpl"><b style="color:hsl(189 94% 55%)">●</b> facile &nbsp;<b style="color:hsl(262 83% 66%)">●</b> moyen &nbsp;<b style="color:hsl(322 100% 60%)">●</b> dur</div></div>
+<div class="g"><div class="s mut">Dernière séance</div><div class="b" style="margin-top:2px">3 × 5 · 100 kg</div></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Rien pour de bon.</div><div><b class="l ocu">Derrière un tap</b>Niveau &amp; record de France et Historique passent derrière un onglet.</div><div><b class="l old">Pas dessiné (serait gardé)</b>Bouton « + vrai 1RM » et écart vrai / estimé, courbe RPE complète, record par équipement, détail par série.</div><div><b class="l ajo">Ajouté</b>Le record en très grand, une carte « Dernière séance », des puces vrai 1RM / programme. <b>Courbe RPE :</b> remplacée par la couleur des points (facile → dur), avec un interrupteur « RPE ». <b>Équipement :</b> une variante à la fois via des pastilles qui affichent le record de chacune (visibles seulement s’il y a deux variantes ou plus).</div><div><b class="l why">Pourquoi</b>Le record est la première chose qu’on cherche ; les onglets évitent un long défilement. Coût : un tap pour voir le niveau ou l’historique.</div></div></div>
+
+<div class="opt"><h3>B — « Une seule page, bien hiérarchisée »</h3><p>Pas d'onglet. Héros, puces de résumé, graphique, puis l'historique regroupé en <b>une ligne par séance</b> (détail au tap).</p>
+<div class="phone">
+<div class="top"><span class="mut">‹</span><b style="font-size:17px">Squat</b></div>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px"><div><div class="s mut">Record · 1RM estimé</div><div class="big ok">116,7<span style="font-size:16px"> kg</span></div></div><div class="s ok b" style="padding-bottom:4px">▲ +7,5 kg<br><span class="mut" style="font-weight:400">sur 3 mois</span></div></div>
+<div class="chips"><div class="chip"><div class="xs mut">Vrai 1RM</div><div class="v wn">110</div></div><div class="chip"><div class="xs mut">Niveau</div><div class="v cy">Avancée</div></div><div class="chip"><div class="xs mut">Programme</div><div class="v pk">5/3/1</div></div></div>
+<div class="g" style="padding:10px"><div style="display:flex;align-items:center;margin-bottom:6px"><div class="pills" style="margin:0"><span class="on">Barre <b>116,7</b></span><span>Haltères <b>34</b></span></div><span class="tg"><i></i> RPE</span></div><svg viewBox="0 0 280 80" width="100%"><polyline fill="none" stroke="#8b8ba2" stroke-width="2" stroke-linejoin="round" points="5,65 45,58 85,50 125,52 165,38 205,30 245,18 275,10"/><circle cx="5" cy="65" r="3.8" fill="hsl(189 94% 55%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="45" cy="58" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="85" cy="50" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="125" cy="52" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="165" cy="38" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="205" cy="30" r="3.8" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="245" cy="18" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="275" cy="10" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/></svg><div class="rpl"><b style="color:hsl(189 94% 55%)">●</b> facile &nbsp;<b style="color:hsl(262 83% 66%)">●</b> moyen &nbsp;<b style="color:hsl(322 100% 60%)">●</b> dur</div></div>
+<div class="s mut b" style="margin:6px 0 2px">HISTORIQUE</div>
+<div class="g" style="padding:2px 12px"><div class="ses"><div><div>12 nov.</div><div class="xs mut">Barre</div></div><div style="text-align:right" class="b">3 × 5 · 100 kg</div></div>
+<div class="ses"><div><div>5 nov.</div><div class="xs mut">Barre · Cluster</div></div><div style="text-align:right" class="b">8 × 3 · 90 kg</div></div>
+<div class="ses"><div><div>29 oct.</div><div class="xs mut">Barre</div></div><div style="text-align:right" class="b">5 × 5 · 92,5 kg</div></div><div class="ses"><div><div>26 oct.</div><div class="xs mut">Haltères</div></div><div style="text-align:right" class="b">3 × 8 · 32 kg</div></div></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Rien pour de bon.</div><div><b class="l ocu">Derrière un tap</b>1RM de chaque série, étiquettes (Échauffement, Raté, Drop, Superset), « forme du jour », correction équipement / unilatéral : tout passe dans le détail d’une séance (au tap).</div><div><b class="l old">Pas dessiné (serait gardé)</b>Bouton « + vrai 1RM », écart vrai / estimé, courbe RPE, légende des équipements, filtres de période.</div><div><b class="l ajo">Ajouté</b>« ▲ +7,5 kg sur 3 mois » (calcul simple sur des données déjà là), trois puces de résumé. <b>Courbe RPE :</b> remplacée par la couleur des points (facile → dur), avec un interrupteur « RPE ». <b>Équipement :</b> une variante à la fois via des pastilles qui affichent le record de chacune (visibles seulement s’il y a deux variantes ou plus).</div><div><b class="l why">Pourquoi</b>Une ligne par séance raccourcit beaucoup l’historique. Coût : on ne voit plus les séries ratées ou les drops sans ouvrir.</div></div></div>
+</div>
+
+<h2>2 · Page Statistiques</h2>
+<p class="why"><b>Ce que je vois aujourd'hui :</b> une liste d'environ 10 cartes (poids de corps, Records Force, Derniers records, Progression 1RM, séances/semaine, tonnage, cardio, temps hebdo, temps mensuel) sans ordre de priorité clair ; il faut beaucoup scroller pour atteindre le bas.</p>
+<div class="row">
+
+<div class="opt"><h3>A — « Tableau de bord + onglets »</h3><p>En haut un résumé de la semaine (3 chiffres). Dessous, trois onglets : Force · Volume · Cardio. Chaque onglet est court.</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between"><b style="font-size:22px">Statistiques</b><span class="mut">⌕</span></div>
+<div class="chips"><div class="chip"><div class="xs mut">Séances</div><div class="v cy">3<span class="xs mut"> /sem.</span></div></div><div class="chip"><div class="xs mut">Tonnage</div><div class="v pk">14,2 t</div></div><div class="chip"><div class="xs mut">Poids</div><div class="v">62,4</div></div></div>
+<div class="seg"><span class="on">Force</span><span>Volume</span><span>Cardio</span></div>
+<div class="s mut b" style="margin-bottom:6px">RECORDS</div>
+<div class="sc"><div class="g"><div class="xs mut">Squat</div><div class="b ok" style="font-size:22px">116,7</div><div class="xs mut">il y a 12 j</div></div><div class="g"><div class="xs mut">Développé couché</div><div class="b ok" style="font-size:22px">72,5</div><div class="xs mut">il y a 3 j</div></div><div class="g"><div class="xs mut">Soulevé de terre</div><div class="b ok" style="font-size:22px">130</div></div></div>
+<div class="g"><div style="display:flex;justify-content:space-between"><b class="s">Progression 1RM</b><span class="xs mut">3 mois</span></div><svg viewBox="0 0 280 70" width="100%"><polyline fill="none" stroke="hsl(189 94% 55%)" stroke-width="2" points="5,55 60,48 110,40 160,36 210,22 275,12"/></svg></div>
+<div class="g" style="padding:2px 12px"><div class="ses"><span>Développé couché</span><b class="ok s">72,5 kg ▲</b></div><div class="ses"><span>Tractions</span><b class="ok s">+10 kg ▲</b></div></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Les « Derniers records » (top 5) sont réduits à une courte liste de lignes.</div><div><b class="l old">Pas dessiné (serait gardé)</b>Bouton « +1RM », vrai 1RM, temps mensuel, filtres (type de séance, activité cardio), records de méthodes, message « va dans Réglages ».</div><div><b class="l ajo">Ajouté</b>Un bandeau résumé (séances / semaine, tonnage, poids) et trois onglets Force / Volume / Cardio.</div><div><b class="l why">Pourquoi</b>Une page plus courte et un classement par thème. Mais je n’ai pas fini de répartir tous les blocs dans les onglets.</div></div></div>
+
+<div class="opt"><h3>B — « Sections repliables »</h3><p>Une seule page. Records visibles en grand, le reste en sections repliées (un titre + un chiffre-clé), qu'on ouvre au besoin. Pas d'onglet à apprendre.</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between"><b style="font-size:22px">Statistiques</b><span class="mut">⌕</span></div>
+<div class="hero"><div class="s mut">Records Force</div>
+<div class="ses" style="border:0;padding:6px 0"><span>Squat</span><span><b class="ok" style="font-size:18px">116,7</b> <span class="xs mut">kg</span></span></div>
+<div class="ses" style="padding:6px 0"><span>Développé couché</span><span><b class="ok" style="font-size:18px">72,5</b> <span class="xs mut">kg</span></span></div>
+<div class="ses" style="padding:6px 0"><span>Soulevé de terre</span><span><b class="ok" style="font-size:18px">130</b> <span class="xs mut">kg</span></span></div></div>
+<div class="g"><div style="display:flex;justify-content:space-between;align-items:center"><div><b class="s">Régularité</b><div class="xs mut">Séances par semaine</div></div><div><b class="cy">3,2</b> <span class="mut">⌄</span></div></div></div>
+<div class="g"><div style="display:flex;justify-content:space-between;align-items:center"><div><b class="s">Tonnage</b><div class="xs mut">dernière séance +4 %</div></div><div><b class="pk">14,2 t</b> <span class="mut">⌄</span></div></div></div>
+<div class="g"><div style="display:flex;justify-content:space-between;align-items:center"><div><b class="s">Cardio</b><div class="xs mut">Allure moyenne</div></div><div><b class="cy">5'42"</b> <span class="mut">⌄</span></div></div></div>
+<div class="g"><div style="display:flex;justify-content:space-between;align-items:center"><div><b class="s">Temps d'entraînement</b><div class="xs mut">cette semaine</div></div><div><b>4 h 10</b> <span class="mut">⌄</span></div></div></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Rien.</div><div><b class="l ocu">Derrière un tap</b>Tous les graphiques sont repliés par défaut.</div><div><b class="l old">Pas dessiné (serait gardé)</b>Bouton « +1RM », records de méthodes, poids de corps.</div><div><b class="l ajo">Ajouté</b>Un chiffre-clé par section repliée (calculé sur les mêmes données).</div><div><b class="l why">Pourquoi</b>Une page très courte. Coût : plus aucun graphique visible sans l’ouvrir.</div></div></div>
+</div>
+
+
+<h2>3 · Nouvelles options — fiche exercice</h2>
+<p class="why">Cette fois je pars de l'usage réel (tu regardes tes charges, pas des tableaux de bord) et je sors du « gros chiffre + petites cartes ». <b>Pas de cartes</b> : de la typographie, des traits fins et des repères placés directement sur les données.</p>
+<div class="row">
+
+<div class="opt"><h3>C — « Le journal »</h3><p>Le graphique prend toute la largeur, sans cadre, avec les records marqués directement dessus. Dessous, une frise : chaque séance est un point, le <b>vrai 1RM testé</b> devient un événement de la frise (plus de carte séparée).</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between"><span><span class="mut">‹</span>&nbsp; <b style="font-size:17px">Squat</b></span><span class="mut s">3 mois ⌄</span></div>
+<div style="display:flex;align-items:center;margin-bottom:6px"><div class="pills"><span class="on">Barre <b>116,7</b></span><span>Haltères <b>34</b></span></div><span class="tg"><i></i> RPE</span></div>
+<div style="margin:0 -14px"><svg viewBox="0 0 330 170" width="100%">
+<defs><linearGradient id="af" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(189 94% 55%)" stop-opacity=".28"/><stop offset="1" stop-color="hsl(189 94% 55%)" stop-opacity="0"/></linearGradient></defs>
+<g stroke="#20202c"><path d="M0 40H330M0 85H330M0 130H330"/></g>
+<path d="M10,130 L60,120 L110,104 L160,108 L210,80 L260,58 L305,34 L305,170 L10,170Z" fill="url(#af)"/>
+<polyline fill="none" stroke="#8b8ba2" stroke-width="2.2" stroke-linejoin="round" points="10,130 60,120 110,104 160,108 210,80 260,58 305,34"/>
+<circle cx="10" cy="130" r="4" fill="hsl(189 94% 55%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="60" cy="120" r="4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="110" cy="104" r="7.5" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="110" cy="104" r="4" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="160" cy="108" r="4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="210" cy="80" r="7.5" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="210" cy="80" r="4" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="260" cy="58" r="4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="305" cy="34" r="7.5" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="305" cy="34" r="4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/>
+<text x="14" y="36" fill="#7b7b92" font-size="10">110</text><text x="14" y="81" fill="#7b7b92" font-size="10">100</text><text x="14" y="126" fill="#7b7b92" font-size="10">90</text>
+<text x="300" y="22" fill="#eee" font-size="13" font-weight="700" text-anchor="end">116,7 kg</text>
+</svg></div>
+<div class="s mut" style="margin:-4px 0 14px"><span style="color:#fff">◯</span> record battu &nbsp;·&nbsp; couleur = RPE &nbsp;·&nbsp; Niveau <b style="color:#eee">Avancée</b> · record de France 175 kg ›</div>
+<div class="rail">
+<div class="ev pr"><div class="d">12 nov. · Barre</div><div class="m">100 kg × 5 <span class="pill k" style="vertical-align:middle">Record</span></div><div class="pips"><i>100×5</i><i>100×5</i><i>100×5</i></div></div>
+<div class="ev t"><div class="d">8 nov.</div><div class="m wn">Vrai 1RM · 110 kg</div></div>
+<div class="ev"><div class="d">5 nov. · Barre · Cluster</div><div class="m">90 kg × 3</div><div class="pips"><i>90×3</i><i>90×3</i><i>90×2</i></div></div>
+<div class="ev"><div class="d">26 oct. · Haltères</div><div class="m">32 kg × 8</div></div>
+</div></div><div class="bilan"><div><b class="l sup">Supprimé</b>La carte « Vrai 1RM » séparée : le test devient un événement de la frise. Sans le reste de la fiche, l’écart vrai / estimé et le bouton « + » n’existent plus tant qu’on ne les replace pas.</div><div><b class="l old">Pas dessiné (serait gardé)</b>Courbe RPE, légende des équipements, carte programme, 1RM par série, étiquettes, bouton de correction, catégorie de poids.</div><div><b class="l ajo">Ajouté</b>Les records battus marqués sur la courbe (calculés à partir de l’historique), la frise, le dernier point étiqueté. <b>Courbe RPE :</b> remplacée par la couleur des points (facile → dur), avec un interrupteur « RPE ». <b>Équipement :</b> une variante à la fois via des pastilles qui affichent le record de chacune (visibles seulement s’il y a deux variantes ou plus).</div><div><b class="l why">Pourquoi</b>Voir quand chaque record est tombé raconte mieux la progression qu’une carte. Mais c’est la maquette qui oublie le plus de choses : elle demande un vrai travail de réintégration.</div></div></div>
+
+<div class="opt"><h3>D — « La règle »</h3><p>Toute ta situation sur <b>une échelle</b> : 1RM estimé, vrai 1RM et niveaux jusqu'au record de France. On voit d'un coup d'œil ce qu'il reste à gagner. Puis la prochaine séance, utile au gym.</p>
+<div class="phone">
+<div class="top"><span class="mut">‹</span><b style="font-size:17px">Squat</b></div>
+<div class="s mut" style="margin-bottom:6px">Ta place, à 62 kg de poids de corps</div>
+<svg viewBox="0 0 302 118" width="100%" style="margin-bottom:4px">
+<line x1="6" y1="66" x2="296" y2="66" stroke="#2a2a3a" stroke-width="3" stroke-linecap="round"/>
+<line x1="6" y1="66" x2="187" y2="66" stroke="hsl(189 94% 55%)" stroke-width="3" stroke-linecap="round"/>
+<g stroke="#4a4a60"><path d="M6 60v12M80 60v12M144 60v12M230 60v12M296 60v12"/></g>
+<g fill="#8b8ba2" font-size="9.5" text-anchor="middle"><text x="6" y="90" text-anchor="start">Débutante</text><text x="80" y="90">Inter.</text><text x="144" y="90" >Avancée</text><text x="230" y="90">Élite</text><text x="296" y="90" text-anchor="end">France</text>
+<text x="80" y="102">70</text><text x="144" y="102">100</text><text x="230" y="102">140</text><text x="296" y="102" text-anchor="end">175</text></g>
+<path d="M187 60l-5-9h10z" fill="hsl(189 94% 55%)"/><text x="187" y="38" fill="#eee" font-size="12" font-weight="700" text-anchor="middle">116,7</text><text x="187" y="49" fill="#8b8ba2" font-size="8.5" text-anchor="middle">estimé</text>
+<rect x="177" y="73" width="0" height="0"/>
+<circle cx="181" cy="66" r="4" fill="hsl(var(--bg))" stroke="hsl(38 95% 55%)" stroke-width="2"/>
+</svg>
+<div class="s" style="margin-bottom:14px">Encore <b class="ok">23,3 kg</b> pour passer Élite. Vrai 1RM testé : <b class="wn">110 kg</b>.</div>
+<div class="hl" style="padding-top:10px"><div class="pills"><span class="on">Barre <b>116,7</b></span><span>Haltères <b>34</b></span></div><div class="rg" style="margin-bottom:4px"><span>3m</span><span>1a</span><span>Tout</span><span class="tg"><i></i> RPE</span></div><svg viewBox="0 0 300 52" width="100%"><polyline fill="none" stroke="#8b8ba2" stroke-width="2" stroke-linejoin="round" points="6,44 56,40 106,33 156,35 206,22 256,14 294,8"/><circle cx="6" cy="44" r="3.4" fill="hsl(189 94% 55%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="56" cy="40" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="106" cy="33" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="156" cy="35" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="206" cy="22" r="3.4" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="256" cy="14" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="294" cy="8" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/></svg></div>
+<div class="hl" style="padding-top:10px;margin-top:6px"><div class="s mut">Prochaine séance · 5/3/1 semaine 2</div><div style="font-size:18px;font-weight:700;margin:2px 0 6px">3 × 5 · 102,5 kg</div></div>
+<div class="s mut b" style="margin:10px 0 4px">DERNIÈRES SÉANCES</div>
+<div class="rowl"><span>12 nov. <span class="xs mut">Barre</span></span><span class="pips" style="margin:0"><i>100×5</i><i>100×5</i><i>100×5</i></span></div>
+<div class="rowl"><span>5 nov.</span><span class="pips" style="margin:0"><i>90×3</i><i>90×3</i><i>90×2</i></span></div>
+<div class="rowl"><span>29 oct.</span><span class="pips" style="margin:0"><i>92,5×5</i><i>92,5×5</i></span></div>
+<div class="rowl"><span>26 oct. <span class="xs mut">Haltères</span></span><span class="pips" style="margin:0"><i>32×8</i><i>32×8</i></span></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Le grand graphique : il devient une version courte sous l’échelle (une variante, points colorés par RPE).</div><div><b class="l old">Pas dessiné (serait gardé)</b>Record par équipement, bouton « + », messages de niveau détaillés.</div><div><b class="l ajo">Ajouté</b>L’échelle Débutante → Élite → record de France, « encore 23,3 kg pour Élite », la prochaine séance en gros. <b>Courbe RPE :</b> remplacée par la couleur des points (facile → dur), avec un interrupteur « RPE ». <b>Équipement :</b> une variante à la fois via des pastilles qui affichent le record de chacune (visibles seulement s’il y a deux variantes ou plus).</div><div><b class="l why">Pourquoi</b>Répondre à « où j’en suis » d’un coup d’œil. Mon avis : supprimer le graphique est une perte ; je le garderais en version réduite sous l’échelle.</div></div></div>
+</div>
+
+<h2>4 · Nouvelles options — page Statistiques</h2>
+<p class="why">Là aussi, plus de cartes identiques. Deux façons de réordonner la page selon ce que tu cherches en l'ouvrant.</p>
+<div class="row">
+
+<div class="opt"><h3>C — « Ta semaine d'abord »</h3><p>L'objet principal est ta semaine : un bâton par jour (tonnage, couleur selon le type de séance). Dessous, un fil de phrases : les derniers records, les tendances. Tout est en lignes, aucune carte.</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between"><b style="font-size:22px">Statistiques</b><span class="mut">⌕</span></div>
+<div class="wk"><div><i style="height:62%;background:hsl(var(--pink))"></i><span>L</span></div><div><i style="height:3px;background:hsl(var(--sec))"></i><span>M</span></div><div><i style="height:78%;background:hsl(var(--cyan))"></i><span>M</span></div><div><i style="height:3px;background:hsl(var(--sec))"></i><span>J</span></div><div><i style="height:48%;background:hsl(var(--pur))"></i><span style="color:#fff;font-weight:700">V</span></div><div><i style="height:3px;background:hsl(var(--sec))"></i><span>S</span></div><div><i style="height:3px;background:hsl(var(--sec))"></i><span>D</span></div></div>
+<div class="s mut" style="margin-bottom:14px">3 séances · 14,2 t · 4 h 10 cette semaine</div>
+<div class="s mut b" style="margin-bottom:2px">RECORDS RÉCENTS</div>
+<div class="rowl" style="border-top:0"><span>Développé couché<div class="xs mut">il y a 3 jours</div></span><span><b class="ok">72,5 kg</b> <span class="xs ok">▲ 2,5</span></span></div>
+<div class="rowl"><span>Squat<div class="xs mut">il y a 12 jours</div></span><span><b class="ok">116,7 kg</b> <span class="xs ok">▲ 2,5</span></span></div>
+<div class="rowl"><span>Tractions<div class="xs mut">il y a 15 jours</div></span><span><b class="ok">+10 kg</b> <span class="xs ok">▲ 2,5</span></span></div>
+<div class="s mut b" style="margin:12px 0 2px">TENDANCES</div>
+<div class="rowl" style="border-top:0"><span>Tonnage</span><span><b>14,2 t</b> <span class="xs ok">▲ 4 %</span> <span class="mut">›</span></span></div>
+<div class="rowl"><span>Cardio · allure</span><span><b>5'42"</b> <span class="xs ok">−8 s/km</span> <span class="mut">›</span></span></div>
+<div class="rowl"><span>Poids de corps</span><span><b>62,4 kg</b> <span class="mut">›</span></span></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Le graphique « séances par semaine » sur 16 semaines / tout (et ses semaines à zéro séance) est remplacé par la semaine en cours ; la comparaison du temps d’entraînement avec la semaine précédente n’est pas affichée.</div><div><b class="l ocu">Derrière un tap</b>Tonnage, cardio, progression 1RM : un chiffre en ligne, la courbe seulement dans le détail « › » (non dessiné).</div><div><b class="l old">Pas dessiné (serait gardé)</b>Bouton « +1RM », temps mensuel.</div><div><b class="l ajo">Ajouté</b>Un bâton par jour (tonnage regroupé par jour), des variations en texte (▲ 4 %, −8 s/km).</div><div><b class="l why">Pourquoi</b>La question la plus fréquente est « où j’en suis cette semaine ? ». Coût : la vue longue durée est reléguée.</div></div></div>
+
+<div class="opt"><h3>D — « Des questions, des réponses »</h3><p>Chaque ligne pose la question que tu te poses vraiment et répond en une phrase. Un tap ouvre le détail. <b>À savoir :</b> les verdicts (« oui », « ça va ») demandent une petite règle de calcul en plus ; le reste est de la mise en page.</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between"><b style="font-size:22px">Statistiques</b><span class="mut">⌕</span></div>
+<div class="q"><div class="t">Est-ce que je progresse ?</div><div class="a"><b class="ok">Oui</b> · 4 records ce mois-ci</div>
+<div style="margin-top:8px"><div class="rowl" style="border-top:0;padding:6px 0"><span class="s">Développé couché</span><b class="ok s">72,5 kg</b></div><div class="rowl" style="padding:6px 0"><span class="s">Squat</span><b class="ok s">116,7 kg</b></div></div></div>
+<div class="q"><div style="display:flex;justify-content:space-between"><div class="t">Suis-je régulière ?</div><span class="mut">›</span></div><div class="a"><b class="cy">3,2</b> séances par semaine</div>
+<div class="sq"><i style="background:hsl(var(--cyan)/.35)"></i><i style="background:hsl(var(--cyan)/.6)"></i><i style="background:hsl(var(--cyan)/.6)"></i><i></i><i style="background:hsl(var(--cyan)/.6)"></i><i style="background:hsl(var(--cyan))"></i><i style="background:hsl(var(--cyan)/.6)"></i><i style="background:hsl(var(--cyan)/.35)"></i><i style="background:hsl(var(--cyan))"></i><i style="background:hsl(var(--cyan))"></i><i style="background:hsl(var(--cyan)/.6)"></i><i style="background:hsl(var(--cyan))"></i></div><div class="xs mut" style="margin-top:3px">12 dernières semaines</div></div>
+<div class="q"><div style="display:flex;justify-content:space-between"><div class="t">Je charge assez ?</div><span class="mut">›</span></div><div class="a">Tonnage <b>14,2 t</b> · <span class="ok">▲ 4 %</span> vs la séance d'avant</div></div>
+<div class="q"><div style="display:flex;justify-content:space-between"><div class="t">Est-ce que je récupère ?</div><span class="mut">›</span></div><div class="a">RPE moyen <b>7,5</b> · <span class="wn">deload conseillé dans ~2 sem.</span></div></div>
+<div class="q"><div style="display:flex;justify-content:space-between"><div class="t">Et le cardio ?</div><span class="mut">›</span></div><div class="a">Allure <b>5'42"</b> · <span class="ok">−8 s/km</span></div></div>
+</div><div class="bilan"><div><b class="l sup">Supprimé</b>Les graphiques visibles par défaut (remplacés par une phrase).</div><div><b class="l old">Pas dessiné (serait gardé)</b>Records de méthodes, poids de corps, temps mensuel, +1RM, filtres.</div><div><b class="l ajo">Ajouté</b>Des questions et des verdicts (« Oui », « deload conseillé ») : ça demande des règles de calcul nouvelles.</div><div><b class="l why">Pourquoi</b>Lire une réponse plutôt qu’interpréter une courbe. Risque : un verdict faux ou mal calibré induit en erreur ; à valider avec toi.</div></div></div>
+</div>
+
+
+<h2>5 · Encore d'autres options — fiche exercice</h2>
+<p class="why">Cette fois chaque option garde <b>tout</b> ce qui existe aujourd'hui : sous chaque maquette, je note ce qui est conservé, déplacé, et ce qui serait supprimé (rien, sauf mention contraire). Le point de départ : au gym, ce qui parle, c'est la barre chargée.</p>
+<div class="row">
+
+<div class="opt"><h3>E — « La barre »</h3><p>Ta meilleure série est dessinée comme ta barre chargée, avec les disques. Chaque séance de l'historique a sa mini-barre : on lit la progression à l'œil, comme à la salle. Le reste suit dans l'ordre d'importance, sans cartes.</p>
+<div class="phone">
+<div class="top"><span class="mut">‹</span><b style="font-size:17px">Squat</b></div>
+<svg viewBox="0 0 300 100" width="100%"><rect x="8" y="40.0" width="284" height="6" rx="3" fill="#6b6b82"/><rect x="34" y="8.0" width="13" height="70" rx="3" fill="hsl(322 100% 60%)"/><rect x="253" y="8.0" width="13" height="70" rx="3" fill="hsl(322 100% 60%)"/><text x="40.5" y="89.0" fill="#8b8ba2" font-size="9" text-anchor="middle">25</text><text x="259.5" y="89.0" fill="#8b8ba2" font-size="9" text-anchor="middle">25</text><rect x="49" y="16.0" width="10" height="54" rx="3" fill="hsl(189 94% 55%)"/><rect x="241" y="16.0" width="10" height="54" rx="3" fill="hsl(189 94% 55%)"/><text x="54.0" y="81.0" fill="#8b8ba2" font-size="9" text-anchor="middle">15</text><text x="246.0" y="81.0" fill="#8b8ba2" font-size="9" text-anchor="middle">15</text></svg>
+<div style="text-align:center;margin:-2px 0 10px"><b style="font-size:17px">100 kg × 5</b><div class="xs mut">meilleure série · 1RM estimé <b class="ok">116,7 kg</b> · il y a 12 j</div></div>
+<div class="s hl" style="padding:8px 0"><span class="pk">▸</span> Prochaine séance · 5/3/1 sem. 2 · <b>3 × 5 · 102,5 kg</b></div>
+<div class="pills"><span class="on">Barre <b>116,7</b></span><span>Haltères <b>34</b></span></div><div class="rg" style="margin-top:2px"><span>1m</span><span class="on">3m</span><span>1a</span><span>Tout</span><span class="tg"><i></i> RPE</span></div>
+<svg viewBox="0 0 300 64" width="100%" style="margin-bottom:2px"><g stroke="#20202c"><path d="M0 16H300M0 40H300"/></g><polyline fill="none" stroke="#8b8ba2" stroke-width="2" stroke-linejoin="round" points="6,52 55,46 105,38 155,41 205,26 255,16 294,8"/><circle cx="6" cy="52" r="3.4" fill="hsl(189 94% 55%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="55" cy="46" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="105" cy="38" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="155" cy="41" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="205" cy="26" r="3.4" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="255" cy="16" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="294" cy="8" r="3.4" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/></svg>
+<div class="rowl"><span>Vrai 1RM <b class="wn">110 kg</b> <span class="xs mut">· 6,7 sous l'estimé</span></span><span class="tbtn">+ Ajouter</span></div>
+<div class="rowl"><span>Niveau <b class="cy">Avancée</b> <span class="xs mut">· cat. 62 kg · record France 175</span></span><span class="mut">›</span></div>
+<div class="s mut b" style="margin:10px 0 0">HISTORIQUE</div>
+<div class="rowl" style="align-items:center"><span>12 nov.<div class="xs mut">Barre</div></span><span style="width:96px"><svg viewBox="0 0 84 36" width="100%"><rect x="8" y="8.0" width="68" height="6" rx="3" fill="#6b6b82"/><rect x="34" y="1.0" width="4" height="20" rx="3" fill="hsl(322 100% 60%)"/><rect x="46" y="1.0" width="4" height="20" rx="3" fill="hsl(322 100% 60%)"/><rect x="40" y="3.5" width="3" height="15" rx="3" fill="hsl(189 94% 55%)"/><rect x="41" y="3.5" width="3" height="15" rx="3" fill="hsl(189 94% 55%)"/></svg></span><b>100×5</b></div>
+<div class="rowl" style="align-items:center"><span>5 nov.<div class="xs mut">Barre · Cluster</div></span><span style="width:96px"><svg viewBox="0 0 84 36" width="100%"><rect x="8" y="8.0" width="68" height="6" rx="3" fill="#6b6b82"/><rect x="34" y="1.0" width="4" height="20" rx="3" fill="hsl(262 83% 66%)"/><rect x="46" y="1.0" width="4" height="20" rx="3" fill="hsl(262 83% 66%)"/><rect x="40" y="3.5" width="3" height="15" rx="3" fill="hsl(189 94% 55%)"/><rect x="41" y="3.5" width="3" height="15" rx="3" fill="hsl(189 94% 55%)"/></svg></span><b>90×3</b></div>
+<div class="rowl" style="align-items:center"><span>26 oct.<div class="xs mut">Haltères</div></span><span class="xs mut" style="width:96px;text-align:center">gobelet</span><b>32×8</b></div>
+<div class="rowl" style="align-items:center"><span>29 oct.<div class="xs mut">Barre</div></span><span style="width:96px"><svg viewBox="0 0 84 36" width="100%"><rect x="8" y="8.0" width="68" height="6" rx="3" fill="#6b6b82"/><rect x="34" y="1.0" width="4" height="20" rx="3" fill="hsl(322 100% 60%)"/><rect x="46" y="1.0" width="4" height="20" rx="3" fill="hsl(322 100% 60%)"/><rect x="40" y="5.0" width="3" height="12" rx="3" fill="hsl(262 83% 66%)"/><rect x="41" y="5.0" width="3" height="12" rx="3" fill="hsl(262 83% 66%)"/></svg></span><b>92,5×5</b></div>
+</div>
+<div class="bilan"><div><b class="l sup">Supprimé</b>Rien.</div><div><b class="l ocu">Derrière un tap</b>Détail par série (1RM, étiquettes), « forme du jour », correction équipement / unilatéral : au tap sur une séance.</div><div><b class="l ajo">Ajouté</b>Les disques dessinés pour la meilleure série et chaque séance (calcul : barre de 20 kg + disques standards). Ça ne vaut que pour les exercices à la barre : haltères, machines et poids de corps auraient besoin d’un autre dessin. <b>Courbe RPE :</b> remplacée par la couleur des points (facile → dur), avec un interrupteur « RPE ». <b>Équipement :</b> une variante à la fois via des pastilles qui affichent le record de chacune (visibles seulement s’il y a deux variantes ou plus).</div><div><b class="l why">Pourquoi</b>C’est ton vocabulaire à la salle ; la progression se lit dans la taille des piles.</div></div></div>
+
+<div class="opt"><h3>F — « La feuille à crans »</h3><p>Le graphique reste visible en haut. Dessous, une feuille qu'on tire vers le haut (comme dans Plans) contient tout le reste. Quand tu fais défiler les séances, le point correspondant s'allume sur la courbe.</p>
+<div class="phone" style="padding-bottom:0">
+<div class="top" style="justify-content:space-between;margin-bottom:6px"><span><span class="mut">‹</span>&nbsp; <b style="font-size:17px">Squat</b></span><span class="s ok b">Record 116,7 kg</span></div>
+<div class="pills"><span class="on">Barre <b>116,7</b></span><span>Haltères <b>34</b></span></div><div class="rg"><span>1m</span><span class="on">3m</span><span>1a</span><span>Tout</span><span class="tg"><i></i> RPE</span></div>
+<div style="margin:0 -6px"><svg viewBox="0 0 310 160" width="100%"><g stroke="#20202c"><path d="M0 30H310M0 80H310M0 130H310"/></g>
+<polyline fill="none" stroke="#8b8ba2" stroke-width="2.2" stroke-linejoin="round" points="8,120 60,110 112,94 164,98 216,70 268,48 302,26"/><circle cx="8" cy="120" r="3.8" fill="hsl(189 94% 55%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="60" cy="110" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="112" cy="94" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="164" cy="98" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="216" cy="70" r="3.8" fill="hsl(322 100% 60%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="268" cy="48" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/><circle cx="302" cy="26" r="3.8" fill="hsl(262 83% 66%)" stroke="#0b0b10" stroke-width="1.2"/>
+<line x1="268" y1="20" x2="268" y2="150" stroke="hsl(189 94% 55%)" stroke-dasharray="2 3" opacity=".6"/><circle cx="268" cy="48" r="8" fill="none" stroke="#fff" stroke-width="1.8"/>
+<text x="262" y="34" fill="#eee" font-size="11" font-weight="700" text-anchor="end">12 nov. · 100×5</text></svg></div>
+<div class="sheet"><div class="grab"></div>
+<div class="rowl" style="border:0;padding:4px 0"><span class="s">Prochaine · 5/3/1 sem. 2</span><b>3 × 5 · 102,5 kg</b></div>
+<div class="rowl" style="padding:7px 0"><span class="s">Vrai 1RM <b class="wn">110 kg</b> <span class="mut xs">(−6,7 vs estimé)</span></span><span class="tbtn">+</span></div>
+<div class="rowl" style="padding:7px 0"><span class="s">Niveau <b class="cy">Avancée</b> · France 175 kg</span><span class="mut">›</span></div>
+<div class="s mut b" style="margin:8px 0 4px">SÉANCES</div>
+<div style="background:hsl(var(--cyan)/.10);border-radius:12px;padding:8px 10px;margin-bottom:4px"><div style="display:flex;justify-content:space-between"><b>12 nov.</b><span class="xs mut">Barre ⇄</span></div><div class="set"><span class="mono">100 × 5</span><span class="xs mut">1RM 116,7</span></div><div class="set"><span class="mono">100 × 5</span><span class="xs mut">1RM 116,7</span></div></div>
+<div style="padding:8px 10px"><div style="display:flex;justify-content:space-between"><b>5 nov.</b><span class="xs mut">Barre · Cluster</span></div></div>
+</div></div>
+<div class="bilan"><div><b class="l sup">Supprimé</b>Rien.</div><div><b class="l ocu">Derrière un tap</b>Programme, vrai 1RM et niveau en lignes épinglées dans la feuille ; détail par série dans la séance ouverte.</div><div><b class="l ajo">Ajouté</b>Le lien séance ↔ point de la courbe, et une feuille à plusieurs crans (geste nouveau à coder soigneusement). <b>Courbe RPE :</b> remplacée par la couleur des points (facile → dur), avec un interrupteur « RPE ». <b>Équipement :</b> une variante à la fois via des pastilles qui affichent le record de chacune (visibles seulement s’il y a deux variantes ou plus).</div><div><b class="l why">Pourquoi</b>Garder le graphique visible tout en parcourant l’historique. Coût : il faut tirer la feuille pour tout voir.</div></div></div>
+</div>
+
+<h2>6 · Encore d'autres options — page Statistiques</h2>
+<p class="why">Même règle : tout est conservé. Je fusionne ce qui se répète (trois blocs de records) et je range le reste.</p>
+<div class="row">
+
+<div class="opt"><h3>E — « Le tableau »</h3><p>Les trois blocs de records actuels (Records Force, records de méthodes, Derniers records) deviennent <b>un seul tableau</b>. Les quatre graphiques sont côte à côte, un chiffre lisible sur chacun, et un tap ouvre la version complète avec ses filtres. Une seule période pour toute la page.</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:22px">Statistiques</b><span class="mut">⌕</span></div>
+<div class="seg" style="margin-bottom:8px"><span>4 sem.</span><span class="on">16 sem.</span><span>Tout</span></div>
+<table class="tbl mono"><thead><tr><th>Records</th><th>1RM</th><th>Série</th><th></th></tr></thead><tbody>
+<tr><td style="font-family:-apple-system,system-ui,sans-serif">Squat</td><td class="ok b">116,7</td><td>100×5</td><td><span class="tbtn">+1RM</span></td></tr>
+<tr><td style="font-family:-apple-system,system-ui,sans-serif">Dév. couché</td><td class="ok b">72,5</td><td>65×5</td><td><span class="tbtn">+1RM</span></td></tr>
+<tr><td style="font-family:-apple-system,system-ui,sans-serif">Tractions</td><td class="ok b">+10</td><td>8×+7,5</td><td><span class="mut">3 j</span></td></tr>
+<tr><td style="font-family:-apple-system,system-ui,sans-serif">Overhead press</td><td class="b">18</td><td>6×15</td><td><span class="mut">9 j</span></td></tr></tbody></table>
+<div class="xs mut" style="margin:4px 0 8px">Les 3 premiers = tes exercices en Force. Voir les 5 derniers ›</div>
+<div class="sm">
+<div><div class="xs mut">Séances / sem.</div><b class="cy" style="font-size:16px">3,2</b><div class="bars"><i style="height:50%"></i><i style="height:80%"></i><i style="height:65%"></i><i style="height:30%"></i><i style="height:80%"></i><i style="height:100%"></i></div></div>
+<div><div class="xs mut">Tonnage</div><b class="pk" style="font-size:16px">14,2 t <span class="xs ok">▲4 %</span></b><div class="bars"><i style="height:60%;background:hsl(var(--pink)/.7)"></i><i style="height:45%;background:hsl(var(--pink)/.7)"></i><i style="height:80%;background:hsl(var(--pink)/.7)"></i><i style="height:100%;background:hsl(var(--pink)/.7)"></i></div></div>
+<div><div class="xs mut">Allure cardio</div><b style="font-size:16px">5'42"</b><svg viewBox="0 0 90 34" width="100%"><polyline fill="none" stroke="hsl(189 94% 55%)" stroke-width="2" points="2,8 25,14 48,12 70,22 88,26"/></svg></div>
+<div><div class="xs mut">Temps / sem.</div><b style="font-size:16px">4 h 10</b><div class="bars"><i style="height:100%;background:hsl(var(--pur)/.7)"></i><i style="height:70%;background:hsl(var(--pur)/.7)"></i></div></div></div>
+<div class="rowl" style="border-top:0"><span>Poids de corps</span><span><b>62,4 kg</b> <span class="xs mut">1 juil.</span></span></div>
+<div class="rowl"><span>Progression 1RM (méthodes)</span><span class="mut">›</span></div>
+<div class="rowl"><span>Temps d'entraînement mensuel</span><span class="mut">›</span></div>
+</div>
+<div class="bilan"><div><b class="l sup">Supprimé</b>Rien.</div><div><b class="l ocu">Derrière un tap</b>Graphiques complets et leurs filtres (type de séance, activité cardio) : au tap sur la vignette.</div><div><b class="l ajo">Ajouté</b>Un tableau unique de records (fusion de 3 blocs) ; des petits graphiques côte à côte ; un filtre de période commun.</div><div><b class="l why">Pourquoi</b>Supprime le doublon actuel des records. Coût : la période est la même pour tout ; on ne peut plus avoir le tonnage sur 4 semaines et le cardio sur « tout » en même temps.</div></div></div>
+
+<div class="opt"><h3>F — « Selon ta séance »</h3><p>La page Stats s'ouvre souvent pendant la séance, pour vérifier une charge. Si une séance est en cours, le haut de la page parle de <b>l'exercice du moment</b>. Dessous, tout le reste en lignes rangées, chacune ouvrant son détail.</p>
+<div class="phone">
+<div class="top" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:22px">Statistiques</b><span class="mut">⌕</span></div>
+<div class="live"><div class="s"><span class="dot"></span><b>Séance en cours</b> · Squat</div>
+<div class="rowl" style="border:0;padding:8px 0 2px"><span class="s mut">Record</span><b class="ok">116,7 kg</b></div>
+<div class="rowl" style="border-color:hsl(0 0% 100%/.08);padding:4px 0"><span class="s mut">Dernière fois (il y a 6 j)</span><b class="mono s">100×5</b></div>
+<div class="rowl" style="border-color:hsl(0 0% 100%/.08);padding:4px 0"><span class="s mut">Aujourd'hui</span><span class="pips" style="margin:0"><i>100×5</i><i>100×5</i></span></div></div>
+<div class="xs mut" style="margin-bottom:4px">Sans séance en cours : on y voit la dernière séance terminée.</div>
+<div class="rowl"><span>Records Force <span class="xs mut">· 3 exercices · +1RM</span></span><span class="mut">›</span></div>
+<div class="rowl"><span>Derniers records</span><span class="xs ok">dév. couché il y a 3 j ›</span></div>
+<div class="rowl"><span>Progression 1RM (méthodes)</span><span class="mut">›</span></div>
+<div class="rowl"><span>Séances par semaine</span><span><b>3,2</b> <span class="mut">›</span></span></div>
+<div class="rowl"><span>Tonnage par séance</span><span><b>14,2 t</b> <span class="xs ok">▲4 %</span> <span class="mut">›</span></span></div>
+<div class="rowl"><span>Allure cardio</span><span><b>5'42"</b> <span class="mut">›</span></span></div>
+<div class="rowl"><span>Temps hebdo / mensuel</span><span><b>4 h 10</b> <span class="mut">›</span></span></div>
+<div class="rowl"><span>Poids de corps</span><span><b>62,4 kg</b> <span class="mut">›</span></span></div>
+</div>
+<div class="bilan"><div><b class="l sup">Supprimé</b>Rien.</div><div><b class="l ocu">Derrière un tap</b>Tous les blocs actuels, ouverts au tap, avec leurs filtres et boutons.</div><div><b class="l ajo">Ajouté</b>La bande « séance en cours » (lit la séance active sans rien écrire dans les données).</div><div><b class="l why">Pourquoi</b>La page Stats est souvent ouverte pendant la séance pour vérifier une charge. Coût : plus de graphique visible sans tap.</div></div></div>
+</div>
+
+
+<h2>7 · Ce que tes séances contiennent, et ce que chaque option en montre</h2>
+<p class="why">Tes séances produisent beaucoup de données (charges, reps, RPE, forme du jour, équipement, poids de corps, durées, cardio…). Afficher ou non chacune est un choix, pas une obligation. Ces tableaux listent chaque information de l’écran actuel et ce que chaque option en fait. Aucune option n’enregistre de nouvelle donnée : celles qui « ajoutent » quelque chose recalculent à partir de ce qui existe déjà.</p>
+<p class="leg"><b class="v" style="color:hsl(var(--ok))">●</b> visible d’emblée &nbsp; <b style="color:hsl(262 83% 78%)">○</b> derrière un tap / replié &nbsp; <b style="color:hsl(189 94% 55%)">◐</b> version réduite &nbsp; <b style="color:hsl(0 90% 72%)">✕</b> supprimé par la proposition &nbsp; <b style="color:hsl(38 95% 55%)">?</b> oublié dans la maquette : il serait gardé, à redessiner</p>
+<h3 style="margin-top:18px">Fiche exercice</h3><table class="mx"><tr><th style="text-align:left">Donnée</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr><tr><td>Record (1RM estimé) et meilleure série</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Programme (prochaine séance)</td><td class="v">●</td><td class="v">●</td><td class="o">?</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Niveau et record de France</td><td class="p">○</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Vrai 1RM (valeur)</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Bouton « + » vrai 1RM et écart vrai / estimé</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Graphique 1RM (une variante à la fois)</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="r">◐</td><td class="v">●</td><td class="v">●</td></tr><tr><td>RPE : couleur des points + interrupteur</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Filtres de période</td><td class="v">●</td><td class="o">?</td><td class="v">●</td><td class="o">?</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Pastilles d’équipement + record de chaque variante</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Historique : une ligne par séance</td><td class="p">○</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Poids × reps de chaque série</td><td class="p">○</td><td class="p">○</td><td class="v">●</td><td class="v">●</td><td class="p">○</td><td class="v">●</td></tr><tr><td>1RM de chaque série</td><td class="p">○</td><td class="p">○</td><td class="o">?</td><td class="o">?</td><td class="p">○</td><td class="v">●</td></tr><tr><td>Étiquettes (Échauffement, Raté, Drop, Superset…)</td><td class="p">○</td><td class="p">○</td><td class="o">?</td><td class="o">?</td><td class="p">○</td><td class="p">○</td></tr><tr><td>Équipement / unilatéral (+ correction)</td><td class="p">○</td><td class="p">○</td><td class="o">?</td><td class="o">?</td><td class="p">○</td><td class="v">●</td></tr><tr><td>« Forme du jour » de la séance</td><td class="p">○</td><td class="p">○</td><td class="o">?</td><td class="o">?</td><td class="p">○</td><td class="p">○</td></tr></table>
+<h3 style="margin-top:22px">Page Statistiques</h3><table class="mx"><tr><th style="text-align:left">Donnée</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr><tr><td>Poids de corps</td><td class="v">●</td><td class="o">?</td><td class="v">●</td><td class="o">?</td><td class="v">●</td><td class="p">○</td></tr><tr><td>Records Force (1RM, série, ancienneté)</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="p">○</td></tr><tr><td>Bouton « +1RM » et vrai 1RM</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="v">●</td><td class="p">○</td></tr><tr><td>Records des méthodes (Cluster, EMOM…)</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="v">●</td><td class="o">?</td></tr><tr><td>Derniers records (top 5)</td><td class="r">◐</td><td class="o">?</td><td class="r">◐</td><td class="r">◐</td><td class="p">○</td><td class="p">○</td></tr><tr><td>Progression 1RM par méthode (courbes)</td><td class="v">●</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="p">○</td><td class="p">○</td></tr><tr><td>Séances par semaine (4 sem. / 16 sem. / tout)</td><td class="r">◐</td><td class="p">○</td><td class="r">◐</td><td class="r">◐</td><td class="v">●</td><td class="p">○</td></tr><tr><td>Tonnage par séance (filtre type, comparaison)</td><td class="r">◐</td><td class="p">○</td><td class="r">◐</td><td class="r">◐</td><td class="p">○</td><td class="p">○</td></tr><tr><td>Allure cardio (filtre activité)</td><td class="o">?</td><td class="p">○</td><td class="r">◐</td><td class="r">◐</td><td class="p">○</td><td class="p">○</td></tr><tr><td>Temps hebdo vs semaine précédente</td><td class="o">?</td><td class="p">○</td><td class="r">◐</td><td class="o">?</td><td class="v">●</td><td class="p">○</td></tr><tr><td>Temps mensuel</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="p">○</td><td class="p">○</td></tr><tr><td>Recherche d’un exercice</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td><td class="v">●</td></tr><tr><td>Message « va dans Réglages » (aucun exercice suivi)</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="o">?</td><td class="v">●</td><td class="o">?</td></tr></table>
+<div class="choix"><b>Les vrais choix à faire (indépendamment du design)</b>
+<ul><li>L’interrupteur RPE (couleur des points) : allumé ou éteint par défaut ? Et quelle variante d’équipement s’affiche d’abord : la plus loggée (proposé) ?</li>
+<li>Les détails par série (1RM de chaque série, étiquettes Raté / Drop / Superset) : visibles dans l’historique, ou seulement au tap ?</li>
+<li>La vue longue des séances par semaine (16 semaines / tout) : visible, ou derrière un tap ?</li>
+<li>Les verdicts automatiques (« Oui, tu progresses », « deload conseillé ») : veux-tu qu’on les calcule, ou préfères-tu lire les chiffres toi-même ?</li>
+<li>Le Niveau et le record de France : toujours visibles, ou à la demande ?</li></ul></div>
+
+<div class="note"><b>Points communs aux deux écrans, quelle que soit ta préférence :</b> zones de clic ≥ 44 px, aucun changement de données ni de calculs, couleurs vert = progression / rouge = régression inchangées. Nouveautés : un seul chiffre « héros » par écran, plus de cartes identiques empilées.</div>
+</body></html>
