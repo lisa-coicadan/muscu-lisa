@@ -90,8 +90,6 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const [customMin, setCustomMin] = useState('');
   const [customSec, setCustomSec] = useState('');
   const [corner, setCorner] = useState<Corner>(loadCorner);
-  // TEMPORAIRE (essais du son) : état du moteur audio affiché dans le panneau, à retirer avec la fin de l'essai.
-  const [audioState, setAudioState] = useState('—');
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const endAtRef = useRef<number | null>(null);
   const scheduledBeepRef = useRef<OscillatorNode[]>([]);
@@ -132,7 +130,6 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     // effect, so this both detects AND actively retries recovery, once a second, for as
     // long as the countdown runs — not just on the visibilitychange edge below.
     const liveCheck = getSharedAudioContext();
-    setAudioState(liveCheck ? liveCheck.state : 'aucun');
     if (liveCheck && liveCheck.state !== 'running' && document.visibilityState === 'visible') {
       suspectedMissRef.current = true;
     }
@@ -239,7 +236,6 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
   const beginCountdown = useCallback((duration: number) => {
     const ctx = getSharedAudioContext();
-    setAudioState(ctx ? ctx.state : 'aucun');
     endAtRef.current = Date.now() + duration * 1000;
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepRef.current);
@@ -465,11 +461,9 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
           </button>
         </div>
 
-        <p className="mb-1 text-center text-[10px] text-muted-foreground">Son : {audioState} {/* TEMPORAIRE */}</p>
         {/* Duration selector */}
         <div className="flex gap-1 mb-3">
-          {/* TEMPORAIRE (essais du son) : le bouton 10 s est à retirer avec la fin de l'essai T54. */}
-          {[10, 30, 60, 90, 120, 180, 300].map(t => (
+          {[30, 60, 90, 120, 180, 300].map(t => (
             <button
               key={t}
               onClick={() => applyDuration(t)}
