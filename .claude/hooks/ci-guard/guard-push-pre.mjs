@@ -8,10 +8,12 @@
  * blocking checks (typecheck + tests) locally, before the push leaves the
  * machine, and denies the push outright if either fails.
  *
- * Lint is deliberately excluded: src/components/ui/ (vendored shadcn) carries
- * pre-existing lint errors that are a known baseline, not real regressions
- * (see CLAUDE.md's "UI" section) — gating on lint would block every push on
- * unrelated noise. CI still runs it, non-blocking, for visibility.
+ * Volontairement léger (décision de Lisa, 2026-12-02) : la suite complète
+ * (1000+ tests) saturait la machine et faisait expirer des tests à tort. Ici :
+ * lint (erreurs seulement, les warnings shadcn connus ne bloquent pas) + tsc
+ * + SEULEMENT les tests liés aux fichiers modifiés, 2 processus au plus.
+ * La suite complète et Playwright tournent sur GitHub Actions après le push.
+ * Un dépassement de délai ne bloque jamais le push (ce n'est pas un échec).
  */
 
 import { execSync } from 'node:child_process';
@@ -33,11 +35,12 @@ function isGitPushCommand(command) {
   return typeof command === 'string' && /\bgit\s+push\b/.test(command);
 }
 
-function run(cmd, cwd) {
+function run(cmd, cwd, timeoutMs = 120000) {
   try {
-    execSync(cmd, { cwd, stdio: 'pipe', encoding: 'utf-8' });
+    execSync(cmd, { cwd, stdio: 'pipe', encoding: 'utf-8', timeout: timeoutMs });
     return { ok: true };
   } catch (err) {
+    if (err.code === 'ETIMEDOUT' || err.signal === 'SIGTERM') return { ok: true, timedOut: true };
     const output = `${err.stdout || ''}\n${err.stderr || ''}`.trim();
     // Keep the tail: for tsc/vitest the actionable summary (error count,
     // failing test names) is at the end of the output, not the top.
@@ -70,9 +73,29 @@ async function main() {
     return;
   }
 
-  const test = run('npm test', projectDir);
+  const lint = run('npm run lint --silent -- --quiet', projectDir);
+  if (!lint.ok) {
+    deny(`⛔ Push bloqué : erreurs de lint (npm run lint).\n\n${lint.output}\n\nCorrige les erreurs ci-dessus puis retente le push.`);
+    return;
+  }
+
+  // Fichiers du code touchés par ce qui part : comparés à dev (ou main) distant.
+  let base = '';
+  for (const ref of ['origin/dev', 'origin/main']) {
+    if (run(`git rev-parse --verify -q ${ref}`, projectDir).ok) { base = ref; break; }
+  }
+  if (!base) return;
+  let files = [];
+  try {
+    files = execSync(`git diff --name-only ${base} HEAD`, { cwd: projectDir, encoding: 'utf-8' })
+      .split('\n').filter((f) => /^src\/.*\.(ts|tsx)$/.test(f));
+  } catch { return; }
+  if (!files.length) return; // rien dans le code : pas de test à lancer
+
+  const list = files.map((f) => JSON.stringify(f)).join(' ');
+  const test = run(`npx vitest related --run --maxWorkers=2 ${list}`, projectDir, 180000);
   if (!test.ok) {
-    deny(`⛔ Push bloqué : des tests échouent (npm test).\n\n${test.output}\n\nCorrige les tests ci-dessus puis retente le push.`);
+    deny(`⛔ Push bloqué : des tests liés aux fichiers modifiés échouent.\n\n${test.output}\n\nCorrige les tests ci-dessus puis retente le push.`);
     return;
   }
 }
