@@ -41,7 +41,7 @@ describe('Réglages — séances repliées', () => {
     fireEvent.change(screen.getByDisplayValue('Développé couché'), { target: { value: 'Développé incliné' } });
     fireEvent.click(screen.getByRole('button', { name: 'Replier Push' }));
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
-    expect(onUpdateData.mock.calls[0][0].workoutTypes[0].exercises[0].name).toBe('Développé incliné');
+    expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].name).toBe('Développé incliné');
   });
 
   it('ouvre d\'office une séance qu\'on vient d\'ajouter', () => {
@@ -55,7 +55,7 @@ describe('Réglages — séances repliées', () => {
     const onUpdateData = renderPanel();
     fireEvent.change(screen.getByLabelText('Bodyweight (kg)'), { target: { value: '62,5' } });
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
-    expect(onUpdateData.mock.calls[0][0].bodyWeightLogs.at(-1).weight).toBe(62.5);
+    expect(onUpdateData.mock.calls.at(-1)[0].bodyWeightLogs.at(-1).weight).toBe(62.5);
   });
 });
 
@@ -108,7 +108,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     render(<SettingsPanel data={d as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('radio', { name: clickMode }));
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
-    return onUpdateData.mock.calls[0][0];
+    return onUpdateData.mock.calls.at(-1)[0];
   };
 
   it('Simple : plus aucune méthode enregistrée, mises de côté pour plus tard', () => {
@@ -133,7 +133,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
-    expect(onUpdateData.mock.calls[0][0].workoutTypes[0].exercises[0].method).toEqual(M531);
+    expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].method).toEqual(M531);
   });
 
   it('cliquer Simple efface tout de suite les méthodes dans les séances, recliquer Complet les remet', () => {
@@ -144,5 +144,17 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     expect(screen.queryByText(/5\/3\/1/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
     expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
+  });
+
+  it('le clic sur Simple s\u2019applique tout de suite aux données de l\u2019app, sans « Enregistrer »', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    const applied = onUpdateData.mock.calls[0][0];
+    expect(applied.experienceMode).toBe('simple');
+    expect(applied.workoutTypes[0].exercises.every((e: { method?: unknown }) => e.method === undefined)).toBe(true);
+    expect(applied.methodsBackup).toEqual({ ex1: M531 });
+    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    expect(onUpdateData.mock.calls[1][0].experienceMode).toBe('complete');
   });
 });
