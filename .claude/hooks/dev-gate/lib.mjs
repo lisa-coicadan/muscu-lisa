@@ -170,7 +170,9 @@ export function visibleChanges(cwd, base, sha) {
     .filter(file => file !== 'package.json' || !base || packageJsonChangedBeyondVersion(cwd, base, sha));
 }
 
-// ---------- Les fiches de test (SUIVI-TESTS.md) ----------
+// ---------- Les fiches de test (docs/fiches-de-test.md, avant le 02/12/2026 : SUIVI-TESTS.md) ----------
+export const FICHES_FILE = 'docs/fiches-de-test.md';
+const fichesAt = (cwd, rev) => git(cwd, ['show', `${rev}:${FICHES_FILE}`]) ?? git(cwd, ['show', `${rev}:SUIVI-TESTS.md`]) ?? '';
 
 export function sectionsOf(markdown) {
   const sections = new Map();
@@ -200,7 +202,7 @@ export function buildTestList({ commits, files, fiches }) {
   const uncovered = files.filter(f => !covered.has(f));
   const lines = [];
   if (commits.length) lines.push('Commits concernés :', ...commits.map(c => `  - ${c}`), '');
-  if (changes.length) lines.push(`Changements à essayer (${changes.length} fiches de SUIVI-TESTS.md) :`, ...changes.map(f => `  • ${f.id} · ${f.title}`), '');
+  if (changes.length) lines.push(`Changements à essayer (${changes.length} fiches de docs/fiches-de-test.md) :`, ...changes.map(f => `  • ${f.id} · ${f.title}`), '');
   if (baseline.length) lines.push(`Parcours de base à refaire pour vérifier que rien d'ancien ne casse (${baseline.length}) :`, ...baseline.map(f => `  • ${f.id} · ${f.title}`), '');
   if (uncovered.length) lines.push('Fichiers modifiés sans fiche de test (à décrire avant de demander un essai) :', ...uncovered.map(f => `  - ${f}`), '');
   if (!changes.length && !uncovered.length) lines.push("Aucun changement visible dans l'app : rien à tester sur le téléphone.", '');
@@ -213,8 +215,8 @@ export function testListFor(cwd, base, sha) {
   const range = base ? `${base}..${sha}` : sha;
   const commits = (git(cwd, ['log', '--no-merges', '--format=%h %s', range]) ?? '').split('\n').filter(Boolean);
   const files = visibleChanges(cwd, base, sha);
-  const oldMd = base ? git(cwd, ['show', `${base}:SUIVI-TESTS.md`]) : '';
-  const newMd = git(cwd, ['show', `${sha}:SUIVI-TESTS.md`]) ?? '';
+  const oldMd = base ? fichesAt(cwd, base) : '';
+  const newMd = fichesAt(cwd, sha);
   return buildTestList({ commits, files, fiches: changedFiches(oldMd, newMd) });
 }
 

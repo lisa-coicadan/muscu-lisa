@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  buildTestList, changedFiches, isVisibleFile, parsePushes, pushTargets, sectionsOf, splitSegments, tokenize,
+  buildTestList, changedFiches, isVisibleFile, parsePushes, pushTargets, sectionsOf, splitSegments, testListFor, tokenize,
 } from '../../.claude/hooks/dev-gate/lib.mjs';
 
 const HOOK = path.resolve('.claude/hooks/dev-gate');
@@ -108,7 +108,7 @@ describe('le portail dans un vrai dépôt', () => {
     sh(work, 'config', 'user.name', 'Test');
     sh(work, 'checkout', '-q', '-b', 'main');
     write('src/a.ts', 'export const a = 1;\n');
-    write('SUIVI-TESTS.md', '# Suivi\n');
+    write('docs/fiches-de-test.md', '# Suivi\n');
     write('package.json', '{\n  "version": "1.0.0"\n}\n');
     commit('départ');
     sh(work, 'push', '-q', 'origin', 'main');
@@ -118,7 +118,7 @@ describe('le portail dans un vrai dépôt', () => {
 
   it('refuse main tant que le contenu n\'a pas été envoyé sur dev, et donne la liste à essayer', () => {
     write('src/a.ts', 'export const a = 2;\n');
-    write('SUIVI-TESTS.md', `# Suivi\n\n${FICHE}`);
+    write('docs/fiches-de-test.md', `# Suivi\n\n${FICHE}`);
     commit('Bouton bleu');
     const refus = guard('git push origin main');
     expect(refus?.permissionDecision).toBe('deny');
@@ -190,5 +190,37 @@ describe('le portail dans un vrai dépôt', () => {
     expect(rappel?.additionalContext).toMatch(/validate\.mjs/);
     expect(askHook('guard-push-post.mjs', 'git push origin main', { tool_response: { stdout: 'ok' } })).toBeNull();
     expect(askHook('guard-push-post.mjs', 'git push origin HEAD:dev', { tool_response: { stderr: 'error: failed to push' } })).toBeNull();
+  });
+});
+
+describe('où sont les fiches', () => {
+  it('lit docs/fiches-de-test.md, et SUIVI-TESTS.md pour les anciens commits', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-gate-fiches-'));
+    const sh = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+    const fiche = (id: string) => `# Suivi\n\n### ${id} · Essai de ${id}\n\n**Changement (pas encore publié) :** x.\n\nFichiers : \`src/a.ts\`\n`;
+    try {
+      sh('init', '-q');
+      sh('config', 'user.email', 't@example.test');
+      sh('config', 'user.name', 'T');
+      fs.mkdirSync(path.join(dir, 'src'));
+      fs.writeFileSync(path.join(dir, 'src/a.ts'), '1');
+      fs.writeFileSync(path.join(dir, 'SUIVI-TESTS.md'), '# Suivi\n');
+      sh('add', '-A'); sh('commit', '-q', '-m', 'départ');
+      const base = sh('rev-parse', 'HEAD');
+      fs.writeFileSync(path.join(dir, 'src/a.ts'), '2');
+      fs.writeFileSync(path.join(dir, 'SUIVI-TESTS.md'), fiche('T01'));
+      sh('add', '-A'); sh('commit', '-q', '-m', 'ancien emplacement');
+      expect(testListFor(dir, base, sh('rev-parse', 'HEAD'))).toContain('T01 · Essai de T01');
+
+      fs.mkdirSync(path.join(dir, 'docs'));
+      fs.writeFileSync(path.join(dir, 'docs/fiches-de-test.md'), fiche('T02'));
+      fs.writeFileSync(path.join(dir, 'src/a.ts'), '3');
+      sh('add', '-A'); sh('commit', '-q', '-m', 'nouvel emplacement');
+      const liste = testListFor(dir, base, sh('rev-parse', 'HEAD'));
+      expect(liste).toContain('T02 · Essai de T02');
+      expect(liste).not.toContain('T01');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

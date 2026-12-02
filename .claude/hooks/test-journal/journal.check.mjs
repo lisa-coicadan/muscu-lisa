@@ -17,7 +17,7 @@ const write = (file, text) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   fs.writeFileSync(path.join(root, file), text);
 };
-const doc = () => fs.readFileSync(path.join(root, 'SUIVI-TESTS.md'), 'utf8');
+const doc = () => fs.readFileSync(path.join(root, 'docs/fiches-de-test.md'), 'utf8');
 const pendingBlock = () => doc().split('journal-auto:debut')[1].split('journal-auto:fin')[0];
 
 function hook(name, extra = {}, session = 'moi') {
@@ -34,7 +34,7 @@ function edit(file, text, session = 'moi') {
 }
 
 const card = (text, extra = '') => `### T01 · Minuteur\n${text}\n\n- [ ] ✅ Ça marche\n${extra}\nFichiers : \`${FILE}\`\n`;
-const describeChange = (text, extra) => edit('SUIVI-TESTS.md', `${doc()}\n${card(text, extra)}`);
+const describeChange = (text, extra) => edit('docs/fiches-de-test.md', `${doc()}\n${card(text, extra)}`);
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'journal-é-'));
@@ -66,7 +66,7 @@ describe('suivi des tests', () => {
     describeChange('Lance le minuteur.');
     edit(FILE, 'v3');
     assert.equal(hook('Stop').decision, 'block');
-    edit('SUIVI-TESTS.md', doc().replace('Lance le minuteur.', 'Lance puis arrête le minuteur.'));
+    edit('docs/fiches-de-test.md', doc().replace('Lance le minuteur.', 'Lance puis arrête le minuteur.'));
     assert.equal(hook('Stop'), null);
   });
 
@@ -74,14 +74,14 @@ describe('suivi des tests', () => {
     edit(FILE, 'v2');
     describeChange('Lance le minuteur.');
     edit(FILE, 'v3');
-    edit('SUIVI-TESTS.md', `${doc().replace('- [ ] ✅', '- [x] ✅').replace('\nFichiers', '> trop lent\nFichiers')}`);
+    edit('docs/fiches-de-test.md', `${doc().replace('- [ ] ✅', '- [x] ✅').replace('\nFichiers', '> trop lent\nFichiers')}`);
     assert.equal(hook('Stop').decision, 'block');
   });
 
   it('ne touche jamais aux cases ni aux commentaires', () => {
     edit(FILE, 'v2');
     describeChange('Lance le minuteur.');
-    edit('SUIVI-TESTS.md', doc().replace('- [ ] ✅ Ça marche', '- [x] ✅ Ça marche\n> parfait'));
+    edit('docs/fiches-de-test.md', doc().replace('- [ ] ✅ Ça marche', '- [x] ✅ Ça marche\n> parfait'));
     edit('src/lib/autre.ts', 'x');
     assert.match(doc(), /- \[x\] ✅ Ça marche\n> parfait/);
   });

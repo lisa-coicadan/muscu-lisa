@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Test journal — garde SUIVI-TESTS.md à jour à chaque modification de l'app.
+ * Test journal — garde docs/fiches-de-test.md à jour à chaque modification de l'app
+ * (les fiches détaillées ; le programme d'essai lu par Lisa est SUIVI-TESTS.md).
  *
  * Un hook ne sait pas écrire en français comment tester un changement. Il fait donc deux
  * choses : noter automatiquement dans le document chaque fichier modifié (bloc « pas encore
@@ -28,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const DOC = 'SUIVI-TESTS.md';
+export const DOC = 'docs/fiches-de-test.md';
 const STATE = '.claude/hooks/test-journal/state/journal.json';
 const START = '<!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->';
 const END = '<!-- journal-auto:fin -->';
