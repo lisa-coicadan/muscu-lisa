@@ -349,7 +349,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                   </div>
                 )}
 
-                {!simple && isStandardMovement && defaultVariantPR > 0 && (
+                {isStandardMovement && defaultVariantPR > 0 && (
                   <div className="border-t border-border/50">
                     <button
                       type="button"

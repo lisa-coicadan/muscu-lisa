@@ -135,4 +135,14 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(onUpdateData.mock.calls[0][0].workoutTypes[0].exercises[0].method).toEqual(M531);
   });
+
+  it('cliquer Simple efface tout de suite les méthodes dans les séances, recliquer Complet les remet', () => {
+    render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Jambes' }));
+    expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    expect(screen.queryByText(/5\/3\/1/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
+  });
 });

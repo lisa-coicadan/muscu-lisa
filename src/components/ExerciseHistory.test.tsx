@@ -189,10 +189,9 @@ describe('Historique — mode Simple / Complet', () => {
     expect(screen.getByText(/RPE de l'exercice/)).toBeInTheDocument();
   });
 
-  it('Simple : ni Niveau, ni record de France, ni RPE (record et courbe restent)', () => {
+  it('Simple : le bloc Niveau reste, mais ni RPE ni carte de programme', () => {
     show('Développé couché', { ...data, experienceMode: 'simple' });
-    expect(screen.queryByRole('button', { name: /^Niveau/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/record de France/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Niveau/ })).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'RPE' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Record')).toBeInTheDocument();
     tab('Historique');

@@ -116,6 +116,21 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // Simple / Complet (src/lib/experienceMode.ts) — appliqué à l'enregistrement, comme le reste.
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>(data.experienceMode ?? 'complete');
   const simple = experienceMode === 'simple';
+  // Méthodes mises de côté par le passage en Simple : Simple efface tout de suite les méthodes des
+  // exercices affichés, un retour immédiat en Complet les remet (src/lib/experienceMode.ts).
+  const [methodsBackup, setMethodsBackup] = useState<Record<string, ExerciseMethod>>(data.methodsBackup ?? {});
+  const chooseMode = (mode: ExperienceMode) => {
+    if (mode === experienceMode) return;
+    if (mode === 'simple') {
+      const off = disableMethods(workoutTypes, methodsBackup);
+      setWorkoutTypes(off.workoutTypes);
+      setMethodsBackup(off.backup);
+    } else {
+      setWorkoutTypes(restoreMethods(workoutTypes, methodsBackup));
+      setMethodsBackup({});
+    }
+    setExperienceMode(mode);
+  };
   const [weeklyGoal, setWeeklyGoal] = useState(data.weeklyGoal);
   const [cardioWeeklyGoal, setCardioWeeklyGoal] = useState(data.cardioWeeklyGoal ?? 2);
   // Movements tracked in Stats > Records Force — presence in the array IS the checked
@@ -484,8 +499,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   const save = () => {
     // Simple : plus aucune méthode (mises de côté) ; Complet : on les remet.
     const modeTypes = simple
-      ? disableMethods(workoutTypes, data.methodsBackup)
-      : { workoutTypes: restoreMethods(workoutTypes, data.methodsBackup), backup: undefined };
+      ? disableMethods(workoutTypes, methodsBackup)
+      : { workoutTypes: restoreMethods(workoutTypes, methodsBackup), backup: undefined };
     const partial: Partial<AppData> = {
       workoutTypes: modeTypes.workoutTypes, weeklyGoal, cardioWeeklyGoal, programs, activeProgramId,
       gender, forceExercises, experienceMode, methodsBackup: modeTypes.backup,
@@ -655,7 +670,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
               key={value}
               role="radio"
               aria-checked={experienceMode === value}
-              onClick={() => setExperienceMode(value)}
+              onClick={() => chooseMode(value)}
               className={`flex-1 touch-target rounded-lg text-sm font-medium transition-all ${
                 experienceMode === value ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
               }`}
