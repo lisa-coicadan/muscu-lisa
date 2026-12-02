@@ -13,6 +13,41 @@
   border-radius: 2px;
 }
 
+/* Curseur RPE : ligne grise, seul le point prend la couleur de la note (--rpe-color, posée
+   par RpeSlider ; gris tant que rien n'est noté). Hors @layer comme les règles ci-dessus. */
+.rpe-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.rpe-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: hsl(var(--muted-foreground) / 0.3);
+}
+.rpe-range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: hsl(var(--muted-foreground) / 0.3);
+}
+.rpe-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+  border: 2px solid hsl(var(--background));
+  background: var(--rpe-color, hsl(var(--muted-foreground)));
+}
+.rpe-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid hsl(var(--background));
+  background: var(--rpe-color, hsl(var(--muted-foreground)));
+}
+
 /* Fenêtres de confirmation : le voile (.animate-fade-in) apparaît en fondu et la fenêtre
    qu'il contient avance légèrement. Hors @layer, comme :focus-visible ci-dessus. */
 .animate-fade-in > * {

@@ -216,7 +216,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
                     {warmups.map((s, i) => (
                       <p key={i} className="flex justify-between py-0.5 font-mono text-xs">
                         <span>{setLabel(s, bodyweightOptional)}</span>
-                        <span className="text-muted-foreground">1RM {s.e1rm}</span>
+                        <span className="text-foreground">1RM {s.e1rm}</span>
                       </p>
                     ))}
                   </div>
@@ -230,7 +230,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
                           {setLabel(s, bodyweightOptional)}
                           {s.failed && <span className="ml-2 font-sans text-[11px] text-destructive">Raté</span>}
                         </span>
-                        <span className="text-xs text-muted-foreground">1RM {s.e1rm}</span>
+                        <span className="text-xs text-foreground">1RM {s.e1rm}</span>
                       </p>
                     ))}
                   </div>

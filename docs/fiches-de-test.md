@@ -1648,6 +1648,24 @@ Note : les deux fichiers `.new.tsx` étaient des brouillons de travail, renommé
 
 Fichiers : `src/lib/experienceMode.ts`, `src/lib/types.ts`, `src/components/SetupWizard.tsx`, `src/components/SettingsPanel.tsx`, `src/components/WorkoutTab.tsx`, `src/components/StatsTab.tsx`, `src/components/CalendarTab.tsx`, `src/components/SessionSummary.tsx`, `src/components/SessionDetailView.tsx`, `src/components/ExerciseHistory.tsx`
 
+### T83 · Couleurs du RPE, menu du matériel en séance, vrai 1RM en vert
+
+**Changement (pas encore publié) :** trois retouches venues de tes essais sur « Muscu DEV ». (1) Le RPE a trois couleurs, les mêmes partout : 6 et moins en vert (facile), 7 et 8 en jaune (moyen), 9 et 10 en rouge (difficile). Sur le curseur d'une série, seul le point prend la couleur de la note (la ligne reste grise), ainsi que le chiffre à droite et le « RPE 9/10 » à côté du « ⋯ » de la carte. Les points de la courbe dans la fiche d'un exercice suivent la même règle : un RPE 7 y passe donc du vert au jaune. (2) En séance, toucher la pastille « Barre » (ou « Unilatéral ») ouvre un menu juste dessous, pour changer le matériel et cocher ou non Unilatéral, pour cette séance seulement. (3) Le vrai 1RM est en vert et le 1RM estimé en blanc partout : dans Stats (« 1RM théorique » devient blanc, « Vrai 1RM » vert) et dans la liste des séances d'une fiche exercice. Je les ai essayés dans l'aperçu : le curseur rouge à 9, le menu de la pastille « Smith ». Pas essayé : les couleurs jaune et verte à l'écran, ni Stats sur iPhone.
+
+1. Démarre « Pull », valide la série 1 des Tractions lestées et touche le curseur RPE sur 6, puis 7, 8, 9 : le point et le chiffre passent vert, jaune, jaune, rouge ; la ligne reste grise.
+2. Regarde « RPE 9/10 » à côté du « ⋯ » de la carte : même couleur que la note moyenne.
+3. Touche la pastille de matériel (ex. « Barre ») : un menu s'ouvre sur elle ; choisis « Haltères » : la pastille change et « (pour cette séance) » apparaît ; coche « Unilatéral » : une pastille « Unilatéral » apparaît.
+4. Va dans Stats : « Vrai 1RM » en vert, « 1RM théorique » en blanc. Dans la fiche d'un exercice, ouvre une séance : « 1RM 80 » de chaque série en blanc.
+
+**Attendu :** les couleurs ci-dessus ; le menu s'ouvre sur la pastille et se ferme en touchant à côté ; rien d'autre ne bouge.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/exerciseProgress.ts`, `src/components/RpeSlider.tsx`, `src/components/ExerciseMenu.tsx`, `src/components/WorkoutTab.tsx`, `src/components/StatsTab.tsx`, `src/components/exercise/ExerciseSessionList.tsx`, `src/index.css`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
@@ -1655,5 +1673,5 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
 
-_Rien en attente : chaque modification a sa fiche._
+- `src/components/RestTimer.tsx`
 <!-- journal-auto:fin -->

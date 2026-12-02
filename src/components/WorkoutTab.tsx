@@ -14,6 +14,9 @@ import { estimateTrainingMax, suggestTrainingMaxesAfterSession, failedLastTimeTo
 import { clearMissed, isAllowedReps, markMissed } from '@/lib/missedReps';
 import { nextPosition, nextSetOf } from '@/lib/nextSet';
 import { compareEffort, findPreviousEffort, topSet, formatRpe } from '@/lib/effort';
+import { RPE_TONE_COLOR, rpeTone } from '@/lib/exerciseProgress';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PopoverAnchor } from '@radix-ui/react-popover';
 import EffortPicker from './EffortPicker';
 import FeelingPicker from './FeelingPicker';
 import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling, isExplainedSession } from '@/lib/feeling';
@@ -1445,18 +1448,67 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   ));
 
 
+  // Les pastilles « Unilatéral » / matériel se touchent pour corriger pour CETTE séance : le
+  // menu s'ouvre sur la pastille (même geste que dans la fiche exercice).
   const renderTagChips = (ex: Exercise, className = '') => {
     const effective = getEffectiveTags(ex);
     const isOverridden = !!tagOverrides[ex.id];
     if (!effective.unilateral && !effective.equipment) return null;
+    const chip = 'inline-flex min-h-9 items-center gap-1 rounded-full bg-secondary px-2.5 text-[10px] text-accent-blue';
     return (
       <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
-        {effective.unilateral && (
-          <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">Unilatéral</span>
-        )}
-        {effective.equipment && (
-          <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{EQUIPMENT_LABELS[effective.equipment]}</span>
-        )}
+        <Popover modal>
+          <PopoverAnchor asChild>
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {effective.unilateral && (
+                <PopoverTrigger asChild>
+                  <button type="button" className={chip} aria-label="Unilatéral, modifier">Unilatéral<ChevronDown size={10} aria-hidden="true" /></button>
+                </PopoverTrigger>
+              )}
+              {effective.equipment && (
+                <PopoverTrigger asChild>
+                  <button type="button" className={chip} aria-label={`Matériel : ${EQUIPMENT_LABELS[effective.equipment]}, modifier`}>
+                    {EQUIPMENT_LABELS[effective.equipment]}<ChevronDown size={10} aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+              )}
+            </span>
+          </PopoverAnchor>
+          <PopoverContent
+            align="start"
+            aria-label={`Matériel de ${ex.name} pour cette séance`}
+            className="w-56 rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]"
+          >
+            <ul>
+              {[undefined, ...(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[])].map(eq => (
+                <li key={eq ?? 'none'}>
+                  <button
+                    type="button"
+                    aria-pressed={effective.equipment === eq}
+                    onClick={() => updateTagOverride(ex, { equipment: eq })}
+                    className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${effective.equipment === eq ? 'text-accent-blue' : 'text-foreground'}`}
+                  >
+                    <span className="flex-1">{eq ? EQUIPMENT_LABELS[eq] : 'Non précisé'}</span>
+                    <Check size={14} className={effective.equipment === eq ? '' : 'invisible'} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={!!effective.unilateral}
+              onClick={() => updateTagOverride(ex, { unilateral: effective.unilateral ? undefined : true })}
+              className={`flex min-h-11 w-full items-center gap-2 border-t border-border/70 px-3 text-left text-sm ${effective.unilateral ? 'text-accent-blue' : 'text-foreground'}`}
+            >
+              <Repeat size={14} />
+              <span className="flex-1">Unilatéral</span>
+              <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded border ${effective.unilateral ? 'border-accent-blue bg-accent-blue/20' : 'border-muted-foreground/60'}`}>
+                {effective.unilateral && <Check size={12} />}
+              </span>
+            </button>
+          </PopoverContent>
+        </Popover>
         {isOverridden && (
           <span className="text-[9px] text-muted-foreground">(pour cette séance)</span>
         )}
@@ -1721,12 +1773,18 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Force exercises rate RPE per set (see the slider on each set row below) — the
   // exercise-level number becomes a read-only average of those, shown beside « ⋯ », so
   // there's only one place to actually rate effort.
-  const forceRpeSummary = (ex: Exercise): string | undefined => {
+  const forceRpeSummary = (ex: Exercise): { text: string; color: string } | undefined => {
     if (simple) return undefined;
     if (!isForceFocusExercise(ex)) return undefined;
     const rated = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && s.completed && s.rpe !== undefined).map(s => s.rpe!);
     if (rated.length === 0) return undefined;
-    return `RPE ${formatRpe(Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10)}/10`;
+    const average = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
+    return { text: `RPE ${formatRpe(average)}/10`, color: RPE_TONE_COLOR[rpeTone(average)] };
+  };
+  // À répandre sur <ExerciseMenu> : le résumé prend la couleur de la note moyenne.
+  const rpeSummaryProps = (ex: Exercise) => {
+    const summary = forceRpeSummary(ex);
+    return { summary: summary?.text, summaryColor: summary?.color };
   };
 
   // Effort d'un exercice : demandé sur la carte dès que toutes ses séries sont validées. La note est posée sur la série la plus lourde (et sert de note
@@ -2928,7 +2986,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               label={`Options de ${ex.name}`}
               actions={menuActions(noteAction(ex))}
               panel={() => <>{renderMenuEffort(false, ex.id)}{renderTagControls(ex)}</>}
-              summary={forceRpeSummary(ex)}
+              {...rpeSummaryProps(ex)}
             >
               <div className="flex min-w-0 flex-1 items-center">
               <button
@@ -3112,7 +3170,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               label={`Options de ${ex.name}`}
               actions={menuActions(noteAction(ex))}
               panel={close => <>{renderMenuEffort(false, ex.id)}{!isTestMaxActive && renderMethodControls(ex, 'cluster', close)}{renderTagControls(ex)}</>}
-              summary={forceRpeSummary(ex)}
+              {...rpeSummaryProps(ex)}
             >
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
               <button
@@ -3237,7 +3295,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               label={`Options de ${ex.name}`}
               actions={menuActions(noteAction(ex))}
               panel={close => <>{renderMenuEffort(true, ex.id)}{!isTestMaxActive && renderMethodControls(ex, 'emom', close)}{renderTagControls(ex)}</>}
-              summary={forceRpeSummary(ex)}
+              {...rpeSummaryProps(ex)}
             >
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
               <button
@@ -3394,7 +3452,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 <ExerciseMenu
                   className="mb-2"
                   label={`Options du superset ${block.aName} + ${block.bName}`}
-                  summary={templateAEx && forceRpeSummary(templateAEx)}
+                  {...(templateAEx ? rpeSummaryProps(templateAEx) : {})}
                   actions={menuActions(
                     // Même bascule que sur un exercice simple : montre « + Drop set » sous A
                     // et B à chaque tour.
@@ -3702,7 +3760,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   au modèle : elle n'a de sens que pour une prochaine fois. */}
               <ExerciseMenu
                 label={`Options de ${name}`}
-                summary={forceRpeSummary(rpeEx)}
+                {...rpeSummaryProps(rpeEx)}
                 actions={menuActions(
                   // Reveals a "+ Drop set" trigger under each plain series below — lets her
                   // cascade from any of them, not just the last one.

@@ -4,7 +4,7 @@ import { rpeTone, agoLabel, recordDelta, formatKgNumber, toIsoDay, formatTonnage
 const today = new Date(2026, 10, 24); // 24 nov. 2026, heure locale
 
 describe('rpeTone', () => {
-  it.each([[6, 'easy'], [7, 'easy'], [7.5, 'medium'], [8, 'medium'], [8.5, 'medium'], [9, 'hard'], [10, 'hard']])('RPE %s → %s', (rpe, tone) => {
+  it.each([[5, 'easy'], [6, 'easy'], [6.5, 'easy'], [7, 'medium'], [7.5, 'medium'], [8, 'medium'], [8.5, 'medium'], [9, 'hard'], [10, 'hard']])('RPE %s → %s', (rpe, tone) => {
     expect(rpeTone(rpe)).toBe(tone);
   });
 });

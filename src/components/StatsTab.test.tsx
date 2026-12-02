@@ -56,8 +56,10 @@ describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
       onUpdateSession={vi.fn()}
       onUpdateData={vi.fn()}
     />);
-    expect(screen.getByText('Vrai 1RM : 87.5 kg')).toBeInTheDocument();
-    expect(screen.getByText('Vrai 1RM : pdc +11.2 kg')).toBeInTheDocument();
-    expect(screen.getByText('Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : 87.5 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc +11.2 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
+    // Le vrai 1RM est en vert ; le libellé reste gris.
+    expect(screen.getByText('87.5 kg').className).toContain('text-success');
   });
 });

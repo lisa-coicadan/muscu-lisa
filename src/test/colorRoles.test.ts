@@ -33,11 +33,12 @@ describe('règle de couleurs — écran de séance', () => {
 describe('règle de couleurs — records en vert', () => {
   const read = (f: string) => readFileSync(`src/components/${f}.tsx`, 'utf-8');
 
-  it('écrit les chiffres de records en vert dans les Stats', () => {
+  it('écrit dans les Stats la série réalisée et le vrai 1RM en vert, le 1RM estimé en blanc', () => {
     const stats = read('StatsTab');
-    expect(stats).toContain('text-base font-bold text-success">{pr.e1rm} kg');
-    expect(stats).toContain('text-3xl font-bold text-success">{pr.e1rm} kg');
+    expect(stats).toContain('text-base font-bold text-foreground">{pr.e1rm} kg');
+    expect(stats).toContain('text-3xl font-bold text-foreground">{pr.e1rm} kg');
     expect(stats).toContain('text-sm font-bold text-success">{pr.reps} ×');
+    expect(stats).toMatch(/Vrai 1RM : <strong className="[^"]*text-success">/);
   });
 
   it('écrit en vert la meilleure série réalisée de la fiche et « Nouveau niveau ! »', () => {

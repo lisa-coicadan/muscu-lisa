@@ -1,5 +1,6 @@
-import { PointerEvent } from 'react';
+import { CSSProperties, PointerEvent } from 'react';
 import { RPE_FLOOR, formatRpe } from '@/lib/effort';
+import { RPE_TONE_COLOR, rpeTone } from '@/lib/exerciseProgress';
 
 interface RpeSliderProps {
   value?: number;
@@ -15,9 +16,12 @@ const RESTING = 8;
 
 // Le même curseur pour noter un exercice ou une série, partout dans l'app : « ≤6 » à 10.
 // Rien n'est prérempli : tant qu'il n'est pas touché, il reste grisé et affiche « — ».
+// Une fois noté, seul le point (et le chiffre à droite) prend la couleur de la note, comme
+// les points de la fiche exercice : vert facile, jaune moyen, rouge difficile. La ligne reste grise.
 const RpeSlider = ({ value, onChange, label, className = '' }: RpeSliderProps) => {
   const unrated = value === undefined;
   // Toucher la position grisée ne change pas la valeur du curseur : sans cela, aucune note.
+  const color = unrated ? undefined : RPE_TONE_COLOR[rpeTone(value)];
   const commit = (e: PointerEvent<HTMLInputElement>) => { if (unrated) onChange(Number(e.currentTarget.value)); };
   return (
     <div className={`flex flex-wrap items-center gap-x-2 ${className}`}>
@@ -31,11 +35,12 @@ const RpeSlider = ({ value, onChange, label, className = '' }: RpeSliderProps) =
         onChange={e => onChange(Number(e.target.value))}
         onPointerUp={commit}
         // 44px à toucher sans agrandir la ligne.
-        className={`-my-2.5 h-11 min-w-0 flex-1 ${unrated ? 'accent-muted-foreground opacity-60' : 'accent-accent-blue'}`}
+        style={color ? { '--rpe-color': color } as CSSProperties : undefined}
+        className={`rpe-range -my-2.5 h-11 min-w-0 flex-1 ${unrated ? 'opacity-60' : ''}`}
         aria-label={label}
         aria-valuetext={unrated ? 'Pas encore noté' : `${value <= RPE_FLOOR ? `${RPE_FLOOR} ou moins` : value} sur 10`}
       />
-      <span className={`w-6 shrink-0 text-right font-mono text-xs ${unrated ? 'text-muted-foreground' : 'text-accent-blue'}`}>
+      <span style={color ? { color } : undefined} className={`w-6 shrink-0 text-right font-mono text-xs ${unrated ? 'text-muted-foreground' : ''}`}>
         {unrated ? '—' : formatRpe(value)}
       </span>
       {/* Les crans, sous la course du curseur ; un toucher les traverse. */}

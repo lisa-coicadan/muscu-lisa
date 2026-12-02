@@ -27,6 +27,8 @@ interface ExerciseMenuProps {
   panel?: (close: () => void) => ReactNode;
   /** Valeur en lecture seule à afficher à côté du bouton (RPE moyen d'un exercice Force). */
   summary?: string;
+  /** Couleur du résumé (la couleur de la note moyenne) ; cyan sans elle. */
+  summaryColor?: string;
   /** Contenu placé sur la même ligne, avant le bouton (titre d'une carte). */
   children?: ReactNode;
   className?: string;
@@ -39,10 +41,10 @@ interface ExerciseMenuProps {
 // place manque en bas, et un toucher à côté la referme sans rien activer dessous. Menu
 // fermé, un point et les valeurs en cours signalent ce qui est réglé : ranger un bouton ne
 // doit pas cacher son état.
-const ExerciseMenu = ({ label, actions, panel, summary, children, className = 'mb-1' }: ExerciseMenuProps) => {
+const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, children, className = 'mb-1' }: ExerciseMenuProps) => {
   const [open, setOpen] = useState(false);
   const hasActive = actions.some(a => a.active);
-  const details = [summary, ...actions.map(a => a.detail)].filter(Boolean);
+  const details = actions.map(a => a.detail).filter(Boolean);
 
   const renderList = (list: ExerciseMenuAction[], className?: string) => list.length > 0 && (
     <ul className={className}>
@@ -71,6 +73,10 @@ const ExerciseMenu = ({ label, actions, panel, summary, children, className = 'm
       <div className="flex items-center justify-between gap-2">
         {children}
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {summary && (
+            <span className="text-[11px] font-mono text-accent-blue" style={summaryColor ? { color: summaryColor } : undefined}>{summary}</span>
+          )}
+          {summary && details.length > 0 && <span className="text-[11px] font-mono text-accent-blue">·</span>}
           {details.length > 0 && (
             <span className="text-[11px] font-mono text-accent-blue">{details.join(' · ')}</span>
           )}

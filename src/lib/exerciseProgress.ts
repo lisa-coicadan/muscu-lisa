@@ -3,9 +3,9 @@
 
 export type RpeTone = 'easy' | 'medium' | 'hard';
 
-/** Facile jusqu'à 7, moyen de 7,5 à 8,5, difficile à partir de 9. */
+/** Facile à 6 (ou moins), moyen à 7 et 8, difficile à partir de 9. */
 export function rpeTone(rpe: number): RpeTone {
-  if (rpe <= 7) return 'easy';
+  if (rpe < 7) return 'easy';
   if (rpe < 9) return 'medium';
   return 'hard';
 }

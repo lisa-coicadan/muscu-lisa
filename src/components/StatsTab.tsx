@@ -562,14 +562,14 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 </div>
                 {pr ? (
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    <span className="text-base font-bold text-success">{pr.e1rm} kg</span>
+                    <span className="text-base font-bold text-foreground">{pr.e1rm} kg</span>
                     {' '}1RM théorique · <span className="text-sm font-semibold text-foreground">{pr.reps} × {formatWeightDisplay(pr.weight, name)}</span> — il y a {daysAgo(pr.date)}j
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground mt-0.5">Pas encore de série enregistrée pour ce mouvement.</p>
                 )}
                 {trueOneRM && (
-                  <p className="text-[10px] text-foreground mt-0.5">Vrai 1RM : {formatWeightDisplay(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Vrai 1RM : <strong className="text-xs font-semibold text-success">{formatWeightDisplay(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></p>
                 )}
               </div>
             );
@@ -592,7 +592,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             <h3 className="text-sm font-semibold text-foreground flex-1">Record — {pr.name}</h3>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-success">{pr.e1rm} kg</span>
+            <span className="text-3xl font-bold text-foreground">{pr.e1rm} kg</span>
             <span className="text-sm text-muted-foreground">1RM théorique</span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
@@ -619,7 +619,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   </div>
                   <div className="text-right shrink-0 ml-2">
                     <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span>
-                    <p className="text-[10px] text-muted-foreground">1RM {pr.e1rm} kg</p>
+                    <p className="text-[10px] text-foreground">1RM {pr.e1rm} kg</p>
                   </div>
                 </div>
               );
