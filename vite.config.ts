@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import fs from "fs";
 import { VitePWA } from "vite-plugin-pwa";
-import { AppChannel, appIdentity, applyIdentityToHtml, channelFromVercel } from "./src/lib/appChannel";
+import { AppChannel, appIdentity, applyIdentityToHtml, channelFromVercel, robotsTxt } from "./src/lib/appChannel";
 
 // Identifiant unique par build, injecté dans index.html (voir le plugin ci-dessous) pour
 // que le client puisse détecter une nouvelle version par un simple fetch de la page —
@@ -20,6 +20,7 @@ const appVersion = JSON.parse(
 // APP_CHANNEL permet d'essayer la version « Muscu DEV » en local.
 const channel: AppChannel = process.env.APP_CHANNEL === "dev" ? "dev" : channelFromVercel(process.env.VERCEL_ENV);
 const identity = appIdentity(channel);
+let outDir = "dist";
 
 export default defineConfig(() => ({
   define: { "import.meta.env.VITE_APP_CHANNEL": JSON.stringify(channel) },
@@ -30,6 +31,18 @@ export default defineConfig(() => ({
   },
   plugins: [
     react(),
+    // Version d'essai : un robots.txt qui refuse tout remplace celui de public/.
+    {
+      name: "dev-robots",
+      apply: "build",
+      configResolved(config: { root: string; build: { outDir: string } }) {
+        outDir = path.resolve(config.root, config.build.outDir);
+      },
+      closeBundle() {
+        const text = robotsTxt(channel);
+        if (text) fs.writeFileSync(path.join(outDir, "robots.txt"), text);
+      },
+    },
     {
       name: "inject-build-id",
       transformIndexHtml(html: string) {

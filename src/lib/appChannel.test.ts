@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'node:fs';
-import { appIdentity, applyIdentityToHtml, channelFromVercel, currentChannel } from './appChannel';
+import { appIdentity, applyIdentityToHtml, channelFromVercel, currentChannel, robotsTxt } from './appChannel';
 import { buildBackupFile } from './backupFile';
 import { DEFAULT_APP_DATA } from './types';
 
@@ -31,6 +31,14 @@ describe('version de tout le monde et version d\'essai', () => {
     expect(dev).toContain('content="Muscu DEV"');
     expect(dev).toContain('href="/dev/apple-touch-icon.png"');
     expect(dev).toContain('<title>Muscu DEV</title>');
+  });
+
+  it('demande aux moteurs de recherche d\'ignorer la version d\'essai, pas celle de tout le monde', () => {
+    expect(applyIdentityToHtml(html, 'dev')).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(applyIdentityToHtml(html, 'prod')).not.toMatch(/noindex/i);
+    expect(robotsTxt('dev')).toBe('User-agent: *\nDisallow: /\n');
+    expect(robotsTxt('prod')).toBeNull();
+    expect(fs.readFileSync('public/robots.txt', 'utf-8')).not.toMatch(/Disallow:\s*\/\s*$/m);
   });
 
   it('pointe l\'aperçu de lien vers la nouvelle adresse', () => {
