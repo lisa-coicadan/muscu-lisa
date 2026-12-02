@@ -1136,11 +1136,12 @@ Fichiers : `src/lib/oneRepMaxTest.ts`, `src/components/WorkoutTab.tsx`
 
 ### T54 · Essai : sonner en mode silencieux
 
-**Changement (pas encore publié, à essayer) :** une case « Sonner en mode silencieux (essai) » dans le minuteur ouvert, décochée au départ. Cochée, elle peut couper ta musique (c'est le prix pour sonner en silencieux). Elle est grisée si le téléphone ou l'adresse ne le permet pas. Case décochée, le chrono est remis exactement comme avant l'essai (la version précédente le faisait couper la musique au lancement et rester muet : ce n'était pas voulu). Rien de tout ça n'est vérifié sur iPhone.
+**Changement (pas encore publié, à essayer) :** une case « Sonner en mode silencieux (essai) » dans le minuteur ouvert, décochée au départ. Cochée, elle peut couper ta musique (c'est le prix pour sonner en silencieux). Elle est grisée si le téléphone ou l'adresse ne le permet pas. Case décochée, le chrono est remis exactement comme avant l'essai (la version précédente le faisait couper la musique au lancement et rester muet : ce n'était pas voulu). Nouveau : au lancement d'un repos, si le moteur de sons de l'iPhone est bloqué, l'app en recrée un (pour la panne « sonne une fois puis plus rien », qui existait déjà avant l'essai). Rien de tout ça n'est vérifié sur iPhone.
 
 1. **Ferme complètement l'app** (balayer vers le haut puis la fermer), relance de la musique, garde ton iPhone en silencieux, rouvre « Muscu DEV » et le minuteur.
 2. Sans cocher, lance un repos de 30 s, écran allumé. Note si ça sonne et si la musique s'arrête.
-3. Coche la case, ferme et rouvre l'app, recommence. Note si ça sonne, si la musique s'arrête et si elle reprend.
+3. Sans fermer l'app, enchaîne une vingtaine de repos de 30 s : note si le bip s'arrête de sonner à un moment, et si la musique est dérangée.
+4. Coche la case, ferme et rouvre l'app, recommence. Note si ça sonne, si la musique s'arrête et si elle reprend.
 
 **Attendu :** case décochée, comme avant l'essai (musique intacte ; le bip, tu me diras s'il sonnait en silencieux avant). Case cochée, le but est d'entendre le bip en silencieux, au risque de couper la musique : ce n'est pas vérifié, c'est l'objet de l'essai.
 

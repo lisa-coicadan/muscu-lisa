@@ -59,6 +59,19 @@ export const getSharedAudioContext = (): AudioContext | null => {
   }
 };
 
+// À appeler au lancement d'un chrono (donc sur un geste de l'utilisateur). Si le moteur audio
+// est bloqué (« suspended » ou « interrupted » : sur iPhone il ne repart alors souvent plus de
+// toute la séance), on le jette et on en crée un neuf, comme à une première ouverture de l'app.
+// Un moteur en marche est gardé tel quel.
+export const getUsableAudioContext = (): AudioContext | null => {
+  if (sharedCtx && sharedCtx.state !== 'running') {
+    const stuck = sharedCtx;
+    sharedCtx = null;
+    try { stuck.close?.().catch?.(() => {}); } catch { /* déjà fermé */ }
+  }
+  return getSharedAudioContext();
+};
+
 // Schedules 2 sharp, loud beeps in a row starting at the given AudioContext time.
 // Scheduled ahead of time (rather than played from a setInterval tick) so it still
 // fires on the audio clock even if iOS throttles the page's JS timers in the background.

@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, cancelBeep, canRingInSilentMode, getRingInSilentMode, setRingInSilentMode } from '@/lib/beep';
+import { getSharedAudioContext, getUsableAudioContext, scheduleBeep, cancelBeep, canRingInSilentMode, getRingInSilentMode, setRingInSilentMode } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
@@ -232,7 +232,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
   const beginCountdown = useCallback((duration: number) => {
-    const ctx = getSharedAudioContext();
+    const ctx = getUsableAudioContext();
     endAtRef.current = Date.now() + duration * 1000;
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepRef.current);

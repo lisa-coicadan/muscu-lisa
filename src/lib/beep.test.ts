@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { canRingInSilentMode, getRingInSilentMode, getSharedAudioContext, setRingInSilentMode } from './beep';
+import { canRingInSilentMode, getRingInSilentMode, getSharedAudioContext, getUsableAudioContext, setRingInSilentMode } from './beep';
 
 const nav = navigator as Navigator & { audioSession?: { type: string } };
 
@@ -49,5 +49,25 @@ describe('essai « sonner en mode silencieux »', () => {
     localStorage.setItem('fitness-tracker-data', '{"a":1}');
     setRingInSilentMode(true);
     expect(localStorage.getItem('fitness-tracker-data')).toBe('{"a":1}');
+  });
+
+  it('au lancement d’un chrono, remplace un moteur audio bloqué par un neuf, et garde un moteur en marche', () => {
+    let created = 0;
+    class Fake {
+      state: string;
+      constructor() { created++; this.state = created === 1 ? 'suspended' : 'running'; }
+      resume() { return Promise.resolve(); }
+      close() { return Promise.resolve(); }
+    }
+    vi.stubGlobal('AudioContext', Fake);
+    vi.resetModules();
+    return import('./beep').then(m => {
+      m.getSharedAudioContext(); // 1er moteur : bloqué
+      const fresh = m.getUsableAudioContext();
+      expect(created).toBe(2);
+      expect((fresh as unknown as Fake).state).toBe('running');
+      expect(m.getUsableAudioContext()).toBe(fresh);
+      expect(created).toBe(2);
+    });
   });
 });
