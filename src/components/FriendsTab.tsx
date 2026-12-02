@@ -4,7 +4,7 @@ import { Users } from 'lucide-react';
 // (comptes, recherche d'amis, séances partagées) viendra avec le chantier backend.
 const FriendsTab = () => {
   return (
-    <div className="px-4 pt-10 pb-28 max-w-lg mx-auto flex flex-col items-center text-center gap-4">
+    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col items-center justify-center text-center gap-4">
       <div className="w-16 h-16 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
         <Users size={28} className="text-accent-blue drop-shadow-[0_0_8px_hsl(var(--accent-blue)/0.7)]" />
       </div>
