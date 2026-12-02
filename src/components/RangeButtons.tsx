@@ -1,9 +1,10 @@
-export type RangeFilter = '1m' | '3m' | '6m' | 'all';
+export type RangeFilter = '1m' | '3m' | '6m' | '1y' | 'all';
 
 const RANGE_LABELS: Record<RangeFilter, string> = {
   '1m': '1 mois',
   '3m': '3 mois',
   '6m': '6 mois',
+  '1y': '1 an',
   all: 'Tout',
 };
 
@@ -13,7 +14,7 @@ const RANGE_LABELS: Record<RangeFilter, string> = {
 const DEFAULT_OPTIONS: RangeFilter[] = ['1m', '3m', 'all'];
 
 export const rangeWeeks = (range: RangeFilter): number | null => (
-  range === '1m' ? 4 : range === '3m' ? 13 : range === '6m' ? 26 : null
+  range === '1m' ? 4 : range === '3m' ? 13 : range === '6m' ? 26 : range === '1y' ? 52 : null
 );
 
 export const rangeCutoffDate = (range: RangeFilter): Date | null => {

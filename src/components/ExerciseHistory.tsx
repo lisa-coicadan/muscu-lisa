@@ -1,23 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog, SessionLog } from '@/lib/types';
-import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplay, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
+import { useMemo, useState } from 'react';
+import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
+import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getRecordMessage, getLevel, getLevelMessage, isForceFocusExercise, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
-import { ArrowLeft, Trophy, Dumbbell, Plus, Repeat } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
-import RangeButtons, { RangeFilter, rangeCutoffDate } from './RangeButtons';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { RangeFilter } from './RangeButtons';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import SignedWeightInput from './SignedWeightInput';
 import SwipeBackScreen from './SwipeBackScreen';
 import ProgramCard from './ProgramCard';
-import FeelingLine from './FeelingLine';
-import { isWeakSession } from '@/lib/feeling';
-import { clampRpe, formatRpe, RPE_FLOOR } from '@/lib/effort';
+import { isSimpleMode } from '@/lib/experienceMode';
+import ExerciseProgressChart from './exercise/ExerciseProgressChart';
+import ExerciseSessionList from './exercise/ExerciseSessionList';
+import { HistoryEntry, LIVE_SESSION_ID, VariantGroup } from './exercise/types';
 import { summarizePrograms } from '@/lib/programSummary';
 import { getActiveDeload } from '@/lib/deload';
-import { isSimpleMode } from '@/lib/experienceMode';
 import { ScreenId } from '@/lib/screenMemory';
+import { agoLabel, formatKgNumber, recordDelta } from '@/lib/exerciseProgress';
 
 // Fait ressortir en vert (le progrès) le niveau atteint ; le record de France lui-même
 // reste en blanc, et ce qu'il reste à soulever n'est pas souligné.
@@ -51,140 +51,11 @@ interface ExerciseHistoryProps {
   sessionWeeks?: Record<string, number>;
 }
 
-// Marks history entries that come from the in-progress session (liveSession) rather than
-// a saved one, so the date-list knows not to offer the retroactive equipment/unilatéral
-// editor for them (there's no session in data.sessions yet to patch).
-const LIVE_SESSION_ID = '__live__';
-
-interface HistoryEntry {
-  date: string;
-  weight: number;
-  reps: number;
-  // Estimated 1RM via computeBodyweightAdjustedE1RM — for bodyweight-driven exercises
-  // (tractions/dips/muscle-up/pompes) this is Epley applied to the TRUE total load
-  // (bodyweight*fraction + weight) with the bodyweight contribution subtracted back out,
-  // expressed as a delta from bodyweight (0 = a strict bodyweight rep, negative =
-  // net-assisted) — the same "kg ajoutés" axis as the France-record/niveau thresholds
-  // (src/lib/strengthStandards.ts), just computed correctly instead of running Epley
-  // directly on the raw delta. Identical to plain calculate1RM for every other exercise.
-  e1rm: number;
-  exerciseId: string;
-  // Per-exercise RPE logged live during that session (WorkoutTab), not the session-wide
-  // `difficulty` — absent when she didn't rate this exercise that day.
-  difficulty?: number;
-  // Identifies the exact SetLog this entry came from, so the retroactive
-  // unilatéral/équipement editor below can patch precisely that set (and only it) without
-  // touching any other session. setIndex is this set's position in session.sets.
-  sessionId: string;
-  setIndex: number;
-  equipment?: ExerciseEquipment;
-  unilateral?: boolean;
-  // Badges so a warm-up rep, a drop-set stage, a method-driven set or a superset partner
-  // don't read as an indistinguishable "normal" working set in this list. Warm-up sets
-  // are still shown here (badged) but excluded from the Record/graph/PR computations
-  // below — see the `.filter(h => !h.isWarmup)` call sites.
-  isWarmup?: boolean;
-  // Tentative ratée : visible dans la liste (badge « Raté »), jamais un record ni un point
-  // de courbe — même règle que StatsTab.
-  failed?: boolean;
-  dropSetStage?: number;
-  methodType?: '531' | 'cluster' | 'emom';
-  supersetGroupId?: string;
-}
-
-interface VariantGroup {
-  label: string | null; // null = no equipment specified ("Sans précision")
-  history: HistoryEntry[];
-}
-
-type DotProps = { cx: number; cy: number; index: number; payload: {
-  date: number; value: number | null; weight: number; reps: number;
-} };
-
-const chartStyle = { fontSize: 10, fill: 'hsl(240 12% 72%)' };
-const tooltipStyle = {
-  background: 'hsl(240 16% 12%)',
-  border: '1px solid hsl(189 94% 55% / 0.35)',
-  borderRadius: 10,
-  fontSize: 12,
-  boxShadow: '0 0 24px -8px hsl(189 94% 55% / 0.35)',
-};
-
-// Colors for CombinedVariantChart's overlaid lines — index 0 (magenta) is reserved for
-// the default/barbell variant, matching the single-variant chart's existing line color
-// (below) so the most common case stays visually consistent. The rest cycle if there are
-// ever more than 5 variants for one movement (rare in practice).
-const VARIANT_PALETTE = [
-  'hsl(322 100% 60%)', // --primary
-  'hsl(189 94% 55%)',  // --accent-blue
-  'hsl(262 83% 66%)',  // --accent-purple
-  'hsl(145 85% 50%)',  // --success
-  'hsl(38 92% 52%)',   // --warning
-];
-
-// Deterministic label -> color: the default/barbell variant always gets the reserved
-// magenta, everything else is sorted alphabetically (not by array/insertion order, which
-// could vary run to run) so a given variant's color stays stable across renders.
-function assignVariantColors(labels: (string | null)[]): Map<string, string> {
-  const keyOf = (l: string | null) => l ?? 'Sans précision';
-  const isDefault = (l: string | null) => l === null || l === EQUIPMENT_LABELS.barre;
-  const map = new Map<string, string>();
-  const defaultLabel = labels.find(isDefault);
-  if (defaultLabel !== undefined) map.set(keyOf(defaultLabel), VARIANT_PALETTE[0]);
-  const others = [...new Set(labels.filter(l => !isDefault(l)).map(keyOf))].sort((a, b) => a.localeCompare(b, 'fr'));
-  others.forEach((key, i) => map.set(key, VARIANT_PALETTE[(i + 1) % VARIANT_PALETTE.length]));
-  return map;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// Multi-series tooltip for CombinedVariantChart. Each <Line> below has its OWN sparse
-// `data` array on a shared numeric x-axis, so recharts finds the nearest point on EACH
-// line to the cursor independently — even if that point is actually months away (e.g.
-// barbell logged since January, haltères only since July: hovering near a June barbell
-// point would still surface some July haltères point, falsely implying both were logged
-// around the same date). Filter to only the entries actually close in time to what's
-// under the cursor.
-const CombinedTooltip = (bodyweightOptional: boolean) => ({ active, payload }: {
-  active?: boolean;
-  payload?: { payload: DotProps['payload'] | { date: number; difficulty?: number }; name?: string; color?: string }[];
-}) => {
-  if (!active || !payload || payload.length === 0) return null;
-  const anchor = payload[0].payload.date;
-  const visible = payload.filter(p => Math.abs(p.payload.date - anchor) < DAY_MS);
-  return (
-    <div style={{ ...tooltipStyle, padding: '8px 10px' }}>
-      <div style={{ color: 'hsl(0 0% 95%)', marginBottom: 2 }}>
-        {new Date(anchor).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
-      </div>
-      {visible.map((p, i) => {
-        // The RPE line's own sparse series only ever carries `difficulty` (no
-        // weight/reps/value) — rendered as its own line instead of forcing it through the
-        // weight×reps format the equipment-variant series use.
-        if (p.name === 'RPE') {
-          const difficulty = (p.payload as { difficulty?: number }).difficulty;
-          return difficulty === undefined ? null : (
-            <div key="rpe" style={{ color: p.color }}>
-              <span style={{ fontWeight: 600 }}>RPE</span> — {formatRpe(difficulty)}/10
-            </div>
-          );
-        }
-        const dp = p.payload as DotProps['payload'];
-        return (
-          <div key={`${p.name}-${i}`} style={{ color: p.color }}>
-            <span style={{ fontWeight: 600 }}>{p.name}</span> — {formatWeightDisplayFor(dp.weight, bodyweightOptional)} × {dp.reps} (1RM {dp.value} kg)
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
 const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under }: ExerciseHistoryProps) => {
-  const simple = isSimpleMode(data);
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
+  const simple = isSimpleMode(data);
   const base = useMemo(() => splitEquipmentVariant(exerciseName).base, [exerciseName]);
   // Tractions/dips are meaningfully loggable at 0kg (bodyweight) or negative (assisted) —
   // everywhere else, weight <= 0 just means "not filled in", so it stays excluded.
@@ -219,13 +90,14 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           reps: s.reps,
           e1rm: computeBodyweightAdjustedE1RM(s, sessionBodyWeight),
           exerciseId: s.exerciseId,
-          difficulty: session.exerciseDifficulty?.[s.exerciseId],
+          // Mode Simple : ni RPE ni étiquette de méthode dans la fiche (valeurs conservées, juste masquées).
+          difficulty: simple ? undefined : session.exerciseDifficulty?.[s.exerciseId],
           sessionId: session.id,
           setIndex,
           isWarmup: s.isWarmup,
           failed: s.failed,
           dropSetStage: s.dropSetStage,
-          methodType: methodOfSet(s)?.type,
+          methodType: simple ? undefined : methodOfSet(s)?.type,
           supersetGroupId: s.supersetGroupId,
           equipment: s.equipment,
           unilateral: s.unilateral,
@@ -248,7 +120,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
       );
     }
     return [...groups.values()];
-  }, [data.sessions, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession]);
+  }, [data.sessions, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession, simple]);
 
   // The headline "Record" number alone doesn't say what weight×reps produced it — she has
   // to go dig through the list below to find it. Keep the actual best set alongside it.
@@ -330,119 +202,205 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     onUpdateData({ sessions });
   };
 
+  // --- Fiche : haut de page, deux onglets, variante affichée, période du graphique ---
+  const [tab, setTab] = useState<'progress' | 'history'>('progress');
+  const [range, setRange] = useState<RangeFilter>('3m');
+  const [variantKey, setVariantKey] = useState<string | null>(null);
+  const [focusDate, setFocusDate] = useState<string | null>(null);
+  const [levelOpen, setLevelOpen] = useState(false);
+
+  const keyOf = (g: VariantGroup) => g.label ?? '__default__';
+  // La variante la plus loggée d'abord ; une seule à la fois, jamais de conversion entre équipements.
+  const sortedGroups = useMemo(() => [...variantGroups].sort((a, b) => b.history.length - a.history.length), [variantGroups]);
+  const shownGroup = sortedGroups.find(g => keyOf(g) === variantKey) ?? sortedGroups[0];
+  const groupRecord = (g: VariantGroup) => Math.max(0, ...g.history.filter(h => !h.isWarmup && !h.failed).map(h => h.e1rm));
+
+  const today = useMemo(() => new Date(), []);
+  const recordPoints = useMemo(
+    () => variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, e1rm: h.e1rm })),
+    [variantGroups]
+  );
+  const trend = useMemo(() => recordDelta(recordPoints, today), [recordPoints, today]);
+
+  const openSession = (isoDate: string) => { setFocusDate(isoDate); setTab('history'); };
+
+  const level = (() => {
+    if (!isStandardMovement || defaultVariantPR <= 0 || !data.gender || !latestBodyweight) return null;
+    return getLevel(data.gender, base as StandardMovement, defaultVariantPR / latestBodyweight);
+  })();
+  const franceRecord = isStandardMovement && data.gender && latestBodyweight
+    ? getFranceRecord(data.gender, latestBodyweight, base as StandardMovement)
+    : null;
+
+  const rowClass = 'flex min-h-12 items-center justify-between gap-3 border-t border-border/50 py-1.5';
+
   return (
     <>
     <SwipeBackScreen className="px-4 pt-screen pb-24 animate-tab-fade" onClose={onClose} under={under}>
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={onClose} className="text-muted-foreground touch-target p-1">
+      <div className="flex items-center gap-3 mb-4">
+        <button onClick={onClose} className="text-muted-foreground touch-target p-1" aria-label="Retour">
           <ArrowLeft size={20} />
         </button>
-        <div>
-          <h1 className="text-xl font-bold text-foreground">{base}</h1>
-          {overallPR > 0 && overallPRSet && (
-            <p className="text-xs text-success font-medium">
-              Record : {overallPR} kg (1RM est.) — {formatWeightDisplay(overallPRSet.weight, base)} × {overallPRSet.reps}
-            </p>
-          )}
-        </div>
+        <h1 className="text-xl font-bold text-foreground">{base}</h1>
       </div>
-
-      {!simple && programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
-
-      {!simple && isStandardMovement && defaultVariantPR > 0 && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center gap-1.5 mb-2">
-            <Trophy size={14} className="text-success" />
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Niveau & record de France</h3>
-          </div>
-          {!data.gender || !latestBodyweight ? (
-            <p className="text-xs text-muted-foreground">
-              Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau et ta comparaison au record de France.
-            </p>
-          ) : (() => {
-            const movement = base as StandardMovement;
-            const ratio = defaultVariantPR / latestBodyweight;
-            const level = getLevel(data.gender, movement, ratio);
-            const record = getFranceRecord(data.gender, latestBodyweight, movement);
-            return (
-              <div className="space-y-1.5">
-                {level && (
-                  <p className="text-sm text-foreground font-semibold">{highlight(getLevelMessage(level))}</p>
-                )}
-                {record && (
-                  <p className="text-[10px] text-muted-foreground">
-                    Catégorie de poids : <span className="text-foreground/80 font-medium">{record.categoryLabel}</span>
-                  </p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {record ? highlight(getRecordMessage(record, defaultVariantPR)) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
-                </p>
-                <p className="text-[10px] text-muted-foreground/70">
-                  Basé sur ton 1RM estimé (<strong className="text-xs font-semibold text-success">{defaultVariantPR} kg</strong>) et ton dernier poids enregistré ({latestBodyweight} kg).
-                </p>
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {!simple && isForceEligible && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-1.5">
-              <Dumbbell size={14} className="text-warning" />
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Vrai 1RM (testé)</h3>
-            </div>
-            <button
-              onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setShowAddTrueOneRM(true); }}
-              className="touch-target p-1 text-warning"
-              aria-label="Ajouter un vrai 1RM"
-            >
-              <Plus size={16} />
-            </button>
-          </div>
-          {latestTrueOneRM ? (
-            <div className="space-y-1">
-              <p className="text-sm text-foreground font-semibold">
-                {formatWeightDisplayFor(latestTrueOneRMDisplayWeight, bodyweightOptional)}{' '}
-                <span className="text-xs text-muted-foreground font-normal">
-                  — {new Date(latestTrueOneRM.date + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-                </span>
-              </p>
-              {defaultVariantPR > 0 && (
-                <p className="text-[11px] text-muted-foreground">
-                  1RM estimé : {defaultVariantPR} kg ({latestTrueOneRMDisplayWeight >= defaultVariantPR ? '+' : ''}
-                  {Math.round((latestTrueOneRMDisplayWeight - defaultVariantPR) * 10) / 10} kg d'écart)
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Aucun vrai 1RM enregistré — valide une série à 1 rep en séance (mode Force dans Réglages) ou ajoute-le ici.
-            </p>
-          )}
-        </div>
-      )}
-
-      {variantGroups.length > 0 && (
-        <CombinedVariantChart groups={variantGroups} bodyweightOptional={bodyweightOptional} hideRpe={simple} />
-      )}
 
       {variantGroups.length === 0 ? (
         <div className="glass-card p-8 text-center">
-          <p className="text-muted-foreground">Pas encore d'historique pour cet exercice.</p>
+          <p className="text-foreground font-medium">Pas encore d'historique</p>
+          <p className="mt-1 text-xs text-muted-foreground">Cet exercice apparaîtra ici après ta première séance.</p>
         </div>
       ) : (
         <>
-          {variantGroups.map(group => (
-            <VariantSection key={group.label ?? '__default__'} group={group} showHeader={showSubGroups} bodyweightOptional={bodyweightOptional} />
-          ))}
-          <HistoryList
-            entries={variantGroups.flatMap(g => g.history)}
-            sessions={data.sessions}
-            bodyweightOptional={bodyweightOptional}
-            onUpdateSetVariant={updateSetVariant}
-          />
+          {/* Haut de page : le record théorique en blanc, ce qui a été réalisé en vert. */}
+          {overallPR > 0 && overallPRSet && (
+            <section className="glass-card p-4 mb-4" aria-label="Record">
+              <p className="text-xs text-muted-foreground">Record · 1RM estimé</p>
+              <div className="flex items-end justify-between gap-3">
+                <p className="text-5xl font-bold leading-tight tabular-nums text-foreground">
+                  {formatKgNumber(overallPR)}<span className="ml-1 text-lg font-semibold text-muted-foreground">kg</span>
+                </p>
+                {trend && (
+                  <p className="pb-1.5 text-right text-xs">
+                    <span className="block font-semibold text-success">▲ +{formatKgNumber(trend.delta)} kg</span>
+                    <span className="text-muted-foreground">{trend.since === 'window' ? 'sur 3 mois' : 'depuis le début'}</span>
+                  </p>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Meilleure série : <strong className="font-semibold text-success">{overallPRSet.reps} × {formatWeightDisplayFor(overallPRSet.weight, bodyweightOptional)}</strong>
+                {' · '}{agoLabel(overallPRSet.date, today)}
+              </p>
+            </section>
+          )}
+
+          <div role="tablist" aria-label="Sections" className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1">
+            {([['progress', 'Progression'], ['history', 'Historique']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => { setTab(id); if (id === 'progress') setFocusDate(null); }}
+                className={`min-h-11 rounded-lg text-sm font-semibold transition-colors ${tab === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'progress' ? (
+            <div role="tabpanel" aria-label="Progression">
+              {sortedGroups.length > 1 && (
+                <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Équipement">
+                  {sortedGroups.map(g => {
+                    const on = g === shownGroup;
+                    return (
+                      <button
+                        key={keyOf(g)}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setVariantKey(keyOf(g))}
+                        className={`min-h-11 rounded-full px-3.5 text-sm ${on ? 'border border-accent-blue/50 bg-accent-blue/10 text-accent-blue' : 'bg-secondary text-muted-foreground'}`}
+                      >
+                        {g.label ?? 'Sans précision'} <strong className="ml-1 font-semibold">{formatKgNumber(groupRecord(g))}</strong>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <ExerciseProgressChart
+                history={shownGroup.history}
+                bodyweightOptional={bodyweightOptional}
+                range={range}
+                onRangeChange={setRange}
+                onOpenSession={openSession}
+              />
+
+              <div className="mt-2">
+                {!simple && programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
+
+                {!simple && isForceEligible && (
+                  <div className={rowClass}>
+                    <p className="min-w-0 text-sm text-foreground">
+                      Vrai 1RM{' '}
+                      {latestTrueOneRM ? (
+                        <>
+                          <strong className="font-semibold text-success">{formatWeightDisplayFor(latestTrueOneRMDisplayWeight, bodyweightOptional)}</strong>
+                          {defaultVariantPR > 0 && (() => {
+                            const gap = Math.round((latestTrueOneRMDisplayWeight - defaultVariantPR) * 10) / 10;
+                            return (
+                              <span className="text-xs text-muted-foreground">
+                                {' · '}{gap === 0 ? "égal à l'estimé" : `${formatKgNumber(Math.abs(gap))} ${gap < 0 ? "sous l'estimé" : "au-dessus de l'estimé"}`}
+                              </span>
+                            );
+                          })()}
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">· Aucun vrai 1RM</span>
+                      )}
+                    </p>
+                    <button
+                      onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setShowAddTrueOneRM(true); }}
+                      className="btn-secondary-outline min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium"
+                      aria-label="Ajouter un vrai 1RM"
+                    >
+                      + Ajouter
+                    </button>
+                  </div>
+                )}
+
+                {!simple && isStandardMovement && defaultVariantPR > 0 && (
+                  <div className="border-t border-border/50">
+                    <button
+                      type="button"
+                      onClick={() => setLevelOpen(v => !v)}
+                      aria-expanded={levelOpen}
+                      className="flex min-h-12 w-full items-center justify-between gap-3 py-1.5 text-left"
+                    >
+                      <span className="min-w-0 text-sm text-foreground">
+                        Niveau{' '}
+                        {level ? <strong className="font-semibold">{LEVEL_LABELS[level].name}</strong> : <span className="text-xs text-muted-foreground">à renseigner</span>}
+                        {franceRecord && <span className="text-xs text-muted-foreground"> · record de France {franceRecord.recordKg} kg</span>}
+                      </span>
+                      <ChevronDown size={16} className={`shrink-0 text-accent-blue transition-transform ${levelOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {levelOpen && (
+                      !data.gender || !latestBodyweight ? (
+                        <p className="pb-3 text-xs text-muted-foreground">
+                          Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau et ta comparaison au record de France.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 pb-3">
+                          {level && <p className="text-sm font-semibold text-foreground">{highlight(getLevelMessage(level))}</p>}
+                          {franceRecord && (
+                            <p className="text-[10px] text-muted-foreground">
+                              Catégorie de poids : <span className="font-medium text-foreground/80">{franceRecord.categoryLabel}</span>
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {franceRecord ? highlight(getRecordMessage(franceRecord, defaultVariantPR)) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground/70">
+                            Basé sur ton 1RM estimé (<strong className="text-xs font-semibold text-success">{defaultVariantPR} kg</strong>) et ton dernier poids enregistré ({latestBodyweight} kg).
+                          </p>
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div role="tabpanel" aria-label="Historique">
+              <ExerciseSessionList
+                entries={variantGroups.flatMap(g => g.history)}
+                sessions={data.sessions}
+                bodyweightOptional={bodyweightOptional}
+                focusDate={focusDate}
+                onUpdateSetVariant={updateSetVariant}
+              />
+            </div>
+          )}
         </>
       )}
     </SwipeBackScreen>
@@ -511,339 +469,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
       </div>
     )}
     </>
-  );
-};
-
-interface CombinedVariantChartProps {
-  groups: VariantGroup[];
-  bodyweightOptional: boolean;
-  // Mode Simple : pas de courbe ni d'axe RPE.
-  hideRpe?: boolean;
-}
-
-// The ONE chart for this exercise: every equipment variant's e1RM progression overlaid
-// (one line per variant, so it's possible to see at a glance whether e.g. barbell and
-// dumbbell strength move together) plus RPE on its own secondary scale — RPE is a single
-// session-wide value, not equipment-specific, so it's one line regardless of how many
-// variants are shown. Never renormalizes/converts kg between variants — raw values on a
-// shared axis, even if that makes a lighter variant look visually "flat" near the bottom;
-// that's expected, not a bug (see CLAUDE.md: equipment loads are never comparable).
-const CombinedVariantChart = ({ groups, bodyweightOptional, hideRpe = false }: CombinedVariantChartProps) => {
-  const [range, setRange] = useState<RangeFilter>('3m');
-  const colorMap = useMemo(() => assignVariantColors(groups.map(g => g.label)), [groups]);
-
-  // Each <Line> below gets its own `data` array (recharts supports per-Line data,
-  // overriding the parent <LineChart>'s) rather than merging every variant's dates onto
-  // one shared array — avoids interpolating/guessing values for dates a given variant
-  // was never actually logged on.
-  const series = useMemo(() => {
-    const cutoff = rangeCutoffDate(range);
-    return groups
-      .map(g => {
-        const key = g.label ?? 'Sans précision';
-        const byDate: Record<string, HistoryEntry> = {};
-        g.history.forEach(h => {
-          if (cutoff && new Date(h.date + 'T00:00:00') < cutoff) return;
-          if (h.failed) return;
-          if (!byDate[h.date] || h.e1rm > byDate[h.date].e1rm) byDate[h.date] = h;
-        });
-        const data = Object.values(byDate)
-          .map(h => ({
-            date: new Date(h.date + 'T00:00:00').getTime(), value: h.e1rm, weight: h.weight, reps: h.reps,
-          }))
-          .sort((a, b) => a.date - b.date);
-        return { key, data, color: colorMap.get(key) ?? VARIANT_PALETTE[0] };
-      })
-      .filter(s => s.data.length > 0); // drop variants the range filter emptied out, from both chart and legend
-  }, [groups, range, colorMap]);
-
-  // RPE is logged once per session for this exercise (WorkoutTab's per-exercise rating),
-  // the same regardless of which equipment variant was used that day — a single line
-  // pooling every variant's history, unlike the per-variant e1RM lines above.
-  const rpeSeries = useMemo(() => {
-    const cutoff = rangeCutoffDate(range);
-    const byDate: Record<string, number> = {};
-    groups.forEach(g => g.history.forEach(h => {
-      if (h.difficulty === undefined) return;
-      if (cutoff && new Date(h.date + 'T00:00:00') < cutoff) return;
-      byDate[h.date] = h.difficulty;
-    }));
-    return Object.entries(byDate)
-      .map(([date, difficulty]) => ({ date: new Date(date + 'T00:00:00').getTime(), difficulty: clampRpe(difficulty) }))
-      .sort((a, b) => a.date - b.date);
-  }, [groups, range]);
-
-  const hasData = series.length > 0 || rpeSeries.length > 1;
-
-  return (
-    <div className="glass-card p-4 mb-4">
-      <div className="flex items-center justify-between mb-2">
-        <h4 className="text-xs font-semibold text-muted-foreground">
-          {hideRpe ? '1RM estimé' : '1RM estimé & RPE'}{bodyweightOptional ? ' (1RM relatif au poids de corps)' : ''}
-        </h4>
-        <RangeButtons value={range} onChange={setRange} />
-      </div>
-
-      {hasData && (
-        <div className="flex items-center gap-3 flex-wrap mb-3">
-          {series.map(s => (
-            <div key={s.key} className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.color, boxShadow: `0 0 6px ${s.color}` }} />
-              <span className="text-[10px] text-muted-foreground">{s.key}</span>
-            </div>
-          ))}
-          {!hideRpe && (
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'hsl(262 83% 66%)', boxShadow: '0 0 6px hsl(262 83% 66%)' }} />
-              <span className="text-[10px] text-muted-foreground">RPE (/10)</span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {hasData ? (
-        <ResponsiveContainer width="100%" height={160}>
-          <LineChart>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-            <XAxis
-              dataKey="date"
-              type="number"
-              domain={['dataMin', 'dataMax']}
-              scale="time"
-              tickFormatter={(ts: number) => new Date(ts).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
-              tick={chartStyle} axisLine={false} tickLine={false}
-            />
-            <YAxis
-              yAxisId="e1rm"
-              domain={bodyweightOptional ? [(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)] : undefined}
-              tick={chartStyle} axisLine={false} tickLine={false} width={40}
-            />
-            {!hideRpe && <YAxis
-              yAxisId="rpe"
-              orientation="right"
-              domain={[RPE_FLOOR, 10]}
-              ticks={[6, 7, 8, 9, 10]}
-              tickFormatter={formatRpe}
-              tick={{ ...chartStyle, fill: 'hsl(262 83% 76%)' }} axisLine={false} tickLine={false} width={22}
-            />}
-            <Tooltip content={CombinedTooltip(bodyweightOptional)} />
-            {bodyweightOptional && (
-              <ReferenceLine yAxisId="e1rm" y={0} stroke="hsl(240 12% 45%)" strokeDasharray="4 4" strokeWidth={1}
-                label={{ value: 'Poids de corps', position: 'insideBottomLeft', fill: 'hsl(240 12% 60%)', fontSize: 9 }} />
-            )}
-            {series.map(s => (
-              <Line isAnimationActive={false}
-                yAxisId="e1rm"
-                key={s.key}
-                type="monotone"
-                data={s.data}
-                dataKey="value"
-                name={s.key}
-                stroke={s.color}
-                strokeWidth={2}
-                dot={{ r: 2.5, fill: s.color, strokeWidth: 0 }}
-              />
-            ))}
-            {!hideRpe && <Line isAnimationActive={false}
-              yAxisId="rpe"
-              type="monotone"
-              data={rpeSeries}
-              dataKey="difficulty"
-              name="RPE"
-              stroke="hsl(262 83% 66%)"
-              strokeWidth={2}
-              strokeDasharray="4 3"
-              connectNulls
-              dot={{ r: 2.5, fill: 'hsl(262 83% 66%)', strokeWidth: 0 }}
-              legendType="none"
-            />}
-          </LineChart>
-        </ResponsiveContainer>
-      ) : (
-        <p className="text-xs text-muted-foreground text-center py-6">Pas assez de données sur cette période</p>
-      )}
-    </div>
-  );
-};
-
-interface VariantSectionProps {
-  group: VariantGroup;
-  showHeader: boolean;
-  bodyweightOptional: boolean;
-}
-
-// Header-only now (record badge per equipment variant) — the chart used to live here too,
-// duplicating CombinedVariantChart above (once per variant, on top of the one overview
-// chart) with its own separate "1RM & RPE" combo chart. Consolidated into a single chart
-// per her explicit request: the equipment-variant overview above is now the only graph.
-const VariantSection = ({ group, showHeader, bodyweightOptional }: VariantSectionProps) => {
-  const nonWarmupHistory = useMemo(() => group.history.filter(h => !h.isWarmup && !h.failed), [group.history]);
-  const prSet = nonWarmupHistory.length > 0
-    ? nonWarmupHistory.reduce((best, h) => (h.e1rm > best.e1rm ? h : best), nonWarmupHistory[0])
-    : null;
-  const pr = prSet?.e1rm ?? 0;
-
-  if (!showHeader) return null;
-
-  return (
-    <div className="flex items-center justify-between mb-2 px-1">
-      <h3 className="text-sm font-semibold text-foreground">{group.label ?? 'Sans précision'}</h3>
-      {pr > 0 && prSet && (
-        <span className="text-xs text-success font-medium">Record : {pr} kg — {formatWeightDisplayFor(prSet.weight, bodyweightOptional)} × {prSet.reps}</span>
-      )}
-    </div>
-  );
-};
-
-interface HistoryListProps {
-  entries: HistoryEntry[];
-  /** Pour rappeler la forme du jour à côté de la date. */
-  sessions: SessionLog[];
-  bodyweightOptional: boolean;
-  onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => void;
-}
-
-// One unified, most-recent-first list across every equipment variant of this movement —
-// used to be split into a separate block per variant (barre, then haltères, then...),
-// which read as "sorted by equipment" even though within each block it was already
-// date-sorted. Équipement/unilatéral now shows as a badge per date instead, so the list
-// itself stays purely chronological. The charts above stay split by variant on purpose
-// (e1RM isn't comparable across equipment — see exerciseNormalize.ts), only this raw log
-// is merged.
-const HistoryList = ({ entries, sessions, bodyweightOptional, onUpdateSetVariant }: HistoryListProps) => {
-  const [editingDate, setEditingDate] = useState<string | null>(null);
-
-  const groupedByDate = useMemo(() => {
-    const map: Record<string, HistoryEntry[]> = {};
-    entries.forEach(h => {
-      if (!map[h.date]) map[h.date] = [];
-      map[h.date].push(h);
-    });
-    return Object.entries(map).sort(([a], [b]) => b.localeCompare(a));
-  }, [entries]);
-
-  return (
-    <div className="space-y-3">
-      {groupedByDate.map(([date, sets]) => {
-        const isEditing = editingDate === date;
-        const representative = sets[0];
-        // A live (in-progress, unsaved) session has nothing in data.sessions yet to patch —
-        // she can still fix équipement/unilatéral live in WorkoutTab itself while it's open.
-        const isLive = sets.every(s => s.sessionId === LIVE_SESSION_ID);
-        // A date normally maps to one session for this exercise — grouped defensively by
-        // sessionId anyway (rare same-day double session) so the patch never touches sets
-        // it wasn't shown for.
-        const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => {
-          const bySession = new Map<string, number[]>();
-          sets.forEach(s => {
-            if (s.sessionId === LIVE_SESSION_ID) return;
-            if (!bySession.has(s.sessionId)) bySession.set(s.sessionId, []);
-            bySession.get(s.sessionId)!.push(s.setIndex);
-          });
-          bySession.forEach((setIndexes, sessionId) => onUpdateSetVariant(sessionId, setIndexes, patch));
-        };
-        // La forme n'est rappelée que si elle éclaire la perf : séance faible ou raison notée.
-        const marked = sessions.filter(s => sets.some(set => set.sessionId === s.id) && (isWeakSession(s) || s.feelingReasons?.length));
-        return (
-          <div key={date} className="glass-card p-4">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                {isLive
-                  ? "Aujourd'hui (séance en cours)"
-                  : new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'short', month: 'long', day: 'numeric' })}
-              </p>
-              {!isLive && (
-                <button
-                  type="button"
-                  onClick={() => setEditingDate(isEditing ? null : date)}
-                  className="touch-target p-1 text-muted-foreground active:text-accent-blue"
-                  aria-label="Modifier unilatéral / équipement pour cette séance"
-                  aria-pressed={isEditing}
-                  title="Unilatéral / équipement"
-                >
-                  <Repeat size={14} />
-                </button>
-              )}
-            </div>
-            {marked.map(s => <FeelingLine key={s.id} record={s} className="mb-2" />)}
-            {isEditing ? (
-              <div className="flex items-center gap-3 flex-wrap mb-2 bg-secondary/40 rounded-lg px-2.5 py-2">
-                <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={!!representative.unilateral}
-                    onChange={e => patchAllSets({ unilateral: e.target.checked ? true : undefined })}
-                    className="w-3.5 h-3.5 accent-accent-blue"
-                  />
-                  <Repeat size={10} className="text-accent-blue" /> Unilatéral
-                </label>
-                <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-muted-foreground">Équipement</span>
-                  <select
-                    value={representative.equipment ?? ''}
-                    onChange={e => patchAllSets({ equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
-                    className="bg-secondary text-foreground text-[10px] rounded-md px-1.5 py-1 outline-none"
-                    aria-label="Équipement utilisé ce jour-là"
-                  >
-                    <option value="">—</option>
-                    {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
-                      <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ) : (representative.equipment || representative.unilateral) ? (
-              <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-                {representative.unilateral && (
-                  <span className="text-[10px] text-accent-blue bg-accent-blue/10 px-2 py-0.5 rounded-full">Unilatéral</span>
-                )}
-                {representative.equipment && (
-                  <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{EQUIPMENT_LABELS[representative.equipment]}</span>
-                )}
-              </div>
-            ) : null}
-            <div className="space-y-1">
-              {sets.map((s, i) => (
-                <div key={i} className="bg-secondary rounded-lg px-3 py-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-foreground font-mono">{formatWeightDisplayFor(s.weight, bodyweightOptional)} × {s.reps}</span>
-                    <span className="text-xs text-muted-foreground">1RM: {s.e1rm} kg</span>
-                  </div>
-                  {(s.isWarmup || s.failed || s.dropSetStage || s.methodType || s.supersetGroupId) && (
-                    <div className="flex items-center gap-1 mt-1 flex-wrap">
-                      {s.isWarmup && (
-                        <span className="text-[9px] text-muted-foreground bg-background/60 px-1.5 py-0.5 rounded-full">Échauffement</span>
-                      )}
-                      {s.failed && (
-                        <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>
-                      )}
-                      {s.dropSetStage && (
-                        <span className="text-[9px] text-accent-blue bg-accent-blue/10 px-1.5 py-0.5 rounded-full">Drop {s.dropSetStage}</span>
-                      )}
-                      {s.methodType && (
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${
-                          // Lightened hsl, not the raw --accent-purple token: on this same
-                          // 10%-tint background the raw color fails AA (4.49:1) — same fix
-                          // as SetupWizard.tsx/WorkoutTab.tsx/SettingsPanel.tsx.
-                          s.methodType === 'cluster' ? 'text-[hsl(262_83%_72%)] bg-accent-purple/10'
-                          : s.methodType === 'emom' ? 'text-accent-blue bg-accent-blue/10'
-                          : 'text-primary bg-primary/10'
-                        }`}>
-                          {s.methodType === 'cluster' ? 'Cluster' : s.methodType === 'emom' ? 'EMOM' : '5/3/1'}
-                        </span>
-                      )}
-                      {s.supersetGroupId && (
-                        <span className="text-[9px] text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">Superset</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
   );
 };
 

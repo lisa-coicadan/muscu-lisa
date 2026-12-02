@@ -50,6 +50,9 @@ describe("Historique d'un exercice — ajouter un vrai 1RM assisté", () => {
     const withExercise: AppData = {
       ...data,
       workoutTypes: [{ id: 'wt1', name: 'Force', color: '189 94% 55%', exercises: [{ id: 'ex1', name: exerciseName, sets: 3, reps: 5 }] }],
+      // Sans séance enregistrée, la fiche n'affiche qu'un message : il lui faut un historique.
+      sessions: [{ id: 's1', date: '2026-01-02', workoutTypeId: 'wt1', workoutTypeName: 'Force', startTime: 1767312000000,
+        sets: [{ exerciseId: 'ex1', exerciseName, setNumber: 1, weight: 10, reps: 5, completed: true }] }],
     };
     render(<ExerciseHistory exerciseName={exerciseName} data={withExercise} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /ajouter/i }));

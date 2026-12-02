@@ -1,0 +1,31 @@
+import { ExerciseEquipment } from '@/lib/types';
+
+// Marque les séries de la séance en cours (liveSession) qui ne sont pas encore dans
+// data.sessions : l'éditeur rétroactif d'équipement / unilatéral ne peut pas les corriger.
+export const LIVE_SESSION_ID = '__live__';
+
+export interface HistoryEntry {
+  date: string;
+  weight: number;
+  reps: number;
+  // 1RM estimé via computeBodyweightAdjustedE1RM (voir ExerciseHistory).
+  e1rm: number;
+  exerciseId: string;
+  // RPE noté pour cet exercice ce jour-là (absent si non noté).
+  difficulty?: number;
+  sessionId: string;
+  setIndex: number;
+  equipment?: ExerciseEquipment;
+  unilateral?: boolean;
+  isWarmup?: boolean;
+  // Tentative ratée : visible dans la liste, jamais un record ni un point de courbe.
+  failed?: boolean;
+  dropSetStage?: number;
+  methodType?: '531' | 'cluster' | 'emom';
+  supersetGroupId?: string;
+}
+
+export interface VariantGroup {
+  label: string | null; // null = pas d'équipement précisé
+  history: HistoryEntry[];
+}
