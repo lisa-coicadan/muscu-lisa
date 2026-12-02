@@ -9,7 +9,7 @@ const stored = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getI
 
 const importOnFirstScreen = async (page: Page, file: string) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /sauvegarde JSON/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /reprendre une sauvegarde/i })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles(file);
   await expect(page.getByRole('button', { name: /démarrer la séance/i }).first()).toBeVisible();
 };
@@ -28,7 +28,7 @@ test.afterEach(async ({ page }) => {
 
 test('la démo permet de démarrer une séance sans rien enregistrer', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /view a demo/i }).click();
+  await page.getByRole('button', { name: /voir une démo/i }).click();
   await page.getByRole('button', { name: /see the demo/i }).click();
   await expect(page.getByText(/demo mode/i)).toBeVisible();
   await page.getByRole('button', { name: /démarrer la séance/i }).first().click();
