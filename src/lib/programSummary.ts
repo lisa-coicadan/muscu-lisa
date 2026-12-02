@@ -23,6 +23,22 @@ export interface ProgramRow {
   current?: boolean;
 }
 
+/**
+ * Un cycle 5/3/1 (4 semaines). L'app ne garde pas le Training Max de chaque cycle passé :
+ * ceux d'avant sont recalculés en retirant l'incrément par cycle, ceux d'après en l'ajoutant.
+ * Ce sont donc des estimations (une baisse ou un changement manuel du TM n'y apparaît pas).
+ */
+export interface ProgramCycle {
+  number: number;
+  status: 'past' | 'current' | 'future';
+  /** « 97.5 kg », écrit comme les charges de la carte */
+  trainingMax: string;
+  rows: ProgramRow[];
+}
+
+/** Combien de cycles à venir sont montrés. */
+export const FUTURE_CYCLES_SHOWN = 3;
+
 export interface ProgramSummary {
   key: string;
   title: string;
@@ -32,6 +48,8 @@ export interface ProgramSummary {
   trainingMax: string;
   facts: string[];
   rows: ProgramRow[];
+  /** 5/3/1 seulement : tous les cycles passés, le cycle en cours et les suivants. */
+  cycles?: ProgramCycle[];
 }
 
 interface Options {
@@ -59,15 +77,30 @@ export function summarizePrograms(workoutTypes: WorkoutType[], base: string, opt
     if (method.type === '531') {
       const week = options.weekByExerciseId?.[ex.id]
         ?? (options.deloadTypeIds?.includes(type.id) ? 4 : method.currentWeek);
+      const increment = method.increment ?? 2.5;
+      const cycleRows = (trainingMax: number, currentWeek?: number): ProgramRow[] => [1, 2, 3, 4].map(w => ({
+        label: weekName(w),
+        blocks: getWeekSets(trainingMax, w).map(s => ({ load: load(s.weight), reps: s.reps, percent: percent(s.percentage) })),
+        current: w === currentWeek,
+      }));
+      const cycles: ProgramCycle[] = [];
+      for (let n = 1; n <= method.currentCycle + FUTURE_CYCLES_SHOWN; n++) {
+        const trainingMax = Math.round((method.trainingMax + (n - method.currentCycle) * increment) * 100) / 100;
+        if (trainingMax <= 0) continue;
+        const status = n < method.currentCycle ? 'past' : n === method.currentCycle ? 'current' : 'future';
+        cycles.push({
+          number: n,
+          status,
+          trainingMax: `${trainingMax} kg`,
+          rows: status === 'current' ? cycleRows(method.trainingMax, week) : cycleRows(trainingMax),
+        });
+      }
       return [{
         ...common,
         title: `5/3/1 · Cycle ${method.currentCycle} · ${weekName(week)}`,
-        facts: [`+${method.increment ?? 2.5} kg à chaque nouveau cycle`],
-        rows: [1, 2, 3, 4].map(w => ({
-          label: weekName(w),
-          blocks: getWeekSets(method.trainingMax, w).map(s => ({ load: load(s.weight), reps: s.reps, percent: percent(s.percentage) })),
-          current: w === week,
-        })),
+        facts: [`+${increment} kg à chaque nouveau cycle`],
+        rows: cycleRows(method.trainingMax, week),
+        cycles,
       }];
     }
 
