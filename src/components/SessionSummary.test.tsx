@@ -128,3 +128,27 @@ describe('récap — le volume se compare à la séance qui précède', () => {
     expect(screen.getByText(/Moyenne/)).toHaveTextContent('sur 1 séance');
   });
 });
+
+describe('récap — mode Simple', () => {
+  const recap = (simple: boolean) => render(
+    <SessionSummary
+      session={session('s2', '2026-09-08', [bench(40)])}
+      previousSessions={[]}
+      workoutTypes={[]}
+      onSave={vi.fn()}
+      onBack={vi.fn()}
+      simple={simple}
+    />,
+  );
+
+  it('garde le ressenti mais masque la note d\'effort par exercice', () => {
+    recap(true);
+    expect(screen.getByRole('group', { name: 'Comment tu t’es senti·e ?' })).toBeInTheDocument();
+    expect(screen.queryByText(/sans note \(facultatif\)/)).not.toBeInTheDocument();
+  });
+
+  it('en Complet, le ressenti est bien là aussi', () => {
+    recap(false);
+    expect(screen.getByRole('group', { name: 'Comment tu t’es senti·e ?' })).toBeInTheDocument();
+  });
+});

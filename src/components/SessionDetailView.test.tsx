@@ -141,3 +141,31 @@ describe('SessionDetailView — corriger l’ancienne note à la main', () => {
     expect(screen.queryByRole('button', { name: 'Retirer l’ancienne note' })).not.toBeInTheDocument();
   });
 });
+
+describe('SessionDetailView — mode Simple masque aussi les valeurs enregistrées', () => {
+  const rated: SessionLog = {
+    id: 's9', date: '2026-09-02', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, duration: 60, difficulty: 7,
+    exerciseDifficulty: { ex1: 8 },
+    sets: [{ exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: 1, reps: 8, weight: 40, completed: true, rpe: 8 }],
+  };
+  const vue = (mode?: 'simple' | 'complete', session: SessionLog = rated) => render(
+    <SessionDetailView session={session} data={{ ...DEFAULT_APP_DATA, experienceMode: mode, sessions: [session] }} onClose={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />
+  );
+
+  it('Complet : RPE de l\'exercice et difficulté d\'avant le ressenti sont visibles', () => {
+    vue('complete');
+    expect(screen.getByText(/RPE 8\/10/)).toBeInTheDocument();
+    expect(screen.getByText('Difficulté 7/10')).toBeInTheDocument();
+  });
+
+  it('Simple : ni le RPE enregistré ni la difficulté ancienne ne s\'affichent', () => {
+    vue('simple');
+    expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Difficulté/)).not.toBeInTheDocument();
+  });
+
+  it('Simple : le ressenti, lui, reste affiché', () => {
+    vue('simple', { ...rated, feeling: 4 });
+    expect(screen.getByText('Forme')).toBeInTheDocument();
+  });
+});

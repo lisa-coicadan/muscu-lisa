@@ -10,6 +10,7 @@ import { buildSetMethodResolver } from '@/lib/setMethod';
 import SignedWeightInput from './SignedWeightInput';
 import SwipeBackScreen from './SwipeBackScreen';
 import ProgramCard from './ProgramCard';
+import { isSimpleMode } from '@/lib/experienceMode';
 import ExerciseProgressChart from './exercise/ExerciseProgressChart';
 import ExerciseSessionList from './exercise/ExerciseSessionList';
 import { HistoryEntry, LIVE_SESSION_ID, VariantGroup } from './exercise/types';
@@ -54,6 +55,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
+  const simple = isSimpleMode(data);
   const base = useMemo(() => splitEquipmentVariant(exerciseName).base, [exerciseName]);
   // Tractions/dips are meaningfully loggable at 0kg (bodyweight) or negative (assisted) —
   // everywhere else, weight <= 0 just means "not filled in", so it stays excluded.
@@ -89,13 +91,14 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           e1rm: computeBodyweightAdjustedE1RM(s, sessionBodyWeight),
           tonnage: computeSetTonnage(s, sessionBodyWeight),
           exerciseId: s.exerciseId,
-          difficulty: session.exerciseDifficulty?.[s.exerciseId],
+          // Mode Simple : ni RPE ni étiquette de méthode dans la fiche (valeurs conservées, juste masquées).
+          difficulty: simple ? undefined : session.exerciseDifficulty?.[s.exerciseId],
           sessionId: session.id,
           setIndex,
           isWarmup: s.isWarmup,
           failed: s.failed,
           dropSetStage: s.dropSetStage,
-          methodType: methodOfSet(s)?.type,
+          methodType: simple ? undefined : methodOfSet(s)?.type,
           supersetGroupId: s.supersetGroupId,
           equipment: s.equipment,
           unilateral: s.unilateral,
@@ -118,7 +121,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
       );
     }
     return [...groups.values()];
-  }, [data.sessions, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession]);
+  }, [data.sessions, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession, simple]);
 
   // The headline "Record" number alone doesn't say what weight×reps produced it — she has
   // to go dig through the list below to find it. Keep the actual best set alongside it.
@@ -325,9 +328,9 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
               />
 
               <div className="mt-2">
-                {programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
+                {!simple && programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
 
-                {isForceEligible && (
+                {!simple && isForceEligible && (
                   <div className={rowClass}>
                     <p className="min-w-0 text-sm text-foreground">
                       Vrai 1RM{' '}

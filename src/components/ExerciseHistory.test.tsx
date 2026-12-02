@@ -248,3 +248,31 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
     expect(screen.queryByText(/Volume des 7 derniers jours/)).not.toBeInTheDocument();
   });
 });
+
+describe('Historique — mode Simple / Complet', () => {
+  const rated = { ...session([set('b', 'Développé couché', 40, 5)]), exerciseDifficulty: { b: 8 } };
+  const data: Partial<AppData> = {
+    gender: 'F',
+    bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }],
+    sessions: [rated],
+  };
+
+  it('Complet : bloc Niveau, interrupteur RPE et RPE de l\u2019exercice dans l\u2019historique', () => {
+    show('Développé couché', data);
+    expect(screen.getByRole('switch', { name: 'RPE' })).toBeInTheDocument();
+    tab('Historique');
+    expect(screen.getByLabelText('Niveau')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(screen.getByText(/RPE de l'exercice/)).toBeInTheDocument();
+  });
+
+  it('Simple : le bloc Niveau reste, mais ni RPE ni carte de programme', () => {
+    show('Développé couché', { ...data, experienceMode: 'simple' });
+    expect(screen.queryByRole('switch', { name: 'RPE' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Record')).toBeInTheDocument();
+    tab('Historique');
+    expect(screen.getByLabelText('Niveau')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
+  });
+});

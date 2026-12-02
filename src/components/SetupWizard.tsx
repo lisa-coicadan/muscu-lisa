@@ -7,6 +7,7 @@ import { parseMultiSessionNotes, NOTES_SYNTAX_HELP } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
 import { parseBackupFile } from '@/lib/backupFile';
+import { ExperienceMode, stripMethods } from '@/lib/experienceMode';
 import { migrateData } from '@/lib/storage';
 import { Plus, Trash2, ChevronRight, ChevronLeft, Check, Zap, Timer, Clock, FileText, X, Calculator, TrendingDown, Infinity as InfinityIcon, Link2, Link2Off, User, Scale, Upload, Briefcase, GraduationCap } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
@@ -14,7 +15,7 @@ import BrandMark from './BrandMark';
 import { SortableList, DragHandle } from './SortableBlock';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
-type WizStep = 'welcome' | 'demoIntro' | 'programName' | 'list' | 'build' | 'notes' | 'goal' | 'methodParams' | 'recap';
+type WizStep = 'welcome' | 'mode' | 'demoIntro' | 'programName' | 'list' | 'build' | 'notes' | 'goal' | 'methodParams' | 'recap';
 type MethodType = '531' | 'cluster' | 'emom';
 
 const METHOD_LABELS: Record<MethodType, string> = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' };
@@ -73,6 +74,8 @@ interface SetupWizardProps {
 
 const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
   const [step, setStep] = useState<WizStep>('welcome');
+  const [experienceMode, setExperienceMode] = useState<ExperienceMode>('simple');
+  const simple = experienceMode === 'simple';
   // Chaque étape s'ouvre en haut : le bouton qui y mène est souvent en bas de la précédente.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -112,7 +115,8 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
     }
   };
 
-  const taggedExercises = workoutTypes.flatMap(t =>
+  // En mode Simple aucune méthode n'est proposée : pas d'étape « Réglages des méthodes ».
+  const taggedExercises = simple ? [] : workoutTypes.flatMap(t =>
     t.exercises.filter(e => e.method).map(e => ({ typeId: t.id, typeName: t.name, exercise: e }))
   );
 
@@ -303,13 +307,14 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
     // First program is named up front (programName step) instead of a hardcoded default,
     // so it's identifiable right away in Réglages/history once she creates a second one.
     const program = { id: `p${Date.now()}`, name: programName.trim() || 'Mon programme' };
-    const typedWithProgram = workoutTypes.map(t => ({ ...t, programId: program.id }));
+    const typedWithProgram = workoutTypes.map(t => ({ ...(simple ? stripMethods(t) : t), programId: program.id }));
     const partial: Partial<AppData> = {
       workoutTypes: typedWithProgram,
       weeklyGoal,
       setupComplete: true,
       programs: [program],
       activeProgramId: program.id,
+      experienceMode,
     };
     // Profile/bodyweight are all optional here — only set keys that were actually
     // filled in, so an empty field doesn't stomp DEFAULT_APP_DATA's [] with undefined.
@@ -345,38 +350,37 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
           </div>
           <p className="text-muted-foreground">Ton compagnon fitness personnel</p>
           <p className="text-sm text-muted-foreground/80 mt-4 max-w-xs mx-auto leading-relaxed">
-            Suis tes séances, active le 5/3/1, le Cluster ou l'EMOM sur les exercices de ton choix, et progresse — tout en une seule app.
+            Note tes séries, suis ta progression, et garde un œil sur ton historique — tout en une seule app.
           </p>
-
-          <div className="flex items-center justify-center gap-2 mt-6">
-            {([
-              { icon: Zap, label: '5/3/1', hue: METHOD_HUES['531'] },
-              { icon: Timer, label: 'Cluster', hue: METHOD_HUES.cluster },
-              { icon: Clock, label: 'EMOM', hue: METHOD_HUES.emom },
-            ] as const).map(({ icon: Icon, label, hue }) => (
-              <span
-                key={label}
-                className={`flex items-center gap-1.5 text-xs font-medium rounded-full px-3 py-1.5 border ${hue}`}
-              >
-                <Icon size={12} /> {label}
-              </span>
-            ))}
-          </div>
         </div>
 
         <button
-          onClick={() => setStep('programName')}
+          onClick={() => setStep('mode')}
           className="relative w-full max-w-xs btn-neon font-semibold py-4 rounded-2xl touch-target text-lg transition-transform active:scale-95"
         >
           Commencer
         </button>
 
-        <button
-          onClick={() => importFileRef.current?.click()}
-          className="relative flex items-center gap-1.5 text-sm text-muted-foreground touch-target mt-4 active:scale-95 transition-transform"
-        >
-          <Upload size={14} /> J'ai déjà une sauvegarde JSON
-        </button>
+        {/* Options rares, volontairement discrètes : un nouvel utilisateur n'en a pas besoin. */}
+        <div className="relative flex items-center justify-center gap-1 mt-5 text-xs text-muted-foreground/70">
+          <button
+            onClick={() => importFileRef.current?.click()}
+            className="touch-target px-2 underline underline-offset-4 active:text-foreground"
+          >
+            Reprendre une sauvegarde
+          </button>
+          {onDemoRequest && (
+            <>
+              <span aria-hidden="true">·</span>
+              <button
+                onClick={() => setStep('demoIntro')}
+                className="touch-target px-2 underline underline-offset-4 active:text-foreground"
+              >
+                Voir une démo
+              </button>
+            </>
+          )}
+        </div>
         <input
           ref={importFileRef}
           type="file"
@@ -384,15 +388,49 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
           className="hidden"
           onChange={handleImportBackup}
         />
+      </div>
+    );
+  }
 
-        {onDemoRequest && (
-          <button
-            onClick={() => setStep('demoIntro')}
-            className="relative flex items-center gap-1.5 text-sm font-medium text-accent-blue touch-target mt-3 active:scale-95 transition-transform"
-          >
-            <Briefcase size={14} /> I'm a recruiter, view a demo
-          </button>
-        )}
+  // ============================================================ Step — Choix du mode
+  if (step === 'mode') {
+    const options: { value: ExperienceMode; title: string; text: string }[] = [
+      { value: 'simple', title: 'Simple', text: 'Noter tes séries, le chrono de repos, ton historique et tes stats. Rien d\'autre.' },
+      { value: 'complete', title: 'Complet', text: 'Tout en plus : effort perçu (RPE), ressenti, méthodes 5/3/1, Cluster et EMOM, test de 1RM, semaine de deload, records de force.' },
+    ];
+    return (
+      <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
+        <div className="flex items-center gap-3 mb-1">
+          <button onClick={() => setStep('welcome')} aria-label="Retour à l'accueil" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
+          <h2 className="text-2xl font-bold text-foreground">Comment tu veux t'entraîner ?</h2>
+        </div>
+        <p className="text-muted-foreground text-sm mb-6 ml-8">Tu pourras changer à tout moment dans les Réglages.</p>
+        <div className="space-y-3 mb-8" role="radiogroup" aria-label="Mode d'utilisation">
+          {options.map(o => {
+            const selected = experienceMode === o.value;
+            return (
+              <button
+                key={o.value}
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setExperienceMode(o.value)}
+                className={`w-full glass-card p-4 text-left transition-all active:scale-[0.99] ${selected ? 'border-primary/60 ring-1 ring-primary/40' : ''}`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <p className="text-foreground font-semibold">{o.title}</p>
+                  {selected && <Check size={18} className="text-primary" />}
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">{o.text}</p>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          onClick={() => setStep('programName')}
+          className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
+        >
+          Continuer <ChevronRight size={20} />
+        </button>
       </div>
     );
   }
@@ -453,7 +491,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
     return (
       <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up">
         <div className="flex items-center gap-3 mb-1">
-          <button onClick={() => setStep('welcome')} aria-label="Retour à l'accueil" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
+          <button onClick={() => setStep('mode')} aria-label="Retour au choix du mode" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Ton programme</h2>
         </div>
         <p className="text-muted-foreground text-sm mb-6 ml-8">
@@ -490,13 +528,13 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
           <button onClick={() => setStep('programName')} aria-label="Retour au nom du programme" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Tes séances</h2>
         </div>
-        <p className="text-muted-foreground text-sm mb-3 ml-8">Crée tes modèles de séance, avec ou sans méthode d'entraînement</p>
+        <p className="text-muted-foreground text-sm mb-3 ml-8">{simple ? 'Colle ton programme depuis tes notes, ou crée tes séances à la main' : 'Crée tes modèles de séance, avec ou sans méthode d\'entraînement'}</p>
         <WizardProgress step={1} total={4} />
 
         {workoutTypes.length > 0 && (
           <div className="space-y-3 mb-6">
             {workoutTypes.map((type, i) => {
-              const methods = (['531', 'cluster', 'emom'] as const).filter(mt => type.exercises.some(e => e.method?.type === mt));
+              const methods = simple ? [] : (['531', 'cluster', 'emom'] as const).filter(mt => type.exercises.some(e => e.method?.type === mt));
               return (
                 <div key={type.id} className="glass-card p-4 flex items-center gap-3">
                   <button
@@ -539,7 +577,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
             <FileText size={18} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-foreground">Créer une nouvelle séance à partir des notes</p>
+            <p className="text-sm font-semibold text-foreground">{simple ? 'Coller mon programme depuis mes notes' : 'Créer une nouvelle séance à partir des notes'}</p>
             <p className="text-xs text-muted-foreground">Colle tes notes d'entraînement, on les transforme en séance</p>
           </div>
         </button>
@@ -619,7 +657,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
           <button onClick={finishBuild} aria-label="Retour à tes séances" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-foreground">Séance</h2>
         </div>
-        <p className="text-muted-foreground text-sm mb-3 ml-8">Ajoute les exercices, et une méthode si tu veux la travailler en force</p>
+        <p className="text-muted-foreground text-sm mb-3 ml-8">{simple ? 'Ajoute tes exercices, avec leurs séries et répétitions' : 'Ajoute les exercices, et une méthode si tu veux la travailler en force'}</p>
         <WizardProgress step={1} total={4} />
 
         <div className="glass-card p-4 mb-6">
@@ -735,7 +773,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
                         generates its sets from the TM). Méthode itself is hidden entirely
                         on a superset sub-row — never combinable with a superset. */}
                     <div className="flex items-center gap-3 mt-1.5 flex-wrap">
-                      {!opts?.isSupersetSubRow && (
+                      {!opts?.isSupersetSubRow && !simple && (
                         <button
                           onClick={() => setExpandedMethodFor(isExpanded ? null : ex.id)}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium border transition-all ${
@@ -1243,7 +1281,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
         </div>
       ) : (
         <div className="glass-card p-4 mb-4">
-          <p className="text-sm text-muted-foreground">Aucune méthode d'entraînement — tu pourras en activer plus tard dans Réglages.</p>
+          <p className="text-sm text-muted-foreground">{simple ? 'Ton programme est prêt. Tu pourras passer en mode Complet à tout moment dans Réglages.' : "Aucune méthode d'entraînement — tu pourras en activer plus tard dans Réglages."}</p>
         </div>
       )}
 

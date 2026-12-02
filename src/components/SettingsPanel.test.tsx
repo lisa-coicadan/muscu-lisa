@@ -75,3 +75,74 @@ describe('Réglages — export de la sauvegarde', () => {
     Reflect.deleteProperty(navigator, 'canShare');
   });
 });
+
+describe('Réglages — mode Simple / Complet', () => {
+  it('un compte existant (sans champ) est en Complet : les blocs avancés sont visibles', () => {
+    renderPanel();
+    expect(screen.getByRole('radio', { name: 'Complet' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Exercices en Force')).toBeInTheDocument();
+    expect(screen.getByText('Semaine de deload')).toBeInTheDocument();
+  });
+
+  it('passer en Simple masque Force et deload, et enregistre le mode', () => {
+    const onUpdateData = renderPanel();
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    expect(screen.queryByText('Exercices en Force')).not.toBeInTheDocument();
+    expect(screen.queryByText('Semaine de deload')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(onUpdateData).toHaveBeenCalledWith(expect.objectContaining({ experienceMode: 'simple' }));
+  });
+});
+
+describe('Réglages — passer en Simple désactive les méthodes', () => {
+  const M531 = { type: '531' as const, trainingMax: 100, currentWeek: 2, currentCycle: 1 };
+  const methodData = {
+    ...data,
+    workoutTypes: [{ id: 'wt1', name: 'Jambes', color: '189 94% 55%', exercises: [
+      { id: 'ex1', name: 'Squat', sets: 3, reps: 5, method: M531 },
+      { id: 'ex2', name: 'Mollets', sets: 3, reps: 15 },
+    ] }],
+  };
+  const saveWith = (d: unknown, clickMode: 'Simple' | 'Complet') => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={d as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: clickMode }));
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    return onUpdateData.mock.calls[0][0];
+  };
+
+  it('Simple : plus aucune méthode enregistrée, mises de côté pour plus tard', () => {
+    const saved = saveWith(methodData, 'Simple');
+    expect(saved.workoutTypes[0].exercises.every((e: { method?: unknown }) => e.method === undefined)).toBe(true);
+    expect(saved.methodsBackup).toEqual({ ex1: M531 });
+  });
+
+  it('Complet : les méthodes mises de côté reviennent et le backup est vidé', () => {
+    const stripped = {
+      ...methodData, experienceMode: 'simple' as const,
+      workoutTypes: [{ ...methodData.workoutTypes[0], exercises: methodData.workoutTypes[0].exercises.map(({ method: _m, ...e }) => e) }],
+      methodsBackup: { ex1: M531 },
+    };
+    const saved = saveWith(stripped, 'Complet');
+    expect(saved.workoutTypes[0].exercises[0].method).toEqual(M531);
+    expect(saved.methodsBackup).toBeUndefined();
+  });
+
+  it('un compte en Complet qui enregistre sans toucher au mode garde ses méthodes', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(onUpdateData.mock.calls[0][0].workoutTypes[0].exercises[0].method).toEqual(M531);
+  });
+
+  it('cliquer Simple efface tout de suite les méthodes dans les séances, recliquer Complet les remet', () => {
+    render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Jambes' }));
+    expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    expect(screen.queryByText(/5\/3\/1/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
+  });
+});

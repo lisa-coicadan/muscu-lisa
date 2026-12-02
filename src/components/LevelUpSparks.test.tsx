@@ -23,6 +23,6 @@ describe('LevelUpSparks — célébration d\'un nouveau niveau', () => {
   });
 
   it("est utilisée par l'écran de fin de séance, jamais en relecture d'une ancienne séance", () => {
-    expect(summarySource).toMatch(/!readOnly && levelUps\.length > 0 && \(\s*<LevelUpSparks>/);
+    expect(summarySource).toMatch(/!readOnly && !simple && levelUps\.length > 0 && \(\s*<LevelUpSparks>/);
   });
 });

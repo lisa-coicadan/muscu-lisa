@@ -3,6 +3,7 @@ import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession,
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
 import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDistance } from '@/lib/cardio';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
+import { isSimpleMode } from '@/lib/experienceMode';
 import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
 import SwipeBackScreen from './SwipeBackScreen';
@@ -401,10 +402,12 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                 className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none font-mono text-center mb-3"
               />
 
-              <div className="mb-3">
-                <FeelingPicker value={cardioDraft.mood} onChange={mood => setCardioDraft({ ...cardioDraft, mood })} />
-                <LegacyDifficulty value={cardioDraft.difficulty} onChange={difficulty => setCardioDraft({ ...cardioDraft, difficulty })} />
-              </div>
+              {!isSimpleMode(data) && (
+                <div className="mb-3">
+                  <FeelingPicker value={cardioDraft.mood} onChange={mood => setCardioDraft({ ...cardioDraft, mood })} />
+                  <LegacyDifficulty value={cardioDraft.difficulty} onChange={difficulty => setCardioDraft({ ...cardioDraft, difficulty })} />
+                </div>
+              )}
 
               <label className="text-xs text-muted-foreground mb-1.5 block">Notes</label>
               <textarea
@@ -563,7 +566,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
                 </p>
               </div>
 
-              {forceEligibleWorkoutTypes.length > 0 && (
+              {!isSimpleMode(data) && forceEligibleWorkoutTypes.length > 0 && (
               <div className="glass-card p-4 mb-6">
                 {testMaxPickerOpen ? (
                   <>
@@ -763,10 +766,12 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           <div className="w-2.5 h-2.5 rounded-sm border-2 border-accent-blue" />
           <span className="text-xs text-muted-foreground">Cardio</span>
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-warning" />
-          <span className="text-xs text-muted-foreground">Deload</span>
-        </div>
+        {!isSimpleMode(data) && (
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full bg-warning" />
+            <span className="text-xs text-muted-foreground">Deload</span>
+          </div>
+        )}
       </div>
     </RememberedScreen>
   );

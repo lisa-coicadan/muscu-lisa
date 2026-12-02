@@ -39,9 +39,11 @@ interface SessionSummaryProps {
   onSave: (session: SessionLog) => void;
   onBack: () => void;
   readOnly?: boolean;
+  // Mode Simple : pas de note d'effort par exercice ; le ressenti reste (voir src/lib/experienceMode.ts).
+  simple?: boolean;
 }
 
-const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false }: SessionSummaryProps) => {
+const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false }: SessionSummaryProps) => {
   const [duration, setDuration] = useState(session.duration || 0);
   const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
@@ -252,7 +254,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
   const handleShare = async () => {
     // Le partage donne la forme, jamais ses raisons (sommeil, douleur… restent privées).
-    const form = describeFeeling({ feeling: mood.feeling, difficulty: session.difficulty });
+    const form = describeFeeling({ feeling: mood.feeling, difficulty: simple ? undefined : session.difficulty });
     const text = `${session.workoutTypeName} — ${new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'long', day: 'numeric', year: 'numeric' })}\n\n` +
       groupedExercises.map(([name, sets]) => {
         const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
@@ -298,7 +300,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         </button>
       </div>
 
-      {!readOnly && levelUps.length > 0 && (
+      {!readOnly && !simple && levelUps.length > 0 && (
         <LevelUpSparks>
         <div className="glass-card record-card p-4 mb-6">
           <div className="flex items-center gap-1.5 mb-2">
@@ -465,7 +467,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             />
           </div>
 
-          {unrated.length > 0 && (
+          {!simple && unrated.length > 0 && (
             <div className="glass-card p-4 mb-4">
               <p className="text-xs text-muted-foreground">
                 {unrated.length} exercice{unrated.length > 1 ? 's' : ''} sans note (facultatif)
@@ -507,11 +509,11 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         </>
       )}
 
-      {readOnly && describeFeeling(session) && (
+      {readOnly && describeFeeling(simple ? { ...session, difficulty: undefined } : session) && (
         <div className="glass-card p-4 mb-4">
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">Forme</span>
-            <span className="text-right text-sm font-bold text-foreground">{describeFeeling(session)}</span>
+            <span className="text-right text-sm font-bold text-foreground">{describeFeeling(simple ? { ...session, difficulty: undefined } : session)}</span>
           </div>
         </div>
       )}
