@@ -121,13 +121,19 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   const [methodsBackup, setMethodsBackup] = useState<Record<string, ExerciseMethod>>(data.methodsBackup ?? {});
   const chooseMode = (mode: ExperienceMode) => {
     if (mode === experienceMode) return;
+    // Le choix s'applique tout de suite dans toute l'app (écran Séance compris), sans attendre
+    // « Enregistrer » : on transforme à la fois ce qui est déjà enregistré et ce qui est en cours
+    // de modification ici.
     if (mode === 'simple') {
       const off = disableMethods(workoutTypes, methodsBackup);
+      const saved = disableMethods(data.workoutTypes, data.methodsBackup);
       setWorkoutTypes(off.workoutTypes);
       setMethodsBackup(off.backup);
+      onUpdateData({ experienceMode: mode, workoutTypes: saved.workoutTypes, methodsBackup: saved.backup });
     } else {
       setWorkoutTypes(restoreMethods(workoutTypes, methodsBackup));
       setMethodsBackup({});
+      onUpdateData({ experienceMode: mode, workoutTypes: restoreMethods(data.workoutTypes, data.methodsBackup), methodsBackup: undefined });
     }
     setExperienceMode(mode);
   };
