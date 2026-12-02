@@ -99,6 +99,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           failed: s.failed,
           dropSetStage: s.dropSetStage,
           methodType: simple ? undefined : methodOfSet(s)?.type,
+          in531: methodOfSet(s)?.type === '531',
           supersetGroupId: s.supersetGroupId,
           equipment: s.equipment,
           unilateral: s.unilateral,
@@ -222,14 +223,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   );
   const trend = useMemo(() => recordDelta(recordPoints, today), [recordPoints, today]);
 
-  // Le tonnage n'a de sens que si le volume n'est pas imposé par un programme qui le fait
-  // varier exprès (5/3/1 : semaine lourde, deload...) : on ne l'affiche alors pas du tout.
-  const showTonnage = useMemo(
-    () => !programs.some(p => p.cycles) && !variantGroups.some(g => g.history.some(h => h.methodType === '531')),
-    [programs, variantGroups]
-  );
+  // Le tonnage n'a de sens que si le volume n'est pas imposé par un programme qui le fait varier
+  // exprès (5/3/1 : semaine lourde, deload...) : les séries en 5/3/1 n'y comptent pas, les autres oui.
   const volumeTrend = useMemo(
-    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
+    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.in531).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
     [variantGroups, today]
   );
 
@@ -395,7 +392,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                   )}
                 </section>
               )}
-              {showTonnage && volumeTrend && (
+              {volumeTrend && (
                 <p className="mb-2 px-1 text-[11px] text-muted-foreground">
                   Volume des 7 derniers jours : <span className="tabular-nums text-foreground/80">{formatTonnage(volumeTrend.current)}</span>
                   {' '}<span className={`tabular-nums ${volumeTrend.deltaPct > 0 ? 'text-success' : ''}`}>({volumeTrend.deltaPct > 0 ? '+' : ''}{volumeTrend.deltaPct} % vs les 7 jours d'avant)</span>
@@ -405,7 +402,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                 entries={variantGroups.flatMap(g => g.history)}
                 sessions={data.sessions}
                 bodyweightOptional={bodyweightOptional}
-                showTonnage={showTonnage}
                 focusDate={focusDate}
                 onUpdateSetVariant={updateSetVariant}
               />

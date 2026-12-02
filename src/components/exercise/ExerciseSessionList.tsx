@@ -15,8 +15,6 @@ interface Props {
   /** Pour rappeler la forme du jour dans la séance ouverte. */
   sessions: SessionLog[];
   bodyweightOptional: boolean;
-  /** Tonnage de chaque séance, en petit et en gris. Faux pour un 5/3/1 : le volume y varie exprès d'une semaine à l'autre. */
-  showTonnage?: boolean;
   /** Séance mise en évidence et ouverte (venue du « Voir la séance » du graphique). */
   focusDate?: string | null;
   onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => void;
@@ -48,7 +46,7 @@ const pillLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${formatWei
 
 const setLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${formatWeightDisplayFor(s.weight, bodyweightOptional)} × ${s.reps}`;
 
-const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnage = false, focusDate, onUpdateSetVariant }: Props) => {
+const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate, onUpdateSetVariant }: Props) => {
   const [openDate, setOpenDate] = useState<string | null>(focusDate ?? null);
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const focusRef = useRef<HTMLDivElement | null>(null);
@@ -200,7 +198,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, showTonnag
                   {best && <> · meilleure <span className="font-mono font-semibold text-success">{pillLabel(best, bodyweightOptional)}</span></>}
                   {missed > 0 && <span className="text-destructive"> · {missed} raté{missed > 1 ? 's' : ''}</span>}
                 </span>
-                {showTonnage && tonnage > 0 && (
+                {!sets.some(s => s.in531) && tonnage > 0 && (
                   <span className="shrink-0 whitespace-nowrap text-[10px] tabular-nums" title="Tonnage des séries de travail">
                     {formatTonnage(tonnage)}
                   </span>

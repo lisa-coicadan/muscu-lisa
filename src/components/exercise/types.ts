@@ -24,6 +24,8 @@ export interface HistoryEntry {
   failed?: boolean;
   dropSetStage?: number;
   methodType?: '531' | 'cluster' | 'emom';
+  // Série faite en 5/3/1 (même en mode Simple, où methodType est masqué) : son volume est imposé par le cycle, donc pas de tonnage.
+  in531?: boolean;
   supersetGroupId?: string;
 }
 

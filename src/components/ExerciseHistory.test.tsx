@@ -307,7 +307,7 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
     expect(screen.getByText(/Volume des 7 derniers jours/)).toHaveTextContent(/540\s+kg \(\+50 % vs les 7 jours d'avant\)/);
   });
 
-  it('n’affiche aucun tonnage pour un exercice en 5/3/1 : le volume y varie exprès', () => {
+  it('n’affiche aucun tonnage pour une séance en 5/3/1 : le volume y varie exprès', () => {
     const type: WorkoutType = { id: 't1', name: 'Push', color: '0 0% 0%', exercises: [
       { id: 'b', name: 'Développé couché', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } },
     ] };
@@ -315,6 +315,17 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
     tab('Historique');
     expect(screen.queryByTitle('Tonnage des séries de travail')).not.toBeInTheDocument();
     expect(screen.queryByText(/Volume des 7 derniers jours/)).not.toBeInTheDocument();
+  });
+
+  it('un exercice qui n’est plus en 5/3/1 montre le tonnage de ses séances récentes, pas celui des anciennes en 5/3/1', () => {
+    const type: WorkoutType = { id: 't1', name: 'Legs', color: '0 0% 0%', exercises: [{ id: 'q', name: 'Squat', sets: 3, reps: 5 }] };
+    const old: SessionLog = { ...session([set('q', 'Squat', 60, 5, { methodUsed: '531' })]), id: 'old', date: daysAgo(30) };
+    const recent: SessionLog = { ...session([set('q', 'Squat', 50, 10)]), id: 'recent', date: daysAgo(1) };
+    show('Squat', { workoutTypes: [type], sessions: [old, recent] });
+    tab('Historique');
+    // Une seule ligne porte un tonnage (la récente : 50×10 = 500) ; l'ancienne en 5/3/1 n'en a pas.
+    expect(screen.getAllByTitle('Tonnage des séries de travail')).toHaveLength(1);
+    expect(screen.getByTitle('Tonnage des séries de travail')).toHaveTextContent(/^500\s+kg$/);
   });
 });
 
