@@ -7,6 +7,7 @@ import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTab from '@/components/StatsTab';
+import FriendsTab from '@/components/FriendsTab';
 import { Briefcase, X } from 'lucide-react';
 
 const Index = () => {
@@ -154,6 +155,7 @@ const Index = () => {
         />
       </div>
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
+      {activeTab === 3 && <FriendsTab />}
       {!keyboardOpen && (
         <BottomTabBar
           activeTab={activeTab}

@@ -15,22 +15,16 @@ describe('essai « sonner en mode silencieux »', () => {
     expect(nav.audioSession.type).toBe('auto');
   });
 
-  it('activé, déclare la session « transient » (baisse la musique au lieu de la couper) et le retient ; désactivé, rend « auto »', () => {
+  it('activé, déclare la session « playback » (seule à sonner en silencieux) et le retient ; désactivé, rend « auto »', () => {
     nav.audioSession = { type: 'auto' };
     setRingInSilentMode(true);
-    expect(nav.audioSession.type).toBe('transient');
+    expect(nav.audioSession.type).toBe('playback');
     expect(getRingInSilentMode()).toBe(true);
     nav.audioSession.type = 'auto'; // nouvelle ouverture de l'app
     getSharedAudioContext();
-    expect(nav.audioSession.type).toBe('transient');
+    expect(nav.audioSession.type).toBe('playback');
     setRingInSilentMode(false);
     expect(nav.audioSession.type).toBe('auto');
-  });
-
-  it('ne passe jamais en « playback », qui couperait la musique', () => {
-    nav.audioSession = { type: 'auto' };
-    setRingInSilentMode(true);
-    expect(nav.audioSession.type).not.toBe('playback');
   });
 
   it('désactivé sans jamais avoir été activé, laisse la session audio telle quelle', () => {
@@ -39,11 +33,11 @@ describe('essai « sonner en mode silencieux »', () => {
     return import('./beep').then(m => { m.setRingInSilentMode(false); expect(nav.audioSession!.type).toBe('ambient'); });
   });
 
-  it('réveille un moteur audio « interrupted » (cas iOS), pas seulement « suspended »', () => {
+  it('ne réveille un moteur « interrupted » pas lui-même : cela coupait la musique', () => {
     const resume = vi.fn(() => Promise.resolve());
     vi.stubGlobal('AudioContext', class { state = 'interrupted'; resume = resume; close() { return Promise.resolve(); } });
     vi.resetModules();
-    return import('./beep').then(m => { m.getSharedAudioContext(); expect(resume).toHaveBeenCalled(); });
+    return import('./beep').then(m => { m.getSharedAudioContext(); expect(resume).not.toHaveBeenCalled(); });
   });
 
   it('se signale indisponible là où le navigateur ne le permet pas, sans erreur', () => {

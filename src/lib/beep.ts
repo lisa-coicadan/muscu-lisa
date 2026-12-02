@@ -5,9 +5,9 @@
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
 // Essai (désactivé par défaut) : sur iPhone, le mode silencieux coupe le son des pages web.
-// On déclare alors une session audio « transient » (son bref : sonne même en silencieux et
-// ne fait que baisser la musique, qui reprend ensuite). « playback » la coupait nette.
-// Réglage d'interface, rangé à part des données d'entraînement.
+// On déclare alors une session audio « playback » : seule à passer outre le silencieux, au
+// prix de la musique en cours. (« transient » a été essayé : il ne sonnait plus du tout en
+// silencieux sur l'iPhone de Lisa.) Réglage d'interface, rangé à part des données d'entraînement.
 const SILENT_RING_KEY = 'fitness-tracker-beep-in-silent-mode';
 type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
 
@@ -21,7 +21,7 @@ export const getRingInSilentMode = (): boolean => {
 // rendre à « auto ». Sinon (option jamais activée) on ne touche strictement à rien.
 let sessionTouched = false;
 
-const setAudioSessionType = (type: 'transient' | 'auto') => {
+const setAudioSessionType = (type: 'playback' | 'auto') => {
   const session = (navigator as AudioSessionNavigator).audioSession;
   if (!session) return;
   if (type === 'auto' && !sessionTouched) return;
@@ -38,20 +38,21 @@ const setAudioSessionType = (type: 'transient' | 'auto') => {
 
 export const setRingInSilentMode = (enabled: boolean) => {
   try { localStorage.setItem(SILENT_RING_KEY, enabled ? '1' : '0'); } catch { /* ignore */ }
-  try { setAudioSessionType(enabled ? 'transient' : 'auto'); } catch { /* refusé par le navigateur */ }
+  try { setAudioSessionType(enabled ? 'playback' : 'auto'); } catch { /* refusé par le navigateur */ }
 };
 
 export const getSharedAudioContext = (): AudioContext | null => {
   try {
     // Avant la création ou le réveil du moteur audio. Désactivé : on ne touche à rien.
-    if (getRingInSilentMode()) setAudioSessionType('transient');
+    if (getRingInSilentMode()) setAudioSessionType('playback');
     if (!sharedCtx) {
       const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
       if (!AC) return null;
       sharedCtx = new AC({ latencyHint: 'interactive' });
     }
-    // iOS met aussi le moteur en « interrupted » (pas seulement « suspended ») après une interruption.
-    if (sharedCtx.state !== 'running') sharedCtx.resume().catch(() => {});
+    // Comportement d'origine, volontairement inchangé : réveiller aussi un moteur « interrupted »
+    // coupait la musique dès le lancement du chrono (constaté sur iPhone).
+    if (sharedCtx.state === 'suspended') sharedCtx.resume().catch(() => {});
     return sharedCtx;
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import { Calendar, Dumbbell, BarChart3 } from 'lucide-react';
+import { Calendar, Dumbbell, BarChart3, Users } from 'lucide-react';
 
 interface BottomTabBarProps {
   activeTab: number;
@@ -8,10 +8,13 @@ interface BottomTabBarProps {
   sessionProgress?: number | null;
 }
 
+// Séance (index 1) est l'action principale : toujours en magenta, comme le bouton
+// d'enregistrement de Strava. Les autres onglets s'allument en cyan quand ils sont actifs.
 const tabs = [
   { icon: Calendar, label: 'Calendrier' },
-  { icon: Dumbbell, label: 'Séance' },
+  { icon: Dumbbell, label: 'Séance', primary: true },
   { icon: BarChart3, label: 'Stats' },
+  { icon: Users, label: 'Amis' },
 ];
 
 const BottomTabBar = ({ activeTab, onTabChange, sessionProgress }: BottomTabBarProps) => {
@@ -28,18 +31,23 @@ const BottomTabBar = ({ activeTab, onTabChange, sessionProgress }: BottomTabBarP
       <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
         {tabs.map((tab, i) => {
           const active = activeTab === i;
+          const color = tab.primary ? 'text-primary' : active ? 'text-accent-blue' : 'text-tab-inactive';
+          const glow = tab.primary
+            ? 'drop-shadow-[0_0_6px_hsl(var(--primary)/0.7)]'
+            : 'drop-shadow-[0_0_6px_hsl(var(--accent-blue)/0.7)]';
           return (
             <button
               key={tab.label}
               onClick={() => onTabChange(i)}
+              aria-current={active ? 'page' : undefined}
               className="touch-target flex flex-col items-center justify-center gap-0.5 flex-1 transition-colors"
             >
               <tab.icon
                 size={22}
-                className={active ? 'text-tab-active drop-shadow-[0_0_6px_hsl(var(--tab-active)/0.7)]' : 'text-tab-inactive'}
+                className={`${color} ${active ? glow : ''}`}
                 strokeWidth={active ? 2.5 : 1.8}
               />
-              <span className={`text-[10px] font-medium ${active ? 'text-tab-active' : 'text-tab-inactive'}`}>
+              <span className={`text-[10px] ${active ? 'font-bold' : 'font-medium'} ${color}`}>
                 {tab.label}
               </span>
             </button>

@@ -199,7 +199,7 @@ describe('RestTimer — essai « sonner en mode silencieux »', () => {
     expect(box().checked).toBe(false);
     expect(screen.getByText('Peut couper ta musique.')).toBeInTheDocument();
     fireEvent.click(box());
-    expect(nav.audioSession.type).toBe('transient');
+    expect(nav.audioSession.type).toBe('playback');
   });
 
   it('est grisé avec une explication quand le navigateur ne le permet pas', () => {
