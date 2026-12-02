@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev, migration]
   pull_request:
     branches: [main]
 
@@ -22,12 +22,28 @@ jobs:
       - name: Type check
         run: npx tsc -p tsconfig.app.json --noEmit
 
-      - name: Tests
-        run: npm test
-
-      - name: Build
-        run: npm run build
-
-      - name: Lint (informatif, ne bloque pas)
+      - name: Style (lint)
         run: npm run lint
+
+      - name: Tests et part du code couverte
+        run: npm run test:coverage
+
+      - name: Navigateur pour les parcours
+        run: npx playwright install --with-deps chromium
+
+      # Construit l'app puis déroule les parcours en taille iPhone.
+      - name: Parcours dans un navigateur
+        run: npm run test:e2e
+
+      - name: Sécurité des bibliothèques (informatif)
+        run: npm audit --audit-level=high
         continue-on-error: true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: parcours-en-echec
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

@@ -1,0 +1,21 @@
+name: Contrôle après mise en ligne
+
+on:
+  deployment_status:
+
+jobs:
+  check:
+    # Production seulement : les versions d'essai sont protégées par un accès Vercel.
+    # Ne tourne qu'une fois la variable de dépôt SITE_URL renseignée (domaine relié).
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Production' && vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node scripts/check-deploy.mjs "$SITE_URL" "$(node -p "require('./package.json').version")"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}

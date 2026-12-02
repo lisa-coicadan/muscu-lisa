@@ -5,6 +5,7 @@ import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
+import { brandMarkSvg } from '@/lib/brandMark';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { getPlannedReps, isAllowedReps } from '@/lib/missedReps';
 import RpeSlider from './RpeSlider';
@@ -21,34 +22,8 @@ interface SessionDetailViewProps {
   onDelete?: (sessionId: string) => void;
 }
 
-// The real BrandMark.tsx design (dumbbell + orbit ring), reproduced statically here since
-// canvas needs a plain loadable SVG image (no React, no animation) — this was drifting out
-// of sync with the actual in-app logo (an older wavy-arc design), which is what "wrong
-// logo" in the shared PNG meant. Same fixed brand hues either way — a stable identity
-// constant, not a themeable token — so hardcoded here exactly as there.
-const BRAND_MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <defs>
-    <linearGradient id="flow" x1="10" y1="10" x2="90" y2="90" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="hsl(189 94% 55%)" />
-      <stop offset="50%" stop-color="hsl(262 83% 66%)" />
-      <stop offset="100%" stop-color="hsl(322 100% 60%)" />
-    </linearGradient>
-    <linearGradient id="bar" x1="19" y1="50" x2="81" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="hsl(189 94% 55%)" />
-      <stop offset="100%" stop-color="hsl(322 100% 60%)" />
-    </linearGradient>
-  </defs>
-  <circle cx="50" cy="50" r="46" fill="none" stroke="url(#flow)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 9.4" opacity="0.85" />
-  <circle cx="50" cy="4.3" r="2.8" fill="hsl(189 94% 55%)" />
-  <circle cx="90.5" cy="65" r="2.8" fill="hsl(322 100% 60%)" />
-  <rect x="30" y="47" width="40" height="6" rx="3" fill="url(#bar)" />
-  <rect x="13" y="39" width="7" height="22" rx="3.5" fill="hsl(189 94% 55%)" opacity="0.55" />
-  <rect x="18" y="33" width="11" height="34" rx="5.5" fill="hsl(189 94% 55%)" />
-  <rect x="20.5" y="37" width="3" height="10" rx="1.5" fill="hsl(0 0% 100%)" opacity="0.35" />
-  <rect x="71" y="33" width="11" height="34" rx="5.5" fill="hsl(322 100% 60%)" />
-  <rect x="80" y="39" width="7" height="22" rx="3.5" fill="hsl(322 100% 60%)" opacity="0.55" />
-  <rect x="76.5" y="37" width="3" height="10" rx="1.5" fill="hsl(0 0% 100%)" opacity="0.3" />
-</svg>`;
+// Logo dessiné sur l'image partagée : même source que l'écran d'accueil (brandMark.ts).
+const BRAND_MARK_SVG = brandMarkSvg();
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const img = new Image();
@@ -502,7 +477,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
         ctx.restore();
         ctx.font = "600 28px 'Space Grotesk', -apple-system, sans-serif";
         ctx.fillStyle = hsl(color);
-        ctx.fillText('MUSCULISA', left + logoSize + 18, y);
+        ctx.fillText('MUSCU LISA', left + logoSize + 18, y);
       }
       y += 58;
 

@@ -1,4 +1,5 @@
 import { AppData } from './types';
+import { currentChannel } from './appChannel';
 
 // Partagé entre SettingsPanel (import depuis Réglages) et SetupWizard (import direct dès
 // l'écran d'accueil, pour sauter l'initialisation quand on a déjà une sauvegarde).
@@ -45,7 +46,7 @@ export function buildBackupFile(data: AppData, now = new Date()): File {
   const payload = { __app: 'fittrack', __version: 1, exportedAt: now.toISOString(), data };
   return new File(
     [JSON.stringify(payload, null, 2)],
-    `fittrack-backup-${now.toISOString().split('T')[0]}.json`,
+    `fittrack-backup-${currentChannel() === 'dev' ? 'DEV-' : ''}${now.toISOString().split('T')[0]}.json`,
     { type: 'application/json' },
   );
 }

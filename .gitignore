@@ -9,6 +9,9 @@ lerna-debug.log*
 
 node_modules
 dist
+coverage
+playwright-report
+test-results
 dist-ssr
 *.local
 
@@ -29,3 +32,4 @@ dist-ssr
 .claude/hooks/session-continuity/state/
 .impeccable/
 .claude/hooks/test-journal/state/
+.claude/hooks/dev-gate/state/

@@ -113,6 +113,13 @@ describe('annonce du changement d\'adresse', () => {
   it('conseille l\'écran d\'accueil avant l\'import sur la nouvelle adresse', () => {
     render(<MigrationNotice advise />);
     expect(screen.getByRole('note')).toHaveTextContent('Sur l’écran d’accueil');
+    // Gros caractères et trois étapes numérotées : lisible d'un coup d'œil, d'une seule main.
+    const note = screen.getByRole('note');
+    expect(note.querySelectorAll('li')).toHaveLength(3);
+    expect(note).toHaveTextContent('Touche Partager');
+    expect(note).toHaveTextContent('nouvelle icône');
+    expect(note.querySelector('ol')).toHaveClass('text-lg');
+    expect(note.querySelector('p')).toHaveClass('text-xl');
     expect(dialog()).not.toBeInTheDocument();
   });
 
