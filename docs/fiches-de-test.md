@@ -1136,10 +1136,11 @@ Fichiers : `src/lib/oneRepMaxTest.ts`, `src/components/WorkoutTab.tsx`
 
 ### T54 · Chrono : ne jamais toucher à la musique
 
-**Changement (pas encore publié, à essayer) :** la case « Sonner en mode silencieux (essai) » est retirée : le chrono ne touche plus jamais à ta musique, même en silencieux. Conséquence : en silencieux, le bip suit l'interrupteur de l'iPhone et peut ne pas sonner. Ajout temporaire : un bouton « 10s » devant les durées du minuteur, pour aller plus vite pendant l'essai (à retirer ensuite). Rien de tout ça n'est vérifié sur iPhone.
+**Changement (pas encore publié, à essayer) :** la case « Sonner en mode silencieux (essai) » est retirée : le chrono ne touche plus jamais à ta musique, même en silencieux. Conséquence : en silencieux, le bip suit l'interrupteur de l'iPhone et peut ne pas sonner. Ajout temporaire : un bouton « 10s » devant les durées du minuteur, pour aller plus vite pendant l'essai (à retirer ensuite). Autre ajout temporaire : une ligne « Son : … » dans le panneau ouvert, qui montre l'état du moteur de sons de l'iPhone (running, suspended, interrupted…). Rien de tout ça n'est vérifié sur iPhone.
 
 1. Ferme complètement l'app, lance ta musique, rouvre « Muscu DEV » et ouvre le minuteur : il n'y a plus de case.
 2. Lance plusieurs repos de 10 s (bouton « 10s »), iPhone hors silencieux puis en silencieux. Note si le bip sonne et si la musique est dérangée à un moment.
+3. Lis la ligne « Son : » au lancement d'un repos, puis juste après le bip, et dis-moi ce qu'elle affiche.
 
 **Attendu :** la musique n'est jamais coupée ni baissée. Le bip : à toi de me dire quand il sonne.
 
