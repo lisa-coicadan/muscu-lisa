@@ -139,11 +139,15 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     const remaining = Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000));
     if (remaining <= 0) {
       endAtRef.current = null;
-      cancelBeep(scheduledBeepRef.current);
+      // Le bip programmé sonne tout seul à l'heure prévue : l'annuler ici le coupait net (ce tick
+      // tombe quelques millisecondes après son début → « mini bip presque inaudible », ou rien).
+      // On ne l'annule que pour le remplacer par un bip neuf.
+      const replay = opts?.resumed || suspectedMissRef.current;
+      if (replay) cancelBeep(scheduledBeepRef.current);
       scheduledBeepRef.current = [];
       setIsRunning(false);
       setSeconds(total); // auto-reset, ready for the next rest period
-      if (opts?.resumed || suspectedMissRef.current) {
+      if (replay) {
         const ctx = getSharedAudioContext();
         if (ctx) scheduleBeep(ctx.currentTime);
       }

@@ -1,6 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createRef } from 'react';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
-import RestTimer, { BOTTOM_OFFSET, FLIGHT_MS, FOLD_MS } from './RestTimer';
+import RestTimer, { RestTimerHandle, BOTTOM_OFFSET, FLIGHT_MS, FOLD_MS } from './RestTimer';
+
+const beepSpies = vi.hoisted(() => ({ scheduled: [] as { stop: () => void }[][], cancel: vi.fn() }));
+vi.mock('@/lib/beep', () => ({
+  getSharedAudioContext: () => ({ state: 'running', currentTime: 0 }),
+  scheduleBeep: () => { const osc = [{ stop: vi.fn() }]; beepSpies.scheduled.push(osc); return osc; },
+  cancelBeep: beepSpies.cancel,
+}));
 
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le minuteur de repos' }));
 const close = () => fireEvent.click(screen.getByRole('button', { name: 'Fermer le minuteur' }));
@@ -191,5 +199,30 @@ describe('RestTimer — pas d’option « sonner en silencieux »', () => {
     render(<RestTimer />);
     open();
     expect(screen.queryByRole('checkbox', { name: 'Sonner en mode silencieux' })).toBeNull();
+  });
+});
+
+describe('RestTimer — le bip de fin n\u2019est pas coupé à la fin du repos', () => {
+  beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); beepSpies.scheduled.length = 0; beepSpies.cancel.mockClear(); });
+  afterEach(() => vi.useRealTimers());
+
+  it('laisse le bip programmé sonner jusqu’au bout quand le repos se termine normalement', () => {
+    const ref = createRef<RestTimerHandle>();
+    render(<RestTimer ref={ref} />);
+    act(() => { ref.current!.startWithDuration(3); });
+    expect(beepSpies.scheduled).toHaveLength(1);
+    beepSpies.cancel.mockClear();
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(beepSpies.cancel).not.toHaveBeenCalled();
+    expect(beepSpies.scheduled).toHaveLength(1); // pas de bip en double
+  });
+
+  it('annule bien le bip programmé quand on remet le minuteur à zéro en cours de route', () => {
+    const ref = createRef<RestTimerHandle>();
+    render(<RestTimer ref={ref} />);
+    act(() => { ref.current!.startWithDuration(30); });
+    beepSpies.cancel.mockClear();
+    act(() => { ref.current!.startWithDuration(10); });
+    expect(beepSpies.cancel).toHaveBeenCalled();
   });
 });
