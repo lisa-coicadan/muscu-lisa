@@ -113,7 +113,7 @@ describe('onboarding — notes et vérification', () => {
     pasteAndContinue(u);
     expect(u.getByText('Voilà ce qu’on a compris')).toBeTruthy();
     expect(u.getByText('Développé couché')).toBeTruthy();
-    expect(u.getAllByText('3 × 8').length).toBeGreaterThan(0); // 6–10 → milieu
+    expect(u.getAllByText('3 × 6').length).toBeGreaterThan(0); // 6–10 → on arrondit en bas
     expect(u.getByText('Lignes non comprises (1)')).toBeTruthy();
     expect(u.getByDisplayValue('Une phrase pas comprise')).toBeTruthy();
     expect(u.getByText('Cardio non ajouté')).toBeTruthy();
@@ -227,7 +227,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
 describe('onboarding — ligne incomplète', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('« Leg press 3x » : demande les répétitions sous l’exercice et bloque Continuer jusqu’à la réponse', () => {
+  it('« Leg press 3x » : demande les répétitions sous l’exercice et bloque Continuer jusqu’à la réponse', async () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'PUSH\nLeg press 3x\nDips 3x8');
@@ -236,7 +236,9 @@ describe('onboarding — ligne incomplète', () => {
     expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(u.getByLabelText('Répétitions : Leg press'), { target: { value: '12' } });
     expect(u.getByText('3 × 12')).toBeTruthy();
-    expect(u.queryByText('Combien de répétitions ?')).toBeNull();
+    // la question ne disparaît pas d'un coup : elle se referme doucement après la frappe
+    expect(u.getByText('Combien de répétitions ?').closest('.onb-missing-wrap')!.classList.contains('closed')).toBe(false);
+    await waitFor(() => expect(u.getByText('Combien de répétitions ?').closest('.onb-missing-wrap')!.classList.contains('closed')).toBe(true), { timeout: 2000 });
     expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(false);
   });
 });

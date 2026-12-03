@@ -1,4 +1,4 @@
-import { formatRepsOrTime } from '@/lib/timedExercise';
+import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, calculate1RM, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
@@ -1132,7 +1132,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
               </div>
               {lastPerf && (
                 <p className="text-[10px] text-muted-foreground mb-2">
-                  Dernière fois : {formatWeightDisplay(lastPerf.weight, name)} × {formatRepsOrTime(lastPerf)} — {new Date(lastPerf.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
+                  Dernière fois : {formatWeightDisplay(lastPerf.weight, name)} × {lastPerf.reps}<span className="text-[10px] text-muted-foreground ml-0.5">{repsUnit(lastPerf)}</span> — {new Date(lastPerf.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
                 </p>
               )}
               <div className="space-y-1.5 mb-2">
@@ -1142,7 +1142,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                       <span className="text-xs text-muted-foreground">Série {i + 1}</span>
                       {s.failed && <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>}
                     </span>
-                    <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {formatRepsOrTime(s)}</span>
+                    <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5">{repsUnit(s)}</span></span>
                   </div>
                 ))}
               </div>

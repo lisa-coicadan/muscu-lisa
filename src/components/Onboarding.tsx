@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Upload } from 'lucide-react';
 import type { AppData } from '@/lib/types';
 import { loadData, migrateData } from '@/lib/storage';
@@ -72,7 +72,7 @@ const exportSteps = [
 const notesExample: [string, string][] = [
   ['Push', '1re ligne : le nom de la séance'],
   ['Développé couché 3x8', 'un exercice par ligne'],
-  ['Dips 3x8-12', 'fourchette : on prend le milieu (10)'],
+  ['Dips 3x8-12', 'fourchette : on arrondit en bas (8)'],
   ['Tractions ou rowing 3x10', '« A ou B » : on te demandera lequel garder'],
 ];
 
@@ -117,6 +117,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const prominent = backupIsProminent(now);
   const [step, setStep] = useState<Step>('accueil');
   const [notesText, setNotesText] = useState('');
+  const askedRef = useRef(new Set<string>()); // lignes pour lesquelles on a posé la question « combien de répétitions ? »
   const [drafts, setDrafts] = useState<DraftSession[]>([]);
   const [imported, setImported] = useState<AppData | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('simple');
@@ -343,12 +344,17 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                         {e.dropset && <span className="onb-chip">Dropset</span>}
                         {e.unilateral && <span className="onb-chip">Unilatéral</span>}
                       </div>
-                      {missingSpec(e) && (
-                        <MissingSpec
-                          exercise={e}
-                          onChange={(sets, reps) => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, sets, reps } : x)) })}
-                        />
-                      )}
+                      {(() => {
+                        const key = `${i}-${k}`;
+                        if (missingSpec(e)) askedRef.current.add(key);
+                        return askedRef.current.has(key) ? (
+                          <MissingSpec
+                            key={key}
+                            exercise={e}
+                            onChange={(sets, reps) => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, sets, reps } : x)) })}
+                          />
+                        ) : null;
+                      })()}
                       {e.alternatives && (
                         <fieldset className="mt-2">
                           <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
@@ -483,20 +489,34 @@ const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method
 const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (sets: number, reps: number) => void }) => {
   const num = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g, ''), 10) || 0));
   const unit = exercise.timed ? 'secondes' : 'répétitions';
+  // Ce qui manquait au départ est figé : les cases restent là pendant la frappe, puis l'encadré se referme doucement.
+  const [askSets] = useState(!exercise.sets);
+  const [askReps] = useState(!exercise.reps);
+  const [closed, setClosed] = useState(false);
+  const complete = !missingSpec(exercise);
+  useEffect(() => {
+    if (!complete) { setClosed(false); return; }
+    const t = setTimeout(() => setClosed(true), 800);
+    return () => clearTimeout(t);
+  }, [complete]);
   return (
-    <div className="onb-missing" role="group" aria-label={`À compléter : ${exercise.name}`}>
-      {!exercise.sets && (
-        <label>
-          <span>Combien de séries ?</span>
-          <input inputMode="numeric" value={exercise.sets || ''} onChange={e => onChange(num(e.target.value), exercise.reps)} aria-label={`Séries : ${exercise.name}`} />
-        </label>
-      )}
-      {!exercise.reps && (
-        <label>
-          <span>Combien de {unit} ?</span>
-          <input inputMode="numeric" value={exercise.reps || ''} onChange={e => onChange(exercise.sets, num(e.target.value))} aria-label={`${exercise.timed ? 'Secondes' : 'Répétitions'} : ${exercise.name}`} />
-        </label>
-      )}
+    <div className={`onb-missing-wrap${closed ? ' closed' : ''}`} aria-hidden={closed || undefined}>
+      <div className="onb-missing-inner">
+        <div className="onb-missing" role="group" aria-label={`À compléter : ${exercise.name}`}>
+          {askSets && (
+            <label>
+              <span>Combien de séries ?</span>
+              <input inputMode="numeric" value={exercise.sets || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(num(e.target.value), exercise.reps)} aria-label={`Séries : ${exercise.name}`} />
+            </label>
+          )}
+          {askReps && (
+            <label>
+              <span>Combien de {unit} ?</span>
+              <input inputMode="numeric" value={exercise.reps || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(exercise.sets, num(e.target.value))} aria-label={`${exercise.timed ? 'Secondes' : 'Répétitions'} : ${exercise.name}`} />
+            </label>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

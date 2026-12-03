@@ -5,15 +5,15 @@ const one = (line: string) => parseSessionNotes(`Push\n${line}`);
 const first = (line: string) => one(line).exercises[0];
 
 describe('rep and set spellings', () => {
-  it('reads a rep range as its middle value', () => {
-    expect(first('Développé couché : 3 × 6–10')).toMatchObject({ name: 'Développé couché', sets: 3, reps: 8 });
-    expect(first('Squat 3x8-12')).toMatchObject({ name: 'Squat', sets: 3, reps: 10 });
-    expect(first('Tractions 3 x 8 à 12 reps')).toMatchObject({ name: 'Tractions', sets: 3, reps: 10 });
-    expect(first('Oiseau 3 × 12–20')).toMatchObject({ reps: 16 });
+  it('reads a rep range as its lower bound (8–10 → 8, never an odd 9)', () => {
+    expect(first('Développé couché : 3 × 6–10')).toMatchObject({ name: 'Développé couché', sets: 3, reps: 6 });
+    expect(first('Squat 3x8-12')).toMatchObject({ name: 'Squat', sets: 3, reps: 8 });
+    expect(first('Tractions 3 x 8 à 12 reps')).toMatchObject({ name: 'Tractions', sets: 3, reps: 8 });
+    expect(first('Oiseau 3 × 12–20')).toMatchObject({ reps: 12 });
   });
 
   it('reads a set range as its middle value (rounded up)', () => {
-    expect(first('Barre au front : 2 à 3 x 10 à 12 reps')).toMatchObject({ sets: 3, reps: 11 });
+    expect(first('Barre au front : 2 à 3 x 10 à 12 reps')).toMatchObject({ sets: 3, reps: 10 });
   });
 
   it('does not take "à 10kg" after the reps for a range', () => {
@@ -25,7 +25,7 @@ describe('rep and set spellings', () => {
     expect(first('Squat 4 sets of 8')).toMatchObject({ name: 'Squat', sets: 4, reps: 8 });
     expect(first('Squat 3*8')).toMatchObject({ name: 'Squat', sets: 3, reps: 8 });
     expect(first('Curl biceps — 2 séries de 8–12, puis dropset sur la dernière')).toMatchObject({
-      name: 'Curl biceps', sets: 2, reps: 10, dropset: true,
+      name: 'Curl biceps', sets: 2, reps: 8, dropset: true,
     });
   });
 
@@ -65,7 +65,7 @@ describe('rep and set spellings', () => {
 describe('rest and comments are dropped', () => {
   it('cuts rest, then a trailing comment sentence', () => {
     expect(first('Développé incliné (haltères) : 3 x 8 à 10 reps, repos 2 min. Faisceau claviculaire des pectoraux.')).toMatchObject({
-      name: 'Développé incliné (haltères)', sets: 3, reps: 9,
+      name: 'Développé incliné (haltères)', sets: 3, reps: 8,
     });
   });
 
@@ -90,7 +90,7 @@ describe('methods are recognized as hints', () => {
 
   it('dropset phrase is removed and flagged, and its "+" is not a superset', () => {
     const ex = first('Extension triceps poulie haute (corde ou barre) : 3 x 10 à 12 reps + 1 dropset sur la 3e série, repos 1 min 15. Finition triceps.');
-    expect(ex).toMatchObject({ name: 'Extension triceps poulie haute (corde ou barre)', sets: 3, reps: 11, dropset: true });
+    expect(ex).toMatchObject({ name: 'Extension triceps poulie haute (corde ou barre)', sets: 3, reps: 10, dropset: true });
     expect(ex.supersetGroupId).toBeUndefined();
   });
 
@@ -109,13 +109,13 @@ describe('methods are recognized as hints', () => {
   it('EMOM, with the duration before or after the name', () => {
     expect(first('Leg curl — EMOM 6 minutes')).toMatchObject({ name: 'Leg curl', method: 'emom', emomMinutes: 6, sets: 6 });
     expect(first('EMOM 8 min — Oiseau ou face pull : 12 à 15 reps chaque minute')).toMatchObject({
-      name: 'Oiseau ou face pull', method: 'emom', emomMinutes: 8, reps: 14,
+      name: 'Oiseau ou face pull', method: 'emom', emomMinutes: 8, reps: 12,
     });
   });
 
   it('unilateral phrases are removed from the name and flagged', () => {
     expect(first('Fentes bulgares — 3 × 8–10 par jambe (unilatéral)')).toMatchObject({
-      name: 'Fentes bulgares', sets: 3, reps: 9, unilateral: true,
+      name: 'Fentes bulgares', sets: 3, reps: 8, unilateral: true,
     });
     expect(first('Tirage vertical unilatéral : 3 x 10 à 12 reps par côté')).toMatchObject({
       name: 'Tirage vertical', unilateral: true,
@@ -133,8 +133,8 @@ describe('supersets', () => {
     const r = one('Superset : élévations latérales + extension triceps à la poulie — 3 × 12–20 chacun');
     expect(r.exercises).toHaveLength(2);
     const [a, b] = r.exercises;
-    expect(a).toMatchObject({ name: 'élévations latérales', sets: 3, reps: 16, supersetRole: 'A' });
-    expect(b).toMatchObject({ name: 'extension triceps à la poulie', sets: 3, reps: 16, supersetRole: 'B' });
+    expect(a).toMatchObject({ name: 'élévations latérales', sets: 3, reps: 12, supersetRole: 'A' });
+    expect(b).toMatchObject({ name: 'extension triceps à la poulie', sets: 3, reps: 12, supersetRole: 'B' });
     expect(a.supersetGroupId).toBe(b.supersetGroupId);
   });
 
@@ -144,8 +144,8 @@ describe('supersets', () => {
     );
     expect(r.exercises).toHaveLength(2);
     const [a, b] = r.exercises;
-    expect(a).toMatchObject({ name: 'Élévations latérales (câble ou haltères)', sets: 3, reps: 14, supersetRole: 'A' });
-    expect(b).toMatchObject({ name: 'Écarté poulie ou butterfly', sets: 3, reps: 14, supersetRole: 'B' });
+    expect(a).toMatchObject({ name: 'Élévations latérales (câble ou haltères)', sets: 3, reps: 12, supersetRole: 'A' });
+    expect(b).toMatchObject({ name: 'Écarté poulie ou butterfly', sets: 3, reps: 12, supersetRole: 'B' });
     expect(a.supersetGroupId).toBe(b.supersetGroupId);
   });
 
@@ -236,8 +236,8 @@ describe('tables (Excel / Gemini)', () => {
     expect(r.sessionName).toBe('Push');
     expect(r.unrecognizedLines).toEqual([]);
     expect(r.exercises).toMatchObject([
-      { name: 'Développé couché (barre ou haltères)', sets: 4, reps: 7 },
-      { name: 'Élévations latérales', sets: 4, reps: 14 },
+      { name: 'Développé couché (barre ou haltères)', sets: 4, reps: 6 },
+      { name: 'Élévations latérales', sets: 4, reps: 12 },
     ]);
   });
 
@@ -252,16 +252,16 @@ describe('tables (Excel / Gemini)', () => {
     ].join('\n');
     const r = parseSessionNotes(text);
     expect(r.unrecognizedLines).toEqual([]);
-    expect(r.exercises[0]).toMatchObject({ name: 'Extension triceps poulie haute', sets: 3, reps: 11, dropset: true });
+    expect(r.exercises[0]).toMatchObject({ name: 'Extension triceps poulie haute', sets: 3, reps: 10, dropset: true });
     expect(r.exercises[1]).toMatchObject({ name: 'Leg curl', unilateral: true });
     expect(r.exercises[2]).toMatchObject({ name: 'Squat (barre)', method: '531' });
-    expect(r.exercises[3]).toMatchObject({ method: 'emom', emomMinutes: 8, reps: 14 });
+    expect(r.exercises[3]).toMatchObject({ method: 'emom', emomMinutes: 8, reps: 12 });
   });
 
   it('reads a markdown pipe table and ignores its separator row', () => {
     const text = 'Push\n| Exercice | Séries × Reps |\n|---|---|\n| Squat | 4 × 6–8 |';
     const r = parseSessionNotes(text);
-    expect(r.exercises).toMatchObject([{ name: 'Squat', sets: 4, reps: 7 }]);
+    expect(r.exercises).toMatchObject([{ name: 'Squat', sets: 4, reps: 6 }]);
     expect(r.unrecognizedLines).toEqual([]);
   });
 });
@@ -292,7 +292,7 @@ describe('a full ChatGPT program with methods', () => {
     expect(push.exercises[2].supersetGroupId).toBe(push.exercises[3].supersetGroupId);
     expect(push.unrecognizedLines).toHaveLength(2); // the two instruction sentences
     expect(pull.exercises.map(e => e.method)).toEqual([undefined, 'cluster', undefined, 'emom']);
-    expect(pull.exercises[2]).toMatchObject({ sets: 2, reps: 10, dropset: true });
+    expect(pull.exercises[2]).toMatchObject({ sets: 2, reps: 8, dropset: true });
   });
 });
 
@@ -310,6 +310,6 @@ describe('dropset collé aux répétitions', () => {
     const e = parseSessionNotes('Push\nDips 3x8 dropset').exercises[0];
     expect([e.sets, e.reps, e.dropset]).toEqual([3, 8, true]);
     const f = parseSessionNotes('Push\nDips 2x8-12 dropset').exercises[0];
-    expect([f.sets, f.reps, f.dropset]).toEqual([2, 10, true]);
+    expect([f.sets, f.reps, f.dropset]).toEqual([2, 8, true]);
   });
 });

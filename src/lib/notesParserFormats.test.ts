@@ -25,23 +25,23 @@ function summary(text: string) {
 
 describe('real-world note layouts', () => {
   it('n1', () => {
-    expect(summary(NOTES.n1)).toEqual([{"session": "Push", "exercises": [["Développé couché", 0, 0, "531"], ["Développé incliné haltères", 3, 10, ""], ["Élévations latérales", 3, 16, "ssA"], ["Extension triceps poulie", 3, 13, "ssB"], ["Dips", 2, 10, "dropset"]], "rejected": 0}, {"session": "Pull", "exercises": [["Tractions ou tirage vertical", 3, 9, ""], ["Rowing machine", 3, 4, "cluster"], ["Face pull", 3, 16, ""], ["Curl incliné", 3, 10, ""]], "rejected": 0}, {"session": "Legs", "exercises": [["Squat", 3, 8, ""], ["Soulevé de terre roumain", 3, 10, ""], ["Fentes bulgares", 3, 9, "unilateral"], ["Leg curl", 6, 8, "emom"], ["Mollets", 3, 16, ""]], "rejected": 0}]);
+    expect(summary(NOTES.n1)).toEqual([{"session":"Push","exercises":[["Développé couché",0,0,"531"],["Développé incliné haltères",3,8,""],["Élévations latérales",3,12,"ssA"],["Extension triceps poulie",3,10,"ssB"],["Dips",2,8,"dropset"]],"rejected":0},{"session":"Pull","exercises":[["Tractions ou tirage vertical",3,6,""],["Rowing machine",3,4,"cluster"],["Face pull",3,12,""],["Curl incliné",3,8,""]],"rejected":0},{"session":"Legs","exercises":[["Squat",3,6,""],["Soulevé de terre roumain",3,8,""],["Fentes bulgares",3,8,"unilateral"],["Leg curl",6,8,"emom"],["Mollets",3,12,""]],"rejected":0}]);
   });
 
   it('n2', () => {
-    expect(summary(NOTES.n2)).toEqual([{"session": "Push", "exercises": [["Développé militaire debout", 0, 0, "531"], ["Développé couché haltères", 3, 9, ""], ["écartés poulie", 3, 14, "ssA"], ["pushdown triceps", 3, 13, "ssB"], ["Élévations latérales", 2, 18, "dropset"]], "rejected": 0}, {"session": "Pull", "exercises": [["Tirage vertical prise neutre", 3, 10, ""], ["Rowing poitrine appuyée", 3, 4, "cluster"], ["Oiseau machine", 3, 16, ""], ["Curl barre EZ", 3, 10, ""]], "rejected": 0}, {"session": "Legs", "exercises": [["Presse à cuisses", 3, 10, ""], ["Soulevé de terre roumain", 3, 9, ""], ["Step-up", 3, 8, "unilateral"], ["Leg extension", 8, 8, "emom"], ["Mollets assis", 3, 16, ""]], "rejected": 0}]);
+    expect(summary(NOTES.n2)).toEqual([{"session":"Push","exercises":[["Développé militaire debout",0,0,"531"],["Développé couché haltères",3,8,""],["écartés poulie",3,12,"ssA"],["pushdown triceps",3,10,"ssB"],["Élévations latérales",2,15,"dropset"]],"rejected":0},{"session":"Pull","exercises":[["Tirage vertical prise neutre",3,8,""],["Rowing poitrine appuyée",3,4,"cluster"],["Oiseau machine",3,12,""],["Curl barre EZ",3,8,""]],"rejected":0},{"session":"Legs","exercises":[["Presse à cuisses",3,8,""],["Soulevé de terre roumain",3,8,""],["Step-up",3,8,"unilateral"],["Leg extension",8,8,"emom"],["Mollets assis",3,12,""]],"rejected":0}]);
   });
 
   it('n3', () => {
-    expect(summary(NOTES.n3)).toEqual([{"session": "Push", "exercises": [["DC", 0, 0, "531"], ["Incliné machine", 3, 10, ""], ["élévations lat", 3, 18, "ssA"], ["extension triceps corde", 3, 14, "ssB"], ["Écartés poulie", 2, 14, "dropset"]], "rejected": 0}, {"session": "Pull", "exercises": [["Tractions assistées", 3, 8, ""], ["Rowing poulie basse", 3, 5, "cluster"], ["Face pull", 3, 18, ""], ["Curl marteau", 3, 11, ""]], "rejected": 0}, {"session": "Legs", "exercises": [["Hack squat", 3, 8, ""], ["Hip thrust", 3, 10, ""], ["Fente arrière", 3, 9, "unilateral"], ["Leg curl assis", 6, 9, "emom"], ["Mollets presse", 3, 16, ""]], "rejected": 1}]);
+    expect(summary(NOTES.n3)).toEqual([{"session":"Push","exercises":[["DC",0,0,"531"],["Incliné machine",3,8,""],["élévations lat",3,15,"ssA"],["extension triceps corde",3,12,"ssB"],["Écartés poulie",2,12,"dropset"]],"rejected":0},{"session":"Pull","exercises":[["Tractions assistées",3,6,""],["Rowing poulie basse",3,5,"cluster"],["Face pull",3,15,""],["Curl marteau",3,10,""]],"rejected":0},{"session":"Legs","exercises":[["Hack squat",3,6,""],["Hip thrust",3,8,""],["Fente arrière",3,8,"unilateral"],["Leg curl assis",6,8,"emom"],["Mollets presse",3,12,""]],"rejected":1}]);
   });
 
   it('n4', () => {
-    expect(summary(NOTES.n4)).toEqual([{"session": "Push", "exercises": [["Développé couché", 0, 0, "531"], ["Développé incliné haltères", 3, 10, ""], ["élévations latérales", 3, 18, "ssA"], ["extension triceps", 3, 13, "ssB"], ["Écartés machine", 2, 14, "dropset"]], "rejected": 0}, {"session": "Pull", "exercises": [["Tirage vertical", 3, 10, ""], ["Rowing haltère", 3, 4, "cluster"], ["Face pull", 3, 16, ""], ["Curl pupitre", 3, 13, ""]], "rejected": 0}, {"session": "Legs", "exercises": [["Squat avant", 3, 8, ""], ["Soulevé de terre roumain", 3, 10, ""], ["Presse une jambe", 3, 10, "unilateral"], ["Leg extension", 7, 8, "emom"], ["Mollets debout", 3, 16, ""]], "rejected": 0}]);
+    expect(summary(NOTES.n4)).toEqual([{"session":"Push","exercises":[["Développé couché",0,0,"531"],["Développé incliné haltères",3,8,""],["élévations latérales",3,15,"ssA"],["extension triceps",3,10,"ssB"],["Écartés machine",2,12,"dropset"]],"rejected":0},{"session":"Pull","exercises":[["Tirage vertical",3,8,""],["Rowing haltère",3,4,"cluster"],["Face pull",3,12,""],["Curl pupitre",3,10,""]],"rejected":0},{"session":"Legs","exercises":[["Squat avant",3,6,""],["Soulevé de terre roumain",3,8,""],["Presse une jambe",3,10,"unilateral"],["Leg extension",7,8,"emom"],["Mollets debout",3,12,""]],"rejected":0}]);
   });
 
   it('n5', () => {
-    expect(summary(NOTES.n5)).toEqual([{"session": "Push", "exercises": [["Développé couché", 0, 0, "531"], ["Développé incliné", 3, 10, ""], ["élévations latérales", 3, 15, "ssA"], ["extension triceps", 3, 12, "ssB"], ["Dips assistés", 2, 10, "dropset"]], "rejected": 0}, {"session": "Pull", "exercises": [["Tirage vertical", 3, 10, ""], ["Rowing barre", 3, 4, "cluster"], ["Oiseau poulie", 3, 18, ""], ["Curl haltères", 3, 11, ""]], "rejected": 0}, {"session": "Legs", "exercises": [["Presse", 3, 10, ""], ["Soulevé de terre roumain", 3, 9, ""], ["Split squat", 3, 8, "unilateral"], ["Leg curl", 8, 7, "emom"], ["Mollets assis", 3, 16, ""]], "rejected": 0}]);
+    expect(summary(NOTES.n5)).toEqual([{"session":"Push","exercises":[["Développé couché",0,0,"531"],["Développé incliné",3,8,""],["élévations latérales",3,15,"ssA"],["extension triceps",3,12,"ssB"],["Dips assistés",2,8,"dropset"]],"rejected":0},{"session":"Pull","exercises":[["Tirage vertical",3,8,""],["Rowing barre",3,4,"cluster"],["Oiseau poulie",3,15,""],["Curl haltères",3,10,""]],"rejected":0},{"session":"Legs","exercises":[["Presse",3,8,""],["Soulevé de terre roumain",3,8,""],["Split squat",3,8,"unilateral"],["Leg curl",8,6,"emom"],["Mollets assis",3,12,""]],"rejected":0}]);
   });
 
 });
@@ -59,7 +59,7 @@ describe('cardio and time-based lines', () => {
   });
 
   it('reads time-based sets: seconds, ranges and minutes', () => {
-    expect(parseSessionNotes('Push\nGainage 3 × 30–45 s').exercises[0]).toMatchObject({ name: 'Gainage', sets: 3, reps: 38, timed: true });
+    expect(parseSessionNotes('Push\nGainage 3 × 30–45 s').exercises[0]).toMatchObject({ name: 'Gainage', sets: 3, reps: 30, timed: true });
     expect(parseSessionNotes('Push\nPlanche 3 x 1 min').exercises[0]).toMatchObject({ name: 'Planche', sets: 3, reps: 60, timed: true });
   });
 });

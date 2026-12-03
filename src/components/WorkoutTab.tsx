@@ -46,6 +46,7 @@ import SwipeBackScreen from './SwipeBackScreen';
 import LeaveConfirmDialog from './LeaveConfirmDialog';
 import RememberedScreen from './RememberedScreen';
 import ExerciseMenu, { ExerciseMenuAction } from './ExerciseMenu';
+import { repsUnit } from '@/lib/timedExercise';
 
 
 interface WorkoutTabProps {
@@ -3639,6 +3640,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 aria-label={`Répétitions série ${localIdx + 1}, ${row.name}`}
                                 placeholder={sets[row.idx].amrap ? 'Max' : sets[row.idx].timed ? 'sec' : 'reps'}
                               />
+                              <span className="text-[10px] text-muted-foreground -ml-1 shrink-0">{repsUnit(sets[row.idx])}</span>
                             </div>
                             {row.templateEx && renderTagChips(row.templateEx, 'mb-2')}
                             {row.dropIdxs.map((dropIdx, dropI) => (
@@ -3946,6 +3948,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 placeholder={sets[globalIdx].amrap ? 'Max' : sets[globalIdx].timed ? 'sec' : 'reps'}
                                 aria-label={`Répétitions ${rowLabel}, ${name}`}
                               />
+                              <span className="text-[9px] text-muted-foreground shrink-0">{repsUnit(sets[globalIdx])}</span>
                               {!simple && templateEx && isForceFocusExercise(templateEx) && countsAsTrueOneRepMax(templateEx) && sets[globalIdx].reps === 1 && (
                                 <button
                                   onClick={() => setTrueOneRMConfirm({ exerciseId, name, globalIdx, rpeConfirmed: false })}

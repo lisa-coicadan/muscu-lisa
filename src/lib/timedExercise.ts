@@ -6,3 +6,6 @@ import type { SetLog } from './types';
 // timed sets, and displays switch unit through the helpers below.
 export const formatRepsOrTime = (set: Pick<SetLog, 'reps' | 'timed'>): string =>
   set.timed ? `${set.reps} s` : String(set.reps);
+
+/** Petite étiquette grise affichée à côté du nombre : « sec » pour un exercice au temps, « rep » sinon. */
+export const repsUnit = (set: object): 'sec' | 'rep' => ((set as { timed?: boolean }).timed ? 'sec' : 'rep');

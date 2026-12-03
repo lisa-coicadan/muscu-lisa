@@ -20,6 +20,7 @@ import { canShowInstallHelp } from '@/lib/migration';
 import { getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+import { repsUnit } from '@/lib/timedExercise';
 
 
 
@@ -1044,6 +1045,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                 placeholder="R"
                                 aria-label={`Répétitions, ${ex.name || 'exercice'}`}
                               />
+                              <span className="text-[9px] text-muted-foreground shrink-0">{repsUnit(ex)}</span>
                             </>
                           )}
                         </div>

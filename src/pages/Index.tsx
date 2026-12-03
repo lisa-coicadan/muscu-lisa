@@ -3,6 +3,7 @@ import { AppData, SessionLog, CardioSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
 import { generateDemoData } from '@/lib/demoData';
 import Onboarding from '@/components/Onboarding';
+import { opensKeyboard } from '@/lib/keyboardFocus';
 import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
@@ -55,13 +56,6 @@ const Index = () => {
   }, []);
 
   useEffect(() => {
-    const opensKeyboard = (target: EventTarget | null): boolean => {
-      if (target instanceof HTMLTextAreaElement) return true;
-      if (target instanceof HTMLInputElement) {
-        return !['checkbox', 'radio', 'range', 'button', 'submit', 'color', 'file'].includes(target.type);
-      }
-      return false;
-    };
     const handleFocusIn = (e: FocusEvent) => { if (opensKeyboard(e.target)) setKeyboardOpen(true); };
     const handleFocusOut = (e: FocusEvent) => { if (opensKeyboard(e.target)) setKeyboardOpen(false); };
     document.addEventListener('focusin', handleFocusIn);
@@ -71,6 +65,12 @@ const Index = () => {
       document.removeEventListener('focusout', handleFocusOut);
     };
   }, []);
+
+  // Quand le premier démarrage se termine, le champ qui avait le focus disparaît sans événement « focusout » (surtout sur
+  // iPhone) : « clavier ouvert » restait vrai et cachait les 4 onglets jusqu'à la fermeture de l'app. On relit l'état réel.
+  useEffect(() => {
+    setKeyboardOpen(opensKeyboard(document.activeElement));
+  }, [data.setupComplete]);
 
   const handleSetupComplete = useCallback((partial: Partial<AppData>) => {
     setData(prev => ({ ...prev, ...partial }));

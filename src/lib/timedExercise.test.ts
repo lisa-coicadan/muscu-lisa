@@ -17,3 +17,12 @@ describe('timed exercises', () => {
     expect(computeSetTonnage({ exerciseName: 'Squat', weight: 100, reps: 5 }, 70)).toBe(500);
   });
 });
+
+describe('repsUnit', () => {
+  it('« sec » pour un exercice au temps, « rep » sinon', async () => {
+    const { repsUnit } = await import('./timedExercise');
+    expect(repsUnit({ timed: true })).toBe('sec');
+    expect(repsUnit({})).toBe('rep');
+    expect(repsUnit({ timed: false })).toBe('rep');
+  });
+});

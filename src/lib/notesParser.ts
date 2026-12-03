@@ -13,7 +13,7 @@
 //
 // Extended rules (agreed with Lisa, Dec 2026) so notes copied from ChatGPT/Gemini or typed
 // by a beginner read correctly:
-//  - rep/set ranges ("6–10", "8 à 12") → the middle (rounded half up);
+//  - rep/set ranges ("6–10", "8 à 12") → rep ranges keep the lower bound; set ranges the middle (rounded half up);
 //  - "4 séries de 8" / "4 sets of 8" / "3*8" / "3x8 x 60kg" / "3 × 8 (60kg)" / "3x8 @ 60";
 //  - rest ("repos 2 min"), tempo, RPE/RIR and any comment after the numbers are dropped
 //    so they never pollute the exercise name (the app has no field for them);
@@ -77,6 +77,8 @@ const BRACKETS_RE = /\[[^\]]*\]/g;
 const EDGE_PUNCT_RE = /^[:\-–—]+|[:\-–—]+$/g;
 
 const middle = (a: number, b: number) => Math.round((a + b) / 2);
+// Fourchette de répétitions « 8–10 » : on garde la borne basse (8), jamais un 9 « bizarre ».
+const low = (a: number, _b: number) => a;
 
 // Strips bullet markers and bracketed fragments (checklist copy-paste artifacts like
 // "[ ]" or "[x]") from a raw line, and collapses the resulting whitespace.
@@ -230,7 +232,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   // Time-based sets ("3x45s", "x 30 sec")
   text = text
     .replace(/([x×]\s*)(\d+)\s*[–-]\s*(\d+)(\s*(?:s|sec\w*)\b)/gi, (m, pre, a, b, post) =>
-      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m)
+      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${low(parseInt(a, 10), parseInt(b, 10))}${post}` : m)
     .replace(/([x×]\s*)(\d+)\s*min(?:utes?)?\b(?!\s*\d)/gi, (_m, pre, n) => `${pre}${parseInt(n, 10) * 60}s`);
   const timeRe = /([x×]\s*)(\d+)\s*(?:s|sec\w*)\b/i;
   const tm = text.match(timeRe);
@@ -253,11 +255,11 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   // Ranges → middle. Reps after "x", sets before "x", "N à M reps".
   text = text
     .replace(/([x×]\s*)(\d+)\s*(?:[–-]|à)\s*(\d+)(?!\d|[.,]\d|\s*kg)/gi, (m, pre, a, b) =>
-      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${middle(parseInt(a, 10), parseInt(b, 10))}` : m)
+      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${low(parseInt(a, 10), parseInt(b, 10))}` : m)
     .replace(/(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*[x×]\s*[\d(])/gi, (m, a, b, post) =>
       parseInt(b, 10) > parseInt(a, 10) ? `${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m)
     .replace(/(?<![\d.,])(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*(?:reps?|répétitions?)\b)/gi, (m, a, b, post) =>
-      parseInt(b, 10) > parseInt(a, 10) ? `${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m);
+      parseInt(b, 10) > parseInt(a, 10) ? `${low(parseInt(a, 10), parseInt(b, 10))}${post}` : m);
 
   // "x 60kg" (stray multiplication sign before a weight)
   text = text.replace(/\s[x×]\s*(?=\d+(?:[.,]\d+)?\s*kg\b)/gi, ' ');
@@ -399,7 +401,7 @@ function parseLine(line: string): ParsedLine | null {
     let reps: number | undefined;
     const range = rest.match(/(?<![\d.,])(\d+)\s*(?:[–-]|à)\s*(\d+)(?![\d.,])(?!\s*kg)/);
     if (range && parseInt(range[2], 10) > parseInt(range[1], 10)) {
-      reps = middle(parseInt(range[1], 10), parseInt(range[2], 10));
+      reps = low(parseInt(range[1], 10), parseInt(range[2], 10));
       rest = rest.replace(range[0], ' ');
     } else {
       const times = rest.match(/[x×]\s*(\d+)(?!\s*kg)/i) ?? rest.match(/(?<![\d.,])(\d+)\s*(?:reps?|répétitions?)?\s*$/i);
