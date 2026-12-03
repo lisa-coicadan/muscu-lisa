@@ -6,7 +6,7 @@ import { DEFAULT_APP_DATA } from '../types';
 import { fingerprint, stableStringify } from './fingerprint';
 import { computePlan, canStartAccount, guardTripped, settingsData } from './plan';
 import { runSync, createSyncRunner } from './engine';
-import { createLocalStorageStateStore, createMemoryStateStore, emptySyncState, parseSyncState, SYNC_STATE_KEY } from './syncState';
+import { createLocalStorageStateStore, createMemoryStateStore, emptySyncState, parseSyncState, syncStateKeyFor, SYNC_STATE_KEY } from './syncState';
 import { createRestTransport } from './restTransport';
 import type { CloudTransport } from './types';
 
@@ -272,6 +272,15 @@ describe('envoi : idempotence, paquets, reprise', () => {
     expect(r.status).toBe('ok');
     expect(r.verification).toBeUndefined();
   });
+  it('progression : 0 au départ puis après chaque paquet, jusqu’au total', async () => {
+    const seen: string[] = [];
+    await runSync(makeData(250, 10), { transport: fakeTransport(), store: createMemoryStateStore(), now, onProgress: (p) => seen.push(`${p.sent}/${p.total}`) });
+    expect(seen).toEqual(['0/260', '100/260', '200/260', '250/260', '260/260']);
+  });
+  it('une erreur dans l’affichage de la progression n’interrompt pas l’envoi', async () => {
+    const r = await runSync(makeData(), { transport: fakeTransport(), store: createMemoryStateStore(), now, onProgress: () => { throw new Error('écran fermé'); } });
+    expect(r.status).toBe('ok');
+  });
   it('date de dernier envoi réussi enregistrée', async () => {
     const t = fakeTransport(); const store = createMemoryStateStore();
     await runSync(makeData(), { transport: t, store, now });
@@ -338,6 +347,15 @@ describe('état d’envoi : clé séparée', () => {
     const storage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
     const r = await runSync(makeData(), { transport: fakeTransport(), store: createLocalStorageStateStore(storage), now });
     expect(r.status).toBe('ok');
+  });
+  it('un état par compte : un autre compte sur le même téléphone repart de zéro', async () => {
+    const backing = new Map<string, string>();
+    const storage = { getItem: (k: string) => backing.get(k) ?? null, setItem: (k: string, v: string) => { backing.set(k, v); } };
+    const t = fakeTransport();
+    await runSync(makeData(), { transport: t, store: createLocalStorageStateStore(storage, syncStateKeyFor('A')), now });
+    const rB = await runSync(makeData(), { transport: t, store: createLocalStorageStateStore(storage, syncStateKeyFor('B')), now });
+    expect(rB.sent.sessions).toBe(3);
+    expect([...backing.keys()].sort()).toEqual([syncStateKeyFor('A'), syncStateKeyFor('B')]);
   });
   it('relit son état entre deux lancements de l’app', async () => {
     const backing = new Map<string, string>();

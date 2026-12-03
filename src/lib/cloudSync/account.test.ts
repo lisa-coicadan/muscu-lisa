@@ -1,0 +1,166 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_APP_DATA } from '../types';
+import { CONSENT_TEXTS, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, validateSignup } from './account';
+import { cloudAccountsAvailable } from './client';
+
+const NOW = new Date('2026-12-03T10:00:00.000Z');
+
+function fakeClient(over: Partial<Record<string, unknown>> = {}) {
+  const upserts: unknown[] = []; const updates: unknown[] = [];
+  const auth = {
+    signUp: vi.fn(async () => ({ data: { user: { id: 'u1', identities: [{}] }, session: null }, error: null })),
+    verifyOtp: vi.fn(async () => ({ data: {}, error: null })),
+    resend: vi.fn(async () => ({ data: {}, error: null })),
+    signInWithPassword: vi.fn(async () => ({ data: {}, error: null })),
+    resetPasswordForEmail: vi.fn(async () => ({ data: {}, error: null })),
+    updateUser: vi.fn(async () => ({ data: {}, error: null })),
+    signOut: vi.fn(async () => ({ error: null })),
+    getUser: vi.fn(async () => ({ data: { user: { id: 'u1' } } })),
+    getSession: vi.fn(async () => ({ data: { session: { access_token: 'jwt', user: { id: 'u1', email: 'a@b.fr' } } } })),
+    onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    ...over,
+  };
+  const from = vi.fn(() => ({
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { pseudo: 'Lisa', import_completed_at: null, last_sync_at: null, consent_version: CONSENT_VERSION }, error: null }) }) }),
+    upsert: async (row: unknown) => { upserts.push(row); return { error: null }; },
+    update: (row: unknown) => ({ eq: async () => { updates.push(row); return { error: null }; } }),
+  }));
+  return { client: { auth, from } as unknown as SupabaseClient, auth, from, upserts, updates };
+}
+const make = (c: SupabaseClient, storage?: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void }) =>
+  createCloudAccountService({ getClient: async () => c, url: 'https://p.supabase.co', publishableKey: 'sb_publishable_x', appVersion: '1.99', now: () => NOW, storage });
+
+describe('aides de formulaire', () => {
+  it('pseudo proposé depuis l’adresse e-mail', () => {
+    expect(suggestPseudo('marie.dupont@gmail.com')).toBe('Marie Dupont');
+    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('Lisa C Oi Muscu');
+    expect(suggestPseudo('jean42@x.fr')).toBe('Jean');
+    expect(suggestPseudo('')).toBe('');
+    expect(suggestPseudo('a'.repeat(100) + '@x.fr').length).toBeLessThanOrEqual(60);
+  });
+  it('e-mail valide ou non', () => {
+    expect(isValidEmail('a@b.fr')).toBe(true);
+    expect(isValidEmail(' a@b.fr ')).toBe(true);
+    for (const bad of ['', 'a', 'a@b', 'a b@c.fr', '@b.fr']) expect(isValidEmail(bad)).toBe(false);
+  });
+  it('inscription : tout est vérifié, les deux consentements sont obligatoires', () => {
+    expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'Lisa', consentData: true, consentVisibility: true })).toEqual({});
+    const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consentData: false, consentVisibility: false });
+    expect(Object.keys(e).sort()).toEqual(['consentData', 'consentVisibility', 'email', 'password', 'pseudo']);
+  });
+  it('le texte des consentements ne mentionne ni pesées partagées ni e-mail caché', () => {
+    expect(CONSENT_TEXTS.visibility).toContain('Lisa voit mon adresse e-mail');
+    expect(CONSENT_TEXTS.visibility).toContain('jamais mes pesées');
+    expect(CONSENT_TEXTS.data).toContain('Union européenne');
+    expect(CONSENT_VERSION).toBe('2026-12-v1');
+  });
+});
+
+describe('messages d’erreur en français', () => {
+  it('codes connus', () => {
+    expect(translateAuthError({ code: 'invalid_credentials' })).toContain('incorrect');
+    expect(translateAuthError({ code: 'otp_expired' })).toContain('expiré');
+    expect(translateAuthError({ code: 'over_email_send_rate_limit' })).toContain('Patiente');
+    expect(translateAuthError({ status: 429 })).toContain('Patiente');
+  });
+  it('réseau coupé et erreur inconnue : message neutre, sans détail technique', () => {
+    expect(translateAuthError(new TypeError('Failed to fetch'))).toContain('Pas de connexion');
+    const m = translateAuthError({ message: 'pg: relation "x" does not exist at 10.0.0.1' });
+    expect(m).not.toContain('pg'); expect(m).not.toContain('10.0.0.1');
+  });
+});
+
+describe('service de compte', () => {
+  it('inscription : envoie e-mail + pseudo, attend le code', async () => {
+    const { client, auth } = fakeClient();
+    const r = await make(client).signUp(' a@b.fr ', 'motdepasse', ' Lisa ');
+    expect(r).toEqual({ ok: true, value: { needsCode: true } });
+    expect(auth.signUp).toHaveBeenCalledWith({ email: 'a@b.fr', password: 'motdepasse', options: { data: { pseudo: 'Lisa' } } });
+  });
+  it('adresse déjà inscrite (identités vides) : message clair', async () => {
+    const { client } = fakeClient({ signUp: async () => ({ data: { user: { id: 'u', identities: [] }, session: null }, error: null }) });
+    const r = await make(client).signUp('a@b.fr', 'motdepasse', 'L');
+    expect(r).toEqual({ ok: false, message: expect.stringContaining('a déjà un compte') });
+  });
+  it('erreur Supabase traduite, jamais d’exception', async () => {
+    const { client } = fakeClient({ signInWithPassword: async () => ({ data: {}, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } }) });
+    const r = await make(client).signIn('a@b.fr', 'mauvais');
+    expect(r).toEqual({ ok: false, message: 'E-mail ou mot de passe incorrect.' });
+  });
+  it('client qui plante : message réseau, pas d’exception', async () => {
+    const svc = createCloudAccountService({ getClient: async () => { throw new TypeError('Failed to fetch'); }, url: 'u', publishableKey: 'k' });
+    expect((await svc.signIn('a@b.fr', 'x'))).toMatchObject({ ok: false });
+    expect(await svc.getSession()).toBeNull();
+  });
+  it('codes : confirmation (signup) et mot de passe oublié (recovery)', async () => {
+    const { client, auth } = fakeClient();
+    const s = make(client);
+    await s.verifySignupCode('a@b.fr', ' 123456 ');
+    expect(auth.verifyOtp).toHaveBeenLastCalledWith({ email: 'a@b.fr', token: '123456', type: 'signup' });
+    await s.verifyResetCode('a@b.fr', '654321');
+    expect(auth.verifyOtp).toHaveBeenLastCalledWith({ email: 'a@b.fr', token: '654321', type: 'recovery' });
+    await s.resendSignupCode('a@b.fr');
+    expect(auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'a@b.fr' });
+    await s.requestPasswordReset('a@b.fr');
+    await s.setNewPassword('nouveau123');
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: 'nouveau123' });
+  });
+  it('profil : consentement enregistré avec la date ET la version du texte', async () => {
+    const { client, upserts } = fakeClient();
+    const r = await make(client).saveProfile({ pseudo: ' Lisa ', declaredSessionCount: 142 });
+    expect(r.ok).toBe(true);
+    expect(upserts[0]).toEqual({ user_id: 'u1', pseudo: 'Lisa', app_version: '1.99', declared_session_count: 142, consent_at: NOW.toISOString(), consent_version: CONSENT_VERSION });
+  });
+  it('lecture du profil, et profil absent', async () => {
+    const { client } = fakeClient();
+    expect(await make(client).getProfile()).toEqual({ ok: true, value: { pseudo: 'Lisa', importCompletedAt: null, lastSyncAt: null, consentVersion: CONSENT_VERSION } });
+    const noUser = fakeClient({ getUser: async () => ({ data: { user: null } }) });
+    expect((await make(noUser.client).getProfile()).ok).toBe(false);
+  });
+  it('fin d’import enregistrée', async () => {
+    const { client, updates } = fakeClient();
+    await make(client).markImportCompleted(142);
+    expect(updates[0]).toEqual({ import_completed_at: NOW.toISOString(), last_sync_at: NOW.toISOString(), declared_session_count: 142 });
+  });
+  it('envoi : jeton de la session, état rangé par compte, mode démo = rien', async () => {
+    const { client } = fakeClient();
+    const backing = new Map<string, string>();
+    const storage = { getItem: (k: string) => backing.get(k) ?? null, setItem: (k: string, v: string) => { backing.set(k, v); } };
+    const fetchMock = vi.fn(async () => new Response(null, { status: 201, headers: { 'content-range': '*/0' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const svc = make(client, storage);
+      const demo = await svc.sync({ ...DEFAULT_APP_DATA }, { isDemo: true });
+      expect(demo.status).toBe('skipped-demo');
+      expect(fetchMock).not.toHaveBeenCalled();
+      const r = await svc.sync({ ...DEFAULT_APP_DATA, sessions: [{ id: 's1', date: '2026-11-01', workoutTypeId: 't', workoutTypeName: 'Push', sets: [], startTime: 1 }] });
+      expect(r.sent.sessions).toBe(1);
+      const headers = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>;
+      expect(headers.Authorization).toBe('Bearer jwt');
+      expect([...backing.keys()]).toEqual(['fitness-tracker-cloud-sync-u1']);
+      expect(svc.lastSuccessfulSyncAt()).toBe(NOW.toISOString());
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('envoi sans session : erreur claire, aucun appel réseau', async () => {
+    const { client } = fakeClient({ getSession: async () => ({ data: { session: null } }) });
+    const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
+    try {
+      const r = await make(client).sync({ ...DEFAULT_APP_DATA });
+      expect(r.status).toBe('error');
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe('interrupteur de lancement', () => {
+  const cfg = { url: 'https://p.supabase.co', publishableKey: 'sb_publishable_x' };
+  it('ouvert seulement dans « Muscu DEV » tant que la production n’est pas autorisée', () => {
+    expect(cloudAccountsAvailable('dev', cfg)).toBe(true);
+    expect(cloudAccountsAvailable('prod', cfg)).toBe(false);
+  });
+  it('fermé sans configuration (variables absentes)', () => {
+    expect(cloudAccountsAvailable('dev', {})).toBe(false);
+    expect(cloudAccountsAvailable('dev', { url: 'x' })).toBe(false);
+  });
+});

@@ -12,6 +12,8 @@ export interface SyncDeps {
   /** Mode démo : jamais d'envoi (plan §5.1.4). */
   isDemo?: boolean;
   chunkSize?: number;
+  /** Appelé après chaque paquet réussi (barre de progression). `total` = lignes séances + cardio à envoyer. */
+  onProgress?: (p: { sent: number; total: number }) => void;
 }
 
 export type SyncStatus =
@@ -76,17 +78,22 @@ export async function runSync(data: AppData, deps: SyncDeps): Promise<SyncResult
     result.duplicates = plan.duplicates;
     result.invalid = plan.invalid;
 
+    const total = plan.sessionUpserts.length + plan.cardioUpserts.length;
+    const progress = () => { try { deps.onProgress?.({ sent: result.sent.sessions + result.sent.cardio, total }); } catch { /* l'affichage ne doit jamais gêner l'envoi */ } };
+    progress();
     for (const part of chunks(plan.sessionUpserts, size)) {
       await transport.upsertSessions(part);
       for (const row of part) state.sessions[row.id] = row.fingerprint;
       store.save(state);
       result.sent.sessions += part.length;
+      progress();
     }
     for (const part of chunks(plan.cardioUpserts, size)) {
       await transport.upsertCardio(part);
       for (const row of part) state.cardio[row.id] = row.fingerprint;
       store.save(state);
       result.sent.cardio += part.length;
+      progress();
     }
     if (plan.settingsUpsert) {
       await transport.upsertSettings(plan.settingsUpsert);

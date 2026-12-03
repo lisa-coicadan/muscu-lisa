@@ -155,7 +155,7 @@ const Index = () => {
         />
       </div>
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
-      {activeTab === 3 && <FriendsTab />}
+      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} />}
       {!keyboardOpen && (
         <BottomTabBar
           activeTab={activeTab}

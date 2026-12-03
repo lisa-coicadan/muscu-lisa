@@ -28,14 +28,20 @@ export function parseSyncState(raw: string | null): SyncState {
   }
 }
 
-export function createLocalStorageStateStore(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): SyncStateStore {
+/** Un état par compte : si une autre personne se connecte sur le même téléphone, elle repart d'un état vide. */
+export const syncStateKeyFor = (userId: string) => `${SYNC_STATE_KEY}-${userId}`;
+
+/** Le stockage du navigateur, s'il existe (absent hors navigateur). Seul fichier du dossier qui y touche. */
+export const browserStorage = (): Pick<Storage, 'getItem' | 'setItem'> | undefined => (typeof localStorage !== 'undefined' ? localStorage : undefined);
+
+export function createLocalStorageStateStore(storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage(), key: string = SYNC_STATE_KEY): SyncStateStore {
   return {
     load: () => {
-      try { return parseSyncState(storage.getItem(SYNC_STATE_KEY)); } catch { return emptySyncState(); }
+      try { return storage ? parseSyncState(storage.getItem(key)) : emptySyncState(); } catch { return emptySyncState(); }
     },
     save: (state) => {
       // Un échec d'écriture (quota…) ne doit jamais gêner l'app : au pire on renverra des lignes déjà envoyées.
-      try { storage.setItem(SYNC_STATE_KEY, JSON.stringify(state)); } catch { /* ignoré */ }
+      try { storage?.setItem(key, JSON.stringify(state)); } catch { /* ignoré */ }
     },
   };
 }

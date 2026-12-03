@@ -1,18 +1,541 @@
-import { Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Users, Cloud, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import type { AppData } from '@/lib/types';
+import { cloudAccountsAvailable, cloudConfig, getSupabase } from '@/lib/cloudSync/client';
+import {
+  CONSENT_TEXTS, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, isValidEmail,
+  suggestPseudo, validateSignup, type AccountSession, type CloudAccountService, type SignupErrors,
+} from '@/lib/cloudSync/account';
 
-// Écran provisoire de l'onglet Amis : la place est réservée dans la barre, le contenu
-// (comptes, recherche d'amis, séances partagées) viendra avec le chantier backend.
-const FriendsTab = () => {
+// Onglet Amis : compte + sauvegarde cloud (étape 5 du plan). Les données du téléphone restent la
+// référence : l'envoi est à sens unique, rien ici ne modifie AppData.
+
+type View =
+  | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
+  | 'finishProfile' | 'upload' | 'account';
+
+const appVersion = () =>
+  document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined;
+
+const inputCls =
+  'w-full min-h-[44px] rounded-lg border border-border bg-background/60 px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const primaryBtn = 'btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
+const linkBtn = 'touch-target text-sm text-accent-blue underline-offset-2 hover:underline';
+
+// Sans strictNullChecks, TypeScript ne réduit pas l'union Result : on lit le message à part.
+const errMsg = (r: unknown): string => (r as { message?: string }).message ?? 'Une erreur est survenue.';
+
+const sessionCount = (d: AppData) => (d.sessions?.length ?? 0) + (d.cardioSessions?.length ?? 0);
+
+function formatWhen(iso: string | null | undefined): string {
+  if (!iso) return 'jamais';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'jamais';
+  return d.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+}
+
+function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col items-center justify-center text-center gap-4">
-      <div className="w-16 h-16 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
-        <Users size={28} className="text-accent-blue drop-shadow-[0_0_8px_hsl(var(--accent-blue)/0.7)]" />
+    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
+          <Users size={20} className="text-accent-blue" />
+        </div>
+        <h1 className="text-xl font-bold text-foreground">{title}</h1>
       </div>
-      <h1 className="text-xl font-bold text-foreground">Amis</h1>
-      <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-        Onglet à venir : tu pourras partager tes séances entre amis.
-      </p>
+      {children}
     </div>
+  );
+}
+
+function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1 text-sm text-foreground">
+      <span>{label}</span>
+      {children}
+      {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+    </label>
+  );
+}
+
+function ErrorLine({ message }: { message: string | null }) {
+  return message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
+}
+
+function ConsentBoxes({
+  data, visibility, onData, onVisibility, errors,
+}: {
+  data: boolean; visibility: boolean; onData: (v: boolean) => void; onVisibility: (v: boolean) => void; errors?: SignupErrors;
+}) {
+  const row = (id: string, checked: boolean, onChange: (v: boolean) => void, text: string, err?: string) => (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-3">
+        <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5 h-6 w-6" />
+        <label htmlFor={id} className="text-sm text-foreground leading-snug">{text}</label>
+      </div>
+      {err && <span role="alert" className="text-xs text-destructive pl-9">{err}</span>}
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {row('consent-data', data, onData, CONSENT_TEXTS.data, errors?.consentData)}
+      {row('consent-visibility', visibility, onVisibility, CONSENT_TEXTS.visibility, errors?.consentVisibility)}
+    </div>
+  );
+}
+
+interface Props {
+  data: AppData;
+  isDemoMode?: boolean;
+  /** Injectable pour les tests ; par défaut, le vrai service Supabase. */
+  service?: CloudAccountService;
+  /** Injectable pour les tests ; par défaut, selon la version de l'app et les variables d'environnement. */
+  available?: boolean;
+}
+
+const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => {
+  const isAvailable = available ?? cloudAccountsAvailable();
+  const svc = useMemo<CloudAccountService | null>(() => {
+    if (service) return service;
+    if (!isAvailable) return null;
+    const cfg = cloudConfig();
+    return createCloudAccountService({
+      getClient: () => getSupabase(cfg), url: cfg.url!, publishableKey: cfg.publishableKey!, appVersion: appVersion(),
+    });
+  }, [service, isAvailable]);
+
+  const [view, setView] = useState<View>('loading');
+  const [session, setSession] = useState<AccountSession | null>(null);
+  const [pseudo, setPseudo] = useState('');
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [startFromScratch, setStartFromScratch] = useState(false);
+
+  // Formulaires
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [signupPseudo, setSignupPseudo] = useState('');
+  const [pseudoTouched, setPseudoTouched] = useState(false);
+  const [consentData, setConsentData] = useState(false);
+  const [consentVisibility, setConsentVisibility] = useState(false);
+  const [errors, setErrors] = useState<SignupErrors>({});
+  const [code, setCode] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Envoi
+  const [progress, setProgress] = useState<{ sent: number; total: number } | null>(null);
+  const [uploadState, setUploadState] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
+  const [uploadMsg, setUploadMsg] = useState<string | null>(null);
+  const [uploadCount, setUploadCount] = useState(0);
+  const uploadRunning = useRef(false);
+
+  const total = sessionCount(data);
+  const gate = canStartAccount(data, startFromScratch);
+
+  const reset = (next: View) => {
+    setMessage(null); setInfo(null); setErrors({}); setCode(''); setView(next);
+  };
+
+  // Au premier affichage : une session existe-t-elle déjà ?
+  useEffect(() => {
+    if (!svc || isDemoMode) return;
+    let alive = true;
+    (async () => {
+      const s = await svc.getSession();
+      if (!alive) return;
+      if (!s) { setView('home'); return; }
+      setSession(s);
+      const p = await svc.getProfile();
+      if (!alive) return;
+      if (!p.ok) { setMessage(errMsg(p)); setView('account'); return; }
+      if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
+      setPseudo(p.value.pseudo);
+      setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+      setView(p.value.importCompletedAt ? 'account' : 'upload');
+    })();
+    const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView('home'); } });
+    return () => { alive = false; off(); };
+  }, [svc, isDemoMode]);
+
+  const guarded = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true); setMessage(null); setInfo(null);
+    try { await fn(); } finally { setBusy(false); }
+  };
+
+  // ───── Indisponible ─────
+  if (isDemoMode) {
+    return (
+      <Shell title="Amis">
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Le mode démo n’envoie rien en ligne : les comptes sont désactivés tant qu’il est actif.
+        </p>
+      </Shell>
+    );
+  }
+  if (!svc) {
+    return (
+      <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col items-center justify-center text-center gap-4">
+        <div className="w-16 h-16 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
+          <Users size={28} className="text-accent-blue drop-shadow-[0_0_8px_hsl(var(--accent-blue)/0.7)]" />
+        </div>
+        <h1 className="text-xl font-bold text-foreground">Amis</h1>
+        <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+          Onglet à venir : tu pourras sauvegarder tes séances en ligne et les partager entre amis.
+        </p>
+      </div>
+    );
+  }
+  if (view === 'loading') {
+    return <Shell title="Amis"><p className="text-sm text-muted-foreground">Chargement…</p></Shell>;
+  }
+
+  // ───── Actions ─────
+  const doSignup = () => guarded(async () => {
+    const errs = validateSignup({ email, password, pseudo: signupPseudo, consentData, consentVisibility });
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    const r = await svc.signUp(email, password, signupPseudo);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    reset('code');
+  });
+
+  const finishAccountSetup = async (chosenPseudo: string): Promise<boolean> => {
+    const saved = await svc.saveProfile({ pseudo: chosenPseudo, declaredSessionCount: total });
+    if (!saved.ok) { setMessage(errMsg(saved)); return false; }
+    setPseudo(chosenPseudo.trim());
+    return true;
+  };
+
+  const doVerifySignup = () => guarded(async () => {
+    const r = await svc.verifySignupCode(email, code);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    const s = await svc.getSession();
+    setSession(s);
+    // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
+    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset('upload'); }
+    else { reset('finishProfile'); }
+  });
+
+  const doResend = (kind: 'signup' | 'reset') => guarded(async () => {
+    const r = kind === 'signup' ? await svc.resendSignupCode(email) : await svc.requestPasswordReset(email);
+    if (!r.ok) setMessage(errMsg(r)); else setInfo('Un nouveau code vient d’être envoyé.');
+  });
+
+  const doLogin = () => guarded(async () => {
+    if (!isValidEmail(email) || !password) { setMessage('Entre ton e-mail et ton mot de passe.'); return; }
+    const r = await svc.signIn(email, password);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    const s = await svc.getSession();
+    setSession(s);
+    const p = await svc.getProfile();
+    if (!p.ok) { setMessage(errMsg(p)); return; }
+    if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
+    setPseudo(p.value.pseudo);
+    setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+    reset(p.value.importCompletedAt ? 'account' : 'upload');
+  });
+
+  const doForgot = () => guarded(async () => {
+    if (!isValidEmail(email)) { setMessage('Adresse e-mail non valide.'); return; }
+    const r = await svc.requestPasswordReset(email);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    reset('forgotCode');
+  });
+
+  const doVerifyReset = () => guarded(async () => {
+    const r = await svc.verifyResetCode(email, code);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setPassword('');
+    reset('newPassword');
+  });
+
+  const doNewPassword = () => guarded(async () => {
+    if (password.length < MIN_PASSWORD_LENGTH) { setMessage(`${MIN_PASSWORD_LENGTH} caractères minimum.`); return; }
+    const r = await svc.setNewPassword(password);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    const s = await svc.getSession();
+    setSession(s);
+    const p = await svc.getProfile();
+    if (p.ok && p.value?.consentVersion) {
+      setPseudo(p.value.pseudo);
+      setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+      reset(p.value.importCompletedAt ? 'account' : 'upload');
+    } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
+  });
+
+  const doFinishProfile = () => guarded(async () => {
+    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consentData, consentVisibility });
+    setErrors({ pseudo: errs.pseudo, consentData: errs.consentData, consentVisibility: errs.consentVisibility });
+    if (errs.pseudo || errs.consentData || errs.consentVisibility) return;
+    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset('upload'); }
+  });
+
+  const runUpload = async () => {
+    if (uploadRunning.current) return;
+    uploadRunning.current = true;
+    setUploadState('running'); setUploadMsg(null); setProgress(null);
+    try {
+      const r = await svc.sync(data, { isDemo: isDemoMode, onProgress: setProgress });
+      if (r.status === 'ok' && r.verification?.match) {
+        const marked = await svc.markImportCompleted(total);
+        if (!marked.ok) { setUploadState('error'); setUploadMsg(errMsg(marked)); return; }
+        setUploadCount(r.verification.remote.sessions + r.verification.remote.cardio);
+        setLastSyncAt(new Date().toISOString());
+        setUploadState('done');
+      } else if (r.status === 'blocked-guard') {
+        setUploadState('error');
+        setUploadMsg('Ton téléphone semble avoir perdu des séances : par sécurité, rien n’a été modifié en ligne.');
+      } else {
+        setUploadState('error');
+        setUploadMsg(r.error ?? 'L’envoi n’est pas complet. Tes données sont intactes : réessaie.');
+      }
+    } finally { uploadRunning.current = false; }
+  };
+
+  const doSyncNow = async () => {
+    if (uploadRunning.current) return;
+    uploadRunning.current = true;
+    setBusy(true); setMessage(null); setInfo(null);
+    try {
+      const r = await svc.sync(data, { isDemo: isDemoMode });
+      if (r.status === 'ok') {
+        setLastSyncAt(new Date().toISOString());
+        setInfo('Sauvegarde à jour.');
+      } else if (r.status === 'blocked-guard') {
+        setMessage('Ton téléphone semble avoir perdu des séances : par sécurité, la copie en ligne n’a pas été modifiée.');
+      } else setMessage(r.error ?? 'La sauvegarde n’a pas abouti. Réessaie.');
+    } finally { uploadRunning.current = false; setBusy(false); }
+  };
+
+  const doSignOut = () => guarded(async () => {
+    const r = await svc.signOut();
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setSession(null); setPassword(''); reset('home');
+  });
+
+  // ───── Écrans ─────
+  const emailField = (
+    <Field label="Adresse e-mail" error={errors.email}>
+      <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off"
+        className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} />
+    </Field>
+  );
+  const codeField = (
+    <Field label="Code à 6 chiffres reçu par e-mail">
+      <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]*"
+        className={`${inputCls} tracking-[0.4em] text-center text-lg`} value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+    </Field>
+  );
+  const pseudoField = (
+    <Field label="Pseudo" error={errors.pseudo}>
+      <input type="text" autoComplete="nickname" maxLength={60} className={inputCls} value={signupPseudo}
+        onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
+    </Field>
+  );
+
+  if (view === 'home') {
+    return (
+      <Shell title="Amis">
+        <div className="tech-frame rounded-xl p-4 flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-foreground font-semibold"><Cloud size={18} className="text-primary" /> Sauvegarde en ligne</div>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Crée un compte pour garder une copie de tes séances en ligne : si ton téléphone casse, tu les retrouves.
+            Ton téléphone reste la référence, la copie en ligne ne le modifie jamais.
+          </p>
+          {gate.allowed ? (
+            <p className="text-sm text-foreground">
+              {total > 0 ? `${total} séance${total > 1 ? 's' : ''} détectée${total > 1 ? 's' : ''} sur ce téléphone.` : 'Aucune séance sur ce téléphone : tu repars de zéro.'}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-foreground">
+                Importe d’abord ton historique (Réglages → Importer une sauvegarde) pour ne pas créer un compte vide.
+              </p>
+              <button type="button" className={linkBtn} onClick={() => setStartFromScratch(true)}>Je commence de zéro</button>
+            </div>
+          )}
+        </div>
+        <button type="button" className={primaryBtn} disabled={!gate.allowed}
+          onClick={() => {
+            if (!pseudoTouched) setSignupPseudo(suggestPseudo(email));
+            reset('signup');
+          }}>
+          Créer mon compte
+        </button>
+        <button type="button" className={linkBtn} onClick={() => reset('login')}>J’ai déjà un compte</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'signup') {
+    return (
+      <Shell title="Créer mon compte">
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doSignup(); }} noValidate>
+          <Field label="Adresse e-mail" error={errors.email}>
+            <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off"
+              className={inputCls} value={email}
+              onChange={(e) => { setEmail(e.target.value); if (!pseudoTouched) setSignupPseudo(suggestPseudo(e.target.value)); }} />
+          </Field>
+          <Field label={`Mot de passe (${MIN_PASSWORD_LENGTH} caractères minimum)`} error={errors.password}>
+            <input type="password" autoComplete="new-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          {pseudoField}
+          <ConsentBoxes data={consentData} visibility={consentVisibility} onData={setConsentData} onVisibility={setConsentVisibility} errors={errors} />
+          <ErrorLine message={message} />
+          <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
+          <p className="text-xs text-muted-foreground">Le code arrive par e-mail ; pense à regarder tes indésirables.</p>
+        </form>
+        <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'code') {
+    return (
+      <Shell title="Confirme ton adresse">
+        <p className="text-sm text-muted-foreground">Nous avons envoyé un code à {email}.</p>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doVerifySignup(); }}>
+          {codeField}
+          <ErrorLine message={message} />
+          {info && <p role="status" className="text-sm text-success">{info}</p>}
+          <button type="submit" className={primaryBtn} disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : 'Valider'}</button>
+        </form>
+        <button type="button" className={linkBtn} disabled={busy} onClick={() => doResend('signup')}>Renvoyer un code</button>
+        <button type="button" className={linkBtn} onClick={() => reset('signup')}>Changer d’adresse</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'login') {
+    return (
+      <Shell title="Me connecter">
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doLogin(); }} noValidate>
+          {emailField}
+          <Field label="Mot de passe">
+            <input type="password" autoComplete="current-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <ErrorLine message={message} />
+          <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Connexion…' : 'Me connecter'}</button>
+        </form>
+        <button type="button" className={linkBtn} onClick={() => reset('forgot')}>Mot de passe oublié</button>
+        <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'forgot') {
+    return (
+      <Shell title="Mot de passe oublié">
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doForgot(); }} noValidate>
+          {emailField}
+          <ErrorLine message={message} />
+          <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir un code'}</button>
+        </form>
+        <button type="button" className={linkBtn} onClick={() => reset('login')}>Retour</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'forgotCode') {
+    return (
+      <Shell title="Entre ton code">
+        <p className="text-sm text-muted-foreground">Un code a été envoyé à {email}.</p>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doVerifyReset(); }}>
+          {codeField}
+          <ErrorLine message={message} />
+          {info && <p role="status" className="text-sm text-success">{info}</p>}
+          <button type="submit" className={primaryBtn} disabled={busy || code.length !== 6}>{busy ? 'Vérification…' : 'Valider'}</button>
+        </form>
+        <button type="button" className={linkBtn} disabled={busy} onClick={() => doResend('reset')}>Renvoyer un code</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'newPassword') {
+    return (
+      <Shell title="Nouveau mot de passe">
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doNewPassword(); }}>
+          <Field label={`Nouveau mot de passe (${MIN_PASSWORD_LENGTH} caractères minimum)`}>
+            <input type="password" autoComplete="new-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <ErrorLine message={message} />
+          <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        </form>
+      </Shell>
+    );
+  }
+
+  if (view === 'finishProfile') {
+    return (
+      <Shell title="Termine ton profil">
+        <p className="text-sm text-muted-foreground">Ton compte existe mais ton profil n’est pas complet.</p>
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doFinishProfile(); }} noValidate>
+          {pseudoField}
+          <ConsentBoxes data={consentData} visibility={consentVisibility} onData={setConsentData} onVisibility={setConsentVisibility} errors={errors} />
+          <ErrorLine message={message} />
+          <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Enregistrement…' : 'Continuer'}</button>
+        </form>
+        <button type="button" className={linkBtn} onClick={doSignOut}>Me déconnecter</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'upload') {
+    const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.sent / progress.total) * 100)) : 0;
+    return (
+      <Shell title="Envoi de ton historique">
+        {uploadState === 'idle' && (
+          <>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {total} séance{total > 1 ? 's' : ''} vont être copiées en ligne. Garde l’app ouverte pendant l’envoi.
+            </p>
+            <button type="button" className={primaryBtn} onClick={runUpload}>Envoyer mon historique</button>
+          </>
+        )}
+        {uploadState === 'running' && (
+          <div className="flex flex-col gap-2" role="status" aria-live="polite">
+            <p className="text-sm text-foreground">Envoi en cours… {progress ? `${progress.sent} / ${progress.total}` : ''}</p>
+            <div className="h-2 rounded-full bg-border overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        )}
+        {uploadState === 'done' && (
+          <div className="flex flex-col gap-3" role="status">
+            <p className="flex items-center gap-2 text-foreground font-semibold">
+              <CheckCircle2 size={20} className="text-success" /> {uploadCount} séance{uploadCount > 1 ? 's' : ''} sauvegardée{uploadCount > 1 ? 's' : ''}
+            </p>
+            <button type="button" className={primaryBtn} onClick={() => reset('account')}>Continuer</button>
+          </div>
+        )}
+        {uploadState === 'error' && (
+          <div className="flex flex-col gap-3">
+            <p role="alert" className="flex items-start gap-2 text-sm text-destructive"><AlertTriangle size={18} className="shrink-0 mt-0.5" /> {uploadMsg}</p>
+            <button type="button" className={primaryBtn} onClick={runUpload}>Réessayer</button>
+          </div>
+        )}
+      </Shell>
+    );
+  }
+
+  // account
+  return (
+    <Shell title="Mon compte">
+      <div className="tech-frame rounded-xl p-4 flex flex-col gap-2">
+        <p className="text-foreground font-semibold">{pseudo || 'Mon compte'}</p>
+        <p className="text-sm text-muted-foreground">{session?.email}</p>
+        <p className="text-sm text-foreground">Dernière sauvegarde : {formatWhen(lastSyncAt)}</p>
+        <p className="text-xs text-muted-foreground">Téléchargement de la sauvegarde et suppression du compte : bientôt.</p>
+      </div>
+      <ErrorLine message={message} />
+      {info && <p role="status" className="text-sm text-success">{info}</p>}
+      <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
+      <button type="button" className={linkBtn} disabled={busy} onClick={doSignOut}>Me déconnecter</button>
+    </Shell>
   );
 };
 
