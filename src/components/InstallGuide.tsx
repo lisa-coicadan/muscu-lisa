@@ -32,8 +32,7 @@ const InstallDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         <li>Ouvre la <b>nouvelle icône</b> : c’est elle qu’il faut utiliser ensuite.</li>
       </ol>
       <p className="text-sm text-muted-foreground">
-        Tu as déjà une sauvegarde venue d’une autre adresse ? Importe-la depuis la nouvelle icône, pas dans Safari :
-        les deux ne partagent pas leurs données.
+        Tu as déjà une sauvegarde ? Importe-la une fois que tu as ajouté l’application sur ton écran d’accueil.
       </p>
     </DialogContent>
   </Dialog>
