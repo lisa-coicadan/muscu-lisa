@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Users, Cloud, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
@@ -44,14 +44,18 @@ function formatWhen(iso: string | null | undefined): string {
   return d.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
 
+// Dans la feuille « Mon compte » de l'onglet Amis, l'écran n'occupe pas toute la page.
+const EmbeddedContext = createContext(false);
+
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+  const embedded = useContext(EmbeddedContext);
   return (
-    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
+    <div className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4'}>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
           <Users size={20} className="text-accent-blue" />
         </div>
-        <h1 className="text-xl font-bold text-foreground">{title}</h1>
+        <h1 className="text-xl font-bold text-foreground">{embedded && title === 'Amis' ? 'Mon compte' : title}</h1>
       </div>
       {children}
     </div>
@@ -116,6 +120,8 @@ interface Props {
   restoreOnLogin?: boolean;
   /** Habillage du premier démarrage (maquette). Même logique, autre présentation. */
   variant?: 'onboarding';
+  /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
+  embedded?: boolean;
   onRestore?: (cloud: AppData) => void;
   /** Par défaut : feuille de partage / téléchargement, comme l'export des Réglages. */
   onSaveFile?: (cloud: AppData) => Promise<unknown> | void;
@@ -129,7 +135,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onRestore = defaultRestore, onSaveFile = (d) => exportBackup(d) }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onSaveFile = (d) => exportBackup(d) }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -574,7 +580,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
           <p><strong>Ce qui est enregistré :</strong> ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p>
           <p><strong>Où :</strong> dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p>
-          <p><strong>Qui voit quoi :</strong> Lisa voit ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p>
+          <p><strong>Qui voit quoi :</strong> Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p>
           <p><strong>À quoi ça sert :</strong> récupérer tes séances si ton téléphone casse. Ton téléphone reste la référence : la copie en ligne ne le modifie jamais.</p>
           <p><strong>Tes droits :</strong> tu pourras télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne (bientôt dans l’app). Pour toute question, écris à Lisa.</p>
         </div>
@@ -804,5 +810,11 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     </Shell>
   );
 };
+
+const AccountFlow = (props: Props) => (
+  <EmbeddedContext.Provider value={!!props.embedded}>
+    <AccountFlowInner {...props} />
+  </EmbeddedContext.Provider>
+);
 
 export default AccountFlow;

@@ -1,11 +1,42 @@
+import { useState } from 'react';
+import { UserRound } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import type { AppData } from '@/lib/types';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
 
-// Onglet Amis : le compte se crée à l'accueil du premier lancement, jamais ici. L'onglet ne propose
-// que la connexion et la page du compte (sauvegarde, déconnexion).
-const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean }) => (
-  <AccountFlow {...props} allowSignup={false} />
-);
+// Onglet Amis : le compte se crée à l'accueil du premier lancement, jamais ici. Tout ce qui touche au compte
+// (dernière sauvegarde, déconnexion, données personnelles, sauvegardes, suppression) est dans la feuille
+// « Mon compte », ouverte par l'icône en haut à droite et refermée en la faisant glisser vers le bas.
+const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean }) => {
+  const [open, setOpen] = useState(false);
+  const available = props.available ?? cloudAccountsAvailable();
+  // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
+  if (props.isDemoMode || (!props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
+  return (
+    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold text-foreground">Amis</h1>
+        <button type="button" aria-label="Mon compte" onClick={() => setOpen(true)}
+          className="touch-target w-11 h-11 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center text-accent-blue">
+          <UserRound size={22} />
+        </button>
+      </div>
+      <p className="text-sm text-muted-foreground leading-relaxed">
+        Bientôt : suivre les séances de tes amis. En attendant, ton compte garde ta sauvegarde en ligne.
+      </p>
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerContent className="max-h-[92dvh]">
+          <DrawerTitle className="sr-only">Mon compte</DrawerTitle>
+          <DrawerDescription className="sr-only">Ta sauvegarde en ligne et tes données personnelles. Fais glisser vers le bas pour fermer.</DrawerDescription>
+          <div className="overflow-y-auto px-4 pb-6">
+            {open && <AccountFlow {...props} allowSignup={false} embedded />}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </div>
+  );
+};
 
 export default FriendsTab;

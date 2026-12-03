@@ -10,10 +10,10 @@ import { createRestReader, type RestReader } from './restReader';
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
 // des cases ci-dessous = changer cette version, pour pouvoir redemander un accord.
-export const CONSENT_VERSION = '2026-12-v3';
+export const CONSENT_VERSION = '2026-12-v4';
 // Une seule case (choix de Lisa) ; texte écrit par Lisa, repris mot pour mot. Toute modification = nouvelle version ci-dessus.
 export const CONSENT_TEXT =
-  'J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail. Mes amis pourront voir mes séances.';
+  'J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail et mon pseudo. Mes amis pourront voir mes séances.';
 
 // ───────────────────────── Résultats sans exception ─────────────────────────
 /** `message` = titre court ; `detail` = sous-ligne facultative (affichée sous le titre). */

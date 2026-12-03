@@ -105,7 +105,7 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
         <SheetDescription className="sr-only">Ce qui est enregistré, où, et pour combien de temps.</SheetDescription>
       </SheetHeader>
       <ul className="text-sm text-foreground/90 leading-relaxed mt-3 space-y-3">
-        <li><b>Qui voit quoi :</b> Lisa voit seulement ton e-mail et ton pseudo.</li>
+        <li><b>Qui voit quoi :</b> Lisa voit uniquement ton adresse e-mail et ton pseudo.</li>
         <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
         <li><b>Où :</b> serveurs en Europe.</li>
         <li><b>Combien de temps :</b> jusqu’à la suppression de ton compte.</li>
@@ -198,6 +198,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           <Notice message={p.message} />
           <div className="onb-tip">
             <p>Regarde dans tes courriers indésirables (spams) et dans l’onglet « Promotions ».</p>
+            <p className="mt-2">Le message vient de <b>no-reply@mail.muscu-lisa.fr</b>.</p>
           </div>
           {p.info && <Notice message={p.info} tone="ok" />}
           {resendRow(reset ? 'reset' : 'signup')}

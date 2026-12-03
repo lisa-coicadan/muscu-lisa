@@ -49,9 +49,9 @@ describe('aides de formulaire', () => {
     const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consent: false });
     expect(Object.keys(e).sort()).toEqual(['consent', 'email', 'password', 'pseudo']);
   });
-  it('texte de consentement : celui de Lisa, mot pour mot, en version v3', () => {
-    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail. Mes amis pourront voir mes séances.');
-    expect(CONSENT_VERSION).toBe('2026-12-v3');
+  it('texte de consentement : celui de Lisa, mot pour mot, en version v4', () => {
+    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail et mon pseudo. Mes amis pourront voir mes séances.');
+    expect(CONSENT_VERSION).toBe('2026-12-v4');
   });
   it('messages fixés par la maquette', () => {
     expect(validateSignup({ email: 'a@b.fr', password: '123456', pseudo: 'L', consent: true }).password).toBe('8 caractères minimum (il en manque 2).');
