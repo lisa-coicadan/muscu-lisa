@@ -185,4 +185,21 @@ describe('parcours de compte', () => {
     click('Sauvegarder maintenant');
     expect(await screen.findByRole('alert')).toHaveTextContent(/n’a pas été modifiée/);
   });
+
+  it('envoi différé : à la connexion rien ne part, l’accueil est prévenu ; l’envoi démarre quand uploadNow passe à vrai', async () => {
+    const onReady = vi.fn();
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: null, lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+      markImportCompleted: vi.fn(async () => ({ ok: true, value: undefined })),
+    });
+    const props = { data: dataWith(2), service: svc, deferUpload: true, onAccountReady: onReady };
+    const { container, rerender } = render(<FriendsTab {...props} />);
+    await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    expect(svc.sync).not.toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
+    rerender(<FriendsTab {...props} uploadNow />);
+    expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
+    expect(svc.sync).toHaveBeenCalledTimes(1);
+  });
 });

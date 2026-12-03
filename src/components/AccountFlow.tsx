@@ -14,7 +14,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'account' | 'privacy';
+  | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy';
 
 const appVersion = () =>
   document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined;
@@ -90,9 +90,18 @@ interface Props {
   available?: boolean;
   /** Création de compte : proposée à l'accueil du premier lancement, jamais depuis l'onglet Amis. */
   allowSignup?: boolean;
+  /**
+   * Accueil du premier lancement : le compte se crée AVANT que l'historique existe. Avec deferUpload,
+   * rien n'est envoyé à la création/connexion : le parcours appelle onAccountReady puis n'affiche plus rien
+   * (l'accueil reprend la main). Quand l'historique est saisi ou importé ET vérifié, l'accueil passe
+   * uploadNow={true} : l'envoi démarre alors, avec les mêmes garde-fous.
+   */
+  deferUpload?: boolean;
+  onAccountReady?: () => void;
+  uploadNow?: boolean;
 }
 
-const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true }: Props) => {
+const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -128,6 +137,15 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadCount, setUploadCount] = useState(0);
   const uploadRunning = useRef(false);
+  const deferRef = useRef({ deferUpload, onAccountReady, uploadNow });
+  deferRef.current = { deferUpload, onAccountReady, uploadNow };
+  const runUploadRef = useRef<() => void>(() => {});
+  // Étape « envoi » : différée si l'accueil le demande et que l'historique n'est pas encore prêt.
+  const uploadStep = (): View => {
+    const d = deferRef.current;
+    if (d.deferUpload && !d.uploadNow) { d.onAccountReady?.(); return 'ready'; }
+    return 'upload';
+  };
 
   const total = sessionCount(data);
   const gate = canStartAccount(data, startFromScratch);
@@ -154,11 +172,19 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
       if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
-      setView(p.value.importCompletedAt ? 'account' : 'upload');
+      setView(p.value.importCompletedAt ? 'account' : uploadStep());
     })();
     const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView('home'); } });
     return () => { alive = false; off(); };
   }, [svc, isDemoMode]);
+
+  // L'accueil a fini de préparer l'historique : l'envoi démarre tout seul.
+  useEffect(() => {
+    if (uploadNow && view === 'ready') { setUploadState('idle'); setView('upload'); }
+  }, [uploadNow, view]);
+  useEffect(() => {
+    if (uploadNow && view === 'upload' && uploadState === 'idle') runUploadRef.current();
+  }, [uploadNow, view, uploadState]);
 
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -216,7 +242,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     const s = await svc.getSession();
     setSession(s);
     // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
-    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset('upload'); }
+    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep()); }
     else { reset('finishProfile'); }
   });
 
@@ -236,7 +262,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
     setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
-    reset(p.value.importCompletedAt ? 'account' : 'upload');
+    reset(p.value.importCompletedAt ? 'account' : uploadStep());
   });
 
   const doForgot = () => guarded(async () => {
@@ -263,7 +289,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     if (p.ok && p.value?.consentVersion) {
       setPseudo(p.value.pseudo);
       setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
-      reset(p.value.importCompletedAt ? 'account' : 'upload');
+      reset(p.value.importCompletedAt ? 'account' : uploadStep());
     } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
   });
 
@@ -271,7 +297,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent });
     setErrors({ pseudo: errs.pseudo, consent: errs.consent });
     if (errs.pseudo || errs.consent) return;
-    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset('upload'); }
+    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep()); }
   });
 
   const runUpload = async () => {
@@ -295,6 +321,8 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
       }
     } finally { uploadRunning.current = false; }
   };
+
+  runUploadRef.current = () => { void runUpload(); };
 
   const doSyncNow = async () => {
     if (uploadRunning.current) return;
@@ -337,6 +365,8 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
     </Field>
   );
+
+  if (view === 'ready') return null;
 
   if (view === 'privacy') {
     return (
