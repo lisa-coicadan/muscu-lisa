@@ -332,6 +332,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         weight: e.weight,
         supersetGroupId: e.supersetGroupId,
         supersetRole: e.supersetRole,
+        timed: e.timed,
       }));
       setWorkoutTypes(prev => prev.map(t => t.id === notesTargetId ? { ...t, exercises: parsedExercises } : t));
       setNotesTargetId(null);
@@ -379,6 +380,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           weight: e.weight,
           supersetGroupId: e.supersetGroupId,
           supersetRole: e.supersetRole,
+          timed: e.timed,
         })),
         programId: activeProgramId ?? undefined,
       }));
@@ -1144,6 +1146,15 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                         className="w-3.5 h-3.5 accent-accent-purple"
                                       />
                                       <InfinityIcon size={10} className="text-accent-purple" /> Max de reps
+                                    </label>
+                                    <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                      <input
+                                        type="checkbox"
+                                        checked={!!subEx.timed}
+                                        onChange={e => updateExercise(ti, subExIdx, 'timed', e.target.checked)}
+                                        className="w-3.5 h-3.5 accent-accent-purple"
+                                      />
+                                      ⏱ Au temps
                                     </label>
                                     {renderEquipmentFields(subEx)}
                                   </div>

@@ -1,14 +1,29 @@
 // Parses freeform session notes into a structured workout. The first non-blank line is
 // always the session name. One exercise per line after that, order is flexible
-// ("Nom : SxR", "Nom SxR", "SxR Nom"). Weight is only recognized when followed by "kg".
-// "+" joins two exercises into a superset; if the second clause has only one number,
-// it's read as reps and inherits the set count from the first (sets are always shared
-// across a superset pair, matching the app's superset model). A lone "Nx" (no second
-// number) is read as sets with reps left unknown (0, to fill in manually); a lone "xN"
-// (no leading number) is read as reps with sets left unknown. Lines that don't match any
-// pattern are excluded and returned as `unrecognizedLines` instead of being guessed.
+// ("Nom : SxR", "Nom SxR", "SxR Nom"). Weight is only recognized when followed by "kg"
+// (or introduced by "@" with a number above 10). "+" joins two exercises into a superset;
+// if the second clause has only one number, it's read as reps and inherits the set count
+// from the first (sets are always shared across a superset pair, matching the app's
+// superset model). A lone "Nx" (no second number) is read as sets with reps left unknown
+// (0, to fill in manually); a lone "xN" (no leading number) is read as reps with sets left
+// unknown. Lines that don't match any pattern are excluded and returned as
+// `unrecognizedLines` instead of being guessed.
 // Bracketed fragments like "[ ]" or "[x]" (common checklist copy-paste artifacts) are
 // stripped from every line before parsing.
+//
+// Extended rules (agreed with Lisa, Dec 2026) so notes copied from ChatGPT/Gemini or typed
+// by a beginner read correctly:
+//  - rep/set ranges ("6–10", "8 à 12") → the middle (rounded half up);
+//  - "4 séries de 8" / "4 sets of 8" / "3*8" / "3x8 x 60kg" / "3 × 8 (60kg)" / "3x8 @ 60";
+//  - rest ("repos 2 min"), tempo, RPE/RIR and any comment after the numbers are dropped
+//    so they never pollute the exercise name (the app has no field for them);
+//  - methods are RECOGNIZED and returned as hints (method / dropset / unilateral / amrap…);
+//    the caller decides whether to apply them (Complet) or ignore them (Simple);
+//  - "A ou B" keeps the full name and lists the options in `alternatives`, so the
+//    verification screen can ask which one to keep;
+//  - tables pasted from Excel/Gemini (tab- or pipe-separated) are read row by row;
+//  - several sessions in one paste: "Séance N :", "Jour N", "Lundi :" markers, or short
+//    title lines followed by their exercises.
 
 export interface ParsedExercise {
   name: string;
@@ -17,12 +32,28 @@ export interface ParsedExercise {
   weight?: number;
   supersetGroupId?: string;
   supersetRole?: 'A' | 'B';
+  /** Method named in the notes; only a hint — applying it is the caller's job (Complet mode). */
+  method?: '531' | 'cluster' | 'emom';
+  /** Cluster: number of mini-sets per set ("3 séries de (3 x 3)" → 3). */
+  clusterMiniSets?: number;
+  /** EMOM duration in minutes. */
+  emomMinutes?: number;
+  dropset?: boolean;
+  unilateral?: boolean;
+  amrap?: boolean;
+  /** Time-based exercise ("3x45s", "gainage 1 min"): `reps` then holds the SECONDS per set. */
+  timed?: boolean;
+  /** "Tractions ou tirage vertical" → ['Tractions', 'tirage vertical'] (name keeps the full text). */
+  alternatives?: string[];
 }
 
 export interface ParseNotesResult {
   sessionName: string | null;
   exercises: ParsedExercise[];
   unrecognizedLines: string[];
+  /** Lines that describe cardio ("Course 30 min"): a programme only holds strength sessions,
+   *  so these are set aside (not exercises) and listed separately for the verification screen. */
+  cardioLines?: string[];
 }
 
 interface Clause {
@@ -32,22 +63,248 @@ interface Clause {
   weight?: number;
 }
 
+type Hints = Partial<
+  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'unilateral' | 'amrap' | 'timed'>
+>;
+
 const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*kg\b/i;
 const FULL_SETS_REPS_RE = /(\d+)\s*[x×]\s*(\d+)/i;
 const SETS_ONLY_RE = /(\d+)\s*[x×](?!\s*\d)/i; // e.g. "4x tractions" — reps unknown
 const REPS_ONLY_RE = /(?<!\d)[x×]\s*(\d+)/i; // e.g. "x12 tractions" — sets unknown
-const BULLET_RE = /^(?:[-*•]|\d+[.)])\s*/;
+const REPS_WORD_RE = /(?<![\d.,])(\d+)\s*(?:reps?|répétitions?|rép)\b/i; // e.g. "12 reps" — sets unknown
+const BULLET_RE = /^(?:[-*•–]|\d+[.)])\s*/;
 const BRACKETS_RE = /\[[^\]]*\]/g;
 const EDGE_PUNCT_RE = /^[:\-–—]+|[:\-–—]+$/g;
+
+const middle = (a: number, b: number) => Math.round((a + b) / 2);
 
 // Strips bullet markers and bracketed fragments (checklist copy-paste artifacts like
 // "[ ]" or "[x]") from a raw line, and collapses the resulting whitespace.
 function stripArtifacts(rawLine: string): string {
   return rawLine
+    .trim()
     .replace(BULLET_RE, '')
     .replace(BRACKETS_RE, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// ---------------------------------------------------------------- tables
+
+const HEADER_CELL_RE = /^(?:format\s*\/\s*)?(?:exercice|prescription|s[ée]ries?|reps?|r[ée]p[ée]titions?|repos|focus|note|notes|charge|poids)\b/i;
+
+// A tab- or pipe-separated row (Excel, Gemini tables) becomes "Name : spec cell". Header
+// and separator rows return null (silently skipped, not reported as unrecognized).
+function tableRowToLine(raw: string): string | null | undefined {
+  const isPipe = /^\s*\|.*\|\s*$/.test(raw);
+  if (!raw.includes('\t') && !isPipe) return undefined;
+  if (/^[\s|:\-–—]+$/.test(raw)) return null;
+  const cells = (isPipe ? raw.trim().replace(/^\||\|$/g, '').split('|') : raw.split('\t'))
+    .map(c => c.replace(BRACKETS_RE, '').replace(/\s+/g, ' ').trim());
+  const nonEmpty = cells.filter(c => c.length > 0);
+  if (nonEmpty.length < 2) return undefined;
+  if (nonEmpty.filter(c => HEADER_CELL_RE.test(c)).length >= 2) return null;
+  const name = cells[0] || nonEmpty[0];
+  const specCell = cells.slice(1).find(
+    c => /\d+\s*[x×]\s*\d|\d+\s*[x×](?!\s*\d)|s[ée]ries?|\bsets?\b|\breps?\b|chaque minute|cycle|5\s*\/\s*3\s*\/\s*1|\d+\s*\/\s*\d+\s*\/\s*\d+/i.test(c),
+  );
+  if (!specCell) return `${name}`;
+  // "Superset : A + B" with "3 × 15 + 3 × 10": each exercise gets its own spec
+  const nameParts = name.split(/\s+\+\s+/);
+  const specParts = specCell.split(/\s+\+\s+/);
+  if (nameParts.length === 2 && specParts.length === 2 && specParts.every(sp => /\d\s*[x×]\s*\d/.test(sp))) {
+    return `${nameParts[0]} ${specParts[0]} + ${nameParts[1]} ${specParts[1]}`;
+  }
+  return `${name} : ${specCell}`;
+}
+
+// ---------------------------------------------------------------- hints & normalizing
+
+// Removes everything hint-related from the text and records what was found.
+function extractHints(input: string): { text: string; hints: Hints; explicitSuperset: boolean; tag?: string; rounds?: number } {
+  let text = input;
+  const hints: Hints = {};
+  let explicitSuperset = false;
+  let tag: string | undefined;
+  let rounds: number | undefined;
+
+  // 5/3/1 (before anything digit-based can misread it)
+  if (/\b5\s*\/\s*3\s*\/\s*1\b/.test(text)) {
+    hints.method = '531';
+    text = text.replace(/\b5\s*\/\s*3\s*\/\s*1\b/g, ' ');
+    // "selon cycle (dernière série AMRAP)" is a comment about the cycle, not the exercise
+    text = text.replace(/\bselon\s+(?:le\s+)?cycle\b/gi, ' ');
+  }
+
+  // Superset prefix / tag: "Superset A1 — Nom", "Superset : A + B", "A2. Nom"
+  const sup = text.match(/^\s*(?:superset|SS)\b\s*(?:([A-D])\s*([12])\b)?\s*,?\s*(?:[x×]\s*(\d+)\s*(?:tours?)?|(\d+)\s*(?:tours?|rounds?))?\s*[:\-–—.)]*\s*/i);
+  if (sup) {
+    explicitSuperset = true;
+    if (sup[1]) tag = `${sup[1].toUpperCase()}${sup[2]}`;
+    const r = sup[3] ?? sup[4];
+    if (r) rounds = parseInt(r, 10);
+    text = text.slice(sup[0].length);
+  } else {
+    const t = text.match(/^\s*([A-D])\s*([12])\s*[:\-–—.)]\s*/);
+    if (t) {
+      tag = `${t[1].toUpperCase()}${t[2]}`;
+      text = text.slice(t[0].length);
+    }
+  }
+
+  // Dropset — drop the whole phrase, including a leading "+" so it isn't read as a superset
+  const dropRe = /(?:[+,;]|\bpuis\b|\bet\b)?\s*(?:\d+\s*)?(?:drop[\s-]?sets?|DS)\b(?:\s+(?:sur|à|a|en)\s+(?:la|le|l')\s*[^,.;()]*)?/gi;
+  if (dropRe.test(text)) {
+    hints.dropset = true;
+    text = text.replace(dropRe, ' ');
+  }
+
+  // Cluster: "3 séries de (3 x 3 reps)", "3 × (4 + 4 + 4)", then the bare word
+  const clusterA = /(\d+)\s*(?:s[ée]ries?\s*(?:de|x|×)?\s*|[x×]\s*)\(\s*(\d+)\s*[x×]\s*(\d+)\s*(?:reps?|répétitions?)?\s*\)/i;
+  const clusterB = /(\d+)\s*[x×]\s*\(\s*(\d+(?:\s*[+/]\s*\d+)+)\s*\)/;
+  const clusterC = /(\d+)\s*s[ée]ries?\s*de\s*(\d+(?:\s*\+\s*\d+)+)\s*(?:reps?|répétitions?)?/i;
+  const clusterD = /(\d+\s*reps?(?:\s*[,+]\s*\d+\s*s(?:ec\w*)?(?:\s+(?:de\s+)?repos)?\s*[,+]\s*\d+\s*reps?)+)/i;
+  const ca = text.match(clusterA);
+  const cb = text.match(clusterB);
+  const cc = text.match(clusterC);
+  const cd = text.match(clusterD);
+  if (ca) {
+    hints.method = 'cluster';
+    hints.clusterMiniSets = parseInt(ca[2], 10);
+    text = text.replace(clusterA, `${ca[1]}x${ca[3]}`);
+  } else if (cb) {
+    const parts = cb[2].split(/[+/]/).map(p => parseInt(p, 10));
+    hints.method = 'cluster';
+    hints.clusterMiniSets = parts.length;
+    text = text.replace(clusterB, `${cb[1]}x${parts[0]}`);
+  } else if (cc) {
+    const parts = cc[2].split('+').map(p => parseInt(p, 10));
+    hints.method = 'cluster';
+    hints.clusterMiniSets = parts.length;
+    text = text.replace(clusterC, `${cc[1]}x${parts[0]}`);
+  } else if (cd && /\bcluster\b/i.test(text)) {
+    // "4 reps, 15 s, 4 reps, 15 s, 4 reps" (+ "faire 3 clusters" or a leading "3 × 12")
+    const repsList = [...cd[1].matchAll(/(\d+)\s*reps?/gi)].map(m => parseInt(m[1], 10));
+    let sets = 0;
+    const faire = text.match(/\bfaire\s+(\d+)\s*clusters?/i);
+    const lead = text.match(/(\d+)\s*[x×]\s*\d+(?=\s*:)/);
+    if (faire) { sets = parseInt(faire[1], 10); text = text.replace(faire[0], ' '); }
+    else if (lead) { sets = parseInt(lead[1], 10); text = text.replace(lead[0], ' '); }
+    hints.method = 'cluster';
+    hints.clusterMiniSets = repsList.length;
+    text = text.replace(cd[1], `${sets}x${repsList[0]}`);
+  }
+  if (/\bcluster\b/i.test(text)) {
+    hints.method = hints.method ?? 'cluster';
+    text = text.replace(/\bcluster\b/gi, ' ');
+  }
+
+  // EMOM
+  if (/\bemom\b/i.test(text)) {
+    hints.method = 'emom';
+    const m = text.match(/\bemom\b\s*(\d+)\s*(?:min\w*|['′’])?/i) ?? text.match(/(?:pendant|sur)\s*(\d+)\s*min\w*/i);
+    if (m) hints.emomMinutes = parseInt(m[1], 10);
+    text = text
+      .replace(/\bemom\b\s*(?:\d+\s*(?:min\w*|['′’])?)?\s*[,:]?/gi, ' ')
+      .replace(/(?:chaque|toutes les|à chaque)\s+minute\s*:?/gi, ' ')
+      .replace(/(?:pendant|sur)\s*\d+\s*min\w*/gi, ' ');
+  }
+
+  // AMRAP (only meaningful outside 5/3/1, where it describes the cycle's last set)
+  if (/\bamrap\b/i.test(text)) {
+    if (hints.method !== '531') hints.amrap = true;
+    text = text.replace(/\(?\s*(?:derni[èe]re\s+s[ée]rie\s+)?amrap\s*\)?/gi, ' ');
+  }
+
+  // Unilateral
+  const uniRe = /(?:\bpar\s+(?:jambe|c[ôo]t[ée]|bras)|\bchaque\s+(?:jambe|c[ôo]t[ée]|bras)|\/\s*(?:jambe|c[ôo]t[ée]|bras)|\bunilat[ée]ral(?:e|es|aux)?)(?![\p{L}])/giu;
+  if (uniRe.test(text)) {
+    hints.unilateral = true;
+    text = text.replace(uniRe, ' ');
+  }
+  text = text.replace(/\bchacun(?:e)?\b/gi, ' ');
+
+  // Added weight ("lestées +10kg", "+" glued to the number): must not look like a superset
+  text = text.replace(/(?<![\w)])\+(\d+(?:[.,]\d+)?\s*kg\b)/gi, ' $1');
+
+  // Time-based sets ("3x45s", "x 30 sec")
+  text = text
+    .replace(/([x×]\s*)(\d+)\s*[–-]\s*(\d+)(\s*(?:s|sec\w*)\b)/gi, (m, pre, a, b, post) =>
+      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m)
+    .replace(/([x×]\s*)(\d+)\s*min(?:utes?)?\b(?!\s*\d)/gi, (_m, pre, n) => `${pre}${parseInt(n, 10) * 60}s`);
+  const timeRe = /([x×]\s*)(\d+)\s*(?:s|sec\w*)\b/i;
+  const tm = text.match(timeRe);
+  if (tm) {
+    hints.timed = true;
+    text = text.replace(timeRe, `$1${parseInt(tm[2], 10)}`);
+  }
+
+  // Sets/reps spellings → "SxR"
+  text = text
+    .replace(/(\d+)\s*(?:s[ée]ries?|series|sets?)\s*(?:de|d'|of|x|×)\s*(\d+)/gi, '$1x$2')
+    .replace(/(\d)\s*\*\s*(\d)/g, '$1x$2');
+
+  // "10/10/8" → as many sets as numbers, reps = first (3x10 prefix, if any, is absorbed)
+  text = text.replace(/(?:(\d+)\s*[x×]\s*)?(?<![\d/])(\d+)((?:\s*\/\s*\d+){2,})(?![\d/])/g, (_m, _s, first, rest) => {
+    const count = 1 + rest.split('/').filter((p: string) => p.trim()).length;
+    return `${count}x${first}`;
+  });
+
+  // Ranges → middle. Reps after "x", sets before "x", "N à M reps".
+  text = text
+    .replace(/([x×]\s*)(\d+)\s*(?:[–-]|à)\s*(\d+)(?!\d|[.,]\d|\s*kg)/gi, (m, pre, a, b) =>
+      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${middle(parseInt(a, 10), parseInt(b, 10))}` : m)
+    .replace(/(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*[x×]\s*[\d(])/gi, (m, a, b, post) =>
+      parseInt(b, 10) > parseInt(a, 10) ? `${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m)
+    .replace(/(?<![\d.,])(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*(?:reps?|répétitions?)\b)/gi, (m, a, b, post) =>
+      parseInt(b, 10) > parseInt(a, 10) ? `${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m);
+
+  // "x 60kg" (stray multiplication sign before a weight)
+  text = text.replace(/\s[x×]\s*(?=\d+(?:[.,]\d+)?\s*kg\b)/gi, ' ');
+
+  // "@ 60" → weight if above 10, otherwise an RPE (ignored)
+  text = text.replace(/@\s*(\d+(?:[.,]\d+)?)(?!\s*kg)\b/gi, (_m, n) =>
+    parseFloat(n.replace(',', '.')) > 10 ? ` ${n}kg` : ' ');
+
+  // Effort / tempo / rest: dropped
+  text = text
+    .replace(/\b(?:RPE|RIR)\s*\d+(?:[.,]\d+)?/gi, ' ')
+    .replace(/\btempo\s*:?\s*\d(?:\s*[-–]\s*\d)+/gi, ' ')
+    .replace(/,?\s*\b(?:repos|pause|rest)\b.*$/i, ' ');
+
+  return { text: text.replace(/\s+/g, ' ').trim().replace(/[.;]+$/, ''), hints, explicitSuperset, tag, rounds };
+}
+
+// ---------------------------------------------------------------- clause parsing
+
+// Cuts a trailing comment: anything after ", " / ". " / "; " that follows the numbers.
+function cutComment(rest: string): string {
+  const m = rest.match(/[,;]\s|\.\s/);
+  return m && m.index !== undefined ? rest.slice(0, m.index) : rest.replace(/\.$/, '');
+}
+
+function finalName(raw: string): string {
+  const cleaned = raw
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\b(?:reps?|répétitions?)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.replace(/^[:\-–—,.;\s]+|[:\-–—,.;\s]+$/g, '').trim();
+}
+
+// "Développé couché — : semaine 1 …" / "DC : suivre les % du cycle" → the exercise name only:
+// the text up to the first ":" / ";" / "," / " — " that sits outside parentheses.
+function headName(raw: string): string {
+  let depth = 0;
+  let cut = raw.length;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (c === ':' || c === ';' || c === ',')) { cut = i; break; }
+    else if (depth === 0 && /[—–]/.test(c) && i > 2 && raw.slice(0, i).replace(/[\s—–-]/g, '').length > 2) { cut = i; break; }
+  }
+  return finalName(raw.slice(0, cut));
 }
 
 function parseClause(raw: string): Clause | null {
@@ -57,54 +314,118 @@ function parseClause(raw: string): Clause | null {
   const weightMatch = rest.match(WEIGHT_RE);
   if (weightMatch && weightMatch.index !== undefined) {
     weight = parseFloat(weightMatch[1].replace(',', '.'));
-    rest = (rest.slice(0, weightMatch.index) + rest.slice(weightMatch.index + weightMatch[0].length)).trim();
+    rest = (rest.slice(0, weightMatch.index) + ' ' + rest.slice(weightMatch.index + weightMatch[0].length)).trim();
   }
 
   let sets: number | undefined;
   let reps: number | undefined;
+  let before = rest;
+  let after = '';
 
   const fullMatch = rest.match(FULL_SETS_REPS_RE);
   if (fullMatch && fullMatch.index !== undefined) {
     sets = parseInt(fullMatch[1], 10);
     reps = parseInt(fullMatch[2], 10);
-    rest = (rest.slice(0, fullMatch.index) + rest.slice(fullMatch.index + fullMatch[0].length)).trim();
+    before = rest.slice(0, fullMatch.index);
+    after = rest.slice(fullMatch.index + fullMatch[0].length);
   } else {
     const setsOnlyMatch = rest.match(SETS_ONLY_RE);
     if (setsOnlyMatch && setsOnlyMatch.index !== undefined) {
       sets = parseInt(setsOnlyMatch[1], 10);
-      rest = (rest.slice(0, setsOnlyMatch.index) + rest.slice(setsOnlyMatch.index + setsOnlyMatch[0].length)).trim();
+      before = rest.slice(0, setsOnlyMatch.index);
+      after = rest.slice(setsOnlyMatch.index + setsOnlyMatch[0].length);
     } else {
-      const repsOnlyMatch = rest.match(REPS_ONLY_RE);
+      const repsOnlyMatch = rest.match(REPS_ONLY_RE) ?? (/,\s/.test(rest) ? null : rest.match(REPS_WORD_RE));
       if (repsOnlyMatch && repsOnlyMatch.index !== undefined) {
         reps = parseInt(repsOnlyMatch[1], 10);
-        rest = (rest.slice(0, repsOnlyMatch.index) + rest.slice(repsOnlyMatch.index + repsOnlyMatch[0].length)).trim();
+        before = rest.slice(0, repsOnlyMatch.index);
+        after = rest.slice(repsOnlyMatch.index + repsOnlyMatch[0].length);
       }
     }
   }
 
-  const name = rest.replace(EDGE_PUNCT_RE, '').replace(/\s+/g, ' ').trim();
+  // Name before the numbers: the trailing text is a comment and is dropped, except a bare
+  // number ("Squat 3x5 40", not read as a weight) or a short equipment tag "(haltères)".
+  // Name after the numbers ("3x10 Overhead press") is cut at its first comment break.
+  let name = finalName(before);
+  if (name) {
+    const tail = cutComment(after).trim();
+    if (/^[\d\s.,]+$/.test(tail) || /^\([^)\d%]{1,30}\)$/.test(tail)) name = finalName(`${name} ${tail}`);
+  } else {
+    name = finalName(cutComment(after));
+  }
   if (!name) return null;
   return { name, sets, reps, weight };
 }
 
-function parseLine(line: string): ParsedExercise[] | null {
+function alternativesOf(name: string): string[] | undefined {
+  // Only split outside parentheses ("(barre ou haltères)" is equipment, not a choice)
+  const flat = name.replace(/\([^)]*\)/g, m => m.replace(/\s/g, '\u0000'));
+  const parts = flat.split(/\s+ou\s+|\s+\/\s+/i).map(p => p.replace(/\u0000/g, ' ').trim()).filter(Boolean);
+  return parts.length > 1 ? parts : undefined;
+}
+
+interface ParsedLine {
+  exercises: ParsedExercise[];
+  tag?: string;
+}
+
+function parseLine(line: string): ParsedLine | null {
   if (!line) return null;
 
-  const plusIndex = line.indexOf('+');
+  const { text, hints, explicitSuperset, tag, rounds } = extractHints(line);
+  const hasMethod = hints.method !== undefined;
+  const hasNumbers = /\d/.test(text);
+  if (!hasNumbers && !hasMethod) return null;
+
+  const withHints = (ex: ParsedExercise): ParsedExercise => {
+    const out: ParsedExercise = { ...ex, ...hints };
+    const alts = alternativesOf(out.name);
+    if (alts) out.alternatives = alts;
+    return out;
+  };
+
+  // 5/3/1: the cycle (weeks, sets, reps) belongs to the method, never to the exercise.
+  if (hints.method === '531') {
+    const nm = headName(text);
+    if (!nm) return null;
+    return { exercises: [withHints({ name: nm, sets: 0, reps: 0 })], tag };
+  }
+
+  // "Superset ×3 tours : A 12–15 + B 10–15" — bare reps on each side, sets = rounds
+  const withRounds = (side: string): string => {
+    if (rounds === undefined || FULL_SETS_REPS_RE.test(side)) return side;
+    let rest = side;
+    let reps: number | undefined;
+    const range = rest.match(/(?<![\d.,])(\d+)\s*(?:[–-]|à)\s*(\d+)(?![\d.,])(?!\s*kg)/);
+    if (range && parseInt(range[2], 10) > parseInt(range[1], 10)) {
+      reps = middle(parseInt(range[1], 10), parseInt(range[2], 10));
+      rest = rest.replace(range[0], ' ');
+    } else {
+      const times = rest.match(/[x×]\s*(\d+)(?!\s*kg)/i) ?? rest.match(/(?<![\d.,])(\d+)\s*(?:reps?|répétitions?)?\s*$/i);
+      if (times) {
+        reps = parseInt(times[1], 10);
+        rest = rest.replace(times[0], ' ');
+      }
+    }
+    return reps === undefined ? side : `${rounds}x${reps} ${rest}`;
+  };
+
+  const plusIndex = text.indexOf('+');
   if (plusIndex !== -1) {
-    const rightRaw = line.slice(plusIndex + 1);
+    const rightRaw = withRounds(text.slice(plusIndex + 1));
     // A superset links exactly two exercises — a third "+" (e.g. "A + B + C") isn't a
     // shape the app's superset model supports, so reject the whole line rather than
     // silently folding the extra clause(s) into clause B's name.
     if (rightRaw.includes('+')) return null;
 
-    const a = parseClause(line.slice(0, plusIndex));
-    if (!a || (a.sets === undefined && a.reps === undefined)) return null;
+    let a = parseClause(withRounds(text.slice(0, plusIndex)));
+    if (!a) return null;
 
     let b: Clause | null = null;
     if (FULL_SETS_REPS_RE.test(rightRaw)) {
       b = parseClause(rightRaw);
-      if (b) b.sets = a.sets; // sets are always shared across the superset pair
+      if (b) b.sets = a.sets ?? b.sets; // sets are always shared across the superset pair
     } else {
       // Weight must be stripped BEFORE the bare-number-as-reps read below, or a second
       // clause like "20kg Élévations latérales" has its "20" swallowed as reps and "kg"
@@ -124,77 +445,215 @@ function parseLine(line: string): ParsedExercise[] | null {
         reps = parseInt(repsMatch[1], 10);
         rem = (rem.slice(0, repsMatch.index) + rem.slice(repsMatch.index + repsMatch[0].length)).trim();
       }
-      const name = rem.replace(EDGE_PUNCT_RE, '').replace(/\s+/g, ' ').trim();
+      const name = finalName(rem);
       if (name) b = { name, sets: a.sets, reps, weight };
     }
     if (!b) return null;
 
+    // "Superset : A + B — 3 × 12" → the shared "3x12" sits after clause B and applies to both.
+    if (a.sets === undefined && a.reps === undefined) {
+      if (!explicitSuperset || (b.sets === undefined && b.reps === undefined)) return null;
+      a = { ...a, sets: b.sets, reps: b.reps };
+      if (b.reps === undefined) b = { ...b, reps: a.reps };
+    }
+
     const groupId = `notes-${Math.random().toString(36).slice(2, 10)}`;
-    return [
-      { name: a.name, sets: a.sets ?? 0, reps: a.reps ?? 0, weight: a.weight, supersetGroupId: groupId, supersetRole: 'A' },
-      { name: b.name, sets: b.sets ?? 0, reps: b.reps ?? 0, weight: b.weight, supersetGroupId: groupId, supersetRole: 'B' },
-    ];
+    return {
+      exercises: [
+        withHints({ name: a.name, sets: a.sets ?? 0, reps: a.reps ?? 0, weight: a.weight, supersetGroupId: groupId, supersetRole: 'A' }),
+        withHints({ name: b.name, sets: b.sets ?? 0, reps: b.reps ?? 0, weight: b.weight, supersetGroupId: groupId, supersetRole: 'B' }),
+      ],
+      tag,
+    };
   }
 
-  const clause = parseClause(line);
-  if (!clause || (clause.sets === undefined && clause.reps === undefined)) return null;
-  return [{ name: clause.name, sets: clause.sets ?? 0, reps: clause.reps ?? 0, weight: clause.weight }];
+  const clause = parseClause(text);
+  if (!clause) return null;
+  if (clause.sets === undefined && clause.reps === undefined) {
+    if (!hasMethod) return null;
+    clause.name = headName(text) || clause.name;
+  }
+  // EMOM: one set per minute
+  const sets = clause.sets ?? (hints.emomMinutes ?? 0);
+  return {
+    exercises: [withHints({ name: clause.name, sets, reps: clause.reps ?? 0, weight: clause.weight })],
+    tag,
+  };
 }
 
-const SESSION_LABEL_RE = /^s[ée]ance\s*\d*\s*:?\s*/i;
+// ---------------------------------------------------------------- sessions
 
-export function parseSessionNotes(text: string): ParseNotesResult {
-  const lines = text
-    .split('\n')
-    .map(stripArtifacts)
-    .filter(line => line.length > 0);
+const SESSION_LABEL_RE = /^(?:s[ée]ance|jour|day)\s*(?:\d+|[A-D](?![a-zà-ÿ]))?\s*[:\-–—]?\s*/i;
+const WEEKDAY_RE = /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s*[:\-–—]\s*/i;
+// What starts a NEW session inside a multi-session paste. "Séance …" always did; "Jour 2",
+// "Day 2" and "Lundi :" now count too.
+const SESSION_MARKER_RE = /^(?:s[ée]ance\b|(?:jour|day)\s*(?:\d+|[A-D])\b|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s*[:\-–—])/i;
 
+function cleanTitle(firstLine: string): string {
+  let t = firstLine.replace(WEEKDAY_RE, '');
+  const stripped = t.replace(SESSION_LABEL_RE, '').replace(EDGE_PUNCT_RE, '').trim();
+  t = stripped || t;
+  // "Push — pectoraux, épaules" / "Push (Pectoraux, Épaules)" → "Push"
+  const cut = t.search(/\s[—–-]\s|\s\(/);
+  if (cut > 0) t = t.slice(0, cut);
+  t = t.replace(EDGE_PUNCT_RE, '').trim() || firstLine;
+  // "PUSH" → "Push"
+  if (t.length > 1 && t === t.toUpperCase() && /[A-ZÀ-Ý]/.test(t)) t = t[0] + t.slice(1).toLowerCase();
+  return t;
+}
+
+const CARDIO_RE = /\b(?:course|footing|running|jogging|v[ée]lo|natation|nage|rameur|ramer|marche|elliptique|corde [àa] sauter|cardio|tapis|stepper|hiit)\b.*\d|\d+\s*(?:km|min(?:utes?)?)\b.*\b(?:course|footing|v[ée]lo|natation|rameur|marche|cardio)\b/i;
+const SUPERSET_HEADER_RE = /^(?:superset|SS)\s*[A-D]?\s*[:\-–—]?\s*$/i;
+
+function normalizeLines(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split('\n')) {
+    const row = tableRowToLine(raw);
+    if (row === null) continue; // header / separator row
+    const line = stripArtifacts(row ?? raw);
+    if (line.length > 0) out.push(line);
+  }
+  return out;
+}
+
+// Links "Superset A1 …" with the next "Superset A2 …" into one pair.
+function linkTaggedSupersets(tagged: { ex: ParsedExercise; tag?: string }[]): void {
+  for (let i = 0; i < tagged.length; i++) {
+    const t = tagged[i];
+    if (!t.tag || !t.tag.endsWith('1') || t.ex.supersetGroupId) continue;
+    const letter = t.tag[0];
+    const next = tagged[i + 1];
+    if (!next || next.tag !== `${letter}2` || next.ex.supersetGroupId) continue;
+    const groupId = `notes-${Math.random().toString(36).slice(2, 10)}`;
+    t.ex.supersetGroupId = groupId;
+    t.ex.supersetRole = 'A';
+    next.ex.supersetGroupId = groupId;
+    next.ex.supersetRole = 'B';
+    const sets = t.ex.sets || next.ex.sets;
+    t.ex.sets = sets;
+    next.ex.sets = sets;
+  }
+}
+
+function parseLines(lines: string[]): ParseNotesResult {
   if (lines.length === 0) {
     return { sessionName: null, exercises: [], unrecognizedLines: [] };
   }
 
   const [firstLine, ...rest] = lines;
-  const sessionName = firstLine.replace(SESSION_LABEL_RE, '').replace(EDGE_PUNCT_RE, '').trim() || firstLine;
+  const sessionName = cleanTitle(firstLine);
 
-  const exercises: ParsedExercise[] = [];
+  const tagged: { ex: ParsedExercise; tag?: string }[] = [];
   const unrecognizedLines: string[] = [];
+  const cardioLines: string[] = [];
+  const headerAt: number[] = []; // "Superset A" alone on a line: the next two exercises are the pair
   for (const line of rest) {
+    if (SUPERSET_HEADER_RE.test(line)) {
+      headerAt.push(tagged.length);
+      continue;
+    }
     const parsed = parseLine(line);
     if (parsed) {
-      exercises.push(...parsed);
+      parsed.exercises.forEach(ex => tagged.push({ ex, tag: parsed.exercises.length === 1 ? parsed.tag : undefined }));
+    } else if (CARDIO_RE.test(line)) {
+      cardioLines.push(line);
     } else {
       unrecognizedLines.push(line);
     }
   }
+  linkTaggedSupersets(tagged);
+  for (const h of headerAt) {
+    const a = tagged[h]?.ex;
+    const b = tagged[h + 1]?.ex;
+    if (!a || !b || a.supersetGroupId || b.supersetGroupId) continue;
+    const groupId = `notes-${Math.random().toString(36).slice(2, 10)}`;
+    a.supersetGroupId = groupId;
+    a.supersetRole = 'A';
+    b.supersetGroupId = groupId;
+    b.supersetRole = 'B';
+    const sets = a.sets || b.sets;
+    a.sets = sets;
+    b.sets = sets;
+  }
 
-  return { sessionName, exercises, unrecognizedLines };
+  const result: ParseNotesResult = { sessionName, exercises: tagged.map(t => t.ex), unrecognizedLines };
+  if (cardioLines.length > 0) result.cardioLines = cardioLines;
+  return result;
 }
 
+export function parseSessionNotes(text: string): ParseNotesResult {
+  return parseLines(normalizeLines(text));
+}
+
+const isSessionMarker = (line: string) => SESSION_MARKER_RE.test(line);
+
 // Splits a paste containing several sessions back-to-back into one ParseNotesResult per
-// session, so a single paste can create multiple WorkoutTypes at once. A line is only
-// treated as a NEW session's start when it matches SESSION_LABEL_RE ("Séance", "Séance 2",
-// "Séance : ", ...) — this is the same marker parseSessionNotes already strips from a
-// single session's title, just reused here as an explicit boundary. If fewer than two such
-// marker lines are found, the whole text is treated as one session (existing behavior),
-// so ordinary single-session pastes (first line just "Push", no "Séance" prefix) are
-// unaffected.
+// session, so a single paste can create multiple WorkoutTypes at once. A new session starts:
+//  1. at each marker line ("Séance 2 :", "Jour 2", "Lundi : Pull") — when there are at least
+//     two of them;
+//  2. otherwise at each short title line (no numbers, no final period) that sits alone
+//     between blank lines and is followed by exercises — when there are at least two.
+// If neither applies, the whole text is one session (existing behavior), so ordinary
+// single-session pastes (first line just "Push") are unaffected.
 export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
-  const lines = text.split('\n').map(stripArtifacts).filter(line => line.length > 0);
+  const lines = normalizeLines(text);
   if (lines.length === 0) return [];
 
-  const sessionStarts = lines.reduce<number[]>((acc, line, i) => {
-    if (SESSION_LABEL_RE.test(line)) acc.push(i);
+  const markerStarts = lines.reduce<number[]>((acc, line, i) => {
+    if (isSessionMarker(line)) acc.push(i);
     return acc;
   }, []);
 
-  if (sessionStarts.length < 2) {
-    return [parseSessionNotes(text)];
+  if (markerStarts.length >= 2) {
+    return markerStarts.map((start, i) => {
+      const end = i + 1 < markerStarts.length ? markerStarts[i + 1] : lines.length;
+      return parseLines(lines.slice(start, end));
+    });
   }
 
-  return sessionStarts.map((start, i) => {
-    const end = i + 1 < sessionStarts.length ? sessionStarts[i + 1] : lines.length;
-    return parseSessionNotes(lines.slice(start, end).join('\n'));
-  });
+  // ALL-CAPS title lines ("PUSH", "PULL — dos / biceps", "LEGS (C)") with no blank lines
+  const capsStarts = lines.reduce<number[]>((acc, line, i) => {
+    if (/^[A-ZÀ-Ý]{3,}(?![a-zà-ÿ])/.test(line) && line.length <= 60 && !/[.;:]$/.test(line) && parseLine(line) === null) acc.push(i);
+    return acc;
+  }, []);
+  if (capsStarts.length >= 2) {
+    return capsStarts.map((start, i) => {
+      const end = i + 1 < capsStarts.length ? capsStarts[i + 1] : lines.length;
+      return parseLines(lines.slice(start, end));
+    });
+  }
+
+  // Blank-line blocks with a lone title line
+  const blocks: string[][] = [];
+  let current: string[] = [];
+  for (const raw of text.split('\n')) {
+    const row = tableRowToLine(raw);
+    if (row === null) continue;
+    const line = stripArtifacts(row ?? raw);
+    if (line.length === 0) {
+      if (current.length) blocks.push(current);
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+  if (current.length) blocks.push(current);
+
+  const isTitleBlock = (b: string[]) =>
+    b.length === 1 && b[0].length <= 60 && !/[.:]$/.test(b[0]) && !/\d\s*[x×]\s*\d/i.test(b[0]) && parseLine(b[0]) === null;
+  const titleIdx = blocks.reduce<number[]>((acc, b, i) => {
+    if (isTitleBlock(b) && i + 1 < blocks.length && !isTitleBlock(blocks[i + 1])) acc.push(i);
+    return acc;
+  }, []);
+
+  if (titleIdx.length >= 2) {
+    return titleIdx.map((start, i) => {
+      const end = i + 1 < titleIdx.length ? titleIdx[i + 1] : blocks.length;
+      return parseLines(blocks.slice(start, end).flat());
+    });
+  }
+
+  return [parseLines(lines)];
 }
 
 // Help text shown in the UI next to the notes input.
@@ -202,11 +661,12 @@ const NOTES_SYNTAX_BASE =
   `Une ligne par exercice, possibilité de l'écrire comme\n\n` +
   `  Développé couché : 3x8\n` +
   `  3x8 développé couché\n` +
+  `  4 séries de 8 développé couché\n` +
   `  Développé militaire 4x12 à 10kg\n` +
   `  3x12 Développé militaire+ 10 Élévations latérales\n\n` +
-  `(le "+" permet de créer un superset)\n\n`;
+  `(le "+" permet de créer un superset ; une fourchette comme 8-12 devient 10)\n\n`;
 const NOTES_SYNTAX_FOOTER =
-  `Une ligne non reconnue n'est pas incluse et reste éditable à la main`;
+  `Le repos et les commentaires sont ignorés. Une ligne non reconnue n'est pas incluse et reste éditable à la main`;
 
 export const NOTES_SYNTAX_HELP =
   NOTES_SYNTAX_BASE +
