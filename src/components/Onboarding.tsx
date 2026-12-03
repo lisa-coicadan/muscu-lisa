@@ -320,6 +320,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     const updateDraft = (i: number, next: DraftSession) => setDrafts(prev => prev.map((d, k) => (k === i ? next : d)));
     const cardio = drafts.flatMap(d => d.cardio);
     const total = countExercises(drafts);
+    const incomplete = drafts.some(d => d.exercises.some(missingSpec));
     return (
       <Frame onBack={() => setStep('notes')} backLabel="Retour à mes notes" dots={dots('verif')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Voilà ce qu’on a compris</h2>
@@ -342,6 +343,12 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                         {e.dropset && <span className="onb-chip">Dropset</span>}
                         {e.unilateral && <span className="onb-chip">Unilatéral</span>}
                       </div>
+                      {missingSpec(e) && (
+                        <MissingSpec
+                          exercise={e}
+                          onChange={(sets, reps) => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, sets, reps } : x)) })}
+                        />
+                      )}
                       {e.alternatives && (
                         <fieldset className="mt-2">
                           <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
@@ -385,7 +392,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             <ul className="mt-2 text-xs text-muted-foreground list-disc pl-5">{cardio.map((l, i) => <li key={i}>{l}</li>)}</ul>
           </div>
         )}
-        <button className={primaryBtn} disabled={total === 0} onClick={afterVerif}>Continuer <ChevronRight size={20} /></button>
+        {incomplete && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Complète les lignes ci-dessus pour continuer.</p>}
+        <button className={primaryBtn} disabled={total === 0 || incomplete} onClick={afterVerif}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -466,6 +474,30 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       </div>
       <button className={primaryBtn} onClick={() => onComplete(partial(mode))}>Démarrer</button>
     </Frame>
+  );
+};
+
+/** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; on les demande sous l'exercice. */
+const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || !e.reps);
+
+const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (sets: number, reps: number) => void }) => {
+  const num = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g, ''), 10) || 0));
+  const unit = exercise.timed ? 'secondes' : 'répétitions';
+  return (
+    <div className="onb-missing" role="group" aria-label={`À compléter : ${exercise.name}`}>
+      {!exercise.sets && (
+        <label>
+          <span>Combien de séries ?</span>
+          <input inputMode="numeric" value={exercise.sets || ''} onChange={e => onChange(num(e.target.value), exercise.reps)} aria-label={`Séries : ${exercise.name}`} />
+        </label>
+      )}
+      {!exercise.reps && (
+        <label>
+          <span>Combien de {unit} ?</span>
+          <input inputMode="numeric" value={exercise.reps || ''} onChange={e => onChange(exercise.sets, num(e.target.value))} aria-label={`${exercise.timed ? 'Secondes' : 'Répétitions'} : ${exercise.name}`} />
+        </label>
+      )}
+    </div>
   );
 };
 

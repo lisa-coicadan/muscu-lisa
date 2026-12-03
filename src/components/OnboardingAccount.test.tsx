@@ -118,6 +118,7 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
   it('« Rien reçu ? » n’est pas cliquable pendant le compte à rebours', async () => {
     await toCode(fake());
     expect(screen.queryByRole('button', { name: 'Rien reçu ?' })).toBeNull();
-    expect(screen.getByText(/Renvoyer dans 0:/)).toBeTruthy();
+    expect(screen.getByText(/Renvoyer dans (1:00|0:)/)).toBeTruthy();
+    expect(screen.getByText('Rien reçu ?').className).toContain('idle'); // gris tant que le chrono tourne
   });
 });

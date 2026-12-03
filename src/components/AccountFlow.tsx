@@ -9,7 +9,7 @@ import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
-  CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
+  CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
@@ -279,7 +279,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const prev = lastSignup.current;
     if (prev && prev.email === email && prev.password === password && Date.now() - prev.at < 55 * 60_000) { reset('code'); return; }
     const r = await svc.signUp(email, password, signupPseudo);
-    if (!r.ok) { setMessage(errMsg(r)); return; }
+    // « Trop de demandes » : un code est déjà parti il y a moins d'une minute, on passe à l'écran du code sans message rouge.
+    if (r.ok === false && r.message !== MESSAGES.tooManyMails.title) { setMessage(errMsg(r)); return; }
     lastSignup.current = { email, password, at: Date.now() };
     reset('code');
   });
@@ -303,7 +304,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 
   const doResend = (kind: 'signup' | 'reset') => guarded(async () => {
     const r = kind === 'signup' ? await svc.resendSignupCode(email) : await svc.requestPasswordReset(email);
-    if (!r.ok) setMessage(errMsg(r)); else setInfo('Un nouveau code vient d’être envoyé.');
+    // Pas de message rouge « trop de demandes » : le bouton n'est cliquable qu'après le chrono, et un code récent est déjà en route.
+    if (r.ok === false && r.message !== MESSAGES.tooManyMails.title) setMessage(errMsg(r));
+    else setInfo('Un nouveau code vient d’être envoyé.');
   });
 
   const doLogin = () => guarded(async () => {

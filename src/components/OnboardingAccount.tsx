@@ -140,10 +140,10 @@ export interface OnbAccountProps {
 
 const OnboardingAccount = (p: OnbAccountProps) => {
   const [sheet, setSheet] = useState(false);
-  const cooldown = useCooldown(45, p.view);
+  const cooldown = useCooldown(60, p.view);
   const submit = (fn: () => void) => (e: React.FormEvent) => { e.preventDefault(); fn(); };
 
-  // « Rien reçu ? » : bleu sans souligné tant que le compte à rebours tourne, bleu souligné (et cliquable) quand il est fini.
+  // « Rien reçu ? » : gris sans souligné tant que le compte à rebours tourne, bleu souligné (et cliquable) quand il est fini.
   // Un clic renvoie un code : « Code renvoyé » s'affiche avec un nouveau compte à rebours à droite.
   const [justSent, setJustSent] = useState(false);
   useEffect(() => { if (cooldown.left <= 0) setJustSent(false); }, [cooldown.left]);

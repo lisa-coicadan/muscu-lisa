@@ -223,3 +223,20 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(names).not.toContain('Tractions ou tirage vertical');
   });
 });
+
+describe('onboarding — ligne incomplète', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('« Leg press 3x » : demande les répétitions sous l’exercice et bloque Continuer jusqu’à la réponse', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'PUSH\nLeg press 3x\nDips 3x8');
+    expect(u.getByText('3 × ?')).toBeTruthy();
+    expect(u.getByText('Combien de répétitions ?')).toBeTruthy();
+    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(u.getByLabelText('Répétitions : Leg press'), { target: { value: '12' } });
+    expect(u.getByText('3 × 12')).toBeTruthy();
+    expect(u.queryByText('Combien de répétitions ?')).toBeNull();
+    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
