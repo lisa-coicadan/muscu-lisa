@@ -174,6 +174,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const uploadRunning = useRef(false);
+  const lastSignup = useRef<{ email: string; password: string; at: number } | null>(null);
   const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, content: hasContent(data) });
   deferRef.current = { deferUpload, onAccountReady, uploadNow, content: hasContent(data) };
   const runUploadRef = useRef<() => void>(() => {});
@@ -273,8 +274,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const errs = validateSignup({ email, password, pseudo: signupPseudo, consent });
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    // Revenu en arrière après l'envoi du code : le code est déjà parti à cette adresse. On ne le redemande pas
+    // (le service refuserait « trop de demandes » alors que le message est bien arrivé).
+    const prev = lastSignup.current;
+    if (prev && prev.email === email && prev.password === password && Date.now() - prev.at < 55 * 60_000) { reset('code'); return; }
     const r = await svc.signUp(email, password, signupPseudo);
     if (!r.ok) { setMessage(errMsg(r)); return; }
+    lastSignup.current = { email, password, at: Date.now() };
     reset('code');
   });
 

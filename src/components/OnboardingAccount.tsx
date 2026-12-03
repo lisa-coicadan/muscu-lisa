@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Cloud } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { CONSENT_TEXT, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
 
@@ -142,11 +143,20 @@ const OnboardingAccount = (p: OnbAccountProps) => {
   const cooldown = useCooldown(45, p.view);
   const submit = (fn: () => void) => (e: React.FormEvent) => { e.preventDefault(); fn(); };
 
+  // « Rien reçu ? » : bleu sans souligné tant que le compte à rebours tourne, bleu souligné (et cliquable) quand il est fini.
+  // Un clic renvoie un code : « Code renvoyé » s'affiche avec un nouveau compte à rebours à droite.
+  const [justSent, setJustSent] = useState(false);
+  useEffect(() => { if (cooldown.left <= 0) setJustSent(false); }, [cooldown.left]);
+  const [confirmChange, setConfirmChange] = useState(false);
   const resendRow = (kind: 'signup' | 'reset') => (
     <div className="flex items-center justify-between mt-3 mb-4 text-xs">
-      <button type="button" className="onb-link" disabled={p.busy || cooldown.left > 0}
-        onClick={() => { p.actions.resend(kind); cooldown.restart(); }}>Rien reçu ?</button>
-      <span className="text-muted-foreground">{cooldown.left > 0 ? `Renvoyer dans ${mmss(cooldown.left)}` : 'Tu peux redemander un code'}</span>
+      {cooldown.left > 0 ? (
+        <span className="onb-link idle">{justSent ? 'Code renvoyé' : 'Rien reçu ?'}</span>
+      ) : (
+        <button type="button" className="onb-link" disabled={p.busy}
+          onClick={() => { p.actions.resend(kind); setJustSent(true); cooldown.restart(); }}>Rien reçu ?</button>
+      )}
+      <span className="text-muted-foreground">{cooldown.left > 0 ? `Renvoyer dans ${mmss(cooldown.left)}` : ''}</span>
     </div>
   );
 
@@ -200,11 +210,24 @@ const OnboardingAccount = (p: OnbAccountProps) => {
             <p>Regarde dans tes courriers indésirables (spams) et dans l’onglet « Promotions ».</p>
             <p className="mt-2">Le message vient de <b>no-reply@mail.muscu-lisa.fr</b>.</p>
           </div>
-          {p.info && <Notice message={p.info} tone="ok" />}
           {resendRow(reset ? 'reset' : 'signup')}
           <button type="submit" className="btn-neon touch-target w-full px-4" disabled={p.busy || p.code.length !== 6}>{p.busy ? 'Vérification…' : 'Confirmer'}</button>
         </form>
-        <button type="button" className="onb-under" onClick={() => p.actions.go(reset ? 'forgot' : 'signup')}>Changer d’adresse</button>
+        <button type="button" className="onb-under" onClick={() => setConfirmChange(true)}>Changer d’adresse</button>
+        <AlertDialog open={confirmChange} onOpenChange={setConfirmChange}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Changer d’adresse e-mail ?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Tu t’inscris avec une autre adresse. Le code envoyé à {p.email} ne servira plus : tu en recevras un nouveau.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Garder cette adresse</AlertDialogCancel>
+              <AlertDialogAction onClick={() => p.actions.go(reset ? 'forgot' : 'signup')}>Changer d’adresse</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </Screen>
     );
   }

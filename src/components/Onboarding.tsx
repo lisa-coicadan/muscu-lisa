@@ -5,7 +5,7 @@ import { loadData, migrateData } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import type { ExperienceMode } from '@/lib/experienceMode';
 import {
-  backupIsProminent, buildWorkoutTypes, chooseAlternative, countExercises, draftsFromNotes, dropRejectedLine,
+  backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
   recoverLine, type DraftSession,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -40,6 +40,24 @@ const autoChoose = (d: DraftSession): DraftSession => ({
 const PUNCHLINE = 'Ton programme, tes charges, tes progrès.';
 const WEEKLY_GOAL = 4;
 
+/** « 3 × 8 », « 3 × 45 s », ou « 5/3/1 » pour une ligne 5/3/1 sans séries écrites (jamais « ? × ? »). */
+const specLabel = (e: DraftSession['exercises'][number]): string => {
+  if (e.method === '531' && !e.sets && !e.reps) return '5/3/1';
+  const reps = e.reps ? (e.timed ? `${e.reps} s` : `${e.reps}`) : '?';
+  return `${e.sets || '?'} × ${reps}`;
+};
+
+/** Regroupe les exercices d'un même superset pour les montrer ensemble, reliés. */
+const groupSupersets = (exs: DraftSession['exercises']) => {
+  const groups: { linked: boolean; items: { e: DraftSession['exercises'][number]; k: number }[] }[] = [];
+  exs.forEach((e, k) => {
+    const last = groups[groups.length - 1];
+    if (e.supersetGroupId && last?.linked && last.items[0].e.supersetGroupId === e.supersetGroupId) last.items.push({ e, k });
+    else groups.push({ linked: !!e.supersetGroupId, items: [{ e, k }] });
+  });
+  return groups.map(g => (g.linked && g.items.length < 2 ? { ...g, linked: false } : g));
+};
+
 const primaryBtn = 'w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-40';
 const secondaryBtn = 'w-full glass-card font-semibold py-4 rounded-2xl touch-target text-lg text-foreground transition-transform active:scale-95';
 const smallLink = 'touch-target px-2 text-xs text-muted-foreground underline underline-offset-4 active:text-foreground';
@@ -51,16 +69,16 @@ const exportSteps = [
   <>Reviens ici, touche <b>Reprendre ma sauvegarde</b> et choisis ce fichier.</>,
 ];
 
+const notesExample: [string, string][] = [
+  ['Push', '1re ligne : le nom de la séance'],
+  ['Développé couché 3x8', 'un exercice par ligne'],
+  ['Dips 3x8-12', 'fourchette : on prend le milieu (10)'],
+  ['Tractions ou rowing 3x10', '« A ou B » : on te demandera lequel garder'],
+];
+
 const notesRules = [
-  <><b>1re ligne</b> : le nom de la séance (<code>Push</code>, <code>Séance 1 : Push</code>).</>,
-  <><b>Un exercice par ligne</b> : <code>Développé couché 3x8</code>, <code>3×8</code>, <code>4 séries de 8</code>.</>,
-  <><b>Fourchette</b> <code>8-12</code> : on prend le milieu (10).</>,
-  <><b>Charge</b> : <code>60kg</code>, <code>@ 60kg</code>.</>,
-  <><b>Superset</b> : <code>A + B</code> ou <code>Superset A1 / A2</code>.</>,
-  <><b>Méthodes</b> : dropset, cluster, EMOM, 5/3/1, « par jambe » : reconnus en mode Complet.</>,
-  <><b>« A ou B »</b> : on te demande lequel garder.</>,
-  <>Repos et commentaires : ignorés.</>,
-  <>Le programme ne contient que la <b>musculation</b> : le cardio se note au fil de tes séances.</>,
+  <>Repos, charges et commentaires sont <b>ignorés</b> : les charges se préremplissent après ta première séance enregistrée.</>,
+  <>Le programme ne tient <b>pas compte du cardio</b>.</>,
 ];
 
 const SimpleSheet = ({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; children: React.ReactNode }) => (
@@ -242,29 +260,40 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           placeholder={'Push\nDéveloppé couché : 3x8\nDéveloppé militaire 4x12 à 10kg\n\nPull\nTractions 4x6\nRowing 3x10'}
           rows={9}
           aria-label="Tes notes"
-          className="w-full bg-secondary text-foreground rounded-xl px-3 py-3 text-sm outline-none resize-none min-h-[200px] mb-3 font-mono"
+          className="w-full flex-1 text-foreground px-3 py-3 text-sm outline-none resize-none min-h-[220px] mb-3 font-mono"
         />
-        {liveCount > 0 ? (
-          <p className="onb-live" role="status">
-            {detected} séance{detected > 1 ? 's' : ''} · {liveCount} exercice{liveCount > 1 ? 's' : ''} détecté{liveCount > 1 ? 's' : ''}
-          </p>
-        ) : (
-          <p className="onb-live off" role="status">
-            {notesText.trim() === '' ? 'Colle ou écris tes notes pour continuer.' : 'Aucun exercice reconnu pour l’instant : vérifie le format (voir l’aide).'}
-          </p>
-        )}
-        <button className={primaryBtn} disabled={liveCount === 0} onClick={() => { setDrafts(liveDrafts.map(autoChoose)); setStep('verif'); }}>
-          Voir mes séances <ChevronRight size={20} />
-        </button>
-        <div className="text-center mt-3 space-y-1">
-          <button className={smallLink} onClick={() => setRulesOpen(true)}>Comment écrire mes notes ?</button>
-          {!prominent && (
-            <div><button className={smallLink} onClick={() => fileRef.current?.click()}>J’ai une sauvegarde de l’ancienne app</button></div>
+        <div className="mt-auto pt-2 pb-4">
+          {liveCount > 0 ? (
+            <p className="onb-live" role="status">
+              {detected} séance{detected > 1 ? 's' : ''} · {liveCount} exercice{liveCount > 1 ? 's' : ''} détecté{liveCount > 1 ? 's' : ''}
+            </p>
+          ) : (
+            <p className="onb-live off" role="status">
+              {notesText.trim() === '' ? 'Colle ou écris tes notes pour continuer.' : 'Aucun exercice reconnu pour l’instant : vérifie le format (voir l’aide).'}
+            </p>
           )}
+          <button className={primaryBtn} disabled={liveCount === 0} onClick={() => { setDrafts(liveDrafts.map(autoChoose)); setStep('verif'); }}>
+            Voir mes séances <ChevronRight size={20} />
+          </button>
+          <div className="text-center mt-3 space-y-1">
+            <button className={smallLink} onClick={() => setRulesOpen(true)}>Comment écrire mes notes ?</button>
+            {!prominent && (
+              <div><button className={smallLink} onClick={() => fileRef.current?.click()}>J’ai une sauvegarde de l’ancienne app</button></div>
+            )}
+          </div>
         </div>
         {hiddenFile}
         <SimpleSheet open={rulesOpen} onOpenChange={setRulesOpen} title="Comment écrire mes notes ?">
-          <ul className="list-disc pl-5 space-y-2">{notesRules.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <p className="font-semibold text-foreground mb-3">Copie simplement ton programme depuis tes notes.</p>
+          <div className="onb-example" aria-label="Exemple de séance">
+            {notesExample.map(([line, note]) => (
+              <div key={line} className="onb-example-row">
+                <code>{line}</code>
+                <span>{note}</span>
+              </div>
+            ))}
+          </div>
+          <ul className="list-disc pl-5 space-y-2 mt-4">{notesRules.map((t, i) => <li key={i}>{t}</li>)}</ul>
         </SimpleSheet>
       </Frame>
     );
@@ -300,44 +329,50 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             <section key={i} className="glass-card p-4" aria-label={d.name}>
               <h3 className="text-foreground font-bold mb-2">{d.name}</h3>
               <ul className="space-y-3">
-                {d.exercises.map((e, k) => (
-                  <li key={k} className="text-sm">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-foreground">{e.name}</span>
-                      <span className="text-muted-foreground shrink-0">
-                        {e.sets || '?'} × {e.reps ? (e.timed ? `${e.reps} s` : e.reps) : '?'}{e.weight ? ` · ${e.weight} kg` : ''}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {e.method && <span className="text-[10px] rounded-full px-2 py-0.5 bg-primary/10 text-primary">{e.method === '531' ? '5/3/1' : e.method === 'cluster' ? 'Cluster' : 'EMOM'}</span>}
-                      {e.dropset && <span className="text-[10px] rounded-full px-2 py-0.5 bg-accent-purple/10 text-accent-purple">Dropset</span>}
-                      {e.supersetRole && <span className="text-[10px] rounded-full px-2 py-0.5 bg-accent-blue/10 text-accent-blue">Superset</span>}
-                      {e.unilateral && <span className="text-[10px] rounded-full px-2 py-0.5 bg-secondary text-muted-foreground">Un côté à la fois</span>}
-                    </div>
-                    {e.alternatives && (
-                      <fieldset className="mt-2">
-                        <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
-                        <div className="flex flex-wrap gap-2" role="radiogroup">
-                          {e.alternatives.map((alt, ai) => {
-                            const selected = e.chosen === ai;
-                            return (
-                              <button
-                                key={ai}
-                                role="radio"
-                                aria-checked={selected}
-                                onClick={() => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? chooseAlternative(x, ai) : x)) })}
-                                className={`touch-target rounded-full px-3 text-sm border ${selected ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}
-                              >
-                                {alt[0].toUpperCase() + alt.slice(1)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">Tu pourras toujours changer en séance.</p>
-                      </fieldset>
-                    )}
-                  </li>
-                ))}
+                {groupSupersets(d.exercises).map((g, gi) => {
+                  const rows = g.items.map(({ e, k }) => (
+                    <li key={k} className="text-sm">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-foreground">{e.name}</span>
+                        <span className="text-muted-foreground shrink-0">{specLabel(e)}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {e.method && e.method !== '531' && <span className="onb-chip">{e.method === 'cluster' ? 'Cluster' : 'EMOM'}</span>}
+                        {e.method === '531' && <span className="onb-chip">5/3/1</span>}
+                        {e.dropset && <span className="onb-chip">Dropset</span>}
+                        {e.unilateral && <span className="onb-chip">Unilatéral</span>}
+                      </div>
+                      {e.alternatives && (
+                        <fieldset className="mt-2">
+                          <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
+                          <div className="flex flex-wrap gap-2" role="radiogroup">
+                            {e.alternatives.map((alt, ai) => {
+                              const selected = e.chosen === ai;
+                              return (
+                                <button
+                                  key={ai}
+                                  role="radio"
+                                  aria-checked={selected}
+                                  onClick={() => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? chooseAlternative(x, ai) : x)) })}
+                                  className={`touch-target rounded-full px-3 text-sm border ${selected ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}
+                                >
+                                  {alt[0].toUpperCase() + alt.slice(1)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-1">Tu pourras toujours changer en séance.</p>
+                        </fieldset>
+                      )}
+                    </li>
+                  ));
+                  return g.linked ? (
+                    <li key={`g${gi}`} className="onb-superset" aria-label="Superset">
+                      <span className="onb-superset-tag">Superset : enchaînés sans pause</span>
+                      <ul className="space-y-3">{rows}</ul>
+                    </li>
+                  ) : rows;
+                })}
               </ul>
               {d.rejected.length > 0 && <RejectedLines session={d} onChange={next => updateDraft(i, next)} />}
             </section>
@@ -366,6 +401,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
 
   // ============================================================ Mode
   if (step === 'mode') {
+    const needs = completeOnlyFeatures(drafts);
     const options: { value: ExperienceMode; title: string; items: string[] }[] = [
       { value: 'simple', title: 'Simple', items: ['Noter mes séries', 'Suivre mon historique', 'Voir mes stats'] },
       {
@@ -390,7 +426,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                 className={`w-full glass-card p-4 text-left transition-all active:scale-[0.99] ${selected ? 'border-primary/60 ring-1 ring-primary/40' : ''}`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-foreground font-semibold">{o.title}</p>
+                  <p className="text-foreground font-semibold flex items-center gap-2">
+                    {o.title}
+                    {o.value === 'complete' && needs.length > 0 && <span className="onb-chip">Conseillé</span>}
+                  </p>
                   {selected && <Check size={18} className="text-primary" />}
                 </div>
                 <ul className="space-y-1.5">
@@ -402,6 +441,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             );
           })}
         </div>
+        {needs.length > 0 && (
+          <p className="text-sm text-primary mb-3 px-1" role="note">
+            Ton programme contient {needs.join(', ').replace(/, ([^,]*)$/, ' et $1')}, qui demande{needs.length > 1 ? 'nt' : ''} le mode Complet.
+          </p>
+        )}
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras changer à tout moment dans Réglages.</p>
         <button className={primaryBtn} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
       </Frame>

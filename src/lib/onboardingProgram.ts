@@ -61,6 +61,19 @@ export function draftsFromNotes(text: string): DraftSession[] {
 
 export const countExercises = (drafts: DraftSession[]) => drafts.reduce((n, d) => n + d.exercises.length, 0);
 
+/** Ce que les notes demandent et que seul le mode Complet propose (méthodes, dropset, AMRAP). Vide = Simple suffit. */
+export function completeOnlyFeatures(drafts: DraftSession[]): string[] {
+  const found = new Set<string>();
+  drafts.forEach(d => d.exercises.forEach(e => {
+    if (e.method === '531') found.add('5/3/1');
+    if (e.method === 'cluster') found.add('Cluster');
+    if (e.method === 'emom') found.add('EMOM');
+    if (e.dropset) found.add('dropset');
+    if (e.amrap) found.add('AMRAP');
+  }));
+  return [...found];
+}
+
 /** "Tractions ou tirage vertical" → keep one of the two. The name becomes the chosen option. */
 export function chooseAlternative(ex: DraftExercise, index: number): DraftExercise {
   const alt = ex.alternatives?.[index];
@@ -117,7 +130,6 @@ export function buildWorkoutTypes(drafts: DraftSession[], mode: ExperienceMode, 
         name: e.name,
         sets: needsDefault && e.sets === 0 ? 3 : e.sets,
         reps: needsDefault && e.reps === 0 ? 5 : e.reps,
-        ...(e.weight !== undefined ? { weight: e.weight } : {}),
         ...(e.supersetGroupId ? { supersetGroupId: e.supersetGroupId, supersetRole: e.supersetRole } : {}),
         ...(e.unilateral ? { unilateral: true } : {}),
         ...(e.timed ? { timed: true } : {}),

@@ -153,7 +153,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   }
 
   // Dropset — drop the whole phrase, including a leading "+" so it isn't read as a superset
-  const dropRe = /(?:[+,;]|\bpuis\b|\bet\b)?\s*(?:\d+\s*)?(?:drop[\s-]?sets?|DS)\b(?:\s+(?:sur|à|a|en)\s+(?:la|le|l')\s*[^,.;()]*)?/gi;
+  const dropRe = /(?:[+,;]|\bpuis\b|\bet\b)?\s*(?:(?<![x×*/–-]\s*)(?<![\d.,])\d+\s*)?(?:drop[\s-]?sets?|DS)\b(?:\s+(?:sur|à|a|en)\s+(?:la|le|l')\s*[^,.;()]*)?/gi;
   if (dropRe.test(text)) {
     hints.dropset = true;
     text = text.replace(dropRe, ' ');
@@ -217,7 +217,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   }
 
   // Unilateral
-  const uniRe = /(?:\bpar\s+(?:jambe|c[ôo]t[ée]|bras)|\bchaque\s+(?:jambe|c[ôo]t[ée]|bras)|\/\s*(?:jambe|c[ôo]t[ée]|bras)|\bunilat[ée]ral(?:e|es|aux)?)(?![\p{L}])/giu;
+  const uniRe = /(?:\bun(?:e)?\s+(?:c[ôo]t[ée]|bras|jambe)\s+[àa]\s+la\s+fois|\bc[ôo]t[ée]\s+par\s+c[ôo]t[ée]|\bpar\s+(?:jambe|c[ôo]t[ée]|bras)|\bchaque\s+(?:jambe|c[ôo]t[ée]|bras)|\/\s*(?:jambe|c[ôo]t[ée]|bras)|\bunilat[ée]ral(?:e|es|aux)?)(?![\p{L}])/giu;
   if (uniRe.test(text)) {
     hints.unilateral = true;
     text = text.replace(uniRe, ' ');

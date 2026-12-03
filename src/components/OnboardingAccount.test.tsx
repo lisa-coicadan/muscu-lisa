@@ -84,4 +84,40 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(screen.getByText('Créer un compte')).toBeTruthy();
     expect(screen.getByText('Se connecter')).toBeTruthy();
   });
+
+  const toCode = async (svc: CloudAccountService) => {
+    mount(svc);
+    await screen.findByText('Crée ton compte');
+    typeIn('Adresse e-mail', 'lea@exemple.fr');
+    typeIn('Mot de passe', 'motdepasse1');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'J’accepte' }));
+    fireEvent.click(screen.getByText('Continuer'));
+    await screen.findByText('Regarde tes e-mails');
+  };
+
+  it('« Changer d’adresse » demande confirmation, et on peut garder l’adresse', async () => {
+    await toCode(fake());
+    fireEvent.click(screen.getByText('Changer d’adresse'));
+    expect(await screen.findByText('Changer d’adresse e-mail ?')).toBeTruthy();
+    fireEvent.click(screen.getByText('Garder cette adresse'));
+    await waitFor(() => expect(screen.queryByText('Changer d’adresse e-mail ?')).toBeNull());
+    expect(screen.getByText('Regarde tes e-mails')).toBeTruthy();
+  });
+
+  it('revenir à l’inscription après l’envoi du code ne redemande pas de code (pas de « trop de demandes »)', async () => {
+    const signUp = vi.fn(async () => ({ ok: true, value: { needsCode: true } }));
+    await toCode(fake({ signUp }));
+    fireEvent.click(screen.getByText('Changer d’adresse'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Changer d’adresse' }));
+    await screen.findByText('Crée ton compte');
+    fireEvent.click(screen.getByText('Continuer'));
+    expect(await screen.findByText('Regarde tes e-mails')).toBeTruthy();
+    expect(signUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Rien reçu ? » n’est pas cliquable pendant le compte à rebours', async () => {
+    await toCode(fake());
+    expect(screen.queryByRole('button', { name: 'Rien reçu ?' })).toBeNull();
+    expect(screen.getByText(/Renvoyer dans 0:/)).toBeTruthy();
+  });
 });

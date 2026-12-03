@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { UserRound } from 'lucide-react';
+import { ChevronLeft, UserRound } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import SwipeBackScreen from '@/components/SwipeBackScreen';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import type { AppData } from '@/lib/types';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
 
 // Onglet Amis : le compte se crée à l'accueil du premier lancement, jamais ici. Tout ce qui touche au compte
 // (dernière sauvegarde, déconnexion, données personnelles, sauvegardes, suppression) est dans la feuille
-// « Mon compte », ouverte par l'icône en haut à droite et refermée en la faisant glisser vers le bas.
+// « Mon compte », ouverte par l'icône en haut à droite : elle s'ouvre et se ferme comme Réglages (flèche retour, ou glisser depuis le bord gauche).
 const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean }) => {
   const [open, setOpen] = useState(false);
   const available = props.available ?? cloudAccountsAvailable();
@@ -26,15 +26,19 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
       <p className="text-sm text-muted-foreground leading-relaxed">
         Bientôt : suivre les séances de tes amis. En attendant, ton compte garde ta sauvegarde en ligne.
       </p>
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="max-h-[92dvh]">
-          <DrawerTitle className="sr-only">Mon compte</DrawerTitle>
-          <DrawerDescription className="sr-only">Ta sauvegarde en ligne et tes données personnelles. Fais glisser vers le bas pour fermer.</DrawerDescription>
-          <div className="overflow-y-auto px-4 pb-6">
-            {open && <AccountFlow {...props} allowSignup={false} embedded />}
+      {open && (
+        <SwipeBackScreen
+          className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-slide-up"
+          onClose={() => setOpen(false)}
+        >
+          <button type="button" aria-label="Retour" onClick={() => setOpen(false)} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground">
+            <ChevronLeft size={22} />
+          </button>
+          <div className="onb">
+            <AccountFlow {...props} allowSignup embedded variant="onboarding" />
           </div>
-        </DrawerContent>
-      </Drawer>
+        </SwipeBackScreen>
+      )}
     </div>
   );
 };

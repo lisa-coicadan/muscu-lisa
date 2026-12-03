@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  backupIsProminent, buildWorkoutTypes, chooseAlternative, countExercises, draftsFromNotes, dropRejectedLine, recoverLine,
+  backupIsProminent, buildWorkoutTypes, completeOnlyFeatures, chooseAlternative, countExercises, draftsFromNotes, dropRejectedLine, recoverLine,
 } from './onboardingProgram';
 
 const NOTES = [
@@ -105,5 +105,14 @@ describe('exercices au temps', () => {
     const [t] = buildWorkoutTypes(draftsFromNotes('PUSH\nGainage 3x45s\nDips 3x8'), 'simple', 'p1');
     expect(t.exercises[0]).toMatchObject({ sets: 3, reps: 45, timed: true });
     expect(t.exercises[1].timed).toBeUndefined();
+  });
+});
+
+describe('completeOnlyFeatures', () => {
+  it('liste ce qui demande le mode Complet, sans doublon', () => {
+    expect(completeOnlyFeatures(draftsFromNotes(NOTES))).toEqual(['5/3/1', 'dropset', 'EMOM']);
+  });
+  it('vide quand Simple suffit', () => {
+    expect(completeOnlyFeatures(draftsFromNotes('PUSH\nDips 3x8\nPULL\nTractions 3x6'))).toEqual([]);
   });
 });

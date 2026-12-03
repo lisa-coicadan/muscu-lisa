@@ -295,3 +295,21 @@ describe('a full ChatGPT program with methods', () => {
     expect(pull.exercises[2]).toMatchObject({ sets: 2, reps: 10, dropset: true });
   });
 });
+
+describe('unilatéral : « un côté à la fois »', () => {
+  it('reconnaît les formulations courantes', () => {
+    for (const l of ['Fentes 3x10 un côté à la fois', 'Rowing haltère 3x10, un bras à la fois', 'Split squat 3x8 côté par côté', 'Curl 3x12 une jambe à la fois']) {
+      const r = parseSessionNotes(`Séance\n${l}`);
+      expect(r.exercises[0]?.unilateral, l).toBe(true);
+    }
+  });
+});
+
+describe('dropset collé aux répétitions', () => {
+  it('« 3x8 dropset » garde ses 8 répétitions', () => {
+    const e = parseSessionNotes('Push\nDips 3x8 dropset').exercises[0];
+    expect([e.sets, e.reps, e.dropset]).toEqual([3, 8, true]);
+    const f = parseSessionNotes('Push\nDips 2x8-12 dropset').exercises[0];
+    expect([f.sets, f.reps, f.dropset]).toEqual([2, 10, true]);
+  });
+});

@@ -103,7 +103,8 @@ describe('onboarding — notes et vérification', () => {
     const u = setup();
     toNotes(u);
     fireEvent.click(u.getByText('Comment écrire mes notes ?'));
-    expect(u.getByText(/Le programme ne contient que la/)).toBeTruthy();
+    expect(u.getByText(/Copie simplement ton programme/)).toBeTruthy();
+    expect(u.getByText(/pas compte du cardio/)).toBeTruthy();
   });
 
   it('montre ce qui a été compris, les lignes non comprises, le cardio non ajouté', () => {
@@ -168,6 +169,20 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(u.getByText('Records de force')).toBeTruthy();
     expect(u.getByText('Tu pourras changer à tout moment dans Réglages.')).toBeTruthy();
     expect(u.queryByText(/⚙/)).toBeNull();
+  });
+
+  it('« Conseillé » sur Complet quand les notes contiennent une méthode, avec ce qui la demande', () => {
+    const u = toMode();
+    expect(u.getByText('Conseillé')).toBeTruthy();
+    expect(u.getByText(/Ton programme contient EMOM, qui demande le mode Complet/)).toBeTruthy();
+  });
+
+  it('pas de « Conseillé » quand Simple suffit', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'PUSH\nDips 3x8\nPULL\nTractions 3x6');
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.queryByText('Conseillé')).toBeNull();
   });
 
   it('Simple : « Démarrer » crée le programme sans aucune méthode', () => {
