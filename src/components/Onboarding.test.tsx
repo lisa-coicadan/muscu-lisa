@@ -210,6 +210,22 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(leg.method).toMatchObject({ type: 'emom', durationMinutes: 6 });
   });
 
+  it('un 5/3/1 sans Training Max : « C’est prêt » le rappelle en mode Complet, pas en mode Simple', () => {
+    const go = (complete: boolean) => {
+      const u = setup();
+      toNotes(u);
+      pasteAndContinue(u, 'Push\nSquat 5/3/1');
+      fireEvent.click(u.getByText('Continuer'));
+      if (complete) fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
+      fireEvent.click(u.getByText('Continuer'));
+      return u;
+    };
+    const complet = go(true);
+    expect(complet.getByRole('note').textContent).toMatch(/Training Max : renseigne-le dans Réglages/);
+    complet.unmount();
+    expect(go(false).queryByText(/Training Max/)).toBeNull();
+  });
+
   it('l’exercice choisi à « A ou B » part dans le programme', () => {
     const u = setup();
     toNotes(u);

@@ -19,7 +19,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin' | 'backups';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin' | 'backups';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -171,6 +171,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [source, setSource] = useState<CloudSource>({ kind: 'live' });
   const [fileReady, setFileReady] = useState<AppData | null>(null);
   const [restoreInfo, setRestoreInfo] = useState<{ plan: RestorePlan; cloud: AppData } | null>(null);
+  const [resume, setResume] = useState<AppData | null>(null);
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const uploadRunning = useRef(false);
@@ -199,6 +200,18 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     setMessage(null); setInfo(null); setErrors({}); setCode(''); setView(next);
   };
 
+  // Accueil du premier lancement, compte déjà rempli : le compte est la référence. On propose de reprendre ses données
+  // (aucune page « Mon compte » ici : on ne pourrait pas continuer). Compte vide ou lecture impossible : page du compte.
+  const resumeOrAccount = async (): Promise<View> => {
+    if (!restoreOnLogin) return 'account';
+    const r = await svc.readCloud({ kind: 'live' });
+    if (r.ok === false) { setMessage(errMsg(r)); return 'account'; }
+    const cloud = (r as { value: AppData }).value;
+    if (countOf(cloud) === 0) return 'account';
+    setResume(cloud);
+    return 'resume';
+  };
+
   // Au premier affichage : une session existe-t-elle déjà ?
   useEffect(() => {
     if (!svc || isDemoMode) return;
@@ -214,7 +227,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-      setView(p.value.importCompletedAt ? 'account' : uploadStep());
+      setView(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
     })();
     const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(homeView); } });
     return () => { alive = false; off(); };
@@ -320,8 +333,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
     setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-    if (p.value.importCompletedAt && restoreOnLogin && !content) { await openBackupsNow(); return; }
-    reset(p.value.importCompletedAt ? 'account' : uploadStep());
+    reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
   });
 
   const doForgot = () => guarded(async () => {
@@ -348,7 +360,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (p.ok && p.value?.consentVersion) {
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-      reset(p.value.importCompletedAt ? 'account' : uploadStep());
+      reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
     } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
   });
 
@@ -472,6 +484,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           signup: doSignup, verifySignup: doVerifySignup, resend: doResend, login: doLogin, forgot: doForgot,
           verifyReset: doVerifyReset, newPassword: doNewPassword, finishProfile: doFinishProfile, go: (v) => reset(v as View),
         }}
+        resume={{ count: resume ? countOf(resume) : 0, email: session?.email ?? '', busy, restore: () => { if (resume) onRestore({ ...resume, setupComplete: true }); }, notMe: doSignOut }}
         upload={{
           state: uploadState, sent: progress?.sent ?? 0, total: progress?.total ?? 0, count: uploadCount, message: uploadMsg,
           retry: runUpload, done: () => (onUploadDone ? onUploadDone() : reset('account')),

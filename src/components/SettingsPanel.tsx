@@ -1661,6 +1661,15 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                                         />
                                         <InfinityIcon size={10} className="text-accent-purple" /> Max de reps
                                       </label>
+                                      <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                        <input
+                                          type="checkbox"
+                                          checked={!!ex.timed}
+                                          onChange={e => updateExercise(ti, exIdx, 'timed', e.target.checked)}
+                                          className="w-3.5 h-3.5 accent-accent-purple"
+                                        />
+                                        ⏱ Au temps
+                                      </label>
                                       {renderEquipmentFields(ex)}
                                       {supersetTriggerButton}
                                     </div>

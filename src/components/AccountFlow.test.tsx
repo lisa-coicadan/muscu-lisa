@@ -365,11 +365,41 @@ describe('parcours de compte', () => {
       getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'a@b.fr' }),
       getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: '2026-12-01T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
     });
-    render(<FriendsTab data={dataWith(0)} service={svc} initialView="login" restoreOnLogin />);
+    render(<FriendsTab data={dataWith(0)} service={svc} initialView="login" restoreOnLogin variant="onboarding" />);
     await screen.findByLabelText('Adresse e-mail');
     type('Adresse e-mail', 'a@b.fr');
     type('Mot de passe', 'motdepasse1');
-    click('Me connecter');
-    expect(await screen.findByRole('heading', { name: 'Sauvegarde et restauration' })).toBeInTheDocument();
+    click('Se connecter');
+    expect(await screen.findByRole('heading', { name: 'On t’a retrouvée.' })).toBeInTheDocument();
+    expect(screen.getByText(/2 séances dans ton compte/)).toBeInTheDocument();
+  });
+
+  it('accueil du premier lancement, déjà connectée (compte rempli) : on reprend les données du compte au lieu de rester sur « Mon compte »', async () => {
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: '2026-12-01T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    });
+    const onRestore = vi.fn();
+    // Le brouillon de l'accueil contient déjà un programme : ça ne doit pas empêcher la reprise.
+    render(<FriendsTab data={dataWith(2)} service={svc} initialView="login" restoreOnLogin onRestore={onRestore} variant="onboarding" />);
+    expect(await screen.findByRole('heading', { name: 'On t’a retrouvée.' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sauvegarder maintenant' })).not.toBeInTheDocument();
+    click('Reprendre mes données');
+    expect(onRestore).toHaveBeenCalledTimes(1);
+    expect(onRestore.mock.calls[0][0].setupComplete).toBe(true);
+  });
+
+  it('« Ce n’est pas mon compte » déconnecte et revient à la connexion', async () => {
+    const signOut = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const svc = fakeService({
+      signOut,
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: '2026-12-01T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    });
+    render(<FriendsTab data={dataWith(0)} service={svc} initialView="login" restoreOnLogin variant="onboarding" />);
+    await screen.findByRole('heading', { name: 'On t’a retrouvée.' });
+    click('Ce n’est pas mon compte');
+    expect(await screen.findByLabelText('Adresse e-mail')).toBeInTheDocument();
+    expect(signOut).toHaveBeenCalled();
   });
 });

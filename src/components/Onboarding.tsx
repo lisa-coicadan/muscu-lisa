@@ -408,7 +408,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" onUploadDone={afterAccount} uploadNow variant="onboarding" /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin onUploadDone={afterAccount} uploadNow variant="onboarding" /></div>
       </Frame>
     );
   }
@@ -468,6 +468,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
 
   // ============================================================ Prêt
   const types = imported ? imported.workoutTypes ?? [] : buildWorkoutTypes(drafts, mode, programId.current);
+  // Un 5/3/1 sans Training Max ne donne aucune charge : on le rappelle avant de démarrer.
+  const needsTM = types.some(t => t.exercises.some(e => e.method?.type === '531' && !(e.method.trainingMax > 0)));
   return (
     <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : 'mode')} backLabel="Retour" dots={dots('pret')}>
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
@@ -478,6 +480,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         ))}
         {!imported && <div className="flex justify-between"><b>Mode</b><span className="text-muted-foreground">{mode === 'simple' ? 'Simple' : 'Complet'}</span></div>}
       </div>
+      {needsTM && (
+        <p className="text-sm text-primary mb-5 px-1" role="note">
+          Ton 5/3/1 attend ton Training Max : renseigne-le dans Réglages.
+        </p>
+      )}
       <button className={primaryBtn} onClick={() => onComplete(partial(mode))}>Démarrer</button>
     </Frame>
   );

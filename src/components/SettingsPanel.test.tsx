@@ -178,3 +178,14 @@ describe('Réglages — « Comment installer l’app »', () => {
     ua.mockRestore();
   });
 });
+
+describe('Réglages — exercice au temps', () => {
+  it('« Au temps » est dans les options avancées d’un exercice seul, et s’enregistre', () => {
+    const onUpdateData = renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
+    fireEvent.click(screen.getByRole('button', { name: /Options avancées/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Au temps/ }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
+    expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].timed).toBe(true);
+  });
+});

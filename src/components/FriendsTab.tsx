@@ -16,7 +16,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   if (props.isDemoMode || (!props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
     <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
-      <div className="flex justify-end">
+      <div className="relative z-10 flex justify-end">
         <button type="button" aria-label="Mon compte" onClick={() => setOpen(true)}
           className="touch-target w-11 h-11 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center text-accent-blue">
           <UserRound size={22} />

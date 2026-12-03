@@ -16,7 +16,7 @@ Pour Lisa : tout est expliqué en français simple. Les mots techniques sont exp
 
 **Hors de ce chantier** (plus tard) : chercher des utilisateurs, devenir amis, voir les séances des amis, fil d'amis. On prépare seulement le terrain (la base sera construite pour ça), sans rien afficher.
 
-**Principe qui ne bouge pas :** le téléphone reste la source de vérité. Le cloud est une **copie**. L'app marche exactement comme aujourd'hui sans compte, sans réseau, en mode démo.
+**Principe (remplacé le 2026-12-03, voir section 13) :** ~~le téléphone reste la source de vérité~~ → le compte fait foi. Le cloud est une **copie**. L'app marche exactement comme aujourd'hui sans compte, sans réseau, en mode démo.
 
 ---
 
@@ -226,3 +226,29 @@ Avant chaque commit : `npx tsc -p tsconfig.app.json --noEmit` et `npm test`, nom
 4. **Espace admin** : dans l'onglet Amis, visible seulement pour toi : OK ?
 5. **Offre Pro (25 $/mois) pour avoir les sauvegardes automatiques** : non pour l'instant, avec ma sauvegarde hebdomadaire maison à la place ?
 6. Le **premier ami testeur** (étape 9) : qui ?
+
+
+---
+
+## 13. Le compte fait foi (décision de Lisa, 2026-12-03)
+
+**Ce qui change.** Comme dans n'importe quelle appli à compte : le compte est la référence, le téléphone en garde une copie de travail. Les sections 1, 5.4 et 9 ci-dessus décrivent l'ancien principe (« le téléphone fait foi, le cloud est une copie à sens unique ») : elles sont remplacées par cette section dès que le chantier ci-dessous est fait.
+
+### Règles décidées (réponses de Lisa)
+1. **Salle sans réseau.** La séance s'enregistre d'abord sur le téléphone, puis part vers le compte dès que la connexion revient (file d'attente). En cas de désaccord entre téléphone et compte, **le compte gagne**.
+2. **Deux téléphones.** Cas qui n'arrivera pas : règle simple « le plus récent gagne », sans fusion compliquée.
+3. **Se déconnecter / Supprimer mon compte** : effacent les données du téléphone et ramènent à la **toute première page** (« Créer un compte » / « Se connecter »). Avant d'effacer, l'app vérifie que tout est bien parti vers le compte ; sinon elle le dit et n'efface rien. Message clair avant l'action. La suppression du compte efface aussi le cloud.
+4. **Compte obligatoire pour tout le monde.** Personne n'utilise le nouveau lien sans compte : le chantier comptes doit être fini à 100 % avant la migration.
+5. **Import / export.** Plus dans Réglages : ils passent dans « Mon compte » (export JSON pour analyse par une IA, import JSON surtout pour les essais de Lisa, discret). « Réinitialiser l'app » disparaît de Réglages.
+
+### Étapes (chacune testée, essai sur « Muscu DEV » avant tout le reste)
+| # | Étape | Preuve |
+|---|---|---|
+| A | Lecture au démarrage : si compte connecté, le compte remplit le téléphone (sauf s'il y a des séances non envoyées) | tests + essai Lisa |
+| B | File d'attente hors ligne : chaque séance validée est envoyée dès que possible, avec reprise après coupure | tests (coupure réseau simulée) |
+| C | Se déconnecter / supprimer : vérification « tout est envoyé », puis effacement local et retour à la première page | tests + essai Lisa |
+| D | Import/export déplacés dans « Mon compte » ; « Réinitialiser l'app » retiré | tests + captures |
+| E | Ancien principe retiré des textes (page données personnelles, CLAUDE.md, ce plan) | relecture |
+| F | Envoi automatique activé aussi en production (aujourd'hui : canal `dev` seulement) | essai Lisa, puis un ami |
+
+**Garde-fous** : `data-risk-guard` s'applique (export JSON de sauvegarde avant chaque étape qui touche au stockage) ; jamais d'effacement local sans vérification d'envoi ; démo et mode sans réseau inchangés.

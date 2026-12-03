@@ -3008,6 +3008,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             {isTestMaxActive && renderTagChips(ex, 'mb-2')}
             {renderReminderNoteBanner(ex)}
             {renderLowRpeBanner(ex)}
+            {!(method.trainingMax > 0) && (
+              <div className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mb-3" role="note">
+                <Gauge size={14} className="text-warning shrink-0 mt-0.5" />
+                <p className="text-xs text-foreground/90 flex-1">Training Max à 0 : renseigne-le pour avoir tes charges.</p>
+                <button type="button" onClick={() => setMode('settings')} className="touch-target -my-2 -mr-1 px-2 text-xs font-semibold text-foreground underline underline-offset-2 shrink-0">Réglages</button>
+              </div>
+            )}
             {!isTestMaxActive && renderWarmupSection(ex, undefined, `TM ${method.trainingMax} kg`)}
 
             {/* Où elle en est dans le programme : au bout de la ligne des séries. */}

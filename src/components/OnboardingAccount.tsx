@@ -8,8 +8,8 @@ import { CONSENT_TEXT, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/clou
 // (écrans « Compte », « Code », « Connexion », « Mot de passe oublié », « Nouveau mot de passe », « En savoir plus »).
 // Purement visuel : toute la logique (envoi, codes, erreurs) reste dans AccountFlow, qui passe ses états et actions.
 
-export type OnbView = 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword' | 'finishProfile' | 'upload';
-export const ONB_VIEWS: string[] = ['signup', 'code', 'login', 'forgot', 'forgotCode', 'newPassword', 'finishProfile', 'upload'];
+export type OnbView = 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword' | 'finishProfile' | 'upload' | 'resume';
+export const ONB_VIEWS: string[] = ['signup', 'code', 'login', 'forgot', 'forgotCode', 'newPassword', 'finishProfile', 'upload', 'resume'];
 
 /** « E-mail ou mot de passe incorrect. Vérifie-les… » → un titre et une sous-ligne, comme les messages de la maquette. */
 export const splitMessage = (m: string): { title: string; detail: string } => {
@@ -132,6 +132,7 @@ export interface OnbAccountProps {
     signup: () => void; verifySignup: () => void; resend: (k: 'signup' | 'reset') => void; login: () => void;
     forgot: () => void; verifyReset: () => void; newPassword: () => void; finishProfile: () => void; go: (v: string) => void;
   };
+  resume: { count: number; email: string; busy: boolean; restore: () => void; notMe: () => void };
   upload: {
     state: 'idle' | 'running' | 'done' | 'error'; sent: number; total: number; count: number; message: string | null;
     retry: () => void; done: () => void;
@@ -276,6 +277,20 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           <Notice message={p.message} />
           <button type="submit" className="btn-neon touch-target w-full px-4 mt-4" disabled={p.busy}>{p.busy ? 'Enregistrement…' : 'Enregistrer et me connecter'}</button>
         </form>
+      </Screen>
+    );
+  }
+
+  // resume : le compte contient déjà des séances, c'est lui la référence : on les reprend sur ce téléphone.
+  if (p.view === 'resume') {
+    const r = p.resume;
+    return (
+      <Screen title="On t’a retrouvée." sub={r.email ? `Compte ${r.email}` : undefined}>
+        <p className="onb-pill" role="status"><Cloud size={16} className="inline -mt-0.5 mr-1.5" />
+          {r.count} séance{r.count > 1 ? 's' : ''} dans ton compte</p>
+        <p className="onb-sub">Tout revient sur ce téléphone : séances, programme et réglages.</p>
+        <button type="button" className="btn-neon touch-target w-full px-4 mt-4" disabled={r.busy} onClick={r.restore}>Reprendre mes données</button>
+        <button type="button" className="onb-link mx-auto mt-4 touch-target" disabled={r.busy} onClick={r.notMe}>Ce n’est pas mon compte</button>
       </Screen>
     );
   }
