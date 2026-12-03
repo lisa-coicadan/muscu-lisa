@@ -7,6 +7,7 @@ import { exportBackup } from '@/lib/backupFile';
 import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
+import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
@@ -110,6 +111,8 @@ interface Props {
   onUploadDone?: () => void;
   /** Connexion à un compte déjà sauvegardé depuis un téléphone sans rien : propose tout de suite de restaurer la copie. */
   restoreOnLogin?: boolean;
+  /** Habillage du premier démarrage (maquette). Même logique, autre présentation. */
+  variant?: 'onboarding';
   onRestore?: (cloud: AppData) => void;
   /** Par défaut : feuille de partage / téléchargement, comme l'export des Réglages. */
   onSaveFile?: (cloud: AppData) => Promise<unknown> | void;
@@ -123,7 +126,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, onRestore = defaultRestore, onSaveFile = (d) => exportBackup(d) }: Props) => {
+const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onRestore = defaultRestore, onSaveFile = (d) => exportBackup(d) }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -438,6 +441,26 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
     </Field>
   );
+
+  if (variant === 'onboarding' && ONB_VIEWS.includes(view)) {
+    return (
+      <OnboardingAccount
+        view={view as OnbView}
+        email={email} setEmail={(v) => { setEmail(v); if (!pseudoTouched) setSignupPseudo(suggestPseudo(v)); }} password={password} setPassword={setPassword}
+        pseudo={signupPseudo} setPseudo={(v) => { setPseudoTouched(true); setSignupPseudo(v); }}
+        consent={consent} setConsent={setConsent} errors={errors} message={message} info={info} busy={busy}
+        code={code} setCode={setCode} allowSignup={allowSignup}
+        actions={{
+          signup: doSignup, verifySignup: doVerifySignup, resend: doResend, login: doLogin, forgot: doForgot,
+          verifyReset: doVerifyReset, newPassword: doNewPassword, finishProfile: doFinishProfile, go: (v) => reset(v as View),
+        }}
+        upload={{
+          state: uploadState, sent: progress?.sent ?? 0, total: progress?.total ?? 0, count: uploadCount, message: uploadMsg,
+          retry: runUpload, done: () => (onUploadDone ? onUploadDone() : reset('account')),
+        }}
+      />
+    );
+  }
 
   if (view === 'backups') {
     const when = (iso: string) => formatWhen(iso);
