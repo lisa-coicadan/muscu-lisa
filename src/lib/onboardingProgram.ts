@@ -1,0 +1,138 @@
+import { WORKOUT_COLORS, type Exercise, type ExerciseMethod, type WorkoutType } from './types';
+import { CLUSTER_PRESETS } from './cluster';
+import { withNameDetectedTags } from './exerciseNormalize';
+import { stripMethods, type ExperienceMode } from './experienceMode';
+import { parseMultiSessionNotes, parseSessionNotes, type ParsedExercise } from './notesParser';
+
+// Pure logic of the first-launch onboarding: turns pasted notes into a draft the person can
+// check ("Voilà ce qu'on a compris"), then into real WorkoutTypes. No React in here.
+
+/** Until this date the "reprendre ma sauvegarde" screen is shown in full; after it, only a small link (Lisa, Dec 2026). */
+export const BACKUP_PROMINENT_UNTIL = '2027-01-03';
+
+export function backupIsProminent(now: Date = new Date()): boolean {
+  return now.getTime() < new Date(`${BACKUP_PROMINENT_UNTIL}T00:00:00`).getTime();
+}
+
+export interface DraftExercise extends ParsedExercise {
+  /** Index of the chosen option when the notes said "A ou B". */
+  chosen?: number;
+}
+
+export interface DraftSession {
+  name: string;
+  exercises: DraftExercise[];
+  /** Lines the reader did not understand, shown so the person can fix or drop them. */
+  rejected: string[];
+  /** Cardio lines: a programme only holds strength sessions, so they are never added. */
+  cardio: string[];
+}
+
+const capitalize = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** Sessions found in the pasted text (sessions without any exercise are dropped, their lines are kept for the first one). */
+export function draftsFromNotes(text: string): DraftSession[] {
+  const results = parseMultiSessionNotes(text);
+  const drafts: DraftSession[] = [];
+  let orphanRejected: string[] = [];
+  let orphanCardio: string[] = [];
+  for (const r of results) {
+    if (r.exercises.length === 0) {
+      orphanRejected = orphanRejected.concat(r.sessionName ? [r.sessionName, ...r.unrecognizedLines] : r.unrecognizedLines);
+      orphanCardio = orphanCardio.concat(r.cardioLines ?? []);
+      continue;
+    }
+    drafts.push({
+      name: r.sessionName || 'Nouvelle séance',
+      exercises: r.exercises.map(e => ({ ...e })),
+      rejected: r.unrecognizedLines,
+      cardio: r.cardioLines ?? [],
+    });
+  }
+  if (drafts.length > 0) {
+    drafts[0] = {
+      ...drafts[0],
+      rejected: [...orphanRejected.filter(l => !drafts.some(d => d.name === l)), ...drafts[0].rejected],
+      cardio: [...orphanCardio, ...drafts[0].cardio],
+    };
+  }
+  return drafts;
+}
+
+export const countExercises = (drafts: DraftSession[]) => drafts.reduce((n, d) => n + d.exercises.length, 0);
+
+/** "Tractions ou tirage vertical" → keep one of the two. The name becomes the chosen option. */
+export function chooseAlternative(ex: DraftExercise, index: number): DraftExercise {
+  const alt = ex.alternatives?.[index];
+  if (!alt) return ex;
+  return { ...ex, name: capitalize(alt), chosen: index };
+}
+
+/** A rejected line the person retyped: if the reader now understands it, it joins the session. */
+export function recoverLine(session: DraftSession, oldLine: string, newLine: string): DraftSession | null {
+  const parsed = parseSessionNotes(`x\n${newLine}`).exercises;
+  if (parsed.length === 0) return null;
+  return {
+    ...session,
+    exercises: [...session.exercises, ...parsed.map(e => ({ ...e }))],
+    rejected: session.rejected.filter(l => l !== oldLine),
+  };
+}
+
+export const dropRejectedLine = (session: DraftSession, line: string): DraftSession => ({
+  ...session,
+  rejected: session.rejected.filter(l => l !== line),
+});
+
+function methodFor(ex: DraftExercise): ExerciseMethod | undefined {
+  if (ex.method === '531') return { type: '531', trainingMax: 0, currentCycle: 1, currentWeek: 1, increment: 2.5 };
+  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: 0, miniSeries: CLUSTER_PRESETS[1].miniSeries };
+  if (ex.method === 'emom') {
+    return {
+      type: 'emom',
+      trainingMax: 0,
+      ...(ex.emomMinutes ? { durationMinutes: ex.emomMinutes } : {}),
+      ...(ex.reps ? { repsPerMinute: ex.reps } : {}),
+    };
+  }
+  return undefined;
+}
+
+let idCounter = 0;
+const nextId = (prefix: string) => `${prefix}${Date.now()}-${idCounter++}`;
+
+/**
+ * Drafts → WorkoutTypes. In Simple mode no method is attached (the keyword in the notes is ignored,
+ * the exercise stays a normal one); in Complet mode the recognized method, drop set, etc. are set.
+ */
+export function buildWorkoutTypes(drafts: DraftSession[], mode: ExperienceMode, programId: string): WorkoutType[] {
+  return drafts.map((d, i) => {
+    const exercises: Exercise[] = d.exercises.map(e => {
+      const complete = mode === 'complete';
+      const method = complete ? methodFor(e) : undefined;
+      // 5/3/1 lines carry no sets/reps of their own: without the method (Simple) give a usual 3 × 5.
+      const needsDefault = e.method === '531' && !method;
+      const ex: Exercise = {
+        id: nextId('e'),
+        name: e.name,
+        sets: needsDefault && e.sets === 0 ? 3 : e.sets,
+        reps: needsDefault && e.reps === 0 ? 5 : e.reps,
+        ...(e.weight !== undefined ? { weight: e.weight } : {}),
+        ...(e.supersetGroupId ? { supersetGroupId: e.supersetGroupId, supersetRole: e.supersetRole } : {}),
+        ...(e.unilateral ? { unilateral: true } : {}),
+        ...(complete && e.amrap ? { amrap: true } : {}),
+        ...(complete && e.dropset ? { dropSet: {} } : {}),
+        ...(method ? { method } : {}),
+      };
+      return withNameDetectedTags(ex);
+    });
+    const type: WorkoutType = {
+      id: nextId('t'),
+      name: d.name,
+      color: WORKOUT_COLORS[i % WORKOUT_COLORS.length],
+      exercises,
+      programId,
+    };
+    return mode === 'simple' ? stripMethods(type) : type;
+  });
+}

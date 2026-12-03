@@ -2,7 +2,7 @@ import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { AppData, SessionLog, CardioSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
 import { generateDemoData } from '@/lib/demoData';
-import SetupWizard from '@/components/SetupWizard';
+import Onboarding from '@/components/Onboarding';
 import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
@@ -123,7 +123,7 @@ const Index = () => {
   }, []);
 
   if (!data.setupComplete) {
-    return <SetupWizard onComplete={handleSetupComplete} onDemoRequest={handleDemoRequest} />;
+    return <Onboarding onComplete={handleSetupComplete} onDemoRequest={handleDemoRequest} />;
   }
 
   return (

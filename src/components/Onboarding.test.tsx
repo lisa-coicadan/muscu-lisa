@@ -1,0 +1,210 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import Onboarding from './Onboarding';
+import { jeuAncienFormat } from '../../donnees-test/jeux';
+
+const NOTES = 'PUSH\nDéveloppé couché 3 × 6–10\nTractions ou tirage vertical 3x8\nLeg curl — EMOM 6 min : 8 répétitions\nCourse 30min\nUne phrase pas comprise\nPULL\nRowing 3x10';
+const BEFORE = new Date('2026-12-15T12:00:00');
+const AFTER = new Date('2027-01-10T12:00:00');
+
+const setup = (props: Partial<React.ComponentProps<typeof Onboarding>> = {}) => {
+  const onComplete = vi.fn();
+  const utils = render(<Onboarding onComplete={onComplete} onDemoRequest={vi.fn()} now={BEFORE} cloudAvailable={false} {...props} />);
+  return { onComplete, ...utils };
+};
+
+const toNotes = (u: ReturnType<typeof setup>) => {
+  fireEvent.click(u.getByText('Commencer'));
+  fireEvent.click(u.getByText('Non, je commence'));
+};
+const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES) => {
+  fireEvent.change(u.getByLabelText('Tes notes'), { target: { value: text } });
+  fireEvent.click(u.getByText('Voir mes séances'));
+};
+
+describe('onboarding — accueil', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('affiche la phrase choisie, sans sous-phrase', () => {
+    const u = setup();
+    expect(u.getByText('Ton programme, tes charges, tes progrès.')).toBeTruthy();
+    expect(u.queryByText(/Tes séances, ta progression/)).toBeNull();
+  });
+
+  it('sans compte en ligne, un seul bouton « Commencer » ; avec, « Créer un compte » et « Se connecter »', () => {
+    const a = setup();
+    expect(a.queryByText('Se connecter')).toBeNull();
+    expect(a.getByText('Commencer')).toBeTruthy();
+    a.unmount();
+    const b = setup({ cloudAvailable: true });
+    expect(b.getByText('Créer un compte')).toBeTruthy();
+    expect(b.getByText('Se connecter')).toBeTruthy();
+    expect(b.getByText('Voir une démo')).toBeTruthy();
+  });
+});
+
+describe('onboarding — sauvegarde', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('met en avant « Reprendre ma sauvegarde » avec « Comment exporter ? » dans la même carte', () => {
+    const u = setup();
+    fireEvent.click(u.getByText('Commencer'));
+    expect(u.getByText('Tu as une sauvegarde ?')).toBeTruthy();
+    const card = u.getByText('Reprendre ma sauvegarde').closest('div')!;
+    expect(within(card).getByText('Comment exporter ?')).toBeTruthy();
+    fireEvent.click(within(card).getByText('Comment exporter ?'));
+    expect(u.getByText(/Ouvre l’ancienne app/)).toBeTruthy();
+  });
+
+  it('à partir du 3 janvier 2027, l’écran disparaît : seul un petit lien reste sous les notes', () => {
+    const u = setup({ now: AFTER });
+    fireEvent.click(u.getByText('Commencer'));
+    expect(u.queryByText('Tu as une sauvegarde ?')).toBeNull();
+    expect(u.getByText('Colle tes notes')).toBeTruthy();
+    expect(u.getByText('J’ai une sauvegarde de l’ancienne app')).toBeTruthy();
+  });
+
+  it('reprendre un fichier : affiche ce qu’il contient, puis « Démarrer » rend tout le fichier, sans choix du mode', async () => {
+    const u = setup();
+    fireEvent.click(u.getByText('Commencer'));
+    const texte = JSON.stringify(jeuAncienFormat(new Date()));
+    fireEvent.change(u.container.querySelector('input[type=file]')!, { target: { files: [{ text: async () => texte }] } });
+    await waitFor(() => expect(u.getByText('Sauvegarde lue')).toBeTruthy());
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('C’est prêt.')).toBeTruthy();
+    fireEvent.click(u.getByText('Démarrer'));
+    const data = u.onComplete.mock.calls[0][0];
+    expect(data.workoutTypes[0].exercises[0].name).toBe('5/3/1 Squat');
+    expect(data.sessions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('onboarding — notes et vérification', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('compte les séances et exercices au fil de la frappe ; le bouton reste fermé tant que rien n’est reconnu', () => {
+    const u = setup();
+    toNotes(u);
+    expect((u.getByText('Voir mes séances').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(u.getByLabelText('Tes notes'), { target: { value: NOTES } });
+    expect(u.getByRole('status').textContent).toBe('2 séances · 4 exercices détectés');
+    expect((u.getByText('Voir mes séances').closest('button') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('refuse un texte sans exercice', () => {
+    const u = setup();
+    toNotes(u);
+    fireEvent.change(u.getByLabelText('Tes notes'), { target: { value: 'juste une phrase' } });
+    expect((u.getByText('Voir mes séances').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(u.getByRole('status').textContent).toMatch(/Aucun exercice reconnu/);
+  });
+
+  it('ouvre la feuille « Comment écrire mes notes ? » avec la règle musculation seulement', () => {
+    const u = setup();
+    toNotes(u);
+    fireEvent.click(u.getByText('Comment écrire mes notes ?'));
+    expect(u.getByText(/Le programme ne contient que la/)).toBeTruthy();
+  });
+
+  it('montre ce qui a été compris, les lignes non comprises, le cardio non ajouté', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
+    expect(u.getByText('Voilà ce qu’on a compris')).toBeTruthy();
+    expect(u.getByText('Développé couché')).toBeTruthy();
+    expect(u.getAllByText('3 × 8').length).toBeGreaterThan(0); // 6–10 → milieu
+    expect(u.getByText('Lignes non comprises (1)')).toBeTruthy();
+    expect(u.getByDisplayValue('Une phrase pas comprise')).toBeTruthy();
+    expect(u.getByText('Cardio non ajouté')).toBeTruthy();
+    expect(u.getByText('Course 30min')).toBeTruthy();
+  });
+
+  it('« A ou B » : le premier est retenu, on peut choisir l’autre', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
+    expect(u.getAllByText('Tractions').length).toBeGreaterThan(0);
+    expect(u.getByRole('radio', { name: 'Tractions' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
+    expect(u.getByRole('radio', { name: 'Tirage vertical' }).getAttribute('aria-checked')).toBe('true');
+    expect(u.getAllByText('Tirage vertical').length).toBeGreaterThan(1); // le nom de l'exercice a changé
+  });
+
+  it('une ligne non comprise peut être corrigée puis ajoutée, ou écartée', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
+    fireEvent.change(u.getByDisplayValue('Une phrase pas comprise'), { target: { value: 'Gainage 3x10' } });
+    fireEvent.click(u.getByText('Ajouter'));
+    expect(u.getByText('Gainage')).toBeTruthy();
+    expect(u.queryByText(/Lignes non comprises/)).toBeNull();
+  });
+
+  it('une correction toujours incomprise affiche une aide', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
+    fireEvent.change(u.getByDisplayValue('Une phrase pas comprise'), { target: { value: 'toujours rien' } });
+    fireEvent.click(u.getByText('Ajouter'));
+    expect(u.getByRole('alert').textContent).toMatch(/Toujours pas compris/);
+  });
+});
+
+describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  const toMode = () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
+    fireEvent.click(u.getByText('Continuer'));
+    return u;
+  };
+
+  it('propose les deux modes en listes cochées, Simple par défaut, et rappelle Réglages', () => {
+    const u = toMode();
+    expect(u.getByText('Comment tu t’entraînes ?')).toBeTruthy();
+    expect(u.getByRole('radio', { name: /Simple/ }).getAttribute('aria-checked')).toBe('true');
+    expect(u.getByText('Records de force')).toBeTruthy();
+    expect(u.getByText('Tu pourras changer à tout moment dans Réglages.')).toBeTruthy();
+    expect(u.queryByText(/⚙/)).toBeNull();
+  });
+
+  it('Simple : « Démarrer » crée le programme sans aucune méthode', () => {
+    const u = toMode();
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('C’est prêt.')).toBeTruthy();
+    fireEvent.click(u.getByText('Démarrer'));
+    const d = u.onComplete.mock.calls[0][0];
+    expect(d.setupComplete).toBe(true);
+    expect(d.experienceMode).toBe('simple');
+    expect(d.workoutTypes.map((t: { name: string }) => t.name)).toEqual(['Push', 'Pull']);
+    expect(d.workoutTypes.flatMap((t: { exercises: { method?: unknown }[] }) => t.exercises).some((e: { method?: unknown }) => e.method)).toBe(false);
+    expect(d.programs).toHaveLength(1);
+    expect(d.activeProgramId).toBe(d.programs[0].id);
+  });
+
+  it('Complet : la méthode reconnue (EMOM) est appliquée', () => {
+    const u = toMode();
+    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Démarrer'));
+    const d = u.onComplete.mock.calls[0][0];
+    expect(d.experienceMode).toBe('complete');
+    const leg = d.workoutTypes[0].exercises.find((e: { name: string }) => e.name === 'Leg curl');
+    expect(leg.method).toMatchObject({ type: 'emom', durationMinutes: 6 });
+  });
+
+  it('l’exercice choisi à « A ou B » part dans le programme', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
+    fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Démarrer'));
+    const names = u.onComplete.mock.calls[0][0].workoutTypes[0].exercises.map((e: { name: string }) => e.name);
+    expect(names).toContain('Tirage vertical');
+    expect(names).not.toContain('Tractions ou tirage vertical');
+  });
+});

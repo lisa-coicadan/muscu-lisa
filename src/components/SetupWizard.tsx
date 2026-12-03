@@ -70,10 +70,14 @@ const WizardProgress = ({ step, total }: { step: number; total: number }) => (
 interface SetupWizardProps {
   onComplete: (data: Partial<AppData>) => void;
   onDemoRequest?: () => void;
+  /** Ouvre directement une étape (l'accueil du nouvel onboarding ouvre « Avant la démo »). */
+  initialStep?: WizStep;
+  /** Si fourni, le bouton retour de l'étape « démo » le rappelle au lieu d'afficher l'ancien accueil. */
+  onExit?: () => void;
 }
 
-const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
-  const [step, setStep] = useState<WizStep>('welcome');
+const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExit }: SetupWizardProps) => {
+  const [step, setStep] = useState<WizStep>(initialStep);
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>('simple');
   const simple = experienceMode === 'simple';
   // Chaque étape s'ouvre en haut : le bouton qui y mène est souvent en bas de la précédente.
@@ -445,7 +449,7 @@ const SetupWizard = ({ onComplete, onDemoRequest }: SetupWizardProps) => {
         </div>
 
         <div className="relative flex items-center gap-3 mb-6">
-          <button onClick={() => setStep('welcome')} aria-label="Back to home" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
+          <button onClick={() => (onExit ? onExit() : setStep('welcome'))} aria-label="Back to home" className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
           <div className="w-9 h-9 rounded-xl bg-accent-blue/10 border border-accent-blue/20 flex items-center justify-center text-accent-blue shrink-0">
             <Briefcase size={16} />
           </div>
