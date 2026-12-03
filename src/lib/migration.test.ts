@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  MIGRATION_NOTICE_ENABLED, hasRecentDraft, shouldAdviseHomeScreen, shouldAnnounceMove,
+  MIGRATION_NOTICE_ENABLED, canShowInstallHelp, hasRecentDraft, shouldAdviseHomeScreen, shouldAnnounceMove,
 } from './migration';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1';
@@ -43,6 +43,22 @@ describe('conseil d\'installation sur la nouvelle adresse', () => {
     const preview = { hostname: 'localhost', search: '?apercu-installation', userAgent: 'x' };
     expect(advise({ ...preview, dev: true })).toBe(true);
     expect(advise({ ...preview, dev: false })).toBe(false);
+  });
+});
+
+describe('« Comment installer l\'app » dans Réglages', () => {
+  const help = (over: Partial<Parameters<typeof canShowInstallHelp>[0]> = {}) =>
+    canShowInstallHelp({ search: '', dev: false, userAgent: IPHONE, standalone: false, ...over });
+
+  it('est proposé sur iPhone tant que l\'app n\'est pas installée, quelle que soit l\'adresse', () => {
+    expect(help()).toBe(true);
+    expect(help({ standalone: true })).toBe(false);
+    expect(help({ userAgent: 'Mozilla/5.0 (Macintosh) Safari/605.1' })).toBe(false);
+  });
+
+  it('se prévisualise sur le serveur de développement seulement', () => {
+    expect(help({ userAgent: 'x', search: '?apercu-installation', dev: true })).toBe(true);
+    expect(help({ userAgent: 'x', search: '?apercu-installation', dev: false })).toBe(false);
   });
 });
 

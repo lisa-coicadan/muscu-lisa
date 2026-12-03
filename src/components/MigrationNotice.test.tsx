@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import MigrationNotice from './MigrationNotice';
 import WorkoutTab from './WorkoutTab';
 import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
@@ -110,16 +110,28 @@ describe('annonce du changement d\'adresse', () => {
     Reflect.deleteProperty(navigator, 'canShare');
   });
 
-  it('conseille l\'écran d\'accueil avant l\'import sur la nouvelle adresse', () => {
+  it('propose d\'installer l\'app dans un pop-up, avec trois étapes lisibles', () => {
     render(<MigrationNotice advise />);
-    expect(screen.getByRole('note')).toHaveTextContent('Sur l’écran d’accueil');
-    // Gros caractères et trois étapes numérotées : lisible d'un coup d'œil, d'une seule main.
-    const note = screen.getByRole('note');
-    expect(note.querySelectorAll('li')).toHaveLength(3);
-    expect(note).toHaveTextContent('Touche Partager');
-    expect(note).toHaveTextContent('nouvelle icône');
-    expect(note.querySelector('ol')).toHaveClass('text-lg');
-    expect(note.querySelector('p')).toHaveClass('text-xl');
+    const popup = screen.getByRole('dialog');
+    expect(popup).toHaveTextContent('Installe l’app sur ton écran d’accueil');
+    expect(popup.querySelectorAll('li')).toHaveLength(3);
+    expect(popup).toHaveTextContent('Touche Partager');
+    expect(popup).toHaveTextContent('Sur l’écran d’accueil');
+    expect(popup).toHaveTextContent('nouvelle icône');
+    // Pas de bandeau fixe : l'écran Séance reste libre une fois le pop-up fermé.
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  it('se ferme avec la croix et ne revient pas pendant la visite', () => {
+    const { rerender } = render(<MigrationNotice advise />);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(dialog()).not.toBeInTheDocument();
+    rerender(<MigrationNotice advise />);
+    expect(dialog()).not.toBeInTheDocument();
+  });
+
+  it('ne s\'ouvre pas quand le conseil ne s\'applique pas', () => {
+    render(<MigrationNotice advise={false} announce={false} />);
     expect(dialog()).not.toBeInTheDocument();
   });
 

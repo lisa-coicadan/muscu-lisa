@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { Toaster } from '@/components/ui/toaster';
 import { DEFAULT_APP_DATA } from '@/lib/types';
@@ -156,5 +156,25 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     expect(applied.methodsBackup).toEqual({ ex1: M531 });
     fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
     expect(onUpdateData.mock.calls[1][0].experienceMode).toBe('complete');
+  });
+});
+
+describe('Réglages — « Comment installer l’app »', () => {
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
+
+  it('absent hors iPhone (ordinateur, Android)', () => {
+    renderPanel();
+    expect(screen.queryByRole('button', { name: /Comment installer l’app/ })).not.toBeInTheDocument();
+  });
+
+  it('sur iPhone dans Safari : rouvre le pop-up d’installation, qu’on ferme avec la croix', () => {
+    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: /Comment installer l’app/ }));
+    const popup = screen.getByRole('dialog');
+    expect(popup).toHaveTextContent('Installe l’app sur ton écran d’accueil');
+    fireEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    ua.mockRestore();
   });
 });

@@ -27,6 +27,13 @@ export function shouldAdviseHomeScreen(
   return onNewAddress && /iPhone|iPad|iPod/.test(userAgent) && !standalone;
 }
 
+// « Comment installer l'app » dans Réglages : sur iPhone, hors de l'app installée, quelle que soit
+// l'adresse (le pop-up d'ouverture, lui, n'est que sur la nouvelle). Aperçu : ?apercu-installation.
+export function canShowInstallHelp({ search, dev, userAgent, standalone }: Pick<Place, 'search' | 'dev'> & { userAgent: string; standalone: boolean }): boolean {
+  if (previews(search, dev, 'apercu-installation')) return true;
+  return /iPhone|iPad|iPod/.test(userAgent) && !standalone;
+}
+
 // Une séance interrompue (app fermée par iOS en plein entraînement) compte encore comme en
 // cours pendant ce délai ; au-delà, le brouillon est considéré comme abandonné.
 const DRAFT_STILL_RUNNING_MS = 6 * 60 * 60 * 1000;

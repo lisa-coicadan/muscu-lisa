@@ -9,12 +9,14 @@ import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { withNameDetectedTags, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experienceMode';
-import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2, Share } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
 import SwipeBackScreen from './SwipeBackScreen';
+import InstallDialog, { isStandalone } from './InstallGuide';
+import { canShowInstallHelp } from '@/lib/migration';
 import { getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
@@ -213,6 +215,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // ou recommandé), jamais caché derrière un clic supplémentaire.
   const [deloadOpen, setDeloadOpen] = useState(() => !!activeDeload || recCriteria.anyTrue);
   const [backupOpen, setBackupOpen] = useState(false);
+  // « Comment installer l'app » : sur iPhone, tant que l'app n'est pas sur l'écran d'accueil.
+  const [installOpen, setInstallOpen] = useState(false);
+  const showInstallHelp = canShowInstallHelp({ search: window.location.search, dev: import.meta.env.DEV, userAgent: navigator.userAgent, standalone: isStandalone() });
   const [autoBackup, setAutoBackup] = useState<DataBackup | null>(() => readBackup());
   // Relit la copie de secours à chaque ouverture de la section plutôt qu'en continu — elle
   // ne change qu'au rythme des sauvegardes de fond (voir saveData), pas besoin de plus.
@@ -1856,6 +1861,20 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             </div>
           )}
         </div>
+      )}
+
+      {showInstallHelp && (
+        <>
+          <button
+            type="button"
+            onClick={() => setInstallOpen(true)}
+            className="glass-card mb-6 flex min-h-12 w-full items-center gap-2 p-4 text-left"
+          >
+            <Share size={16} className="text-accent-blue" aria-hidden="true" />
+            <span className="text-sm font-bold text-foreground">Comment installer l’app</span>
+          </button>
+          <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />
+        </>
       )}
 
       {/* Backup / Restore — repliée par défaut, ses trois actions n'étant consultées

@@ -1568,24 +1568,23 @@ Note : cette fiche vient de la branche `dev`, reprise par fusion le 2026-12-02 (
 
 Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`, `src/lib/backupFile.ts`, `public/dev/pwa-192x192.png`, `public/dev/pwa-512x512.png`, `public/dev/apple-touch-icon.png`
 
-### T79 · Conseil d'installation en grand format sur la nouvelle adresse
+### T79 · Pop-up d'installation sur l'écran d'accueil (et « Comment installer l'app »)
 
-**Changement (pas encore publié) :** ouverte dans Safari, la nouvelle adresse affiche en haut, en gros caractères, trois étapes pour installer l'app avant d'importer sa sauvegarde.
+**Changement (pas encore publié) :** ouverte dans Safari sur iPhone, la nouvelle adresse affiche à l'ouverture un **pop-up** (plus un bandeau fixe) : « Installe l'app sur ton écran d'accueil », avec trois étapes en gros caractères (Partager, Sur l'écran d'accueil puis Ajouter, ouvrir la nouvelle icône) et une phrase sur l'import d'une sauvegarde venue d'une autre adresse. Une **croix** de 44 px en haut à droite le ferme ; il ne revient pas pendant la même visite. Si tu l'as fermé sans faire exprès, **Réglages > « Comment installer l'app »** le rouvre (cette ligne n'existe que sur iPhone, hors de l'app installée). Texte reformulé pour servir aussi à un ami qui arrive pour la première fois. Je l'ai vu dans l'aperçu sur ordinateur (`?apercu-installation`), pas sur un iPhone.
 
-1. Ouvre `muscu-lisa.fr` dans Safari (pas dans l'icône installée).
-2. Lis le bandeau sans zoomer, d'une seule main.
-3. Installe l'app, ouvre la nouvelle icône et regarde si le bandeau a disparu.
+1. Ouvre `muscu-lisa.fr` (ou « Muscu DEV ») dans Safari sur iPhone, pas dans l'icône installée : le pop-up s'ouvre.
+2. Lis-le d'une seule main, sans zoomer, puis ferme-le avec la croix.
+3. Va dans Réglages : touche « Comment installer l'app » : le même pop-up revient.
+4. Installe l'app, ouvre la nouvelle icône : plus de pop-up, et plus de ligne « Comment installer l'app » dans Réglages.
 
-**Attendu :** le bandeau est lisible d'un coup d'œil, les trois étapes sont numérotées, rien ne cache « Commencer » ni « J'ai déjà une sauvegarde JSON », et il n'apparaît pas dans l'app installée.
+**Attendu :** pop-up lisible, trois étapes numérotées, croix facile à toucher, pas de réapparition après fermeture, rien qui cache « Commencer » une fois fermé, et rien dans l'app installée.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
 
 > Pourquoi :
 
-Note : cette fiche vient de la branche `dev`, reprise par fusion le 2026-12-02 (dernière fusion : `893308e`). Son contenu n'a pas changé, je ne l'ai pas essayée, et ses cases restent à cocher par toi après un essai sur « Muscu DEV ».
-
-Fichiers : `src/components/MigrationNotice.tsx`, `src/lib/migration.ts`
+Fichiers : `src/components/InstallGuide.tsx`, `src/components/MigrationNotice.tsx`, `src/components/SettingsPanel.tsx`, `src/lib/migration.ts`
 
 ### T80 · Mise à jour de l'app installée depuis muscu-lisa.fr
 
@@ -1673,5 +1672,9 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 <!-- journal-auto:debut (rempli par le hook, ne pas modifier) -->
 ## ⏳ Modifications pas encore décrites
 
-_Rien en attente : chaque modification a sa fiche._
+- `src/components/InstallGuide.tsx`
+- `src/components/MigrationNotice.tsx`
+- `src/components/SettingsPanel.tsx`
+- `src/lib/exerciseProgress.ts`
+- `src/lib/migration.ts`
 <!-- journal-auto:fin -->

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Download, Share } from 'lucide-react';
+import { Download } from 'lucide-react';
+import InstallDialog, { isStandalone } from '@/components/InstallGuide';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { EXPORT_MESSAGES, exportBackup } from '@/lib/backupFile';
 import { loadData } from '@/lib/storage';
@@ -13,8 +14,6 @@ import {
 const AWAY_BEFORE_REOPEN_MS = 30 * 60 * 1000;
 
 const currentPlace = () => ({ hostname: window.location.hostname, search: window.location.search, dev: import.meta.env.DEV });
-const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone;
 const midSession = () => isSessionInProgress() || hasRecentDraft(loadData().draftSession, Date.now());
 
 const ExportButton = ({ label, className }: { label: string; className: string }) => {
@@ -52,7 +51,7 @@ const NewAddressLink = () => (
 interface MigrationNoticeProps {
   /** Ancienne adresse : bandeau et fenêtre d'annonce. */
   announce?: boolean;
-  /** Nouvelle adresse ouverte dans Safari : installer avant d'importer. */
+  /** Nouvelle adresse ouverte dans Safari : pop-up qui propose d'installer l'app (croix pour la fermer). */
   advise?: boolean;
 }
 
@@ -61,6 +60,7 @@ const MigrationNotice = ({
   advise = shouldAdviseHomeScreen({ ...currentPlace(), userAgent: navigator.userAgent, standalone: isStandalone() }),
 }: MigrationNoticeProps) => {
   const [open, setOpen] = useState(() => announce && !midSession());
+  const [installOpen, setInstallOpen] = useState(advise);
   const inSession = useSyncExternalStore(subscribeToSession, isSessionInProgress);
 
   useEffect(() => {
@@ -86,19 +86,7 @@ const MigrationNotice = ({
 
   return (
     <>
-      {advise && (
-        <div role="note" className="pt-banner mx-auto max-w-lg border-b-2 border-accent-blue bg-card px-5 pb-6 text-foreground">
-          <div className="mb-4 flex items-center gap-3">
-            <Share size={32} className="shrink-0 text-accent-blue" />
-            <p className="text-xl font-bold leading-snug">Installe l’app avant d’importer ta sauvegarde</p>
-          </div>
-          <ol className="list-decimal space-y-3 pl-8 text-lg leading-snug">
-            <li>Touche <b>Partager</b>.</li>
-            <li>Choisis <b>Sur l’écran d’accueil</b>.</li>
-            <li>Ouvre la <b>nouvelle icône</b> et importe ton fichier dedans, pas dans Safari.</li>
-          </ol>
-        </div>
-      )}
+      {advise && <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />}
 
       {announce && !inSession && (
         <div role="region" aria-label="Changement d'adresse" className="pt-banner mx-auto max-w-lg border-b border-primary/50 bg-card px-4 pb-3">
