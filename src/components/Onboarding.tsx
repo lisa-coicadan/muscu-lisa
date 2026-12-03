@@ -201,7 +201,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'login') {
     return (
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil">
-        <AccountFlow data={draftData} allowSignup={false} />
+        <AccountFlow data={draftData} allowSignup={false} initialView="login" restoreOnLogin />
       </Frame>
     );
   }
@@ -363,8 +363,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
-        <AccountFlow data={draftData} allowSignup deferUpload={false} />
-        <button className={`${smallLink} self-center mt-2`} onClick={afterAccount}>Continuer</button>
+        <AccountFlow data={draftData} allowSignup initialView="signup" onUploadDone={afterAccount} />
       </Frame>
     );
   }
