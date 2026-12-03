@@ -30,7 +30,10 @@ const primaryBtn = 'btn-neon touch-target w-full rounded-lg px-4 text-sm font-se
 const linkBtn = 'touch-target text-sm text-accent-blue underline-offset-2 hover:underline';
 
 // Sans strictNullChecks, TypeScript ne réduit pas l'union Result : on lit le message à part.
-const errMsg = (r: unknown): string => (r as { message?: string }).message ?? 'Une erreur est survenue.';
+const errMsg = (r: unknown): string => {
+  const { message, detail } = r as { message?: string; detail?: string };
+  return `${message ?? 'Une erreur est survenue.'}${detail ? ` ${detail}` : ''}`;
+};
 
 const sessionCount = (d: AppData) => (d.sessions?.length ?? 0) + (d.cardioSessions?.length ?? 0);
 
