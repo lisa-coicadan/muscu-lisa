@@ -202,4 +202,17 @@ describe('parcours de compte', () => {
     expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
     expect(svc.sync).toHaveBeenCalledTimes(1);
   });
+
+  it('accueil (envoi différé) : « Créer mon compte » reste actif sur un téléphone vide, et rien ne part tant qu’il n’y a aucune séance', async () => {
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: null, lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    });
+    const { rerender } = render(<FriendsTab data={dataWith(0)} service={fakeService()} deferUpload />);
+    expect(await screen.findByRole('button', { name: 'Créer mon compte' })).toBeEnabled();
+    expect(screen.queryByText(/Je commence de zéro/)).not.toBeInTheDocument();
+    rerender(<FriendsTab data={dataWith(0)} service={svc} deferUpload uploadNow />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(svc.sync).not.toHaveBeenCalled();
+  });
 });

@@ -137,18 +137,20 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadCount, setUploadCount] = useState(0);
   const uploadRunning = useRef(false);
-  const deferRef = useRef({ deferUpload, onAccountReady, uploadNow });
-  deferRef.current = { deferUpload, onAccountReady, uploadNow };
+  const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, count: sessionCount(data) });
+  deferRef.current = { deferUpload, onAccountReady, uploadNow, count: sessionCount(data) };
   const runUploadRef = useRef<() => void>(() => {});
   // Étape « envoi » : différée si l'accueil le demande et que l'historique n'est pas encore prêt.
   const uploadStep = (): View => {
     const d = deferRef.current;
-    if (d.deferUpload && !d.uploadNow) { d.onAccountReady?.(); return 'ready'; }
+    if (d.deferUpload && (!d.uploadNow || d.count === 0)) { d.onAccountReady?.(); return 'ready'; }
     return 'upload';
   };
 
   const total = sessionCount(data);
-  const gate = canStartAccount(data, startFromScratch);
+  // À l'accueil (deferUpload), le compte se crée avant l'historique : pas de blocage « historique vide ».
+  // Et jamais de compte vide : l'envoi n'a lieu qu'avec au moins une séance (voir les effets plus bas).
+  const gate = deferUpload ? { allowed: true } : canStartAccount(data, startFromScratch);
 
   // La page « données personnelles » est une vue de l'onglet (pas une route) : on garde les champs saisis et on revient où on était.
   const openPrivacy = (from: View) => { setPrivacyBack(from); setView('privacy'); };
@@ -180,11 +182,11 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
 
   // L'accueil a fini de préparer l'historique : l'envoi démarre tout seul.
   useEffect(() => {
-    if (uploadNow && view === 'ready') { setUploadState('idle'); setView('upload'); }
-  }, [uploadNow, view]);
+    if (uploadNow && view === 'ready' && total > 0) { setUploadState('idle'); setView('upload'); }
+  }, [uploadNow, view, total]);
   useEffect(() => {
-    if (uploadNow && view === 'upload' && uploadState === 'idle') runUploadRef.current();
-  }, [uploadNow, view, uploadState]);
+    if (uploadNow && view === 'upload' && uploadState === 'idle' && (!deferUpload || total > 0)) runUploadRef.current();
+  }, [uploadNow, view, uploadState, deferUpload, total]);
 
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -405,7 +407,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
             Crée un compte pour garder une copie de tes séances en ligne : si ton téléphone casse, tu les retrouves.
             Ton téléphone reste la référence, la copie en ligne ne le modifie jamais.
           </p>
-          {gate.allowed ? (
+          {deferUpload ? null : gate.allowed ? (
             <p className="text-sm text-foreground">
               {total > 0 ? `${total} séance${total > 1 ? 's' : ''} détectée${total > 1 ? 's' : ''} sur ce téléphone.` : 'Aucune séance sur ce téléphone : tu repars de zéro.'}
             </p>
