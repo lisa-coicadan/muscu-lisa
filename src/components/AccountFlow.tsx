@@ -4,8 +4,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { cloudAccountsAvailable, cloudConfig, getSupabase } from '@/lib/cloudSync/client';
 import {
-  CONSENT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, isValidEmail,
-  suggestPseudo, validateSignup, type AccountSession, type CloudAccountService, type SignupErrors,
+  CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, isValidEmail,
+  suggestPseudo, validateSignup, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -14,7 +14,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy';
+  | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin';
 
 const appVersion = () =>
   document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined;
@@ -136,6 +136,8 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   const [uploadState, setUploadState] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadCount, setUploadCount] = useState(0);
+  const [admin, setAdmin] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const uploadRunning = useRef(false);
   const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, count: sessionCount(data) });
   deferRef.current = { deferUpload, onAccountReady, uploadNow, count: sessionCount(data) };
@@ -187,6 +189,14 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   useEffect(() => {
     if (uploadNow && view === 'upload' && uploadState === 'idle' && (!deferUpload || total > 0)) runUploadRef.current();
   }, [uploadNow, view, uploadState, deferUpload, total]);
+
+  // Espace admin : le bouton n'apparaît que si le serveur confirme que ce compte est administrateur.
+  useEffect(() => {
+    if (!svc || view !== 'account') return;
+    let alive = true;
+    svc.isAdmin().then((a) => { if (alive) setAdmin(a); });
+    return () => { alive = false; };
+  }, [svc, view]);
 
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -341,6 +351,19 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     } finally { uploadRunning.current = false; setBusy(false); }
   };
 
+  const doDelete = () => guarded(async () => {
+    const r = await svc.deleteAccount();
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset('home');
+  });
+
+  const openAdmin = () => guarded(async () => {
+    const r = await svc.adminListUsers();
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setAdminUsers((r as { value: AdminUser[] }).value);
+    setView('admin');
+  });
+
   const doSignOut = () => guarded(async () => {
     const r = await svc.signOut();
     if (!r.ok) { setMessage(errMsg(r)); return; }
@@ -367,6 +390,44 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
     </Field>
   );
+
+  if (view === 'delete') {
+    return (
+      <Shell title="Supprimer mon compte">
+        <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
+          {DELETE_ACCOUNT_TEXT.map((t) => <p key={t}>{t}</p>)}
+          <p className="font-semibold">Cette action est définitive.</p>
+        </div>
+        <ErrorLine message={message} />
+        <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold disabled:opacity-50 !bg-destructive !text-destructive-foreground" disabled={busy} onClick={doDelete}>
+          {busy ? 'Suppression…' : 'Supprimer définitivement mon compte'}
+        </button>
+        <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'admin') {
+    return (
+      <Shell title="Espace admin">
+        <p className="text-sm text-muted-foreground">{adminUsers?.length ?? 0} inscrit{(adminUsers?.length ?? 0) > 1 ? 's' : ''}. Jamais le contenu des séances.</p>
+        <ul className="flex flex-col gap-2">
+          {(adminUsers ?? []).map((u) => {
+            const status = !u.importCompletedAt ? 'compte créé' : u.declaredSessionCount != null && u.cloudSessionCount === u.declaredSessionCount ? 'sauvegarde à jour' : 'à vérifier';
+            return (
+              <li key={u.userId} className="tech-frame rounded-xl p-3 text-sm flex flex-col gap-0.5">
+                <span className="font-semibold text-foreground">{u.pseudo || '(sans pseudo)'} — {status}</span>
+                <span className="text-muted-foreground">{u.email}</span>
+                <span className="text-muted-foreground">Inscrit le {formatWhen(u.createdAt)} · dernière sauvegarde {formatWhen(u.lastSyncAt)}</span>
+                <span className="text-muted-foreground">Séances : {u.declaredSessionCount ?? '?'} sur le téléphone, {u.cloudSessionCount} dans le cloud</span>
+              </li>
+            );
+          })}
+        </ul>
+        <button type="button" className={linkBtn} onClick={() => reset('account')}>Retour</button>
+      </Shell>
+    );
+  }
 
   if (view === 'ready') return null;
 
@@ -590,12 +651,15 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         <p className="text-foreground font-semibold">{pseudo || 'Mon compte'}</p>
         <p className="text-sm text-muted-foreground">{session?.email}</p>
         <p className="text-sm text-foreground">Dernière sauvegarde : {formatWhen(lastSyncAt)}</p>
-        <p className="text-xs text-muted-foreground">Téléchargement de la sauvegarde et suppression du compte : bientôt.</p>
+        <p className="text-xs text-muted-foreground">Téléchargement de la sauvegarde : bientôt.</p>
       </div>
       <ErrorLine message={message} />
       {info && <p role="status" className="text-sm text-success">{info}</p>}
       <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       <button type="button" className={linkBtn} disabled={busy} onClick={doSignOut}>Me déconnecter</button>
+      <button type="button" className={linkBtn} onClick={() => openPrivacy('account')}>Mes données personnelles</button>
+      {admin && <button type="button" className={linkBtn} disabled={busy} onClick={openAdmin}>Espace admin</button>}
+      <button type="button" className="touch-target text-sm text-destructive underline-offset-2 hover:underline" onClick={() => reset('delete')}>Supprimer mon compte</button>
     </Shell>
   );
 };

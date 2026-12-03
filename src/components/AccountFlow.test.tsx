@@ -23,6 +23,9 @@ function fakeService(over: Record<string, unknown> = {}): CloudAccountService {
     sync: vi.fn(async () => okSync(2)),
     markImportCompleted: ok,
     lastSuccessfulSyncAt: () => null,
+    deleteAccount: vi.fn(async () => ({ ok: true, value: undefined })),
+    isAdmin: async () => false,
+    adminListUsers: async () => ({ ok: true, value: [] }),
     ...over,
   } as CloudAccountService;
 }
@@ -169,7 +172,7 @@ describe('parcours de compte', () => {
     expect(await screen.findByText('Léa')).toBeInTheDocument();
     click('Sauvegarder maintenant');
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Sauvegarde à jour.'));
-    expect(screen.queryByRole('button', { name: /supprimer|télécharger/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /télécharger/i })).not.toBeInTheDocument();
     click('Me déconnecter');
     expect(await screen.findByRole('button', { name: 'Créer mon compte' })).toBeInTheDocument();
   });
@@ -214,5 +217,51 @@ describe('parcours de compte', () => {
     rerender(<FriendsTab data={dataWith(0)} service={svc} deferUpload uploadNow />);
     await new Promise((r) => setTimeout(r, 20));
     expect(svc.sync).not.toHaveBeenCalled();
+  });
+
+  const signedIn = (over: Record<string, unknown> = {}) => fakeService({
+    getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+    getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    ...over,
+  });
+
+  it('suppression du compte : texte honnête, confirmation, puis retour à l’accueil', async () => {
+    const svc = signedIn();
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await screen.findByText('Léa');
+    click('Supprimer mon compte');
+    expect(screen.getByText(/copies techniques/)).toBeInTheDocument();
+    expect(screen.queryByText(/tout est effacé immédiatement/i)).not.toBeInTheDocument();
+    expect(svc.deleteAccount).not.toHaveBeenCalled();
+    click('Supprimer définitivement mon compte');
+    expect(await screen.findByRole('button', { name: 'Créer mon compte' })).toBeInTheDocument();
+    expect(svc.deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('annuler la suppression ne supprime rien', async () => {
+    const svc = signedIn();
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await screen.findByText('Léa');
+    click('Supprimer mon compte');
+    click('Annuler');
+    expect(await screen.findByText('Léa')).toBeInTheDocument();
+    expect(svc.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('espace admin : visible seulement pour une administratrice, avec e-mail et séances sans contenu', async () => {
+    const plain = signedIn();
+    const { unmount } = render(<FriendsTab data={dataWith(2)} service={plain} />);
+    await screen.findByText('Léa');
+    expect(screen.queryByRole('button', { name: 'Espace admin' })).not.toBeInTheDocument();
+    unmount();
+    const svc = signedIn({
+      isAdmin: async () => true,
+      adminListUsers: async () => ({ ok: true, value: [{ userId: 'u2', email: 'ami@ex.fr', pseudo: 'Ami', createdAt: '2026-12-01T10:00:00Z', importCompletedAt: '2026-12-01T10:05:00Z', lastSyncAt: '2026-12-02T10:00:00Z', declaredSessionCount: 5, cloudSessionCount: 5 }] }),
+    });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    expect(await screen.findByText(/Ami — sauvegarde à jour/)).toBeInTheDocument();
+    expect(screen.getByText('ami@ex.fr')).toBeInTheDocument();
   });
 });

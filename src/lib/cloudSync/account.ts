@@ -80,6 +80,25 @@ export interface AccountProfile {
   consentVersion: string | null;
 }
 
+export interface AdminUser {
+  userId: string;
+  email: string;
+  pseudo: string;
+  createdAt: string;
+  importCompletedAt: string | null;
+  lastSyncAt: string | null;
+  declaredSessionCount: number | null;
+  cloudSessionCount: number;
+}
+
+// Texte affiché avant de supprimer son compte (plan §8) : dit ce qui part tout de suite et ce qui
+// peut subsister dans des copies techniques. Ne jamais écrire « tout est effacé immédiatement ».
+export const DELETE_ACCOUNT_TEXT = [
+  'Tes séances, tes réglages, ton profil et tes sauvegardes en ligne sont effacés tout de suite, ainsi que ton compte.',
+  'Des copies techniques de la base (celles de l’hébergeur, et plus tard une sauvegarde hebdomadaire) peuvent encore te contenir quelque temps, jusqu’à leur renouvellement automatique : elles ne servent qu’à restaurer en cas de panne.',
+  'Les données de ton téléphone ne sont pas touchées.',
+] as const;
+
 export interface CloudAccountService {
   getSession(): Promise<AccountSession | null>;
   onSessionChange(cb: (s: AccountSession | null) => void): () => void;
@@ -97,6 +116,10 @@ export interface CloudAccountService {
   sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean }): Promise<SyncResult>;
   markImportCompleted(declaredSessionCount: number): Promise<Result>;
   lastSuccessfulSyncAt(): string | null;
+  /** Efface le compte de la personne connectée et ses données en ligne (jamais celles du téléphone). */
+  deleteAccount(): Promise<Result>;
+  isAdmin(): Promise<boolean>;
+  adminListUsers(): Promise<Result<AdminUser[]>>;
 }
 
 export interface ServiceDeps {
@@ -223,6 +246,34 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       const t = now().toISOString();
       const { error } = await c.from('profiles').update({ import_completed_at: t, last_sync_at: t, declared_session_count: declaredSessionCount }).eq('user_id', u.user.id);
       return error ? fail('Impossible d’enregistrer la fin de l’envoi.') : ok(undefined);
+    }),
+    deleteAccount: () => guard(async (c) => {
+      const { data: u } = await c.auth.getUser();
+      const uid = u.user?.id;
+      if (!uid) return fail('Tu n’es pas connectée.');
+      const { error } = await c.rpc('delete_my_account');
+      if (error) return fail('Le compte n’a pas pu être supprimé. Réessaie dans un instant.');
+      // Le compte n'existe plus côté serveur : on ferme la session ici seulement, et on oublie l'état d'envoi.
+      try { await c.auth.signOut({ scope: 'local' }); } catch { /* déjà déconnectée */ }
+      try { storage.setItem(syncStateKeyFor(uid), ''); } catch { /* stockage indisponible */ }
+      currentUserId = null;
+      return ok(undefined);
+    }),
+    async isAdmin() {
+      try {
+        const { data, error } = await (await deps.getClient()).rpc('is_admin');
+        return !error && data === true;
+      } catch { return false; }
+    },
+    adminListUsers: () => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_list_users');
+      if (error) return fail('Liste indisponible.');
+      return ok((data as Record<string, unknown>[]).map((r) => ({
+        userId: r.user_id as string, email: (r.email as string) ?? '', pseudo: (r.pseudo as string) ?? '',
+        createdAt: r.created_at as string, importCompletedAt: (r.import_completed_at as string) ?? null,
+        lastSyncAt: (r.last_sync_at as string) ?? null, declaredSessionCount: (r.declared_session_count as number) ?? null,
+        cloudSessionCount: Number(r.cloud_session_count ?? 0),
+      })));
     }),
     lastSuccessfulSyncAt() {
       if (!storage || !currentUserId) return null;

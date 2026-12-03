@@ -14,7 +14,7 @@ await db.exec(`
   create role anon nologin;
   create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -27,7 +27,7 @@ for (const f of readdirSync(migDir).filter((n) => n.endsWith('.sql')).sort()) {
 
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
-await db.exec(`insert into auth.users values ('${A}'), ('${B}')`);
+await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@test.invalid'), ('${B}', 'b@test.invalid')`);
 
 let ok = 0, ko = 0;
 const as = async (role, uid) => {
@@ -118,6 +118,36 @@ await expectOk('Supprimer le compte A efface toutes ses lignes', async () => {
   return db.query(`select (select count(*) from sessions where user_id='${A}') + (select count(*) from cardio_sessions where user_id='${A}') + (select count(*) from profiles where user_id='${A}') + (select count(*) from app_settings where user_id='${A}') + (select count(*) from backups where user_id='${A}') as n`);
 }, (r) => count(r) === 0);
 await expectOk('…et celles de B sont intactes', q(`select count(*) n from sessions where user_id='${B}'`), (r) => count(r) === 1);
+
+// --- Étape 6 : suppression de son propre compte + liste des inscrits réservée à l'admin
+const C = '33333333-3333-3333-3333-333333333333';
+const D = '44444444-4444-4444-4444-444444444444';
+await as(null);
+await db.exec(`reset role`);
+await db.exec(`insert into auth.users (id, email) values ('${C}', 'lisa@test.invalid'), ('${D}', 'd@test.invalid')`);
+await db.exec(`insert into admins values ('${C}')`);
+await db.exec(`insert into profiles (user_id,pseudo,declared_session_count) values ('${C}','Lisa',3), ('${D}','Dee',2)`);
+await db.exec(`insert into sessions (user_id,id,data) values ('${D}','d1','{"secret":1}'), ('${D}','d2','{"secret":2}')`);
+await db.exec(`insert into sessions (user_id,id,data,deleted_at) values ('${D}','d3','{}', now())`);
+
+await as('authenticated', D);
+await expectOk('D n’est pas administratrice', q(`select is_admin() ok`), (r) => r.rows[0].ok === false);
+await expectDenied('D ne peut pas lister les inscrits', q(`select * from admin_list_users()`));
+await as('anon');
+await expectDenied('Un visiteur non connecté ne peut pas lister les inscrits', q(`select * from admin_list_users()`));
+await expectDenied('Un visiteur non connecté ne peut pas supprimer de compte', q(`select delete_my_account()`));
+await expectDenied('Un visiteur non connecté ne peut pas appeler is_admin', q(`select is_admin()`));
+await as('authenticated', C);
+await expectOk('Lisa est administratrice', q(`select is_admin() ok`), (r) => r.rows[0].ok === true);
+await expectOk('Lisa voit tous les inscrits avec leur e-mail', q(`select * from admin_list_users()`), (r) => r.rows.length >= 2 && r.rows.some((x) => x.email === 'd@test.invalid'));
+await expectOk('Le nombre de séances du cloud ignore les séances supprimées', q(`select cloud_session_count n from admin_list_users() where email='d@test.invalid'`), (r) => count(r) === 2);
+await expectOk('La liste ne contient aucun contenu de séance', q(`select * from admin_list_users() limit 1`), (r) => !JSON.stringify(r.rows).includes('secret') && !('data' in r.rows[0]));
+await expectOk('Lisa ne peut toujours pas lire directement les séances de D', q(`select count(*) n from sessions where user_id='${D}'`), (r) => count(r) === 0);
+await as('authenticated', D);
+await expectOk('D supprime son compte', async () => { await db.query(`select delete_my_account()`); await db.exec(`reset role`); return db.query(`select (select count(*) from auth.users where id='${D}') + (select count(*) from profiles where user_id='${D}') + (select count(*) from sessions where user_id='${D}') as n`); }, (r) => count(r) === 0);
+await expectOk('…le compte de Lisa est intact', q(`select count(*) n from auth.users where id='${C}'`), (r) => count(r) === 1);
+await as('authenticated', B);
+await expectOk('B supprime son compte sans toucher à Lisa', async () => { await db.query(`select delete_my_account()`); await db.exec(`reset role`); return db.query(`select count(*) n from auth.users where id in ('${B}','${C}')`); }, (r) => count(r) === 1);
 
 console.log(`\n${ok} vérifications réussies, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
