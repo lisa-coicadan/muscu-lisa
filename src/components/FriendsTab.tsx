@@ -4,7 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { cloudAccountsAvailable, cloudConfig, getSupabase } from '@/lib/cloudSync/client';
 import {
-  CONSENT_TEXTS, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, isValidEmail,
+  CONSENT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, isValidEmail,
   suggestPseudo, validateSignup, type AccountSession, type CloudAccountService, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
@@ -13,7 +13,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'account';
+  | 'finishProfile' | 'upload' | 'account' | 'privacy';
 
 const appVersion = () =>
   document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined;
@@ -63,24 +63,19 @@ function ErrorLine({ message }: { message: string | null }) {
   return message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
 }
 
-function ConsentBoxes({
-  data, visibility, onData, onVisibility, errors,
+function ConsentBox({
+  checked, onChange, error, onLearnMore,
 }: {
-  data: boolean; visibility: boolean; onData: (v: boolean) => void; onVisibility: (v: boolean) => void; errors?: SignupErrors;
+  checked: boolean; onChange: (v: boolean) => void; error?: string; onLearnMore: () => void;
 }) {
-  const row = (id: string, checked: boolean, onChange: (v: boolean) => void, text: string, err?: string) => (
+  return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start gap-3">
-        <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5 h-6 w-6" />
-        <label htmlFor={id} className="text-sm text-foreground leading-snug">{text}</label>
+        <Checkbox id="consent" checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5 h-6 w-6" />
+        <label htmlFor="consent" className="text-sm text-foreground leading-snug">{CONSENT_TEXT}</label>
       </div>
-      {err && <span role="alert" className="text-xs text-destructive pl-9">{err}</span>}
-    </div>
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      {row('consent-data', data, onData, CONSENT_TEXTS.data, errors?.consentData)}
-      {row('consent-visibility', visibility, onVisibility, CONSENT_TEXTS.visibility, errors?.consentVisibility)}
+      <button type="button" className="touch-target self-start pl-9 text-sm text-accent-blue underline-offset-2 hover:underline" onClick={onLearnMore}>En savoir plus</button>
+      {error && <span role="alert" className="text-xs text-destructive pl-9">{error}</span>}
     </div>
   );
 }
@@ -106,6 +101,7 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
   }, [service, isAvailable]);
 
   const [view, setView] = useState<View>('loading');
+  const [privacyBack, setPrivacyBack] = useState<View>('signup');
   const [session, setSession] = useState<AccountSession | null>(null);
   const [pseudo, setPseudo] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
@@ -116,8 +112,7 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
   const [password, setPassword] = useState('');
   const [signupPseudo, setSignupPseudo] = useState('');
   const [pseudoTouched, setPseudoTouched] = useState(false);
-  const [consentData, setConsentData] = useState(false);
-  const [consentVisibility, setConsentVisibility] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<SignupErrors>({});
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -133,6 +128,9 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
 
   const total = sessionCount(data);
   const gate = canStartAccount(data, startFromScratch);
+
+  // La page « données personnelles » est une vue de l'onglet (pas une route) : on garde les champs saisis et on revient où on était.
+  const openPrivacy = (from: View) => { setPrivacyBack(from); setView('privacy'); };
 
   const reset = (next: View) => {
     setMessage(null); setInfo(null); setErrors({}); setCode(''); setView(next);
@@ -194,7 +192,7 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
 
   // ───── Actions ─────
   const doSignup = () => guarded(async () => {
-    const errs = validateSignup({ email, password, pseudo: signupPseudo, consentData, consentVisibility });
+    const errs = validateSignup({ email, password, pseudo: signupPseudo, consent });
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const r = await svc.signUp(email, password, signupPseudo);
@@ -267,9 +265,9 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
   });
 
   const doFinishProfile = () => guarded(async () => {
-    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consentData, consentVisibility });
-    setErrors({ pseudo: errs.pseudo, consentData: errs.consentData, consentVisibility: errs.consentVisibility });
-    if (errs.pseudo || errs.consentData || errs.consentVisibility) return;
+    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent });
+    setErrors({ pseudo: errs.pseudo, consent: errs.consent });
+    if (errs.pseudo || errs.consent) return;
     if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset('upload'); }
   });
 
@@ -337,6 +335,21 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
     </Field>
   );
 
+  if (view === 'privacy') {
+    return (
+      <Shell title="Tes données personnelles">
+        <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
+          <p><strong>Ce qui est enregistré :</strong> ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p>
+          <p><strong>Où :</strong> dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p>
+          <p><strong>Qui voit quoi :</strong> Lisa voit ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p>
+          <p><strong>À quoi ça sert :</strong> récupérer tes séances si ton téléphone casse. Ton téléphone reste la référence : la copie en ligne ne le modifie jamais.</p>
+          <p><strong>Tes droits :</strong> tu pourras télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne (bientôt dans l’app). Pour toute question, écris à Lisa.</p>
+        </div>
+        <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>
+      </Shell>
+    );
+  }
+
   if (view === 'home') {
     return (
       <Shell title="Amis">
@@ -384,7 +397,7 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
             <input type="password" autoComplete="new-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {pseudoField}
-          <ConsentBoxes data={consentData} visibility={consentVisibility} onData={setConsentData} onVisibility={setConsentVisibility} errors={errors} />
+          <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
           <p className="text-xs text-muted-foreground">Le code arrive par e-mail ; pense à regarder tes indésirables.</p>
@@ -475,7 +488,7 @@ const FriendsTab = ({ data, isDemoMode = false, service, available }: Props) => 
         <p className="text-sm text-muted-foreground">Ton compte existe mais ton profil n’est pas complet.</p>
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doFinishProfile(); }} noValidate>
           {pseudoField}
-          <ConsentBoxes data={consentData} visibility={consentVisibility} onData={setConsentData} onVisibility={setConsentVisibility} errors={errors} />
+          <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Enregistrement…' : 'Continuer'}</button>
         </form>

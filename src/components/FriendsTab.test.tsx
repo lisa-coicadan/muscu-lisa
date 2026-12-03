@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsTab from './FriendsTab';
-import { CONSENT_TEXTS, type CloudAccountService } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
 
 const okSync = (n: number) => ({
@@ -69,7 +69,7 @@ describe('onglet Amis', () => {
     expect(screen.getByRole('button', { name: 'Créer mon compte' })).toBeEnabled();
   });
 
-  it('inscription : les deux consentements sont obligatoires, rien n’est envoyé sans', async () => {
+  it('inscription : le consentement est obligatoire, rien n’est envoyé sans', async () => {
     const svc = fakeService({ signUp: vi.fn(async () => ({ ok: true, value: { needsCode: true } })) });
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     await screen.findByText(/2 séances détectées/);
@@ -77,10 +77,21 @@ describe('onglet Amis', () => {
     type('Adresse e-mail', 'marie.dupont@example.com');
     expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('Marie Dupont');
     type(/Mot de passe/, 'motdepasse1');
-    expect(screen.getByLabelText(CONSENT_TEXTS.data)).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
     click('Recevoir mon code');
-    expect(await screen.findAllByText('Obligatoire pour créer un compte.')).toHaveLength(2);
+    expect(await screen.findAllByText('Obligatoire pour créer un compte.')).toHaveLength(1);
     expect(svc.signUp).not.toHaveBeenCalled();
+  });
+
+  it('« En savoir plus » ouvre la page données personnelles et ramène à l’inscription', async () => {
+    render(<FriendsTab data={dataWith(2)} service={fakeService()} />);
+    await screen.findByText(/2 séances détectées/);
+    click('Créer mon compte');
+    type('Adresse e-mail', 'marie@example.com');
+    click('En savoir plus');
+    expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    click('Retour');
+    expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
   });
 
   it('inscription complète : code, profil avec consentement, envoi vérifié, « N séances sauvegardées »', async () => {
@@ -96,8 +107,7 @@ describe('onglet Amis', () => {
     click('Créer mon compte');
     type('Adresse e-mail', 'marie@example.com');
     type(/Mot de passe/, 'motdepasse1');
-    fireEvent.click(screen.getByLabelText(CONSENT_TEXTS.data));
-    fireEvent.click(screen.getByLabelText(CONSENT_TEXTS.visibility));
+    fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
     click('Recevoir mon code');
     await screen.findByText(/Nous avons envoyé un code/);
     expect(svc.signUp).toHaveBeenCalledWith('marie@example.com', 'motdepasse1', 'Marie');
@@ -114,7 +124,7 @@ describe('onglet Amis', () => {
     const bad = { ...okSync(2), verification: { local: { sessions: 2, cardio: 0 }, remote: { sessions: 1, cardio: 0 }, match: false } };
     const svc = fakeService({
       getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
-      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: null, lastSyncAt: null, consentVersion: '2026-12-v1' } }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: null, lastSyncAt: null, consentVersion: '2026-12-v2' } }),
       sync: vi.fn(async () => bad), markImportCompleted: vi.fn(async () => ({ ok: true, value: undefined })),
     });
     render(<FriendsTab data={dataWith(2)} service={svc} />);
@@ -153,7 +163,7 @@ describe('onglet Amis', () => {
   it('compte actif : affiche pseudo, dernière sauvegarde, « Sauvegarder maintenant » et « Me déconnecter » ; pas de bouton mort', async () => {
     const svc = fakeService({
       getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
-      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: '2026-12-03T10:00:00Z', consentVersion: '2026-12-v1' } }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: '2026-12-03T10:00:00Z', consentVersion: '2026-12-v2' } }),
     });
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     expect(await screen.findByText('Léa')).toBeInTheDocument();
@@ -167,7 +177,7 @@ describe('onglet Amis', () => {
   it('sauvegarde bloquée par le garde-fou : le dit clairement', async () => {
     const svc = fakeService({
       getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
-      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v1' } }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
       sync: async () => ({ ...okSync(0), status: 'blocked-guard' as const }),
     });
     render(<FriendsTab data={dataWith(0)} service={svc} />);

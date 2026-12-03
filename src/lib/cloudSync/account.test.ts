@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_APP_DATA } from '../types';
-import { CONSENT_TEXTS, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, validateSignup } from './account';
+import { CONSENT_TEXT, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, validateSignup } from './account';
 import { cloudAccountsAvailable } from './client';
 
 const NOW = new Date('2026-12-03T10:00:00.000Z');
@@ -45,15 +45,15 @@ describe('aides de formulaire', () => {
     for (const bad of ['', 'a', 'a@b', 'a b@c.fr', '@b.fr']) expect(isValidEmail(bad)).toBe(false);
   });
   it('inscription : tout est vérifié, les deux consentements sont obligatoires', () => {
-    expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'Lisa', consentData: true, consentVisibility: true })).toEqual({});
-    const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consentData: false, consentVisibility: false });
-    expect(Object.keys(e).sort()).toEqual(['consentData', 'consentVisibility', 'email', 'password', 'pseudo']);
+    expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'Lisa', consent: true })).toEqual({});
+    const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consent: false });
+    expect(Object.keys(e).sort()).toEqual(['consent', 'email', 'password', 'pseudo']);
   });
   it('le texte des consentements ne mentionne ni pesées partagées ni e-mail caché', () => {
-    expect(CONSENT_TEXTS.visibility).toContain('Lisa voit mon adresse e-mail');
-    expect(CONSENT_TEXTS.visibility).toContain('jamais mes pesées');
-    expect(CONSENT_TEXTS.data).toContain('Union européenne');
-    expect(CONSENT_VERSION).toBe('2026-12-v1');
+    expect(CONSENT_TEXT).toContain('Lisa voit mon adresse e-mail');
+    expect(CONSENT_TEXT).toContain('jamais mes pesées');
+    expect(CONSENT_TEXT).toContain('Union européenne');
+    expect(CONSENT_VERSION).toBe('2026-12-v2');
   });
 });
 

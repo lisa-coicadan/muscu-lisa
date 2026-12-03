@@ -8,11 +8,11 @@ import { canStartAccount } from './plan';
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
 // des cases ci-dessous = changer cette version, pour pouvoir redemander un accord.
-export const CONSENT_VERSION = '2026-12-v1';
-export const CONSENT_TEXTS = {
-  data: 'J’accepte que mes séances, mes pesées et mes réglages soient enregistrés en ligne, dans l’Union européenne, pour pouvoir les récupérer si mon téléphone casse.',
-  visibility: 'Je sais que Lisa voit mon adresse e-mail, et que plus tard mes amis pourront voir mes séances (jamais mes pesées).',
-} as const;
+export const CONSENT_VERSION = '2026-12-v2';
+// Une seule case (choix de Lisa) : elle couvre l'enregistrement en ligne, la visibilité de l'e-mail pour Lisa
+// et le futur partage des séances entre amis.
+export const CONSENT_TEXT =
+  'J’accepte que mes séances, mes pesées et mes réglages soient enregistrés en ligne, dans l’Union européenne, pour pouvoir les récupérer si mon téléphone casse. Je sais que Lisa voit mon adresse e-mail, et que plus tard mes amis pourront voir mes séances (jamais mes pesées).';
 
 // ───────────────────────── Résultats sans exception ─────────────────────────
 export type Result<T = void> = { ok: true; value: T } | { ok: false; message: string };
@@ -58,7 +58,7 @@ export const MIN_PASSWORD_LENGTH = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const isValidEmail = (e: string) => EMAIL_RE.test(e.trim());
 
-export interface SignupInput { email: string; password: string; pseudo: string; consentData: boolean; consentVisibility: boolean }
+export interface SignupInput { email: string; password: string; pseudo: string; consent: boolean }
 export type SignupErrors = Partial<Record<keyof SignupInput, string>>;
 
 export function validateSignup(i: SignupInput): SignupErrors {
@@ -67,8 +67,7 @@ export function validateSignup(i: SignupInput): SignupErrors {
   if (i.password.length < MIN_PASSWORD_LENGTH) errors.password = `${MIN_PASSWORD_LENGTH} caractères minimum.`;
   if (!i.pseudo.trim()) errors.pseudo = 'Choisis un pseudo.';
   else if (i.pseudo.trim().length > 60) errors.pseudo = '60 caractères maximum.';
-  if (!i.consentData) errors.consentData = 'Obligatoire pour créer un compte.';
-  if (!i.consentVisibility) errors.consentVisibility = 'Obligatoire pour créer un compte.';
+  if (!i.consent) errors.consent = 'Obligatoire pour créer un compte.';
   return errors;
 }
 
