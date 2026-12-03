@@ -1,0 +1,27 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import AutoSyncBadge from './AutoSyncBadge';
+
+describe('pastille de sauvegarde en ligne', () => {
+  it('ne montre rien sans compte ni quand tout est à jour', () => {
+    const { rerender } = render(<AutoSyncBadge state="off" />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    rerender(<AutoSyncBadge state="idle" />);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+  it('dit clairement « en cours », « sauvegardée » et « en attente »', () => {
+    const { rerender } = render(<AutoSyncBadge state="syncing" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Sauvegarde en ligne');
+    rerender(<AutoSyncBadge state="saved" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Séance sauvegardée en ligne');
+    rerender(<AutoSyncBadge state="waiting" />);
+    expect(screen.getByRole('status')).toHaveTextContent(/en attente.*gardé sur ton téléphone/);
+    rerender(<AutoSyncBadge state="attention" />);
+    expect(screen.getByRole('status')).toHaveTextContent('à vérifier');
+  });
+  it('« sauvegardée » disparaît tout seul', async () => {
+    render(<AutoSyncBadge state="saved" hideMs={30} />);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+});

@@ -8,6 +8,8 @@ import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTab from '@/components/StatsTab';
 import FriendsTab from '@/components/FriendsTab';
+import AutoSyncBadge from '@/components/AutoSyncBadge';
+import { useAutoSync } from '@/hooks/useAutoSync';
 import { Briefcase, X } from 'lucide-react';
 
 const Index = () => {
@@ -37,6 +39,9 @@ const Index = () => {
     if (isDemoMode) return;
     saveData(data);
   }, [data, isDemoMode]);
+
+  // Envoi automatique vers le compte en ligne (s'il y en a un), après l'enregistrement local ci-dessus.
+  const autoSyncState = useAutoSync(data, isDemoMode);
 
   const handleDemoRequest = useCallback(() => {
     setData(generateDemoData());
@@ -156,6 +161,7 @@ const Index = () => {
       </div>
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} />}
+      {!keyboardOpen && !isDemoMode && <AutoSyncBadge state={autoSyncState} />}
       {!keyboardOpen && (
         <BottomTabBar
           activeTab={activeTab}

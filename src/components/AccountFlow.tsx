@@ -5,9 +5,10 @@ import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
 import { exportBackup } from '@/lib/backupFile';
 import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
-import { cloudAccountsAvailable, cloudConfig, getSupabase } from '@/lib/cloudSync/client';
+import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
+import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import {
-  CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, hasContent, isValidEmail,
+  CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
@@ -19,8 +20,8 @@ type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
   | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin' | 'backups';
 
-const appVersion = () =>
-  document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined;
+const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
+  !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
 
 const inputCls =
   'w-full min-h-[44px] rounded-lg border border-border bg-background/60 px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -127,10 +128,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
     if (!isAvailable) return null;
-    const cfg = cloudConfig();
-    return createCloudAccountService({
-      getClient: () => getSupabase(cfg), url: cfg.url!, publishableKey: cfg.publishableKey!, appVersion: appVersion(),
-    });
+    return getSharedAccountService();
   }, [service, isAvailable]);
 
   const [view, setView] = useState<View>('loading');
@@ -202,7 +200,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
       if (!p.ok) { setMessage(errMsg(p)); setView('account'); return; }
       if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
-      setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+      setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       setView(p.value.importCompletedAt ? 'account' : uploadStep());
     })();
     const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(homeView); } });
@@ -300,7 +298,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     if (!p.ok) { setMessage(errMsg(p)); return; }
     if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
-    setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+    setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
     if (p.value.importCompletedAt && restoreOnLogin && !content) { await openBackupsNow(); return; }
     reset(p.value.importCompletedAt ? 'account' : uploadStep());
   });
@@ -328,7 +326,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     const p = await svc.getProfile();
     if (p.ok && p.value?.consentVersion) {
       setPseudo(p.value.pseudo);
-      setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+      setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       reset(p.value.importCompletedAt ? 'account' : uploadStep());
     } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
   });

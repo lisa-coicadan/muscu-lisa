@@ -142,6 +142,28 @@ describe('service de compte', () => {
       expect(svc.lastSuccessfulSyncAt()).toBe(NOW.toISOString());
     } finally { vi.unstubAllGlobals(); }
   });
+  it('deux envois lancés en même temps (page du compte + envoi automatique) passent l’un après l’autre', async () => {
+    const { client, updates } = fakeClient();
+    const backing = new Map<string, string>();
+    const storage = { getItem: (k: string) => backing.get(k) ?? null, setItem: (k: string, v: string) => { backing.set(k, v); } };
+    let active = 0, maxActive = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      active++; maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      return new Response(null, { status: 201, headers: { 'content-range': String(url).includes('cardio') ? '*/0' : '*/1' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const svc = make(client, storage);
+      const d = { ...DEFAULT_APP_DATA, sessions: [{ id: 's1', date: '2026-11-01', workoutTypeId: 't', workoutTypeName: 'Push', sets: [], startTime: 1 }] };
+      const [a, b] = await Promise.all([svc.sync(d), svc.sync(d)]);
+      expect(a.status).toBe('ok'); expect(b.status).toBe('ok');
+      expect(maxActive).toBe(1);
+      // la date de dernière sauvegarde du profil est mise à jour après un envoi vérifié
+      expect(updates.some((u) => (u as Record<string, unknown>).last_sync_at === NOW.toISOString())).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('envoi sans session : erreur claire, aucun appel réseau', async () => {
     const { client } = fakeClient({ getSession: async () => ({ data: { session: null } }) });
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
