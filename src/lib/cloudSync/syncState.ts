@@ -1,0 +1,47 @@
+import type { SyncState, SyncStateStore } from './types';
+
+// Clé SÉPARÉE de celle des données de l'app (plan §5.1.3) : l'état de l'envoi ne touche jamais aux données.
+export const SYNC_STATE_KEY = 'fitness-tracker-cloud-sync';
+
+export function emptySyncState(): SyncState {
+  return { version: 1, sessions: {}, cardio: {} };
+}
+
+const isRecordOfStrings = (v: unknown): v is Record<string, string> =>
+  !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v as object).every((x) => typeof x === 'string');
+
+/** Lecture tolérante : tout ce qui n'est pas reconnu repart d'un état vide (l'envoi est idempotent, donc sans danger). */
+export function parseSyncState(raw: string | null): SyncState {
+  if (!raw) return emptySyncState();
+  try {
+    const p = JSON.parse(raw);
+    if (!p || p.version !== 1 || !isRecordOfStrings(p.sessions) || !isRecordOfStrings(p.cardio)) return emptySyncState();
+    return {
+      version: 1,
+      sessions: p.sessions,
+      cardio: p.cardio,
+      settings: typeof p.settings === 'string' ? p.settings : undefined,
+      lastSuccessAt: typeof p.lastSuccessAt === 'string' ? p.lastSuccessAt : undefined,
+    };
+  } catch {
+    return emptySyncState();
+  }
+}
+
+export function createLocalStorageStateStore(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): SyncStateStore {
+  return {
+    load: () => {
+      try { return parseSyncState(storage.getItem(SYNC_STATE_KEY)); } catch { return emptySyncState(); }
+    },
+    save: (state) => {
+      // Un échec d'écriture (quota…) ne doit jamais gêner l'app : au pire on renverra des lignes déjà envoyées.
+      try { storage.setItem(SYNC_STATE_KEY, JSON.stringify(state)); } catch { /* ignoré */ }
+    },
+  };
+}
+
+/** Pour les tests et l'écran de compte : un store en mémoire. */
+export function createMemoryStateStore(initial: SyncState = emptySyncState()): SyncStateStore & { current: SyncState } {
+  const store = { current: initial, load: () => store.current, save: (s: SyncState) => { store.current = s; } };
+  return store;
+}
