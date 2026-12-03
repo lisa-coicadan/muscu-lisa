@@ -10,41 +10,74 @@ import { createRestReader, type RestReader } from './restReader';
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
 // des cases ci-dessous = changer cette version, pour pouvoir redemander un accord.
-export const CONSENT_VERSION = '2026-12-v2';
-// Une seule case (choix de Lisa) : elle couvre l'enregistrement en ligne, la visibilité de l'e-mail pour Lisa
-// et le futur partage des séances entre amis.
+export const CONSENT_VERSION = '2026-12-v3';
+// Une seule case (choix de Lisa) ; texte écrit par Lisa, repris mot pour mot. Toute modification = nouvelle version ci-dessus.
 export const CONSENT_TEXT =
-  'J’accepte que mes séances, mes pesées et mes réglages soient enregistrés en ligne, dans l’Union européenne, pour pouvoir les récupérer si mon téléphone casse. Je sais que Lisa voit mon adresse e-mail, et que plus tard mes amis pourront voir mes séances (jamais mes pesées).';
+  'J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail. Mes amis pourront voir mes séances.';
 
 // ───────────────────────── Résultats sans exception ─────────────────────────
-export type Result<T = void> = { ok: true; value: T } | { ok: false; message: string };
+/** `message` = titre court ; `detail` = sous-ligne facultative (affichée sous le titre). */
+export type Result<T = void> = { ok: true; value: T } | { ok: false; message: string; detail?: string };
 const ok = <T,>(value: T): Result<T> => ({ ok: true, value });
-const fail = (message: string): Result<never> => ({ ok: false, message });
+const failAuth = (err: unknown): Result<never> => { const m = authMessage(err); return fail(m.title, m.detail); };
+const fail = (message: string, detail?: string): Result<never> => (detail ? { ok: false, message, detail } : { ok: false, message });
 
-const CODES: Record<string, string> = {
-  invalid_credentials: 'E-mail ou mot de passe incorrect.',
-  email_not_confirmed: 'Cette adresse n’est pas encore confirmée : tape le code reçu par e-mail.',
-  user_already_exists: 'Cette adresse a déjà un compte : connecte-toi.',
-  email_exists: 'Cette adresse a déjà un compte : connecte-toi.',
-  weak_password: 'Mot de passe trop faible : 8 caractères minimum.',
-  otp_expired: 'Ce code a expiré ou n’est pas bon. Demande-en un nouveau.',
-  over_email_send_rate_limit: 'Trop de demandes. Patiente une minute avant de redemander un code.',
-  over_request_rate_limit: 'Trop d’essais. Patiente quelques minutes.',
-  same_password: 'Choisis un mot de passe différent de l’ancien.',
-  validation_failed: 'Adresse e-mail non valide.',
+/** Message d'erreur affiché : un titre, et parfois une sous-ligne (textes fixés par la maquette de Lisa). */
+export interface AuthMessage { title: string; detail?: string }
+
+export const MESSAGES = {
+  invalidCredentials: { title: 'E-mail ou mot de passe incorrect.', detail: 'Vérifie-les, ou demande un nouveau mot de passe.' },
+  alreadyExists: { title: 'Un compte existe déjà avec cette adresse.', detail: 'Connecte-toi, ou demande un nouveau mot de passe.' },
+  codeWrong: { title: 'Ce code n’est pas bon. Vérifie les 6 chiffres, ou demande un nouveau code.' },
+  codeExpired: { title: 'Ce code a expiré.', detail: 'On t’en a envoyé un nouveau : regarde tes e-mails.' },
+  noNetwork: { title: 'Pas de connexion.', detail: 'Réessaie dès que tu as du réseau.' },
+  mailNotSent: { title: 'L’e-mail contenant ton code n’a pas pu partir.', detail: 'Réessaie dans quelques minutes. Si ça continue, préviens Lisa.' },
+  serverDown: { title: 'Le service est indisponible pour le moment.', detail: 'Réessaie dans quelques minutes.' },
+  notConfirmed: { title: 'Cette adresse n’est pas encore confirmée.', detail: 'Tape le code reçu par e-mail.' },
+  weakPassword: { title: `Mot de passe trop faible : 8 caractères minimum.` },
+  tooManyMails: { title: 'Trop de demandes.', detail: 'Patiente une minute avant de redemander un code.' },
+  tooManyRequests: { title: 'Trop d’essais.', detail: 'Patiente quelques minutes.' },
+  samePassword: { title: 'Choisis un mot de passe différent de l’ancien.' },
+  badEmail: { title: 'Adresse e-mail non valide.' },
+  unknown: { title: 'Une erreur est survenue.', detail: 'Réessaie dans un instant.' },
+} satisfies Record<string, AuthMessage>;
+
+const CODES: Record<string, AuthMessage> = {
+  invalid_credentials: MESSAGES.invalidCredentials,
+  email_not_confirmed: MESSAGES.notConfirmed,
+  user_already_exists: MESSAGES.alreadyExists,
+  email_exists: MESSAGES.alreadyExists,
+  weak_password: MESSAGES.weakPassword,
+  otp_expired: MESSAGES.codeWrong, // la base ne distingue pas « expiré » de « faux » : on ne prétend pas savoir
+  over_email_send_rate_limit: MESSAGES.tooManyMails,
+  over_request_rate_limit: MESSAGES.tooManyRequests,
+  same_password: MESSAGES.samePassword,
+  validation_failed: MESSAGES.badEmail,
 };
 
-/** Message en français, sans jargon ni détail technique. */
-export function translateAuthError(err: unknown): string {
+/**
+ * Classe l'erreur. Piège vécu : supabase-js range TOUTE réponse 5xx dans « AuthRetryableFetchError », même quand le
+ * réseau marche très bien (ex. 500 « Error sending confirmation email » = clé SMTP refusée) ; on ne dit « pas de
+ * connexion » que si la requête n'a vraiment pas abouti (statut 0 / absent, ou message de réseau).
+ */
+export function authMessage(err: unknown): AuthMessage {
   const e = err as { code?: string; message?: string; status?: number; name?: string } | null;
   if (e?.code && CODES[e.code]) return CODES[e.code];
   const m = (e?.message ?? '').toLowerCase();
-  if (m.includes('token has expired') || m.includes('invalid') && m.includes('token')) return CODES.otp_expired;
-  if (m.includes('invalid login')) return CODES.invalid_credentials;
-  if (m.includes('already registered')) return CODES.user_already_exists;
-  if (m.includes('rate limit') || e?.status === 429) return CODES.over_email_send_rate_limit;
-  if (m.includes('fetch') || m.includes('network') || e?.name === 'AuthRetryableFetchError') return 'Pas de connexion. Réessaie quand tu as du réseau.';
-  return 'Une erreur est survenue. Réessaie dans un instant.';
+  if (m.includes('token has expired') || (m.includes('invalid') && m.includes('token'))) return MESSAGES.codeWrong;
+  if (m.includes('invalid login')) return MESSAGES.invalidCredentials;
+  if (m.includes('already registered')) return MESSAGES.alreadyExists;
+  if (m.includes('rate limit') || e?.status === 429) return MESSAGES.tooManyMails;
+  if (typeof e?.status === 'number' && e.status >= 500) return m.includes('sending') && m.includes('email') ? MESSAGES.mailNotSent : MESSAGES.serverDown;
+  const networkLike = m.includes('fetch') || m.includes('network') || m.includes('load failed') || m.includes('timeout') || m.includes('timed out');
+  if (networkLike || e?.name === 'AuthRetryableFetchError') return MESSAGES.noNetwork;
+  return MESSAGES.unknown;
+}
+
+/** Version en une seule chaîne (titre + sous-ligne), pour les écrans qui n'affichent qu'une ligne. */
+export function translateAuthError(err: unknown): string {
+  const { title, detail } = authMessage(err);
+  return detail ? `${title} ${detail}` : title;
 }
 
 // ───────────────────────── Aides de formulaire ─────────────────────────
@@ -66,10 +99,10 @@ export type SignupErrors = Partial<Record<keyof SignupInput, string>>;
 export function validateSignup(i: SignupInput): SignupErrors {
   const errors: SignupErrors = {};
   if (!isValidEmail(i.email)) errors.email = 'Adresse e-mail non valide.';
-  if (i.password.length < MIN_PASSWORD_LENGTH) errors.password = `${MIN_PASSWORD_LENGTH} caractères minimum.`;
+  if (i.password.length < MIN_PASSWORD_LENGTH) { const missing = MIN_PASSWORD_LENGTH - i.password.length; errors.password = `${MIN_PASSWORD_LENGTH} caractères minimum (il en manque ${missing}).`; }
   if (!i.pseudo.trim()) errors.pseudo = 'Choisis un pseudo.';
   else if (i.pseudo.trim().length > 60) errors.pseudo = '60 caractères maximum.';
-  if (!i.consent) errors.consent = 'Obligatoire pour créer un compte.';
+  if (!i.consent) errors.consent = 'Coche la case pour continuer.';
   return errors;
 }
 
@@ -149,7 +182,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
 
   const guard = async <T,>(fn: (c: SupabaseClient) => Promise<Result<T>>): Promise<Result<T>> => {
     try { return await fn(await deps.getClient()); }
-    catch (e) { return fail(translateAuthError(e)); }
+    catch (e) { return failAuth(e); }
   };
   const toSession = (u: { id: string; email?: string | null } | null | undefined): AccountSession | null =>
     u ? { userId: u.id, email: u.email ?? '' } : null;
@@ -199,38 +232,38 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     },
     signUp: (email, password, pseudo) => guard(async (c) => {
       const { data, error } = await c.auth.signUp({ email: email.trim(), password, options: { data: { pseudo: pseudo.trim() } } });
-      if (error) return fail(translateAuthError(error));
+      if (error) return failAuth(error);
       // Adresse déjà inscrite : Supabase répond sans erreur mais sans identité (anti-énumération).
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return fail(CODES.user_already_exists);
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return failAuth({ code: 'user_already_exists' });
       return ok({ needsCode: !data.session });
     }),
     verifySignupCode: (email, code) => guard(async (c) => {
       const { error } = await c.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'signup' });
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     resendSignupCode: (email) => guard(async (c) => {
       const { error } = await c.auth.resend({ type: 'signup', email: email.trim() });
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     signIn: (email, password) => guard(async (c) => {
       const { error } = await c.auth.signInWithPassword({ email: email.trim(), password });
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     requestPasswordReset: (email) => guard(async (c) => {
       const { error } = await c.auth.resetPasswordForEmail(email.trim());
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     verifyResetCode: (email, code) => guard(async (c) => {
       const { error } = await c.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     setNewPassword: (password) => guard(async (c) => {
       const { error } = await c.auth.updateUser({ password });
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     signOut: () => guard(async (c) => {
       const { error } = await c.auth.signOut();
-      return error ? fail(translateAuthError(error)) : ok(undefined);
+      return error ? failAuth(error) : ok(undefined);
     }),
     getProfile: () => guard(async (c) => {
       const { data: u } = await c.auth.getUser();

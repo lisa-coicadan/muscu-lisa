@@ -84,7 +84,7 @@ describe('parcours de compte', () => {
     type(/Mot de passe/, 'motdepasse1');
     expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
     click('Recevoir mon code');
-    expect(await screen.findAllByText('Obligatoire pour créer un compte.')).toHaveLength(1);
+    expect(await screen.findAllByText('Coche la case pour continuer.')).toHaveLength(1);
     expect(svc.signUp).not.toHaveBeenCalled();
   });
 

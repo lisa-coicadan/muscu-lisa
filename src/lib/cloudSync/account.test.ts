@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_APP_DATA } from '../types';
-import { CONSENT_TEXT, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, validateSignup } from './account';
+import { CONSENT_TEXT, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
 import { cloudAccountsAvailable } from './client';
 
 const NOW = new Date('2026-12-03T10:00:00.000Z');
@@ -49,20 +49,37 @@ describe('aides de formulaire', () => {
     const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consent: false });
     expect(Object.keys(e).sort()).toEqual(['consent', 'email', 'password', 'pseudo']);
   });
-  it('le texte des consentements ne mentionne ni pesées partagées ni e-mail caché', () => {
-    expect(CONSENT_TEXT).toContain('Lisa voit mon adresse e-mail');
-    expect(CONSENT_TEXT).toContain('jamais mes pesées');
-    expect(CONSENT_TEXT).toContain('Union européenne');
-    expect(CONSENT_VERSION).toBe('2026-12-v2');
+  it('texte de consentement : celui de Lisa, mot pour mot, en version v3', () => {
+    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail. Mes amis pourront voir mes séances.');
+    expect(CONSENT_VERSION).toBe('2026-12-v3');
+  });
+  it('messages fixés par la maquette', () => {
+    expect(validateSignup({ email: 'a@b.fr', password: '123456', pseudo: 'L', consent: true }).password).toBe('8 caractères minimum (il en manque 2).');
+    expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'L', consent: false }).consent).toBe('Coche la case pour continuer.');
   });
 });
 
 describe('messages d’erreur en français', () => {
   it('codes connus', () => {
-    expect(translateAuthError({ code: 'invalid_credentials' })).toContain('incorrect');
-    expect(translateAuthError({ code: 'otp_expired' })).toContain('expiré');
+    expect(authMessage({ code: 'invalid_credentials' })).toEqual({ title: 'E-mail ou mot de passe incorrect.', detail: 'Vérifie-les, ou demande un nouveau mot de passe.' });
+    expect(authMessage({ code: 'email_exists' })).toEqual({ title: 'Un compte existe déjà avec cette adresse.', detail: 'Connecte-toi, ou demande un nouveau mot de passe.' });
+    expect(authMessage({ code: 'otp_expired' }).title).toBe('Ce code n’est pas bon. Vérifie les 6 chiffres, ou demande un nouveau code.');
     expect(translateAuthError({ code: 'over_email_send_rate_limit' })).toContain('Patiente');
     expect(translateAuthError({ status: 429 })).toContain('Patiente');
+  });
+  it('réseau réellement coupé : « Pas de connexion. » + sous-ligne', () => {
+    expect(authMessage(new TypeError('Failed to fetch'))).toEqual({ title: 'Pas de connexion.', detail: 'Réessaie dès que tu as du réseau.' });
+    expect(authMessage({ name: 'AuthRetryableFetchError', status: 0, message: 'Load failed' }).title).toBe('Pas de connexion.');
+  });
+  it('piège supabase-js : un 500 « envoi d’e-mail » n’est PAS « pas de connexion »', () => {
+    const m = authMessage({ name: 'AuthRetryableFetchError', status: 500, message: 'Error sending confirmation email' });
+    expect(m.title).toBe('L’e-mail contenant ton code n’a pas pu partir.');
+    expect(authMessage({ name: 'AuthRetryableFetchError', status: 503, message: 'x' }).title).toBe('Le service est indisponible pour le moment.');
+  });
+  it('un échec du service porte le titre et la sous-ligne séparés', async () => {
+    const { client } = fakeClient({ signInWithPassword: async () => ({ data: {}, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } }) });
+    const r = await make(client).signIn('a@b.fr', 'x');
+    expect(r).toEqual({ ok: false, message: 'E-mail ou mot de passe incorrect.', detail: 'Vérifie-les, ou demande un nouveau mot de passe.' });
   });
   it('réseau coupé et erreur inconnue : message neutre, sans détail technique', () => {
     expect(translateAuthError(new TypeError('Failed to fetch'))).toContain('Pas de connexion');
@@ -81,12 +98,12 @@ describe('service de compte', () => {
   it('adresse déjà inscrite (identités vides) : message clair', async () => {
     const { client } = fakeClient({ signUp: async () => ({ data: { user: { id: 'u', identities: [] }, session: null }, error: null }) });
     const r = await make(client).signUp('a@b.fr', 'motdepasse', 'L');
-    expect(r).toEqual({ ok: false, message: expect.stringContaining('a déjà un compte') });
+    expect(r).toEqual({ ok: false, message: 'Un compte existe déjà avec cette adresse.', detail: 'Connecte-toi, ou demande un nouveau mot de passe.' });
   });
   it('erreur Supabase traduite, jamais d’exception', async () => {
     const { client } = fakeClient({ signInWithPassword: async () => ({ data: {}, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } }) });
     const r = await make(client).signIn('a@b.fr', 'mauvais');
-    expect(r).toEqual({ ok: false, message: 'E-mail ou mot de passe incorrect.' });
+    expect(r).toEqual({ ok: false, message: 'E-mail ou mot de passe incorrect.', detail: 'Vérifie-les, ou demande un nouveau mot de passe.' });
   });
   it('client qui plante : message réseau, pas d’exception', async () => {
     const svc = createCloudAccountService({ getClient: async () => { throw new TypeError('Failed to fetch'); }, url: 'u', publishableKey: 'k' });
