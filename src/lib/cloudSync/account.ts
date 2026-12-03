@@ -144,6 +144,8 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
   const now = deps.now ?? (() => new Date());
   const storage = deps.storage ?? browserStorage();
   let currentUserId: string | null = null;
+  // Un seul envoi à la fois (page du compte + envoi automatique) : les suivants attendent leur tour.
+  let syncChain: Promise<void> = Promise.resolve();
 
   const guard = async <T,>(fn: (c: SupabaseClient) => Promise<Result<T>>): Promise<Result<T>> => {
     try { return await fn(await deps.getClient()); }
@@ -249,6 +251,11 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       return error ? fail('Impossible d’enregistrer ton profil pour le moment.') : ok(undefined);
     }),
     async sync(data, opts = {}) {
+      const prev = syncChain;
+      let release: () => void = () => {};
+      syncChain = new Promise<void>((resolve) => { release = resolve; });
+      await prev;
+      try {
       const failed = (message: string): SyncResult => ({
         status: 'error', sent: { sessions: 0, cardio: 0, settings: false }, deleted: { sessions: 0, cardio: 0 }, guards: [],
         duplicates: { sessions: [], cardio: [] }, invalid: { sessions: 0, cardio: 0 }, error: message,
@@ -267,9 +274,14 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
           store: createLocalStorageStateStore(storage, syncStateKeyFor(userId)),
           isDemo: opts.isDemo, onProgress: opts.onProgress, now,
         });
-        if (result.status === 'ok' && result.verification?.match && !opts.isDemo) await maybeSnapshot(data);
+        if (result.status === 'ok' && result.verification?.match && !opts.isDemo) {
+          await maybeSnapshot(data);
+          // Date de dernière sauvegarde visible dans le profil (et dans l'espace admin) ; jamais bloquant.
+          try { await c.from('profiles').update({ last_sync_at: now().toISOString() }).eq('user_id', userId); } catch { /* sans importance */ }
+        }
         return result;
       } catch (e) { return failed(translateAuthError(e)); }
+      } finally { release(); }
     },
     markImportCompleted: (declaredSessionCount) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
