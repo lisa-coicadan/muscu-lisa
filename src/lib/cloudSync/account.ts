@@ -3,7 +3,9 @@ import type { AppData } from '../types';
 import { runSync, type SyncResult } from './engine';
 import { createRestTransport } from './restTransport';
 import { browserStorage, createLocalStorageStateStore, parseSyncState, syncStateKeyFor } from './syncState';
-import { canStartAccount } from './plan';
+import { canStartAccount, hasContent } from './plan';
+import { countOf, snapshotOf, type CloudSource } from './cloudData';
+import { createRestReader, type RestReader } from './restReader';
 
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
@@ -99,6 +101,9 @@ export const DELETE_ACCOUNT_TEXT = [
   'Les données de ton téléphone ne sont pas touchées.',
 ] as const;
 
+// Un instantané complet au plus une fois par semaine (plan §9.2) ; la base n'en garde que 5.
+export const SNAPSHOT_INTERVAL_DAYS = 7;
+
 export interface CloudAccountService {
   getSession(): Promise<AccountSession | null>;
   onSessionChange(cb: (s: AccountSession | null) => void): () => void;
@@ -116,6 +121,10 @@ export interface CloudAccountService {
   sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean }): Promise<SyncResult>;
   markImportCompleted(declaredSessionCount: number): Promise<Result>;
   lastSuccessfulSyncAt(): string | null;
+  /** Copie en ligne (actuelle ou un instantané) sous forme d'AppData : lecture seule, n'écrit rien nulle part. */
+  readCloud(source: CloudSource): Promise<Result<AppData>>;
+  /** Dates des instantanés conservés, du plus récent au plus ancien. */
+  listSnapshots(): Promise<Result<string[]>>;
   /** Efface le compte de la personne connectée et ses données en ligne (jamais celles du téléphone). */
   deleteAccount(): Promise<Result>;
   isAdmin(): Promise<boolean>;
@@ -142,6 +151,26 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
   };
   const toSession = (u: { id: string; email?: string | null } | null | undefined): AccountSession | null =>
     u ? { userId: u.id, email: u.email ?? '' } : null;
+
+  const readerFor = async (): Promise<RestReader> => {
+    const c = await deps.getClient();
+    const { data } = await c.auth.getSession();
+    const userId = data.session?.user.id;
+    if (!userId) throw new Error('Tu n’es pas connectée.');
+    return createRestReader({ url: deps.url, publishableKey: deps.publishableKey, userId, getAccessToken: async () => (await c.auth.getSession()).data.session?.access_token ?? '' });
+  };
+
+  // Instantané hebdomadaire : jamais bloquant, jamais sur un téléphone vide, jamais si l'envoi n'est pas vérifié.
+  const maybeSnapshot = async (data: AppData) => {
+    try {
+      if (!hasContent(data)) return;
+      const reader = await readerFor();
+      const last = await reader.latestSnapshotAt();
+      const nowD = now();
+      if (last && nowD.getTime() - Date.parse(last) < SNAPSHOT_INTERVAL_DAYS * 86400000) return;
+      await reader.insertSnapshot(snapshotOf(data), nowD.toISOString());
+    } catch { /* l'instantané est un filet de sécurité en plus : son échec ne doit pas faire échouer la sauvegarde */ }
+  };
 
   return {
     async getSession() {
@@ -230,7 +259,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         const userId = s.session?.user.id;
         if (!userId) return failed('Tu n’es pas connectée.');
         currentUserId = userId;
-        return await runSync(data, {
+        const result = await runSync(data, {
           transport: createRestTransport({
             url: deps.url, publishableKey: deps.publishableKey, userId,
             getAccessToken: async () => (await c.auth.getSession()).data.session?.access_token ?? '',
@@ -238,6 +267,8 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
           store: createLocalStorageStateStore(storage, syncStateKeyFor(userId)),
           isDemo: opts.isDemo, onProgress: opts.onProgress, now,
         });
+        if (result.status === 'ok' && result.verification?.match && !opts.isDemo) await maybeSnapshot(data);
+        return result;
       } catch (e) { return failed(translateAuthError(e)); }
     },
     markImportCompleted: (declaredSessionCount) => guard(async (c) => {
@@ -275,6 +306,11 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         cloudSessionCount: Number(r.cloud_session_count ?? 0),
       })));
     }),
+    readCloud: (source) => guard(async () => {
+      const d = await (await readerFor()).read(source);
+      return d ? ok(d) : fail('Aucune sauvegarde en ligne trouvée.');
+    }),
+    listSnapshots: () => guard(async () => ok(await (await readerFor()).listSnapshots())),
     lastSuccessfulSyncAt() {
       if (!storage || !currentUserId) return null;
       try { return parseSyncState(storage.getItem(syncStateKeyFor(currentUserId))).lastSuccessAt ?? null; } catch { return null; }
@@ -282,4 +318,4 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
   };
 }
 
-export { canStartAccount };
+export { canStartAccount, hasContent };

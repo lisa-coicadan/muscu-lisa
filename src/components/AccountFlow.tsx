@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Users, Cloud, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
+import { clearStoredData, saveData } from '@/lib/storage';
+import { exportBackup } from '@/lib/backupFile';
+import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
 import { cloudAccountsAvailable, cloudConfig, getSupabase } from '@/lib/cloudSync/client';
 import {
-  CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, isValidEmail,
+  CONSENT_TEXT, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, createCloudAccountService, hasContent, isValidEmail,
   suggestPseudo, validateSignup, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
@@ -14,7 +17,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin';
+  | 'finishProfile' | 'upload' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin' | 'backups';
 
 const appVersion = () =>
   document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined;
@@ -99,9 +102,27 @@ interface Props {
   deferUpload?: boolean;
   onAccountReady?: () => void;
   uploadNow?: boolean;
+  /** Injectables pour les tests. Par défaut : même chemin d'écriture que l'import d'un fichier (Réglages), puis rechargement. */
+  /** Écran de départ quand personne n'est connecté (« Crée ton compte » / « Se connecter ») : saute l'écran « Amis ». */
+  initialView?: 'signup' | 'login';
+  /** Appelée au toucher de « Continuer » sur l'écran « N séances sauvegardées » : l'accueil enchaîne alors. */
+  onUploadDone?: () => void;
+  /** Connexion à un compte déjà sauvegardé depuis un téléphone sans rien : propose tout de suite de restaurer la copie. */
+  restoreOnLogin?: boolean;
+  onRestore?: (cloud: AppData) => void;
+  /** Par défaut : feuille de partage / téléchargement, comme l'export des Réglages. */
+  onSaveFile?: (cloud: AppData) => Promise<unknown> | void;
 }
 
-const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false }: Props) => {
+// Même séquence que l'import d'un fichier dans les Réglages : on efface d'abord (saveData refuse sinon de
+// remplacer par moins de données), l'intention explicite étant déjà confirmée à l'écran.
+const defaultRestore = (cloud: AppData) => {
+  clearStoredData();
+  saveData(cloud);
+  setTimeout(() => window.location.reload(), 400);
+};
+
+const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, onRestore = defaultRestore, onSaveFile = (d) => exportBackup(d) }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -136,20 +157,26 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   const [uploadState, setUploadState] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadCount, setUploadCount] = useState(0);
+  const [snapshots, setSnapshots] = useState<string[]>([]);
+  const [source, setSource] = useState<CloudSource>({ kind: 'live' });
+  const [fileReady, setFileReady] = useState<AppData | null>(null);
+  const [restoreInfo, setRestoreInfo] = useState<{ plan: RestorePlan; cloud: AppData } | null>(null);
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const uploadRunning = useRef(false);
-  const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, count: sessionCount(data) });
-  deferRef.current = { deferUpload, onAccountReady, uploadNow, count: sessionCount(data) };
+  const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, content: hasContent(data) });
+  deferRef.current = { deferUpload, onAccountReady, uploadNow, content: hasContent(data) };
   const runUploadRef = useRef<() => void>(() => {});
   // Étape « envoi » : différée si l'accueil le demande et que l'historique n'est pas encore prêt.
   const uploadStep = (): View => {
     const d = deferRef.current;
-    if (d.deferUpload && (!d.uploadNow || d.count === 0)) { d.onAccountReady?.(); return 'ready'; }
+    if (d.deferUpload && (!d.uploadNow || !d.content)) { d.onAccountReady?.(); return 'ready'; }
     return 'upload';
   };
 
   const total = sessionCount(data);
+  const content = hasContent(data);
+  const homeView: View = initialView ?? 'home';
   // À l'accueil (deferUpload), le compte se crée avant l'historique : pas de blocage « historique vide ».
   // Et jamais de compte vide : l'envoi n'a lieu qu'avec au moins une séance (voir les effets plus bas).
   const gate = deferUpload ? { allowed: true } : canStartAccount(data, startFromScratch);
@@ -168,7 +195,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     (async () => {
       const s = await svc.getSession();
       if (!alive) return;
-      if (!s) { setView('home'); return; }
+      if (!s) { setView(homeView); return; }
       setSession(s);
       const p = await svc.getProfile();
       if (!alive) return;
@@ -178,17 +205,17 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
       setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
       setView(p.value.importCompletedAt ? 'account' : uploadStep());
     })();
-    const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView('home'); } });
+    const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(homeView); } });
     return () => { alive = false; off(); };
   }, [svc, isDemoMode]);
 
   // L'accueil a fini de préparer l'historique : l'envoi démarre tout seul.
   useEffect(() => {
-    if (uploadNow && view === 'ready' && total > 0) { setUploadState('idle'); setView('upload'); }
-  }, [uploadNow, view, total]);
+    if (uploadNow && view === 'ready' && content) { setUploadState('idle'); setView('upload'); }
+  }, [uploadNow, view, content]);
   useEffect(() => {
-    if (uploadNow && view === 'upload' && uploadState === 'idle' && (!deferUpload || total > 0)) runUploadRef.current();
-  }, [uploadNow, view, uploadState, deferUpload, total]);
+    if (uploadNow && view === 'upload' && uploadState === 'idle' && (!deferUpload || content)) runUploadRef.current();
+  }, [uploadNow, view, uploadState, deferUpload, content]);
 
   // Espace admin : le bouton n'apparaît que si le serveur confirme que ce compte est administrateur.
   useEffect(() => {
@@ -274,6 +301,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
     setLastSyncAt(p.value.lastSyncAt ?? svc.lastSuccessfulSyncAt());
+    if (p.value.importCompletedAt && restoreOnLogin && !content) { await openBackupsNow(); return; }
     reset(p.value.importCompletedAt ? 'account' : uploadStep());
   });
 
@@ -351,10 +379,32 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
     } finally { uploadRunning.current = false; setBusy(false); }
   };
 
+  const openBackupsNow = async () => {
+    const r = await svc.listSnapshots();
+    setSnapshots(r.ok ? (r as { value: string[] }).value : []);
+    setSource({ kind: 'live' }); setFileReady(null); setRestoreInfo(null);
+    setView('backups');
+  };
+  const openBackups = () => guarded(openBackupsNow);
+
+  // Deux temps pour le fichier : l'envoi à la feuille de partage iOS doit suivre le toucher directement (aucun await avant).
+  const prepareFile = () => guarded(async () => {
+    const r = await svc.readCloud({ kind: 'live' });
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setFileReady((r as { value: AppData }).value);
+  });
+
+  const inspectRestore = () => guarded(async () => {
+    const r = await svc.readCloud(source);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    const cloud = (r as { value: AppData }).value;
+    setRestoreInfo({ plan: planRestore(data, cloud), cloud });
+  });
+
   const doDelete = () => guarded(async () => {
     const r = await svc.deleteAccount();
     if (!r.ok) { setMessage(errMsg(r)); return; }
-    setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset('home');
+    setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset(homeView);
   });
 
   const openAdmin = () => guarded(async () => {
@@ -367,7 +417,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
   const doSignOut = () => guarded(async () => {
     const r = await svc.signOut();
     if (!r.ok) { setMessage(errMsg(r)); return; }
-    setSession(null); setPassword(''); reset('home');
+    setSession(null); setPassword(''); reset(homeView);
   });
 
   // ───── Écrans ─────
@@ -390,6 +440,69 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
     </Field>
   );
+
+  if (view === 'backups') {
+    const when = (iso: string) => formatWhen(iso);
+    const plan = restoreInfo?.plan;
+    const blockText = plan?.reason === 'cloud-empty'
+      ? 'Cette copie ne contient aucune séance : il n’y a rien à restaurer.'
+      : plan?.reason === 'phone-newer'
+        ? `Ce téléphone contient des données plus récentes ou différentes de cette copie (${plan.localOnly} séance${plan.localOnly > 1 ? 's' : ''} absente${plan.localOnly > 1 ? 's' : ''} de la copie, ${plan.modifiedLocally} modifiée${plan.modifiedLocally > 1 ? 's' : ''}${plan.settingsDiffer ? ', réglages différents' : ''}). La restauration les perdrait : elle est bloquée. Fais d’abord « Sauvegarder maintenant » depuis la page du compte, ou télécharge le fichier et importe-le toi-même depuis les Réglages si tu veux vraiment revenir en arrière.`
+        : '';
+    return (
+      <Shell title="Sauvegarde et restauration">
+        <section className="tech-frame rounded-xl p-4 flex flex-col gap-3" aria-label="Télécharger">
+          <h2 className="font-semibold text-foreground">Télécharger ma sauvegarde</h2>
+          <p className="text-sm text-muted-foreground">Crée un fichier de ta copie en ligne. Ça ne change rien sur ton téléphone.</p>
+          {fileReady ? (
+            <>
+              <p role="status" className="text-sm text-foreground">Fichier prêt : {countOf(fileReady)} séance{countOf(fileReady) > 1 ? 's' : ''}.</p>
+              <button type="button" className={primaryBtn} onClick={() => { void onSaveFile(fileReady); }}>Enregistrer le fichier</button>
+            </>
+          ) : (
+            <button type="button" className={primaryBtn} disabled={busy} onClick={prepareFile}>{busy ? 'Préparation…' : 'Préparer le fichier'}</button>
+          )}
+        </section>
+
+        <section className="tech-frame rounded-xl p-4 flex flex-col gap-3" aria-label="Restaurer">
+          <h2 className="font-semibold text-foreground">Restaurer sur ce téléphone</h2>
+          <p className="text-sm text-muted-foreground">Remplace les données de ce téléphone par une copie en ligne. Rien n’est remplacé sans ton accord, et jamais si ça te ferait perdre quelque chose.</p>
+          <div role="radiogroup" aria-label="Copie à restaurer" className="flex flex-col gap-2">
+            {[{ kind: 'live' } as CloudSource, ...snapshots.map((c) => ({ kind: 'snapshot', createdAt: c }) as CloudSource)].map((src) => {
+              const selected = src.kind === source.kind && (src.kind === 'live' || (source.kind === 'snapshot' && source.createdAt === src.createdAt));
+              const label = src.kind === 'live' ? 'Copie en ligne actuelle' : `Instantané du ${when(src.createdAt)}`;
+              return (
+                <button key={src.kind === 'live' ? 'live' : src.createdAt} type="button" role="radio" aria-checked={selected}
+                  className={`touch-target rounded-lg border px-3 text-left text-sm ${selected ? 'border-primary text-foreground' : 'border-border text-muted-foreground'}`}
+                  onClick={() => { setSource(src); setRestoreInfo(null); }}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" className={linkBtn} disabled={busy} onClick={inspectRestore}>{busy ? 'Lecture…' : 'Comparer avec ce téléphone'}</button>
+          {plan && (
+            <div className="flex flex-col gap-2" role="status">
+              <p className="text-sm text-foreground">
+                Copie : {plan.cloudCount} séance{plan.cloudCount > 1 ? 's' : ''}{plan.cloudLatest ? ` (dernière : ${plan.cloudLatest})` : ''}.
+                {' '}Ce téléphone : {plan.localCount} séance{plan.localCount > 1 ? 's' : ''}{plan.localLatest ? ` (dernière : ${plan.localLatest})` : ''}.
+              </p>
+              {plan.allowed ? (
+                <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold !bg-destructive !text-destructive-foreground"
+                  onClick={() => onRestore(restoreInfo!.cloud)}>
+                  Remplacer les données de ce téléphone par cette copie
+                </button>
+              ) : (
+                <p role="alert" className="text-sm text-destructive">{blockText}</p>
+              )}
+            </div>
+          )}
+        </section>
+        <ErrorLine message={message} />
+        <button type="button" className={linkBtn} onClick={() => reset('account')}>Retour</button>
+      </Shell>
+    );
+  }
 
   if (view === 'delete') {
     return (
@@ -511,7 +624,9 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
           <p className="text-xs text-muted-foreground">Le code arrive par e-mail ; pense à regarder tes indésirables.</p>
         </form>
-        <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>
+        {initialView
+          ? <button type="button" className={linkBtn} onClick={() => reset('login')}>J’ai déjà un compte</button>
+          : <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>}
       </Shell>
     );
   }
@@ -544,7 +659,9 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Connexion…' : 'Me connecter'}</button>
         </form>
         <button type="button" className={linkBtn} onClick={() => reset('forgot')}>Mot de passe oublié</button>
-        <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>
+        {initialView
+          ? (allowSignup && <button type="button" className={linkBtn} onClick={() => reset('signup')}>Créer un compte</button>)
+          : <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>}
       </Shell>
     );
   }
@@ -613,7 +730,7 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         {uploadState === 'idle' && (
           <>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              {total} séance{total > 1 ? 's' : ''} vont être copiées en ligne. Garde l’app ouverte pendant l’envoi.
+              {total > 0 ? `${total} séance${total > 1 ? 's' : ''} vont être copiées en ligne.` : 'Ton programme et tes réglages vont être copiés en ligne.'} Garde l’app ouverte pendant l’envoi.
             </p>
             <button type="button" className={primaryBtn} onClick={runUpload}>Envoyer mon historique</button>
           </>
@@ -629,9 +746,9 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         {uploadState === 'done' && (
           <div className="flex flex-col gap-3" role="status">
             <p className="flex items-center gap-2 text-foreground font-semibold">
-              <CheckCircle2 size={20} className="text-success" /> {uploadCount} séance{uploadCount > 1 ? 's' : ''} sauvegardée{uploadCount > 1 ? 's' : ''}
+              <CheckCircle2 size={20} className="text-success" /> {uploadCount > 0 ? `${uploadCount} séance${uploadCount > 1 ? 's' : ''} sauvegardée${uploadCount > 1 ? 's' : ''}` : 'Ton programme est sauvegardé'}
             </p>
-            <button type="button" className={primaryBtn} onClick={() => reset('account')}>Continuer</button>
+            <button type="button" className={primaryBtn} onClick={() => (onUploadDone ? onUploadDone() : reset('account'))}>Continuer</button>
           </div>
         )}
         {uploadState === 'error' && (
@@ -651,12 +768,12 @@ const AccountFlow = ({ data, isDemoMode = false, service, available, allowSignup
         <p className="text-foreground font-semibold">{pseudo || 'Mon compte'}</p>
         <p className="text-sm text-muted-foreground">{session?.email}</p>
         <p className="text-sm text-foreground">Dernière sauvegarde : {formatWhen(lastSyncAt)}</p>
-        <p className="text-xs text-muted-foreground">Téléchargement de la sauvegarde : bientôt.</p>
       </div>
       <ErrorLine message={message} />
       {info && <p role="status" className="text-sm text-success">{info}</p>}
       <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       <button type="button" className={linkBtn} disabled={busy} onClick={doSignOut}>Me déconnecter</button>
+      <button type="button" className={linkBtn} disabled={busy} onClick={openBackups}>Sauvegarde et restauration</button>
       <button type="button" className={linkBtn} onClick={() => openPrivacy('account')}>Mes données personnelles</button>
       {admin && <button type="button" className={linkBtn} disabled={busy} onClick={openAdmin}>Espace admin</button>}
       <button type="button" className="touch-target text-sm text-destructive underline-offset-2 hover:underline" onClick={() => reset('delete')}>Supprimer mon compte</button>

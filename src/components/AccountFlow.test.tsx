@@ -26,6 +26,8 @@ function fakeService(over: Record<string, unknown> = {}): CloudAccountService {
     deleteAccount: vi.fn(async () => ({ ok: true, value: undefined })),
     isAdmin: async () => false,
     adminListUsers: async () => ({ ok: true, value: [] }),
+    readCloud: vi.fn(async () => ({ ok: true, value: dataWith(2) })),
+    listSnapshots: async () => ({ ok: true, value: [] }),
     ...over,
   } as CloudAccountService;
 }
@@ -263,5 +265,111 @@ describe('parcours de compte', () => {
     click('Espace admin');
     expect(await screen.findByText(/Ami — sauvegarde à jour/)).toBeInTheDocument();
     expect(screen.getByText('ami@ex.fr')).toBeInTheDocument();
+  });
+
+  it('télécharger : le fichier se prépare puis s’enregistre en deux touchers, sans rien changer sur le téléphone', async () => {
+    const onSaveFile = vi.fn(); const onRestore = vi.fn();
+    const svc = signedIn();
+    render(<FriendsTab data={dataWith(2)} service={svc} onSaveFile={onSaveFile} onRestore={onRestore} />);
+    await screen.findByText('Léa');
+    click('Sauvegarde et restauration');
+    await screen.findByRole('button', { name: 'Préparer le fichier' });
+    click('Préparer le fichier');
+    expect(await screen.findByText(/Fichier prêt : 2 séances/)).toBeInTheDocument();
+    expect(onSaveFile).not.toHaveBeenCalled();
+    click('Enregistrer le fichier');
+    expect(onSaveFile).toHaveBeenCalledTimes(1);
+    expect(onRestore).not.toHaveBeenCalled();
+  });
+
+  it('restaurer : copie identique → bouton de remplacement, et rien n’est remplacé avant ce toucher', async () => {
+    const onRestore = vi.fn();
+    const svc = signedIn({ listSnapshots: async () => ({ ok: true, value: ['2026-12-01T10:00:00.000Z'] }) });
+    render(<FriendsTab data={dataWith(2)} service={svc} onRestore={onRestore} />);
+    await screen.findByText('Léa');
+    click('Sauvegarde et restauration');
+    expect(await screen.findByRole('radio', { name: /Instantané du/ })).toBeInTheDocument();
+    click('Comparer avec ce téléphone');
+    await screen.findByText(/Copie : 2 séances/);
+    expect(onRestore).not.toHaveBeenCalled();
+    click('Remplacer les données de ce téléphone par cette copie');
+    expect(onRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('restaurer : le téléphone a des séances absentes de la copie → bloqué, aucun bouton de remplacement', async () => {
+    const onRestore = vi.fn();
+    const svc = signedIn({ readCloud: async () => ({ ok: true, value: dataWith(2) }) });
+    render(<FriendsTab data={dataWith(3)} service={svc} onRestore={onRestore} />);
+    await screen.findByText('Léa');
+    click('Sauvegarde et restauration');
+    await screen.findByRole('button', { name: 'Comparer avec ce téléphone' });
+    click('Comparer avec ce téléphone');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/La restauration les perdrait : elle est bloquée/);
+    expect(screen.queryByRole('button', { name: /Remplacer les données/ })).not.toBeInTheDocument();
+    expect(onRestore).not.toHaveBeenCalled();
+  });
+
+  it('nouveau téléphone (vide) : la copie peut être restaurée', async () => {
+    const onRestore = vi.fn();
+    const svc = signedIn();
+    render(<FriendsTab data={dataWith(0)} service={svc} onRestore={onRestore} />);
+    await screen.findByText('Léa');
+    click('Sauvegarde et restauration');
+    await screen.findByRole('button', { name: 'Comparer avec ce téléphone' });
+    click('Comparer avec ce téléphone');
+    await screen.findByText(/Ce téléphone : 0 séance/);
+    click('Remplacer les données de ce téléphone par cette copie');
+    expect(onRestore).toHaveBeenCalledTimes(1);
+  });
+
+  const programOnly = (): AppData => ({ ...dataWith(0), workoutTypes: [{ id: 't', name: 'Push', exercises: [] }] as unknown as AppData['workoutTypes'] });
+
+  it('accueil : initialView saute l’écran « Amis » ; un programme seul (0 séance) suffit pour créer un compte', async () => {
+    render(<FriendsTab data={programOnly()} service={fakeService()} initialView="signup" />);
+    expect(await screen.findByRole('heading', { name: 'Créer mon compte' })).toBeInTheDocument();
+    expect(screen.queryByText('Amis')).not.toBeInTheDocument();
+    click('J’ai déjà un compte');
+    expect(screen.getByRole('heading', { name: 'Me connecter' })).toBeInTheDocument();
+    click('Créer un compte');
+    expect(screen.getByRole('heading', { name: 'Créer mon compte' })).toBeInTheDocument();
+  });
+
+  it('programme seul : l’envoi part (la configuration est sauvegardée) et onUploadDone est appelée au toucher de « Continuer »', async () => {
+    const onDone = vi.fn();
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: null, lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+      sync: vi.fn(async () => okSync(0)),
+    });
+    render(<FriendsTab data={programOnly()} service={svc} deferUpload uploadNow onUploadDone={onDone} />);
+    expect(await screen.findByText('Ton programme est sauvegardé')).toBeInTheDocument();
+    expect(onDone).not.toHaveBeenCalled();
+    click('Continuer');
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(svc.sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('téléphone sans rien (ni séance ni programme) : toujours aucun envoi en mode différé', async () => {
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: null, lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    });
+    render(<FriendsTab data={dataWith(0)} service={svc} deferUpload uploadNow />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(svc.sync).not.toHaveBeenCalled();
+  });
+
+  it('connexion à un compte déjà sauvegardé sur un téléphone vide : la restauration est proposée tout de suite', async () => {
+    const svc = fakeService({
+      signIn: async () => ({ ok: true, value: undefined }),
+      getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: '2026-12-01T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    });
+    render(<FriendsTab data={dataWith(0)} service={svc} initialView="login" restoreOnLogin />);
+    await screen.findByLabelText('Adresse e-mail');
+    type('Adresse e-mail', 'a@b.fr');
+    type('Mot de passe', 'motdepasse1');
+    click('Me connecter');
+    expect(await screen.findByRole('heading', { name: 'Sauvegarde et restauration' })).toBeInTheDocument();
   });
 });

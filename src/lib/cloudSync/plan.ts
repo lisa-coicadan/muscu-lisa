@@ -140,8 +140,12 @@ export function computePlan(data: AppData, state: SyncState, nowIso: string): Sy
  * Écran d'inscription (plan §5.2) : un compte créé sur un téléphone vide ne doit pas partir tel quel.
  * `startFromScratch` = la porte de sortie « Je commence de zéro ».
  */
+/** Y a-t-il quelque chose à sauvegarder ? Une séance, ou au moins un programme (la configuration part avec les réglages). */
+export function hasContent(data: AppData): boolean {
+  return (data.sessions?.length ?? 0) + (data.cardioSessions?.length ?? 0) > 0 || (data.workoutTypes?.length ?? 0) > 0;
+}
+
 export function canStartAccount(data: AppData, startFromScratch = false): { allowed: boolean; reason?: 'no-history' } {
-  const count = (data.sessions?.length ?? 0) + (data.cardioSessions?.length ?? 0);
-  if (count > 0 || startFromScratch) return { allowed: true };
+  if (hasContent(data) || startFromScratch) return { allowed: true };
   return { allowed: false, reason: 'no-history' };
 }
