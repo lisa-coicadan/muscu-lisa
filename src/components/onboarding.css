@@ -1,0 +1,88 @@
+/* Premier démarrage — habillage « Néon affiné » repris de la maquette docs/maquettes/parcours-modele-1-v2.html.
+   Tout est limité à .onb : aucun autre écran de l'app n'est touché. */
+.onb {
+  --onb-cta: linear-gradient(135deg, #22d3ee, #8b5cf6 55%, #ff1fa9);
+  --onb-card: rgba(255, 255, 255, 0.055);
+  --onb-bd: rgba(255, 255, 255, 0.09);
+  /* le cyan de la maquette devient la couleur d'action des liens, coches et sélections */
+  --primary: 188 86% 53%;
+  --ring: 188 86% 53%;
+  background: #0b0b10;
+  color: #f4f4f8;
+}
+
+/* Titres : serrés et lourds */
+.onb h2 { font-size: 24px; line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; }
+
+/* Bouton principal : dégradé cyan → violet → magenta */
+.onb .btn-neon {
+  background: var(--onb-cta);
+  color: #fff;
+  border-radius: 16px;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+.onb .btn-neon:disabled { opacity: 0.4; }
+
+/* Cartes : verre dépoli, coins 20 px, sans liseré dégradé */
+.onb .glass-card {
+  background: var(--onb-card);
+  border: 1px solid var(--onb-bd);
+  border-radius: 20px;
+  backdrop-filter: blur(18px);
+}
+.onb .glass-card::before { display: none; }
+.onb .glass-card[aria-checked='true'] { border-color: #22d3ee; box-shadow: 0 0 0 1px #22d3ee inset; }
+
+/* Champs */
+.onb textarea,
+.onb input[type='text'],
+.onb input[type='email'],
+.onb input[type='password'],
+.onb input:not([type]) {
+  background: var(--onb-card);
+  border: 1px solid var(--onb-bd);
+  border-radius: 14px;
+  backdrop-filter: blur(18px);
+}
+.onb input[type='email'],
+.onb input[type='password'] { min-height: 52px; font-size: 16px; padding-inline: 14px; }
+
+/* Points de progression : barres vertes qui brillent */
+.onb-dots { display: flex; gap: 5px; justify-content: center; margin-bottom: 18px; }
+.onb-dots i { display: block; width: 18px; height: 4px; border-radius: 9px; background: rgba(255, 255, 255, 0.14); }
+.onb-dots i.ok { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.55); }
+
+/* Accueil */
+.onb-welcome { position: relative; overflow: hidden; }
+.onb-welcome::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 30%, rgba(139, 92, 246, 0.32), transparent 55%);
+  pointer-events: none;
+}
+.onb-lock .m { display: block; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: #8e8ea3; font-weight: 500; }
+.onb-lock .l { display: block; font-size: 44px; font-weight: 700; letter-spacing: -0.03em; margin-top: 3px; text-shadow: 0 0 22px rgba(34, 211, 238, 0.45); }
+.onb-punch { font-size: 19px; line-height: 1.2; letter-spacing: -0.025em; font-weight: 700; }
+
+/* Compteur en direct : pastille cyan avec point vert */
+.onb-live {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; margin: 0 auto 16px;
+  font-size: 12px; color: #22d3ee; background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.25);
+  padding: 8px 12px; border-radius: 12px;
+}
+.onb-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.onb-live.off { color: #8e8ea3; background: transparent; border-color: transparent; }
+.onb-live.off::before { display: none; }
+
+/* Le formulaire de compte occupe toute la largeur de la page (il a ses propres marges) */
+.onb-account > * { width: 100% !important; max-width: none !important; min-height: 0 !important; padding: 0 !important; }
+
+/* Carte mise en avant (« Reprendre ma sauvegarde ») : liseré cyan, lueur et teinte cyan → violet */
+.onb .onb-hero {
+  border-color: #22d3ee;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.14), rgba(139, 92, 246, 0.1));
+  box-shadow: 0 0 22px -8px rgba(34, 211, 238, 0.55);
+}

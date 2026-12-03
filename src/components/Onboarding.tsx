@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import AccountFlow from '@/components/AccountFlow';
 import SetupWizard from '@/components/SetupWizard';
 import BrandMark from '@/components/BrandMark';
+import './onboarding.css';
 
 // Premier lancement. Ordre voulu par Lisa : HISTORIQUE D'ABORD (sauvegarde ou notes, puis vérification),
 // COMPTE ENSUITE (l'envoi part juste après le code), puis le choix du mode, puis « Démarrer ».
@@ -75,18 +76,16 @@ const SimpleSheet = ({ open, onOpenChange, title, children }: { open: boolean; o
 );
 
 const Dots = ({ index, total }: { index: number; total: number }) => (
-  <div role="progressbar" aria-valuenow={index} aria-valuemin={1} aria-valuemax={total} aria-label={`Étape ${index} sur ${total}`} className="flex items-center justify-center gap-2 mb-5">
-    {Array.from({ length: total }).map((_, i) => (
-      <span key={i} className={`h-1.5 rounded-full transition-all ${i + 1 <= index ? 'w-6 bg-success' : 'w-1.5 bg-secondary'}`} />
-    ))}
+  <div role="progressbar" aria-valuenow={index} aria-valuemin={1} aria-valuemax={total} aria-label={`Étape ${index} sur ${total}`} className="onb-dots">
+    {Array.from({ length: total }).map((_, i) => <i key={i} className={i + 1 <= index ? 'ok' : ''} />)}
   </div>
 );
 
 const Frame = ({ onBack, backLabel, dots, children }: { onBack?: () => void; backLabel?: string; dots?: { index: number; total: number }; children: React.ReactNode }) => (
-  <div className="min-h-screen bg-background px-4 pt-screen pb-8 animate-slide-up max-w-lg mx-auto flex flex-col">
+  <div className="onb min-h-screen px-5 pt-screen pb-8 animate-slide-up max-w-lg mx-auto flex flex-col">
     <div className="h-9 mb-1">
       {onBack && (
-        <button onClick={onBack} aria-label={backLabel ?? 'Retour'} className="text-muted-foreground touch-target p-1"><ChevronLeft size={20} /></button>
+        <button onClick={onBack} aria-label={backLabel ?? 'Retour'} className="text-primary touch-target p-1"><ChevronLeft size={20} /></button>
       )}
     </div>
     {dots && <Dots {...dots} />}
@@ -166,21 +165,17 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Accueil
   if (step === 'accueil') {
     return (
-      <div className="relative min-h-screen bg-app flex flex-col items-center justify-center px-6 overflow-hidden animate-slide-up">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-[18%] left-[30%] w-64 h-64 bg-primary/20 rounded-full blur-3xl" />
-          <div className="absolute top-[26%] right-[20%] w-56 h-56 bg-accent-purple/18 rounded-full blur-3xl" />
-        </div>
+      <div className="onb onb-welcome min-h-screen flex flex-col items-center justify-center px-6 animate-slide-up">
         <div className="relative text-center mb-10">
           <div className="relative w-24 h-24 mx-auto mb-6">
             <div className="absolute inset-0 bg-primary/25 rounded-full blur-2xl animate-pulse-glow" />
             <BrandMark size={96} className="relative" />
           </div>
-          <div className="mb-4 leading-none">
-            <span className="block text-sm font-medium tracking-[0.3em] text-muted-foreground uppercase">muscu</span>
-            <span className="block text-5xl font-bold tracking-tight text-foreground text-glow-primary mt-1">lisa</span>
+          <div className="mb-4 leading-none onb-lock">
+            <span className="m">muscu</span>
+            <span className="l">lisa</span>
           </div>
-          <p className="text-lg text-foreground/90 max-w-[16rem] mx-auto leading-snug">{PUNCHLINE}</p>
+          <p className="onb-punch text-foreground max-w-[16rem] mx-auto mt-5">{PUNCHLINE}</p>
         </div>
         <div className="relative w-full max-w-xs space-y-3">
           <button className={primaryBtn} onClick={() => setStep(prominent ? 'sauvegarde' : 'notes')}>
@@ -201,7 +196,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'login') {
     return (
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil">
-        <AccountFlow data={draftData} allowSignup={false} initialView="login" restoreOnLogin />
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup={false} initialView="login" restoreOnLogin /></div>
       </Frame>
     );
   }
@@ -212,16 +207,16 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil" dots={dots('sauvegarde')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Tu as une sauvegarde ?</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-6">Reprends tout là où tu t’étais arrêté.</p>
-        <div className="glass-card p-4 mb-3 border-primary/40 text-center">
+        <div className="glass-card onb-hero p-4 mb-3 text-left">
           <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-primary bg-primary/10 rounded-full px-2.5 py-1 mb-2">Si tu avais l’ancienne app</span>
-          <button onClick={() => fileRef.current?.click()} className="block w-full text-foreground font-semibold text-lg touch-target">
+          <button onClick={() => fileRef.current?.click()} className="block w-full text-left text-foreground font-bold text-lg touch-target">
             <Upload size={16} className="inline mr-2 -mt-0.5" />Reprendre ma sauvegarde
           </button>
           <p className="text-sm text-muted-foreground">Choisis ton fichier .json.</p>
           <button onClick={() => setExportOpen(true)} className={`${smallLink} mt-2`}>Comment exporter ?</button>
         </div>
-        <button onClick={() => setStep('notes')} className="w-full glass-card p-4 text-center transition-transform active:scale-[0.99]">
-          <span className="block text-foreground font-semibold text-lg">Non, je commence</span>
+        <button onClick={() => setStep('notes')} className="w-full glass-card p-4 text-left transition-transform active:scale-[0.99]">
+          <span className="block text-foreground font-bold text-lg">Non, je commence</span>
           <span className="block text-sm text-muted-foreground">Je colle mes notes.</span>
         </button>
         {hiddenFile}
@@ -249,11 +244,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           className="w-full bg-secondary text-foreground rounded-xl px-3 py-3 text-sm outline-none resize-none min-h-[200px] mb-3 font-mono"
         />
         {liveCount > 0 ? (
-          <p className="text-center text-sm text-success mb-4" role="status">
+          <p className="onb-live" role="status">
             {detected} séance{detected > 1 ? 's' : ''} · {liveCount} exercice{liveCount > 1 ? 's' : ''} détecté{liveCount > 1 ? 's' : ''}
           </p>
         ) : (
-          <p className="text-center text-xs text-muted-foreground mb-4" role="status">
+          <p className="onb-live off" role="status">
             {notesText.trim() === '' ? 'Colle ou écris tes notes pour continuer.' : 'Aucun exercice reconnu pour l’instant : vérifie le format (voir l’aide).'}
           </p>
         )}
@@ -363,7 +358,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
-        <AccountFlow data={draftData} allowSignup initialView="signup" onUploadDone={afterAccount} />
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" onUploadDone={afterAccount} /></div>
       </Frame>
     );
   }
