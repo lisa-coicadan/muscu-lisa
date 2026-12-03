@@ -83,12 +83,13 @@ const Dots = ({ index, total }: { index: number; total: number }) => (
 
 const Frame = ({ onBack, backLabel, dots, children }: { onBack?: () => void; backLabel?: string; dots?: { index: number; total: number }; children: React.ReactNode }) => (
   <div className="onb min-h-screen px-5 pt-screen pb-8 animate-slide-up max-w-lg mx-auto flex flex-col">
-    <div className="h-9 mb-1">
-      {onBack && (
-        <button onClick={onBack} aria-label={backLabel ?? 'Retour'} className="text-primary touch-target p-1"><ChevronLeft size={20} /></button>
-      )}
+    <div className="onb-nav">
+      {onBack ? (
+        <button onClick={onBack} aria-label={backLabel ?? 'Retour'} className="onb-back touch-target"><ChevronLeft size={24} /></button>
+      ) : <span className="onb-back" />}
+      {dots ? <Dots {...dots} /> : <span />}
+      <span className="onb-back" />
     </div>
-    {dots && <Dots {...dots} />}
     {children}
   </div>
 );
@@ -196,7 +197,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'login') {
     return (
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil">
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup={false} initialView="login" restoreOnLogin /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="login" restoreOnLogin variant="onboarding" /></div>
       </Frame>
     );
   }
@@ -358,7 +359,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" onUploadDone={afterAccount} /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" onUploadDone={afterAccount} uploadNow variant="onboarding" /></div>
       </Frame>
     );
   }
