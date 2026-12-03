@@ -1,0 +1,123 @@
+// Vérifie les règles d'accès de supabase/migrations/*.sql sur un vrai Postgres en mémoire (PGlite).
+// On imite le minimum de Supabase : schéma auth, auth.users, auth.uid(), rôles anon / authenticated.
+// Sortie : une ligne par vérification, code de sortie 1 au premier échec.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const migDir = path.join(dir, '..', 'migrations');
+const db = new PGlite();
+
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  grant usage on schema public to anon, authenticated;
+`);
+for (const f of readdirSync(migDir).filter((n) => n.endsWith('.sql')).sort()) {
+  await db.exec(readFileSync(path.join(migDir, f), 'utf8'));
+}
+
+const A = '11111111-1111-1111-1111-111111111111';
+const B = '22222222-2222-2222-2222-222222222222';
+await db.exec(`insert into auth.users values ('${A}'), ('${B}')`);
+
+let ok = 0, ko = 0;
+const as = async (role, uid) => {
+  await db.exec(`reset role`);
+  if (uid) await db.exec(`select set_config('request.jwt.claim.sub','${uid}', false)`);
+  else await db.exec(`select set_config('request.jwt.claim.sub','', false)`);
+  if (role) await db.exec(`set role ${role}`);
+};
+const expectOk = async (name, fn, check = () => true) => {
+  try { const r = await fn(); if (check(r)) { ok++; console.log('ok  ', name); } else { ko++; console.log('FAIL', name, JSON.stringify(r?.rows ?? r)); } }
+  catch (e) { ko++; console.log('FAIL', name, '→ erreur inattendue :', e.message); }
+};
+const expectDenied = async (name, fn) => {
+  try { await fn(); ko++; console.log('FAIL', name, '→ aurait dû être refusé'); }
+  catch (e) { ok++; console.log('ok  ', name, '(refusé :', e.message.split('\n')[0] + ')'); }
+};
+const q = (sql) => () => db.query(sql);
+const count = (r) => Number(r.rows[0].n);
+
+const sess = (u, id) => `insert into sessions (user_id,id,session_date,type_name,data) values ('${u}','${id}','2026-12-01','Push','{"x":1}')`;
+
+// --- A écrit ses propres données
+await as('authenticated', A);
+await expectOk('A peut créer son profil', q(`insert into profiles (user_id,pseudo) values ('${A}','Lisa')`));
+await expectOk('A peut envoyer une séance', q(sess(A, 's1')));
+await expectOk('A peut envoyer une séance cardio', q(`insert into cardio_sessions (user_id,id,data) values ('${A}','c1','{}')`));
+await expectOk('A peut envoyer ses réglages', q(`insert into app_settings (user_id,data) values ('${A}','{}')`));
+await expectOk('A peut relire sa séance', q(`select count(*) n from sessions`), (r) => count(r) === 1);
+await expectOk('A peut mettre à jour sa séance (renvoi)', q(`update sessions set data='{"x":2}' where id='s1' returning 1`), (r) => r.rows.length === 1);
+await expectOk('A peut marquer sa séance supprimée (suppression douce)', q(`update sessions set deleted_at=now() where id='s1' returning 1`), (r) => r.rows.length === 1);
+
+// --- Consentement : date ET version du texte, ensemble ou pas du tout
+await expectOk('A enregistre son consentement (date + version du texte)', q(`update profiles set consent_at=now(), consent_version='2026-12-v1' where user_id='${A}' returning 1`), (r) => r.rows.length === 1);
+await expectDenied('Une date de consentement sans version est refusée', q(`update profiles set consent_version=null where user_id='${A}'`));
+await expectDenied('Une version sans date de consentement est refusée', q(`update profiles set consent_at=null where user_id='${A}'`));
+await expectOk('La version du consentement est bien relue', q(`select consent_version v from profiles`), (r) => r.rows[0].v === '2026-12-v1');
+
+// --- A ne peut PAS supprimer pour de vrai
+await expectDenied('A ne peut pas effacer une séance (DELETE)', q(`delete from sessions where id='s1'`));
+await expectDenied('A ne peut pas effacer un cardio (DELETE)', q(`delete from cardio_sessions where id='c1'`));
+await expectDenied('A ne peut pas effacer ses réglages (DELETE)', q(`delete from app_settings`));
+await expectDenied('A ne peut pas effacer son profil (DELETE)', q(`delete from profiles`));
+
+// --- B ne voit rien de A, ne peut rien modifier chez A
+await as('authenticated', B);
+await expectOk('B ne voit aucune séance de A', q(`select count(*) n from sessions`), (r) => count(r) === 0);
+await expectOk('B ne voit aucun cardio de A', q(`select count(*) n from cardio_sessions`), (r) => count(r) === 0);
+await expectOk('B ne voit pas le profil de A', q(`select count(*) n from profiles`), (r) => count(r) === 0);
+await expectOk('B ne voit pas les réglages de A', q(`select count(*) n from app_settings`), (r) => count(r) === 0);
+await expectOk('B ne peut modifier aucune séance de A (0 ligne touchée)', q(`update sessions set data='{"hack":1}' where id='s1' returning 1`), (r) => r.rows.length === 0);
+await expectDenied('B ne peut pas écrire une séance au nom de A', q(sess(A, 'faux')));
+await expectDenied('B ne peut pas créer un profil au nom de A', q(`insert into profiles (user_id,pseudo) values ('${A}','pirate')`));
+await expectOk('B peut écrire sa propre séance avec le même id que A (clé = compte + id)', q(sess(B, 's1')));
+await expectOk('B voit uniquement la sienne', q(`select count(*) n from sessions`), (r) => count(r) === 1);
+await expectDenied('B ne peut pas « donner » sa séance à A (changer user_id)', q(`update sessions set user_id='${A}' where id='s1'`));
+
+// --- Personne ne peut lire ni écrire la table admins
+await expectDenied('Un compte connecté ne peut pas lire admins', q(`select * from admins`));
+await expectDenied('Un compte connecté ne peut pas s\'ajouter dans admins', q(`insert into admins (user_id) values ('${B}')`));
+
+// --- Visiteur anonyme (clé publique sans connexion)
+await as('anon');
+for (const t of ['profiles', 'sessions', 'cardio_sessions', 'app_settings', 'backups', 'admins'])
+  await expectDenied(`Visiteur anonyme ne peut pas lire ${t}`, q(`select * from ${t}`));
+await expectDenied('Visiteur anonyme ne peut pas écrire de séance', q(sess(A, 'anon1')));
+
+// --- Instantanés : ajout seulement, 5 conservés
+await as('authenticated', A);
+for (let i = 1; i <= 7; i++)
+  await expectOk(`A ajoute l'instantané ${i}`, q(`insert into backups (user_id,created_at,data) values ('${A}', now() + interval '${i} minutes', '{"n":${i}}')`));
+await expectOk('Seuls les 5 derniers instantanés sont gardés', q(`select count(*) n from backups`), (r) => count(r) === 5);
+await expectOk('Les plus anciens sont ceux qui partent (reste 3 à 7)', q(`select min((data->>'n')::int) m from backups`), (r) => Number(r.rows[0].m) === 3);
+await expectDenied('A ne peut pas modifier un instantané', q(`update backups set data='{}'`));
+await expectDenied('A ne peut pas supprimer un instantané à la main', q(`delete from backups`));
+await expectDenied('A ne peut pas appeler prune_backups à la main', q(`select prune_backups()`));
+await as('authenticated', B);
+await expectOk('B ne voit aucun instantané de A', q(`select count(*) n from backups`), (r) => count(r) === 0);
+await expectOk('Les instantanés de B sont comptés à part de ceux de A', async () => {
+  for (let i = 1; i <= 6; i++) await db.query(`insert into backups (user_id,created_at,data) values ('${B}', now() + interval '${i} minutes', '{}')`);
+  return db.query(`select count(*) n from backups`);
+}, (r) => count(r) === 5);
+
+// --- Suppression de compte : tout part en cascade (RGPD)
+await as(null);
+await db.exec(`reset role`);
+await expectOk('Supprimer le compte A efface toutes ses lignes', async () => {
+  await db.exec(`delete from auth.users where id='${A}'`);
+  return db.query(`select (select count(*) from sessions where user_id='${A}') + (select count(*) from cardio_sessions where user_id='${A}') + (select count(*) from profiles where user_id='${A}') + (select count(*) from app_settings where user_id='${A}') + (select count(*) from backups where user_id='${A}') as n`);
+}, (r) => count(r) === 0);
+await expectOk('…et celles de B sont intactes', q(`select count(*) n from sessions where user_id='${B}'`), (r) => count(r) === 1);
+
+console.log(`\n${ok} vérifications réussies, ${ko} échec(s)`);
+process.exit(ko ? 1 : 0);
