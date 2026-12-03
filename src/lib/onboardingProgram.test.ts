@@ -99,3 +99,11 @@ describe('buildWorkoutTypes', () => {
     expect(types.every(t => !!t.color && !!t.id)).toBe(true);
   });
 });
+
+describe('exercices au temps', () => {
+  it('un gainage « 3x45s » part en timed, reps = secondes', () => {
+    const [t] = buildWorkoutTypes(draftsFromNotes('PUSH\nGainage 3x45s\nDips 3x8'), 'simple', 'p1');
+    expect(t.exercises[0]).toMatchObject({ sets: 3, reps: 45, timed: true });
+    expect(t.exercises[1].timed).toBeUndefined();
+  });
+});

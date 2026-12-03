@@ -309,7 +309,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="text-foreground">{e.name}</span>
                       <span className="text-muted-foreground shrink-0">
-                        {e.sets || '?'} × {e.reps || '?'}{e.weight ? ` · ${e.weight} kg` : ''}
+                        {e.sets || '?'} × {e.reps ? (e.timed ? `${e.reps} s` : e.reps) : '?'}{e.weight ? ` · ${e.weight} kg` : ''}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1 mt-1">
