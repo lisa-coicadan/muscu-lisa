@@ -29,9 +29,10 @@ export function resolveBodyWeightAtDate(logs: BodyWeightLog[] | undefined, date:
 // tonnage moved is double. Only tonnage counts this: e1RM/effective-load-at-1-rep stay
 // per-side, since those describe per-rep intensity on one limb, not total volume.
 export function computeSetTonnage(
-  set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 'unilateral'>,
+  set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 'unilateral' | 'timed'>,
   bodyWeightKg: number | undefined
 ): number {
+  if (set.timed) return 0; // reps are seconds: no tonnage
   const fraction = bodyweightTonnageFraction(set.exerciseName);
   const effectiveWeight = fraction === 0 ? set.weight : Math.max(0, (bodyWeightKg ?? 0) * fraction + set.weight);
   const tonnage = effectiveWeight * set.reps;
@@ -51,9 +52,10 @@ export function computeSetTonnage(
 // rep-difficulty of an assisted rep scales with the actual weight moved (bodyweight minus
 // assistance), not with the assistance amount alone.
 export function computeBodyweightAdjustedE1RM(
-  set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName'>,
+  set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 'timed'>,
   bodyWeightKg: number | undefined
 ): number {
+  if (set.timed) return 0; // reps are seconds: no 1RM
   const fraction = bodyweightTonnageFraction(set.exerciseName);
   if (fraction === 0) return calculate1RM(set.weight, set.reps);
   const bwContribution = (bodyWeightKg ?? 0) * fraction;

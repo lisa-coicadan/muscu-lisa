@@ -100,6 +100,9 @@ export interface Exercise {
   // not toggled mid-set: every set built for this exercise starts with no pre-filled
   // target, she logs whatever she actually got.
   amrap?: boolean;
+  // Time-based exercise (plank, hang…): `reps` then holds SECONDS per set. Everything that
+  // multiplies reps (tonnage, e1RM, PR) must skip timed sets — see src/lib/timedExercise.ts.
+  timed?: boolean;
   // Free-text reminder left during a session (via the lightbulb button in WorkoutTab),
   // surfaced as a banner above this exercise's card next time it's trained. Cleared
   // manually (dismiss button on the banner), not auto-cleared after being shown once.
@@ -133,6 +136,7 @@ export interface SetLog {
   supersetGroupId?: string;
   supersetRole?: 'A' | 'B';
   dropSetStage?: number; // 1, 2, ... — present only on auto-generated drop-set rows, cascading below their anchor set
+  timed?: boolean; // copied from Exercise.timed: `reps` is seconds held
   amrap?: boolean; // "as many reps as possible" — no pre-filled target, she logs whatever she actually got
   // Fields below are only ever set by the "Tester un 1RM" ramp (see src/lib/oneRepMaxTest.ts)
   // — a dedicated PR-testing flow, distinct from the normal per-exercise RPE

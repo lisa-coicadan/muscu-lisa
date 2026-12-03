@@ -144,6 +144,7 @@ const buildSetsForExercise = (
       exerciseId: ex.id, exerciseName: ex.name, setNumber: i + 1,
       reps: ex.amrap ? 0 : ex.reps, weight: lastWeight, completed: false,
       amrap: ex.amrap || undefined,
+      timed: ex.timed || undefined,
       equipment: tags.equipment, unilateral: tags.unilateral,
     });
   }
@@ -615,6 +616,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             supersetGroupId: a.supersetGroupId,
             supersetRole: 'A',
             amrap: a.amrap || undefined,
+            timed: a.timed || undefined,
             equipment: a.equipment, unilateral: a.unilateral,
           };
           initialSets.push(aAnchor);
@@ -637,6 +639,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             supersetGroupId: b.supersetGroupId,
             supersetRole: 'B',
             amrap: b.amrap || undefined,
+            timed: b.timed || undefined,
             equipment: b.equipment, unilateral: b.unilateral,
           };
           initialSets.push(bAnchor);
@@ -908,6 +911,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       weight: lastSet?.weight || 0,
       completed: false,
       amrap: lastSet?.amrap || undefined,
+      timed: lastSet?.timed || undefined,
       equipment: effectiveTags.equipment, unilateral: effectiveTags.unilateral,
     };
 
@@ -993,6 +997,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       weight: aLast?.weight || 0,
       completed: false,
       amrap: aLast?.amrap || undefined,
+      timed: aLast?.timed || undefined,
       supersetGroupId: block.groupId, supersetRole: 'A',
       equipment: aTags.equipment, unilateral: aTags.unilateral,
     };
@@ -1003,6 +1008,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       weight: bLast?.weight || 0,
       completed: false,
       amrap: bLast?.amrap || undefined,
+      timed: bLast?.timed || undefined,
       supersetGroupId: block.groupId, supersetRole: 'B',
       equipment: bTags.equipment, unilateral: bTags.unilateral,
     };
@@ -3631,7 +3637,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                   sets[row.idx].amrap ? 'text-foreground placeholder:text-muted-foreground' : 'text-foreground'
                                 }`}
                                 aria-label={`Répétitions série ${localIdx + 1}, ${row.name}`}
-                                placeholder={sets[row.idx].amrap ? 'Max' : 'reps'}
+                                placeholder={sets[row.idx].amrap ? 'Max' : sets[row.idx].timed ? 'sec' : 'reps'}
                               />
                             </div>
                             {row.templateEx && renderTagChips(row.templateEx, 'mb-2')}
@@ -3937,7 +3943,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 className={`w-9 min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${
                                   sets[globalIdx].amrap ? 'text-foreground placeholder:text-muted-foreground' : 'text-foreground'
                                 }`}
-                                placeholder={sets[globalIdx].amrap ? 'Max' : 'reps'}
+                                placeholder={sets[globalIdx].amrap ? 'Max' : sets[globalIdx].timed ? 'sec' : 'reps'}
                                 aria-label={`Répétitions ${rowLabel}, ${name}`}
                               />
                               {!simple && templateEx && isForceFocusExercise(templateEx) && countsAsTrueOneRepMax(templateEx) && sets[globalIdx].reps === 1 && (
