@@ -1,4 +1,4 @@
-import { Share } from 'lucide-react';
+import { AlignLeft, Share } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
 export const isStandalone = () =>
@@ -20,7 +20,14 @@ const InstallDialog = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o
         Elle s’ouvre alors en plein écran, comme une vraie app.
       </DialogDescription>
       <ol className="list-decimal space-y-3 pl-6 text-base leading-snug text-foreground">
-        <li>Touche <b>Partager</b> (le carré avec une flèche, en bas de Safari).</li>
+        <li>
+          Touche l’icône{' '}
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-secondary align-middle" role="img" aria-label="trois traits">
+            <AlignLeft size={16} aria-hidden="true" />
+          </span>{' '}
+          à gauche de l’adresse, en bas de Safari, puis <b>Partager</b>.
+          <span className="mt-1 block text-sm text-muted-foreground">Sur un iPhone plus ancien : le carré avec une flèche.</span>
+        </li>
         <li>Choisis <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li>
         <li>Ouvre la <b>nouvelle icône</b> : c’est elle qu’il faut utiliser ensuite.</li>
       </ol>

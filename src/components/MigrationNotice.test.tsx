@@ -115,7 +115,8 @@ describe('annonce du changement d\'adresse', () => {
     const popup = screen.getByRole('dialog');
     expect(popup).toHaveTextContent('Installe l’app sur ton écran d’accueil');
     expect(popup.querySelectorAll('li')).toHaveLength(3);
-    expect(popup).toHaveTextContent('Touche Partager');
+    expect(popup).toHaveTextContent('à gauche de l’adresse');
+    expect(popup).toHaveTextContent('puis Partager');
     expect(popup).toHaveTextContent('Sur l’écran d’accueil');
     expect(popup).toHaveTextContent('nouvelle icône');
     // Pas de bandeau fixe : l'écran Séance reste libre une fois le pop-up fermé.

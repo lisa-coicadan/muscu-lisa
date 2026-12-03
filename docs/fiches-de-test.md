@@ -1570,7 +1570,7 @@ Fichiers : `src/lib/appChannel.ts`, `src/components/DevBadge.tsx`, `src/App.tsx`
 
 ### T79 · Pop-up d'installation sur l'écran d'accueil (et « Comment installer l'app »)
 
-**Changement (pas encore publié) :** ouverte dans Safari sur iPhone, la nouvelle adresse affiche à l'ouverture un **pop-up** (plus un bandeau fixe) : « Installe l'app sur ton écran d'accueil », avec trois étapes en gros caractères (Partager, Sur l'écran d'accueil puis Ajouter, ouvrir la nouvelle icône) et une phrase sur l'import d'une sauvegarde venue d'une autre adresse. Une **croix** de 44 px en haut à droite le ferme ; il ne revient pas pendant la même visite. Si tu l'as fermé sans faire exprès, **Réglages > « Comment installer l'app »** le rouvre (cette ligne n'existe que sur iPhone, hors de l'app installée). Texte reformulé pour servir aussi à un ami qui arrive pour la première fois. Je l'ai vu dans l'aperçu sur ordinateur (`?apercu-installation`), pas sur un iPhone.
+**Changement (pas encore publié) :** ouverte dans Safari sur iPhone, la nouvelle adresse affiche à l'ouverture un **pop-up** (plus un bandeau fixe) : « Installe l'app sur ton écran d'accueil », avec trois étapes en gros caractères (toucher l'icône à trois traits à gauche de l'adresse puis Partager, Sur l'écran d'accueil puis Ajouter, ouvrir la nouvelle icône ; l'icône est dessinée dans le texte, et une ligne dit « sur un iPhone plus ancien : le carré avec une flèche ») et une phrase sur l'import d'une sauvegarde venue d'une autre adresse. Une **croix** de 44 px en haut à droite le ferme ; il ne revient pas pendant la même visite. Si tu l'as fermé sans faire exprès, **Réglages > « Comment installer l'app »** le rouvre (cette ligne n'existe que sur iPhone, hors de l'app installée). Texte reformulé pour servir aussi à un ami qui arrive pour la première fois. Je l'ai vu dans l'aperçu sur ordinateur (`?apercu-installation`), pas sur un iPhone.
 
 1. Ouvre `muscu-lisa.fr` (ou « Muscu DEV ») dans Safari sur iPhone, pas dans l'icône installée : le pop-up s'ouvre.
 2. Lis-le d'une seule main, sans zoomer, puis ferme-le avec la croix.
@@ -1673,8 +1673,5 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 ## ⏳ Modifications pas encore décrites
 
 - `src/components/InstallGuide.tsx`
-- `src/components/MigrationNotice.tsx`
-- `src/components/SettingsPanel.tsx`
 - `src/lib/exerciseProgress.ts`
-- `src/lib/migration.ts`
 <!-- journal-auto:fin -->
