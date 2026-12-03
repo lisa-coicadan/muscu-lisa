@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, UserRound } from 'lucide-react';
+import { ChevronLeft, UserRound, Users } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -16,16 +16,22 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   if (props.isDemoMode || (!props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
     <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-foreground">Amis</h1>
+      <div className="flex justify-end">
         <button type="button" aria-label="Mon compte" onClick={() => setOpen(true)}
           className="touch-target w-11 h-11 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center text-accent-blue">
           <UserRound size={22} />
         </button>
       </div>
-      <p className="text-sm text-muted-foreground leading-relaxed">
-        Bientôt : suivre les séances de tes amis. En attendant, ton compte garde ta sauvegarde en ligne.
-      </p>
+      {/* L'icône Amis et la phrase au milieu de l'écran ; seule l'icône du compte reste en haut à droite. */}
+      <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 -mt-16 px-4">
+        <div className="w-20 h-20 rounded-full bg-accent-purple/10 border border-accent-purple/30 flex items-center justify-center text-accent-purple" aria-hidden="true">
+          <Users size={36} />
+        </div>
+        <h1 className="text-xl font-bold text-foreground">Amis</h1>
+        <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
+          Bientôt : suivre les séances de tes amis. En attendant, ton compte garde ta sauvegarde en ligne.
+        </p>
+      </div>
       {open && (
         <SwipeBackScreen
           className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-slide-up"
