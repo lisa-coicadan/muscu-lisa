@@ -361,7 +361,7 @@ function parseClause(raw: string): Clause | null {
 function alternativesOf(name: string): string[] | undefined {
   // Only split outside parentheses ("(barre ou haltères)" is equipment, not a choice)
   const flat = name.replace(/\([^)]*\)/g, m => m.replace(/\s/g, '\u0000'));
-  const parts = flat.split(/\s+ou\s+|\s+\/\s+/i).map(p => p.replace(/\u0000/g, ' ').trim()).filter(Boolean);
+  const parts = flat.split(/\s+ou\s+|\s+\/\s+/i).map(p => p.split('\u0000').join(' ').trim()).filter(Boolean);
   return parts.length > 1 ? parts : undefined;
 }
 
