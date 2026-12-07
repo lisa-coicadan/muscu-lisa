@@ -1796,6 +1796,22 @@ Fichiers : `src/components/AccountFlow.tsx`, `src/lib/cloudSync/`
 
 Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/`, `src/components/CalendarTab.tsx`
 
+### T89 · Statistiques : période du graphique Force, nouvelle présentation et animations
+
+À faire sur « Muscu DEV ».
+
+1. Force : « 1 mois », « 3 mois », « Tout ». « Tout » tient dans l'écran, du premier au dernier point.
+2. Glisser le doigt sur la courbe : le point choisi suit, et la page défile toujours de haut en bas.
+3. Changer de rubrique : la pastille glisse, les barres montent, sans gêner.
+4. Volume n'a plus que trois cases en haut.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/stats/`, `src/index.css`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.

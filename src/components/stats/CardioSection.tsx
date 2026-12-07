@@ -51,7 +51,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   return (
     <div className="space-y-3">
       <div>
-        <SectionHead title="Cardio" caption="Repères de cardio" period={kpiPeriod} onPeriod={setKpiPeriod} />
+        <SectionHead title="Cardio" period={kpiPeriod} onPeriod={setKpiPeriod} />
         {types.length > 1 && (
           <div className="my-2">
             <Picker label="Activité" value={active ?? 'all'} onChange={v => setFilter(v as CardioActivityType | 'all')}
@@ -68,8 +68,8 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         </Tiles>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-bold text-foreground">Graphiques</h3>
+      <div className="flex justify-end">
+        <h3 className="sr-only">Graphiques</h3>
         <Picker compact label="Période des graphiques" value={period} onChange={v => setPeriod(v as Period)}
           options={(['month', 'quarter', 'all'] as const).map(p => ({ value: p, label: p === 'month' ? '1 mois' : PERIOD_LABELS[p] }))} />
       </div>
@@ -86,7 +86,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       </ChartCard>
 
       <ChartCard title={byDay ? 'Distance par jour' : 'Distance par semaine'}
-        subtitle={stats.list.length ? `Distance renseignée pour ${stats.withDistance.length} sortie${stats.withDistance.length > 1 ? 's' : ''} sur ${stats.list.length}` : undefined}>
+        subtitle={stats.withDistance.length < stats.list.length ? `Distance renseignée pour ${stats.withDistance.length} sortie${stats.withDistance.length > 1 ? 's' : ''} sur ${stats.list.length}` : undefined}>
         {!distance || !stats.withDistance.length ? <Empty>Pas de distance renseignée sur cette période.</Empty> : (
           <>
             <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')}
@@ -97,7 +97,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         )}
       </ChartCard>
 
-      <ChartCard title="Allure par sortie" subtitle={stats.paceType ? `${stats.paceType} · ${paceUnit(stats.paceType)} · une valeur plus basse est plus rapide` : undefined}>
+      <ChartCard title="Allure par sortie" subtitle={stats.paceType ? `${stats.paceType} · ${paceUnit(stats.paceType)}` : undefined}>
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (
           <>
             <Chart kind="line" selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}

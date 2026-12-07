@@ -197,6 +197,17 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByText("Semaines d'affilée")).toBeInTheDocument();
   });
 
+  it('Force : la période du graphique se choisit, « Tout » montre tous les points', () => {
+    demoStats();
+    const points = () => screen.getAllByRole('button', { name: /1RM estimé|vrai 1RM testé/ }).length;
+    const all = points();
+    fireEvent.click(screen.getByRole('button', { name: '1 mois' }));
+    expect(screen.getByRole('button', { name: '1 mois' })).toHaveAttribute('aria-pressed', 'true');
+    expect(points()).toBeLessThan(all);
+    fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
+    expect(points()).toBe(all);
+  }, 20000);
+
   it('retour d\'une fiche : la page revient au même endroit, telle qu\'on l\'avait laissée', () => {
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     demoStats();

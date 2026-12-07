@@ -16,7 +16,7 @@ const RegularitySection = ({ data, today, period, onPeriod }: {
   return (
     <div className="space-y-3">
       <div>
-        <SectionHead title="Régularité" caption="Repères de régularité" period={period} onPeriod={onPeriod} />
+        <SectionHead title="Régularité" period={period} onPeriod={onPeriod} />
         <Tiles columns={2}>
           <Tile label="Semaines à l'objectif"
             value={weeks?.total ? <Ratio className="text-primary" done={weeks.hit} goal={weeks.total} /> : '—'}

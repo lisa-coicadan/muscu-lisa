@@ -34,7 +34,8 @@ describe('à l\'écran : comportements qui tiennent', () => {
   it('Volume : les cases prévu / réalisé affichent les bons nombres', () => {
     show(base);
     openTab('Volume');
-    expect(screen.getByText('Séries faites / prévues').parentElement).toHaveTextContent('1/2');
+    expect(screen.queryByText('Séries faites / prévues')).not.toBeInTheDocument();
+    expect(screen.queryByText('Exercices faits / prévus')).not.toBeInTheDocument();
     expect(screen.getByText('Répétitions faites / prévues').parentElement).toHaveTextContent('5 sur 10');
   });
 

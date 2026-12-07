@@ -77,11 +77,13 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   // Une fiche ouverte recouvre la page sans la détruire : au retour, tout est resté comme
   // on l'a laissé (point choisi, listes dépliées) et on reprend au même endroit.
   const covered = !!(viewingSession || historyExercise);
+  const [still, setStill] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const leftAt = useRef<number | null>(null);
   const leavePage = () => {
     if (covered) return;
     leftAt.current = window.scrollY;
+    setStill(true);
     const page = pageRef.current?.firstElementChild;
     if (page) rememberScreen('stats:main', page as HTMLElement); // montrée sous la fiche qu'on glisse
   };
@@ -206,7 +208,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   return (
     <>
     {sheet}
-    <div ref={pageRef} hidden={covered}>
+    <div ref={pageRef} hidden={covered} data-still={still || undefined}>
     <RememberedScreen id="stats:main" className={`px-4 pt-screen pb-24 ${leftAt.current === null ? 'animate-tab-fade' : ''}`}>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">Statistiques</h1>
@@ -256,7 +258,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       )}
 
       <section aria-labelledby="stats-glance" className="glass-card p-3 mb-3">
-        <h2 id="stats-glance" className="mb-2 text-sm font-bold text-foreground">En un coup d'œil</h2>
+        <h2 id="stats-glance" className="sr-only">En un coup d'œil</h2>
         <Tiles columns={3}>
           <Tile label="Muscu" value={<Ratio className="text-primary" done={week.strength} goal={data.weeklyGoal} />}
             progress={{ done: week.strength, goal: data.weeklyGoal }} hint="cette semaine" />
@@ -296,16 +298,18 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         </DialogContent>
       </Dialog>
 
-      <div role="tablist" aria-label="Rubriques" className="mb-3 flex justify-center gap-1.5">
+      <div role="tablist" aria-label="Rubriques" className="relative mb-3 flex rounded-2xl bg-secondary p-1">
+        <span aria-hidden className="absolute bottom-1 left-1 top-1 rounded-xl bg-primary transition-transform duration-200 ease-out motion-reduce:transition-none"
+          style={{ width: `calc((100% - 0.5rem) / ${views.length})`, transform: `translateX(${views.indexOf(view) * 100}%)` }} />
         {views.map(v => (
-          <button key={v} role="tab" type="button" aria-selected={view === v} onClick={() => setTab(v)}
-            className={`min-h-11 flex-1 rounded-xl px-1 text-xs font-semibold active:scale-[0.97] transition-transform ${simple ? 'max-w-28' : ''} ${view === v ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>
+          <button key={v} role="tab" type="button" aria-selected={view === v} onClick={() => { setTab(v); setStill(false); }}
+            className={`relative min-h-11 flex-1 rounded-xl px-1 text-xs font-semibold transition-colors duration-200 ${view === v ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
             {v}
           </button>
         ))}
       </div>
 
-      <div role="tabpanel" aria-label={view} className="space-y-3">
+      <div key={view} role="tabpanel" aria-label={view} className="stats-enter space-y-3">
         {view === 'Force' && (
           <ForceSection data={data} movements={trackedMovements} onOpenSession={openSession} onOpenExercise={openExercise}
             gainTile={<Tile label="Évolution moyenne"
