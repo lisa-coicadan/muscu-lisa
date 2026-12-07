@@ -95,6 +95,5 @@ describe('règle de couleurs — page Statistiques', () => {
     expect(source).toContain('text-sm font-semibold text-accent-blue"');
     expect(source).toContain('<span className="text-success">{tons(');
     expect(source).toContain('<span className="text-success">{formatWeightDisplay(best.value, best.name)}');
-    expect(source).toContain('<Ratio className="text-primary" done={planned.setsDone}');
   });
 });

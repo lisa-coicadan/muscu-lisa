@@ -185,7 +185,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, fit }: {
                       </>
                     )}
                     {d.value !== null && kind === 'line' && (
-                      <span className={`absolute left-1/2 block -translate-x-1/2 -translate-y-1/2 border-2 transition-[width,height] duration-150 ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
+                      <span className={`absolute left-1/2 block -translate-x-1/2 -translate-y-1/2 border-2 transition-[width,height] duration-150 motion-reduce:transition-none ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
                         style={{ top: `${y(d.value)}%`, width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
                     )}
                   </span>
