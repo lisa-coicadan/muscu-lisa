@@ -1,5 +1,5 @@
-// Page Statistiques d'avant la refonte. Plus affichée depuis le 07/12/2026 (onglet suspendu, voir StatsSoon) ;
-// gardée pour pouvoir la remettre. À supprimer le jour où la nouvelle part en production.
+// Page Statistiques d'avant la refonte, affichée à tout le monde (hors « Muscu DEV ») dès 2 séances : voir StatsSoon.
+// À supprimer le jour où la nouvelle part en production.
 import { useEffect, useMemo, useState } from 'react';
 import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';

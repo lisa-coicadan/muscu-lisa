@@ -16,7 +16,7 @@ import { useAutoSync } from '@/hooks/useAutoSync';
 import { useStartupPull } from '@/hooks/useStartupPull';
 import { Briefcase, X } from 'lucide-react';
 
-// La nouvelle page Statistiques n'est pas terminée : « Muscu DEV » seulement, « à venir » pour les autres.
+// La nouvelle page Statistiques n'est pas terminée : « Muscu DEV » seulement, l’ancienne page pour les autres (voir StatsSoon).
 const StatsTab = currentChannel() === 'dev' ? StatsTabNew : StatsSoon;
 
 const Index = () => {
