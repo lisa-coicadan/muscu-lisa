@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SetLog } from './types';
-import { buildSessionPlan, comparePlan, replanExercise } from './sessionPlan';
+import { buildSessionPlan, comparePlan, replanExercise, planFromProgram } from './sessionPlan';
 
 const set = (exerciseId: string, exerciseName: string, extra: Partial<SetLog> = {}): SetLog =>
   ({ exerciseId, exerciseName, setNumber: 1, reps: 5, weight: 50, completed: false, ...extra });
@@ -58,5 +58,20 @@ describe('prévu contre réalisé', () => {
     const plan = buildSessionPlan([set('a', 'Squat'), set('a', 'Squat')]);
     expect(comparePlan({ plan, sets: [done(set('a', 'Squat'))] })!.exercises[0].status).toBe('partial');
     expect(comparePlan({ plan, sets: [done(set('a', 'Squat')), done(set('a', 'Squat'), { failed: true })] })!.exercises[0].status).toBe('done');
+  });
+});
+
+describe('Séance sans photo du prévu : le programme des Réglages sert de référence', () => {
+  const types = [{ id: 't', name: 'Jambes', color: '', exercises: [{ id: 'a', name: 'Squat', sets: 3, reps: 5 }, { id: 'b', name: 'Fentes', sets: 2, reps: 10 }] }];
+  const set = { exerciseId: 'a', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 50, completed: true };
+
+  it('compte les séries et répétitions prévues du programme', () => {
+    const session = { workoutTypeId: 't', sets: [set] };
+    expect(comparePlan({ sets: session.sets, plan: planFromProgram(session, types) })).toMatchObject({ setsPlanned: 5, setsDone: 1, repsPlanned: 35, repsDone: 5 });
+  });
+
+  it('ne compare rien si la séance a disparu ou n\'a plus aucun exercice commun', () => {
+    expect(planFromProgram({ workoutTypeId: 'x', sets: [set] }, types)).toBeUndefined();
+    expect(planFromProgram({ workoutTypeId: 't', sets: [{ ...set, exerciseId: 'z' }] }, types)).toBeUndefined();
   });
 });

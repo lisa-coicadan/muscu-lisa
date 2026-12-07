@@ -1,6 +1,10 @@
 // « Prévu / réalisé » d'une séance. La photo du prévu est prise au démarrage ; une séance qui
-// n'en a pas (enregistrée avant) n'est jamais reconstituée.
-import type { PlannedExercise, SessionLog, SetLog } from './types';
+// n'en a pas (enregistrée avant) est comparée au programme tel qu'il est dans les Réglages,
+// à l'affichage seulement : rien n'est écrit dans l'historique.
+import type { Exercise, PlannedExercise, SessionLog, SetLog, WorkoutType } from './types';
+import { getWeekSets } from './531';
+import { getClusterConfig } from './cluster';
+import { getEmomConfig } from './emom';
 import { foldAccents, splitEquipmentVariant } from './exerciseNormalize';
 
 const isWorkingSet = (s: SetLog) => !s.isWarmup && !s.dropSetStage;
@@ -13,6 +17,32 @@ export function buildSessionPlan(sets: SetLog[]): PlannedExercise[] {
     byId.get(s.exerciseId)!.reps.push(s.amrap || s.timed || s.reps <= 0 ? null : s.reps);
   });
   return [...byId.values()];
+}
+
+function plannedReps(ex: Exercise, done: SetLog[]): (number | null)[] {
+  // « Normal » choisi pour cette séance : la méthode des Réglages ne s'applique pas.
+  const method = done.length && done.every(s => s.methodUsed === 'none') ? undefined : ex.method;
+  if (method?.type === '531') {
+    return getWeekSets(method.trainingMax, method.currentWeek).map(s => (s.reps.includes('+') ? null : parseInt(s.reps) || 1));
+  }
+  if (method?.type === 'cluster') {
+    const { numSeries, miniSeries } = getClusterConfig(method);
+    return Array.from({ length: numSeries }, () => miniSeries.map(m => m.reps)).flat();
+  }
+  if (method?.type === 'emom') {
+    const { durationMinutes, repsPerMinute } = getEmomConfig(method);
+    return Array<number>(durationMinutes).fill(repsPerMinute);
+  }
+  return Array<number | null>(ex.sets).fill(ex.amrap || ex.timed || ex.reps <= 0 ? null : ex.reps);
+}
+
+export function planFromProgram(session: Pick<SessionLog, 'workoutTypeId' | 'sets'>, workoutTypes: WorkoutType[]): PlannedExercise[] | undefined {
+  const type = workoutTypes.find(t => t.id === session.workoutTypeId);
+  // Aucun exercice en commun : la séance des Réglages n'a plus rien à voir, on ne compare pas.
+  if (!type?.exercises.some(ex => session.sets.some(s => s.exerciseId === ex.id))) return undefined;
+  return type.exercises.map(ex => ({
+    exerciseId: ex.id, name: ex.name, reps: plannedReps(ex, session.sets.filter(s => s.exerciseId === ex.id)),
+  }));
 }
 
 // Changement de méthode en séance : le prévu de CET exercice devient les nouvelles séries.

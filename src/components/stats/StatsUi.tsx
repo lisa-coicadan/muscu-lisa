@@ -1,6 +1,6 @@
 // Briques de la page Statistiques. Graphiques maison : chaque colonne est un vrai bouton, plus
 // facile à toucher qu'un point de courbe. Mouvements courts, voir « Statistiques » dans index.css.
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { PERIOD_LABELS, Period } from '@/lib/statsPage';
 
@@ -52,20 +52,34 @@ export const Tiles = ({ children, columns = 3 }: { children: ReactNode; columns?
   <div className={`grid gap-2 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>{children}</div>
 );
 
-export const ChartsLater = () => <Empty>Les graphiques s'affichent sur 30 jours ou Tout.</Empty>;
+export const ChartsLater = () => <Empty>Les graphiques s'affichent à partir de 1 mois.</Empty>;
 
-const COMPACT_MENU = "rounded-xl bg-secondary text-sm font-semibold text-accent-blue";
+const ALL_PERIODS: Period[] = ['week', 'month', 'quarter', 'all'];
+
+// Choix de période en petit, le même sur toute la page.
+export const PeriodTabs = ({ value, onChange, options = ALL_PERIODS, label = 'Période' }: {
+  value: Period; onChange: (p: Period) => void; options?: Period[]; label?: string;
+}) => (
+  <div role="group" aria-label={label} className="flex justify-end">
+    {options.map(p => (
+      <button key={p} type="button" aria-pressed={value === p} onClick={() => onChange(p)}
+        className="flex min-h-11 min-w-11 items-center justify-center px-1 text-[11px] font-semibold">
+        <span className={`rounded-full px-2 py-0.5 transition-colors duration-200 ${value === p ? 'bg-accent-blue/15 text-accent-blue' : 'text-muted-foreground'}`}>{PERIOD_LABELS[p]}</span>
+      </button>
+    ))}
+  </div>
+);
 
 // Menu natif : sur iPhone il ouvre la roue système, facile d'une main.
-export const Picker = <T extends string>({ label, value, options, onChange, compact }: {
-  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; compact?: boolean;
+export const Picker = <T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) => (
-  <label className={`relative block ${compact ? 'w-28 shrink-0' : 'w-full'}`}>
+  <label className="relative block w-full">
     <span className="sr-only">{label}</span>
     <select
       value={value}
       onChange={e => onChange(e.target.value as T)}
-      className={`w-full min-h-11 appearance-none pl-3 pr-8 ${compact ? COMPACT_MENU : 'rounded-lg border border-accent-blue/40 bg-background/60 text-sm font-medium text-foreground'}`}
+      className="w-full min-h-11 appearance-none rounded-lg border border-accent-blue/40 bg-background/60 pl-3 pr-8 text-sm font-medium text-foreground"
     >
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -75,12 +89,9 @@ export const Picker = <T extends string>({ label, value, options, onChange, comp
 
 // Le titre reste pour la lecture vocale : à l'écran, l'onglet le dit déjà.
 export const SectionHead = ({ title, period, onPeriod }: { title: string; period?: Period; onPeriod?: (p: Period) => void }) => (
-  <div className={period ? 'mb-2 flex justify-end' : 'sr-only'}>
+  <div className={period ? '-mt-2 mb-1' : 'sr-only'}>
     <h2 className="sr-only">{title}</h2>
-    {period && onPeriod && (
-      <Picker compact label="Période" value={period} onChange={onPeriod}
-        options={(['week', 'month', 'all'] as const).map(p => ({ value: p, label: PERIOD_LABELS[p] }))} />
-    )}
+    {period && onPeriod && <PeriodTabs value={period} onChange={onPeriod} />}
   </div>
 );
 
@@ -124,22 +135,12 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
 
 export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string };
 
-// Une semaine tient toujours entière : sinon lundi sortait de l'écran et le graphique semblait vide.
-const minWidth = (length: number, column = 46) => (length > 7 ? length * column : undefined);
+// Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
+const DENSE = 7;
 
-// Défile jusqu'à la donnée la plus récente quand tout ne tient pas à l'écran.
-const useScrollToEnd = (length: number) => {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth; }, [length]);
-  return ref;
-};
-
-export const Chart = ({ data, kind, selected, onSelect, format, fit }: {
+export const Chart = ({ data, kind, selected, onSelect, format }: {
   data: Datum[]; kind: 'bar' | 'line'; selected?: string; onSelect: (key: string) => void; format: (v: number) => string;
-  /** Tout tient dans la largeur, sans défiler : on glisse le doigt pour choisir un point. */
-  fit?: boolean;
 }) => {
-  const scroller = useScrollToEnd(data.length);
   const values = data.map(d => d.value).filter((v): v is number => v !== null);
   const max = Math.max(...values, 0);
   // Les barres partent de zéro ; une courbe se cadre sur ses valeurs pour que la pente se voie.
@@ -148,11 +149,12 @@ export const Chart = ({ data, kind, selected, onSelect, format, fit }: {
   // Position verticale en % du haut, avec une marge pour que les points ne soient pas rognés.
   const y = (v: number) => (max === min ? 50 : 8 + (1 - (v - min) / span) * 84);
   const x = (i: number) => ((i + 0.5) / data.length) * 100;
-  const dense = fit && data.length > 7;
+  // Tout tient dans la largeur, sans défiler : on glisse le doigt pour choisir une colonne.
+  const dense = data.length > DENSE;
   const shape = `${data.length}-${data[0]?.key}`; // change = le graphique se redessine
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    if (!fit || !box.width) return;
+    if (!box.width) return;
     const i = Math.floor(((e.clientX - box.left) / box.width) * data.length);
     const found = data[Math.min(Math.max(i, 0), data.length - 1)];
     if (found && found.key !== selected) onSelect(found.key);
@@ -160,8 +162,8 @@ export const Chart = ({ data, kind, selected, onSelect, format, fit }: {
   const line = data.flatMap((d, i) => (d.value === null ? [] : [`${x(i)},${y(d.value)}`])).join(' ');
   return (
     <div className="flex gap-2">
-      <div ref={scroller} className={`min-w-0 flex-1 ${fit ? 'px-2' : 'overflow-x-auto'}`}>
-        <div key={shape} className={`relative ${kind === 'line' ? 'stats-draw' : ''}`} style={{ minWidth: fit ? undefined : minWidth(data.length), touchAction: fit ? 'pan-y' : undefined }}
+      <div className="min-w-0 flex-1 px-2">
+        <div key={shape} className={`relative ${kind === 'line' ? 'stats-draw' : ''}`} style={{ touchAction: 'pan-y' }}
           onPointerMove={scrub}>
           {kind === 'line' && (
             <svg aria-hidden className="absolute inset-x-0 top-0 h-28 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -178,14 +180,16 @@ export const Chart = ({ data, kind, selected, onSelect, format, fit }: {
                   <span className="relative block h-28 w-full">
                     {d.value !== null && kind === 'bar' && d.value > 0 && (
                       <>
-                        <span className="absolute inset-x-0 whitespace-nowrap text-center text-[9px] leading-3 tabular-nums text-foreground"
-                          style={{ bottom: `${Math.max((d.value / (max || 1)) * 82, 4)}%` }}>{format(d.value)}</span>
-                        <span className="stats-grow absolute bottom-0 left-1/2 w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
+                        {(!dense || active) && (
+                          <span className="absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap text-[9px] leading-3 tabular-nums text-foreground"
+                            style={{ bottom: `${Math.max((d.value / (max || 1)) * 82, 4)}%` }}>{format(d.value)}</span>
+                        )}
+                        <span className="stats-grow absolute bottom-0 left-1/2 w-[70%] max-w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
                           style={{ height: `${Math.max((d.value / (max || 1)) * 82, 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
                       </>
                     )}
                     {d.value !== null && kind === 'line' && (
-                      <span className={`absolute left-1/2 block -translate-x-1/2 -translate-y-1/2 border-2 transition-[width,height] duration-150 motion-reduce:transition-none ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
+                      <span className={`absolute left-1/2 block [translate:-50%_-50%] border-2 transition-[width,height] duration-150 motion-reduce:transition-none ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
                         style={{ top: `${y(d.value)}%`, width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
                     )}
                   </span>
@@ -215,36 +219,44 @@ export const Legend = ({ items }: { items: { label: string; tone: Tone }[] }) =>
   </p>
 );
 
-// Prévu (gris) à côté du réalisé (vert), une paire par séance ; toucher ouvre la séance.
-export const PairChart = ({ data, onSelect }: {
-  data: { key: string; label: string; planned: number; done: number; aria: string }[]; onSelect: (key: string) => void;
+// Prévu (gris) à côté du réalisé (vert), une paire par séance. Peu de séances : toucher ouvre la
+// séance. Beaucoup : les paires s'affinent pour tenir à l'écran, toucher affiche le détail.
+export const PairChart = ({ data, onOpen }: {
+  data: { key: string; label: string; planned: number; done: number; aria: string }[]; onOpen: (key: string) => void;
 }) => {
-  const scroller = useScrollToEnd(data.length);
+  const [picked, setPicked] = useState<string | undefined>();
+  const dense = data.length > DENSE;
+  const selected = data.find(d => d.key === picked) ?? data[data.length - 1];
   const max = Math.max(...data.flatMap(d => [d.planned, d.done]), 1);
   const bar = (value: number, tone: Tone, text: string, alpha = 1) => (
-    <span className="flex h-full w-[21px] flex-col items-center justify-end">
-      <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>
-      <span className="stats-grow w-4 rounded-t-md" style={{ height: `${(value / max) * 82}%`, background: color(tone, alpha) }} />
+    <span className={`flex h-full flex-col items-center justify-end ${dense ? 'min-w-0 flex-1' : 'w-[21px]'}`}>
+      {!dense && <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>}
+      <span className={`stats-grow w-full rounded-t-md ${dense ? 'max-w-2' : 'max-w-4'}`} style={{ height: `${(value / max) * 82}%`, background: color(tone, alpha) }} />
     </span>
   );
   return (
     <>
-      <div className="flex gap-2">
-        <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto">
-          <div className="flex border-b border-border" style={{ minWidth: data.length > 4 ? data.length * 60 : undefined }}>
-            {data.map(d => (
-              <button key={d.key} type="button" onClick={() => onSelect(d.key)} aria-label={d.aria}
-                className="flex min-w-0 flex-1 flex-col items-center active:brightness-125">
-                <span className="flex h-28 items-end">
-                  {bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}
-                  {bar(d.done, 'success', 'font-bold text-foreground')}
-                </span>
-                <span className="mt-1 h-4 whitespace-nowrap text-[10px] text-muted-foreground">{d.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="flex border-b border-border">
+        {data.map(d => (
+          <button key={d.key} type="button" onClick={() => (dense ? setPicked(d.key) : onOpen(d.key))} aria-label={d.aria}
+            aria-pressed={dense ? d.key === selected.key : undefined}
+            className={`flex min-w-0 flex-1 flex-col items-center active:brightness-125 ${dense && d.key !== selected.key ? 'opacity-60' : ''}`}>
+            <span className={`flex h-28 items-end justify-center ${dense ? 'w-full px-px' : ''}`}>
+              {bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}
+              {bar(d.done, 'success', 'font-bold text-foreground')}
+            </span>
+            {!dense && <span className="mt-1 h-4 whitespace-nowrap text-[10px] text-muted-foreground">{d.label}</span>}
+          </button>
+        ))}
       </div>
+      {dense && (
+        <>
+          <p aria-hidden className="flex justify-between text-[10px] text-muted-foreground">
+            <span>{data[0].label}</span><span>{data[data.length - 1].label}</span>
+          </p>
+          <Readout date={selected.label} value={`${selected.done} / ${selected.planned}`} tone="neutral" source="séries faites / prévues" onOpen={() => onOpen(selected.key)} />
+        </>
+      )}
       <Legend items={[{ label: 'Prévu', tone: 'muted' }, { label: 'Réalisé', tone: 'success' }]} />
     </>
   );

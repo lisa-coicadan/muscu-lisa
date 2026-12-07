@@ -2,12 +2,12 @@ import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { addDays, coverage, equipmentChanges, inPeriod, Period, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
+import { addDays, coverage, equipmentChanges, inPeriod, Period, PERIOD_LABELS, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
 import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
 
-const NO_PLAN = 'Pas encore de données comparables : seules les séances démarrées à partir de maintenant gardent ce qui était prévu.';
+const NO_PLAN = 'Pas encore de données comparables sur cette période.';
 
 const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTile }: {
   data: AppData; today: string; period: Period; onPeriod: (p: Period) => void; onOpenSession: (s: SessionLog) => void; recordsTile?: ReactNode;
@@ -20,7 +20,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const points = (segment?.points ?? []).filter(p => inPeriod(p.date, period, today));
   const selected = points.find(p => p.sessionId === picked) ?? points[points.length - 1];
   // Prévu / réalisé se compare à soi-même : toutes les séances, quel que soit leur type.
-  const planned = plannedRows(data.sessions, period, today);
+  const planned = plannedRows(data.sessions, period, today, data.workoutTypes);
   const has = planned.rows.length > 0;
   const openById = (id: string) => {
     const s = data.sessions.find(x => x.id === id);
@@ -28,15 +28,16 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   };
   const segmentLabel = (s: { typeName: string; programName?: string }) => (s.programName ? `${s.typeName} · ${s.programName}` : s.typeName);
 
-  const span = period === 'week' ? '7 jours' : '30 jours';
+  const span = PERIOD_LABELS[period];
+  const days = period === 'week' ? 7 : period === 'quarter' ? 90 : 30;
   const trend = !comparison ? 'aucune séance sur la période'
     : period === 'all' ? 'depuis le début'
-    : comparison.deltaPct === null ? `rien à comparer sur les ${span} d'avant`
+    : comparison.deltaPct === null ? `rien à comparer ${span} avant`
     : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)}\u00a0% vs ${span} d'avant`;
   // Part des répétitions prévues réellement faites, et écart avec la période d'avant.
   const share = (p: { repsDone: number; repsPlanned: number }) => (p.repsPlanned ? Math.round((p.repsDone / p.repsPlanned) * 100) : null);
   const reps = share(planned);
-  const repsBefore = period === 'all' ? null : share(plannedRows(data.sessions, period, addDays(today, period === 'week' ? -7 : -30)));
+  const repsBefore = period === 'all' ? null : share(plannedRows(data.sessions, period, addDays(today, -days), data.workoutTypes));
   const repsDelta = reps === null || repsBefore === null ? null : reps - repsBefore;
   const repsTrend = period === 'all' ? 'depuis le début'
     : repsDelta === null ? 'rien à comparer avant'
@@ -73,7 +74,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         {period === 'week' && segment && <div className="my-2">{picker}</div>}
         <Tiles columns={3}>
           {recordsTile}
-          <Tile label="Tonnage comparable" value={comparison ? <span className="text-success">{tons(comparison.total)}</span> : '—'} hint={segment ? `${segment.typeName} · ${trend}` : trend}
+          <Tile label="Tonnage comparable" value={comparison ? <span>{tons(comparison.total)}</span> : '—'} hint={segment ? `${segment.typeName} · ${trend}` : trend}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
           <Tile label="Répétitions faites / prévues"
             value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}
@@ -115,7 +116,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
 
       <ChartCard title="Séries prévues / réalisées" subtitle={has && planned.rows.length < planned.total ? coverage(planned.rows.length, planned.total) : undefined}>
         {!has ? <Empty>{NO_PLAN}</Empty> : (
-          <PairChart onSelect={openById}
+          <PairChart onOpen={openById}
             data={planned.rows.map(({ session, comparison }) => ({
               key: session.id, label: shortDate(session.date), planned: comparison.setsPlanned, done: comparison.setsDone,
               aria: `Séance du ${shortDate(session.date)} : ${comparison.setsDone} séries faites sur ${comparison.setsPlanned} prévues`,

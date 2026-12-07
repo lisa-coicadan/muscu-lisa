@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppData, SessionLog } from '@/lib/types';
-import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
+import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents } from '@/lib/exerciseNormalize';
 import { resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
@@ -17,7 +17,7 @@ import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
 import { Ratio, Tile, Tiles } from './stats/StatsUi';
-import { averageGain, forceHistory, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentBests, shortDate, todayIso, weekCounts } from '@/lib/statsPage';
+import { averageGain, forceHistory, frWeight, PERIOD_LABELS, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentBests, shortDate, todayIso, weekCounts } from '@/lib/statsPage';
 
 interface StatsTabProps {
   data: AppData;
@@ -163,7 +163,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   // standard barbell/bodyweight lifts (see isForceFocusExercise/STANDARD_MOVEMENTS) —
   // trueOneRepMaxes only has meaning for those.
   const [addTrueOneRMFor, setAddTrueOneRMFor] = useState<string | null>(null);
-  const [addTrueOneRMDraft, setAddTrueOneRMDraft] = useState({ date: new Date().toISOString().split('T')[0], weight: '' });
+  const [addTrueOneRMDraft, setAddTrueOneRMDraft] = useState({ date: todayIso(), weight: '' });
 
   const latestBodyWeight = (data.bodyWeightLogs || []).sort((a, b) => b.date.localeCompare(a.date))[0];
 
@@ -172,9 +172,10 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const views: StatsView[] = simple ? ['Volume', 'Cardio', 'Régularité'] : ['Force', 'Volume', 'Cardio', 'Régularité'];
   const view = tab && views.includes(tab) ? tab : views[0];
   const today = todayIso();
-  const recordList = newRecords(data, today);
-  const olderPRs = olderRecords(data, today);
+  const recordList = newRecords(data, today, period);
+  const olderPRs = olderRecords(data, today, period);
   const records = recordList?.length ?? null;
+  const recordSpan = period === 'all' ? 'depuis le début' : `sur ${PERIOD_LABELS[period]}`;
   const histories = trackedMovements.map(name => ({ name, points: forceHistory(data, name, resolveBodyWeightAtDate(data.bodyWeightLogs, today)) }));
   const gain = averageGain(histories.map(h => h.points), today);
   const gainRows = histories.flatMap(({ name, points }) => {
@@ -266,7 +267,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             progress={{ done: week.cardio, goal: cardioGoal }} progressFill="bg-accent-blue" hint="cette semaine" />
           <Tile label="Semaines d'affilée"
             value={weeks ? <span className="text-primary">{weeks.streak}</span> : '—'}
-            hint={weeks ? `meilleure série : ${weeks.best}` : 'aucun objectif défini'} />
+            hint={weeks ? <>meilleure <span className="whitespace-nowrap">série : {weeks.best}</span></> : 'aucun objectif défini'} />
         </Tiles>
       </section>
 
@@ -285,8 +286,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   <span className="min-w-0 flex-1">
                     <span className="block">{r.name}</span>
                     <span className="block text-[11px] tabular-nums text-muted-foreground">
-                      <span className="whitespace-nowrap"><span className="text-foreground">{formatWeightDisplay(r.from.value, r.name)}</span> ({ago(r.from.date, 'jours')})</span>
-                      <span className="block whitespace-nowrap">→ <span className={Math.round(r.kg * 10) === 0 ? 'text-foreground' : gainTone(r.kg)}>{formatWeightDisplay(r.to.value, r.name)}</span> ({ago(r.to.date, 'jours')})</span>
+                      <span className="whitespace-nowrap"><span className="text-foreground">{frWeight(r.from.value, r.name)}</span> ({ago(r.from.date, 'jours')})</span>
+                      <span className="block whitespace-nowrap">→ <span className={Math.round(r.kg * 10) === 0 ? 'text-foreground' : gainTone(r.kg)}>{frWeight(r.to.value, r.name)}</span> ({ago(r.to.date, 'jours')})</span>
                     </span>
                   </span>
                   <span className={`shrink-0 font-bold tabular-nums ${gainTone(r.kg)}`}>{signedKg(r.kg)}</span>
@@ -320,7 +321,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         {view === 'Volume' && (
           <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
             recordsTile={<Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
-              hint={records === null ? 'pas encore de repère' : '30 jours\u00a0›'}
+              hint={records === null ? 'pas encore de repère' : `${recordSpan}\u00a0›`}
               onClick={records === null ? undefined : () => setJumpToRecords(true)} />} />
         )}
         {view === 'Cardio' && <CardioSection data={data} today={today} />}
@@ -371,13 +372,13 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground">{name}</span>
                     {trueOneRM && (
-                      <p className="text-[11px] text-muted-foreground">Vrai 1RM : <strong className="font-semibold text-success">{formatWeightDisplay(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></p>
+                      <p className="text-[11px] text-muted-foreground">Vrai 1RM : <strong className="font-semibold text-foreground">{frWeight(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></p>
                     )}
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
                     {pr ? (
                       <>
-                        <span className="block text-base font-bold text-foreground">{formatWeightDisplay(pr.e1rm, name)}</span>
+                        <span className="block text-base font-bold text-foreground">{frWeight(pr.e1rm, name)}</span>
                         <span className="block text-[11px] text-muted-foreground">estimé</span>
                       </>
                     ) : <span className="text-[11px] text-muted-foreground">pas encore de série</span>}
@@ -388,7 +389,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   <div className="pb-3">
                     {pr && (
                       <p className="text-xs text-muted-foreground">
-                        Meilleure série : <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, name)}</span> · {ago(pr.date)}
+                        Meilleure série : <span className="text-sm font-bold text-foreground">{pr.reps} × {frWeight(pr.weight, name)}</span> · {ago(pr.date)}
                       </p>
                     )}
                     <div className="mt-2 flex gap-2">
@@ -397,7 +398,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                         Historique
                       </button>
                       <button type="button" aria-label={`Ajouter un vrai 1RM pour ${name}`}
-                        onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(name); }}
+                        onClick={() => { setAddTrueOneRMDraft({ date: todayIso(), weight: '' }); setAddTrueOneRMFor(name); }}
                         className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold btn-secondary-outline">
                         <Dumbbell size={12} /> +1RM
                       </button>
@@ -419,8 +420,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             <Trophy size={16} className="text-muted-foreground" />
             <h3 className="text-sm font-semibold text-foreground">Records</h3>
           </div>
-          <p className="pt-1 text-[11px] text-muted-foreground">1RM estimé · battus sur les 30 derniers jours</p>
-          {!recordList?.length && <p className="py-3 text-xs text-muted-foreground">Aucun record battu sur les 30 derniers jours.</p>}
+          <p className="pt-1 text-[11px] text-muted-foreground">1RM estimé · battus {recordSpan}</p>
+          {!recordList?.length && <p className="py-3 text-xs text-muted-foreground">Aucun record battu {recordSpan}.</p>}
           <ul aria-label="Nouveaux records" className="divide-y divide-border/40">
             {recordList?.map(r => (
               <li key={r.name}>
@@ -428,11 +429,11 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-foreground">{r.name}</span>
-                    <span className="block text-[11px] text-muted-foreground">{ago(r.date)} · avant {formatWeightDisplay(r.previous, r.name)}</span>
+                    <span className="block text-[11px] text-muted-foreground">{ago(r.date)} · avant {frWeight(r.previous, r.name)}</span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
-                    <span className="block text-base font-bold text-foreground">{formatWeightDisplay(r.value, r.name)}</span>
-                    <span className="block text-xs font-semibold text-success">{signedKg(r.value - r.previous).replace(',', '.')}</span>
+                    <span className="block text-base font-bold text-foreground">{frWeight(r.value, r.name)}</span>
+                    <span className="block text-xs font-semibold text-success">{signedKg(r.value - r.previous)}</span>
                   </span>
                   <span aria-hidden className="shrink-0 text-accent-blue">›</span>
                 </button>
@@ -450,11 +451,11 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm text-foreground">{pr.name}</span>
                         <span className="block text-[11px] text-muted-foreground">
-                          <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span> · {ago(pr.date)}
+                          <span className="text-sm font-bold text-foreground">{pr.reps} × {frWeight(pr.weight, pr.name)}</span> · {ago(pr.date)}
                         </span>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">
-                        <span className="block text-base font-bold text-foreground">{formatWeightDisplay(pr.value, pr.name)}</span>
+                        <span className="block text-base font-bold text-foreground">{frWeight(pr.value, pr.name)}</span>
                         <span className="block text-[11px] text-muted-foreground">estimé</span>
                       </span>
                       <span aria-hidden className="shrink-0 text-accent-blue">›</span>
@@ -478,7 +479,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         <div className="glass-card p-4 mb-4 flex items-center gap-3">
           <Scale size={18} className="text-muted-foreground" />
           <div>
-            <p className="text-2xl font-bold text-foreground">{latestBodyWeight.weight} kg</p>
+            <p className="text-2xl font-bold text-foreground">{latestBodyWeight.weight.toLocaleString('fr-FR')} kg</p>
             <p className="text-[10px] text-muted-foreground">
               Bodyweight — {new Date(latestBodyWeight.date).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
             </p>

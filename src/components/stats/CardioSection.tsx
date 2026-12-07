@@ -13,8 +13,7 @@ const paceShort = (v: number, type: CardioActivityType | null) => formatPace(per
 const paceFull = (v: number, type: CardioActivityType | null) => `${paceShort(v, type)}${type === 'Natation' ? '/100 m' : '/km'}`;
 
 const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
-  // Deux réglages : les chiffres (7 jours par défaut) et les graphiques (30 jours par défaut).
-  const [kpiPeriod, setKpiPeriod] = useState<Period>('week');
+  // Une seule période pour les cases et les graphiques : elles parlent des mêmes sorties.
   const [period, setPeriod] = useState<Period>('month');
   const [filter, setFilter] = useState<CardioActivityType | 'all'>('all');
   const [pickedDuration, setPickedDuration] = useState<string | undefined>();
@@ -24,7 +23,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const types = Array.from(new Set(all.map(s => s.activityType)));
   const active = filter !== 'all' && types.includes(filter) ? filter : null;
   const stats = cardioStats(all, active, period, today);
-  const kpi = cardioStats(all, active, kpiPeriod, today);
+  const kpi = stats;
   const byDay = period === 'week';
   const bucketLabel = (start: string) => (byDay ? weekday(start) : shortDate(start));
   const bucketTitle = (start: string) => (byDay ? shortDate(start) : `Semaine du ${shortDate(start)}`);
@@ -44,14 +43,14 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
     const used = list.filter(b => b.count);
     return used.reduce((a, b) => a + b.value, 0) / (used.length || 1);
   };
-  const span = period === 'month' ? 'sur 1 mois' : period === 'quarter' ? 'sur 3 mois' : 'depuis le début';
-  const perBar = `par semaine · ${span}`;
+  const span = period === 'all' ? 'depuis le début' : `sur ${PERIOD_LABELS[period]}`;
+  const perBar = `par ${byDay ? 'jour' : 'semaine'} · ${span}`;
   const outings = (n: number) => `${n} sortie${n > 1 ? 's' : ''}`;
 
   return (
     <div className="space-y-3">
       <div>
-        <SectionHead title="Cardio" period={kpiPeriod} onPeriod={setKpiPeriod} />
+        <SectionHead title="Cardio" period={period} onPeriod={setPeriod} />
         {types.length > 1 && (
           <div className="my-2">
             <Picker label="Activité" value={active ?? 'all'} onChange={v => setFilter(v as CardioActivityType | 'all')}
@@ -66,12 +65,6 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
           <Tile label="Allure" value={kpi.pace === null ? '—' : paceShort(kpi.pace, kpi.paceType)}
             hint={kpi.paceType ? `${paceUnit(kpi.paceType)} · ${kpi.paceType}` : 'non comparable'} />
         </Tiles>
-      </div>
-
-      <div className="flex justify-end">
-        <h3 className="sr-only">Graphiques</h3>
-        <Picker compact label="Période des graphiques" value={period} onChange={v => setPeriod(v as Period)}
-          options={(['month', 'quarter', 'all'] as const).map(p => ({ value: p, label: p === 'month' ? '1 mois' : PERIOD_LABELS[p] }))} />
       </div>
 
       <ChartCard title={byDay ? 'Durée cardio par jour' : 'Durée cardio par semaine'} subtitle={active ?? undefined}>
@@ -90,7 +83,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         {!distance || !stats.withDistance.length ? <Empty>Pas de distance renseignée sur cette période.</Empty> : (
           <>
             <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')}
-              data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied') : 'aucune distance'}` }))} />
+              data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied').replace('.', ',') : 'aucune distance'}` }))} />
             <Readout average={{ value: km(mean(distances)), source: perBar }} date={bucketTitle(distance.start)} value={distance.count ? km(distance.value) : '—'} tone="blue"
               source={distance.count ? outings(distance.count) : 'Aucune distance renseignée'} />
           </>
@@ -104,7 +97,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
               data={stats.paced.map(p => ({ tone: toneOf(p.session.id), key: p.session.id, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
             {stats.paced.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré.</p>}
             <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone={toneOf(pace.session.id)}
-              source={`${formatCardioDistance(pace.session.distanceKm!, pace.session.activityType)} en ${formatHours(pace.session.durationMinutes)}`} />
+              source={`${formatCardioDistance(pace.session.distanceKm!, pace.session.activityType).replace('.', ',')} en ${formatHours(pace.session.durationMinutes)}`} />
           </>
         )}
       </ChartCard>

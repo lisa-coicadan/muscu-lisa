@@ -1,10 +1,9 @@
 import { ReactNode, useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
-import { formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import { forceHistory, inPeriod, movementLevel, Period, shortDate, todayIso, trendTones, ForcePoint } from '@/lib/statsPage';
-import { Chart, ChartCard, Empty, Picker, Readout, Tile, Tiles } from './StatsUi';
+import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, trendTones, ForcePoint } from '@/lib/statsPage';
+import { Chart, ChartCard, Empty, PeriodTabs, Picker, Readout, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile }: {
   data: AppData; movements: string[]; onOpenSession: (s: SessionLog) => void; onOpenExercise: (name: string) => void; gainTile?: ReactNode;
@@ -42,7 +41,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
         <Tiles columns={3}>
           <Tile label="Exos en force" value={<span className="text-primary">{movements.length}</span>} hint="voir détail" expanded={detail} onClick={() => setDetail(v => !v)} />
           {gainTile}
-          <Tile label="Meilleur e1RM" value={best ? <span className="text-success">{formatWeightDisplay(best.value, best.name)}</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
+          <Tile label="Meilleur e1RM" value={best ? <span>{frWeight(best.value, best.name)}</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
         </Tiles>
       </div>
 
@@ -67,35 +66,31 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
             options={movements.map(m => ({ value: m, label: m }))} />
         ) : null}
         {history.length > 0 && (
-          <div role="group" aria-label="Période du graphique" className="-my-2 flex justify-end">
-            {([['month', '1 mois'], ['quarter', '3 mois'], ['all', 'Tout']] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={span === value} onClick={() => { setSpan(value); setPicked(undefined); }}
-                className="flex min-h-11 min-w-11 items-center justify-center px-1 text-[11px] font-semibold">
-                <span className={`rounded-full px-2 py-0.5 transition-colors duration-200 ${span === value ? 'bg-accent-blue/15 text-accent-blue' : 'text-muted-foreground'}`}>{label}</span>
-              </button>
-            ))}
+          <div className="-my-2">
+            <PeriodTabs label="Période du graphique" value={span} options={['month', 'quarter', 'all']}
+              onChange={p => { setSpan(p); setPicked(undefined); }} />
           </div>
         )}
         {points.length === 0 || !current || !selected ? (
           <Empty>{history.length ? 'Rien sur cette période. Essaie « Tout ».' : movements.length ? 'Pas encore de données pour cet exercice.' : 'Choisis tes exercices suivis en Force dans Réglages.'}</Empty>
         ) : (
           <>
-            <Chart kind="line" fit selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
+            <Chart kind="line" selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
               data={points.map(p => ({
                 key: p.key, label: shortDate(p.date), value: p.value,
                 tone: toneOf(p),
                 square: p.kind === 'tested',
-                aria: `${shortDate(p.date)} : ${formatWeightDisplay(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,
+                aria: `${shortDate(p.date)} : ${frWeight(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,
               }))} />
             {tested.length > 0 && <p className="text-[11px] text-success">◆ Vrai 1RM testé</p>}
             {history.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré : la courbe commence au deuxième.</p>}
             <Readout
               date={shortDate(selected.date)}
-              value={formatWeightDisplay(selected.value, current.name)}
-              tone={toneOf(selected)}
+              value={frWeight(selected.value, current.name)}
+              tone={selected.kind === 'tested' ? 'neutral' : toneOf(selected)}
               source={selected.kind === 'tested'
                 ? 'Vrai 1RM testé'
-                : `Estimation d'après ${selected.reps} × ${formatWeightDisplay(selected.weight!, current.name)}`}
+                : `Estimation d'après ${selected.reps} × ${frWeight(selected.weight!, current.name)}`}
               onOpen={selected.sessionId ? () => {
                 const s = data.sessions.find(x => x.id === selected.sessionId);
                 if (s) onOpenSession(s);

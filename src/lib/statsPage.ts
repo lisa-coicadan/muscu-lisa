@@ -2,15 +2,15 @@
 // n'est jamais comptée comme zéro — les fonctions renvoient null et l'écran l'explique.
 import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } from './types';
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
-import { isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
+import { formatWeightDisplay, isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
 import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
 import { calculatePaceMinPerKm } from './cardio';
 import { goalForWeek } from './goalHistory';
-import { comparePlan, PlanComparison } from './sessionPlan';
+import { comparePlan, planFromProgram, PlanComparison } from './sessionPlan';
 
 export type Period = 'week' | 'month' | 'quarter' | 'all';
-export const PERIOD_LABELS: Record<Period, string> = { week: '7 jours', month: '30 jours', quarter: '3 mois', all: 'Tout' };
+export const PERIOD_LABELS: Record<Period, string> = { week: '1 sem', month: '1 mois', quarter: '3 mois', all: 'Tout' };
 
 // Dates 'YYYY-MM-DD' manipulées en UTC pur (même règle que deload.ts).
 const toUtc = (d: string) => new Date(d + 'T00:00:00Z');
@@ -34,6 +34,9 @@ export const inPeriod = (date: string, period: Period, today: string) => {
   const start = periodStart(period, today);
   return date <= today && (!start || date >= start);
 };
+
+// Charge affichée sur la page Statistiques : à la française, avec une virgule.
+export const frWeight = (weight: number, exerciseName: string) => formatWeightDisplay(weight, exerciseName).replace('.', ',');
 
 // Total lisible d'une main : « 45 min », « 2h10 ».
 export const formatHours = (minutes: number) => {
@@ -94,14 +97,14 @@ function marksByExercise(data: AppData, today: string): Map<string, Mark[]> {
 
 const bestMark = (marks: Mark[]) => marks.reduce<Mark | null>((best, m) => (!best || m.value > best.value ? m : best), null);
 
-// Exercices (variante d'équipement comprise) dont le 1RM estimé des 30 derniers jours dépasse
-// le record d'avant. Un premier repère n'est pas un record. null = rien à comparer.
+// Exercices (variante d'équipement comprise) dont le 1RM estimé de la période dépasse le record
+// d'avant (sur « Tout » : celui de la toute première séance). Un premier repère n'est pas un record. null = rien à comparer.
 export type NewRecord = { name: string; value: number; previous: number; date: string; sessionId: string };
 
-export function newRecords(data: AppData, today: string): NewRecord[] | null {
-  const start = addDays(today, -29);
+export function newRecords(data: AppData, today: string, period: Period = 'month'): NewRecord[] | null {
   let comparable = false;
   const records = [...marksByExercise(data, today)].flatMap(([name, marks]) => {
+    const start = periodStart(period, today) ?? addDays(marks.reduce((d, m) => (m.date < d ? m.date : d), marks[0].date), 1);
     const before = bestMark(marks.filter(m => m.date < start));
     if (!before) return [];
     comparable = true;
@@ -116,8 +119,8 @@ export function newRecords(data: AppData, today: string): NewRecord[] | null {
 
 // « Voir plus » : le record des autres exercices, seulement s'ils ont progressé depuis leur
 // première séance.
-export function olderRecords(data: AppData, today: string) {
-  const recent = new Set((newRecords(data, today) ?? []).map(r => r.name));
+export function olderRecords(data: AppData, today: string, period: Period = 'month') {
+  const recent = new Set((newRecords(data, today, period) ?? []).map(r => r.name));
   return [...marksByExercise(data, today)]
     .flatMap(([name, marks]) => {
       const firstDate = marks.reduce((d, m) => (m.date < d ? m.date : d), marks[0].date);
@@ -240,7 +243,7 @@ export function tonnageComparison(segment: VolumeSegment | undefined, period: Pe
   if (current.length === 0) return null;
   const sum = (list: VolumePoint[]) => list.reduce((a, p) => a + p.tonnage, 0);
   const total = sum(current);
-  const days = period === 'week' ? 7 : 30;
+  const days = period === 'week' ? 7 : period === 'quarter' ? 90 : 30;
   const previous = period === 'all' ? [] : usable.filter(p => inPeriod(p.date, period, addDays(today, -days)));
   const deltaPct = previous.length ? ((total - sum(previous)) / sum(previous)) * 100 : null;
   return { total, count: current.length, deltaPct };
@@ -325,7 +328,7 @@ export function goalWeeks(data: AppData, period: Period, today: string) {
     if (m === mondayOf(first) && first > m && !hit(m)) continue;
     weeks.push(hit(m));
   }
-  const shown = period === 'all' ? weeks : weeks.slice(0, period === 'week' ? 1 : 4);
+  const shown = period === 'all' ? weeks : weeks.slice(0, period === 'week' ? 1 : period === 'quarter' ? 13 : 4);
   const missed = weeks.indexOf(false);
   let run = 0;
   const best = weeks.reduce((max, ok) => { run = ok ? run + 1 : 0; return Math.max(max, run); }, 0);
@@ -383,12 +386,12 @@ export type PlannedRow = { session: SessionLog; comparison: PlanComparison };
 
 // Séances ordinaires (ni deload ni test) : celles qui ont la photo du prévu, et le nombre total
 // pour dire sur combien la comparaison porte.
-export function plannedRows(sessions: SessionLog[], period: Period, today: string) {
+export function plannedRows(sessions: SessionLog[], period: Period, today: string, workoutTypes: AppData['workoutTypes'] = []) {
   const ordinary = sessions
     .filter(s => inPeriod(s.date, period, today) && !s.isDeload && !s.sets.some(x => x.isTestMax))
     .sort((a, b) => a.date.localeCompare(b.date));
   const rows: PlannedRow[] = ordinary.flatMap(session => {
-    const comparison = comparePlan(session);
+    const comparison = comparePlan({ sets: session.sets, plan: session.plan ?? planFromProgram(session, workoutTypes) });
     return comparison ? [{ session, comparison }] : [];
   });
   const sum = (pick: (c: PlanComparison) => number) => rows.reduce((a, r) => a + pick(r.comparison), 0);

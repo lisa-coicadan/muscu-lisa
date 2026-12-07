@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import StatsTab from './StatsTab';
 import { generateDemoData } from '@/lib/demoData';
 import { DEFAULT_APP_DATA } from '@/lib/types';
@@ -23,6 +23,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const tabs = () => screen.getAllByRole('tab').map(t => t.textContent);
+const pick = (label: string, group = 'Période') => fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name: label }));
+const picked = () => within(screen.getByRole('group', { name: 'Période' })).getByRole('button', { pressed: true }).textContent;
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
 describe('Stats — résumé et onglets', () => {
@@ -35,7 +37,7 @@ describe('Stats — résumé et onglets', () => {
     expect(glance).not.toHaveTextContent('Évolution moyenne');
     expect(glance).toHaveTextContent(/Muscu.*Cardio.*Semaines d'affilée.*meilleure série/);
     expect(screen.getByText('Records Force')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Période' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Période' })).not.toBeInTheDocument();
     // Le « +1RM » est dans la ligne dépliée de chaque mouvement.
     fireEvent.click(screen.getAllByRole('button', { name: /^Squat/, expanded: false })[0]);
     expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM pour Squat' })).toBeInTheDocument();
@@ -49,7 +51,7 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByRole('list', { name: 'Records plus anciens' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
     expect(screen.getByRole('list', { name: 'Records plus anciens' })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'week' } });
+    pick('1 sem');
     expect(screen.queryByText('Tonnage par séance comparable')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Séance comparée' })).toBeInTheDocument();
     openTab('Régularité');
@@ -103,10 +105,10 @@ describe('Stats — résumé et onglets', () => {
     demoStats();
     openTab('Volume');
     const row = screen.getByRole('list', { name: 'Nouveaux records' }).querySelector('button')!;
-    expect(screen.getByText('1RM estimé · battus sur les 30 derniers jours')).toBeInTheDocument();
+    expect(screen.getByText('1RM estimé · battus sur 1 mois')).toBeInTheDocument();
     const [weight, delta] = [...row.querySelectorAll('.text-right > span')];
     expect(weight.className).toContain('text-foreground');
-    expect(delta.textContent).toMatch(/^\+[\d.]+ kg$/);
+    expect(delta.textContent).toMatch(/^\+[\d,]+ kg$/);
     expect(delta.className).toContain('text-success');
   });
 
@@ -119,33 +121,50 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
   });
 
-  it('la période vaut 30 jours par défaut et suit d\'un onglet à l\'autre', () => {
+  it('la période vaut 1 mois par défaut et suit d\'un onglet à l\'autre ; Cardio n\'en a qu\'une', () => {
     demoStats();
     openTab('Volume');
-    const period = screen.getByRole('combobox', { name: 'Période' });
-    expect(period).toHaveValue('month');
-    fireEvent.change(period, { target: { value: 'all' } });
+    expect(picked()).toBe('1 mois');
+    pick('Tout');
+    expect(screen.getByRole('button', { name: /^Nouveaux records/ })).toHaveTextContent('depuis le début');
     openTab('Régularité');
-    expect(screen.getByRole('combobox', { name: 'Période' })).toHaveValue('all');
-    // Cardio : chiffres sur 7 jours par défaut, graphiques sur 30 jours.
+    expect(picked()).toBe('Tout');
+    expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
     openTab('Cardio');
-    expect(screen.getByRole('combobox', { name: 'Période' })).toHaveValue('week');
-    expect(screen.getByRole('combobox', { name: 'Période des graphiques' })).toHaveValue('month');
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+    expect(picked()).toBe('1 mois');
+    expect(screen.queryByRole('combobox', { name: /Période/ })).not.toBeInTheDocument();
+  });
+
+  it('« Tout » tient dans l\'écran : aucun graphique ne défile', () => {
+    const { container } = demoStats();
+    for (const tab of ['Volume', 'Cardio']) {
+      openTab(tab);
+      pick('Tout');
+      expect(container.querySelector('[role="tabpanel"] .overflow-x-auto')).toBeNull();
+    }
+  }, 20000);
+
+  it('le point choisi grossit sur place (translate, pas transform)', () => {
+    const { container } = demoStats();
+    const dot = container.querySelector('.stats-pulse')!;
+    expect(dot.className).toContain('[translate:-50%_-50%]');
+    expect(dot.className).not.toContain('-translate-x-1/2');
   });
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
     demoStats();
     openTab('Volume');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'all' } });
+    pick('Tout');
     fireEvent.click(screen.getAllByRole('button', { name: / : .* kg/ })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Voir' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Voir' })[0]);
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   }, 20000);
 
   it('chaque barre cardio porte sa valeur au-dessus', () => {
     demoStats();
     openTab('Cardio');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période des graphiques' }), { target: { value: 'all' } });
+    pick('1 mois');
     const bars = screen.getAllByRole('button', { pressed: false }).concat(screen.getAllByRole('button', { pressed: true }))
       .filter(b => b.querySelector('.rounded-t-md'));
     expect(bars.length).toBeGreaterThan(0);
@@ -155,7 +174,7 @@ describe('Stats — résumé et onglets', () => {
   it('cardio : la moyenne est affichée à côté du chiffre choisi, sous chaque graphique', () => {
     demoStats();
     openTab('Cardio');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période des graphiques' }), { target: { value: 'all' } });
+    pick('Tout');
     const means = screen.getAllByText('Moyenne');
     expect(means).toHaveLength(3);
     // La moyenne est à droite et suit la période choisie.
@@ -164,7 +183,7 @@ describe('Stats — résumé et onglets', () => {
       expect(m.parentElement!.className).toContain('text-right');
       expect(m.parentElement!.previousElementSibling).not.toBeNull();
     });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période des graphiques' }), { target: { value: 'quarter' } });
+    pick('3 mois');
     screen.getAllByText('Moyenne').forEach(m => expect(m.parentElement!.textContent).toContain('sur 3 mois'));
   }, 20000);
 
@@ -180,7 +199,7 @@ describe('Stats — résumé et onglets', () => {
   it('Régularité : un camembert chiffré, sans grille de jours ni temps d\'entraînement', () => {
     demoStats();
     openTab('Régularité');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'all' } });
+    pick('Tout');
     const pie = screen.getByRole('img', { name: /: \d+/ });
     // Pointillés entre les parts seulement, pas de contour.
     expect(pie.querySelectorAll('[stroke-dasharray] path').length).toBeGreaterThan(1);
@@ -260,10 +279,10 @@ describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
       onUpdateSession={vi.fn()}
       onUpdateData={vi.fn()}
     />);
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : 87.5 kg')).toBeInTheDocument();
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc +11.2 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : 87,5 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc +11,2 kg')).toBeInTheDocument();
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
-    // Le vrai 1RM est en vert ; le libellé reste gris.
-    expect(screen.getByText('87.5 kg', { selector: 'strong' }).className).toContain('text-success');
+    // La charge est en blanc ; le libellé reste gris.
+    expect(screen.getByText('87,5 kg', { selector: 'strong' }).className).toContain('text-foreground');
   });
 });

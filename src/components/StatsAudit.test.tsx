@@ -55,12 +55,12 @@ describe('à l\'écran : comportements qui tiennent', () => {
     expect(screen.getByText('61 kg')).toBeInTheDocument();
   });
 
-  it('Cardio : les chiffres portent sur 7 jours, puis sur tout au choix', () => {
+  it('Cardio : les chiffres portent sur 1 mois, puis sur tout au choix', () => {
     const run = (id: string, date: string): CardioSession => ({ id, date, activityType: 'Course à pied', durationMinutes: 30, distanceKm: 5 });
     show(data({ cardioSessions: [run('1', '2026-10-01'), run('2', '2026-12-08')] }));
     openTab('Cardio');
     expect(screen.getByText('Durée').parentElement).toHaveTextContent('30 min');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'all' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
     expect(screen.getByText('Durée').parentElement).toHaveTextContent('1h00');
   });
 });
@@ -103,7 +103,7 @@ describe('défauts trouvés à l\'audit, corrigés', () => {
     show(data({ bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session('0', '2026-08-02', [set({ exerciseName: 'Dips', weight: 5 })]), session('1', '2026-09-01', [set({ exerciseName: 'Dips', weight: 10 })])] }));
     openTab('Volume');
     fireEvent.click(screen.getByRole('button', { name: /Voir plus/ }));
-    expect(within(screen.getByRole('list', { name: 'Records plus anciens' })).getByRole('button')).toHaveTextContent(/pdc \+[\d.]+ kg.*pdc \+[\d.]+ kg/);
+    expect(within(screen.getByRole('list', { name: 'Records plus anciens' })).getByRole('button')).toHaveTextContent(/pdc \+[\d,]+ kg.*pdc \+[\d,]+ kg/);
   });
 
   it('mêmes répétitions au poids du corps après une prise de poids : pas un record', () => {
@@ -146,12 +146,12 @@ describe('ajouts après l\'audit', () => {
 
   it('Force à l\'écran : valeurs de la courbe, meilleur e1RM et records à la barre', () => {
     show(data({ forceExercises: ['Squat'], sessions: [session('1', '2026-12-01', [set({ weight: 90 })]), session('2', '2026-12-08', [set(), set({ exerciseName: 'Squat Smith', weight: 150 })])] }));
-    expect(screen.getByText('Meilleur e1RM').parentElement).toHaveTextContent('116.7 kg');
+    expect(screen.getByText('Meilleur e1RM').parentElement).toHaveTextContent('116,7 kg');
     expect(screen.getByRole('button', { name: '1 déc. : 105 kg, 1RM estimé' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Squat.*116\.7 kg/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Squat.*116,7 kg/ })).toBeInTheDocument();
   });
 
-  it('Régularité à l\'écran : les quatre chiffres', () => {
+  it('Régularité à l\'écran : les trois chiffres', () => {
     show(data({
       weeklyGoal: 2, weeklyGoalHistory: [{ from: '', goal: 1 }, { from: '2026-12-07', goal: 2 }],
       workoutTypes: [{ id: 'a', name: 'A', color: '0 0% 50%', exercises: [] }],
@@ -160,7 +160,7 @@ describe('ajouts après l\'audit', () => {
     openTab('Régularité');
     const tile = (label: string) => screen.getAllByText(label).at(-1)!.parentElement;
     expect(tile('Semaines à l\'objectif')).toHaveTextContent('2/2'); // l'ancien objectif (1) vaut pour le passé
-    expect(tile('Série en cours')).toHaveTextContent('2 sem.');
+    expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
     expect(tile('Plus longue pause')).toHaveTextContent('8 jours');
     expect(tile('Séance délaissée')).toHaveTextContent('il y a 9 j');
   });

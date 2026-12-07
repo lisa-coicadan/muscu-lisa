@@ -1821,3 +1821,13 @@ A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est co
 
 _Rien en attente : chaque modification a sa fiche._
 <!-- journal-auto:fin -->
+
+### T90 · Statistiques : périodes en petit, « Tout » à l'écran, prévu des anciennes séances
+
+À faire sur « Muscu DEV ».
+
+1. Force : toucher un point. Il grossit sur place, sans partir à droite.
+2. Volume, Cardio, Régularité : « 1 sem », « 1 mois », « 3 mois », « Tout » en petit, plus de menu de période.
+3. Volume et Cardio sur « Tout » : aucun graphique ne se fait défiler sur le côté.
+4. Volume : « Séries prévues / réalisées » contient aussi les anciennes séances (comparées au programme des Réglages).
+5. Les charges sont en blanc et écrites avec une virgule.
