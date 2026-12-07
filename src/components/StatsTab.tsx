@@ -269,8 +269,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                     <span className="block">{r.name}</span>
                     <span className="block text-[11px] tabular-nums text-muted-foreground">
                       <span className="whitespace-nowrap"><span className="text-foreground">{formatWeightDisplay(r.from.value, r.name)}</span> ({ago(r.from.date, 'jours')})</span>
-                      {' → '}
-                      <span className="whitespace-nowrap"><span className="text-foreground">{formatWeightDisplay(r.to.value, r.name)}</span> ({ago(r.to.date, 'jours')})</span>
+                      <span className="block whitespace-nowrap">→ <span className={Math.round(r.kg * 10) === 0 ? 'text-foreground' : gainTone(r.kg)}>{formatWeightDisplay(r.to.value, r.name)}</span> ({ago(r.to.date, 'jours')})</span>
                     </span>
                   </span>
                   <span className={`shrink-0 font-bold tabular-nums ${gainTone(r.kg)}`}>{signedKg(r.kg)}</span>

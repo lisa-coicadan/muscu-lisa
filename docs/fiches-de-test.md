@@ -1692,7 +1692,7 @@ Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/ForceSection.tsx
 - Records : le poids en blanc, « +X kg » en vert.
 - Toucher « Évolution moyenne » : le détail par exercice s'ouvre, la croix le referme.
 - La pastille « Sauvegarde en ligne à vérifier » (ou « en attente ») disparaît après environ 3 secondes et dit « ouvre Mon compte ».
-- Dans « Évolution moyenne » : chaque exercice montre l'ancien et le nouveau 1RM estimé avec leurs dates. La fenêtre dit « il y a X jours » ; toucher un exercice ouvre sa fiche ; la croix n'a pas de contour bleu. Toucher un record ouvre son historique, même en haltères ou unilatéral. Il compare les 30 derniers jours aux 30 jours d'avant ; un exercice pas fait sur les deux périodes n'apparaît pas.
+- Dans « Évolution moyenne » : chaque exercice montre l'ancien et le nouveau 1RM estimé avec leurs dates. La fenêtre dit « il y a X jours », la flèche en début de 2e ligne, la charge récente en vert ou rouge ; toucher un exercice ouvre sa fiche ; la croix n'a pas de contour bleu. Toucher un record ouvre son historique, même en haltères ou unilatéral. Il compare les 30 derniers jours aux 30 jours d'avant ; un exercice pas fait sur les deux périodes n'apparaît pas.
 - Au-dessus des records : « 1RM estimé ». Dans Amis : « Mon compte » écrit à côté de l'icône.
 - Cardio : sous chaque graphique, la sortie ou semaine choisie à gauche, la moyenne à droite, sur 1 mois, 3 mois ou tout (menu « Graphiques »).
 
@@ -1764,6 +1764,21 @@ Front squat, hack squat, fentes bulgares, step-up, soulevé de terre sumo, pull-
 > Pourquoi :
 
 Fichiers : `src/lib/exerciseNormalize.ts`, `src/lib/equipment.ts`
+
+### T87 · Séances manquantes : récupérer ou confirmer la suppression
+
+À faire sur « Muscu DEV », après « Exporter mes données ». Dans Amis, « Mon compte » : un encadré dit combien de séances du compte ne sont plus sur le téléphone.
+
+1. « Je les ai bien supprimées », puis « Annuler » : rien ne change.
+2. De nouveau, puis « Oui, effacer en ligne » : « Sauvegarde à jour. » et l'encadré disparaît. Une photo de la copie en ligne est prise juste avant.
+3. (« Récupérer mes séances » ajoute au téléphone les séances du compte : à ne pas toucher si ce sont des essais.)
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/AccountFlow.tsx`, `src/lib/cloudSync/`
 
 ## Anomalies encore ouvertes
 

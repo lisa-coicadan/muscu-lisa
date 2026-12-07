@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSetTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { computeSessionTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { calculatePaceMinPerKm, formatCardioDuration, formatPace, formatCardioDistance } from '@/lib/cardio';
@@ -307,11 +307,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       .sort((a, b) => a.date.localeCompare(b.date))
       .map(s => {
         const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, s.date);
-        // Only completed sets count — matching SessionDetailView/SessionSummary's own
-        // tonnage. Missing this filter was the cause of the chart disagreeing with the
-        // end-of-session recap: an unchecked (never actually done) set was still adding
-        // its weight×reps here.
-        const volume = s.sets.filter(set => set.completed).reduce((acc, set) => acc + computeSetTonnage(set, bw), 0);
+        // Même règle que le récap et le détail (computeSessionTonnage).
+        const volume = computeSessionTonnage(s.sets, bw);
         // A deload or a PR-test session isn't comparable in tonnage to a normal session
         // (deload deliberately reduces load/volume, a PR test replaces working sets with a
         // handful of near-max singles) — marked distinctly on the chart rather than pretending

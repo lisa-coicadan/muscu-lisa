@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from '../types';
 import { createCloudAccountService } from './account';
-import { countOf, planRestore, rebuildAppData, snapshotOf } from './cloudData';
+import { addMissingFromCloud, countOf, planRestore, rebuildAppData, snapshotOf } from './cloudData';
 import { createRestReader } from './restReader';
 import { settingsData } from './plan';
 
@@ -178,5 +178,41 @@ describe('sauvegarde → instantané → récupération (sur un faux serveur)', 
     const svc = createCloudAccountService({ getClient: async () => noSession, url: 'https://p.supabase.co', publishableKey: 'k' });
     expect((await svc.readCloud({ kind: 'live' })).ok).toBe(false);
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe('récupérer les séances manquantes', () => {
+  it('ajoute ce que seul le compte a, sans toucher au téléphone', () => {
+    const local = phone({ sessions: [sess('s1', '2026-11-01', { note: 'modifiée ici' }), sess('s9', '2026-12-01')] });
+    const merged = addMissingFromCloud(local, phone());
+    expect(merged.sessions.map((s) => s.id)).toEqual(['s1', 's9', 's2']);
+    expect(merged.sessions[0]).toBe(local.sessions[0]);
+    expect(merged.workoutTypes).toBe(local.workoutTypes);
+    expect(merged.cardioSessions).toHaveLength(1);
+  });
+});
+
+describe('effacement confirmé : photo de la copie d’abord', () => {
+  it('une photo de la copie en ligne est prise avant d’effacer', async () => {
+    const srv = fakeServer(); vi.stubGlobal('fetch', srv.fetchMock);
+    const svc = makeSvc(new Date('2026-12-03T10:00:00Z'));
+    await svc.sync(phone());
+    await makeSvc(new Date('2026-12-04T10:00:00Z')).sync(phone({ sessions: [sess('s1', '2026-11-01')] }), { confirmDeletions: true });
+    expect(srv.backups).toHaveLength(2);
+    expect((srv.backups[1].data.sessions as unknown[]).length).toBe(2);
+  });
+  it('si la photo échoue, rien n’est envoyé ni effacé', async () => {
+    const srv = fakeServer(); vi.stubGlobal('fetch', srv.fetchMock);
+    await makeSvc(new Date('2026-12-03T10:00:00Z')).sync(phone());
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') calls.push(`${method} ${new URL(url).pathname}`);
+      if (method === 'POST' && url.includes('/backups')) return new Response('{}', { status: 500 });
+      return srv.fetchMock(url, init);
+    }));
+    const r = await makeSvc(new Date('2026-12-04T10:00:00Z')).sync(phone({ sessions: [] }), { confirmDeletions: true });
+    expect(r.status).toBe('error');
+    expect(calls).toEqual(['POST /rest/v1/backups']);
   });
 });

@@ -465,3 +465,23 @@ describe('règles absolues : lues dans le code lui-même', () => {
     for (const n of files.filter((f) => f !== 'syncState.ts')) expect(src(n), n).not.toMatch(/localStorage/);
   });
 });
+
+describe('suppressions confirmées par la personne', () => {
+  const synced = () => {
+    const p = computePlan(makeData(20, 0), emptySyncState(), NOW.toISOString());
+    return { ...emptySyncState(), sessions: Object.fromEntries(p.sessionUpserts.map((r) => [r.id, r.fingerprint])) };
+  };
+  it('sans confirmation : bloquées ; avec : seules les absentes sont effacées', () => {
+    const local = makeData(5, 0);
+    expect(computePlan(local, synced(), NOW.toISOString()).deleteSessionIds).toHaveLength(0);
+    const plan = computePlan(local, synced(), NOW.toISOString(), { confirmDeletions: true });
+    expect(plan.deleteSessionIds).toHaveLength(15);
+    expect(plan.deleteSessionIds).not.toContain(local.sessions[0].id);
+    expect(plan.guards).toHaveLength(0);
+  });
+  it('un téléphone vide ne peut jamais vider le compte, même confirmé', () => {
+    const plan = computePlan(makeData(0, 0), synced(), NOW.toISOString(), { confirmDeletions: true });
+    expect(plan.deleteSessionIds).toHaveLength(0);
+    expect(plan.guards).toHaveLength(1);
+  });
+});

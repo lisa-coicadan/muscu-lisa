@@ -91,7 +91,7 @@ export function guardTripped(missing: number, previouslySynced: number, remainin
 }
 
 /** Calcule ce qu'il faut envoyer. Fonction pure : ne lit ni n'écrit rien, ne modifie ni `data` ni `state`. */
-export function computePlan(data: AppData, state: SyncState, nowIso: string): SyncPlan {
+export function computePlan(data: AppData, state: SyncState, nowIso: string, opts: { confirmDeletions?: boolean } = {}): SyncPlan {
   const sessions = uniqueById<SessionLog>(data.sessions);
   const cardio = uniqueById<CardioSession>(data.cardioSessions);
 
@@ -114,7 +114,9 @@ export function computePlan(data: AppData, state: SyncState, nowIso: string): Sy
   const pickDeletions = (kind: 'sessions' | 'cardio', present: Set<string>, synced: Record<string, string>): string[] => {
     const gone = Object.keys(synced).filter((id) => !present.has(id));
     const previously = Object.keys(synced).length;
-    if (guardTripped(gone.length, previously, present.size)) {
+    // La personne a confirmé ses suppressions : le garde-fou se lève, sauf si le téléphone n'a plus rien du tout.
+    const confirmed = !!opts.confirmDeletions && sessions.items.length + cardio.items.length > 0;
+    if (!confirmed && guardTripped(gone.length, previously, present.size)) {
       guards.push({ kind, missing: gone.length, previouslySynced: previously });
       return [];
     }

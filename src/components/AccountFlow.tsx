@@ -6,7 +6,7 @@ import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile, type ExportOutcome } from '@/lib/backupFile';
 import { eraseDeviceAndRestart } from '@/lib/eraseDevice';
-import { countOf } from '@/lib/cloudSync/cloudData';
+import { addMissingFromCloud, countOf } from '@/lib/cloudSync/cloudData';
 import { backupStatus } from '@/lib/cloudSync/backupStatus';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { currentChannel } from '@/lib/appChannel';
@@ -300,6 +300,16 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     return () => { alive = false; };
   }, [svc, view]);
 
+  // Séances du compte retenues par le garde-fou : lues dès l'ouverture de « Mon compte ».
+  const [removals, setRemovals] = useState(0);
+  const [askRemoval, setAskRemoval] = useState(false);
+  useEffect(() => {
+    if (view !== 'account' || !svc) return;
+    let alive = true;
+    void svc.pendingRemovals?.(data).then((n) => { if (alive) setRemovals(n); });
+    return () => { alive = false; };
+  }, [view, svc, data]);
+
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true); setMessage(null); setInfo(null);
@@ -456,10 +466,24 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         setLastSyncAt(new Date().toISOString());
         setInfo('Sauvegarde à jour.');
       } else if (r.status === 'blocked-guard') {
-        setMessage('Ton téléphone semble avoir perdu des séances : par sécurité, la copie en ligne n’a pas été modifiée.');
+        setMessage('Ton téléphone semble avoir perdu des séances : par sécurité, rien n’a été effacé en ligne.');
+        setRemovals((await svc.pendingRemovals?.(data)) ?? 0);
       } else setMessage(r.error ?? 'La sauvegarde n’a pas abouti. Réessaie.');
     } finally { uploadRunning.current = false; setBusy(false); }
   };
+
+  // Sortie du garde-fou : récupérer ce qui manque, ou confirmer que c'était voulu.
+  const recoverMissing = () => guarded(async () => {
+    const r = await svc.readCloud({ kind: 'live' });
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    onRestore(addMissingFromCloud(data, (r as { value: AppData }).value));
+  });
+  const confirmRemoval = () => guarded(async () => {
+    const r = await svc.sync(data, { isDemo: isDemoMode, confirmDeletions: true });
+    setAskRemoval(false);
+    if (r.status !== 'ok') { setMessage(r.error ?? 'Rien n’a pu être effacé. Réessaie.'); return; }
+    setRemovals(0); setLastSyncAt(new Date().toISOString()); setInfo('Sauvegarde à jour.');
+  });
 
   const doDelete = () => guarded(async () => {
     const r = await svc.deleteAccount();
@@ -858,6 +882,28 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       </div>
       {!sheetOpen && <ErrorLine message={message} />}
       {info && <p role="status" className="text-sm text-success">{info}</p>}
+      {removals > 0 && (
+        <section className="glass-card p-4 flex flex-col gap-3" aria-label="Séances manquantes">
+          <p className="text-sm text-foreground">
+            {removals} séance{removals > 1 ? 's' : ''} de ton compte {removals > 1 ? 'ne sont' : 'n’est'} plus sur ce téléphone.
+          </p>
+          {!askRemoval ? (
+            <>
+              <button type="button" className={primaryBtn} disabled={busy} onClick={recoverMissing}>Récupérer mes séances</button>
+              {countOf(data) > 0 && (
+                <button type="button" className={linkBtn} disabled={busy} onClick={() => setAskRemoval(true)}>Je les ai bien supprimées</button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-destructive">Effacer {removals > 1 ? `ces ${removals} séances` : 'cette séance'} de ton compte ? Elles ne reviendront pas sur ce téléphone.</p>
+              <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold !bg-destructive !text-destructive-foreground"
+                disabled={busy} onClick={confirmRemoval}>Oui, effacer en ligne</button>
+              <button type="button" className={linkBtn} disabled={busy} onClick={() => setAskRemoval(false)}>Annuler</button>
+            </>
+          )}
+        </section>
+      )}
       <div className="glass-card divide-y divide-border overflow-hidden">
         {data.setupComplete && <Row tone="blue" icon={Download} label="Exporter mes données" disabled={busy} onClick={doExport} />}
         {data.setupComplete && showImport && <Row tone="purple" icon={Upload} label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} />}

@@ -81,3 +81,12 @@ export function planRestore(local: AppData, cloud: AppData): RestorePlan {
   if (losesSomething) return { ...base, allowed: false, reason: 'phone-newer' };
   return { ...base, allowed: true };
 }
+
+/** « Récupérer mes séances » : ajoute au téléphone ce que seul le compte a. Rien du téléphone n'est modifié ni retiré. */
+export function addMissingFromCloud(local: AppData, cloud: AppData): AppData {
+  const added = <T extends { id: string }>(mine: T[] = [], theirs: T[] = []) => {
+    const ids = new Set(mine.map((x) => x.id));
+    return [...mine, ...theirs.filter((x) => !!x?.id && !ids.has(x.id))];
+  };
+  return { ...local, sessions: added(local.sessions, cloud.sessions), cardioSessions: added(local.cardioSessions, cloud.cardioSessions) };
+}

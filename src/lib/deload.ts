@@ -1,5 +1,5 @@
 import { AppData, DeloadIntensity, DeloadState, DeloadType, SessionLog, WorkoutType } from './types';
-import { computeSetTonnage, resolveBodyWeightAtDate } from './tonnage';
+import { computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { roundWeightSmart } from './weightRounding';
 import { isWeakSession } from './feeling';
 
@@ -95,9 +95,7 @@ export function getFatigueCriterion(sessions: SessionLog[], now: Date, lastDeloa
 function totalTonnage(sessions: SessionLog[], bodyWeightLogs: AppData['bodyWeightLogs']): number {
   return sessions.reduce((sum, s) => {
     const bw = resolveBodyWeightAtDate(bodyWeightLogs, s.date);
-    // Warm-up sets aren't real training volume — a session that's mostly warm-up
-    // shouldn't read as "stagnant progression" just because its working tonnage was low.
-    return sum + s.sets.filter(set => !set.isWarmup).reduce((setSum, set) => setSum + computeSetTonnage(set, bw), 0);
+    return sum + computeSessionTonnage(s.sets, bw);
   }, 0);
 }
 
