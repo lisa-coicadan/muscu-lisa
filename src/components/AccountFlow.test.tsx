@@ -188,7 +188,7 @@ describe('parcours de compte', () => {
     render(<FriendsTab data={dataWith(0)} service={svc} />);
     await screen.findByText('Léa');
     click('Sauvegarder maintenant');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/n’a pas été modifiée/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/rien n’a été effacé en ligne/);
   });
 
   it('envoi différé : à la connexion rien ne part, l’accueil est prévenu ; l’envoi démarre quand uploadNow passe à vrai', async () => {
@@ -476,5 +476,34 @@ describe('parcours de compte', () => {
     click('Continuer');
     expect(onRestore).toHaveBeenCalledTimes(1);
     expect(onRestore.mock.calls[0][0].setupComplete).toBe(true);
+  });
+});
+
+describe('séances manquantes sur le téléphone : une sortie claire', () => {
+  const signedIn = (over: Record<string, unknown> = {}) => fakeService({
+    getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+    getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
+    pendingRemovals: async () => 8,
+    ...over,
+  });
+
+  it('rien ne s’efface sans la confirmation', async () => {
+    const sync = vi.fn(async () => okSync(2));
+    render(<FriendsTab data={dataWith(2)} service={signedIn({ sync })} />);
+    await screen.findByText(/8 séances de ton compte ne sont plus sur ce téléphone/);
+    click('Je les ai bien supprimées');
+    click('Annuler');
+    expect(sync).not.toHaveBeenCalled();
+    click('Je les ai bien supprimées');
+    click('Oui, effacer en ligne');
+    expect(await screen.findByText('Sauvegarde à jour.')).toBeInTheDocument();
+    expect(sync).toHaveBeenCalledWith(expect.anything(), { isDemo: false, confirmDeletions: true });
+    expect(screen.queryByText(/plus sur ce téléphone/)).not.toBeInTheDocument();
+  });
+
+  it('téléphone sans aucune séance : on peut récupérer, pas effacer', async () => {
+    render(<FriendsTab data={dataWith(0)} service={signedIn()} />);
+    await screen.findByRole('button', { name: 'Récupérer mes séances' });
+    expect(screen.queryByRole('button', { name: 'Je les ai bien supprimées' })).not.toBeInTheDocument();
   });
 });

@@ -75,7 +75,14 @@ describe('Stats — résumé et onglets', () => {
       expect(el.className).toContain(text.startsWith('+') ? 'text-success' : text.startsWith('-') ? 'text-destructive' : 'text-muted-foreground');
     });
     // De combien à combien, et à quelles dates.
-    expect(dialog.querySelector('li')!.textContent).toMatch(/kg \((il y a \d+ jours?|aujourd'hui)\) → .*kg \((il y a \d+ jours?|aujourd'hui)\)/);
+    expect(dialog.querySelector('li')!.textContent).toMatch(/kg \((il y a \d+ jours?|aujourd'hui)\)→ .*kg \((il y a \d+ jours?|aujourd'hui)\)/);
+    // La flèche commence la 2e ligne ; la charge récente est en vert si meilleure, en rouge sinon.
+    dialog.querySelectorAll('li button').forEach(row => {
+      const line = row.querySelector('.block.whitespace-nowrap')!;
+      expect(line.textContent!.startsWith('→ ')).toBe(true);
+      const kg = row.querySelector('span.font-bold')!.textContent!;
+      expect(line.querySelector('span')!.className).toContain(kg.startsWith('+') ? 'text-success' : kg.startsWith('-') ? 'text-destructive' : 'text-foreground');
+    });
     // La croix ne reçoit pas la sélection à l'ouverture (pas de contour bleu).
     expect(screen.getByRole('button', { name: 'Close' })).not.toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));

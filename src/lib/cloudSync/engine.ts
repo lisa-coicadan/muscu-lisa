@@ -12,6 +12,8 @@ export interface SyncDeps {
   /** Mode démo : jamais d'envoi (plan §5.1.4). */
   isDemo?: boolean;
   chunkSize?: number;
+  /** Seulement après une confirmation explicite : effacer en ligne ce qui n'est plus sur le téléphone. */
+  confirmDeletions?: boolean;
   /** Appelé après chaque paquet réussi (barre de progression). `total` = lignes séances + cardio à envoyer. */
   onProgress?: (p: { sent: number; total: number }) => void;
 }
@@ -73,7 +75,7 @@ export async function runSync(data: AppData, deps: SyncDeps): Promise<SyncResult
   try {
     const state = cloneState(store.load());
     const nowIso = now().toISOString();
-    const plan = computePlan(data, state, nowIso);
+    const plan = computePlan(data, state, nowIso, { confirmDeletions: deps.confirmDeletions });
     result.guards = plan.guards;
     result.duplicates = plan.duplicates;
     result.invalid = plan.invalid;

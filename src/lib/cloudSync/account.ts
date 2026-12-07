@@ -5,7 +5,7 @@ import { createRestTransport } from './restTransport';
 import { browserStorage, createLocalStorageStateStore, keepCopyBeforeAccount, parseSyncState, syncStateKeyFor } from './syncState';
 import { pullFromAccount, type PullOutcome } from './startupPull';
 import { checkAllSent } from './leave';
-import { canStartAccount, hasContent } from './plan';
+import { canStartAccount, hasContent, computePlan } from './plan';
 import { countOf, snapshotOf, type CloudSource } from './cloudData';
 import { createRestReader, type RestReader } from './restReader';
 
@@ -180,7 +180,9 @@ export interface CloudAccountService {
   getProfile(): Promise<Result<AccountProfile | null>>;
   saveProfile(p: { pseudo: string; declaredSessionCount: number }): Promise<Result>;
   /** Envoie l'historique/les changements ; ne modifie jamais les données du téléphone. */
-  sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean }): Promise<SyncResult>;
+  sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean; confirmDeletions?: boolean }): Promise<SyncResult>;
+  /** Séances et sorties déjà envoyées, absentes du téléphone et retenues par le garde-fou (0 sinon). */
+  pendingRemovals?(data: AppData): Promise<number>;
   markImportCompleted(declaredSessionCount: number): Promise<Result>;
   lastSuccessfulSyncAt(): string | null;
   /** Copie en ligne (actuelle ou un instantané) sous forme d'AppData : lecture seule, n'écrit rien nulle part. */
@@ -338,7 +340,15 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         const userId = s.session?.user.id;
         if (!userId) return failed('Connexion requise.');
         currentUserId = userId;
+        if (opts.confirmDeletions && !opts.isDemo) {
+          // Avant tout effacement, une photo complète de la copie en ligne : si elle échoue, on n'efface rien.
+          const reader = await readerFor();
+          const live = await reader.readLive();
+          if (!live) return failed('La copie en ligne est illisible : rien n’a été effacé.');
+          await reader.insertSnapshot(snapshotOf(live), now().toISOString());
+        }
         const result = await runSync(data, {
+          confirmDeletions: opts.confirmDeletions,
           transport: createRestTransport({
             url: deps.url, publishableKey: deps.publishableKey, userId,
             getAccessToken: async () => (await c.auth.getSession()).data.session?.access_token ?? '',
@@ -354,6 +364,16 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         return result;
       } catch (e) { return failed(translateAuthError(e)); }
       } finally { release(); }
+    },
+    async pendingRemovals(data) {
+      try {
+        const c = await deps.getClient();
+        const { data: s } = await c.auth.getSession();
+        const userId = s.session?.user.id;
+        if (!userId || !storage) return 0;
+        const state = createLocalStorageStateStore(storage, syncStateKeyFor(userId)).load();
+        return computePlan(data, state, now().toISOString()).guards.reduce((a, g) => a + g.missing, 0);
+      } catch { return 0; }
     },
     markImportCompleted: (declaredSessionCount) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
