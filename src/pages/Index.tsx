@@ -8,7 +8,7 @@ import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTabNew from '@/components/StatsTab';
-import StatsTabClassic from '@/components/StatsTabClassic';
+import StatsSoon from '@/components/StatsSoon';
 import { currentChannel } from '@/lib/appChannel';
 import FriendsTab from '@/components/FriendsTab';
 import AutoSyncBadge from '@/components/AutoSyncBadge';
@@ -16,8 +16,8 @@ import { useAutoSync } from '@/hooks/useAutoSync';
 import { useStartupPull } from '@/hooks/useStartupPull';
 import { Briefcase, X } from 'lucide-react';
 
-// La nouvelle page Statistiques n'est pas terminée : « Muscu DEV » seulement.
-const StatsTab = currentChannel() === 'dev' ? StatsTabNew : StatsTabClassic;
+// La nouvelle page Statistiques n'est pas terminée : « Muscu DEV » seulement, « à venir » pour les autres.
+const StatsTab = currentChannel() === 'dev' ? StatsTabNew : StatsSoon;
 
 const Index = () => {
   const [data, setData] = useState<AppData>(loadData);
