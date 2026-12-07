@@ -345,10 +345,18 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
           store: createLocalStorageStateStore(storage, syncStateKeyFor(userId)),
           isDemo: opts.isDemo, onProgress: opts.onProgress, now,
         });
-        if (result.status === 'ok' && result.verification?.match && !opts.isDemo) {
-          await maybeSnapshot(data);
-          // Date de dernière sauvegarde visible dans le profil (et dans l'espace admin) ; jamais bloquant.
-          try { await c.from('profiles').update({ last_sync_at: now().toISOString() }).eq('user_id', userId); } catch { /* sans importance */ }
+        const checked = result.verification;
+        if (checked && !opts.isDemo) {
+          const verified = result.status === 'ok' && checked.match;
+          if (verified) await maybeSnapshot(data);
+          // Espace admin : le nombre de séances du téléphone est noté à chaque envoi qui a atteint le serveur
+          // (un écart reste ainsi visible) ; la date de dernière sauvegarde seulement s'il est vérifié. Jamais bloquant.
+          try {
+            await c.from('profiles').update({
+              declared_session_count: checked.local.sessions + checked.local.cardio,
+              ...(verified ? { last_sync_at: now().toISOString() } : {}),
+            }).eq('user_id', userId);
+          } catch { /* sans importance */ }
         }
         return result;
       } catch (e) { return failed(translateAuthError(e)); }

@@ -185,6 +185,16 @@ describe('service de compte', () => {
       expect(maxActive).toBe(1);
       // la date de dernière sauvegarde du profil est mise à jour après un envoi vérifié
       expect(updates.some((u) => (u as Record<string, unknown>).last_sync_at === NOW.toISOString())).toBe(true);
+      // espace admin : le nombre de séances du téléphone suit chaque envoi
+      expect(updates[updates.length - 1]).toEqual({ declared_session_count: 1, last_sync_at: NOW.toISOString() });
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('écart avec le cloud : le nombre du téléphone est noté, pas la date de sauvegarde', async () => {
+    const { client, updates } = fakeClient();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 201, headers: { 'content-range': '*/5' } })));
+    try {
+      await make(client, { getItem: () => null, setItem: () => {} }).sync({ ...DEFAULT_APP_DATA, sessions: [{ id: 's1', date: '2026-11-01', workoutTypeId: 't', workoutTypeName: 'Push', sets: [], startTime: 1 }] });
+      expect(updates).toEqual([{ declared_session_count: 1 }]);
     } finally { vi.unstubAllGlobals(); }
   });
   it('envoi sans session : erreur claire, aucun appel réseau', async () => {
