@@ -3,7 +3,7 @@ import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
-import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getRecordMessage, getLevel, getLevelMessage, isForceFocusExercise, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevel, isForceFocusExercise, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
@@ -20,20 +20,6 @@ import { summarizePrograms } from '@/lib/programSummary';
 import { getActiveDeload } from '@/lib/deload';
 import { ScreenId } from '@/lib/screenMemory';
 import { agoLabel, formatKgNumber, formatTonnage, recordDelta, tonnageTrend } from '@/lib/exerciseProgress';
-
-// Fait ressortir en vert (le progrès) le niveau atteint ; le record de France lui-même
-// reste en blanc, et ce qu'il reste à soulever n'est pas souligné.
-const HIGHLIGHTS = new RegExp(`(top [\\d-]+%|\\d+(?:\\.\\d+)? kg|dépassé le record de France|${Object.values(LEVEL_LABELS).map(l => l.name).join('|')})`);
-const highlight = (text: string) => {
-  const gapFirst = text.startsWith('Plus que');
-  return text.split(HIGHLIGHTS).map((part, i) => {
-    if (i % 2 === 0) return part;
-    // La première charge d'un « Plus que … » est l'écart : laissée telle quelle.
-    if (gapFirst && i === 1) return part;
-    const green = !part.endsWith(' kg');
-    return <strong key={i} className={`font-semibold ${green ? 'text-success' : 'text-foreground'}`}>{part}</strong>;
-  });
-};
 
 interface ExerciseHistoryProps {
   exerciseName: string;
@@ -377,22 +363,13 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                     <>
                       <p className="text-2xl font-bold leading-tight text-foreground">
                         {level ? LEVEL_LABELS[level].name : <span className="text-sm font-normal text-muted-foreground">à renseigner</span>}
-                        {franceRecord && <span className="ml-2 text-xs font-normal text-muted-foreground">record de France {franceRecord.recordKg} kg</span>}
+                        {level && <span className="ml-2 text-sm font-semibold text-success">{LEVEL_LABELS[level].percentLabel}</span>}
                       </p>
-                      <div className="mt-1.5 space-y-1.5">
-                        {level && <p className="text-sm text-foreground">{highlight(getLevelMessage(level))}</p>}
-                        {franceRecord && (
-                          <p className="text-[10px] text-muted-foreground">
-                            Catégorie de poids : <span className="font-medium text-foreground/80">{franceRecord.categoryLabel}</span>
-                          </p>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          {franceRecord ? highlight(getRecordMessage(franceRecord, defaultVariantPR)) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground/70">
-                          Basé sur ton 1RM estimé (<strong className="text-xs font-semibold text-success">{defaultVariantPR} kg</strong>) et ton dernier poids enregistré ({latestBodyweight} kg).
-                        </p>
-                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {franceRecord ? (
+                          <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
+                        ) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
+                      </p>
                     </>
                   )}
                 </section>

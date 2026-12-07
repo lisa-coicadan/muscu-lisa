@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import ExerciseHistory from './ExerciseHistory';
+import { getFranceRecord } from '@/lib/strengthStandards';
 import { AppData, DEFAULT_APP_DATA, SessionLog, SetLog, WorkoutType } from '@/lib/types';
 
 const set = (exerciseId: string, exerciseName: string, weight: number, reps: number, extra: Partial<SetLog> = {}): SetLog =>
@@ -32,7 +33,12 @@ describe('Historique — une tentative ratée ne compte pas comme record', () =>
     expect(screen.getByLabelText('Record')).toHaveTextContent('41,3kg');
     expect(screen.getByLabelText('Record')).toHaveTextContent('Meilleure série : 1 × 40 kg');
     tab('Historique');
-    expect(screen.getByText(/Basé sur ton 1RM estimé/)).toHaveTextContent('Basé sur ton 1RM estimé (41.3 kg)');
+    const withFailed = screen.getByLabelText('Niveau').textContent;
+    cleanup();
+    // Même niveau que sans la tentative ratée.
+    show('Développé couché', { ...data, sessions: [session([set('b', 'Développé couché', 40, 1, { isTestMax: true })])] });
+    tab('Historique');
+    expect(screen.getByLabelText('Niveau').textContent).toBe(withFailed);
   });
 
   it('laisse la tentative visible dans l’historique, marquée « Raté »', () => {
@@ -77,27 +83,25 @@ describe('Historique — niveau et record de France', () => {
     bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }],
     sessions: [session([set('b', 'Développé couché', 55, 1)])],
   };
-  const green = () => [...document.querySelectorAll('strong.text-success')].map(e => e.textContent);
-
   it('met le niveau en grand tout en haut de l’Historique, déjà déplié', () => {
     show('Développé couché', data);
     expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument(); // plus dans Progression
     tab('Historique');
     const card = screen.getByLabelText('Niveau');
-    expect(card).toHaveTextContent(/Niveau\s*\S+.*record de France/);
+    expect(card).toHaveTextContent(/Niveau\s*\S+.*Record de France/);
     // Avant la liste des séances.
     expect(card.compareDocumentPosition(screen.getByRole('list', { name: 'Séances' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('donne le niveau atteint et le 1RM estimé en vert, ni l’écart ni le record', () => {
+  it('reste court : niveau, pourcentage en vert, record, puis détenteur et année à la ligne', () => {
     show('Développé couché', data);
     tab('Historique');
-    const parts = green();
-    expect(parts.some(p => /^top /.test(p!))).toBe(true);
-    expect(parts[parts.length - 1]).toBe(`${Math.round(55 * (1 + 1 / 30) * 10) / 10} kg`);
-    const record = [...document.querySelectorAll('strong.text-foreground')].map(e => e.textContent);
-    expect(record).toHaveLength(1);
-    expect(screen.getByText(record[0]!).closest('p')).toHaveTextContent('Plus que');
+    const card = screen.getByLabelText('Niveau');
+    expect(card.querySelector('.text-success')).toHaveTextContent(/^top /);
+    const record = getFranceRecord('F', 60, 'Développé couché')!;
+    expect(card).toHaveTextContent(`Record de France ${record.categoryLabel} : ${record.recordKg} kg`);
+    expect(screen.getByText(`${record.holder}, ${record.year}`)).toHaveClass('block');
+    expect(card).not.toHaveTextContent(/Plus que|Basé sur|Tu es dans|Catégorie/);
   });
 });
 
