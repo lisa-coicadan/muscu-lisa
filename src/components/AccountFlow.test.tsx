@@ -354,63 +354,17 @@ describe('parcours de compte', () => {
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
-    expect(await screen.findByText(/Ami — sauvegarde à jour/)).toBeInTheDocument();
+    expect(await screen.findByText('Ami')).toBeInTheDocument();
+    expect(screen.getByText('sauvegarde à jour')).toBeInTheDocument();
     expect(screen.getByText('ami@ex.fr')).toBeInTheDocument();
   });
 
-  it('télécharger : le fichier se prépare puis s’enregistre en deux touchers, sans rien changer sur le téléphone', async () => {
-    const onSaveFile = vi.fn(); const onRestore = vi.fn();
-    const svc = signedIn();
-    render(<FriendsTab data={dataWith(2)} service={svc} onSaveFile={onSaveFile} onRestore={onRestore} />);
+  it('plus d’écran de restauration ; sans envoi noté, jamais « Tout est sauvegardé »', async () => {
+    render(<FriendsTab data={dataWith(2)} service={signedIn()} />);
     await screen.findByText('Léa');
-    click('Sauvegarde et restauration');
-    await screen.findByRole('button', { name: 'Préparer le fichier' });
-    click('Préparer le fichier');
-    expect(await screen.findByText(/Fichier prêt : 2 séances/)).toBeInTheDocument();
-    expect(onSaveFile).not.toHaveBeenCalled();
-    click('Enregistrer le fichier');
-    expect(onSaveFile).toHaveBeenCalledTimes(1);
-    expect(onRestore).not.toHaveBeenCalled();
-  });
-
-  it('restaurer : copie identique → bouton de remplacement, et rien n’est remplacé avant ce toucher', async () => {
-    const onRestore = vi.fn();
-    const svc = signedIn({ listSnapshots: async () => ({ ok: true, value: ['2026-12-01T10:00:00.000Z'] }) });
-    render(<FriendsTab data={dataWith(2)} service={svc} onRestore={onRestore} />);
-    await screen.findByText('Léa');
-    click('Sauvegarde et restauration');
-    expect(await screen.findByRole('radio', { name: /Instantané du/ })).toBeInTheDocument();
-    click('Comparer avec ce téléphone');
-    await screen.findByText(/Copie : 2 séances/);
-    expect(onRestore).not.toHaveBeenCalled();
-    click('Remplacer les données de ce téléphone par cette copie');
-    expect(onRestore).toHaveBeenCalledTimes(1);
-  });
-
-  it('restaurer : le téléphone a des séances absentes de la copie → bloqué, aucun bouton de remplacement', async () => {
-    const onRestore = vi.fn();
-    const svc = signedIn({ readCloud: async () => ({ ok: true, value: dataWith(2) }) });
-    render(<FriendsTab data={dataWith(3)} service={svc} onRestore={onRestore} />);
-    await screen.findByText('Léa');
-    click('Sauvegarde et restauration');
-    await screen.findByRole('button', { name: 'Comparer avec ce téléphone' });
-    click('Comparer avec ce téléphone');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/La restauration les perdrait : elle est bloquée/);
-    expect(screen.queryByRole('button', { name: /Remplacer les données/ })).not.toBeInTheDocument();
-    expect(onRestore).not.toHaveBeenCalled();
-  });
-
-  it('nouveau téléphone (vide) : la copie peut être restaurée', async () => {
-    const onRestore = vi.fn();
-    const svc = signedIn();
-    render(<FriendsTab data={dataWith(0)} service={svc} onRestore={onRestore} />);
-    await screen.findByText('Léa');
-    click('Sauvegarde et restauration');
-    await screen.findByRole('button', { name: 'Comparer avec ce téléphone' });
-    click('Comparer avec ce téléphone');
-    await screen.findByText(/Ce téléphone : 0 séance/);
-    click('Remplacer les données de ce téléphone par cette copie');
-    expect(onRestore).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Sauvegarde et restauration' })).not.toBeInTheDocument();
+    expect(screen.getByText('À vérifier')).toBeInTheDocument();
+    expect(screen.queryByText('Tout est sauvegardé')).not.toBeInTheDocument();
   });
 
   const programOnly = (): AppData => ({ ...dataWith(0), workoutTypes: [{ id: 't', name: 'Push', exercises: [] }] as unknown as AppData['workoutTypes'] });

@@ -1954,6 +1954,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             <div className="h-px bg-border my-3" />
             </>)}
 
+            {/* Avec un compte, le compte fait foi : la copie de secours reste enregistrée mais n’est plus proposée. */}
+            {!onAccount && (<>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Copie de secours automatique</p>
             <p className="text-[11px] text-muted-foreground mb-3">
               {autoBackup
@@ -1969,6 +1971,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             </button>
 
             <div className="h-px bg-border my-3" />
+            </>)}
 
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Mise à jour</p>
             <button

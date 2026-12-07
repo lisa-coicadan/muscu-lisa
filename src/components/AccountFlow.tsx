@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Users, Cloud, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, MapPin, Eye, History } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile, type ExportOutcome } from '@/lib/backupFile';
 import { eraseDeviceAndRestart } from '@/lib/eraseDevice';
-import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
+import { countOf } from '@/lib/cloudSync/cloudData';
+import { backupStatus } from '@/lib/cloudSync/backupStatus';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { currentChannel } from '@/lib/appChannel';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
@@ -21,7 +23,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin' | 'backups';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -49,14 +51,16 @@ function formatWhen(iso: string | null | undefined): string {
 // Dans la feuille « Mon compte » de l'onglet Amis, l'écran n'occupe pas toute la page.
 const EmbeddedContext = createContext(false);
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+function Shell({ title, plain = false, children }: { title: string; plain?: boolean; children: React.ReactNode }) {
   const embedded = useContext(EmbeddedContext);
   return (
     <div className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4'}>
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
-          <Users size={20} className="text-accent-blue" />
-        </div>
+        {!plain && (
+          <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
+            <Users size={20} className="text-accent-blue" />
+          </div>
+        )}
         <h1 className="text-xl font-bold text-foreground">{embedded && title === 'Amis' ? 'Mon compte' : title}</h1>
       </div>
       {children}
@@ -76,6 +80,44 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 
 function ErrorLine({ message }: { message: string | null }) {
   return message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null;
+}
+
+const TONES = {
+  blue: 'bg-accent-blue/15 text-accent-blue',
+  purple: 'bg-accent-purple/15 text-accent-purple',
+  pink: 'bg-primary/15 text-primary',
+};
+type Tone = keyof typeof TONES;
+
+const Tile = ({ tone, icon: Icon }: { tone: Tone; icon: typeof Check }) => (
+  <span aria-hidden="true" className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${TONES[tone]}`}><Icon size={18} /></span>
+);
+
+function Row({ tone, icon, label, onClick, disabled }: { tone: Tone; icon: typeof Check; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick}
+      className="w-full min-h-[48px] flex items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60 disabled:opacity-50">
+      <Tile tone={tone} icon={icon} />
+      <span className="flex-1">{label}</span>
+      <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+    </button>
+  );
+}
+
+// Feuille de confirmation qui monte du bas, près du pouce.
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+        className="w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-accent-purple/40 bg-card px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-3 animate-slide-up">
+        <div aria-hidden="true" className="mx-auto h-1.5 w-10 rounded-full bg-border" />
+        <h2 className="text-xl font-bold text-foreground">{title}</h2>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 function ConsentBox({
@@ -173,10 +215,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [uploadState, setUploadState] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
   const [uploadCount, setUploadCount] = useState(0);
-  const [snapshots, setSnapshots] = useState<string[]>([]);
-  const [source, setSource] = useState<CloudSource>({ kind: 'live' });
-  const [fileReady, setFileReady] = useState<AppData | null>(null);
-  const [restoreInfo, setRestoreInfo] = useState<{ plan: RestorePlan; cloud: AppData } | null>(null);
   const [resume, setResume] = useState<AppData | null>(null);
   const [imported, setImported] = useState<AppData | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -423,28 +461,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     } finally { uploadRunning.current = false; setBusy(false); }
   };
 
-  const openBackupsNow = async () => {
-    const r = await svc.listSnapshots();
-    setSnapshots(r.ok ? (r as { value: string[] }).value : []);
-    setSource({ kind: 'live' }); setFileReady(null); setRestoreInfo(null);
-    setView('backups');
-  };
-  const openBackups = () => guarded(openBackupsNow);
-
-  // Deux temps pour le fichier : l'envoi à la feuille de partage iOS doit suivre le toucher directement (aucun await avant).
-  const prepareFile = () => guarded(async () => {
-    const r = await svc.readCloud({ kind: 'live' });
-    if (!r.ok) { setMessage(errMsg(r)); return; }
-    setFileReady((r as { value: AppData }).value);
-  });
-
-  const inspectRestore = () => guarded(async () => {
-    const r = await svc.readCloud(source);
-    if (!r.ok) { setMessage(errMsg(r)); return; }
-    const cloud = (r as { value: AppData }).value;
-    setRestoreInfo({ plan: planRestore(data, cloud), cloud });
-  });
-
   const doDelete = () => guarded(async () => {
     const r = await svc.deleteAccount();
     if (!r.ok) { setMessage(errMsg(r)); return; }
@@ -533,79 +549,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     );
   }
 
-  if (view === 'backups') {
-    const when = (iso: string) => formatWhen(iso);
-    const plan = restoreInfo?.plan;
-    const blockText = plan?.reason === 'cloud-empty'
-      ? 'Cette copie ne contient aucune séance : il n’y a rien à restaurer.'
-      : plan?.reason === 'phone-newer'
-        ? `Ce téléphone contient des données plus récentes ou différentes de cette copie (${plan.localOnly} séance${plan.localOnly > 1 ? 's' : ''} absente${plan.localOnly > 1 ? 's' : ''} de la copie, ${plan.modifiedLocally} modifiée${plan.modifiedLocally > 1 ? 's' : ''}${plan.settingsDiffer ? ', réglages différents' : ''}). La restauration les perdrait : elle est bloquée. Fais d’abord « Sauvegarder maintenant » depuis la page du compte, ou télécharge le fichier et importe-le toi-même depuis les Réglages si tu veux vraiment revenir en arrière.`
-        : '';
-    return (
-      <Shell title="Sauvegarde et restauration">
-        <section className="tech-frame rounded-xl p-4 flex flex-col gap-3" aria-label="Télécharger">
-          <h2 className="font-semibold text-foreground">Télécharger ma sauvegarde</h2>
-          <p className="text-sm text-muted-foreground">Crée un fichier de ta copie en ligne. Ça ne change rien sur ton téléphone.</p>
-          {fileReady ? (
-            <>
-              <p role="status" className="text-sm text-foreground">Fichier prêt : {countOf(fileReady)} séance{countOf(fileReady) > 1 ? 's' : ''}.</p>
-              <button type="button" className={primaryBtn} onClick={() => { void onSaveFile(fileReady); }}>Enregistrer le fichier</button>
-            </>
-          ) : (
-            <button type="button" className={primaryBtn} disabled={busy} onClick={prepareFile}>{busy ? 'Préparation…' : 'Préparer le fichier'}</button>
-          )}
-        </section>
-
-        <section className="tech-frame rounded-xl p-4 flex flex-col gap-3" aria-label="Restaurer">
-          <h2 className="font-semibold text-foreground">Restaurer sur ce téléphone</h2>
-          <p className="text-sm text-muted-foreground">Remplace les données de ce téléphone par une copie en ligne. Rien n’est remplacé sans ton accord, et jamais si ça te ferait perdre quelque chose.</p>
-          <div role="radiogroup" aria-label="Copie à restaurer" className="flex flex-col gap-2">
-            {[{ kind: 'live' } as CloudSource, ...snapshots.map((c) => ({ kind: 'snapshot', createdAt: c }) as CloudSource)].map((src) => {
-              const selected = src.kind === source.kind && (src.kind === 'live' || (source.kind === 'snapshot' && source.createdAt === src.createdAt));
-              const label = src.kind === 'live' ? 'Copie en ligne actuelle' : `Instantané du ${when(src.createdAt)}`;
-              return (
-                <button key={src.kind === 'live' ? 'live' : src.createdAt} type="button" role="radio" aria-checked={selected}
-                  className={`touch-target rounded-lg border px-3 text-left text-sm ${selected ? 'border-primary text-foreground' : 'border-border text-muted-foreground'}`}
-                  onClick={() => { setSource(src); setRestoreInfo(null); }}>
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          <button type="button" className={linkBtn} disabled={busy} onClick={inspectRestore}>{busy ? 'Lecture…' : 'Comparer avec ce téléphone'}</button>
-          {plan && (
-            <div className="flex flex-col gap-2" role="status">
-              <p className="text-sm text-foreground">
-                Copie : {plan.cloudCount} séance{plan.cloudCount > 1 ? 's' : ''}{plan.cloudLatest ? ` (dernière : ${plan.cloudLatest})` : ''}.
-                {' '}Ce téléphone : {plan.localCount} séance{plan.localCount > 1 ? 's' : ''}{plan.localLatest ? ` (dernière : ${plan.localLatest})` : ''}.
-              </p>
-              {plan.allowed ? (
-                <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold !bg-destructive !text-destructive-foreground"
-                  onClick={() => onRestore(restoreInfo!.cloud)}>
-                  Remplacer les données de ce téléphone par cette copie
-                </button>
-              ) : (
-                <p role="alert" className="text-sm text-destructive">{blockText}</p>
-              )}
-            </div>
-          )}
-        </section>
-        <ErrorLine message={message} />
-        <button type="button" className={linkBtn} onClick={() => reset('account')}>Retour</button>
-      </Shell>
-    );
-  }
-
-  if (view === 'leave') {
-    return (
-      <Shell title="Te déconnecter ?">
-        <ErrorLine message={message} />
-        <button type="button" className={primaryBtn} disabled={busy} onClick={doLeave}>{busy ? 'Vérification…' : 'Oui, me déconnecter'}</button>
-        <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
-      </Shell>
-    );
-  }
-
   if (view === 'import' && imported) {
     return (
       <Shell title="Importer ce fichier ?">
@@ -619,38 +562,37 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     );
   }
 
-  if (view === 'delete') {
-    return (
-      <Shell title="Supprimer mon compte">
-        <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
-          {DELETE_ACCOUNT_TEXT.map((t) => <p key={t}>{t}</p>)}
-          <p className="font-semibold">Cette action est définitive.</p>
-        </div>
-        <ErrorLine message={message} />
-        {data.setupComplete && (
-          <button type="button" className={linkBtn} disabled={busy} onClick={() => onSaveFile(data)}>Télécharger mes données d’abord</button>
-        )}
-        <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold disabled:opacity-50 !bg-destructive !text-destructive-foreground" disabled={busy} onClick={doDelete}>
-          {busy ? 'Suppression…' : 'Supprimer définitivement mon compte'}
-        </button>
-        <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
-      </Shell>
-    );
-  }
-
   if (view === 'admin') {
+    const users = (adminUsers ?? []).map((u) => ({
+      ...u,
+      status: !u.importCompletedAt ? 'compte créé' : u.declaredSessionCount != null && u.cloudSessionCount === u.declaredSessionCount ? 'sauvegarde à jour' : 'à vérifier',
+    }));
+    const toCheck = users.filter((u) => u.status === 'à vérifier').length;
     return (
-      <Shell title="Espace admin">
-        <p className="text-sm text-muted-foreground">{adminUsers?.length ?? 0} inscrit{(adminUsers?.length ?? 0) > 1 ? 's' : ''}. Jamais le contenu des séances.</p>
+      <Shell title="Espace admin" plain>
+        <p className="text-sm text-muted-foreground">Jamais le contenu des séances.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <p className="rounded-xl border border-border bg-card p-3 text-sm text-foreground"><span className="block text-2xl font-bold text-accent-blue">{users.length}</span>inscrit{users.length > 1 ? 's' : ''}</p>
+          <p className="rounded-xl border border-border bg-card p-3 text-sm text-foreground"><span className="block text-2xl font-bold text-warning">{toCheck}</span>à vérifier</p>
+        </div>
         <ul className="flex flex-col gap-2">
-          {(adminUsers ?? []).map((u) => {
-            const status = !u.importCompletedAt ? 'compte créé' : u.declaredSessionCount != null && u.cloudSessionCount === u.declaredSessionCount ? 'sauvegarde à jour' : 'à vérifier';
+          {users.map((u) => {
+            const ok = u.status === 'sauvegarde à jour';
+            const pct = u.declaredSessionCount ? Math.min(100, Math.round((u.cloudSessionCount / u.declaredSessionCount) * 100)) : ok ? 100 : 0;
             return (
-              <li key={u.userId} className="tech-frame rounded-xl p-3 text-sm flex flex-col gap-0.5">
-                <span className="font-semibold text-foreground">{u.pseudo || '(sans pseudo)'} — {status}</span>
-                <span className="text-muted-foreground">{u.email}</span>
-                <span className="text-muted-foreground">Inscrit le {formatWhen(u.createdAt)} · dernière sauvegarde {formatWhen(u.lastSyncAt)}</span>
-                <span className="text-muted-foreground">Séances : {u.declaredSessionCount ?? '?'} sur le téléphone, {u.cloudSessionCount} dans le cloud</span>
+              <li key={u.userId} className="glass-card p-3 text-sm flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground">{u.pseudo || '(sans pseudo)'}</p>
+                    <p className="text-muted-foreground break-all">{u.email}</p>
+                  </div>
+                  <p className="shrink-0 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
+                  </p>
+                </div>
+                <div aria-hidden="true" className="h-1.5 rounded-full bg-border overflow-hidden"><div className={`h-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
+                <p className="text-xs text-muted-foreground">Séances : {u.declaredSessionCount ?? '?'} sur le téléphone, {u.cloudSessionCount} dans le cloud</p>
+                <p className="text-xs text-muted-foreground">Inscrit le {formatWhen(u.createdAt)} · dernière sauvegarde {formatWhen(u.lastSyncAt)}</p>
               </li>
             );
           })}
@@ -664,14 +606,29 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 
   if (view === 'privacy') {
     return (
-      <Shell title="Tes données personnelles">
-        <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
-          <p><strong>Ce qui est enregistré :</strong> ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p>
-          <p><strong>Où :</strong> dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p>
-          <p><strong>Qui voit quoi :</strong> Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p>
-          <p><strong>À quoi ça sert :</strong> retrouver tes séances si ton téléphone casse ou si tu en changes. Ton compte fait référence : l’app peut mettre ton téléphone à jour depuis le compte, avec des protections pour ne rien perdre.</p>
-          <p><strong>Tes droits :</strong> tu peux télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne. Pour toute question, écris à Lisa.</p>
-        </div>
+      <Shell title="Tes données personnelles" plain>
+        <ul className="glass-card divide-y divide-border text-sm leading-relaxed">
+          <li className="flex gap-3 p-3">
+            <Tile tone="blue" icon={Database} />
+            <div><h2 className="font-semibold text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p></div>
+          </li>
+          <li className="flex gap-3 p-3">
+            <Tile tone="purple" icon={MapPin} />
+            <div><h2 className="font-semibold text-foreground">Où</h2><p className="text-muted-foreground">Dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p></div>
+          </li>
+          <li className="flex gap-3 p-3">
+            <Tile tone="pink" icon={Eye} />
+            <div><h2 className="font-semibold text-foreground">Qui voit quoi</h2><p className="text-muted-foreground">Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p></div>
+          </li>
+          <li className="flex gap-3 p-3">
+            <Tile tone="blue" icon={History} />
+            <div><h2 className="font-semibold text-foreground">À quoi ça sert</h2><p className="text-muted-foreground">Retrouver tes séances si ton téléphone casse ou si tu en changes. Ton compte fait référence : l’app peut mettre ton téléphone à jour depuis le compte, avec des protections pour ne rien perdre.</p></div>
+          </li>
+          <li className="flex gap-3 p-3">
+            <Tile tone="purple" icon={Check} />
+            <div><h2 className="font-semibold text-foreground">Tes droits</h2><p className="text-muted-foreground">Tu peux télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne. Pour toute question, écris à Lisa.</p></div>
+          </li>
+        </ul>
         <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>
       </Shell>
     );
@@ -872,33 +829,69 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     );
   }
 
-  // account
+  // account (et les confirmations, en feuille par-dessus)
+  const status = session ? backupStatus(data, session.userId) : { upToDate: false, pendingSessions: 0 };
+  const sheetOpen = view === 'leave' || view === 'delete';
+  const pending = status.pendingSessions;
   return (
-    <Shell title="Mon compte">
-      <div className="tech-frame rounded-xl p-4 flex flex-col gap-2">
-        <p className="text-foreground font-semibold">{pseudo || 'Mon compte'}</p>
-        <p className="text-sm text-muted-foreground">{session?.email}</p>
-        <p className="text-sm text-foreground">Dernière sauvegarde : {formatWhen(lastSyncAt)}</p>
+    <Shell title="Mon compte" plain>
+      <div className="glass-card p-4 flex flex-col gap-3">
+        <div className="flex items-center gap-4">
+          <div aria-hidden="true" className={`h-16 w-16 shrink-0 rounded-full p-[3px] ${status.upToDate ? 'bg-[conic-gradient(hsl(var(--accent-blue)),hsl(var(--accent-purple)),hsl(var(--primary)),hsl(var(--accent-blue)))]' : 'bg-warning'}`}>
+            <div className="h-full w-full rounded-full bg-card flex items-center justify-center">
+              {status.upToDate ? <Check size={28} strokeWidth={3} className="text-success" /> : <AlertTriangle size={26} className="text-warning" />}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <p className="text-lg font-bold leading-tight text-foreground">{status.upToDate ? 'Tout est sauvegardé' : 'À vérifier'}</p>
+            {!status.upToDate && (
+              <p className="text-sm text-foreground">
+                {pending > 0 ? `${pending} changement${pending > 1 ? 's' : ''} de séance pas encore dans ton compte` : 'Des changements ne sont pas encore dans ton compte'}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">Dernière sauvegarde : {formatWhen(lastSyncAt)}</p>
+            <p className="text-xs text-muted-foreground break-all"><span>{pseudo || 'Mon compte'}</span> · <span>{session?.email}</span></p>
+          </div>
+        </div>
+        <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy && !sheetOpen ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       </div>
-      <ErrorLine message={message} />
+      {!sheetOpen && <ErrorLine message={message} />}
       {info && <p role="status" className="text-sm text-success">{info}</p>}
-      <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
-      <button type="button" className={linkBtn} disabled={busy} onClick={askSignOut}>Me déconnecter</button>
-      <button type="button" className={linkBtn} disabled={busy} onClick={openBackups}>Sauvegarde et restauration</button>
-      {data.setupComplete && (
-        <>
-          <button type="button" className={linkBtn} disabled={busy} onClick={doExport}>Exporter mes données</button>
-          {showImport && (
-            <>
-              <button type="button" className="touch-target text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => fileRef.current?.click()}>Importer un fichier</button>
-              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier à importer" onChange={pickImport} />
-            </>
-          )}
-        </>
+      <div className="glass-card divide-y divide-border overflow-hidden">
+        {data.setupComplete && <Row tone="blue" icon={Download} label="Exporter mes données" disabled={busy} onClick={doExport} />}
+        {data.setupComplete && showImport && <Row tone="purple" icon={Upload} label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} />}
+        <Row tone="blue" icon={Shield} label="Mes données personnelles" onClick={() => openPrivacy('account')} />
+        {admin && <Row tone="pink" icon={Star} label="Espace admin" disabled={busy} onClick={openAdmin} />}
+      </div>
+      {data.setupComplete && showImport && (
+        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier à importer" onChange={pickImport} />
       )}
-      <button type="button" className={linkBtn} onClick={() => openPrivacy('account')}>Mes données personnelles</button>
-      {admin && <button type="button" className={linkBtn} disabled={busy} onClick={openAdmin}>Espace admin</button>}
+      <button type="button" className="touch-target w-full rounded-lg border border-border bg-secondary text-sm font-semibold text-foreground disabled:opacity-50" disabled={busy} onClick={askSignOut}>Me déconnecter</button>
       <button type="button" className="touch-target text-sm text-destructive underline-offset-2 hover:underline" onClick={() => reset('delete')}>Supprimer mon compte</button>
+
+      {view === 'leave' && (
+        <Sheet title="Te déconnecter ?" onClose={() => { if (!busy) reset('account'); }}>
+          <ErrorLine message={message} />
+          <button type="button" className={primaryBtn} disabled={busy} onClick={doLeave}>{busy ? 'Vérification…' : 'Oui, me déconnecter'}</button>
+          <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
+        </Sheet>
+      )}
+      {view === 'delete' && (
+        <Sheet title="Supprimer mon compte ?" onClose={() => { if (!busy) reset('account'); }}>
+          <div className="flex flex-col gap-2 text-sm text-foreground leading-relaxed">
+            {DELETE_ACCOUNT_TEXT.map((t) => <p key={t}>{t}</p>)}
+            <p className="font-semibold">Cette action est définitive.</p>
+          </div>
+          <ErrorLine message={message} />
+          {data.setupComplete && (
+            <button type="button" className={linkBtn} disabled={busy} onClick={() => onSaveFile(data)}>Télécharger mes données d’abord</button>
+          )}
+          <button type="button" className="touch-target w-full shrink-0 rounded-lg bg-destructive px-4 text-sm font-semibold text-destructive-foreground disabled:opacity-50" disabled={busy} onClick={doDelete}>
+            {busy ? 'Suppression…' : 'Supprimer définitivement mon compte'}
+          </button>
+          <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
+        </Sheet>
+      )}
     </Shell>
   );
 };

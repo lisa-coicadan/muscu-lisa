@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 
@@ -17,6 +17,15 @@ describe('Réglages quand le compte fait foi', () => {
     localStorage.setItem('fitness-tracker-cloud-auth', '{}');
     open();
     expect([has('Exporter'), has('Importer'), has("Réinitialiser l'app"), has('Forcer la mise à jour')]).toEqual([false, false, false, true]);
+  });
+  it('copie de secours : masquée avec un compte, gardée sans', () => {
+    localStorage.setItem('fitness-tracker-cloud-auth', '{}');
+    open();
+    expect(has('Restaurer la copie de secours')).toBe(false);
+    cleanup();
+    localStorage.clear();
+    open();
+    expect(has('Restaurer la copie de secours')).toBe(true);
   });
   it('déconnectée : l’export reste possible', () => {
     localStorage.clear();
