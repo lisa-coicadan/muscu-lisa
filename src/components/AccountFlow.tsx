@@ -4,6 +4,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
 import { exportBackup } from '@/lib/backupFile';
+import { eraseDeviceAndRestart } from '@/lib/eraseDevice';
 import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
@@ -19,7 +20,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'delete' | 'admin' | 'backups';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'delete' | 'admin' | 'backups';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -123,6 +124,8 @@ interface Props {
   /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
   embedded?: boolean;
   onRestore?: (cloud: AppData) => void;
+  /** Efface le téléphone et revient à la première page (après déconnexion vérifiée ou suppression). */
+  onLeft?: () => void;
   /** Par défaut : feuille de partage / téléchargement, comme l'export des Réglages. */
   onSaveFile?: (cloud: AppData) => Promise<unknown> | void;
 }
@@ -135,7 +138,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onSaveFile = (d) => exportBackup(d) }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, onSaveFile = (d) => exportBackup(d) }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -207,7 +210,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const r = await svc.readCloud({ kind: 'live' });
     if (r.ok === false) { setMessage(errMsg(r)); return 'account'; }
     const cloud = (r as { value: AppData }).value;
-    if (countOf(cloud) === 0) return 'account';
+    // Un programme sans séance compte aussi : après une déconnexion, il doit revenir.
+    if (!hasContent(cloud)) return 'account';
     setResume(cloud);
     return 'resume';
   };
@@ -435,6 +439,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const doDelete = () => guarded(async () => {
     const r = await svc.deleteAccount();
     if (!r.ok) { setMessage(errMsg(r)); return; }
+    if (data.setupComplete) { onLeft(); return; }
     setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset(homeView);
   });
 
@@ -450,6 +455,16 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!r.ok) { setMessage(errMsg(r)); return; }
     setSession(null); setPassword(''); reset(homeView);
   });
+
+  // Depuis l'appli : se déconnecter efface le téléphone, seulement si tout est relu dans le compte (plan §13).
+  const doLeave = () => guarded(async () => {
+    const checked = await svc.checkAllSent(data);
+    if (!checked.ok) { setMessage(errMsg(checked)); return; }
+    const r = await svc.signOut();
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    onLeft();
+  });
+  const askSignOut = () => { if (data.setupComplete) reset('leave'); else doSignOut(); };
 
   // ───── Écrans ─────
   const emailField = (
@@ -556,6 +571,20 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     );
   }
 
+  if (view === 'leave') {
+    return (
+      <Shell title="Me déconnecter">
+        <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
+          <p>Les données de ce téléphone seront effacées et tu reviendras à la toute première page.</p>
+          <p>Elles restent dans ton compte : reconnecte-toi pour les retrouver. Avant d’effacer, on vérifie que tout est bien arrivé.</p>
+        </div>
+        <ErrorLine message={message} />
+        <button type="button" className={primaryBtn} disabled={busy} onClick={doLeave}>{busy ? 'Vérification…' : 'Me déconnecter et effacer ce téléphone'}</button>
+        <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
+      </Shell>
+    );
+  }
+
   if (view === 'delete') {
     return (
       <Shell title="Supprimer mon compte">
@@ -564,6 +593,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <p className="font-semibold">Cette action est définitive.</p>
         </div>
         <ErrorLine message={message} />
+        {data.setupComplete && (
+          <button type="button" className={linkBtn} disabled={busy} onClick={() => onSaveFile(data)}>Télécharger mes données d’abord</button>
+        )}
         <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold disabled:opacity-50 !bg-destructive !text-destructive-foreground" disabled={busy} onClick={doDelete}>
           {busy ? 'Suppression…' : 'Supprimer définitivement mon compte'}
         </button>
@@ -824,7 +856,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       <ErrorLine message={message} />
       {info && <p role="status" className="text-sm text-success">{info}</p>}
       <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
-      <button type="button" className={linkBtn} disabled={busy} onClick={doSignOut}>Me déconnecter</button>
+      <button type="button" className={linkBtn} disabled={busy} onClick={askSignOut}>Me déconnecter</button>
       <button type="button" className={linkBtn} disabled={busy} onClick={openBackups}>Sauvegarde et restauration</button>
       <button type="button" className={linkBtn} onClick={() => openPrivacy('account')}>Mes données personnelles</button>
       {admin && <button type="button" className={linkBtn} disabled={busy} onClick={openAdmin}>Espace admin</button>}

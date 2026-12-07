@@ -4,6 +4,7 @@ import { runSync, type SyncResult } from './engine';
 import { createRestTransport } from './restTransport';
 import { browserStorage, createLocalStorageStateStore, keepCopyBeforeAccount, parseSyncState, syncStateKeyFor } from './syncState';
 import { pullFromAccount, type PullOutcome } from './startupPull';
+import { checkAllSent } from './leave';
 import { canStartAccount, hasContent } from './plan';
 import { countOf, snapshotOf, type CloudSource } from './cloudData';
 import { createRestReader, type RestReader } from './restReader';
@@ -132,7 +133,7 @@ export interface AdminUser {
 export const DELETE_ACCOUNT_TEXT = [
   'Tes séances, tes réglages, ton profil et tes sauvegardes en ligne sont effacés tout de suite, ainsi que ton compte.',
   'Des copies techniques de la base (celles de l’hébergeur, et plus tard une sauvegarde hebdomadaire) peuvent encore te contenir quelque temps, jusqu’à leur renouvellement automatique : elles ne servent qu’à restaurer en cas de panne.',
-  'Les données de ton téléphone ne sont pas touchées.',
+  'Les données de ce téléphone sont effacées aussi : tu reviens à la toute première page.',
 ] as const;
 
 // Un instantané complet au plus une fois par semaine (plan §9.2) ; la base n'en garde que 5.
@@ -157,6 +158,8 @@ export interface CloudAccountService {
   lastSuccessfulSyncAt(): string | null;
   /** Copie en ligne (actuelle ou un instantané) sous forme d'AppData : lecture seule, n'écrit rien nulle part. */
   readCloud(source: CloudSource): Promise<Result<AppData>>;
+  /** Avant d'effacer le téléphone : envoie ce qui manque puis vérifie que tout est relu dans le compte. */
+  checkAllSent(local: AppData): Promise<Result>;
   /** À l'ouverture de l'appli : ce que le compte apporte au téléphone (n'écrit pas les données elles-mêmes). */
   pullAtStartup(local: AppData): Promise<PullOutcome>;
   /** Dates des instantanés conservés, du plus récent au plus ancien. */
@@ -358,6 +361,10 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       const d = await (await readerFor()).read(source);
       return d ? ok(d) : fail('Aucune sauvegarde en ligne trouvée.');
     }),
+    async checkAllSent(local) {
+      const r = await checkAllSent({ local, sync: (d) => this.sync(d), readLive: async () => (await readerFor()).readLive() });
+      return r.ok === true ? ok(undefined) : fail((r as { message: string }).message);
+    },
     async pullAtStartup(local) {
       try {
         const c = await deps.getClient();

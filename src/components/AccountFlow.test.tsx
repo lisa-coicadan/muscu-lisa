@@ -27,7 +27,7 @@ function fakeService(over: Record<string, unknown> = {}): CloudAccountService {
     isAdmin: async () => false,
     adminListUsers: async () => ({ ok: true, value: [] }),
     readCloud: vi.fn(async () => ({ ok: true, value: dataWith(2) })),
-    pullAtStartup: async () => ({ kind: 'skipped' as const, reason: 'identical' as const }),
+    checkAllSent: async () => ({ ok: true as const, value: undefined }), pullAtStartup: async () => ({ kind: 'skipped' as const, reason: 'identical' as const }),
     listSnapshots: async () => ({ ok: true, value: [] }),
     ...over,
   } as CloudAccountService;
@@ -239,6 +239,62 @@ describe('parcours de compte', () => {
     click('Supprimer définitivement mon compte');
     expect(await screen.findByRole('button', { name: 'Créer mon compte' })).toBeInTheDocument();
     expect(svc.deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  describe('depuis l’appli : le compte fait foi', () => {
+    const inApp = (): AppData => ({ ...dataWith(2), setupComplete: true });
+    const member = (over: Record<string, unknown> = {}) => fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v4' } }),
+      ...over,
+    });
+
+    it('se déconnecter : prévient, vérifie, déconnecte puis efface', async () => {
+      const order: string[] = [];
+      const svc = member({
+        checkAllSent: async () => { order.push('vérifie'); return { ok: true, value: undefined }; },
+        signOut: async () => { order.push('déconnecte'); return { ok: true, value: undefined }; },
+      });
+      render(<FriendsTab data={inApp()} service={svc} onLeft={() => order.push('efface')} />);
+      await screen.findByText('Léa');
+      click('Me déconnecter');
+      expect(screen.getByText(/seront effacées/)).toBeInTheDocument();
+      expect(order).toEqual([]);
+      click('Me déconnecter et effacer ce téléphone');
+      await waitFor(() => expect(order).toEqual(['vérifie', 'déconnecte', 'efface']));
+    });
+
+    it('tout n’est pas parti : le dit, ne déconnecte pas, n’efface rien', async () => {
+      const signOut = vi.fn(); const onLeft = vi.fn();
+      const svc = member({ checkAllSent: async () => ({ ok: false, message: 'Tout n’est pas encore dans ton compte : rien n’a été effacé.' }), signOut });
+      render(<FriendsTab data={inApp()} service={svc} onLeft={onLeft} />);
+      await screen.findByText('Léa');
+      click('Me déconnecter');
+      click('Me déconnecter et effacer ce téléphone');
+      expect(await screen.findByRole('alert')).toHaveTextContent('rien n’a été effacé');
+      expect(signOut).not.toHaveBeenCalled();
+      expect(onLeft).not.toHaveBeenCalled();
+    });
+
+    it('supprimer : propose de télécharger d’abord, puis efface le téléphone ; échec = rien d’effacé', async () => {
+      const onLeft = vi.fn(); const onSaveFile = vi.fn();
+      const failing = member({ deleteAccount: async () => ({ ok: false, message: 'Pas de connexion.' }) });
+      const first = render(<FriendsTab data={inApp()} service={failing} onLeft={onLeft} onSaveFile={onSaveFile} />);
+      await screen.findByText('Léa');
+      click('Supprimer mon compte');
+      expect(screen.getByText(/effacées aussi/)).toBeInTheDocument();
+      click('Télécharger mes données d’abord');
+      expect(onSaveFile).toHaveBeenCalledTimes(1);
+      click('Supprimer définitivement mon compte');
+      await screen.findByRole('alert');
+      expect(onLeft).not.toHaveBeenCalled();
+      first.unmount();
+      render(<FriendsTab data={inApp()} service={member()} onLeft={onLeft} />);
+      await screen.findByText('Léa');
+      click('Supprimer mon compte');
+      click('Supprimer définitivement mon compte');
+      await waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1));
+    });
   });
 
   it('annuler la suppression ne supprime rien', async () => {
