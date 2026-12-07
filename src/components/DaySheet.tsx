@@ -4,6 +4,7 @@ import { CardioActivityType, CardioSession, PlannedSession, WorkoutType } from '
 import { formatCardioDuration, formatCardioDistance } from '@/lib/cardio';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
 import DurationWheels from './DurationWheels';
+import { useScrollLock } from '@/lib/useScrollLock';
 
 interface DaySheetProps {
   date: string;
@@ -14,6 +15,7 @@ interface DaySheetProps {
   onPlan: (plan: Omit<PlannedSession, 'id' | 'date'>) => void;
   onRemove: () => void;
   onLogStrength: () => void;
+  onStart: () => void;
   onLogCardio: (cardio: Omit<CardioSession, 'id' | 'date'>) => void;
   onClose: () => void;
 }
@@ -23,7 +25,7 @@ const secondary = 'w-full bg-secondary text-foreground font-semibold py-3 rounde
 
 // Volet du bas d'un jour sans séance enregistrée : planifier (aujourd'hui et après) ou
 // ajouter une séance oubliée (avant).
-const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onRemove, onLogStrength, onLogCardio, onClose }: DaySheetProps) => {
+const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onRemove, onLogStrength, onStart, onLogCardio, onClose }: DaySheetProps) => {
   const past = date < today;
   const [changing, setChanging] = useState(false);
   const [tab, setTab] = useState<'muscu' | 'cardio'>('muscu');
@@ -33,6 +35,8 @@ const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onR
   const [distance, setDistance] = useState('');
   const [drag, setDrag] = useState(0);
   const dragStart = useRef<number | null>(null);
+
+  useScrollLock(true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -67,7 +71,7 @@ const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onR
         aria-label={label}
         onClick={e => e.stopPropagation()}
         style={drag ? { transform: `translateY(${drag}px)` } : undefined}
-        className="w-full max-w-lg mx-auto max-h-[92dvh] overflow-y-auto bg-card border-t border-border rounded-t-3xl px-4 pb-8 safe-bottom"
+        className="w-full max-w-lg mx-auto max-h-[92dvh] overflow-y-auto overscroll-contain bg-card border-t border-border rounded-t-3xl px-4 pb-8 safe-bottom"
       >
         <div
           className="py-3 touch-none"
@@ -85,7 +89,7 @@ const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onR
         {showPlanned ? (
           <>
             <p className="bg-secondary rounded-xl p-4 text-base font-bold text-foreground mb-2">{plannedLabel}</p>
-            {date === today && <button onClick={onLogStrength} className={primary}>Démarrer la séance</button>}
+            {date === today && <button onClick={onStart} className={primary}>Démarrer la séance</button>}
             <button onClick={() => setChanging(true)} className={secondary}>Changer de séance</button>
             <button onClick={onRemove} className="w-full text-destructive font-semibold py-3 text-sm touch-target mt-2">Retirer du calendrier</button>
             <p className="text-xs text-muted-foreground text-center">Pas faite ce jour-là ? Elle s'efface.</p>
@@ -94,7 +98,7 @@ const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onR
           <>
             <div className="grid grid-cols-2 bg-background rounded-xl p-1 mb-3">
               {(['muscu', 'cardio'] as const).map(t => (
-                <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`h-11 rounded-lg text-sm font-semibold ${tab === t ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}>
+                <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`h-11 rounded-lg text-sm font-semibold ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
                   {t === 'muscu' ? 'Musculation' : 'Cardio'}
                 </button>
               ))}

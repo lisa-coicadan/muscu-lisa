@@ -29,6 +29,29 @@ describe('Calendrier — volet d’un jour', () => {
     });
   });
 
+  it('démarre directement la séance prévue aujourd’hui', () => {
+    const onStart = vi.fn();
+    const plan = { id: 'p', date: today, workoutTypeId: 'wt' };
+    render(<CalendarTab data={{ ...DEFAULT_APP_DATA, plannedSessions: [plan] }} onDaySelect={vi.fn()} onStartPlanned={onStart} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    click(/aujourd'hui/i);
+    click('Démarrer la séance');
+    expect(onStart).toHaveBeenCalledWith(plan);
+  });
+
+  it('les séances prévues sont des crans cerclés, hors pourcentage', () => {
+    render(<CalendarTab data={{ ...DEFAULT_APP_DATA, plannedSessions: [{ id: 'p', date: today, workoutTypeId: 'wt' }] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    expect(document.querySelectorAll('[data-tick="planned"]')).toHaveLength(1);
+    expect(screen.getByRole('group', { name: /0 séances sur/ })).toHaveTextContent('0%');
+  });
+
+  it('un jour qui a déjà un cardio permet d’ajouter ou prévoir une autre séance', () => {
+    const update = show({ cardioSessions: [{ id: 'c', date: today, activityType: 'Vélo', durationMinutes: 30 }] });
+    click('Ajouter une séance');
+    click('Cardio');
+    click('Prévoir ce cardio');
+    expect(update.mock.calls[0][0].plannedSessions).toHaveLength(1);
+  });
+
   it('ne propose plus de planifier un test 1RM', () => {
     show();
     expect(screen.queryByText(/1RM/)).not.toBeInTheDocument();

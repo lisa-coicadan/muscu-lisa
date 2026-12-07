@@ -59,6 +59,8 @@ interface WorkoutTabProps {
   onUpdateData: (partial: Partial<AppData>) => void;
   selectedDate?: string | null;
   onClearSelectedDate?: () => void;
+  // Séance prévue à lancer tout de suite (bouton « Démarrer » du Calendrier).
+  startRequest?: PlannedSession | null;
   // Reports the live session's completed-sets fraction (0-1), or null when no session is
   // in progress — lets BottomTabBar show a progress strip even while she's on another tab.
   onProgressChange?: (progress: number | null) => void;
@@ -181,7 +183,7 @@ const SessionElapsedBadge = ({ startTime }: { startTime: number }) => {
   );
 };
 
-const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSelectedDate, onProgressChange }: WorkoutTabProps) => {
+const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSelectedDate, onProgressChange, startRequest }: WorkoutTabProps) => {
   const [mode, setMode] = useState<Mode>('select');
   const [selectedType, setSelectedType] = useState<WorkoutType | null>(null);
   const [sets, setSets] = useState<SetLog[]>([]);
@@ -352,6 +354,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // whenever its type already matches, so toggling away and back restores it exactly,
   // and only synthesizing a bare-defaults method when switching to a technique the
   // exercise wasn't already configured for.
+  // Jamais par-dessus une séance ou une saisie en cours, ni une séance interrompue à reprendre.
+  useEffect(() => {
+    if (!startRequest || mode !== 'select') return;
+    if (startRequest.cardio) {
+      setCardioActivityType(startRequest.cardio.activityType);
+      setMode('cardio');
+      return;
+    }
+    const type = data.workoutTypes.find(t => t.id === startRequest.workoutTypeId);
+    if (type && !data.draftSession) startWorkout(type);
+    // Une seule fois par demande.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startRequest]);
+
   const resolveOverrideMethod = (ex: Exercise, opt: 'cluster' | 'emom' | 'none'): ExerciseMethod | undefined => {
     if (opt === 'none') return undefined;
     if (ex.method?.type === opt) return ex.method;

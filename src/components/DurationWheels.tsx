@@ -28,13 +28,13 @@ const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: str
   };
 
   return (
-    <div className="flex flex-1 items-center justify-center gap-1">
+    <div className="relative flex-1">
       <div
         ref={ref}
         onScroll={handleScroll}
         aria-hidden="true"
         data-wheel={label}
-        className="h-[180px] w-14 overflow-y-auto overscroll-contain snap-y snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(transparent,black_38%,black_62%,transparent)]"
+        className="h-[180px] w-full touch-pan-y overflow-y-auto overscroll-contain snap-y snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(transparent,black_38%,black_62%,transparent)]"
       >
         <div className="py-[72px]">
           {Array.from({ length: count * COPIES }, (_, i) => (
@@ -48,7 +48,7 @@ const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: str
           ))}
         </div>
       </div>
-      <span className="text-sm font-semibold text-muted-foreground w-7">{unit}</span>
+      <span className="pointer-events-none absolute left-[calc(50%+1rem)] top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">{unit}</span>
       <input
         type="number"
         aria-label={label}

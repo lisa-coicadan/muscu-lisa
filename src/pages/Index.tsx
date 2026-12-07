@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
-import { AppData, SessionLog, CardioSession } from '@/lib/types';
+import { AppData, SessionLog, CardioSession, PlannedSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
 import { generateDemoData } from '@/lib/demoData';
 import Onboarding from '@/components/Onboarding';
@@ -95,6 +95,14 @@ const Index = () => {
     }));
   }, []);
 
+  // « Démarrer la séance » depuis le Calendrier : l'onglet Séance la lance directement.
+  const [startRequest, setStartRequest] = useState<PlannedSession | null>(null);
+  const handleStartPlanned = useCallback((plan: PlannedSession) => {
+    setSelectedDate(null);
+    setStartRequest({ ...plan });
+    setActiveTab(1);
+  }, []);
+
   const handleDaySelect = useCallback((date: string) => {
     setSelectedDate(date);
     setActiveTab(1);
@@ -158,7 +166,7 @@ const Index = () => {
         </div>
       )}
       {activeTab === 0 && (
-        <CalendarTab data={data} onDaySelect={handleDaySelect} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onDeleteCardioSession={handleDeleteCardioSession} onUpdateCardioSession={handleUpdateCardioSession} onUpdateData={handleUpdateData} />
+        <CalendarTab data={data} onDaySelect={handleDaySelect} onStartPlanned={handleStartPlanned} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onDeleteCardioSession={handleDeleteCardioSession} onUpdateCardioSession={handleUpdateCardioSession} onUpdateData={handleUpdateData} />
       )}
       {/* WorkoutTab always mounted to preserve session state (timer, entered sets) across tab navigation */}
       <div style={{ display: activeTab === 1 ? 'block' : 'none' }}>
@@ -167,6 +175,7 @@ const Index = () => {
           onSaveSession={handleSaveSession}
           onUpdateData={handleUpdateData}
           selectedDate={selectedDate}
+          startRequest={startRequest}
           onClearSelectedDate={handleClearSelectedDate}
           onProgressChange={setSessionProgress}
         />

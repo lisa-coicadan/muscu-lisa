@@ -13,12 +13,14 @@ import LegacyDifficulty from './LegacyDifficulty';
 import FeelingLine from './FeelingLine';
 import DurationWheels from './DurationWheels';
 import DaySheet from './DaySheet';
+import { useScrollLock } from '@/lib/useScrollLock';
 import { monthGoal } from '@/lib/monthGoal';
 import { FeelingRecord } from '@/lib/feeling';
 
 interface CalendarTabProps {
   data: AppData;
   onDaySelect: (date: string) => void;
+  onStartPlanned?: (plan: PlannedSession) => void;
   onUpdateSession: (updated: SessionLog) => void;
   onDeleteSession?: (sessionId: string) => void;
   onDeleteCardioSession?: (cardioSessionId: string) => void;
@@ -43,7 +45,7 @@ interface CardioEditDraft {
 
 const CARDIO_SHORT: Record<CardioActivityType, string> = { 'Course à pied': 'Course', Natation: 'Nage', 'Vélo': 'Vélo', Hyrox: 'Hyrox', Autre: 'Autre' };
 
-const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDeleteCardioSession, onUpdateCardioSession, onUpdateData }: CalendarTabProps) => {
+const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDeleteSession, onDeleteCardioSession, onUpdateCardioSession, onUpdateData }: CalendarTabProps) => {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
@@ -51,6 +53,10 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   const [confirmDeleteCardioId, setConfirmDeleteCardioId] = useState<string | null>(null);
   const [editingCardio, setEditingCardio] = useState<CardioSession | null>(null);
   const [cardioDraft, setCardioDraft] = useState<CardioEditDraft | null>(null);
+  // Volet « Ajouter une séance » ouvert depuis la page d'un jour qui en a déjà une.
+  const [adding, setAdding] = useState(false);
+  useScrollLock(!!editingCardio);
+
   const openCardioEdit = (cardio: CardioSession) => {
     const totalSeconds = Math.round(cardio.durationMinutes * 60);
     const distanceDisplay = cardio.distanceKm === undefined
@@ -185,6 +191,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
   const monthDone = data.sessions.filter(s => s.date.startsWith(monthKey)).length
     + (data.cardioSessions || []).filter(s => s.date.startsWith(monthKey)).length;
+  // Prévues et pas encore faites : crans cerclés de vert, hors pourcentage.
+  const monthPlanned = (data.plannedSessions || []).filter(p => p.date.startsWith(monthKey) && p.date >= new Date().toISOString().split('T')[0]).length;
   const monthTarget = monthGoal(data.weeklyGoal, cardioWeeklyGoal, year, month);
 
   const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1));
@@ -195,6 +203,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
 
   // Every day click opens the day sheet
   const handleDayClick = (dateStr: string) => {
+    setAdding(false);
     setSelectedDate(dateStr);
   };
 
@@ -222,16 +231,39 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     );
   }
 
-  // Day bottom sheet
+  const daySheet = (date: string, close: () => void) => {
+    const planned = plannedByDate[date];
+    return (
+      <DaySheet
+        key={date}
+        date={date}
+        today={today}
+        workoutTypes={activeWorkoutTypes}
+        planned={planned}
+        plannedName={data.workoutTypes.find(t => t.id === planned?.workoutTypeId)?.name}
+        onPlan={plan => { setPlannedSession(date, plan); close(); }}
+        onRemove={() => { removePlannedSession(date); close(); }}
+        onLogStrength={() => onDaySelect(date)}
+        onStart={() => (onStartPlanned && planned ? onStartPlanned(planned) : onDaySelect(date))}
+        onLogCardio={cardio => {
+          onUpdateData({ cardioSessions: [...(data.cardioSessions || []), { ...cardio, id: `cardio-${Date.now()}`, date }] });
+          close();
+        }}
+        onClose={close}
+      />
+    );
+  };
+
+  // Day page
   const hasLogs = !!selectedDate && !!(sessionsByDate[selectedDate]?.length || cardioByDate[selectedDate]?.length);
 
   if (selectedDate && hasLogs) {
     const daySessions = sessionsByDate[selectedDate] || [];
     const dayCardioSessions = cardioByDate[selectedDate] || [];
     const dateLabel = new Date(selectedDate + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', month: 'long', day: 'numeric' });
-    const isFutureDate = selectedDate > today;
 
     return (
+      <>
       <SwipeBackScreen under="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade" onClose={() => setSelectedDate(null)}>
         {/* Delete confirmation modal */}
         {confirmDeleteId && (
@@ -484,17 +516,15 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           ))}
         </div>
 
-        {!isFutureDate && (
-          <button
-            onClick={() => {
-              onDaySelect(selectedDate);
-            }}
-            className="w-full btn-neon font-semibold py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-transform active:scale-95"
-          >
-            <Plus size={18} /> Ajouter une séance
-          </button>
-        )}
+        <button
+          onClick={() => setAdding(true)}
+          className="w-full btn-neon font-semibold py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-transform active:scale-95"
+        >
+          <Plus size={18} /> Ajouter une séance
+        </button>
       </SwipeBackScreen>
+      {adding && daySheet(selectedDate, () => setAdding(false))}
+      </>
     );
   }
 
@@ -535,7 +565,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
         )}
 
       {monthTarget > 0 && (
-        <div className="mb-5" role="group" aria-label={`Objectif du mois : ${monthDone} séances sur ${monthTarget}`}>
+        <div className="mb-5" role="group" aria-label={`Objectif du mois : ${monthDone} séances sur ${monthTarget}, ${monthPlanned} prévues`}>
           <div className="flex items-end gap-3 mb-2.5">
             <span className="text-5xl font-bold leading-none tracking-tight text-success tabular-nums">
               {Math.floor((monthDone / monthTarget) * 100)}<span className="text-2xl">%</span>
@@ -547,7 +577,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           </div>
           <div className="flex gap-0.5" aria-hidden="true">
             {Array.from({ length: monthTarget }, (_, i) => (
-              <span key={i} className={`h-2.5 flex-1 rounded-sm transition-colors duration-500 ${i < monthDone ? 'bg-success' : 'bg-progress-track'}`} />
+              <span key={i} data-tick={i < monthDone ? 'done' : i < monthDone + monthPlanned ? 'planned' : 'todo'} className={`h-2.5 flex-1 rounded-sm transition-colors duration-500 ${i < monthDone ? 'bg-success' : i < monthDone + monthPlanned ? 'border border-success' : 'bg-progress-track'}`} />
             ))}
           </div>
         </div>
@@ -594,9 +624,9 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           const strength = sessions[0];
           const short = (name: string) => name.split(' ')[0].slice(0, 8);
           const plannedColor = planned?.testMaxMode ? 'var(--warning)' : planned && getColorForType(planned.workoutTypeId);
-          const shape = strength ? 'rounded-xl text-background'
-            : cardioSessions.length ? 'rounded-full border-2 border-accent-blue text-accent-blue'
-            : planned?.cardio ? 'rounded-full border-2 border-dashed border-accent-blue text-accent-blue'
+          const shape = strength ? 'rounded-xl text-foreground'
+            : cardioSessions.length ? 'rounded-xl border-2 border-accent-blue/70 text-accent-blue'
+            : planned?.cardio ? 'rounded-xl border-2 border-dashed border-accent-blue/60 text-accent-blue'
             : planned ? 'rounded-xl border-2 border-dashed' : 'rounded-xl active:bg-secondary';
 
           return (
@@ -607,8 +637,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
               className={`relative h-[62px] flex flex-col items-center justify-center gap-0.5 touch-target ${shape}`}
               style={strength ? {
                 // La semaine de récupération garde sa couleur propre, quelle que soit la séance.
-                backgroundColor: hasDeload ? 'hsl(var(--warning))' : `hsl(${getColorForType(strength.workoutTypeId)})`,
-              } : planned && !planned.cardio ? { borderColor: `hsl(${plannedColor})`, color: `hsl(${plannedColor})` } : undefined}
+                backgroundColor: hasDeload ? 'hsl(var(--warning) / 0.35)' : `hsl(${getColorForType(strength.workoutTypeId)} / 0.3)`,
+              } : planned && !planned.cardio ? { borderColor: `hsl(${plannedColor} / 0.6)`, color: `hsl(${plannedColor})` } : undefined}
             >
               <span className={`text-sm leading-5 ${isToday ? 'min-w-6 rounded-md bg-foreground text-background font-bold' : strength ? 'font-bold' : 'text-foreground'}`}>
                 {dayNum}
@@ -658,24 +688,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
         )}
       </div>
 
-      {selectedDate && !hasLogs && (
-        <DaySheet
-          key={selectedDate}
-          date={selectedDate}
-          today={today}
-          workoutTypes={activeWorkoutTypes}
-          planned={plannedByDate[selectedDate]}
-          plannedName={data.workoutTypes.find(t => t.id === plannedByDate[selectedDate]?.workoutTypeId)?.name}
-          onPlan={plan => { setPlannedSession(selectedDate, plan); setSelectedDate(null); }}
-          onRemove={() => { removePlannedSession(selectedDate); setSelectedDate(null); }}
-          onLogStrength={() => onDaySelect(selectedDate)}
-          onLogCardio={cardio => {
-            onUpdateData({ cardioSessions: [...(data.cardioSessions || []), { ...cardio, id: `cardio-${Date.now()}`, date: selectedDate }] });
-            setSelectedDate(null);
-          }}
-          onClose={() => setSelectedDate(null)}
-        />
-      )}
+      {selectedDate && !hasLogs && daySheet(selectedDate, () => setSelectedDate(null))}
     </RememberedScreen>
   );
 };
