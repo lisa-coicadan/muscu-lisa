@@ -10,10 +10,9 @@ export const cloudConfig = (): CloudConfig => ({
   publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined,
 });
 
-// Interrupteur de lancement : les comptes ne sont proposés que dans « Muscu DEV » tant que Lisa n'a pas
-// donné son accord pour la version de tout le monde (et que les tables de muscu-prod n'existent pas).
-// Un seul changement ici, avec son accord explicite, les ouvre en production.
-export const CLOUD_ACCOUNTS_ON_PROD = false;
+// Interrupteur de lancement des comptes dans la version de tout le monde. Ouvert avec l'accord de Lisa
+// (07/12/2026), tables de muscu-prod créées. Le repasser à false referme les comptes en production.
+export const CLOUD_ACCOUNTS_ON_PROD = true;
 
 export function cloudAccountsAvailable(channel: AppChannel = currentChannel(), cfg: CloudConfig = cloudConfig()): boolean {
   if (!cfg.url || !cfg.publishableKey) return false;

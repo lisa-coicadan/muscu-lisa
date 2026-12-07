@@ -253,4 +253,6 @@ Avant chaque commit : `npx tsc -p tsconfig.app.json --noEmit` et `npm test`, nom
 
 **État au 2026-12-07** : A, B, C, D faites sur `dev` et validées par Lisa (import visible seulement dans « Muscu DEV »). Les règles 5.1 « envoi à sens unique » et 9 ne valent plus. F reste à faire, avec l'accord explicite de Lisa : tables sur muscu-prod, essai d'e-mail réel, interrupteur `CLOUD_ACCOUNTS_ON_PROD`, Lisa dans `admins`.
 
+**07/12/2026, production préparée** : les deux migrations sont appliquées sur muscu-prod, e-mails déjà réglés (SMTP Resend, modèles à code), `CLOUD_ACCOUNTS_ON_PROD=true` sur `dev`. Reste : validation de Lisa, envoi sur `migration`, premier vrai e-mail reçu, Lisa dans `admins`. La nouvelle page Statistiques et le « prévu / réalisé » restent réservés à « Muscu DEV ».
+
 **Garde-fous** : `data-risk-guard` s'applique (export JSON de sauvegarde avant chaque étape qui touche au stockage) ; jamais d'effacement local sans vérification d'envoi ; démo et mode sans réseau inchangés.

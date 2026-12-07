@@ -202,7 +202,8 @@ describe('interrupteur de lancement', () => {
   const cfg = { url: 'https://p.supabase.co', publishableKey: 'sb_publishable_x' };
   it('ouvert seulement dans « Muscu DEV » tant que la production n’est pas autorisée', () => {
     expect(cloudAccountsAvailable('dev', cfg)).toBe(true);
-    expect(cloudAccountsAvailable('prod', cfg)).toBe(false);
+    expect(cloudAccountsAvailable('prod', cfg)).toBe(true);
+    expect(cloudAccountsAvailable('prod', {})).toBe(false);
   });
   it('fermé sans configuration (variables absentes)', () => {
     expect(cloudAccountsAvailable('dev', {})).toBe(false);

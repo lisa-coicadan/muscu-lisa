@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
 import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise } from '@/lib/types';
 import { buildSessionPlan, replanExercise } from '@/lib/sessionPlan';
+import { currentChannel } from '@/lib/appChannel';
 import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovementKey } from '@/lib/531';
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
@@ -703,7 +704,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       }
     });
     setSets(initialSets);
-    setSessionPlan(buildSessionPlan(initialSets));
+    // Prévu / réalisé fait partie de la nouvelle page Statistiques, pas terminée : « Muscu DEV » seulement.
+    setSessionPlan(currentChannel() === 'dev' ? buildSessionPlan(initialSets) : undefined);
   };
 
   // Rehydrates a session AppData.draftSession left behind by a previous visit that never

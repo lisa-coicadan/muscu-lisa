@@ -7,12 +7,17 @@ import { opensKeyboard } from '@/lib/keyboardFocus';
 import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
-import StatsTab from '@/components/StatsTab';
+import StatsTabNew from '@/components/StatsTab';
+import StatsTabClassic from '@/components/StatsTabClassic';
+import { currentChannel } from '@/lib/appChannel';
 import FriendsTab from '@/components/FriendsTab';
 import AutoSyncBadge from '@/components/AutoSyncBadge';
 import { useAutoSync } from '@/hooks/useAutoSync';
 import { useStartupPull } from '@/hooks/useStartupPull';
 import { Briefcase, X } from 'lucide-react';
+
+// La nouvelle page Statistiques n'est pas terminée : « Muscu DEV » seulement.
+const StatsTab = currentChannel() === 'dev' ? StatsTabNew : StatsTabClassic;
 
 const Index = () => {
   const [data, setData] = useState<AppData>(loadData);
