@@ -97,7 +97,7 @@ const GROUPS: Record<string, string> = {
   'Relevé de genoux': 'relevé de genoux|relevés de genoux|knee raises|hanging knee raise|montée de genoux suspendue',
   'Relevé de jambes': 'relevé de jambes',
   'Muscle up': 'muscle up|muscle ups|muscle-ups|MU',
-  'Bulgarian Split Squat': 'fentes bulgares|fente bulgare|squat bulgare|split squat bulgare|Bulgarian split squat|bulgarian squat|bulgare|BSS',
+  'Fentes bulgares': 'fentes bulgares|fente bulgare|squat bulgare|split squat bulgare|Bulgarian split squat|bulgarian squat|bulgare|BSS',
   'Split Squat': 'split squat',
 };
 

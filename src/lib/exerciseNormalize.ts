@@ -133,7 +133,7 @@ const RULES: NormalizationRule[] = [
   rule('Reverse crunch', /\b(reverse crunch(e)?|crunch inversee?|releve de bassin)\b/),
   rule('Mountain climber', /\b(mountain climber|climber|escaladeur|grimpeur|course en planche)\b/),
   // Jambes
-  rule('Bulgarian Split Squat', /\b(bulgarian( split)? squat|(split )?squat bulgare|fente bulgare|bulgare|bss)\b/),
+  rule('Fentes bulgares', /\b(bulgarian( split)? squat|(split )?squat bulgare|fente bulgare|bulgare|bss)\b/),
   rule('Split Squat', /\bsplit squat\b/),
   rule('Front Squat', /\b(front (squat|sqaut)|squat (avant|frontal)|fs)\b/),
   rule('Leg press unilatéral', /\b(single (leg )?press|leg press unilateral)\b/),

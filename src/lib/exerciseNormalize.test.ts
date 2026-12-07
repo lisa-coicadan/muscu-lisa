@@ -21,7 +21,7 @@ describe('normalizeExerciseName', () => {
     expect(normalizeExerciseName('front squat')).toBe('Front Squat');
     expect(normalizeExerciseName('Hack Squat')).toBe('Hack Squat');
     expect(normalizeExerciseName('Split Squat')).toBe('Split Squat');
-    expect(normalizeExerciseName('Bulgarian Split Squat')).toBe('Bulgarian Split Squat');
+    expect(normalizeExerciseName('Fentes bulgares')).toBe('Fentes bulgares');
     expect(normalizeExerciseName('Goblet Squat')).toBe('Goblet Squat');
     // and none of them collapses to plain Squat
     expect(normalizeExerciseName('front squat')).not.toBe('Squat');
@@ -33,7 +33,7 @@ describe('normalizeExerciseName', () => {
     // already-canonical English forms above) — they exercise the RULES ordering directly,
     // since a reordering that let the plain "squat" rule match first would collapse every
     // one of these into plain "Squat", silently polluting the Squat PR/record history.
-    expect(normalizeExerciseName('squat bulgare')).toBe('Bulgarian Split Squat');
+    expect(normalizeExerciseName('squat bulgare')).toBe('Fentes bulgares');
     expect(normalizeExerciseName('squat avant')).toBe('Front Squat');
     expect(normalizeExerciseName('squat goblet')).toBe('Goblet Squat');
     expect(normalizeExerciseName('squat bulgare')).not.toBe('Squat');
