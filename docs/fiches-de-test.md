@@ -1665,6 +1665,24 @@ Fichiers : `src/lib/experienceMode.ts`, `src/lib/types.ts`, `src/components/Setu
 
 Fichiers : `src/lib/exerciseProgress.ts`, `src/components/RpeSlider.tsx`, `src/components/ExerciseMenu.tsx`, `src/components/WorkoutTab.tsx`, `src/components/StatsTab.tsx`, `src/components/exercise/ExerciseSessionList.tsx`, `src/index.css`
 
+### T84 · Nouvelle page Statistiques et « prévu / réalisé »
+**Changement (pas encore publié) :** la page Statistiques est refaite : un résumé en haut, puis les onglets Force, Volume, Cardio et Régularité (trois onglets sans Force en mode Simple). Chaque séance démarrée à partir de maintenant garde ce qui était prévu, pour comparer séries, exercices et répétitions. Les séances d'avant n'ont pas ces données. Vérifié dans un aperçu à la largeur d'un iPhone, pas sur un vrai iPhone ; le toucher des jours de la grille n'a pas été essayé à l'écran. **Fais un export JSON avant.**
+
+1. Ouvre Stats : résumé, puis les onglets. Dans Force, change d'exercice et touche des points ; « Voir » ouvre la séance. « +1RM » est toujours plus bas.
+2. Dans Volume, Cardio et Régularité, change la période (1 sem., 1 mois, Tout) ; touche des barres et des jours.
+3. Démarre une vraie séance, ne valide pas un exercice, renomme-en un autre, enregistre. Retourne dans Volume : séries faites / prévues, un « sauté », un « remplacé ».
+4. Dans Régularité, regarde les répétitions et le temps d'entraînement (replié en bas).
+5. Passe en mode Simple : trois onglets.
+
+**Attendu :** les chiffres correspondent à ta séance ; les anciennes séances disent « pas encore de données » ; rien d'autre ne change.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/ForceSection.tsx`, `src/components/stats/VolumeSection.tsx`, `src/components/stats/CardioSection.tsx`, `src/components/stats/RegularitySection.tsx`, `src/components/stats/StatsUi.tsx`, `src/lib/statsPage.ts`, `src/lib/sessionPlan.ts`, `src/lib/types.ts`, `src/components/WorkoutTab.tsx`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
