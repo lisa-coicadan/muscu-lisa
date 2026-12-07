@@ -33,11 +33,11 @@ describe('règle de couleurs — écran de séance', () => {
 describe('règle de couleurs — records en vert', () => {
   const read = (f: string) => readFileSync(`src/components/${f}.tsx`, 'utf-8');
 
-  it('écrit dans les Stats la série réalisée et le vrai 1RM en vert, le 1RM estimé en blanc', () => {
+  it('écrit dans les Stats toutes les charges des records en blanc, vrai 1RM compris', () => {
     const stats = read('StatsTab');
-    expect(stats).toContain('text-base font-bold text-foreground">{formatWeightDisplay(pr.e1rm, name)}');
-    expect(stats).toContain('text-sm font-bold text-success">{pr.reps} ×');
-    expect(stats).toMatch(/Vrai 1RM : <strong className="[^"]*text-success">/);
+    expect(stats).toContain('text-base font-bold text-foreground">{frWeight(pr.e1rm, name)}');
+    expect(stats).toContain('text-sm font-bold text-foreground">{pr.reps} ×');
+    expect(stats).toMatch(/Vrai 1RM : <strong className="[^"]*text-foreground">/);
   });
 
   it('écrit en vert la meilleure série réalisée de la fiche et « Nouveau niveau ! »', () => {
@@ -91,9 +91,9 @@ describe('règle de couleurs — page Statistiques', () => {
     expect(source).toContain("success: '--success', danger: '--destructive'");
   });
 
-  it('écrit les menus (régler) en cyan, le tonnage et le meilleur 1RM en vert, les comptes en magenta', () => {
-    expect(source).toContain('text-sm font-semibold text-accent-blue"');
-    expect(source).toContain('<span className="text-success">{tons(');
-    expect(source).toContain('<span className="text-success">{formatWeightDisplay(best.value, best.name)}');
+  it('écrit les menus (régler) en cyan, le tonnage et le meilleur 1RM en blanc', () => {
+    expect(source).toContain("'bg-accent-blue/15 text-accent-blue'");
+    expect(source).toContain('<span>{tons(');
+    expect(source).toContain('<span>{frWeight(best.value, best.name)}');
   });
 });

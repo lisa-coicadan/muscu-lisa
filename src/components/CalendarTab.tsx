@@ -624,7 +624,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
           const strength = sessions[0];
           const short = (name: string) => name.split(' ')[0].slice(0, 8);
           const plannedColor = planned?.testMaxMode ? 'var(--warning)' : planned && getColorForType(planned.workoutTypeId);
-          const shape = strength ? 'rounded-xl text-foreground'
+          const shape = strength ? `rounded-xl text-foreground${cardioSessions.length ? ' border-2 border-accent-blue/70' : ''}`
             : cardioSessions.length ? 'rounded-xl border-2 border-accent-blue/70 text-accent-blue'
             : planned?.cardio ? 'rounded-xl border-2 border-dashed border-accent-blue/60 text-accent-blue'
             : planned ? 'rounded-xl border-2 border-dashed' : 'rounded-xl active:bg-secondary';

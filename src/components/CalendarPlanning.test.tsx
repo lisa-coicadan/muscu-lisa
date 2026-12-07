@@ -52,6 +52,16 @@ describe('Calendrier — volet d’un jour', () => {
     expect(update.mock.calls[0][0].plannedSessions).toHaveLength(1);
   });
 
+  it('muscu + cardio le même jour : couleur, contour cardio et icône', () => {
+    render(<CalendarTab data={{ ...DEFAULT_APP_DATA,
+      sessions: [{ id: 's', date: today, workoutTypeId: 'wt', workoutTypeName: 'Push', startTime: 0, sets: [] }],
+      cardioSessions: [{ id: 'c', date: today, activityType: 'Vélo', durationMinutes: 30 }] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    const cell = screen.getByRole('button', { name: /aujourd'hui/i });
+    expect(cell).toHaveClass('border-2', 'border-accent-blue/70');
+    expect(cell).toHaveTextContent('Push'); // le fond coloré n'est pas lisible par jsdom
+    expect(cell.querySelector('svg')).toBeInTheDocument();
+  });
+
   it('ne propose plus de planifier un test 1RM', () => {
     show();
     expect(screen.queryByText(/1RM/)).not.toBeInTheDocument();
