@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { currentChannel } from '@/lib/appChannel';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
 import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDistance } from '@/lib/cardio';
@@ -180,6 +181,10 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     return d >= startOfWeek && d < endOfWeek;
   });
   const cardioWeekProgress = cardioWeeklyGoal > 0 ? Math.min(thisWeekCardioSessions.length / cardioWeeklyGoal, 1) : 0;
+
+  // Sur « Muscu DEV », les objectifs de la semaine sont dans Statistiques. La production n'a
+  // pas encore la nouvelle page : elle les garde ici.
+  const goalsInStats = currentChannel() === 'dev';
 
   const thisMonthSessions = data.sessions.filter(s => {
     const d = new Date(s.date);
@@ -621,7 +626,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     <RememberedScreen id="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade">
       <h1 className="text-2xl font-bold text-foreground mb-4">Calendrier</h1>
 
-      <div className="grid grid-cols-2 gap-3 mb-6">
+      <div className={`grid gap-3 mb-6 ${goalsInStats ? 'grid-cols-1' : 'grid-cols-2'}`}>
+        {!goalsInStats && (
         <div className="glass-card p-3">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-medium text-muted-foreground">Cette semaine</span>
@@ -651,6 +657,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
             />
           </div>
         </div>
+        )}
         <div className="glass-card p-3">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-medium text-muted-foreground">Ce mois-ci</span>

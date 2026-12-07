@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppData, SessionLog } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
@@ -7,6 +7,7 @@ import { isSimpleMode } from '@/lib/experienceMode';
 import { Trophy, Scale, Crown, ChevronDown, Search, X, Dumbbell } from 'lucide-react';
 import ExerciseHistory from './ExerciseHistory';
 import RememberedScreen from './RememberedScreen';
+import { clearRevealed, rememberScreen } from '@/lib/screenMemory';
 import SessionDetailView from './SessionDetailView';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import SignedWeightInput from './SignedWeightInput';
@@ -16,7 +17,7 @@ import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
 import { Ratio, Tile, Tiles } from './stats/StatsUi';
-import { averageGain, forceHistory, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentBests, shortDate, todayIso } from '@/lib/statsPage';
+import { averageGain, forceHistory, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentBests, shortDate, todayIso, weekCounts } from '@/lib/statsPage';
 
 interface StatsTabProps {
   data: AppData;
@@ -72,6 +73,25 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const [searchOpen, setSearchOpen] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
+
+  // Une fiche ouverte recouvre la page sans la détruire : au retour, tout est resté comme
+  // on l'a laissé (point choisi, listes dépliées) et on reprend au même endroit.
+  const covered = !!(viewingSession || historyExercise);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const leftAt = useRef<number | null>(null);
+  const leavePage = () => {
+    if (covered) return;
+    leftAt.current = window.scrollY;
+    const page = pageRef.current?.firstElementChild;
+    if (page) rememberScreen('stats:main', page as HTMLElement); // montrée sous la fiche qu'on glisse
+  };
+  const openExercise = (name: string) => { leavePage(); setHistoryExercise(name); };
+  const openSession = (s: SessionLog) => { leavePage(); setViewingSession(s); };
+  useLayoutEffect(() => {
+    if (covered || leftAt.current === null) return;
+    clearRevealed();
+    window.scrollTo(0, leftAt.current);
+  }, [covered]);
 
   // Every distinct PARENT movement ever logged, regardless of weight (so bodyweight-only
   // tractions/dips are searchable too) — the candidate list for "rechercher un exercice".
@@ -153,41 +173,41 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const recordList = newRecords(data, today);
   const olderPRs = olderRecords(data, today);
   const records = recordList?.length ?? null;
-  // Résumé : « est-ce que je progresse ? » Les objectifs de la semaine sont dans Calendrier.
   const histories = trackedMovements.map(name => ({ name, points: forceHistory(data, name, resolveBodyWeightAtDate(data.bodyWeightLogs, today)) }));
   const gain = averageGain(histories.map(h => h.points), today);
   const gainRows = histories.flatMap(({ name, points }) => {
     const b = recentBests(points, today);
     return b ? [{ name, ...b, kg: b.to.value - b.from.value }] : [];
   });
+  // Résumé : les objectifs de la semaine (lundi à dimanche) et les semaines tenues d'affilée.
+  const week = weekCounts(data, today);
+  const cardioGoal = data.cardioWeeklyGoal ?? 2; // 0 = pas d'objectif cardio, choix volontaire
   const weeks = goalWeeks(data, 'month', today);
 
   // Un record porte le nom de sa variante (« … Haltères · unilatéral ») : l'historique, lui,
   // se retrouve par le nom enregistré dans la série.
   const openVariantHistory = (variant: string) => {
     const set = data.sessions.flatMap(s => s.sets).find(s => resolveSetVariantName(s) === variant);
-    setHistoryExercise(splitEquipmentVariant(set?.exerciseName ?? variant).base);
+    openExercise(splitEquipmentVariant(set?.exerciseName ?? variant).base);
   };
 
-  if (viewingSession) {
-    return (
-      <SessionDetailView
-        session={viewingSession}
-        data={data}
-        onClose={() => setViewingSession(null)}
-        onUpdate={(updated) => { onUpdateSession(updated); setViewingSession(null); }}
-        onDelete={(sessionId) => { onDeleteSession?.(sessionId); setViewingSession(null); }}
-      />
-    );
-  }
-
-  if (historyExercise) {
-    return <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" />;
-  }
+  const sheet = viewingSession ? (
+    <SessionDetailView
+      session={viewingSession}
+      data={data}
+      onClose={() => setViewingSession(null)}
+      onUpdate={(updated) => { onUpdateSession(updated); setViewingSession(null); }}
+      onDelete={(sessionId) => { onDeleteSession?.(sessionId); setViewingSession(null); }}
+    />
+  ) : historyExercise ? (
+    <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" />
+  ) : null;
 
   return (
     <>
-    <RememberedScreen id="stats:main" className="px-4 pt-screen pb-24 animate-tab-fade">
+    {sheet}
+    <div ref={pageRef} hidden={covered}>
+    <RememberedScreen id="stats:main" className={`px-4 pt-screen pb-24 ${leftAt.current === null ? 'animate-tab-fade' : ''}`}>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">Statistiques</h1>
         <button
@@ -214,7 +234,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               {searchResults.map(n => (
                 <button
                   key={n}
-                  onClick={() => setHistoryExercise(n)}
+                  onClick={() => openExercise(n)}
                   className="w-full text-left min-h-11 flex items-center px-2 rounded-lg text-sm text-foreground active:bg-secondary/60"
                 >
                   {n}
@@ -237,23 +257,18 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
       <section aria-labelledby="stats-glance" className="glass-card p-3 mb-3">
         <h2 id="stats-glance" className="mb-2 text-sm font-bold text-foreground">En un coup d'œil</h2>
-        <Tiles columns={simple ? 2 : 3}>
-          <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
-            hint={records === null ? 'pas encore de repère' : '30 jours\u00a0›'}
-            onClick={records === null ? undefined : () => { setTab('Volume'); setJumpToRecords(true); }} />
-          {!simple && (
-            <Tile label="Évolution moyenne"
-              value={gain ? <span className={gainTone(gain.kg)}>{signedKg(gain.kg)}</span> : '—'}
-              hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''} ›` : 'pas encore comparable'}
-              onClick={gain ? () => setGainOpen(true) : undefined} />
-          )}
-          <Tile label="Semaines à l'objectif"
-            value={weeks?.total ? <Ratio className="text-primary" done={weeks.hit} goal={weeks.total} /> : '—'}
-            hint={weeks ? '4 dernières semaines' : 'aucun objectif défini'} />
+        <Tiles columns={3}>
+          <Tile label="Muscu" value={<Ratio className="text-primary" done={week.strength} goal={data.weeklyGoal} />}
+            progress={{ done: week.strength, goal: data.weeklyGoal }} hint="cette semaine" />
+          <Tile label="Cardio" value={<Ratio className="text-accent-blue" done={week.cardio} goal={cardioGoal} />}
+            progress={{ done: week.cardio, goal: cardioGoal }} progressFill="bg-accent-blue" hint="cette semaine" />
+          <Tile label="Semaines d'affilée"
+            value={weeks ? <span className="text-primary">{weeks.streak}</span> : '—'}
+            hint={weeks ? `meilleure série : ${weeks.best}` : 'aucun objectif défini'} />
         </Tiles>
       </section>
 
-      <Dialog open={gainOpen} onOpenChange={setGainOpen}>
+      <Dialog open={gainOpen && !covered} onOpenChange={setGainOpen}>
         <DialogContent
           // Sans ça la croix reçoit la sélection à l'ouverture et garde son contour bleu.
           onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
@@ -263,7 +278,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           <ul className="divide-y divide-border/40">
             {gainRows.map(r => (
               <li key={r.name}>
-                <button type="button" onClick={() => setHistoryExercise(r.name)}
+                <button type="button" onClick={() => openExercise(r.name)}
                   className="flex min-h-14 w-full items-center gap-3 py-2 text-left text-sm text-foreground active:brightness-125">
                   <span className="min-w-0 flex-1">
                     <span className="block">{r.name}</span>
@@ -292,10 +307,17 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
       <div role="tabpanel" aria-label={view} className="space-y-3">
         {view === 'Force' && (
-          <ForceSection data={data} movements={trackedMovements} onOpenSession={setViewingSession} onOpenExercise={setHistoryExercise} />
+          <ForceSection data={data} movements={trackedMovements} onOpenSession={openSession} onOpenExercise={openExercise}
+            gainTile={<Tile label="Évolution moyenne"
+              value={gain ? <span className={gainTone(gain.kg)}>{signedKg(gain.kg)}</span> : '—'}
+              hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''} ›` : 'pas encore comparable'}
+              onClick={gain ? () => setGainOpen(true) : undefined} />} />
         )}
         {view === 'Volume' && (
-          <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={setViewingSession} />
+          <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
+            recordsTile={<Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
+              hint={records === null ? 'pas encore de repère' : '30 jours\u00a0›'}
+              onClick={records === null ? undefined : () => setJumpToRecords(true)} />} />
         )}
         {view === 'Cardio' && <CardioSection data={data} today={today} />}
         {view === 'Régularité' && (
@@ -366,7 +388,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                       </p>
                     )}
                     <div className="mt-2 flex gap-2">
-                      <button type="button" onClick={() => setHistoryExercise(name)}
+                      <button type="button" onClick={() => openExercise(name)}
                         className="min-h-11 flex-1 rounded-xl text-xs font-semibold btn-secondary-outline">
                         Historique
                       </button>
@@ -464,6 +486,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       )}
 
     </RememberedScreen>
+    </div>
 
     {addTrueOneRMFor && (
       <div

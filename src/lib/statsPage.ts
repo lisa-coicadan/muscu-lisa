@@ -318,7 +318,9 @@ export function goalWeeks(data: AppData, period: Period, today: string) {
   }
   const shown = period === 'all' ? weeks : weeks.slice(0, period === 'week' ? 1 : 4);
   const missed = weeks.indexOf(false);
-  return { hit: shown.filter(Boolean).length, total: shown.length, streak: missed === -1 ? weeks.length : missed };
+  let run = 0;
+  const best = weeks.reduce((max, ok) => { run = ok ? run + 1 : 0; return Math.max(max, run); }, 0);
+  return { hit: shown.filter(Boolean).length, total: shown.length, streak: missed === -1 ? weeks.length : missed, best };
 }
 
 // Plus grand nombre de jours d'affilée sans muscu ni cardio sur la période. Aujourd'hui n'est

@@ -29,10 +29,11 @@ describe('Stats — résumé et onglets', () => {
   it('mode Complet : quatre onglets, Force ouvert, résumé et records visibles', () => {
     demoStats();
     expect(tabs()).toEqual(['Force', 'Volume', 'Cardio', 'Régularité']);
-    // Dans le résumé seulement, pas répété dans l'onglet Force.
+    // Dans l'onglet Force seulement, plus dans le résumé.
     expect(screen.getAllByText('Évolution moyenne')).toHaveLength(1);
-    expect(screen.getByText("Semaines à l'objectif")).toBeInTheDocument();
-    expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
+    const glance = screen.getByRole('region', { name: "En un coup d'œil" });
+    expect(glance).not.toHaveTextContent('Évolution moyenne');
+    expect(glance).toHaveTextContent(/Muscu.*Cardio.*Semaines d'affilée.*meilleure série/);
     expect(screen.getByText('Records Force')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Période' })).not.toBeInTheDocument();
     // Le « +1RM » est dans la ligne dépliée de chaque mouvement.
@@ -58,7 +59,8 @@ describe('Stats — résumé et onglets', () => {
 
   it('« Nouveaux records » mène au mur dans Volume', () => {
     demoStats();
-    fireEvent.click(screen.getByRole('button', { name: /Nouveaux records/ }));
+    openTab('Volume');
+    fireEvent.click(screen.getByRole('button', { name: /^Nouveaux records/ }));
     expect(screen.getByRole('tab', { name: 'Volume' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Records')).toBeInTheDocument();
     expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
@@ -112,6 +114,8 @@ describe('Stats — résumé et onglets', () => {
     demoStats('simple');
     expect(tabs()).toEqual(['Volume', 'Cardio', 'Régularité']);
     expect(screen.queryByText('Évolution moyenne')).not.toBeInTheDocument();
+    // Le résumé a les mêmes trois cases qu'en mode Complet.
+    expect(screen.getByRole('region', { name: "En un coup d'œil" })).toHaveTextContent(/Muscu.*Cardio.*Semaines d'affilée.*meilleure série/);
     expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
   });
 
@@ -185,12 +189,28 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText(/Temps d'entraînement/)).not.toBeInTheDocument();
   });
 
-  it('le résumé parle de progression : les objectifs de la semaine restent dans Calendrier', () => {
+  it('le résumé montre les objectifs de la semaine, muscu et cardio', () => {
     render(<StatsTab data={{ ...DEFAULT_APP_DATA, weeklyGoal: 4, cardioWeeklyGoal: 2 }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
-    expect(screen.queryByText(/cette semaine/)).not.toBeInTheDocument();
-    expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
-    expect(screen.getByText("Semaines à l'objectif")).toBeInTheDocument();
+    const glance = screen.getByRole('region', { name: "En un coup d'œil" });
+    expect(glance).toHaveTextContent('Muscu0/4cette semaine');
+    expect(glance).toHaveTextContent('Cardio0/2cette semaine');
+    expect(screen.getByText("Semaines d'affilée")).toBeInTheDocument();
   });
+
+  it('retour d\'une fiche : la page revient au même endroit, telle qu\'on l\'avait laissée', () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    demoStats();
+    fireEvent.click(screen.getByRole('button', { name: /Exos en force/ }));
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
+    fireEvent.click(screen.getByRole('button', { name: /^Squat.*›$/ }));
+    expect(screen.getByRole('heading', { name: 'Statistiques', hidden: true }).closest('[hidden]')).not.toBeNull();
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(scroll).toHaveBeenLastCalledWith(0, 640);
+    // La liste qu'on avait dépliée l'est toujours.
+    expect(screen.getByRole('button', { name: /Exos en force/ })).toHaveAttribute('aria-expanded', 'true');
+    scroll.mockRestore();
+  }, 20000);
 });
 
 describe('Stats — du record à l\'historique', () => {

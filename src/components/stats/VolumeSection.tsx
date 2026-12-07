@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { coverage, equipmentChanges, inPeriod, Period, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
+import { addDays, coverage, equipmentChanges, inPeriod, Period, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
 import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Ratio, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
 
 const NO_PLAN = 'Pas encore de données comparables : seules les séances démarrées à partir de maintenant gardent ce qui était prévu.';
 
-const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
-  data: AppData; today: string; period: Period; onPeriod: (p: Period) => void; onOpenSession: (s: SessionLog) => void;
+const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTile }: {
+  data: AppData; today: string; period: Period; onPeriod: (p: Period) => void; onOpenSession: (s: SessionLog) => void; recordsTile?: ReactNode;
 }) => {
   const [key, setKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | undefined>();
@@ -38,6 +38,14 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
     : period === 'all' ? 'depuis le début'
     : comparison.deltaPct === null ? `rien à comparer sur les ${span} d'avant`
     : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)} % vs ${span} d'avant`;
+  // Part des répétitions prévues réellement faites, et écart avec la période d'avant.
+  const share = (p: { repsDone: number; repsPlanned: number }) => (p.repsPlanned ? Math.round((p.repsDone / p.repsPlanned) * 100) : null);
+  const reps = share(planned);
+  const repsBefore = period === 'all' ? null : share(plannedRows(data.sessions, period, addDays(today, period === 'week' ? -7 : -30)));
+  const repsDelta = reps === null || repsBefore === null ? null : reps - repsBefore;
+  const repsTrend = period === 'all' ? 'depuis le début'
+    : repsDelta === null ? 'rien à comparer avant'
+    : `${repsDelta >= 0 ? '+' : ''}${repsDelta} pts vs ${span} d'avant`;
   // Séance comparée juste avant la barre touchée, pour signaler un matériel différent.
   const sessionOf = (id?: string) => data.sessions.find(x => x.id === id);
   const all = segment?.points ?? [];
@@ -68,22 +76,27 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
       <div>
         <SectionHead title="Volume" caption="Repères de volume" period={period} onPeriod={onPeriod} />
         {period === 'week' && segment && <div className="my-2">{picker}</div>}
-        <Tiles columns={2}>
+        <Tiles columns={3}>
+          {recordsTile}
           <Tile label="Tonnage comparable" value={comparison ? <span className="text-success">{tons(comparison.total)}</span> : '—'} hint={segment ? `${segment.typeName} · ${trend}` : trend}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
-          <Tile label="Séries faites / prévues" value={has ? <Ratio className="text-primary" done={planned.setsDone} goal={planned.setsPlanned} /> : '—'}
-            progress={has ? { done: planned.setsDone, goal: planned.setsPlanned } : undefined}
-            hint={has ? coverage(planned.rows.length, planned.total) : 'pas encore de données comparables'}
-            tone={!has ? undefined : planned.setsDone >= planned.setsPlanned ? 'success' : 'warning'} />
-          <Tile label="Exercices faits / prévus" value={has ? <Ratio className="text-primary" done={planned.exercisesDone} goal={planned.exercisesPlanned} /> : '—'}
-            progress={has ? { done: planned.exercisesDone, goal: planned.exercisesPlanned } : undefined}
-            hint={has ? gaps || 'tous faits' : 'pas encore de données comparables'}
-            tone={!has ? undefined : planned.skipped || planned.partial ? 'warning' : planned.replaced ? undefined : 'success'} />
           <Tile label="Répétitions faites / prévues"
-            value={planned.repsPlanned ? <span className="text-primary">{Math.round((planned.repsDone / planned.repsPlanned) * 100)} %</span> : '—'}
-            progress={planned.repsPlanned ? { done: planned.repsDone, goal: planned.repsPlanned } : undefined}
-            hint={planned.repsPlanned ? `${planned.repsDone} sur ${planned.repsPlanned}` : 'pas encore de données comparables'} />
+            value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}
+            hint={reps === null ? 'pas encore de données comparables' : <>{planned.repsDone} sur {planned.repsPlanned}<span className="block">{repsTrend}</span></>}
+            tone={!repsDelta ? undefined : repsDelta > 0 ? 'success' : 'danger'} />
         </Tiles>
+        <div className="mt-2">
+          <Tiles columns={2}>
+            <Tile label="Séries faites / prévues" value={has ? <Ratio className="text-primary" done={planned.setsDone} goal={planned.setsPlanned} /> : '—'}
+              progress={has ? { done: planned.setsDone, goal: planned.setsPlanned } : undefined}
+              hint={has ? coverage(planned.rows.length, planned.total) : 'pas encore de données comparables'}
+              tone={!has ? undefined : planned.setsDone >= planned.setsPlanned ? 'success' : 'warning'} />
+            <Tile label="Exercices faits / prévus" value={has ? <Ratio className="text-primary" done={planned.exercisesDone} goal={planned.exercisesPlanned} /> : '—'}
+              progress={has ? { done: planned.exercisesDone, goal: planned.exercisesPlanned } : undefined}
+              hint={has ? gaps || 'tous faits' : 'pas encore de données comparables'}
+              tone={!has ? undefined : planned.skipped || planned.partial ? 'warning' : planned.replaced ? undefined : 'success'} />
+          </Tiles>
+        </div>
       </div>
 
       {period === 'week' ? <ChartsLater /> : (

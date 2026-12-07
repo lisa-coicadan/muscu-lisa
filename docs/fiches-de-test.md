@@ -1780,6 +1780,22 @@ Fichiers : `src/lib/exerciseNormalize.ts`, `src/lib/equipment.ts`
 
 Fichiers : `src/components/AccountFlow.tsx`, `src/lib/cloudSync/`
 
+### T88 · Statistiques : résumé de la semaine, Volume et retour de fiche
+
+À faire sur « Muscu DEV ».
+
+1. « En un coup d'œil » : muscu et cardio de la semaine sur leur objectif, et les semaines d'affilée avec la meilleure série. Calendrier ne les affiche plus.
+2. Force : « Évolution moyenne » est entre « Exos en force » et « Meilleur e1RM ».
+3. Volume : « Nouveaux records », tonnage et pourcentage de répétitions. Toucher les records descend au mur.
+4. Descendre dans la page, ouvrir une fiche d'exercice ou une séance, revenir : on retrouve le même endroit.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/`, `src/components/CalendarTab.tsx`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
