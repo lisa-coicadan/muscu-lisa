@@ -83,3 +83,33 @@ describe('titres de séances écrits normalement', () => {
     expect(noms(`Push\n${push}\n\nFinisher\nDips 3x10`)).toHaveLength(1);
   });
 });
+
+describe('écritures demandées par Lisa (07/12)', () => {
+  const lire = (t: string) => parseMultiSessionNotes(t).map(s => [s.sessionName, s.exercises.map(e => [e.name, e.sets, e.reps, e.timed ? 's' : e.maxReps ? 'max' : ''].join('|'))]);
+
+  it('sans titre : « Séance 1 », aucun exercice perdu', () => {
+    expect(lire('Développé couché 3x8\nDips 3x10')).toEqual([['Séance 1', ['Développé couché|3|8|', 'Dips|3|10|']]]);
+  });
+  it('deux exercices séparés par une virgule', () => {
+    expect(lire('Push\nDéveloppé 3x8, Dips 3x10')).toEqual([['Push', ['Développé|3|8|', 'Dips|3|10|']]]);
+    expect(lire('Push\nDéveloppé couché, 3x8, 62,5kg')[0][1]).toHaveLength(1);
+  });
+  it('le nom sur une ligne, « 3x8 » sur la suivante', () => {
+    expect(lire('Push\nDéveloppé couché\n3x8\nDips\n4 séries de 10')).toEqual([['Push', ['Développé couché|3|8|', 'Dips|4|10|']]]);
+  });
+  it('les mots « séries » et « reps »', () => {
+    expect(lire('Bras\nCurl 3 séries 12 reps\nTriceps 12 reps 4 séries')).toEqual([['Bras', ['Curl|3|12|', 'Triceps|4|12|']]]);
+  });
+  it('ni symboles ni emojis dans les noms', () => {
+    expect(lire('## 💪 Push\n✅ Dips 3x10\n\n🔥 **Pull** 🔥\nRowing 3x10')).toEqual([['Push', ['Dips|3|10|']], ['Pull', ['Rowing|3|10|']]]);
+  });
+  it('« max », « 1min », « 1min30 » ; « 3/10 » reste à corriger à la main', () => {
+    expect(lire('Push\nPompes max\nTractions 3 x max\nGainage 1min\nPlanche 3x1min30')).toEqual([['Push', ['Pompes|0|0|max', 'Tractions|3|0|max', 'Gainage|0|60|s', 'Planche|3|90|s']]]);
+    expect(parseSessionNotes('Push\nDips 3/10').unrecognizedLines).toEqual(['Dips 3/10']);
+  });
+  it('une durée de cardio ou de repos ne devient pas un exercice', () => {
+    const r = parseSessionNotes('Push\nCourse 30min\nDips 3x10 repos 2min');
+    expect(r.exercises).toHaveLength(1);
+    expect(r.cardioLines).toEqual(['Course 30min']);
+  });
+});

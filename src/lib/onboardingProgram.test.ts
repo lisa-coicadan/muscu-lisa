@@ -116,3 +116,11 @@ describe('completeOnlyFeatures', () => {
     expect(completeOnlyFeatures(draftsFromNotes('PUSH\nDips 3x8\nPULL\nTractions 3x6'))).toEqual([]);
   });
 });
+
+describe('« max » écrit dans les notes', () => {
+  it('reste un maximum de répétitions même en mode Simple, sans conseiller le mode Complet', () => {
+    const d = draftsFromNotes('Push\nTractions 3 x max');
+    expect(completeOnlyFeatures(d)).toEqual([]);
+    expect(buildWorkoutTypes(d, 'simple', 'p')[0].exercises[0]).toMatchObject({ sets: 3, reps: 0, amrap: true });
+  });
+});

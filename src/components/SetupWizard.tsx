@@ -264,6 +264,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
           supersetGroupId: e.supersetGroupId,
           supersetRole: e.supersetRole,
           timed: e.timed,
+          amrap: e.maxReps || undefined,
         })),
       }));
     setWorkoutTypes(prev => [...prev, ...newTypes]);

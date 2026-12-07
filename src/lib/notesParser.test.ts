@@ -16,10 +16,10 @@ describe('parseSessionNotes', () => {
     expect(parseSessionNotes('séance 1 push :\nDéveloppé couché : 3x8').sessionName).toBe('push');
   });
 
-  it('always treats the first non-blank line as the session name, even if it looks like an exercise', () => {
+  it('a first line that is clearly an exercise is kept, and the session is called « Séance 1 » (Lisa, 07/12)', () => {
     const result = parseSessionNotes('Développé couché : 3x8');
-    expect(result.sessionName).toBe('Développé couché : 3x8');
-    expect(result.exercises).toHaveLength(0);
+    expect(result.sessionName).toBe('Séance 1');
+    expect(result.exercises).toHaveLength(1);
   });
 
   it('accepts "Nom : SxR", "Nom SxR" and "SxR Nom" order', () => {

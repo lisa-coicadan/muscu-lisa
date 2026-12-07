@@ -43,7 +43,7 @@ const WEEKLY_GOAL = 4;
 /** « 3 × 8 », « 3 × 45 s », ou « 5/3/1 » pour une ligne 5/3/1 sans séries écrites (jamais « ? × ? »). */
 const specLabel = (e: DraftSession['exercises'][number]): string => {
   if (e.method === '531' && !e.sets && !e.reps) return '5/3/1';
-  const reps = e.reps ? (e.timed ? `${e.reps} s` : `${e.reps}`) : '?';
+  const reps = e.maxReps ? 'max' : e.reps ? (e.timed ? `${e.reps} s` : `${e.reps}`) : '?';
   return `${e.sets || '?'} × ${reps}`;
 };
 
@@ -502,14 +502,14 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
 };
 
 /** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; on les demande sous l'exercice. */
-const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || !e.reps);
+const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));
 
 const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (sets: number, reps: number) => void }) => {
   const num = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g, ''), 10) || 0));
   const unit = exercise.timed ? 'secondes' : 'répétitions';
   // Ce qui manquait au départ est figé : les cases restent là pendant la frappe, puis l'encadré se referme doucement.
   const [askSets] = useState(!exercise.sets);
-  const [askReps] = useState(!exercise.reps);
+  const [askReps] = useState(!exercise.reps && !exercise.maxReps);
   const [closed, setClosed] = useState(false);
   const complete = !missingSpec(exercise);
   useEffect(() => {

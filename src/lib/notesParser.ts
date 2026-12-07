@@ -1,5 +1,5 @@
 // Parses freeform session notes into a structured workout. The first non-blank line is
-// always the session name. One exercise per line after that, order is flexible
+// the session name, unless it is clearly an exercise (the session is then "Séance N"). One exercise per line after that, order is flexible
 // ("Nom : SxR", "Nom SxR", "SxR Nom"). Weight is only recognized when followed by "kg"
 // (or introduced by "@" with a number above 10). "+" joins two exercises into a superset;
 // if the second clause has only one number, it's read as reps and inherits the set count
@@ -41,6 +41,8 @@ export interface ParsedExercise {
   dropset?: boolean;
   unilateral?: boolean;
   amrap?: boolean;
+  /** "Pompes max": as many reps as possible, kept even in Simple mode. */
+  maxReps?: boolean;
   /** Time-based exercise ("3x45s", "gainage 1 min"): `reps` then holds the SECONDS per set. */
   timed?: boolean;
   /** "Tractions ou tirage vertical" → ['Tractions', 'tirage vertical'] (name keeps the full text). */
@@ -64,7 +66,7 @@ interface Clause {
 }
 
 type Hints = Partial<
-  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'unilateral' | 'amrap' | 'timed'>
+  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
 >;
 
 const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*kg\b/i;
@@ -74,6 +76,9 @@ const REPS_ONLY_RE = /(?<!\d)[x×]\s*(\d+)/i; // e.g. "x12 tractions" — sets u
 const REPS_WORD_RE = /(?<![\d.,])(\d+)\s*(?:reps?|répétitions?|rép)\b/i; // e.g. "12 reps" — sets unknown
 const BULLET_RE = /^(?:[-*•–]|\d+[.)])\s*/;
 const BRACKETS_RE = /\[[^\]]*\]/g;
+const SYMBOLS_RE = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu;
+// Lines where a duration is not the length of a set.
+const NOT_A_SET_RE = /\b(?:course|footing|running|jogging|v[ée]lo|natation|nage|rameur|marche|elliptique|corde|cardio|tapis|stepper|hiit)\b|[ée]chauffement|[ée]tirement|retour au calme/i;
 const EDGE_PUNCT_RE = /^[:\-–—]+|[:\-–—]+$/g;
 
 const middle = (a: number, b: number) => Math.round((a + b) / 2);
@@ -84,7 +89,11 @@ const low = (a: number, _b: number) => a;
 // "[ ]" or "[x]") from a raw line, and collapses the resulting whitespace.
 function stripArtifacts(rawLine: string): string {
   return rawLine
+    .replace(/[✖✕]\uFE0F?/g, 'x')
+    .replace(SYMBOLS_RE, '')
     .trim()
+    .replace(/^#+\s*/, '')
+    .replace(/\*\*|__/g, '')
     .replace(BULLET_RE, '')
     .replace(BRACKETS_RE, '')
     .replace(/\s+/g, ' ')
@@ -229,6 +238,29 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   // Added weight ("lestées +10kg", "+" glued to the number): must not look like a superset
   text = text.replace(/(?<![\w)])\+(\d+(?:[.,]\d+)?\s*kg\b)/gi, ' $1');
 
+  // "3 séries 12 reps", "12 reps 3 séries", "3 séries"
+  text = text
+    .replace(/(\d+)\s*(?:reps?|r[ée]p[ée]titions?)\s*(?:[,x×]\s*)?(\d+)\s*(?:s[ée]ries?|series|sets?)(?![\p{L}])/giu, '$2x$1')
+    .replace(/(?<![\d.,])(\d+)\s*(?:s[ée]ries?|series|sets?)(?![\p{L}])\s*(?:(?:de|d'|of|x|×|,)\s*)?(?=\d|max)/giu, '$1x')
+    .replace(/(?<![\d.,])(\d+)\s*(?:s[ée]ries?|series|sets?)(?![\p{L}])(?=\s*(?:$|\(|[,;:]|\d+(?:[.,]\d+)?\s*kg))/giu, '$1x');
+
+  // "max" = as many reps as possible ("Pompes max", "3 x max"), never "charge max" or "training max"
+  const maxRe = /(?<!\b(?:training|charge|poids|rm|1rm)\s)(?:([x×])\s*)?(?<![\p{L}])max(?:imum)?(?![\p{L}])(?:\s*(?:de\s+)?(?:reps?|r[ée]p[ée]titions?))?(?=\s*(?:$|\(|[,;]|\d+(?:[.,]\d+)?\s*kg|\brepos\b))/iu;
+  if (!hints.method && maxRe.test(text)) {
+    hints.maxReps = true;
+    text = text.replace(maxRe, '$1');
+  }
+
+  // Minutes → seconds: "1min" → 60, "1min30" / "1'30" → 90
+  if (!hints.method && !NOT_A_SET_RE.test(text)) {
+    const rest = text.search(/\b(?:repos|pause|rest|tempo)\b/i);
+    const head = rest < 0 ? text : text.slice(0, rest);
+    text = head
+      .replace(/(?<![\d.,])(\d+)\s*(?:min(?:utes?)?|mn|['’′])\s*(\d{1,2})(?!\s*(?:[x×]|kg|\d))(?:\s*(?:sec\w*|s(?![\p{L}])))?/giu, (_m, a, b) => `${a * 60 + +b}s`)
+      .replace(/(?<![\d.,])(\d+)\s*(?:min(?:utes?)?|mn)(?![\p{L}\d])/giu, (_m, a) => `${a * 60}s`)
+      + (rest < 0 ? '' : text.slice(rest));
+  }
+
   // Time-based sets ("3x45s", "x 30 sec")
   text = text
     .replace(/([x×]\s*)(\d+)\s*[–-]\s*(\d+)(\s*(?:s|sec\w*)\b)/gi, (m, pre, a, b, post) =>
@@ -239,6 +271,13 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   if (tm) {
     hints.timed = true;
     text = text.replace(timeRe, `$1${parseInt(tm[2], 10)}`);
+  }
+  // A duration alone ("Gainage 60s"): seconds known, number of sets left to fill in
+  const alone = /(?<![\d.,x×]\s*)(?<![\d.,])(\d+)\s*(?:s|sec\w*)(?=\s*(?:$|\(|\brepos\b|,))/i;
+  const al = !tm && !hints.method && !NOT_A_SET_RE.test(text) ? text.match(alone) : null;
+  if (al) {
+    hints.timed = true;
+    text = text.replace(alone, `x${parseInt(al[1], 10)}`);
   }
 
   // Sets/reps spellings → "SxR"
@@ -378,7 +417,7 @@ function parseLine(line: string): ParsedLine | null {
   const { text, hints, explicitSuperset, tag, rounds } = extractHints(line);
   const hasMethod = hints.method !== undefined;
   const hasNumbers = /\d/.test(text);
-  if (!hasNumbers && !hasMethod) return null;
+  if (!hasNumbers && !hasMethod && !hints.maxReps) return null;
 
   const withHints = (ex: ParsedExercise): ParsedExercise => {
     const out: ParsedExercise = { ...ex, ...hints };
@@ -472,7 +511,7 @@ function parseLine(line: string): ParsedLine | null {
   const clause = parseClause(text);
   if (!clause) return null;
   if (clause.sets === undefined && clause.reps === undefined) {
-    if (!hasMethod) return null;
+    if (!hasMethod && !hints.maxReps) return null;
     clause.name = headName(text) || clause.name;
   }
   // EMOM: one set per minute
@@ -507,16 +546,42 @@ function cleanTitle(firstLine: string): string {
 const CARDIO_RE = /\b(?:course|footing|running|jogging|v[ée]lo|natation|nage|rameur|ramer|marche|elliptique|corde [àa] sauter|cardio|tapis|stepper|hiit)\b.*\d|\d+\s*(?:km|min(?:utes?)?)\b.*\b(?:course|footing|v[ée]lo|natation|rameur|marche|cardio)\b/i;
 const SUPERSET_HEADER_RE = /^(?:superset|SS)\s*[A-D]?\s*[:\-–—]?\s*$/i;
 
-function normalizeLines(text: string): string[] {
-  const out: string[] = [];
+// "Développé 3x8, Dips 3x10": two exercises when EVERY part has its own name and numbers.
+function splitList(line: string): string[] {
+  const parts = line.split(/\s*(?:;|,(?!\d)|(?<!\d),)\s*/).filter(Boolean);
+  if (parts.length < 2) return [line];
+  const isExercise = (p: string) =>
+    !/^(?:repos|pause|rest|tempo|rpe|rir|puis)\b/i.test(p) &&
+    /\d\s*[x×*]\s*(?:\d|max)|\d\s*(?:s[ée]ries?|sets?)|\bmax$|\d\s*(?:s|sec|min)\b/i.test(p) &&
+    (parseLine(p)?.exercises.every(e => /\p{L}{2}/u.test(e.name)) ?? false);
+  return parts.every(isExercise) ? parts : [line];
+}
+
+// "3x8", "4 séries de 8 à 60kg": numbers only, they belong to the name on the line above.
+const isSpecOnly = (line: string) =>
+  /\d\s*(?:[x×*]|s[ée]ries?|sets?|reps?)/i.test(line) &&
+  line.replace(/s[ée]ries?|sets?|reps?|r[ée]p[ée]titions?|repos|kg|secondes?|sec|min|max|de|à|[x×*@:.,;+'()\-–—\d\s]|s(?![\p{L}])/giu, '') === '';
+
+function readLines(text: string): { line: string; blankBefore: boolean }[] {
+  const out: { line: string; blankBefore: boolean }[] = [];
+  let blank = true;
   for (const raw of text.split('\n')) {
     const row = tableRowToLine(raw);
     if (row === null) continue; // header / separator row
     const line = stripArtifacts(row ?? raw);
-    if (line.length > 0) out.push(line);
+    if (line.length === 0) { blank = true; continue; }
+    const prev = out[out.length - 1];
+    if (prev && isSpecOnly(line) && !/\d/.test(prev.line) && !SECTION_RE.test(prev.line) && parseLine(prev.line) === null) {
+      prev.line = `${prev.line.replace(/\s*:$/, '')} ${line.replace(/^[:\-–—]\s*/, '')}`;
+    } else {
+      splitList(line).forEach((part, i) => out.push({ line: part, blankBefore: blank && i === 0 }));
+    }
+    blank = false;
   }
   return out;
 }
+
+const normalizeLines = (text: string): string[] => readLines(text).map(l => l.line);
 
 // Links "Superset A1 …" with the next "Superset A2 …" into one pair.
 function linkTaggedSupersets(tagged: { ex: ParsedExercise; tag?: string }[]): void {
@@ -537,13 +602,20 @@ function linkTaggedSupersets(tagged: { ex: ParsedExercise; tag?: string }[]): vo
   }
 }
 
-function parseLines(lines: string[]): ParseNotesResult {
+// A first line that is clearly an exercise means the notes have no title.
+const isExerciseLine = (line: string) =>
+  !SESSION_MARKER_RE.test(line) &&
+  /\d\s*(?:[x×*]|s[ée]ries?|sets?|reps?|kg)|[x×]\s*\d|\bmax\b/i.test(line) &&
+  (parseLine(line)?.exercises.every(e => /\p{L}{2}/u.test(e.name)) ?? false);
+
+function parseLines(lines: string[], number = 1): ParseNotesResult {
   if (lines.length === 0) {
     return { sessionName: null, exercises: [], unrecognizedLines: [] };
   }
 
-  const [firstLine, ...rest] = lines;
-  const sessionName = cleanTitle(firstLine);
+  const untitled = isExerciseLine(lines[0]);
+  const rest = untitled ? lines : lines.slice(1);
+  const sessionName = untitled ? `Séance ${number}` : cleanTitle(lines[0]);
 
   const tagged: { ex: ParsedExercise; tag?: string }[] = [];
   const unrecognizedLines: string[] = [];
@@ -614,7 +686,7 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   if (markerStarts.length >= 2) {
     return markerStarts.map((start, i) => {
       const end = i + 1 < markerStarts.length ? markerStarts[i + 1] : lines.length;
-      return parseLines(lines.slice(start, end));
+      return parseLines(lines.slice(start, end), i + 1);
     });
   }
 
@@ -626,21 +698,13 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   if (capsStarts.length >= 2) {
     return capsStarts.map((start, i) => {
       const end = i + 1 < capsStarts.length ? capsStarts[i + 1] : lines.length;
-      return parseLines(lines.slice(start, end));
+      return parseLines(lines.slice(start, end), i + 1);
     });
   }
 
   // Titles written normally ("Push", "Pull :"): a short line that is not an exercise, followed by an exercise,
   // and either a usual session name or the first line after a blank one.
-  const blankBefore: boolean[] = [];
-  let blank = true;
-  for (const raw of text.split('\n')) {
-    const row = tableRowToLine(raw);
-    if (row === null) continue;
-    if (stripArtifacts(row ?? raw).length === 0) { blank = true; continue; }
-    blankBefore.push(blank);
-    blank = false;
-  }
+  const blankBefore = readLines(text).map(l => l.blankBefore);
   const titleStarts = lines.reduce<number[]>((acc, line, i) => {
     const next = lines[i + 1];
     if (!next || !(parseLine(next) !== null || CARDIO_RE.test(next))) return acc;
@@ -654,7 +718,7 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
     return titleStarts.map((start, i) => {
       const end = i + 1 < titleStarts.length ? titleStarts[i + 1] : lines.length;
       // Whatever precedes the first title stays with it rather than being lost.
-      return parseLines(i === 0 ? [lines[start], ...lines.slice(0, start), ...lines.slice(start + 1, end)] : lines.slice(start, end));
+      return parseLines(i === 0 ? [lines[start], ...lines.slice(0, start), ...lines.slice(start + 1, end)] : lines.slice(start, end), i + 1);
     });
   }
 

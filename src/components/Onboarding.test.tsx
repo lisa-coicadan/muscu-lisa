@@ -22,6 +22,18 @@ const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES) => {
   fireEvent.click(u.getByText('Voir mes séances'));
 };
 
+describe('onboarding — « max »', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('s’affiche « 3 × max » sans réclamer de répétitions', () => {
+    const u = setup({ now: AFTER });
+    fireEvent.click(u.getByText('Commencer'));
+    pasteAndContinue(u, 'Push\nTractions 3 x max');
+    expect(u.getByText('3 × max')).toBeTruthy();
+    expect(u.queryByText(/Complète les lignes/)).toBeNull();
+  });
+});
+
 describe('onboarding — accueil', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 

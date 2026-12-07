@@ -133,7 +133,7 @@ export function buildWorkoutTypes(drafts: DraftSession[], mode: ExperienceMode, 
         ...(e.supersetGroupId ? { supersetGroupId: e.supersetGroupId, supersetRole: e.supersetRole } : {}),
         ...(e.unilateral ? { unilateral: true } : {}),
         ...(e.timed ? { timed: true } : {}),
-        ...(complete && e.amrap ? { amrap: true } : {}),
+        ...(e.maxReps || (complete && e.amrap) ? { amrap: true } : {}),
         ...(complete && e.dropset ? { dropSet: {} } : {}),
         ...(method ? { method } : {}),
       };

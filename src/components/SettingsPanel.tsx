@@ -339,6 +339,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         supersetGroupId: e.supersetGroupId,
         supersetRole: e.supersetRole,
         timed: e.timed,
+        amrap: e.maxReps || undefined,
       }));
       setWorkoutTypes(prev => prev.map(t => t.id === notesTargetId ? { ...t, exercises: parsedExercises } : t));
       setNotesTargetId(null);
@@ -387,6 +388,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           supersetGroupId: e.supersetGroupId,
           supersetRole: e.supersetRole,
           timed: e.timed,
+          amrap: e.maxReps || undefined,
         })),
         programId: activeProgramId ?? undefined,
       }));
