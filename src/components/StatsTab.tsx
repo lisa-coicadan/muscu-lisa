@@ -47,7 +47,10 @@ const formatHM = (minsRaw: number) => {
 const signedKg = (kg: number) => `${kg > 0 ? '+' : ''}${(Math.round(kg * 10) / 10).toLocaleString('fr-FR')} kg`;
 const gainTone = (kg: number) => (Math.round(kg * 10) > 0 ? 'text-success' : Math.round(kg * 10) < 0 ? 'text-destructive' : 'text-muted-foreground');
 
-const ago = (date: string) => (daysAgo(date) <= 0 ? "aujourd'hui" : `il y a ${daysAgo(date)} j`);
+const ago = (date: string, unit = 'j') => {
+  const n = daysAgo(date);
+  return n <= 0 ? "aujourd'hui" : `il y a ${n} ${unit === 'jours' && n === 1 ? 'jour' : unit}`;
+};
 
 type StatsView = 'Force' | 'Volume' | 'Cardio' | 'Régularité';
 
@@ -159,6 +162,13 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   });
   const weeks = goalWeeks(data, 'month', today);
 
+  // Un record porte le nom de sa variante (« … Haltères · unilatéral ») : l'historique, lui,
+  // se retrouve par le nom enregistré dans la série.
+  const openVariantHistory = (variant: string) => {
+    const set = data.sessions.flatMap(s => s.sets).find(s => resolveSetVariantName(s) === variant);
+    setHistoryExercise(splitEquipmentVariant(set?.exerciseName ?? variant).base);
+  };
+
   if (viewingSession) {
     return (
       <SessionDetailView
@@ -229,7 +239,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         <h2 id="stats-glance" className="mb-2 text-sm font-bold text-foreground">En un coup d'œil</h2>
         <Tiles columns={simple ? 2 : 3}>
           <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
-            hint={records === null ? 'pas encore de repère' : '30 derniers jours ›'}
+            hint={records === null ? 'pas encore de repère' : '30 jours\u00a0›'}
             onClick={records === null ? undefined : () => { setTab('Volume'); setJumpToRecords(true); }} />
           {!simple && (
             <Tile label="Évolution moyenne"
@@ -244,19 +254,28 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       </section>
 
       <Dialog open={gainOpen} onOpenChange={setGainOpen}>
-        <DialogContent className="max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
-          <DialogTitle className="pr-10 text-sm font-bold text-foreground">Évolution moyenne</DialogTitle>
-          <DialogDescription className="text-[11px]">1RM estimé : meilleur des 30 jours d'avant → meilleur des 30 derniers jours</DialogDescription>
+        <DialogContent
+          // Sans ça la croix reçoit la sélection à l'ouverture et garde son contour bleu.
+          onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
+          className="outline-none max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">Évolution moyenne des 30 derniers jours</DialogTitle>
+          <DialogDescription className="text-[11px]">1RM estimé</DialogDescription>
           <ul className="divide-y divide-border/40">
             {gainRows.map(r => (
-              <li key={r.name} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-foreground">
-                <span className="min-w-0">
-                  <span className="block">{r.name}</span>
-                  <span className="block text-[11px] tabular-nums text-muted-foreground">
-                    <span className="text-foreground">{formatWeightDisplay(r.from.value, r.name)}</span> ({shortDate(r.from.date)}) → <span className="text-foreground">{formatWeightDisplay(r.to.value, r.name)}</span> ({shortDate(r.to.date)})
+              <li key={r.name}>
+                <button type="button" onClick={() => setHistoryExercise(r.name)}
+                  className="flex min-h-14 w-full items-center gap-3 py-2 text-left text-sm text-foreground active:brightness-125">
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{r.name}</span>
+                    <span className="block text-[11px] tabular-nums text-muted-foreground">
+                      <span className="whitespace-nowrap"><span className="text-foreground">{formatWeightDisplay(r.from.value, r.name)}</span> ({ago(r.from.date, 'jours')})</span>
+                      {' → '}
+                      <span className="whitespace-nowrap"><span className="text-foreground">{formatWeightDisplay(r.to.value, r.name)}</span> ({ago(r.to.date, 'jours')})</span>
+                    </span>
                   </span>
-                </span>
-                <span className={`shrink-0 font-bold tabular-nums ${gainTone(r.kg)}`}>{signedKg(r.kg)}</span>
+                  <span className={`shrink-0 font-bold tabular-nums ${gainTone(r.kg)}`}>{signedKg(r.kg)}</span>
+                  <span aria-hidden className="shrink-0 text-accent-blue">›</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -380,7 +399,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           <ul aria-label="Nouveaux records" className="divide-y divide-border/40">
             {recordList?.map(r => (
               <li key={r.name}>
-                <button type="button" onClick={() => setHistoryExercise(splitEquipmentVariant(r.name).base)}
+                <button type="button" onClick={() => openVariantHistory(r.name)}
                   className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-foreground">{r.name}</span>
@@ -401,7 +420,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <ul aria-label="Records plus anciens" className="divide-y divide-border/40">
                 {olderPRs.map(pr => (
                   <li key={pr.name}>
-                    <button type="button" onClick={() => setHistoryExercise(splitEquipmentVariant(pr.name).base)}
+                    <button type="button" onClick={() => openVariantHistory(pr.name)}
                       className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm text-foreground">{pr.name}</span>

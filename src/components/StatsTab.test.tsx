@@ -67,18 +67,28 @@ describe('Stats — résumé et onglets', () => {
   it('« Évolution moyenne » ouvre le détail par exercice, que la croix referme', () => {
     demoStats();
     fireEvent.click(screen.getByRole('button', { name: /Évolution moyenne/ }));
-    const dialog = screen.getByRole('dialog', { name: 'Évolution moyenne' });
-    const rows = [...dialog.querySelectorAll('li > span:last-child')];
+    const dialog = screen.getByRole('dialog', { name: 'Évolution moyenne des 30 derniers jours' });
+    const rows = [...dialog.querySelectorAll('li button > span.font-bold')];
     expect(rows.length).toBeGreaterThan(0);
     rows.forEach(el => {
       const text = el.textContent!;
       expect(el.className).toContain(text.startsWith('+') ? 'text-success' : text.startsWith('-') ? 'text-destructive' : 'text-muted-foreground');
     });
     // De combien à combien, et à quelles dates.
-    expect(dialog.querySelector('li')!.textContent).toMatch(/kg \(.+\) → .*kg \(.+\)/);
+    expect(dialog.querySelector('li')!.textContent).toMatch(/kg \((il y a \d+ jours?|aujourd'hui)\) → .*kg \((il y a \d+ jours?|aujourd'hui)\)/);
+    // La croix ne reçoit pas la sélection à l'ouverture (pas de contour bleu).
+    expect(screen.getByRole('button', { name: 'Close' })).not.toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('toucher un exercice de l\'évolution ouvre sa fiche', () => {
+    demoStats();
+    fireEvent.click(screen.getByRole('button', { name: /Évolution moyenne/ }));
+    fireEvent.click(screen.getByRole('dialog').querySelector('li button')!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Force' })).not.toBeInTheDocument();
+  }, 20000);
 
   it('un nouveau record : poids en blanc, gain en vert', () => {
     demoStats();
@@ -173,6 +183,24 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText(/cette semaine/)).not.toBeInTheDocument();
     expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
     expect(screen.getByText("Semaines à l'objectif")).toBeInTheDocument();
+  });
+});
+
+describe('Stats — du record à l\'historique', () => {
+  beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('un record « Haltères · unilatéral » ouvre bien son historique', () => {
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    const session = (id: string, date: string, weight: number) => ({
+      id, date, workoutTypeId: 'a', workoutTypeName: 'Upper', startTime: 0,
+      sets: [{ exerciseId: 'e', exerciseName: 'Élévations latérales', equipment: 'halteres' as const, unilateral: true, setNumber: 1, reps: 8, weight, completed: true }],
+    });
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, sessions: [session('1', day(60), 5), session('2', day(2), 7)] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Volume');
+    fireEvent.click(screen.getByRole('list', { name: 'Nouveaux records' }).querySelector('button')!);
+    expect(screen.queryByText("Pas encore d'historique")).not.toBeInTheDocument();
+    expect(screen.queryByText('Pas encore d’historique')).not.toBeInTheDocument();
   });
 });
 

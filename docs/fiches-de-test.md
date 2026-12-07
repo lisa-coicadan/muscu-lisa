@@ -1692,7 +1692,7 @@ Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/ForceSection.tsx
 - Records : le poids en blanc, « +X kg » en vert.
 - Toucher « Évolution moyenne » : le détail par exercice s'ouvre, la croix le referme.
 - La pastille « Sauvegarde en ligne à vérifier » (ou « en attente ») disparaît après environ 3 secondes et dit « ouvre Mon compte ».
-- Dans « Évolution moyenne » : chaque exercice montre l'ancien et le nouveau 1RM estimé avec leurs dates. Il compare les 30 derniers jours aux 30 jours d'avant ; un exercice pas fait sur les deux périodes n'apparaît pas.
+- Dans « Évolution moyenne » : chaque exercice montre l'ancien et le nouveau 1RM estimé avec leurs dates. La fenêtre dit « il y a X jours » ; toucher un exercice ouvre sa fiche ; la croix n'a pas de contour bleu. Toucher un record ouvre son historique, même en haltères ou unilatéral. Il compare les 30 derniers jours aux 30 jours d'avant ; un exercice pas fait sur les deux périodes n'apparaît pas.
 - Au-dessus des records : « 1RM estimé ». Dans Amis : « Mon compte » écrit à côté de l'icône.
 - Cardio : sous chaque graphique, la sortie ou semaine choisie à gauche, la moyenne à droite, sur 1 mois, 3 mois ou tout (menu « Graphiques »).
 
