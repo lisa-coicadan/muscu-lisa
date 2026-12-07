@@ -3,7 +3,6 @@ import { currentChannel } from '@/lib/appChannel';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
 import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDistance } from '@/lib/cardio';
-import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
@@ -12,6 +11,9 @@ import RememberedScreen from './RememberedScreen';
 import FeelingPicker from './FeelingPicker';
 import LegacyDifficulty from './LegacyDifficulty';
 import FeelingLine from './FeelingLine';
+import DurationWheels from './DurationWheels';
+import DaySheet from './DaySheet';
+import { monthGoal } from '@/lib/monthGoal';
 import { FeelingRecord } from '@/lib/feeling';
 
 interface CalendarTabProps {
@@ -39,6 +41,8 @@ interface CardioEditDraft {
   notes: string;
 }
 
+const CARDIO_SHORT: Record<CardioActivityType, string> = { 'Course à pied': 'Course', Natation: 'Nage', 'Vélo': 'Vélo', Hyrox: 'Hyrox', Autre: 'Autre' };
+
 const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDeleteCardioSession, onUpdateCardioSession, onUpdateData }: CalendarTabProps) => {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -47,10 +51,6 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   const [confirmDeleteCardioId, setConfirmDeleteCardioId] = useState<string | null>(null);
   const [editingCardio, setEditingCardio] = useState<CardioSession | null>(null);
   const [cardioDraft, setCardioDraft] = useState<CardioEditDraft | null>(null);
-  // Reveals the "which séance ?" picker for a test-1RM day plan — separate from the normal
-  // planning pills so picking a type there doesn't ambiguously mean "normal" vs "test".
-  const [testMaxPickerOpen, setTestMaxPickerOpen] = useState(false);
-
   const openCardioEdit = (cardio: CardioSession) => {
     const totalSeconds = Math.round(cardio.durationMinutes * 60);
     const distanceDisplay = cardio.distanceKm === undefined
@@ -137,11 +137,6 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     t => !t.hidden && (!data.activeProgramId || !t.programId || t.programId === data.activeProgramId)
   );
 
-  // A "jour de test 1RM" only makes sense on a séance that actually contains a
-  // Force-eligible movement (Squat/DC/SDT/Tractions lestées/Dips lestés/Muscle up) — no
-  // point testing a max on a séance made only of hypertrophy accessories.
-  const forceEligibleWorkoutTypes = activeWorkoutTypes.filter(t => t.exercises.some(isForceFocusExercise));
-
   // One planned entry per day — a fresh pick on an already-planned day replaces it.
   const plannedByDate = useMemo(() => {
     const map: Record<string, PlannedSession> = {};
@@ -149,9 +144,9 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     return map;
   }, [data.plannedSessions]);
 
-  const setPlannedSession = (date: string, workoutTypeId: string, testMaxMode?: boolean) => {
+  const setPlannedSession = (date: string, plan: Omit<PlannedSession, 'id' | 'date'>) => {
     const others = (data.plannedSessions || []).filter(p => p.date !== date);
-    onUpdateData({ plannedSessions: [...others, { id: `planned-${Date.now()}`, date, workoutTypeId, ...(testMaxMode ? { testMaxMode: true } : {}) }] });
+    onUpdateData({ plannedSessions: [...others, { id: `planned-${Date.now()}`, date, ...plan }] });
   };
 
   const removePlannedSession = (date: string) => {
@@ -186,26 +181,11 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   // pas encore la nouvelle page : elle les garde ici.
   const goalsInStats = currentChannel() === 'dev';
 
-  const thisMonthSessions = data.sessions.filter(s => {
-    const d = new Date(s.date);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-  // Unlike the weekly goal above (strength-only, cardio has its own goal/bar), this is a
-  // simple activity total for the month — cardio belongs in it too.
-  const thisMonthCardioSessions = (data.cardioSessions || []).filter(s => {
-    const d = new Date(s.date);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  });
-
-  const lastMonthRef = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonthSessions = data.sessions.filter(s => {
-    const d = new Date(s.date);
-    return d.getMonth() === lastMonthRef.getMonth() && d.getFullYear() === lastMonthRef.getFullYear();
-  });
-  const lastMonthCardioSessions = (data.cardioSessions || []).filter(s => {
-    const d = new Date(s.date);
-    return d.getMonth() === lastMonthRef.getMonth() && d.getFullYear() === lastMonthRef.getFullYear();
-  });
+  // Compteur du mois affiché : muscu et cardio ensemble.
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const monthDone = data.sessions.filter(s => s.date.startsWith(monthKey)).length
+    + (data.cardioSessions || []).filter(s => s.date.startsWith(monthKey)).length;
+  const monthTarget = monthGoal(data.weeklyGoal, cardioWeeklyGoal, year, month);
 
   const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1));
@@ -215,7 +195,6 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
 
   // Every day click opens the day sheet
   const handleDayClick = (dateStr: string) => {
-    setTestMaxPickerOpen(false);
     setSelectedDate(dateStr);
   };
 
@@ -244,13 +223,13 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
   }
 
   // Day bottom sheet
-  if (selectedDate) {
+  const hasLogs = !!selectedDate && !!(sessionsByDate[selectedDate]?.length || cardioByDate[selectedDate]?.length);
+
+  if (selectedDate && hasLogs) {
     const daySessions = sessionsByDate[selectedDate] || [];
     const dayCardioSessions = cardioByDate[selectedDate] || [];
     const dateLabel = new Date(selectedDate + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', month: 'long', day: 'numeric' });
     const isFutureDate = selectedDate > today;
-    const isToday = selectedDate === today;
-    const plannedForDay = plannedByDate[selectedDate];
 
     return (
       <SwipeBackScreen under="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade" onClose={() => setSelectedDate(null)}>
@@ -375,25 +354,12 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
               />
 
               <label className="text-xs text-muted-foreground mb-1.5 block">Durée</label>
-              <div className="flex items-center gap-1.5 mb-3">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={cardioDraft.durationMin}
-                  onChange={e => setCardioDraft({ ...cardioDraft, durationMin: e.target.value })}
-                  className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none font-mono text-center"
-                  aria-label="Minutes"
+              <div className="mb-3">
+                <DurationWheels
+                  withSeconds
+                  totalSeconds={(parseInt(cardioDraft.durationMin, 10) || 0) * 60 + (parseInt(cardioDraft.durationSec, 10) || 0)}
+                  onChange={total => setCardioDraft({ ...cardioDraft, durationMin: String(Math.floor(total / 60)), durationSec: String(total % 60) })}
                 />
-                <span className="text-muted-foreground text-xs shrink-0">min</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={cardioDraft.durationSec}
-                  onChange={e => setCardioDraft({ ...cardioDraft, durationSec: e.target.value })}
-                  className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none font-mono text-center"
-                  aria-label="Secondes"
-                />
-                <span className="text-muted-foreground text-xs shrink-0">sec</span>
               </div>
 
               <label className="text-xs text-muted-foreground mb-1.5 block">
@@ -449,12 +415,6 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
             <h1 className="text-xl font-bold text-foreground">{dateLabel}</h1>
           </div>
         </div>
-
-        {daySessions.length === 0 && dayCardioSessions.length === 0 && (
-          <div className="glass-card p-8 text-center mb-6">
-            <p className="text-muted-foreground text-sm">Aucune séance ce jour-là</p>
-          </div>
-        )}
 
         {dayCardioSessions.length > 0 && (
           <div className="space-y-3 mb-6">
@@ -524,90 +484,6 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           ))}
         </div>
 
-        {(isFutureDate || isToday) && daySessions.length === 0 && (
-          plannedForDay ? (
-            <div className={`glass-card p-4 mb-6 ${plannedForDay.testMaxMode ? 'border border-warning/30 bg-warning/5' : ''}`}>
-              <h3 className={`text-sm font-bold mb-3 ${plannedForDay.testMaxMode ? 'text-warning' : 'text-foreground'}`}>
-                {plannedForDay.testMaxMode ? '🎯 Test 1RM' : 'Planifier une séance'}
-              </h3>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {!plannedForDay.testMaxMode && (
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: `hsl(${getColorForType(plannedForDay.workoutTypeId)})` }} />
-                  )}
-                  <span className="text-sm text-foreground font-medium">
-                    {data.workoutTypes.find(t => t.id === plannedForDay.workoutTypeId)?.name || plannedForDay.workoutTypeId}
-                  </span>
-                </div>
-                <button
-                  onClick={() => removePlannedSession(selectedDate)}
-                  className="text-xs text-muted-foreground underline touch-target px-2 py-1"
-                >
-                  Retirer
-                </button>
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-3">
-                Juste un repère visuel — aucune série n'est enregistrée. Disparaît automatiquement si non réalisée le jour venu.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="glass-card p-4 mb-4">
-                <h3 className="text-sm font-bold text-foreground mb-3">Planifier une séance</h3>
-                <div className="flex flex-wrap gap-2">
-                  {activeWorkoutTypes.map(wt => (
-                    <button
-                      key={wt.id}
-                      onClick={() => { setPlannedSession(selectedDate, wt.id); setSelectedDate(null); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary text-xs font-medium text-foreground active:scale-95 transition-transform"
-                    >
-                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: `hsl(${wt.color})` }} />
-                      {wt.name}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-3">
-                  Juste un repère visuel — aucune série n'est enregistrée. Disparaît automatiquement si non réalisée le jour venu.
-                </p>
-              </div>
-
-              {!isSimpleMode(data) && forceEligibleWorkoutTypes.length > 0 && (
-              <div className="glass-card p-4 mb-6">
-                {testMaxPickerOpen ? (
-                  <>
-                    <h3 className="text-sm font-bold text-warning mb-3">Quelle séance tester en 1RM ?</h3>
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      {forceEligibleWorkoutTypes.map(wt => (
-                        <button
-                          key={wt.id}
-                          onClick={() => { setPlannedSession(selectedDate, wt.id, true); setTestMaxPickerOpen(false); setSelectedDate(null); }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-warning/10 border border-warning/30 text-xs font-medium text-warning active:scale-95 transition-transform"
-                        >
-                          {wt.name}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => setTestMaxPickerOpen(false)}
-                      className="text-xs text-muted-foreground underline touch-target px-2 py-1"
-                    >
-                      Annuler
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    onClick={() => setTestMaxPickerOpen(true)}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold bg-warning/10 border border-warning/30 text-warning touch-target active:scale-95 transition-transform"
-                  >
-                    🎯 Jour de test — tester un 1RM
-                  </button>
-                )}
-              </div>
-              )}
-            </>
-          )
-        )}
-
         {!isFutureDate && (
           <button
             onClick={() => {
@@ -626,9 +502,8 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
     <RememberedScreen id="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade">
       <h1 className="text-2xl font-bold text-foreground mb-4">Calendrier</h1>
 
-      <div className={`grid gap-3 mb-6 ${goalsInStats ? 'grid-cols-1' : 'grid-cols-2'}`}>
         {!goalsInStats && (
-        <div className="glass-card p-3">
+        <div className="glass-card p-3 mb-4">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-medium text-muted-foreground">Cette semaine</span>
             <span className="text-xs font-bold text-foreground">
@@ -658,19 +533,25 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           </div>
         </div>
         )}
-        <div className="glass-card p-3">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-medium text-muted-foreground">Ce mois-ci</span>
+
+      {monthTarget > 0 && (
+        <div className="mb-5" role="group" aria-label={`Objectif du mois : ${monthDone} séances sur ${monthTarget}`}>
+          <div className="flex items-end gap-3 mb-2.5">
+            <span className="text-5xl font-bold leading-none tracking-tight text-success tabular-nums">
+              {Math.floor((monthDone / monthTarget) * 100)}<span className="text-2xl">%</span>
+            </span>
+            <p className="text-xs text-muted-foreground">
+              <span className="block text-sm font-bold text-foreground">de l'objectif du mois</span>
+              {monthDone} séance{monthDone > 1 ? 's' : ''} sur {monthTarget}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-2xl font-bold text-primary">{thisMonthSessions.length + thisMonthCardioSessions.length}</span>
-            <span className="text-[10px] text-muted-foreground">séances</span>
+          <div className="flex gap-0.5" aria-hidden="true">
+            {Array.from({ length: monthTarget }, (_, i) => (
+              <span key={i} className={`h-2.5 flex-1 rounded-sm transition-colors duration-500 ${i < monthDone ? 'bg-success' : 'bg-progress-track'}`} />
+            ))}
           </div>
-          <p className="text-[9px] text-muted-foreground mt-1">
-            Le mois dernier : {lastMonthSessions.length + lastMonthCardioSessions.length} séance{lastMonthSessions.length + lastMonthCardioSessions.length > 1 ? 's' : ''}
-          </p>
         </div>
-      </div>
+      )}
 
       <div className="flex items-center justify-between mb-4">
         <button onClick={prevMonth} aria-label="Mois précédent" className="touch-target p-2 text-muted-foreground">
@@ -699,61 +580,53 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           const cardioSessions = cardioByDate[dateStr] || [];
           const hasDeload = sessions.some(s => s.isDeload);
           const isToday = dateStr === today;
-          const planned = sessions.length === 0 ? plannedByDate[dateStr] : undefined;
+          const planned = sessions.length === 0 && cardioSessions.length === 0 ? plannedByDate[dateStr] : undefined;
+          const plannedName = planned && (planned.cardio?.activityType ?? data.workoutTypes.find(t => t.id === planned.workoutTypeId)?.name ?? '');
           const dayLabel = new Date(dateStr + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
           const sessionsLabel = sessions.length === 0
-            ? (planned ? `${planned.testMaxMode ? 'test 1RM prévu' : 'séance prévue'} : ${data.workoutTypes.find(t => t.id === planned.workoutTypeId)?.name || ''}` : 'aucune séance')
+            ? (planned ? `${planned.testMaxMode ? 'test 1RM prévu' : 'séance prévue'} : ${plannedName}` : 'aucune séance')
             : `${sessions.length} séance${sessions.length > 1 ? 's' : ''} : ${sessions.map(s => s.workoutTypeName).join(', ')}`;
           const cardioLabel = cardioSessions.length > 0 ? `, ${cardioSessions.length} activité${cardioSessions.length > 1 ? 's' : ''} cardio` : '';
+
+          // Muscu : pavé plein. Cardio : rond cerclé avec le sport. Prévu : pointillés.
+          const cardioType = cardioSessions[0]?.activityType ?? planned?.cardio?.activityType;
+          const CardioIcon = CARDIO_ACTIVITY_TYPES.find(a => a.type === cardioType)?.icon || Activity;
+          const strength = sessions[0];
+          const short = (name: string) => name.split(' ')[0].slice(0, 8);
+          const plannedColor = planned?.testMaxMode ? 'var(--warning)' : planned && getColorForType(planned.workoutTypeId);
+          const shape = strength ? 'rounded-xl text-background'
+            : cardioSessions.length ? 'rounded-full border-2 border-accent-blue text-accent-blue'
+            : planned?.cardio ? 'rounded-full border-2 border-dashed border-accent-blue text-accent-blue'
+            : planned ? 'rounded-xl border-2 border-dashed' : 'rounded-xl active:bg-secondary';
 
           return (
             <button
               key={dayNum}
               onClick={() => handleDayClick(dateStr)}
               aria-label={`${dayLabel}${isToday ? ' (aujourd\'hui)' : ''} — ${sessionsLabel}${cardioLabel}`}
-              className={`relative aspect-square flex flex-col items-center justify-center rounded-xl transition-colors touch-target ${
-                isToday && sessions.length === 0 ? 'bg-primary/20 ring-1 ring-primary' : isToday ? 'ring-1 ring-primary' : 'active:bg-secondary'
-              } ${planned ? 'border border-dashed' : ''}`}
-              style={sessions.length > 0 ? {
-                // A deload day's own workout-type color would look identical to any other
-                // day and defeat the point of being able to spot recovery weeks at a
-                // glance — orange wins over whatever color that session's type normally is.
-                backgroundColor: hasDeload ? 'hsl(var(--warning) / 0.3)' : `hsl(${getColorForType(sessions[0].workoutTypeId)} / 0.25)`,
-              } : planned ? {
-                // Lower alpha than a real logged day (0.25) so a planned day reads as
-                // tentative/translucent, never mistaken for a completed session. A test-1RM
-                // day uses --warning instead of the séance's own color, same convention as
-                // the "🎯 Tester un 1RM" button in WorkoutTab.
-                backgroundColor: planned.testMaxMode ? 'hsl(var(--warning) / 0.15)' : `hsl(${getColorForType(planned.workoutTypeId)} / 0.12)`,
-                borderColor: planned.testMaxMode ? 'hsl(var(--warning) / 0.6)' : `hsl(${getColorForType(planned.workoutTypeId)} / 0.5)`,
-              } : undefined}
+              className={`relative h-[62px] flex flex-col items-center justify-center gap-0.5 touch-target ${shape}`}
+              style={strength ? {
+                // La semaine de récupération garde sa couleur propre, quelle que soit la séance.
+                backgroundColor: hasDeload ? 'hsl(var(--warning))' : `hsl(${getColorForType(strength.workoutTypeId)})`,
+              } : planned && !planned.cardio ? { borderColor: `hsl(${plannedColor})`, color: `hsl(${plannedColor})` } : undefined}
             >
-              {/* Outline rather than a fill so a cardio day can be superimposed on a
-                  strength day's background color instead of fighting over it. */}
-              {cardioSessions.length > 0 && (() => {
-                const Icon = CARDIO_ACTIVITY_TYPES.find(a => a.type === cardioSessions[0].activityType)?.icon || Activity;
-                return (
-                  <>
-                    <div className="absolute inset-0 rounded-xl border-2 border-accent-blue pointer-events-none" />
-                    <div className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-accent-blue flex items-center justify-center pointer-events-none">
-                      <Icon size={8} strokeWidth={2.5} className="text-black" />
-                    </div>
-                  </>
-                );
-              })()}
-              <span className={`text-sm ${isToday ? 'font-bold text-primary' : sessions.length > 0 ? 'font-semibold text-foreground' : 'text-foreground'}`}>
+              <span className={`text-sm leading-5 ${isToday ? 'min-w-6 rounded-md bg-foreground text-background font-bold' : strength ? 'font-bold' : 'text-foreground'}`}>
                 {dayNum}
               </span>
-              {sessions.length > 1 && (
-                <div className="flex gap-0.5 mt-0.5">
-                  {sessions.slice(1, 4).map((s, si) => (
-                    <div
-                      key={si}
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: `hsl(${getColorForType(s.workoutTypeId)})` }}
-                    />
-                  ))}
-                </div>
+              {strength ? (
+                <span className="text-[9px] tracking-tight font-bold leading-none">{short(strength.workoutTypeName)}{sessions.length > 1 ? ` +${sessions.length - 1}` : ''}</span>
+              ) : cardioType ? (
+                <>
+                  <CardioIcon size={13} aria-hidden="true" />
+                  <span className="text-[9px] font-bold leading-none">{CARDIO_SHORT[cardioType]}</span>
+                </>
+              ) : planned ? (
+                <span className="text-[9px] tracking-tight font-bold leading-none">{short(plannedName)}</span>
+              ) : null}
+              {strength && cardioSessions.length > 0 && (
+                <span className="absolute -top-1 -right-0.5 w-5 h-5 rounded-full bg-accent-blue border-2 border-background flex items-center justify-center text-background">
+                  <CardioIcon size={10} strokeWidth={2.5} aria-hidden="true" />
+                </span>
               )}
             </button>
           );
@@ -770,8 +643,12 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
             </div>
           ))}
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-sm border-2 border-accent-blue" />
+          <div className="w-2.5 h-2.5 rounded-full border-2 border-accent-blue" />
           <span className="text-xs text-muted-foreground">Cardio</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-2.5 h-2.5 rounded-sm border border-dashed border-muted-foreground" />
+          <span className="text-xs text-muted-foreground">Prévu</span>
         </div>
         {!isSimpleMode(data) && (
           <div className="flex items-center gap-1.5">
@@ -780,6 +657,25 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
           </div>
         )}
       </div>
+
+      {selectedDate && !hasLogs && (
+        <DaySheet
+          key={selectedDate}
+          date={selectedDate}
+          today={today}
+          workoutTypes={activeWorkoutTypes}
+          planned={plannedByDate[selectedDate]}
+          plannedName={data.workoutTypes.find(t => t.id === plannedByDate[selectedDate]?.workoutTypeId)?.name}
+          onPlan={plan => { setPlannedSession(selectedDate, plan); setSelectedDate(null); }}
+          onRemove={() => { removePlannedSession(selectedDate); setSelectedDate(null); }}
+          onLogStrength={() => onDaySelect(selectedDate)}
+          onLogCardio={cardio => {
+            onUpdateData({ cardioSessions: [...(data.cardioSessions || []), { ...cardio, id: `cardio-${Date.now()}`, date: selectedDate }] });
+            setSelectedDate(null);
+          }}
+          onClose={() => setSelectedDate(null)}
+        />
+      )}
     </RememberedScreen>
   );
 };

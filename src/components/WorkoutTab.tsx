@@ -1,3 +1,4 @@
+import DurationWheels from './DurationWheels';
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
 import { comparisonKey } from '@/lib/statsPage';
 import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise } from '@/lib/types';
@@ -336,7 +337,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       distanceKm: cardioDistanceKm,
       ...cardioMood,
     };
-    onUpdateData({ cardioSessions: [...(data.cardioSessions || []), session] });
+    const donePlan = data.plannedSessions?.find(p => p.date === session.date && p.cardio?.activityType === session.activityType);
+    onUpdateData({
+      cardioSessions: [...(data.cardioSessions || []), session],
+      ...(donePlan ? { plannedSessions: data.plannedSessions!.filter(p => p.id !== donePlan.id) } : {}),
+    });
     resetCardioForm();
     setMode('select');
     onClearSelectedDate?.();
@@ -2669,28 +2674,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
         <div className="glass-card p-4 mb-4">
           <label className="text-xs text-muted-foreground mb-1.5 block">Durée</label>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="number"
-              inputMode="numeric"
-              value={cardioDurationMin}
-              onChange={e => setCardioDurationMin(e.target.value)}
-              placeholder="30"
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center text-lg"
-              aria-label="Minutes"
-            />
-            <span className="text-muted-foreground text-xs shrink-0">min</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={cardioDurationSec}
-              onChange={e => setCardioDurationSec(e.target.value)}
-              placeholder="00"
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center text-lg"
-              aria-label="Secondes"
-            />
-            <span className="text-muted-foreground text-xs shrink-0">sec</span>
-          </div>
+          <DurationWheels
+            withSeconds
+            totalSeconds={Math.round(cardioDurationMinutes * 60)}
+            onChange={total => {
+              setCardioDurationMin(total >= 60 ? String(Math.floor(total / 60)) : '');
+              setCardioDurationSec(total % 60 ? String(total % 60) : '');
+            }}
+          />
         </div>
 
         <div className="glass-card p-4 mb-4">

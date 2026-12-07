@@ -65,7 +65,7 @@ describe.each([
     fireEvent.click(button('Oui, quitter sans enregistrer'));
     expect(form()).not.toBeInTheDocument();
     fireEvent.click(button(/activité cardio/i));
-    expect(minutes().value).toBe('');
+    expect(minutes().value).toBe('0'); // les molettes partent de 0
   });
 });
 

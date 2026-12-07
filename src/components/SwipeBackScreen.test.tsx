@@ -34,6 +34,9 @@ function swipe(el: Element, { from = 5, to = 200, ms = 600 } = {}) {
 
 const backButton = (name: string | RegExp) => screen.queryByRole('button', { name });
 
+// La page d'un jour ne s'ouvre que s'il a une séance enregistrée (sinon : le volet du bas).
+const loggedOn15 = { id: 'c15', date: `${new Date().toISOString().slice(0, 8)}15`, activityType: 'Vélo' as const, durationMinutes: 30 };
+
 describe('Glissement de fermeture', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -107,7 +110,7 @@ describe('Glissement de fermeture', () => {
 
   describe('pages à flèche retour', () => {
     it('vue d\'un jour du calendrier, y compris à la deuxième ouverture', () => {
-      render(<CalendarTab data={data} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+      render(<CalendarTab data={{ ...data, cardioSessions: [loggedOn15] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
       for (let i = 0; i < 2; i++) {
         fireEvent.click(screen.getByText('15'));
         const arrow = backButton('Retour au calendrier')!;

@@ -297,6 +297,8 @@ export interface PlannedSession {
   // Purely indicative: this planned day is a "test 1RM" day rather than a normal session.
   // Never auto-triggers anything in WorkoutTab, just a calendar reminder + a banner.
   testMaxMode?: boolean;
+  // Cardio prévu (workoutTypeId vaut alors ''). Durée et distance sont des objectifs facultatifs.
+  cardio?: { activityType: CardioActivityType; durationMinutes?: number; distanceKm?: number };
 }
 
 // A tested (not estimated) 1RM — a single rep actually performed at RPE 9-10, either

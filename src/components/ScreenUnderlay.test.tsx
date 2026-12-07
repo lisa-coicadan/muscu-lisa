@@ -28,6 +28,9 @@ const underlay = () => document.querySelector('[data-screen-underlay]') as HTMLE
 const veil = () => Number((document.querySelector('[data-underlay-veil]') as HTMLElement).style.opacity);
 const arrow = (name: string) => screen.getByRole('button', { name });
 
+// La page d'un jour ne s'ouvre que s'il a une séance enregistrée (sinon : le volet du bas).
+const loggedOn15 = { id: 'c15', date: `${new Date().toISOString().slice(0, 8)}15`, activityType: 'Vélo' as const, durationMinutes: 30 };
+
 describe('Page précédente visible pendant le glissement', () => {
   beforeEach(() => {
     forgetScreens();
@@ -41,7 +44,7 @@ describe('Page précédente visible pendant le glissement', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   const openDay = () => {
-    render(<CalendarTab data={data} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    render(<CalendarTab data={{ ...data, cardioSessions: [loggedOn15] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
     fireEvent.click(screen.getByText('15'));
     return arrow('Retour au calendrier');
   };
