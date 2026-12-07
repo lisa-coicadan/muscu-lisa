@@ -79,7 +79,7 @@ export const SectionHead = ({ title, caption, period, onPeriod }: {
       <h2 className="text-xl font-bold tracking-tight text-foreground">{title}</h2>
       {period && onPeriod && (
         <Picker compact label="Période" value={period} onChange={onPeriod}
-          options={(Object.keys(PERIOD_LABELS) as Period[]).map(p => ({ value: p, label: PERIOD_LABELS[p] }))} />
+          options={(['week', 'month', 'all'] as const).map(p => ({ value: p, label: PERIOD_LABELS[p] }))} />
       )}
     </div>
     <p className="text-xs text-muted-foreground">{caption}</p>
@@ -98,8 +98,9 @@ export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs leading-relaxed text-muted-foreground">{children}</p>
 );
 
-export const Readout = ({ date, value, source, tone, onOpen, note }: {
+export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
   date: string; value: string; source: string; tone: Tone; onOpen?: () => void; note?: ReactNode;
+  average?: { value: string; source: string };
 }) => (
   <div className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-2.5" aria-live="polite">
     <div className="min-w-0 flex-1">
@@ -108,6 +109,13 @@ export const Readout = ({ date, value, source, tone, onOpen, note }: {
       {note}
       <p className="text-[11px] text-muted-foreground">{source}</p>
     </div>
+    {average && (
+      <div className="min-w-0 flex-1 self-stretch border-l border-border pl-3 text-right">
+        <p className="text-[11px] text-muted-foreground">Moyenne</p>
+        <p className="text-lg font-bold leading-tight tabular-nums text-foreground">{average.value}</p>
+        <p className="text-[11px] text-muted-foreground">{average.source}</p>
+      </div>
+    )}
     {onOpen && (
       <button type="button" onClick={onOpen} className="btn-secondary-outline min-h-11 shrink-0 rounded-xl px-5 text-sm font-semibold active:scale-[0.97] transition-transform">
         Voir

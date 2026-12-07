@@ -9,8 +9,8 @@ import { calculatePaceMinPerKm } from './cardio';
 import { goalForWeek } from './goalHistory';
 import { comparePlan, PlanComparison } from './sessionPlan';
 
-export type Period = 'week' | 'month' | 'all';
-export const PERIOD_LABELS: Record<Period, string> = { week: '7 jours', month: '30 jours', all: 'Tout' };
+export type Period = 'week' | 'month' | 'quarter' | 'all';
+export const PERIOD_LABELS: Record<Period, string> = { week: '7 jours', month: '30 jours', quarter: '3 mois', all: 'Tout' };
 
 // Dates 'YYYY-MM-DD' manipulées en UTC pur (même règle que deload.ts).
 const toUtc = (d: string) => new Date(d + 'T00:00:00Z');
@@ -28,7 +28,7 @@ export const shortDate = (d: string) =>
 
 // 7 et 30 jours glissants, aujourd'hui compris (jamais vide le lundi) ; Tout = pas de borne.
 export const periodStart = (period: Period, today: string): string | null =>
-  period === 'week' ? addDays(today, -6) : period === 'month' ? addDays(today, -29) : null;
+  period === 'week' ? addDays(today, -6) : period === 'month' ? addDays(today, -29) : period === 'quarter' ? addDays(today, -89) : null;
 
 export const inPeriod = (date: string, period: Period, today: string) => {
   const start = periodStart(period, today);
@@ -175,15 +175,20 @@ export function averageLevel(levels: (LevelKey | null)[]): { label: string; coun
 // Progression moyenne en kg : meilleur 1RM estimé des 30 derniers jours moins le meilleur d'avant,
 // pour les mouvements qui ont les deux. En kg et non en % : au poids du corps, la charge ajoutée
 // peut être proche de zéro ou négative.
-export function recentGain(points: ForcePoint[], today: string): number | null {
+// Les deux repères comparés : le meilleur d'avant les 30 jours et le meilleur depuis, avec leurs dates.
+export function recentBests(points: ForcePoint[], today: string): { from: ForcePoint; to: ForcePoint } | null {
   const start = addDays(today, -29);
-  const recent = points.filter(p => p.date >= start && p.date <= today).map(p => p.value);
-  const before = points.filter(p => p.date < start).map(p => p.value);
-  return recent.length && before.length ? Math.max(...recent) - Math.max(...before) : null;
+  const best = (list: ForcePoint[]) => list.reduce((a, p) => (p.value > a.value ? p : a));
+  const recent = points.filter(p => p.date >= start && p.date <= today);
+  const before = points.filter(p => p.date < start);
+  return recent.length && before.length ? { from: best(before), to: best(recent) } : null;
 }
 
 export function averageGain(histories: ForcePoint[][], today: string): { kg: number; count: number } | null {
-  const gains = histories.map(points => recentGain(points, today)).filter(g => g !== null);
+  const gains = histories.flatMap(points => {
+    const b = recentBests(points, today);
+    return b ? [b.to.value - b.from.value] : [];
+  });
   if (!gains.length) return null;
   return { kg: Math.round((gains.reduce((a, g) => a + g, 0) / gains.length) * 10) / 10, count: gains.length };
 }

@@ -25,7 +25,7 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { 
   useEffect(() => {
     setDismissed(false);
     if (state !== 'waiting' && state !== 'attention') return;
-    const t = setTimeout(() => setDismissed(true), hideMs * 2);
+    const t = setTimeout(() => setDismissed(true), hideMs);
     return () => clearTimeout(t);
   }, [state, hideMs]);
 
@@ -46,7 +46,7 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { 
   else if (state === 'syncing') content = { icon: <Loader2 size={14} className="animate-spin" />, text: 'Sauvegarde en ligne…', tone: 'text-muted-foreground' };
   else if (state === 'saved' && showSaved) content = { icon: <CheckCircle2 size={14} />, text: 'Séance sauvegardée en ligne', tone: 'text-success' };
   else if (state === 'waiting') content = { icon: <CloudOff size={14} />, text: 'Sauvegarde en attente : pas de réseau pour l’instant. Tout est gardé sur ton téléphone, l’envoi repartira tout seul.', tone: 'text-foreground' };
-  else if (state === 'attention') content = { icon: <AlertTriangle size={14} />, text: 'Sauvegarde en ligne à vérifier : ouvre l’onglet Amis.', tone: 'text-foreground' };
+  else if (state === 'attention') content = { icon: <AlertTriangle size={14} />, text: 'Sauvegarde en ligne à vérifier : ouvre « Mon compte ».', tone: 'text-foreground' };
   if (!content || dismissed) return null;
 
   return (

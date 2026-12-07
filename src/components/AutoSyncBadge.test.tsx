@@ -34,6 +34,13 @@ describe('la pastille ne reste pas devant les boutons', () => {
   });
 });
 
+describe('la pastille dit où aller', () => {
+  it('renvoie vers « Mon compte »', () => {
+    render(<AutoSyncBadge state="attention" />);
+    expect(screen.getByRole('status')).toHaveTextContent('ouvre « Mon compte »');
+  });
+});
+
 describe('mise à jour depuis le compte', () => {
   it('le dit quand le compte vient de mettre le téléphone à jour', () => {
     render(<AutoSyncBadge state="off" pulled />);

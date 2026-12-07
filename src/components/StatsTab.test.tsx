@@ -68,12 +68,14 @@ describe('Stats — résumé et onglets', () => {
     demoStats();
     fireEvent.click(screen.getByRole('button', { name: /Évolution moyenne/ }));
     const dialog = screen.getByRole('dialog', { name: 'Évolution moyenne' });
-    const rows = [...dialog.querySelectorAll('li span:last-child')];
+    const rows = [...dialog.querySelectorAll('li > span:last-child')];
     expect(rows.length).toBeGreaterThan(0);
     rows.forEach(el => {
       const text = el.textContent!;
       expect(el.className).toContain(text.startsWith('+') ? 'text-success' : text.startsWith('-') ? 'text-destructive' : 'text-muted-foreground');
     });
+    // De combien à combien, et à quelles dates.
+    expect(dialog.querySelector('li')!.textContent).toMatch(/kg \(.+\) → .*kg \(.+\)/);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -82,6 +84,7 @@ describe('Stats — résumé et onglets', () => {
     demoStats();
     openTab('Volume');
     const row = screen.getByRole('list', { name: 'Nouveaux records' }).querySelector('button')!;
+    expect(screen.getByText('1RM estimé · battus sur les 30 derniers jours')).toBeInTheDocument();
     const [weight, delta] = [...row.querySelectorAll('.text-right > span')];
     expect(weight.className).toContain('text-foreground');
     expect(delta.textContent).toMatch(/^\+[\d.]+ kg$/);
@@ -126,6 +129,22 @@ describe('Stats — résumé et onglets', () => {
       .filter(b => b.querySelector('.rounded-t-md'));
     expect(bars.length).toBeGreaterThan(0);
     bars.forEach(b => expect(b.querySelector('.tabular-nums')?.textContent).toMatch(/\d/));
+  }, 20000);
+
+  it('cardio : la moyenne est affichée à côté du chiffre choisi, sous chaque graphique', () => {
+    demoStats();
+    openTab('Cardio');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Période des graphiques' }), { target: { value: 'all' } });
+    const means = screen.getAllByText('Moyenne');
+    expect(means).toHaveLength(3);
+    // La moyenne est à droite et suit la période choisie.
+    means.forEach(m => {
+      expect(m.parentElement!.textContent).toMatch(/\d.*depuis le début/);
+      expect(m.parentElement!.className).toContain('text-right');
+      expect(m.parentElement!.previousElementSibling).not.toBeNull();
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Période des graphiques' }), { target: { value: 'quarter' } });
+    screen.getAllByText('Moyenne').forEach(m => expect(m.parentElement!.textContent).toContain('sur 3 mois'));
   }, 20000);
 
   it('dit qu\'il n\'y a pas de données au lieu d\'afficher zéro', () => {

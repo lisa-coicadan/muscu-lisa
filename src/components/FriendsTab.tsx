@@ -17,9 +17,10 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   return (
     <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
       <div className="relative z-10 flex justify-end">
-        <button type="button" aria-label="Mon compte" onClick={() => setOpen(true)}
-          className="touch-target w-11 h-11 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center text-accent-blue">
-          <UserRound size={22} />
+        <button type="button" onClick={() => setOpen(true)}
+          className="touch-target h-11 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center gap-2 pl-3 pr-4 text-sm font-semibold text-accent-blue">
+          <UserRound size={22} aria-hidden="true" />
+          Mon compte
         </button>
       </div>
       {/* L'icône Amis et la phrase au milieu de l'écran ; seule l'icône du compte reste en haut à droite. */}

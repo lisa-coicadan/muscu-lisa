@@ -1691,7 +1691,10 @@ Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/ForceSection.tsx
 **Ajouts du 07/12**
 - Records : le poids en blanc, « +X kg » en vert.
 - Toucher « Évolution moyenne » : le détail par exercice s'ouvre, la croix le referme.
-- La pastille « Sauvegarde en ligne à vérifier » (ou « en attente ») disparaît après environ 7 secondes.
+- La pastille « Sauvegarde en ligne à vérifier » (ou « en attente ») disparaît après environ 3 secondes et dit « ouvre Mon compte ».
+- Dans « Évolution moyenne » : chaque exercice montre l'ancien et le nouveau 1RM estimé avec leurs dates.
+- Au-dessus des records : « 1RM estimé ». Dans Amis : « Mon compte » écrit à côté de l'icône.
+- Cardio : sous chaque graphique, la sortie ou semaine choisie à gauche, la moyenne à droite, sur 1 mois, 3 mois ou tout (menu « Graphiques »).
 
 ### T85 · Noms d'exercices reconnus (synonymes, pluriels, variantes)
 

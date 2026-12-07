@@ -39,6 +39,13 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   // Une allure plus basse est plus rapide : elle est en vert.
   const paceTones = trendTones(stats.paced.map(p => p.pace), true);
   const toneOf = (id: string) => paceTones[stats.paced.findIndex(p => p.session.id === id)];
+  // Moyennes de la période affichée, dans la même unité que le chiffre d'à côté ; une semaine sans sortie ne compte pas.
+  const mean = (list: { value: number; count: number }[]) => {
+    const used = list.filter(b => b.count);
+    return used.reduce((a, b) => a + b.value, 0) / (used.length || 1);
+  };
+  const span = period === 'month' ? 'sur 1 mois' : period === 'quarter' ? 'sur 3 mois' : 'depuis le début';
+  const perBar = `par semaine · ${span}`;
   const outings = (n: number) => `${n} sortie${n > 1 ? 's' : ''}`;
 
   return (
@@ -64,7 +71,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-bold text-foreground">Graphiques</h3>
         <Picker compact label="Période des graphiques" value={period} onChange={v => setPeriod(v as Period)}
-          options={(['month', 'all'] as const).map(p => ({ value: p, label: PERIOD_LABELS[p] }))} />
+          options={(['month', 'quarter', 'all'] as const).map(p => ({ value: p, label: p === 'month' ? '1 mois' : PERIOD_LABELS[p] }))} />
       </div>
 
       <ChartCard title={byDay ? 'Durée cardio par jour' : 'Durée cardio par semaine'} subtitle={active ?? undefined}>
@@ -72,7 +79,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
           <>
             <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')}
               data={durations.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.value, aria: `${bucketTitle(b.start)} : ${b.count ? formatHours(b.value) : 'aucune sortie'}` }))} />
-            <Readout date={bucketTitle(duration.start)} value={duration.count ? formatHours(duration.value) : '—'} tone="blue"
+            <Readout average={{ value: formatHours(mean(durations)), source: perBar }} date={bucketTitle(duration.start)} value={duration.count ? formatHours(duration.value) : '—'} tone="blue"
               source={duration.count ? outings(duration.count) : 'Aucune sortie'} />
           </>
         )}
@@ -84,7 +91,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
           <>
             <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')}
               data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied') : 'aucune distance'}` }))} />
-            <Readout date={bucketTitle(distance.start)} value={distance.count ? km(distance.value) : '—'} tone="blue"
+            <Readout average={{ value: km(mean(distances)), source: perBar }} date={bucketTitle(distance.start)} value={distance.count ? km(distance.value) : '—'} tone="blue"
               source={distance.count ? outings(distance.count) : 'Aucune distance renseignée'} />
           </>
         )}
@@ -96,7 +103,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
             <Chart kind="line" selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
               data={stats.paced.map(p => ({ tone: toneOf(p.session.id), key: p.session.id, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
             {stats.paced.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré.</p>}
-            <Readout date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone={toneOf(pace.session.id)}
+            <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone={toneOf(pace.session.id)}
               source={`${formatCardioDistance(pace.session.distanceKm!, pace.session.activityType)} en ${formatHours(pace.session.durationMinutes)}`} />
           </>
         )}

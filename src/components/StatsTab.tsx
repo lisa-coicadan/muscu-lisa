@@ -16,7 +16,7 @@ import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
 import { Ratio, Tile, Tiles } from './stats/StatsUi';
-import { averageGain, forceHistory, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentGain, shortDate, todayIso } from '@/lib/statsPage';
+import { averageGain, forceHistory, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentBests, shortDate, todayIso } from '@/lib/statsPage';
 
 interface StatsTabProps {
   data: AppData;
@@ -154,8 +154,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const histories = trackedMovements.map(name => ({ name, points: forceHistory(data, name, resolveBodyWeightAtDate(data.bodyWeightLogs, today)) }));
   const gain = averageGain(histories.map(h => h.points), today);
   const gainRows = histories.flatMap(({ name, points }) => {
-    const kg = recentGain(points, today);
-    return kg === null ? [] : [{ name, kg }];
+    const b = recentBests(points, today);
+    return b ? [{ name, ...b, kg: b.to.value - b.from.value }] : [];
   });
   const weeks = goalWeeks(data, 'month', today);
 
@@ -246,11 +246,16 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       <Dialog open={gainOpen} onOpenChange={setGainOpen}>
         <DialogContent className="max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
           <DialogTitle className="pr-10 text-sm font-bold text-foreground">Évolution moyenne</DialogTitle>
-          <DialogDescription className="text-[11px]">1RM estimé : 30 derniers jours comparés à avant</DialogDescription>
+          <DialogDescription className="text-[11px]">1RM estimé : ton record d'il y a 30 jours → ton meilleur depuis</DialogDescription>
           <ul className="divide-y divide-border/40">
             {gainRows.map(r => (
               <li key={r.name} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-foreground">
-                <span>{r.name}</span>
+                <span className="min-w-0">
+                  <span className="block">{r.name}</span>
+                  <span className="block text-[11px] tabular-nums text-muted-foreground">
+                    <span className="text-foreground">{formatWeightDisplay(r.from.value, r.name)}</span> ({shortDate(r.from.date)}) → <span className="text-foreground">{formatWeightDisplay(r.to.value, r.name)}</span> ({shortDate(r.to.date)})
+                  </span>
+                </span>
                 <span className={`shrink-0 font-bold tabular-nums ${gainTone(r.kg)}`}>{signedKg(r.kg)}</span>
               </li>
             ))}
@@ -370,7 +375,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             <Trophy size={16} className="text-muted-foreground" />
             <h3 className="text-sm font-semibold text-foreground">Records</h3>
           </div>
-          <p className="pt-1 text-[11px] text-muted-foreground">Battus sur les 30 derniers jours</p>
+          <p className="pt-1 text-[11px] text-muted-foreground">1RM estimé · battus sur les 30 derniers jours</p>
           {!recordList?.length && <p className="py-3 text-xs text-muted-foreground">Aucun record battu sur les 30 derniers jours.</p>}
           <ul aria-label="Nouveaux records" className="divide-y divide-border/40">
             {recordList?.map(r => (
