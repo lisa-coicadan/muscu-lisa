@@ -9,8 +9,12 @@ const stored = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getI
 
 const importOnFirstScreen = async (page: Page, file: string) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /reprendre une sauvegarde/i })).toBeVisible();
-  await page.locator('input[type="file"]').setInputFiles(file);
+  await page.getByRole('button', { name: /^(commencer|créer un compte)$/i }).click();
+  // Avant le 03/01/2027 : écran « Tu as une sauvegarde ? » ; ensuite : lien sous les notes.
+  await expect(page.getByRole('button', { name: /reprendre ma sauvegarde|j’ai une sauvegarde/i })).toBeVisible();
+  await page.getByLabel('Fichier de sauvegarde').setInputFiles(file);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Démarrer', exact: true }).click();
   await expect(page.getByRole('button', { name: /démarrer la séance/i }).first()).toBeVisible();
 };
 
