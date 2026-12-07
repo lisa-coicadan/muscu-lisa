@@ -1711,6 +1711,10 @@ Fichiers : `src/lib/exerciseNormalize.ts`
 1. Dans Réglages, crée des séances à partir de : « Push », « Développé 3x8 60kg, Dips 3x10 et Pompes 3x15 », « Gainage 1min30 », « Tractions 3 x max », puis une ligne vide, « Pull » et « Rowing 3x10 ».
 2. Ouvre Amis.
 
+3. Crée aussi une séance avec « 3 tours : 10 dips, 15 pompes », puis une autre avec seulement « Course 30min ».
+
+Les charges et le cardio ne sont expliqués que si tes notes en contiennent. Dernière correction (parenthèses, « / », « J1 - Push », tours) : vérifiée par les tests, pas vue à l'écran.
+
 **Attendu :** deux séances (Push et Pull), les exercices séparés, aucune charge dans le programme, le gainage au temps.
 
 - [ ] ✅ Ça marche et ça me convient

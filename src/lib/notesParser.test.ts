@@ -78,12 +78,16 @@ describe('parseSessionNotes', () => {
     expect(a.supersetGroupId).toBe(b.supersetGroupId);
   });
 
-  it('rejects a line linking three or more exercises with "+" instead of corrupting clause B\'s name', () => {
-    const result = parseSessionNotes(
-      'Push\n3x8 Développé + 3x8 Tractions + 3x8 Dips'
-    );
+  it('three or more exercises joined with "+", each with its numbers, are listed one by one (Lisa, 07/12)', () => {
+    const result = parseSessionNotes('Push\n3x8 Développé + 3x8 Tractions + 3x8 Dips');
+    expect(result.exercises.map(e => e.name)).toEqual(['Développé', 'Tractions', 'Dips']);
+    expect(result.exercises.every(e => !e.supersetGroupId)).toBe(true);
+  });
+
+  it('three "+" parts without their own numbers are still refused rather than mangled', () => {
+    const result = parseSessionNotes('Push\n3x8 Développé + Tractions + Dips');
     expect(result.exercises).toHaveLength(0);
-    expect(result.unrecognizedLines).toEqual(['3x8 Développé + 3x8 Tractions + 3x8 Dips']);
+    expect(result.unrecognizedLines).toHaveLength(1);
   });
 
   it('flags lines that match no pattern instead of guessing', () => {

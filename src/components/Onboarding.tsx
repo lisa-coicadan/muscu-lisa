@@ -9,6 +9,7 @@ import {
   recoverLine, type DraftSession,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
+import { parseMultiSessionNotes } from '@/lib/notesParser';
 import { toast } from '@/hooks/use-toast';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import AccountFlow from '@/components/AccountFlow';
@@ -77,8 +78,7 @@ const notesExample: [string, string][] = [
 ];
 
 const notesRules = [
-  <>Repos, charges et commentaires sont <b>ignorés</b> : les charges se préremplissent après ta première séance enregistrée.</>,
-  <>Le programme ne tient <b>pas compte du cardio</b>.</>,
+  <>Repos et commentaires sont <b>ignorés</b>.</>,
 ];
 
 const SimpleSheet = ({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; children: React.ReactNode }) => (
@@ -177,6 +177,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
 
   const liveDrafts = useMemo(() => draftsFromNotes(notesText), [notesText]);
   const liveCount = countExercises(liveDrafts);
+  // Des notes de cardio seul ne créent aucune séance : l’explication doit alors venir ici.
+  const onlyCardio = liveCount === 0 && parseMultiSessionNotes(notesText).some(r => r.cardioLines?.length);
   const hiddenFile = (
     <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier de sauvegarde" onChange={handleImportFile} />
   );
@@ -281,7 +283,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             </p>
           ) : (
             <p className="onb-live off" role="status">
-              {notesText.trim() === '' ? 'Colle ou écris tes notes pour continuer.' : 'Aucun exercice reconnu pour l’instant : vérifie le format (voir l’aide).'}
+              {notesText.trim() === '' ? 'Colle ou écris tes notes pour continuer.' : onlyCardio ? 'Le programme ne contient que de la musculation : ton cardio se note au fil de tes séances.' : 'Aucun exercice reconnu pour l’instant : vérifie le format (voir l’aide).'}
             </p>
           )}
           <button className={primaryBtn} disabled={liveCount === 0} onClick={() => { setDrafts(liveDrafts.map(autoChoose)); setStep('verif'); }}>

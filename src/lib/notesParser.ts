@@ -94,6 +94,8 @@ function stripArtifacts(rawLine: string): string {
     .trim()
     .replace(/^#+\s*/, '')
     .replace(/\*\*|__/g, '')
+    .replace(/^[-–—_=*~.\s]{2,}$/, '') // "---" between two sessions
+    .replace(/\s*[:\-–—(]?\s*\d+\s*(?:x|×|fois)\s*(?:par|\/)\s*semaine\s*\)?/i, '') // how often, not an exercise
     .replace(BULLET_RE, '')
     .replace(BRACKETS_RE, '')
     .replace(/\s+/g, ' ')
@@ -231,6 +233,9 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
 
   // Added weight ("lestées +10kg", "+" glued to the number): must not look like a superset
   text = text.replace(/(?<![\w)])\+(\d+(?:[.,]\d+)?\s*kg\b)/gi, ' $1');
+
+  // "Dips (3x10)": the brackets only wrap the numbers
+  if (!hints.method) text = text.replace(/\(\s*(\d+\s*[x×]\s*\d+(?:\s*(?:s|sec|reps?))?)\s*\)/i, ' $1 ');
 
   // "3 fois 8" → "3x8"; "8x60kg" = 8 reps at 60 kg, not 8 sets
   text = text
@@ -545,11 +550,11 @@ function parseLine(line: string): ParsedLine | null {
 
 // ---------------------------------------------------------------- sessions
 
-const SESSION_LABEL_RE = /^(?:s[ée]ance|jour|day)\s*(?:\d+|[A-D](?![a-zà-ÿ]))?\s*[:\-–—]?\s*/i;
+const SESSION_LABEL_RE = /^(?:s[ée]ance|jour|day|j(?=\s*\d))\s*(?:\d+|[A-D](?![a-zà-ÿ]))?\s*[:\-–—]?\s*/i;
 const WEEKDAY_RE = /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s*[:\-–—]\s*/i;
 // What starts a NEW session inside a multi-session paste. "Séance …" always did; "Jour 2",
 // "Day 2" and "Lundi :" now count too.
-const SESSION_MARKER_RE = /^(?:s[ée]ance\b|(?:jour|day)\s*(?:\d+|[A-D])\b|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s*[:\-–—])/i;
+const SESSION_MARKER_RE = /^(?:s[ée]ance\b|j\s*\d+\s*[:\-–—]|(?:jour|day)\s*(?:\d+|[A-D])\b|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s*[:\-–—])/i;
 
 function cleanTitle(firstLine: string): string {
   let t = firstLine.replace(WEEKDAY_RE, '');
@@ -569,7 +574,9 @@ const SUPERSET_HEADER_RE = /^(?:superset|SS)\s*[A-D]?\s*[:\-–—]?\s*$/i;
 
 // "Développé 3x8, Dips 3x10": two exercises when EVERY part has its own name and numbers.
 function splitList(line: string): string[] {
-  const parts = line.split(/\s*(?:;|,(?!\d)|(?<!\d),)\s*|\s+(?:et|puis)\s+/i).filter(Boolean);
+  // "+" joins two exercises into a superset; three or more are simply a list.
+  const plus = line.split(/\s*\+\s*/).length > 2 ? '|\\s*\\+\\s*' : '';
+  const parts = line.split(new RegExp(`\\s*(?:;|,(?!\\d)|(?<!\\d),)\\s*|\\s+(?:et|puis)\\s+|\\s*\\/\\s*(?=\\p{L})${plus}`, 'iu')).filter(Boolean);
   if (parts.length < 2) return [line];
   const isExercise = (p: string) =>
     !/^(?:repos|pause|rest|tempo|rpe|rir|puis)\b/i.test(p) &&
@@ -593,6 +600,14 @@ function splitTitle(line: string): string[] {
   return named && (list.length > 1 || USUAL_SESSION_RE.test(m[1])) ? [m[1], ...list] : splitList(line);
 }
 
+// "3 tours : 10 dips, 15 pompes" → each exercise, 3 sets.
+function expandRounds(line: string): string[] | null {
+  const m = line.match(/^(\d+)\s*(?:tours?|rounds?|circuits?)\s*(?:de\s*)?:\s*(.+)$/i);
+  if (!m) return null;
+  const items = m[2].split(/\s*(?:,|;|\+|\bet\b|\bpuis\b)\s*/i).filter(Boolean).map(i => i.match(/^(\d+)\s+(\p{L}.*)$/u));
+  return items.every(Boolean) ? items.map(i => `${i![2]} ${m[1]}x${i![1]}`) : null;
+}
+
 function readLines(text: string): { line: string; blankBefore: boolean }[] {
   const out: { line: string; blankBefore: boolean }[] = [];
   let blank = true;
@@ -605,12 +620,12 @@ function readLines(text: string): { line: string; blankBefore: boolean }[] {
     if (prev && isSpecOnly(line) && !/\d/.test(prev.line) && !SECTION_RE.test(prev.line) && parseLine(prev.line) === null) {
       prev.line = `${prev.line.replace(/\s*:$/, '')} ${line.replace(/^[:\-–—]\s*/, '')}`;
     } else {
-      splitTitle(line).forEach((part, i) => out.push({ line: part, blankBefore: blank && i === 0 }));
+      (expandRounds(line) ?? splitTitle(line)).forEach((part, i) => out.push({ line: part, blankBefore: blank && i === 0 }));
     }
     blank = false;
   }
   // "Mon programme" above "Push" is a heading, not the session's name.
-  if (out.length > 1 && /\b(?:programme|planning|routine)\b/i.test(out[0].line) && USUAL_SESSION_RE.test(out[1].line)) {
+  if (out.length > 1 && /\b(?:programme|planning|routine)\b|^semaine\s*\d+\s*:?$/i.test(out[0].line) && USUAL_SESSION_RE.test(out[1].line)) {
     out.shift();
     out[0].blankBefore = true;
   }
@@ -649,7 +664,7 @@ function parseLines(lines: string[], number = 1): ParseNotesResult {
     return { sessionName: null, exercises: [], unrecognizedLines: [] };
   }
 
-  const untitled = isExerciseLine(lines[0]);
+  const untitled = isExerciseLine(lines[0]) || CARDIO_RE.test(lines[0]) || DISTANCE_RE.test(lines[0]);
   const rest = untitled ? lines : lines.slice(1);
   const sessionName = untitled ? `Séance ${number}` : cleanTitle(lines[0]);
 
@@ -698,7 +713,8 @@ export function parseSessionNotes(text: string): ParseNotesResult {
 // Sub-parts of one session, never a new session.
 const SECTION_RE = /^(?:[ée]chauffement|finisher|retour au calme|[ée]tirements?|bonus|notes?\b|remarques?|superset|SS\b|circuit)/i;
 // Names people give their sessions: recognised even without a blank line above.
-const USUAL_SESSION_RE = /^(?:push|pull|legs?|jambes|upper|lower|full ?body|haut du corps|bas du corps)(?:\s*(?:\d|[A-D]))?\s*(?::|\(.*\)|[—–-]\s.*)?\s*$/i;
+const SESSION_WORD = '(?:push|pull|legs?|jambes?|upper|lower|full ?body|haut du corps|bas du corps|pecs?|pectoraux|dos|[ée]paules?|bras|biceps|triceps|abdos?|fessiers?)';
+const USUAL_SESSION_RE = new RegExp(`^${SESSION_WORD}(?:\\s*(?:\\/|&|\\+|-|et)\\s*${SESSION_WORD})*(?:\\s*(?:\\d|[A-D]))?\\s*(?::|\\(.*\\)|[—–-]\\s.*)?\\s*$`, 'i');
 
 const isSessionMarker = (line: string) => SESSION_MARKER_RE.test(line);
 
@@ -761,6 +777,14 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   return [parseLines(lines)];
 }
 
+/** What was written but left out of the programme: said only to someone who wrote it. */
+export function notesNotice(results: ParseNotesResult[]): string {
+  const out: string[] = [];
+  if (results.some(r => r.exercises.some(e => e.weight))) out.push('Tes charges ne sont pas reprises : elles se préremplissent après ta première séance enregistrée.');
+  if (results.some(r => r.cardioLines?.length)) out.push('Le cardio n’est pas ajouté au programme : il se note au fil de tes séances.');
+  return out.join(' ');
+}
+
 // Help text shown in the UI next to the notes input.
 const NOTES_SYNTAX_BASE =
   `Une ligne par exercice, possibilité de l'écrire comme\n\n` +
@@ -771,7 +795,6 @@ const NOTES_SYNTAX_BASE =
   `  3x12 Développé militaire+ 10 Élévations latérales\n\n` +
   `(le "+" permet de créer un superset ; une fourchette comme 8-12 devient 10)\n\n`;
 const NOTES_SYNTAX_FOOTER =
-  `Les charges (kg) ne sont pas reprises : tu les notes pendant la séance. Le cardio non plus.\n\n` +
   `Le repos et les commentaires sont ignorés. Une ligne non reconnue n'est pas incluse et reste éditable à la main`;
 
 export const NOTES_SYNTAX_HELP =

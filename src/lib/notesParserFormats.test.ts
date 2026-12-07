@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMultiSessionNotes, parseSessionNotes } from './notesParser';
+import { parseMultiSessionNotes, parseSessionNotes, notesNotice } from './notesParser';
 
 // Five real-world layouts (ChatGPT-style program notes) with 5/3/1, superset, dropset,
 // cluster, EMOM and unilateral lines. The summary lists, per session, the name and each
@@ -150,5 +150,39 @@ describe('deuxième série d’écritures demandées par Lisa (07/12)', () => {
     const r = parseSessionNotes('Push\nRameur 3x500m\nMarche du fermier 3x30m\nDips 3x10');
     expect(r.exercises.map(e => e.name)).toEqual(['Dips']);
     expect(r.cardioLines).toHaveLength(2);
+  });
+});
+
+describe('troisième série d’écritures (07/12)', () => {
+  const ex = (t: string) => parseMultiSessionNotes(t).map(s => [s.sessionName, s.exercises.map(e => `${e.name}|${e.sets}|${e.reps}`)]);
+  const seul = (l: string) => ex(`Push\n${l}`)[0][1];
+
+  it('« + » à trois et « / » : autant d’exercices', () => {
+    expect(seul('Dips 3x10 + Pompes 3x15 + Squat 3x8')).toEqual(['Dips|3|10', 'Pompes|3|15', 'Squat|3|8']);
+    expect(seul('Dips 3x10 / Pompes 3x15')).toEqual(['Dips|3|10', 'Pompes|3|15']);
+    expect(parseSessionNotes('Push\nDips 3x10 + Pompes 3x15').exercises.every(e => e.supersetGroupId)).toBe(true);
+  });
+  it('« J1 - Push » / « J2 - Pull » et les groupes musculaires sans ligne vide', () => {
+    expect(ex('J1 - Push\nDips 3x10\nJ2 - Pull\nRowing 3x10')).toEqual([['Push', ['Dips|3|10']], ['Pull', ['Rowing|3|10']]]);
+    expect(ex('Pecs / triceps\nDips 3x10\nDos / biceps\nRowing 3x10')).toEqual([['Pecs / triceps', ['Dips|3|10']], ['Dos / biceps', ['Rowing|3|10']]]);
+  });
+  it('parenthèses, fréquence, tours', () => {
+    expect(seul('Dips (3x10)')).toEqual(['Dips|3|10']);
+    expect(ex('Push : 3x par semaine\nDips 3x10')).toEqual([['Push', ['Dips|3|10']]]);
+    expect(seul('3 tours : 10 dips, 15 pompes')).toEqual(['dips|3|10', 'pompes|3|15']);
+  });
+  it('« Semaine 1 » au-dessus, et « --- » entre deux séances', () => {
+    expect(ex('Semaine 1\nPush\nDips 3x10')).toEqual([['Push', ['Dips|3|10']]]);
+    const r = parseMultiSessionNotes('Push\nDips 3x10\n---\nPull\nRowing 3x10');
+    expect(r.map(s => s.sessionName)).toEqual(['Push', 'Pull']);
+    expect(r.flatMap(s => s.unrecognizedLines)).toEqual([]);
+  });
+  it('on n’explique charges et cardio qu’à qui en a écrit', () => {
+    const notice = (t: string) => notesNotice(parseMultiSessionNotes(t));
+    expect(notice('Push\nDips 3x10')).toBe('');
+    expect(notice('Push\nDips 3x10 20kg')).toMatch(/charges/);
+    expect(notice('Push\nDips 3x10 20kg')).not.toMatch(/cardio/i);
+    expect(notice('Push\nDips 3x10\nCourse 30min')).toMatch(/cardio/i);
+    expect(notice('Push\nDips 3x10\nCourse 30min')).not.toMatch(/charges/);
   });
 });

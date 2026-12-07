@@ -3,7 +3,7 @@ import { AppData, WorkoutType, Exercise, ExerciseMethod, FiveThreeOneMethod, Clu
 import { CLUSTER_PRESETS } from '@/lib/cluster';
 import { getDefaultEmomPercentage } from '@/lib/emom';
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
-import { parseMultiSessionNotes, NOTES_SYNTAX_HELP } from '@/lib/notesParser';
+import { notesNotice, parseMultiSessionNotes, NOTES_SYNTAX_HELP } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
 import { parseBackupFile } from '@/lib/backupFile';
@@ -274,7 +274,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
         title: `${newTypes.length} séances créées`,
         description: unrecognizedLines.length > 0
           ? `${unrecognizedLines.length} ligne(s) non reconnue(s), à ajouter à la main : ${unrecognizedLines.join(' / ')}`
-          : undefined,
+          : notesNotice(results) || undefined,
       });
       setStep('list');
     } else {
@@ -282,8 +282,10 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
       if (unrecognizedLines.length > 0) {
         toast({
           title: `Séance créée (${newTypes[0].exercises.length} exercice${newTypes[0].exercises.length > 1 ? 's' : ''})`,
-          description: `${unrecognizedLines.length} ligne(s) non reconnue(s), à ajouter à la main : ${unrecognizedLines.join(' / ')}`,
+          description: `${unrecognizedLines.length} ligne(s) non reconnue(s), à ajouter à la main : ${unrecognizedLines.join(' / ')} ${notesNotice(results)}`,
         });
+      } else if (notesNotice(results)) {
+        toast({ title: 'Séance créée', description: notesNotice(results) });
       }
       setStep('build');
     }

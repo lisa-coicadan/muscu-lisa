@@ -134,12 +134,20 @@ describe('onboarding — notes et vérification', () => {
     expect(u.getByRole('status').textContent).toMatch(/Aucun exercice reconnu/);
   });
 
-  it('ouvre la feuille « Comment écrire mes notes ? » avec la règle musculation seulement', () => {
+  it('ouvre la feuille « Comment écrire mes notes ? » sans parler de charges ni de cardio à qui n’en a pas écrit (Lisa, 07/12)', () => {
     const u = setup();
     toNotes(u);
     fireEvent.click(u.getByText('Comment écrire mes notes ?'));
     expect(u.getByText(/Copie simplement ton programme/)).toBeTruthy();
-    expect(u.getByText(/pas compte du cardio/)).toBeTruthy();
+    expect(u.queryByText(/cardio/i)).toBeNull();
+    expect(u.queryByText(/charges sont/i)).toBeNull();
+  });
+
+  it('des notes de cardio seul : on explique pourquoi rien n’est créé', () => {
+    const u = setup();
+    toNotes(u);
+    fireEvent.change(u.getByLabelText('Tes notes'), { target: { value: 'Course 30min' } });
+    expect(u.getByRole('status').textContent).toMatch(/ton cardio se note au fil de tes séances/);
   });
 
   it('montre ce qui a été compris, les lignes non comprises, le cardio non ajouté', () => {
