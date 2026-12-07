@@ -30,7 +30,7 @@
 - Moyenne à droite sous chaque graphique, sur la période choisie (1 mois, 3 mois, Tout).
 
 **Partout**
-- Pas d'ordonnées sur les graphiques.
+- Pas d’ordonnées sur les graphiques, sauf la courbe de Force (chiffres ronds, pointillés clairs : demandé le 08/12).
 - Pas de titres qui répètent l'onglet ni de textes inutiles.
 - Charges en blanc, hausse en vert, baisse en rouge, flèches plutôt que « hausse de / baisse de ».
 - Revenir d'une fiche ramène au même endroit.

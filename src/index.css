@@ -64,15 +64,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .stats-enter { animation: stats-enter 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
   .stats-fill { transform-origin: left; animation: stats-fill 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-  .stats-grow { transform-origin: bottom; animation: stats-grow 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-  .stats-draw { animation: stats-draw 0.3s ease-out; }
   .stats-pulse { animation: stats-pulse 0.28s ease-out; }
-  [data-still] :is(.stats-enter, .stats-fill, .stats-grow, .stats-draw) { animation: none; }
+  [data-still] :is(.stats-enter, .stats-fill) { animation: none; }
 }
 @keyframes stats-enter { from { opacity: 0; translate: 0 6px; } }
 @keyframes stats-fill { from { scale: 0 1; } }
-@keyframes stats-grow { from { scale: 1 0; } }
-@keyframes stats-draw { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px -8px -8px -8px); } }
 @keyframes stats-pulse { 50% { scale: 1.45; } }
 
 @layer base {

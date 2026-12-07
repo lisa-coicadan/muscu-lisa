@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { addDays, coverage, equipmentChanges, inPeriod, Period, PERIOD_LABELS, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
+import { addDays, coverage, equipmentChanges, inPeriod, Period, PERIOD_LABELS, plannedRows, setsByWeek, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
 import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
@@ -116,11 +116,19 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
 
       <ChartCard title="Séries prévues / réalisées" subtitle={has && planned.rows.length < planned.total ? coverage(planned.rows.length, planned.total) : undefined}>
         {!has ? <Empty>{NO_PLAN}</Empty> : (
-          <PairChart onOpen={openById}
-            data={planned.rows.map(({ session, comparison }) => ({
-              key: session.id, label: shortDate(session.date), planned: comparison.setsPlanned, done: comparison.setsDone,
-              aria: `Séance du ${shortDate(session.date)} : ${comparison.setsDone} séries faites sur ${comparison.setsPlanned} prévues`,
+          // Au-delà d'un mois, une paire par semaine : séance par séance, c'est illisible.
+          period === 'month' ? (
+            <PairChart onOpen={openById}
+              data={planned.rows.map(({ session, comparison }) => ({
+                key: session.id, label: shortDate(session.date), planned: comparison.setsPlanned, done: comparison.setsDone,
+                aria: `Séance du ${shortDate(session.date)} : ${comparison.setsDone} séries faites sur ${comparison.setsPlanned} prévues`,
+              }))} />
+          ) : (
+            <PairChart data={setsByWeek(planned.rows).map(w => ({
+              key: w.start, label: shortDate(w.start), planned: w.planned, done: w.done,
+              aria: `Semaine du ${shortDate(w.start)} : ${w.done} séries faites sur ${w.planned} prévues`,
             }))} />
+          )
         )}
       </ChartCard>
       </>

@@ -1831,3 +1831,6 @@ _Rien en attente : chaque modification a sa fiche._
 3. Volume et Cardio sur « Tout » : aucun graphique ne se fait défiler sur le côté.
 4. Volume : « Séries prévues / réalisées » contient aussi les anciennes séances (comparées au programme des Réglages).
 5. Les charges sont en blanc et écrites avec une virgule.
+6. Force : toucher plusieurs points sur iPhone, aucun ne bouge de côté. Ordonnées en chiffres ronds.
+7. Volume, « 3 mois » ou « Tout » : les séries sont regroupées par semaine.
+8. Régularité : pas de « 1 sem » ; la case « Pas faite depuis ».

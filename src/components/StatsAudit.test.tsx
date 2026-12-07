@@ -162,7 +162,7 @@ describe('ajouts après l\'audit', () => {
     expect(tile('Semaines à l\'objectif')).toHaveTextContent('2/2'); // l'ancien objectif (1) vaut pour le passé
     expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
     expect(tile('Plus longue pause')).toHaveTextContent('8 jours');
-    expect(tile('Séance délaissée')).toHaveTextContent('il y a 9 j');
+    expect(tile('Pas faite depuis')).toHaveTextContent('9 j');
   });
 
   it('camembert : une seule séance faite = disque plein, les autres nommées dessous', () => {

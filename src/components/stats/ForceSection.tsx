@@ -75,7 +75,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
           <Empty>{history.length ? 'Rien sur cette période. Essaie « Tout ».' : movements.length ? 'Pas encore de données pour cet exercice.' : 'Choisis tes exercices suivis en Force dans Réglages.'}</Empty>
         ) : (
           <>
-            <Chart kind="line" selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
+            <Chart kind="line" axis selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
               data={points.map(p => ({
                 key: p.key, label: shortDate(p.date), value: p.value,
                 tone: toneOf(p),

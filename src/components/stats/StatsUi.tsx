@@ -88,10 +88,10 @@ export const Picker = <T extends string>({ label, value, options, onChange }: {
 );
 
 // Le titre reste pour la lecture vocale : à l'écran, l'onglet le dit déjà.
-export const SectionHead = ({ title, period, onPeriod }: { title: string; period?: Period; onPeriod?: (p: Period) => void }) => (
+export const SectionHead = ({ title, period, onPeriod, options }: { title: string; period?: Period; onPeriod?: (p: Period) => void; options?: Period[] }) => (
   <div className={period ? '-mt-2 mb-1' : 'sr-only'}>
     <h2 className="sr-only">{title}</h2>
-    {period && onPeriod && <PeriodTabs value={period} onChange={onPeriod} />}
+    {period && onPeriod && <PeriodTabs value={period} onChange={onPeriod} options={options} />}
   </div>
 );
 
@@ -138,20 +138,30 @@ export type Datum = { key: string; label: string; value: number | null; tone?: T
 // Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
 const DENSE = 7;
 
-export const Chart = ({ data, kind, selected, onSelect, format }: {
+// Graduations rondes qui encadrent les valeurs : quatre intervalles au plus.
+export function roundTicks(min: number, max: number): number[] {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(s => Math.ceil(max / s) - Math.floor(min / s) <= 4) ?? 1000;
+  const low = Math.floor(min / step) * step;
+  const high = Math.max(Math.ceil(max / step) * step, low + step);
+  return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
+}
+
+export const Chart = ({ data, kind, selected, onSelect, format, axis }: {
+  /** Ordonnées et lignes pointillées (courbe de force). */
+  axis?: boolean;
   data: Datum[]; kind: 'bar' | 'line'; selected?: string; onSelect: (key: string) => void; format: (v: number) => string;
 }) => {
   const values = data.map(d => d.value).filter((v): v is number => v !== null);
-  const max = Math.max(...values, 0);
+  const ticks = axis && values.length ? roundTicks(Math.min(...values), Math.max(...values)) : [];
+  const max = ticks.length ? ticks[ticks.length - 1] : Math.max(...values, 0);
   // Les barres partent de zéro ; une courbe se cadre sur ses valeurs pour que la pente se voie.
-  const min = kind === 'bar' ? 0 : Math.min(...values);
+  const min = ticks.length ? ticks[0] : kind === 'bar' ? 0 : Math.min(...values);
   const span = max - min || 1;
   // Position verticale en % du haut, avec une marge pour que les points ne soient pas rognés.
   const y = (v: number) => (max === min ? 50 : 8 + (1 - (v - min) / span) * 84);
   const x = (i: number) => ((i + 0.5) / data.length) * 100;
   // Tout tient dans la largeur, sans défiler : on glisse le doigt pour choisir une colonne.
   const dense = data.length > DENSE;
-  const shape = `${data.length}-${data[0]?.key}`; // change = le graphique se redessine
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (!box.width) return;
@@ -161,12 +171,20 @@ export const Chart = ({ data, kind, selected, onSelect, format }: {
   };
   const line = data.flatMap((d, i) => (d.value === null ? [] : [`${x(i)},${y(d.value)}`])).join(' ');
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-1">
+      {ticks.length > 0 && (
+        <div aria-hidden data-testid="ordonnees" className="relative h-28 w-6 shrink-0 text-right text-[9px] tabular-nums text-muted-foreground">
+          {ticks.map(t => <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(t)}%` }}>{t}</span>)}
+        </div>
+      )}
       <div className="min-w-0 flex-1 px-2">
-        <div key={shape} className={`relative ${kind === 'line' ? 'stats-draw' : ''}`} style={{ touchAction: 'pan-y' }}
+        <div className="relative" style={{ touchAction: 'pan-y' }}
           onPointerMove={scrub}>
           {kind === 'line' && (
             <svg aria-hidden className="absolute inset-x-0 top-0 h-28 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+              {ticks.map(t => (
+                <line key={t} x1={0} x2={100} y1={y(t)} y2={y(t)} stroke={color('muted', 0.22)} strokeWidth={1} strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
+              ))}
               <polyline points={line} fill="none" stroke={color('blue')} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </svg>
           )}
@@ -184,13 +202,16 @@ export const Chart = ({ data, kind, selected, onSelect, format }: {
                           <span className="absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap text-[9px] leading-3 tabular-nums text-foreground"
                             style={{ bottom: `${Math.max((d.value / (max || 1)) * 82, 4)}%` }}>{format(d.value)}</span>
                         )}
-                        <span className="stats-grow absolute bottom-0 left-1/2 w-[70%] max-w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
+                        <span className="absolute bottom-0 left-1/2 w-[70%] max-w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
                           style={{ height: `${Math.max((d.value / (max || 1)) * 82, 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
                       </>
                     )}
                     {d.value !== null && kind === 'line' && (
-                      <span className={`absolute left-1/2 block [translate:-50%_-50%] border-2 transition-[width,height] duration-150 motion-reduce:transition-none ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
-                        style={{ top: `${y(d.value)}%`, width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
+                      // Centré par la boîte, sans décalage en % : sur iPhone, le point partait à droite en grossissant.
+                      <span className="absolute inset-x-0 flex h-0 items-center justify-center" style={{ top: `${y(d.value)}%` }}>
+                        <span className={`block shrink-0 border-2 ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
+                          style={{ width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
+                      </span>
                     )}
                   </span>
                   {!dense && <span className={`mt-1 h-4 whitespace-nowrap text-[10px] ${active ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{d.label}</span>}
@@ -222,7 +243,7 @@ export const Legend = ({ items }: { items: { label: string; tone: Tone }[] }) =>
 // Prévu (gris) à côté du réalisé (vert), une paire par séance. Peu de séances : toucher ouvre la
 // séance. Beaucoup : les paires s'affinent pour tenir à l'écran, toucher affiche le détail.
 export const PairChart = ({ data, onOpen }: {
-  data: { key: string; label: string; planned: number; done: number; aria: string }[]; onOpen: (key: string) => void;
+  data: { key: string; label: string; planned: number; done: number; aria: string }[]; onOpen?: (key: string) => void;
 }) => {
   const [picked, setPicked] = useState<string | undefined>();
   const dense = data.length > DENSE;
@@ -231,15 +252,15 @@ export const PairChart = ({ data, onOpen }: {
   const bar = (value: number, tone: Tone, text: string, alpha = 1) => (
     <span className={`flex h-full flex-col items-center justify-end ${dense ? 'min-w-0 flex-1' : 'w-[21px]'}`}>
       {!dense && <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>}
-      <span className={`stats-grow w-full rounded-t-md ${dense ? 'max-w-2' : 'max-w-4'}`} style={{ height: `${(value / max) * 82}%`, background: color(tone, alpha) }} />
+      <span className={`w-full rounded-t-md ${dense ? 'max-w-2' : 'max-w-4'}`} style={{ height: `${(value / max) * 82}%`, background: color(tone, alpha) }} />
     </span>
   );
   return (
     <>
       <div className="flex border-b border-border">
         {data.map(d => (
-          <button key={d.key} type="button" onClick={() => (dense ? setPicked(d.key) : onOpen(d.key))} aria-label={d.aria}
-            aria-pressed={dense ? d.key === selected.key : undefined}
+          <button key={d.key} type="button" onClick={() => (dense || !onOpen ? setPicked(d.key) : onOpen(d.key))} aria-label={d.aria}
+            aria-pressed={dense || !onOpen ? d.key === selected.key : undefined}
             className={`flex min-w-0 flex-1 flex-col items-center active:brightness-125 ${dense && d.key !== selected.key ? 'opacity-60' : ''}`}>
             <span className={`flex h-28 items-end justify-center ${dense ? 'w-full px-px' : ''}`}>
               {bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}
@@ -250,12 +271,13 @@ export const PairChart = ({ data, onOpen }: {
         ))}
       </div>
       {dense && (
-        <>
-          <p aria-hidden className="flex justify-between text-[10px] text-muted-foreground">
-            <span>{data[0].label}</span><span>{data[data.length - 1].label}</span>
-          </p>
-          <Readout date={selected.label} value={`${selected.done} / ${selected.planned}`} tone="neutral" source="séries faites / prévues" onOpen={() => onOpen(selected.key)} />
-        </>
+        <p aria-hidden className="flex justify-between text-[10px] text-muted-foreground">
+          <span>{data[0].label}</span><span>{data[data.length - 1].label}</span>
+        </p>
+      )}
+      {(dense || !onOpen) && (
+        <Readout date={onOpen ? selected.label : `Semaine du ${selected.label}`} value={`${selected.done} / ${selected.planned}`} tone="neutral"
+          source="séries faites / prévues" onOpen={onOpen && (() => onOpen(selected.key))} />
       )}
       <Legend items={[{ label: 'Prévu', tone: 'muted' }, { label: 'Réalisé', tone: 'success' }]} />
     </>

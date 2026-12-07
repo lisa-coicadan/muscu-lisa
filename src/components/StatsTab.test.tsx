@@ -55,7 +55,8 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText('Tonnage par séance comparable')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Séance comparée' })).toBeInTheDocument();
     openTab('Régularité');
-    expect(screen.queryByText('Répartition du programme', { selector: 'h3' })).not.toBeInTheDocument();
+    // Régularité n'a pas de vue sur une semaine : elle reste sur 1 mois.
+    expect(screen.getByText('Répartition du programme', { selector: 'h3' })).toBeInTheDocument();
     expect(screen.queryByText(/Répétitions/)).not.toBeInTheDocument();
   });
 
@@ -145,11 +146,33 @@ describe('Stats — résumé et onglets', () => {
     }
   }, 20000);
 
-  it('le point choisi grossit sur place (translate, pas transform)', () => {
+  it('le point choisi grossit sur place : centré sans décalage, sans animation d\'apparition', () => {
     const { container } = demoStats();
     const dot = container.querySelector('.stats-pulse')!;
-    expect(dot.className).toContain('[translate:-50%_-50%]');
-    expect(dot.className).not.toContain('-translate-x-1/2');
+    expect(dot.className).not.toMatch(/translate/);
+    expect(dot.parentElement!.className).toContain('justify-center');
+    expect(container.querySelector('.stats-draw, .stats-grow')).toBeNull();
+  });
+
+  it('Force : ordonnées en chiffres ronds et lignes pointillées', () => {
+    const { container } = demoStats();
+    const ticks = [...screen.getByTestId('ordonnees').children].map(c => Number(c.textContent));
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(new Set(ticks.slice(1).map((t, i) => t - ticks[i])).size).toBe(1);
+    expect(container.querySelectorAll('line[stroke-dasharray]')).toHaveLength(ticks.length);
+  });
+
+  it('séries prévues / réalisées : par semaine au-delà d\'un mois ; Régularité sans « 1 sem »', () => {
+    demoStats();
+    openTab('Volume');
+    pick('1 sem');
+    openTab('Régularité');
+    expect(picked()).toBe('1 mois');
+    expect(screen.queryByRole('button', { name: '1 sem' })).not.toBeInTheDocument();
+    expect(screen.getByText('Pas faite depuis')).toBeInTheDocument();
+    pick('3 mois');
+    openTab('Volume');
+    expect(screen.queryByRole('button', { name: /^Séance du .*séries faites/ })).not.toBeInTheDocument();
   });
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {

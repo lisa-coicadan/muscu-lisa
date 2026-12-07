@@ -411,6 +411,19 @@ export function plannedRows(sessions: SessionLog[], period: Period, today: strin
   };
 }
 
+// Séries prévues et faites, additionnées par semaine (lundi).
+export function setsByWeek(rows: PlannedRow[]) {
+  const weeks = new Map<string, { start: string; planned: number; done: number }>();
+  rows.forEach(({ session, comparison }) => {
+    const start = mondayOf(session.date);
+    const week = weeks.get(start) ?? { start, planned: 0, done: 0 };
+    week.planned += comparison.setsPlanned;
+    week.done += comparison.setsDone;
+    weeks.set(start, week);
+  });
+  return [...weeks.values()].sort((a, b) => a.start.localeCompare(b.start));
+}
+
 // « 6 séances », ou « données pour 3 séances sur 5 » quand des anciennes n'ont rien enregistré.
 export const coverage = (withData: number, total: number) =>
   withData === total ? `${withData} séance${withData > 1 ? 's' : ''}` : `données pour ${withData} séance${withData > 1 ? 's' : ''} sur ${total}`;
