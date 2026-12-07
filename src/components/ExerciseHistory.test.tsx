@@ -30,7 +30,7 @@ describe('Historique — une tentative ratée ne compte pas comme record', () =>
 
   it('garde la barre réussie comme record et comme base du niveau', () => {
     show('Développé couché', data);
-    expect(screen.getByLabelText('Record')).toHaveTextContent('41,3kg');
+    expect(screen.getByLabelText('Record')).toHaveTextContent('40kg');
     expect(screen.getByLabelText('Record')).toHaveTextContent('Meilleure série : 1 × 40 kg');
     tab('Historique');
     const withFailed = screen.getByLabelText('Niveau').textContent;

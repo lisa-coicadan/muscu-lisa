@@ -3,6 +3,7 @@ import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { comparisonKey } from '@/lib/statsPage';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getFranceRecord, getRecordMessage, getLevel, getLevelMessage } from '@/lib/strengthStandards';
@@ -170,7 +171,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
     groupedExercises.forEach(([name, sets]) => {
       const bestSet = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
-      const lastSets = lastSameTypeSession.sets.filter(s => s.exerciseName === name && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
+      const lastSets = lastSameTypeSession.sets.filter(s => !!bestSet && comparisonKey(s) === comparisonKey(bestSet) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
       const lastBest = bestSuccessfulSet(lastSets, s => computeBodyweightAdjustedE1RM(s, lastBodyWeight));
       if (!bestSet || !lastBest) return;
 
@@ -205,7 +206,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       // miscounted as a barbell PR just because its name is still "Développé couché".
       const qualifies = (s: SetLog) => {
         // Une tentative ratée reste « completed » mais n'est jamais une performance.
-        if (!s.completed || s.failed || splitEquipmentVariant(s.exerciseName).base !== movement) return false;
+        if (!s.completed || s.failed || s.isWarmup || s.timed || splitEquipmentVariant(s.exerciseName).base !== movement) return false;
         const variant = resolveSetVariant(s);
         if (variant.unilateral) return false;
         if (variant.equipmentLabel !== null && variant.equipmentLabel !== EQUIPMENT_LABELS.barre) return false;
@@ -257,7 +258,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     const text = `${session.workoutTypeName} — ${new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'long', day: 'numeric', year: 'numeric' })}\n\n` +
       groupedExercises.map(([name, sets]) => {
         const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
-        if (!best) return `${name}: raté`;
+        if (!best) return `${name}: ${sets.every(s => s.isWarmup) ? 'échauffement' : 'raté'}`;
         return `${name}: ${formatWeightDisplay(best.weight, name)} × ${best.reps} (1RM: ${computeBodyweightAdjustedE1RM(best, sessionBodyWeight)}kg)`;
       }).join('\n') +
       `\n\nDurée : ${duration || session.duration || 60} min` +

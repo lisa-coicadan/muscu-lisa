@@ -3,6 +3,7 @@ import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } fr
 import { SessionLog, SetLog, AppData, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { comparisonKey } from '@/lib/statsPage';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
@@ -121,9 +122,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   // Toutes les comparaisons de cette vue partent des séances antérieures à celle affichée.
   const earlierSessions = useMemo(() => sessionsBefore(data.sessions, session), [data.sessions, session]);
 
-  const getLastPerformance = useCallback((exerciseName: string) => {
+  const getLastPerformance = useCallback((exerciseName: string, key: string) => {
     for (const s of earlierSessions) {
-      const matchingSets = s.sets.filter(set => set.exerciseName === exerciseName && set.completed && !set.failed && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
+      const matchingSets = s.sets.filter(set => comparisonKey(set) === key && set.completed && !set.failed && !set.isWarmup && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
       if (matchingSets.length > 0) {
         const best = matchingSets.reduce((b, set) => set.weight > b.weight ? set : b, matchingSets[0]);
         return { weight: best.weight, reps: best.reps, date: s.date };
@@ -176,7 +177,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
     const result: Record<string, { weightDiff: number; repDiff: number; e1rmDiff: number; e1rmPct: number }> = {};
     groupedExercises.forEach(([name, sets]) => {
       const bestSet = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
-      const lastSets = lastSession.sets.filter(s => s.exerciseName === name && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
+      const lastSets = lastSession.sets.filter(s => !!bestSet && comparisonKey(s) === comparisonKey(bestSet) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
       const lastBest = bestSuccessfulSet(lastSets, s => effectiveE1RM(s, lastSessionBodyWeight));
       if (!bestSet || !lastBest) return;
       const current1RM = effectiveE1RM(bestSet, sessionBodyWeight);
@@ -556,7 +557,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
 
         // "Dernière fois" is shown on screen (getLastPerformance) but used to silently
         // disappear from the shared PNG — same info, drawn here too.
-        const lastPerf = getLastPerformance(name);
+        const lastPerf = getLastPerformance(name, comparisonKey(sets.find(x => !x.isWarmup) ?? sets[0]));
         if (lastPerf) {
           ctx.font = "400 22px 'Space Grotesk', -apple-system, sans-serif";
           if (draw) {
@@ -1112,7 +1113,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           const best = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
           const e1rm = best ? effectiveE1RM(best, sessionBodyWeight) : 0;
           const prog = progressions[name];
-          const lastPerf = getLastPerformance(name);
+          const lastPerf = getLastPerformance(name, comparisonKey(sets.find(x => !x.isWarmup) ?? sets[0]));
           const rpe = simple ? undefined : session.exerciseDifficulty?.[sets[0].exerciseId];
           return (
             <div key={name}>

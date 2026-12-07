@@ -92,10 +92,10 @@ export function trueOneRepMaxDisplayWeight(
 }
 
 // Meilleure série réussie selon `score`. Une tentative ratée reste « completed » (elle a été
-// tentée) mais n'est jamais une performance : ni 1RM affiché, ni comparaison de progression.
-export function bestSuccessfulSet<T extends Pick<SetLog, 'failed'>>(sets: T[], score: (set: T) => number): T | undefined {
+// tentée) mais n'est jamais une performance, pas plus qu'un échauffement : ni 1RM affiché, ni comparaison de progression.
+export function bestSuccessfulSet<T extends Pick<SetLog, 'failed' | 'isWarmup'>>(sets: T[], score: (set: T) => number): T | undefined {
   return sets
-    .filter(s => !s.failed)
+    .filter(s => !s.failed && !s.isWarmup)
     .reduce<T | undefined>((best, s) => (best === undefined || score(s) > score(best) ? s : best), undefined);
 }
 
