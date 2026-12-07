@@ -72,6 +72,7 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(await screen.findByText('Regarde tes e-mails')).toBeTruthy();
     expect(screen.getByText('lea@exemple.fr')).toBeTruthy();
     expect((screen.getByText('Confirmer').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Regarde dans tes courriers indésirables.')).toBeTruthy();
     typeIn('Code à 6 chiffres reçu par e-mail', '481902');
     await waitFor(() => expect((screen.getByText('Confirmer').closest('button') as HTMLButtonElement).disabled).toBe(false));
     expect(screen.getByText(/Rien reçu/)).toBeTruthy();

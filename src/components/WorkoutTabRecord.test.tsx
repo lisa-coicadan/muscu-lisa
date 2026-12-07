@@ -17,8 +17,23 @@ describe('carte d’exercice en séance — « Dernière » et « Max »', () =>
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
     expect(screen.getByText(/^Dernière:/)).toHaveTextContent('Dernière: 20kg × 3');
     expect(screen.getByText(/^Max:/)).toHaveTextContent('Max: 20kg × 3');
-    // Seul le Max est en vert, même quand la dernière séance l’égale.
+    // Le Max est en vert, « Dernière » aussi quand elle l’égale.
     expect(screen.getByText(/^Max:/).querySelector('span')).toHaveClass('text-success');
+    expect(screen.getByText(/^Dernière:/).querySelector('span')).toHaveClass('text-success');
+  });
+
+  it('« Dernière » reste neutre quand elle est sous le Max', () => {
+    const data: AppData = {
+      ...DEFAULT_APP_DATA,
+      workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'd', name: 'Dips lestés', sets: 1, reps: 5 }] }],
+      sessions: [
+        { id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets: [dips(25, 3)] },
+        { id: 's2', date: '2026-09-08', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788883200000, sets: [dips(20, 3)] },
+      ],
+    };
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
     expect(screen.getByText(/^Dernière:/).querySelector('span')).not.toHaveClass('text-success');
+    expect(screen.getByText(/^Max:/).querySelector('span')).toHaveClass('text-success');
   });
 });

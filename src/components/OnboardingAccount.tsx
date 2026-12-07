@@ -207,7 +207,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           <CodeBoxes value={p.code} onChange={p.setCode} />
           <Notice message={p.message} />
           <div className="onb-tip">
-            <p>Regarde dans tes courriers indésirables (spams) et dans l’onglet « Promotions ».</p>
+            <p>Regarde dans tes courriers indésirables.</p>
           </div>
           {resendRow(reset ? 'reset' : 'signup')}
           <button type="submit" className="btn-neon touch-target w-full px-4" disabled={p.busy || p.code.length !== 6}>{p.busy ? 'Vérification…' : 'Confirmer'}</button>
@@ -257,7 +257,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
         <form onSubmit={submit(p.actions.forgot)} noValidate>
           <FloatField label="Adresse e-mail" value={p.email} onChange={p.setEmail} type="email" error={p.errors.email}
             inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" />
-          <p className="onb-hint mb-3">Le code arrive en quelques secondes. Pense à regarder tes spams.</p>
+          <p className="onb-hint mb-3">Le code arrive en quelques secondes. Pense à regarder tes courriers indésirables.</p>
           <Notice message={p.message} />
           <button type="submit" className="btn-neon touch-target w-full px-4 mt-3" disabled={p.busy}>{p.busy ? 'Envoi…' : 'Envoyer le code'}</button>
         </form>

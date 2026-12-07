@@ -3880,7 +3880,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 mb-2">
                     {lastPerf && (
                       <p className="text-[10px] text-muted-foreground">
-                        Dernière: <span className="text-foreground/80 font-medium">{lastPerf.weight}kg × {lastPerf.reps}</span>
+                        Dernière: <span className={`font-medium ${absRecord && lastPerf.weight === absRecord.weight && lastPerf.reps === absRecord.reps ? 'text-success' : 'text-foreground/80'}`}>{lastPerf.weight}kg × {lastPerf.reps}</span>
                       </p>
                     )}
                     {absRecord && (
