@@ -116,14 +116,14 @@ describe('normalizeExerciseName', () => {
     expect(normalizeExerciseName('dev militaire')).toBe('Développé militaire');
     expect(normalizeExerciseName('Développé militaire')).toBe('Développé militaire');
     expect(normalizeExerciseName('DEV MILITAIRE')).toBe('Développé militaire');
-    expect(normalizeExerciseName('élévation lat')).toBe('Élévation latérale');
-    expect(normalizeExerciseName('row uni')).toBe('Row unilatéral');
-    expect(normalizeExerciseName('row unilatéral')).toBe('Row unilatéral');
+    expect(normalizeExerciseName('élévation lat')).toBe('Élévations latérales');
+    expect(normalizeExerciseName('row uni')).toBe('Rowing un bras');
+    expect(normalizeExerciseName('row unilatéral')).toBe('Rowing un bras');
   });
 
   it('expands the "ohp" gym-slang abbreviation (documented in WORD_CANONICAL)', () => {
-    expect(normalizeExerciseName('ohp')).toBe('Overhead press');
-    expect(normalizeExerciseName('OHP haltères')).toBe('Overhead press haltères');
+    expect(normalizeExerciseName('ohp')).toBe('Développé militaire');
+    expect(normalizeExerciseName('OHP haltères')).toBe('Développé militaire haltères');
   });
 
   it('recognizes the Smith-machine variant end to end, distinct from the barbell canonical', () => {
@@ -142,14 +142,14 @@ describe('normalizeExerciseName', () => {
   });
 
   it('generalizes equipment-variant suffixing to any exercise, not just canonical lifts', () => {
-    expect(normalizeExerciseName('curl haltere')).toBe('Curl haltères');
-    expect(normalizeExerciseName('Curl haltère')).toBe('Curl haltères');
-    expect(normalizeExerciseName('curl poulie')).toBe('Curl poulie');
-    expect(normalizeExerciseName('curl machine')).toBe('Curl machine');
+    expect(normalizeExerciseName('curl haltere')).toBe('Curl biceps haltères');
+    expect(normalizeExerciseName('Curl haltère')).toBe('Curl biceps haltères');
+    expect(normalizeExerciseName('curl poulie')).toBe('Curl biceps poulie');
+    expect(normalizeExerciseName('curl machine')).toBe('Curl biceps machine');
   });
 
   it('treats the barbell variant of a non-canonical exercise as the plain/default name', () => {
-    expect(normalizeExerciseName('curl barre')).toBe('Curl');
+    expect(normalizeExerciseName('curl barre')).toBe('Curl biceps');
   });
 
   it('does not auto-convert equipment variants into a single shared number (kept distinct)', () => {
@@ -258,8 +258,8 @@ describe('splitEquipmentVariant', () => {
   });
 
   it('generalizes to any exercise, not just canonical lifts', () => {
-    expect(splitEquipmentVariant('curl haltere')).toEqual({ base: 'Curl', variantLabel: 'aux haltères' });
-    expect(splitEquipmentVariant('curl poulie')).toEqual({ base: 'Curl', variantLabel: 'à la poulie' });
+    expect(splitEquipmentVariant('curl haltere')).toEqual({ base: 'Curl biceps', variantLabel: 'aux haltères' });
+    expect(splitEquipmentVariant('curl poulie')).toEqual({ base: 'Curl biceps', variantLabel: 'à la poulie' });
   });
 
   it('returns a null variant label when no equipment is mentioned', () => {

@@ -12,7 +12,7 @@ interface EquipmentDetection {
 }
 
 const EQUIPMENT: EquipmentDetection[] = [
-  { key: 'haltere', label: 'haltères', keywords: ['haltere', 'halteres', 'dumbbell', 'db', 'hltr'] },
+  { key: 'haltere', label: 'haltères', keywords: ['haltere', 'halteres', 'dumbbell', 'db', 'hltr', 'halt'] },
   { key: 'smith', label: 'Smith', keywords: ['smith', 'smith machine'] },
   // Machine-assisted (e.g. assisted pull-up/dip machine) — distinct from "machine" above,
   // and from "elastique" (band-assisted): tractions/dips have both an elastic-band and a
@@ -79,166 +79,122 @@ function findEquipmentSpan(tokens: string[]): { eq: EquipmentDetection; start: n
 }
 
 interface NormalizationRule {
-  canonical: string; // canonical name when equipment is BARBELL (or default for the lift)
-  prTracked: boolean; // PR is tracked for the barbell variant only
-  keywords: string[];
-  // If equipment qualifier detected, output `${baseLabel} ${equipmentLabel}`.
-  baseLabel: string;
+  canonical: string; // name when no equipment (or barbell) is detected
+  baseLabel: string; // `${baseLabel} ${equipment}` for the other equipment variants
+  match: RegExp; // tested against matchForm(name), never against the raw text
+  inherent?: EquipmentDetection['key'][]; // equipment that is part of the movement itself
 }
 
+const rule = (canonical: string, match: RegExp, extra: Partial<NormalizationRule> = {}): NormalizationRule =>
+  ({ canonical, baseLabel: canonical, match, ...extra });
+
+const PRESS = '(developpe|dc|bench|press)';
+const both = (a: string, b: string) => new RegExp(`^(?=.*\\b${a}\\b)(?=.*\\b${b}\\b)`);
+
+// ORDER MATTERS: the first match wins, so every specific variant sits above the generic
+// movement it must never be merged with (loads are not comparable).
 const RULES: NormalizationRule[] = [
-  // Isolated Squat variants — each is its own analytical entity, NEVER merged with Squat.
-  // Order matters: more specific patterns (bulgarian, split, front, hack, goblet) must
-  // match BEFORE the plain "squat" rule below, otherwise a generic keyword would win.
-  {
-    canonical: 'Bulgarian Split Squat',
-    baseLabel: 'Bulgarian Split Squat',
-    prTracked: false,
-    keywords: ['bulgarian split squat', 'bulgarian squat', 'squat bulgare'],
-  },
-  {
-    canonical: 'Split Squat',
-    baseLabel: 'Split Squat',
-    prTracked: false,
-    keywords: ['split squat'],
-  },
-  {
-    canonical: 'Front Squat',
-    baseLabel: 'Front Squat',
-    prTracked: false,
-    keywords: ['front squat', 'squat avant'],
-  },
-  {
-    // Isolated from bilateral Leg press / Hack Squat, same principle as the other Squat
-    // variants above — one leg at a time isn't comparable load-wise. Must come BEFORE the
-    // Hack Squat rule below: "single leg press" contains "leg press" as a bounded
-    // substring and would otherwise match that rule's keyword first.
-    canonical: 'Leg press unilatéral',
-    baseLabel: 'Leg press unilatéral',
-    prTracked: false,
-    keywords: ['single leg press', 'single press', 'leg press unilateral', 'leg press unilatéral'],
-  },
-  {
-    // Each of Hack Squat / Squat pendule / Leg press is its own entity, same principle as
-    // the other isolated Squat variants above — three different fixed-path machines, not
-    // interchangeable load-wise despite all being "not-free-weight squats". Previously
-    // merged into one "Hack Squat" bucket; split apart on request.
-    canonical: 'Hack Squat',
-    baseLabel: 'Hack Squat',
-    prTracked: false,
-    keywords: ['hack squat'],
-  },
-  {
-    canonical: 'Squat pendule',
-    baseLabel: 'Squat pendule',
-    prTracked: false,
-    keywords: ['squat pendule', 'pendulum squat'],
-  },
-  {
-    canonical: 'Leg press',
-    baseLabel: 'Leg press',
-    prTracked: false,
-    keywords: ['leg press', 'legpress', 'presse a cuisses', 'presse cuisses'],
-  },
-  {
-    canonical: 'Goblet Squat',
-    baseLabel: 'Goblet Squat',
-    prTracked: false,
-    keywords: ['goblet squat', 'squat goblet'],
-  },
-  {
-    canonical: 'Squat',
-    baseLabel: 'Squat',
-    prTracked: true,
-    keywords: ['squat', '5/3/1 squat', '531 squat', 'back squat'],
-  },
-  // Isolated Développé couché variants — same principle as the Squat variants above:
-  // each is its own analytical entity, never merged with flat Développé couché, and none
-  // has official France-record data (prTracked: false), same as the Squat variants.
-  // Must come BEFORE the plain 'Développé couché' rule below, otherwise its short/generic
-  // keywords ('dc', 'bench') would match first and swallow the qualifier word entirely —
-  // e.g. "dc incliné" would collapse straight to plain "Développé couché", silently
-  // merging an incline-bench set into the flat-bench PR history.
-  {
-    canonical: 'Développé incliné',
-    baseLabel: 'Développé incliné',
-    prTracked: false,
-    keywords: ['developpe incline', 'dev incline', 'dc incline', 'incline bench', 'incline bench press', 'bench incline'],
-  },
-  {
-    canonical: 'Développé décliné',
-    baseLabel: 'Développé décliné',
-    prTracked: false,
-    keywords: ['developpe decline', 'dev decline', 'dc decline', 'decline bench', 'decline bench press', 'bench decline'],
-  },
-  {
-    canonical: 'Développé militaire',
-    baseLabel: 'Développé militaire',
-    prTracked: false,
-    // Covers both the full word ("militaire") and the short "mil"/"milit" gym abbreviation
-    // (see WORD_CANONICAL) combined with "dev"/"dc" — "dc mil" is exactly as plausible a
-    // shorthand as "dc militaire", and would otherwise hit the same collision this whole
-    // set of rules exists to prevent.
-    keywords: [
-      'developpe militaire', 'dev militaire', 'dc militaire', 'bench militaire', 'militaire',
-      'dev mil', 'dev milit', 'dc mil', 'dc milit',
-    ],
-  },
-  {
-    canonical: 'Développé couché',
-    baseLabel: 'Développé couché',
-    prTracked: true,
-    keywords: [
-      'developpe couche', 'dev couche', 'dc', 'bench', 'bench press',
-    ],
-  },
-  {
-    canonical: 'Tractions lestées',
-    baseLabel: 'Tractions',
-    prTracked: true,
-    // "pull up" alone never matched the plural "pull ups"/"pull-ups" — matchRule's word
-    // boundary regex requires a space/hyphen/end right after the keyword, and "ups" has
-    // no such boundary after "up". Listed explicitly rather than relying on substring luck.
-    keywords: ['traction', 'tractions', 'pull up', 'pull ups', 'pullup', 'pullups', 'pull-up', 'pull-ups'],
-  },
-  {
-    canonical: 'Dips lestés',
-    baseLabel: 'Dips',
-    prTracked: true,
-    keywords: ['dip', 'dips'],
-  },
-  {
-    // Bodyweight-optional like tractions/dips (see bodyweightTonnageFraction below), but
-    // not part of PR_TRACKED_CANONICAL/no France record data exists for it — it still gets
-    // the Force/1RM-test/vrai-1RM feature set via strengthStandards.ts's separate
-    // FORCE_ELIGIBLE_MOVEMENTS list, just without the record-de-France comparison.
-    canonical: 'Muscle up',
-    baseLabel: 'Muscle up',
-    prTracked: false,
-    keywords: ['muscle up', 'muscleup', 'mu'],
-  },
-  {
-    canonical: 'Pompes',
-    baseLabel: 'Pompes',
-    prTracked: false,
-    keywords: ['pompe', 'pompes', 'push up', 'pushup', 'push-up'],
-  },
-  {
-    canonical: 'RDL',
-    baseLabel: 'RDL',
-    prTracked: false,
-    keywords: ['rdl', 'romanian deadlift', 'souleve roumain', 'souleve de terre roumain'],
-  },
-  // Must come AFTER 'RDL' above: "soulevé de terre roumain" also contains "soulevé de
-  // terre" as a bounded substring, so RDL needs first refusal or every RDL set would be
-  // miscounted as a plain deadlift.
-  {
-    canonical: 'Soulevé de terre',
-    baseLabel: 'Soulevé de terre',
-    prTracked: true,
-    keywords: ['soulevé de terre', 'souleve de terre', 'deadlift', 'sdt'],
-  },
+  // Jambes
+  rule('Bulgarian Split Squat', /\b(bulgarian( split)? squat|squat bulgare|fente bulgare)\b/),
+  rule('Split Squat', /\bsplit squat\b/),
+  rule('Front Squat', /\b(front squat|squat avant)\b/),
+  rule('Leg press unilatéral', /\b(single (leg )?press|leg press unilateral)\b/),
+  rule('Hack Squat', /\bhack squat\b/),
+  rule('Squat pendule', /\b(squat pendule|pendulum squat)\b/),
+  rule('Développé militaire', /\b(militaire|military press|shoulder press|overhead press|developpe( haltere)? epaule|presse epaule|ohp|ovh|dm)\b/),
+  rule('Leg press', /\b(leg press|legpress|lp|press(e)?( a)? cuisse)\b|^press(e)?$/),
+  rule('Goblet Squat', /\b(goblet|gobelet)\b/, { inherent: ['haltere'] }),
+  rule('Squat', /\bsquat\b/),
+  rule('Fentes', /\b(fente|lunge)\b/),
+  rule('Soulevé de terre jambes tendues', /^(?=.*\b(souleve de terre|deadlift)\b)(?=.*(?<!semi )\btendue?\b)|^jambe tendue$|\bstiff leg(ged)?\b/),
+  rule('RDL', /\b(rdl|roumain|romanian|semi tendue?)\b/, { baseLabel: 'RDL' }),
+  rule('Soulevé de terre', /\b(souleve de terre|deadlift)\b/),
+  rule('Glute bridge', /\bglute bridge\b/),
+  rule('Hip thrust', /\b(hip thrust|hiptrust|hipthrust|ht|poussee de hanche|releve de bassin)\b/),
+  rule('Leg curl', /\b(leg curl|legcurl|lc|curl (des )?(jambe|ischio)|flexion des jambe)\b/),
+  rule('Mollets debout', /^(?!.*\b(assis|seated)\b).*\b(mollet debout|standing calf|calf raise|montee sur (les )?pointe|elevation des mollet|extension mollet debout)\b/),
+  rule('Extension de jambes', /\b(extension (des |de )?(jambe|quadriceps)|leg extension)\b/),
+
+  // Pectoraux (les dips entre bancs avant "bench")
+  rule('Dips entre deux bancs', /\b(bench dip|dip entre (deux )?banc)\b/),
+  rule('Développé incliné', both(PRESS.replace(')', '|di)'), '(incline|di)')),
+  rule('Développé incliné', /^di\b/),
+  rule('Développé décliné', both(PRESS, 'decline')),
+  rule('Développé décliné', /^dd\b/),
+  rule('Développé couché', /\b(dc|bench)\b|\bdeveloppe( avec( deux)?)?( haltere)? (couche|a plat|haltere)\b|\b(haltere press|developpe avec deux haltere)\b|^(developpe )?couche$/),
+  rule('Pompes inclinées', /\b(pompe inclinee?|pompe incline|incline pushup|pompe mains? surelevee?|pompe sur banc)\b/),
+  rule('Pompes', /\b(pompe|pushup|pressup|press up)\b/),
+
+  // Épaules (l'oiseau avant les élévations latérales)
+  rule('Oiseau', /\b(oiseau|elevation (arriere|posterieur)|reverse fly|rear delt( fly)?|bent over laterale raise)\b/),
+  rule('Élévations latérales', /\b(elevation (laterale|cote)|laterale raise|side raise)\b/),
+  rule('Écartés', /\b(ecarte|fly)\b/),
+  rule('Face pull', /\b(face ?pull|tirage visage|tirage .*vers? le visage)\b/, { inherent: ['poulie'] }),
+
+  // Dos
+  rule('Tractions lestées', /\b(traction|pullup|chinup)\b/, { baseLabel: 'Tractions' }),
+  rule('Pull-over', /\b(pull ?over|straight arm pulldown|tirage bras tendu)\b/),
+  rule('Tirage nuque', /\btirage( vertical)? nuque\b/, { inherent: ['poulie'] }),
+  rule('Extension triceps au-dessus de la tête', /\b(extension (triceps )?(au dessus de la tete|overhead|nuque)|overhead triceps extension|french press)\b/),
+  rule('Extension triceps', /\b(extension (des )?triceps|triceps extension|push ?down|extension (a la )?poulie|barre au front a la poulie)\b/),
+  rule('Tirage vertical', /\b(tirage (vertical|poitrine|(a la )?poulie haute)|pulldown)\b/, { inherent: ['poulie'] }),
+  rule('Rowing un bras', /\b((rowing|row|tirage) (a )?(un|1) bras|(rowing|row) uni(lat|laterale?)?|(one|single) arm row|tirage unilateral)\b/),
+  rule('Tirage horizontal', /\b(tirage horizontal|seated row|cable row|rowing assis|rowing (a la )?poulie)\b/, { inherent: ['poulie'] }),
+  rule('Rowing', /^(?!.*\bbucheron\b).*\b(rowing|row)\b/),
+
+  // Bras
+  rule('Curl marteau', /\b(curl .*marteau|hammer curl|curl prise neutre)\b/),
+  rule('Curl biceps', /^(?!.*\b(poignet|nordic|nordique)\b).*\b(curl|flexion biceps)\b/),
+  rule('Dips lestés', /\b(dip|repulsion)\b/, { baseLabel: 'Dips' }),
+  rule('Muscle up', /\b(muscleup|mu)\b/),
+
+  // Abdos
+  rule('Planche latérale', /\b((planche|plank|gainage) laterale?|side plank)\b/),
+  rule('Planche', /\b(planche|plank|gainage)\b/),
+  rule('Dead bug', /\b(dead ?bug|insecte mort)\b/),
+  rule('Sit-up', /\b(sit ?up|releve de buste)\b/),
+  rule('Crunch', /\bcrunch\b/),
+  rule('Relevé de genoux', /\b(releve de genou|knee raise|montee de genou)\b/),
+  rule('Relevé de jambes', /\b(releve de jambe|leg raise)\b/),
 ];
+
+// Shorthand, typos and spellings folded to one form before the rules are tested.
+const MATCH_TOKENS: Record<string, string> = {
+  dev: 'developpe', dvpe: 'developpe', develop: 'developpe', developp: 'developpe', developper: 'developpe',
+  couch: 'couche', coucher: 'couche', couchee: 'couche', incl: 'incline', decl: 'decline',
+  halt: 'haltere', hltr: 'haltere', dumbbell: 'haltere', db: 'haltere',
+  elev: 'elevation', arr: 'arriere', post: 'posterieur', posterieure: 'posterieur',
+  tir: 'tirage', horiz: 'horizontal', mol: 'mollet', gain: 'gainage', extenssion: 'extension', ext: 'extension',
+  mil: 'militaire', milit: 'militaire', lat: 'laterale', later: 'laterale', lateral: 'laterale',
+  trac: 'traction', bi: 'biceps', tri: 'triceps', sdt: 'souleve de terre', dl: 'souleve de terre',
+  roum: 'roumain', ups: 'up', genoux: 'genou',
+};
+
+const KEEP_FINAL_S = ['biceps', 'triceps', 'quadriceps', 'bras', 'dos', 'abs', 'press', 'dessus', 'plus', 'des', 'assis'];
+
+// Accent-free, singular, abbreviation-free version of a name, used only for matching.
+function matchForm(name: string): string {
+  return clean(name)
+    .replace(/-/g, ' ')
+    .split(' ')
+    .map(t => (t.length > 2 && t.endsWith('s') && !t.endsWith('ss') && !KEEP_FINAL_S.includes(t) ? t.slice(0, -1) : t))
+    .map(t => MATCH_TOKENS[t] ?? t)
+    .join(' ')
+    .replace(/\b(push|pull|chin|muscle) ?up\b/g, '$1up')
+    .replace(/\bsouleve (roumain)\b/g, 'souleve de terre $1');
+}
+
+// "curl uni" must not join the two-arm history.
+function ruleNames(matched: NormalizationRule, name: string) {
+  const suffix = detectUnilateralFromName(name) && !/unilat|un bras/.test(matched.canonical) ? ' unilatéral' : '';
+  return { canonical: matched.canonical + suffix, baseLabel: matched.baseLabel + suffix };
+}
+
+function ruleEquipment(matched: NormalizationRule, name: string): EquipmentDetection | null {
+  const eq = detectEquipment(clean(name));
+  if (!eq || eq.key === 'barre' || matched.inherent?.includes(eq.key)) return null;
+  return eq;
+}
 
 export const PR_TRACKED_CANONICAL = [
   'Tractions lestées',
@@ -267,24 +223,20 @@ export function foldAccents(s: string): string {
 }
 
 function detectEquipment(cleaned: string): EquipmentDetection | null {
+  // "hammer curl" is a grip, not a Hammer Strength machine.
+  const text = cleaned.replace(/\bhammer curls?\b/, 'curl');
   for (const eq of EQUIPMENT) {
     for (const kw of eq.keywords) {
       const re = new RegExp(`(^|[ -])${kw}([ -]|$)`);
-      if (re.test(cleaned)) return eq;
+      if (re.test(text)) return eq;
     }
   }
   return null;
 }
 
-function matchRule(cleaned: string): NormalizationRule | null {
-  for (const rule of RULES) {
-    for (const kw of rule.keywords) {
-      const ck = clean(kw);
-      const re = new RegExp(`(^|[ -])${ck}([ -]|$)`);
-      if (re.test(cleaned) || cleaned === ck) return rule;
-    }
-  }
-  return null;
+function matchRule(name: string): NormalizationRule | null {
+  const form = matchForm(name);
+  return RULES.find(r => r.match.test(form)) ?? null;
 }
 
 // Sentence case: capitalize the first letter, lowercase the rest — matches the
@@ -298,15 +250,13 @@ function sentenceCase(s: string): string {
 export function normalizeExerciseName(name: string): string {
   if (!name) return name;
   const trimmed = name.trim();
-  const c = clean(trimmed);
-  const rule = matchRule(c);
+  const matched = matchRule(trimmed);
 
-  if (rule) {
-    const eq = detectEquipment(c);
-    // No equipment qualifier OR explicit barbell -> canonical
-    if (!eq || eq.key === 'barre') return rule.canonical;
-    // Other equipment: keep distinct, e.g. "Développé couché haltères"
-    return `${rule.baseLabel} ${eq.label}`;
+  if (matched) {
+    // Other equipment stays distinct, e.g. "Développé couché haltères"
+    const eq = ruleEquipment(matched, trimmed);
+    const names = ruleNames(matched, trimmed);
+    return eq ? `${names.baseLabel} ${eq.label}` : names.canonical;
   }
 
   // Not one of the canonical/PR-tracked lifts. Only rewrite the name if an abbreviation
@@ -362,6 +312,18 @@ const EQUIPMENT_VARIANT_LABEL: Record<EquipmentDetection['key'], string> = {
 // without merging their tracked loads — see EQUIPMENT/normalizeExerciseName above.
 export function splitEquipmentVariant(name: string): { base: string; variantLabel: string | null } {
   if (!name) return { base: name, variantLabel: null };
+  // A recognized movement is named from the FULL text: stripping the equipment word first
+  // would lose it ("tirage poulie haute", "squat haltère").
+  const matched = matchRule(name);
+  if (matched) {
+    const eq = ruleEquipment(matched, name);
+    const barbell = detectEquipment(clean(name))?.key === 'barre';
+    return {
+      base: ruleNames(matched, name).canonical,
+      variantLabel: eq ? EQUIPMENT_VARIANT_LABEL[eq.key] : barbell ? EQUIPMENT_VARIANT_LABEL.barre : null,
+    };
+  }
+
   const tokens = name.trim().split(/\s+/);
   const eqSpan = findEquipmentSpan(tokens);
   if (!eqSpan) return { base: normalizeExerciseName(name), variantLabel: null };
@@ -458,8 +420,8 @@ export function withNameDetectedTags<T extends { name: string; equipment?: Exerc
 // Everything else logs `weight` as the total load already, so it contributes 0 extra.
 export function bodyweightTonnageFraction(name: string): number {
   const base = splitEquipmentVariant(name).base;
-  if (base === 'Tractions lestées' || base === 'Dips lestés' || base === 'Muscle up') return 1;
-  if (base === 'Pompes') return 0.65;
+  if (base === 'Tractions lestées' || base === 'Dips lestés' || base === 'Dips entre deux bancs' || base === 'Muscle up') return 1;
+  if (base === 'Pompes' || base === 'Pompes inclinées') return 0.65;
   return 0;
 }
 
