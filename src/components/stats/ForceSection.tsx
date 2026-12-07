@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
@@ -6,8 +6,8 @@ import { LEVEL_LABELS } from '@/lib/strengthStandards';
 import { forceHistory, movementLevel, shortDate, trendTones, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Legend, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
-const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
-  data: AppData; movements: string[]; onOpenSession: (s: SessionLog) => void; onOpenExercise: (name: string) => void;
+const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile }: {
+  data: AppData; movements: string[]; onOpenSession: (s: SessionLog) => void; onOpenExercise: (name: string) => void; gainTile?: ReactNode;
 }) => {
   const [movement, setMovement] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | undefined>();
@@ -37,8 +37,9 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
     <div className="space-y-3">
       <div>
         <SectionHead title="Force" caption="Repères de force · état actuel" />
-        <Tiles columns={2}>
+        <Tiles columns={3}>
           <Tile label="Exos en force" value={<span className="text-primary">{movements.length}</span>} hint="voir détail" expanded={detail} onClick={() => setDetail(v => !v)} />
+          {gainTile}
           <Tile label="Meilleur e1RM" value={best ? <span className="text-success">{formatWeightDisplay(best.value, best.name)}</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
         </Tiles>
       </div>

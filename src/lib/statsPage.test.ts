@@ -145,8 +145,8 @@ describe('régularité', () => {
 
   it('compte les semaines tenues, la série en cours, sans condamner la semaine pas finie', () => {
     const d = data({ weeklyGoal: 1, sessions: [session('1', '2026-11-17', 60), session('2', '2026-11-24', 60), session('3', '2026-12-01', 60)] });
-    expect(goalWeeks(d, 'month', TODAY)).toEqual({ hit: 3, total: 3, streak: 3 });
-    expect(goalWeeks({ ...d, weeklyGoal: 2 }, 'week', TODAY)).toEqual({ hit: 0, total: 1, streak: 0 });
+    expect(goalWeeks(d, 'month', TODAY)).toEqual({ hit: 3, total: 3, streak: 3, best: 3 });
+    expect(goalWeeks({ ...d, weeklyGoal: 2 }, 'week', TODAY)).toEqual({ hit: 0, total: 1, streak: 0, best: 0 });
   });
 
   it('mesure la plus longue pause et la séance délaissée', () => {
@@ -176,5 +176,13 @@ describe('couleur d\'une évolution', () => {
   it('juge chaque point face au précédent comparable, et à l\'envers pour l\'allure', () => {
     expect(trendTones([10, 12, null, 11, 11])).toEqual(['blue', 'success', 'blue', 'danger', 'blue']);
     expect(trendTones([6, 5.5, 5.8], true)).toEqual(['blue', 'success', 'danger']);
+  });
+});
+
+describe('Semaines à l\'objectif : meilleure série', () => {
+  it('garde la plus longue suite même après une semaine ratée', () => {
+    const dates = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-11-30'];
+    const data = { weeklyGoal: 1, sessions: dates.map((date, i) => ({ id: `${i}`, date, sets: [] })) } as never;
+    expect(goalWeeks(data, 'month', '2026-12-10')).toMatchObject({ streak: 1, best: 3 });
   });
 });

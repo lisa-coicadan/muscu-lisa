@@ -21,8 +21,8 @@ export const GoalBar = ({ done, goal, fill }: { done: number; goal: number; fill
   </span>
 );
 
-export const Tile = ({ label, value, hint, onClick, expanded, tone, progress }: {
-  label: string; value: ReactNode; hint: ReactNode; onClick?: () => void; expanded?: boolean; tone?: 'success' | 'danger' | 'warning'; progress?: { done: number; goal: number };
+export const Tile = ({ label, value, hint, onClick, expanded, tone, progress, progressFill = 'bg-primary' }: {
+  label: string; value: ReactNode; hint: ReactNode; onClick?: () => void; expanded?: boolean; tone?: 'success' | 'danger' | 'warning'; progress?: { done: number; goal: number }; progressFill?: 'bg-primary' | 'bg-accent-blue';
 }) => {
   const body = (
     <>
@@ -31,7 +31,7 @@ export const Tile = ({ label, value, hint, onClick, expanded, tone, progress }: 
       <span className={`block font-bold leading-tight text-foreground mt-1 tabular-nums ${typeof value === 'string' && value.length > 8 ? 'text-[13px]' : 'text-xl tracking-tight'}`}>
         {value}
       </span>
-      {progress && <GoalBar done={progress.done} goal={progress.goal} fill="bg-primary" />}
+      {progress && <GoalBar done={progress.done} goal={progress.goal} fill={progressFill} />}
       <span className={`block text-[10px] leading-snug mt-1 ${tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : onClick ? 'text-accent-blue' : 'text-muted-foreground'}`}>{hint}</span>
     </>
   );
