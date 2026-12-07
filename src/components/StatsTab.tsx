@@ -246,7 +246,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       <Dialog open={gainOpen} onOpenChange={setGainOpen}>
         <DialogContent className="max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
           <DialogTitle className="pr-10 text-sm font-bold text-foreground">Évolution moyenne</DialogTitle>
-          <DialogDescription className="text-[11px]">1RM estimé : ton record d'il y a 30 jours → ton meilleur depuis</DialogDescription>
+          <DialogDescription className="text-[11px]">1RM estimé : meilleur des 30 jours d'avant → meilleur des 30 derniers jours</DialogDescription>
           <ul className="divide-y divide-border/40">
             {gainRows.map(r => (
               <li key={r.name} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-foreground">

@@ -175,12 +175,12 @@ export function averageLevel(levels: (LevelKey | null)[]): { label: string; coun
 // Progression moyenne en kg : meilleur 1RM estimé des 30 derniers jours moins le meilleur d'avant,
 // pour les mouvements qui ont les deux. En kg et non en % : au poids du corps, la charge ajoutée
 // peut être proche de zéro ou négative.
-// Les deux repères comparés : le meilleur d'avant les 30 jours et le meilleur depuis, avec leurs dates.
+// Les deux repères comparés : le meilleur des 30 jours d'avant (J-59 à J-30) et celui des 30 derniers, avec leurs dates.
 export function recentBests(points: ForcePoint[], today: string): { from: ForcePoint; to: ForcePoint } | null {
   const start = addDays(today, -29);
   const best = (list: ForcePoint[]) => list.reduce((a, p) => (p.value > a.value ? p : a));
   const recent = points.filter(p => p.date >= start && p.date <= today);
-  const before = points.filter(p => p.date < start);
+  const before = points.filter(p => p.date >= addDays(today, -59) && p.date < start);
   return recent.length && before.length ? { from: best(before), to: best(recent) } : null;
 }
 

@@ -48,9 +48,12 @@ describe('liste des records', () => {
 describe('gain moyen', () => {
   const p = (date: string, value: number) => ({ date, value, kind: 'estimate' as const });
   it('moyenne en kg les mouvements comparables, ignore les autres', () => {
-    expect(averageGain([[p('2026-09-01', 80), p('2026-12-01', 85)], [p('2026-09-01', 50), p('2026-12-01', 49)], [p('2026-12-01', 40)]], TODAY))
+    expect(averageGain([[p('2026-11-01', 80), p('2026-12-01', 85)], [p('2026-11-01', 50), p('2026-12-01', 49)], [p('2026-12-01', 40)]], TODAY))
       .toEqual({ kg: 2, count: 2 });
     expect(averageGain([[p('2026-12-01', 40)]], TODAY)).toBeNull();
+    // Seuls les 30 jours d'avant servent de repère : un record plus ancien ne compte pas.
+    expect(averageGain([[p('2026-09-01', 100), p('2026-11-01', 80), p('2026-12-01', 85)]], TODAY)).toEqual({ kg: 5, count: 1 });
+    expect(averageGain([[p('2026-09-01', 80), p('2026-12-01', 85)]], TODAY)).toBeNull();
   });
 });
 
