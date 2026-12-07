@@ -96,6 +96,9 @@ describe('parcours de compte', () => {
     type('Adresse e-mail', 'marie@example.com');
     click('En savoir plus');
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    // Le compte fait foi et la suppression existe : plus de texte dépassé.
+    expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
+    expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
   });

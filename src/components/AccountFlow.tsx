@@ -693,8 +693,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <p><strong>Ce qui est enregistré :</strong> ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p>
           <p><strong>Où :</strong> dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p>
           <p><strong>Qui voit quoi :</strong> Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p>
-          <p><strong>À quoi ça sert :</strong> récupérer tes séances si ton téléphone casse. Ton téléphone reste la référence : la copie en ligne ne le modifie jamais.</p>
-          <p><strong>Tes droits :</strong> tu pourras télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne (bientôt dans l’app). Pour toute question, écris à Lisa.</p>
+          <p><strong>À quoi ça sert :</strong> retrouver tes séances si ton téléphone casse ou si tu en changes. Ton compte fait référence : l’app peut mettre ton téléphone à jour depuis le compte, avec des protections pour ne rien perdre.</p>
+          <p><strong>Tes droits :</strong> tu peux télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne. Pour toute question, écris à Lisa.</p>
         </div>
         <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>
       </Shell>
@@ -721,7 +721,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <div className="flex items-center gap-2 text-foreground font-semibold"><Cloud size={18} className="text-primary" /> Sauvegarde en ligne</div>
           <p className="text-sm text-muted-foreground leading-relaxed">
             Crée un compte pour garder une copie de tes séances en ligne : si ton téléphone casse, tu les retrouves.
-            Ton téléphone reste la référence, la copie en ligne ne le modifie jamais.
+            Ton compte fait référence, avec des protections pour ne rien perdre sur ton téléphone.
           </p>
           {deferUpload ? null : gate.allowed ? (
             <p className="text-sm text-foreground">
