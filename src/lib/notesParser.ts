@@ -587,14 +587,19 @@ export function parseSessionNotes(text: string): ParseNotesResult {
   return parseLines(normalizeLines(text));
 }
 
+// Sub-parts of one session, never a new session.
+const SECTION_RE = /^(?:[ée]chauffement|finisher|retour au calme|[ée]tirements?|bonus|notes?\b|remarques?|superset|SS\b|circuit)/i;
+// Names people give their sessions: recognised even without a blank line above.
+const USUAL_SESSION_RE = /^(?:push|pull|legs?|jambes|upper|lower|full ?body|haut du corps|bas du corps)(?:\s*(?:\d|[A-D]))?\s*(?::|\(.*\)|[—–-]\s.*)?\s*$/i;
+
 const isSessionMarker = (line: string) => SESSION_MARKER_RE.test(line);
 
 // Splits a paste containing several sessions back-to-back into one ParseNotesResult per
 // session, so a single paste can create multiple WorkoutTypes at once. A new session starts:
 //  1. at each marker line ("Séance 2 :", "Jour 2", "Lundi : Pull") — when there are at least
 //     two of them;
-//  2. otherwise at each short title line (no numbers, no final period) that sits alone
-//     between blank lines and is followed by exercises — when there are at least two.
+//  2. otherwise at each title line followed by exercises: a usual name ("Push", "Pull :"),
+//     or a short line right after a blank one — when there are at least two.
 // If neither applies, the whole text is one session (existing behavior), so ordinary
 // single-session pastes (first line just "Push") are unaffected.
 export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
@@ -625,33 +630,31 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
     });
   }
 
-  // Blank-line blocks with a lone title line
-  const blocks: string[][] = [];
-  let current: string[] = [];
+  // Titles written normally ("Push", "Pull :"): a short line that is not an exercise, followed by an exercise,
+  // and either a usual session name or the first line after a blank one.
+  const blankBefore: boolean[] = [];
+  let blank = true;
   for (const raw of text.split('\n')) {
     const row = tableRowToLine(raw);
     if (row === null) continue;
-    const line = stripArtifacts(row ?? raw);
-    if (line.length === 0) {
-      if (current.length) blocks.push(current);
-      current = [];
-    } else {
-      current.push(line);
-    }
+    if (stripArtifacts(row ?? raw).length === 0) { blank = true; continue; }
+    blankBefore.push(blank);
+    blank = false;
   }
-  if (current.length) blocks.push(current);
-
-  const isTitleBlock = (b: string[]) =>
-    b.length === 1 && b[0].length <= 60 && !/[.:]$/.test(b[0]) && !/\d\s*[x×]\s*\d/i.test(b[0]) && parseLine(b[0]) === null;
-  const titleIdx = blocks.reduce<number[]>((acc, b, i) => {
-    if (isTitleBlock(b) && i + 1 < blocks.length && !isTitleBlock(blocks[i + 1])) acc.push(i);
+  const titleStarts = lines.reduce<number[]>((acc, line, i) => {
+    const next = lines[i + 1];
+    if (!next || !(parseLine(next) !== null || CARDIO_RE.test(next))) return acc;
+    if (line.length > 60 || /[.;]$/.test(line) || /\d\s*[x×]|[x×]\s*\d|\d\s*kg/i.test(line) || SECTION_RE.test(line)) return acc;
+    if (parseLine(line) !== null) return acc;
+    if (USUAL_SESSION_RE.test(line) || blankBefore[i]) acc.push(i);
     return acc;
   }, []);
 
-  if (titleIdx.length >= 2) {
-    return titleIdx.map((start, i) => {
-      const end = i + 1 < titleIdx.length ? titleIdx[i + 1] : blocks.length;
-      return parseLines(blocks.slice(start, end).flat());
+  if (titleStarts.length >= 2) {
+    return titleStarts.map((start, i) => {
+      const end = i + 1 < titleStarts.length ? titleStarts[i + 1] : lines.length;
+      // Whatever precedes the first title stays with it rather than being lost.
+      return parseLines(i === 0 ? [lines[start], ...lines.slice(0, start), ...lines.slice(start + 1, end)] : lines.slice(start, end));
     });
   }
 

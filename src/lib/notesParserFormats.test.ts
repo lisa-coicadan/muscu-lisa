@@ -63,3 +63,23 @@ describe('cardio and time-based lines', () => {
     expect(parseSessionNotes('Push\nPlanche 3 x 1 min').exercises[0]).toMatchObject({ name: 'Planche', sets: 3, reps: 60, timed: true });
   });
 });
+
+describe('titres de séances écrits normalement', () => {
+  const noms = (t: string) => parseMultiSessionNotes(t).map(s => [s.sessionName, s.exercises.length]);
+  const push = 'Développé couché : 3x8\nDéveloppé militaire 4x12';
+  const pull = 'Tractions 4x6\nRowing 3x10';
+
+  it('l’exemple grisé de l’écran donne deux séances', () => {
+    expect(noms(`Push\n${push}\n\nPull\n${pull}`)).toEqual([['Push', 2], ['Pull', 2]]);
+  });
+  it('avec « : », ou sans ligne vide', () => {
+    expect(noms(`Push :\n${push}\n\nPull :\n${pull}`)).toEqual([['Push', 2], ['Pull', 2]]);
+    expect(noms(`Push\n${push}\nPull\n${pull}`)).toEqual([['Push', 2], ['Pull', 2]]);
+  });
+  it('noms libres séparés par une ligne vide', () => {
+    expect(noms(`Dos et biceps\n${pull}\n\nPecs\n${push}`)).toEqual([['Dos et biceps', 2], ['Pecs', 2]]);
+  });
+  it('une sous-partie (« Finisher ») ne crée pas de séance', () => {
+    expect(noms(`Push\n${push}\n\nFinisher\nDips 3x10`)).toHaveLength(1);
+  });
+});
