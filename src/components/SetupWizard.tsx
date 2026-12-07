@@ -260,7 +260,6 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
           name: e.name,
           sets: e.sets,
           reps: e.reps,
-          weight: e.weight,
           supersetGroupId: e.supersetGroupId,
           supersetRole: e.supersetRole,
           timed: e.timed,

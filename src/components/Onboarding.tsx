@@ -402,6 +402,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             </section>
           ))}
         </div>
+        {drafts.some(d => d.exercises.some(e => e.weight)) && (
+          <p className="text-sm text-muted-foreground mb-3 px-1" role="note">
+            Tes charges ne sont pas reprises : elles se préremplissent après ta première séance enregistrée.
+          </p>
+        )}
         {cardio.length > 0 && (
           <div className="rounded-xl border border-border bg-secondary/40 p-3 mb-5 text-sm" role="note">
             <p className="text-foreground font-semibold mb-1">Cardio non ajouté</p>

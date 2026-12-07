@@ -113,3 +113,42 @@ describe('écritures demandées par Lisa (07/12)', () => {
     expect(r.cardioLines).toEqual(['Course 30min']);
   });
 });
+
+describe('deuxième série d’écritures demandées par Lisa (07/12)', () => {
+  const ex = (t: string) => parseMultiSessionNotes(t).map(s => [s.sessionName, s.exercises.map(e => `${e.name}|${e.sets}|${e.reps}${e.maxReps ? '|max' : ''}`)]);
+  const seul = (l: string) => ex(`Push\n${l}`)[0][1];
+
+  it('« et », et le titre sur la même ligne', () => {
+    expect(seul('Dips 3x10 et Pompes 3x15')).toEqual(['Dips|3|10', 'Pompes|3|15']);
+    expect(ex('Push : Développé 3x8, Dips 3x10')).toEqual([['Push', ['Développé|3|8', 'Dips|3|10']]]);
+  });
+  it('plus de 20 séries : on redemande', () => {
+    expect(seul('Squat 60x8')).toEqual(['Squat|0|8']);
+    expect(seul('Squat 100x3')).toEqual(['Squat|0|3']);
+  });
+  it('les charges ne polluent ni le nom ni les séries', () => {
+    expect(seul('Développé 8x60kg')).toEqual(['Développé|0|8']);
+    expect(seul('Développé 3x8 60')).toEqual(['Développé|3|8']);
+    expect(seul('Développé 3x8 60 kilos')).toEqual(['Développé|3|8']);
+  });
+  it('« 3 fois 8 », « 10-10-8 », « 10, 10, 8 », « AMRAP »', () => {
+    expect(seul('Dips 3 fois 8')).toEqual(['Dips|3|8']);
+    expect(seul('Dips 10-10-8')).toEqual(['Dips|3|10']);
+    expect(seul('Dips : 10, 10, 8')).toEqual(['Dips|3|10']);
+    expect(seul('Tractions AMRAP')).toEqual(['Tractions|0|0|max']);
+  });
+  it('un repos en secondes ne rend pas l’exercice « au temps »', () => {
+    for (const l of ['Dips — 3 × 10 — repos 90s', 'Dips 3x10 r=90s', 'Dips 3x10 repos 90 sec']) {
+      expect(parseSessionNotes(`Push\n${l}`).exercises[0]).toMatchObject({ sets: 3, reps: 10 });
+      expect(parseSessionNotes(`Push\n${l}`).exercises[0].timed).toBeFalsy();
+    }
+  });
+  it('« Mon programme » au-dessus de « Push »', () => {
+    expect(ex('Mon programme de muscu\nPush\nDips 3x10')).toEqual([['Push', ['Dips|3|10']]]);
+  });
+  it('des mètres : mis de côté avec le cardio', () => {
+    const r = parseSessionNotes('Push\nRameur 3x500m\nMarche du fermier 3x30m\nDips 3x10');
+    expect(r.exercises.map(e => e.name)).toEqual(['Dips']);
+    expect(r.cardioLines).toHaveLength(2);
+  });
+});

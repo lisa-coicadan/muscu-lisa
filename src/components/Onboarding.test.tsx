@@ -22,6 +22,22 @@ const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES) => {
   fireEvent.click(u.getByText('Voir mes séances'));
 };
 
+describe('onboarding — charges des notes', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('explique qu’elles ne sont pas reprises, seulement quand il y en a', () => {
+    const u = setup({ now: AFTER });
+    fireEvent.click(u.getByText('Commencer'));
+    pasteAndContinue(u, 'Push\nDéveloppé 3x8 60kg');
+    expect(u.getByText(/Tes charges ne sont pas reprises/)).toBeTruthy();
+    u.unmount();
+    const v = setup({ now: AFTER });
+    fireEvent.click(v.getByText('Commencer'));
+    pasteAndContinue(v, 'Push\nDips 3x8');
+    expect(v.queryByText(/Tes charges ne sont pas reprises/)).toBeNull();
+  });
+});
+
 describe('onboarding — « max »', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 

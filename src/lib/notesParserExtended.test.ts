@@ -53,8 +53,8 @@ describe('rep and set spellings', () => {
     expect(first('Gainage 3x45s')).toMatchObject({ name: 'Gainage', sets: 3, reps: 45, timed: true });
   });
 
-  it('keeps the existing "bare number after the numbers stays in the name" behavior', () => {
-    expect(first('Squat 3x5 40')).toMatchObject({ name: 'Squat 40', sets: 3, reps: 5 });
+  it('a bare number after the numbers is a load, never part of the name (Lisa, 07/12)', () => {
+    expect(first('Squat 3x5 40')).toMatchObject({ name: 'Squat', sets: 3, reps: 5, weight: 40 });
   });
 
   it('a lone "N reps" is read as reps with sets unknown', () => {

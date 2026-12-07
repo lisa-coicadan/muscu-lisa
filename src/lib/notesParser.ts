@@ -69,7 +69,7 @@ type Hints = Partial<
   Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
 >;
 
-const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*kg\b/i;
+const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?)\b/i;
 const FULL_SETS_REPS_RE = /(\d+)\s*[x×]\s*(\d+)/i;
 const SETS_ONLY_RE = /(\d+)\s*[x×](?!\s*\d)/i; // e.g. "4x tractions" — reps unknown
 const REPS_ONLY_RE = /(?<!\d)[x×]\s*(\d+)/i; // e.g. "x12 tractions" — sets unknown
@@ -221,12 +221,6 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
       .replace(/(?:pendant|sur)\s*\d+\s*min\w*/gi, ' ');
   }
 
-  // AMRAP (only meaningful outside 5/3/1, where it describes the cycle's last set)
-  if (/\bamrap\b/i.test(text)) {
-    if (hints.method !== '531') hints.amrap = true;
-    text = text.replace(/\(?\s*(?:derni[èe]re\s+s[ée]rie\s+)?amrap\s*\)?/gi, ' ');
-  }
-
   // Unilateral
   const uniRe = /(?:\bun(?:e)?\s+(?:c[ôo]t[ée]|bras|jambe)\s+[àa]\s+la\s+fois|\bc[ôo]t[ée]\s+par\s+c[ôo]t[ée]|\bpar\s+(?:jambe|c[ôo]t[ée]|bras)|\bchaque\s+(?:jambe|c[ôo]t[ée]|bras)|\/\s*(?:jambe|c[ôo]t[ée]|bras)|\bunilat[ée]ral(?:e|es|aux)?)(?![\p{L}])/giu;
   if (uniRe.test(text)) {
@@ -237,6 +231,24 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
 
   // Added weight ("lestées +10kg", "+" glued to the number): must not look like a superset
   text = text.replace(/(?<![\w)])\+(\d+(?:[.,]\d+)?\s*kg\b)/gi, ' $1');
+
+  // "3 fois 8" → "3x8"; "8x60kg" = 8 reps at 60 kg, not 8 sets
+  text = text
+    .replace(/(\d+)\s*fois\s*(?=\d|max)/gi, '$1x')
+    .replace(/(?<![\d.,x×]\s*)(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?\s*(?:kg|kilos?)\b)/gi, 'x$1 $2');
+
+  // "10-10-8" / "10, 10, 8": one number per set, like "10/10/8"
+  text = text.replace(/(?<!tempo\s*:?\s*)(?<![\d.,x×–-])(\d{1,2})((?:(?:\s*[-–]\s*|,\s+)\d{1,2}){2,})(?!\s*(?:kg|kilos?|[\d–-]))/gi,
+    (_m, first, others) => `${1 + others.match(/\d+/g).length}x${first}`);
+
+  // "Tractions AMRAP" with no numbers means the same as "max"
+  if (!hints.method && !/\d\s*[x×]\s*\d|s[ée]rie\s+amrap/i.test(text)) text = text.replace(/(?<![\p{L}])amrap\s*$/iu, 'max');
+
+  // AMRAP (only meaningful outside 5/3/1, where it describes the cycle's last set)
+  if (/\bamrap\b/i.test(text)) {
+    if (hints.method !== '531') hints.amrap = true;
+    text = text.replace(/\(?\s*(?:derni[èe]re\s+s[ée]rie\s+)?amrap\s*\)?/gi, ' ');
+  }
 
   // "3 séries 12 reps", "12 reps 3 séries", "3 séries"
   text = text
@@ -274,7 +286,8 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   }
   // A duration alone ("Gainage 60s"): seconds known, number of sets left to fill in
   const alone = /(?<![\d.,x×]\s*)(?<![\d.,])(\d+)\s*(?:s|sec\w*)(?=\s*(?:$|\(|\brepos\b|,))/i;
-  const al = !tm && !hints.method && !NOT_A_SET_RE.test(text) ? text.match(alone) : null;
+  // Never when sets and reps are already written: the duration left over is a rest ("3x10 repos 90s").
+  const al = !tm && !hints.method && !NOT_A_SET_RE.test(text) && !/\d\s*(?:[x×*]|s[ée]ries?)\s*\d|\b(?:repos|pause|rest)\b|\br\s*=/i.test(text) ? text.match(alone) : null;
   if (al) {
     hints.timed = true;
     text = text.replace(alone, `x${parseInt(al[1], 10)}`);
@@ -391,7 +404,9 @@ function parseClause(raw: string): Clause | null {
   let name = finalName(before);
   if (name) {
     const tail = cutComment(after).trim();
-    if (/^[\d\s.,]+$/.test(tail) || /^\([^)\d%]{1,30}\)$/.test(tail)) name = finalName(`${name} ${tail}`);
+    // A bare number after the numbers is a load: a programme holds none, so it never joins the name.
+    if (/^\d+(?:[.,]\d+)?$/.test(tail)) weight = weight ?? parseFloat(tail.replace(',', '.'));
+    else if (/^\([^)\d%]{1,30}\)$/.test(tail)) name = finalName(`${name} ${tail}`);
   } else {
     name = finalName(cutComment(after));
   }
@@ -411,8 +426,12 @@ interface ParsedLine {
   tag?: string;
 }
 
+// A distance ("3x30m", "5 km") is cardio: a programme only holds strength sessions.
+const DISTANCE_RE = /(?<![\d.,])\d+(?:[.,]\d+)?\s*(?:km|m[èe]tres?|m)(?![\p{L}\d'’])/iu;
+const MAX_SETS = 20;
+
 function parseLine(line: string): ParsedLine | null {
-  if (!line) return null;
+  if (!line || DISTANCE_RE.test(line.replace(/\b(?:repos|pause|rest)\b.*$/i, ''))) return null;
 
   const { text, hints, explicitSuperset, tag, rounds } = extractHints(line);
   const hasMethod = hints.method !== undefined;
@@ -421,6 +440,8 @@ function parseLine(line: string): ParsedLine | null {
 
   const withHints = (ex: ParsedExercise): ParsedExercise => {
     const out: ParsedExercise = { ...ex, ...hints };
+    // "60x8": nobody does 60 sets, so the number of sets is asked again.
+    if (!out.method && out.sets > MAX_SETS) out.sets = 0;
     const alts = alternativesOf(out.name);
     if (alts) out.alternatives = alts;
     return out;
@@ -548,7 +569,7 @@ const SUPERSET_HEADER_RE = /^(?:superset|SS)\s*[A-D]?\s*[:\-–—]?\s*$/i;
 
 // "Développé 3x8, Dips 3x10": two exercises when EVERY part has its own name and numbers.
 function splitList(line: string): string[] {
-  const parts = line.split(/\s*(?:;|,(?!\d)|(?<!\d),)\s*/).filter(Boolean);
+  const parts = line.split(/\s*(?:;|,(?!\d)|(?<!\d),)\s*|\s+(?:et|puis)\s+/i).filter(Boolean);
   if (parts.length < 2) return [line];
   const isExercise = (p: string) =>
     !/^(?:repos|pause|rest|tempo|rpe|rir|puis)\b/i.test(p) &&
@@ -562,6 +583,16 @@ const isSpecOnly = (line: string) =>
   /\d\s*(?:[x×*]|s[ée]ries?|sets?|reps?)/i.test(line) &&
   line.replace(/s[ée]ries?|sets?|reps?|r[ée]p[ée]titions?|repos|kg|secondes?|sec|min|max|de|à|[x×*@:.,;+'()\-–—\d\s]|s(?![\p{L}])/giu, '') === '';
 
+// "Push : Développé 3x8, Dips 3x10": the title and its exercises on one line.
+function splitTitle(line: string): string[] {
+  const m = line.match(/^([^:\d,+]{2,40}?)\s*:\s*(.+)$/);
+  if (!m) return splitList(line);
+  const list = splitList(m[2]);
+  const first = parseLine(list[0]);
+  const named = !!first && first.exercises.every(e => /\p{L}{2}/u.test(e.name));
+  return named && (list.length > 1 || USUAL_SESSION_RE.test(m[1])) ? [m[1], ...list] : splitList(line);
+}
+
 function readLines(text: string): { line: string; blankBefore: boolean }[] {
   const out: { line: string; blankBefore: boolean }[] = [];
   let blank = true;
@@ -574,9 +605,14 @@ function readLines(text: string): { line: string; blankBefore: boolean }[] {
     if (prev && isSpecOnly(line) && !/\d/.test(prev.line) && !SECTION_RE.test(prev.line) && parseLine(prev.line) === null) {
       prev.line = `${prev.line.replace(/\s*:$/, '')} ${line.replace(/^[:\-–—]\s*/, '')}`;
     } else {
-      splitList(line).forEach((part, i) => out.push({ line: part, blankBefore: blank && i === 0 }));
+      splitTitle(line).forEach((part, i) => out.push({ line: part, blankBefore: blank && i === 0 }));
     }
     blank = false;
+  }
+  // "Mon programme" above "Push" is a heading, not the session's name.
+  if (out.length > 1 && /\b(?:programme|planning|routine)\b/i.test(out[0].line) && USUAL_SESSION_RE.test(out[1].line)) {
+    out.shift();
+    out[0].blankBefore = true;
   }
   return out;
 }
@@ -629,7 +665,7 @@ function parseLines(lines: string[], number = 1): ParseNotesResult {
     const parsed = parseLine(line);
     if (parsed) {
       parsed.exercises.forEach(ex => tagged.push({ ex, tag: parsed.exercises.length === 1 ? parsed.tag : undefined }));
-    } else if (CARDIO_RE.test(line)) {
+    } else if (CARDIO_RE.test(line) || DISTANCE_RE.test(line)) {
       cardioLines.push(line);
     } else {
       unrecognizedLines.push(line);
@@ -707,7 +743,7 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   const blankBefore = readLines(text).map(l => l.blankBefore);
   const titleStarts = lines.reduce<number[]>((acc, line, i) => {
     const next = lines[i + 1];
-    if (!next || !(parseLine(next) !== null || CARDIO_RE.test(next))) return acc;
+    if (!next || !(parseLine(next) !== null || CARDIO_RE.test(next) || DISTANCE_RE.test(next))) return acc;
     if (line.length > 60 || /[.;]$/.test(line) || /\d\s*[x×]|[x×]\s*\d|\d\s*kg/i.test(line) || SECTION_RE.test(line)) return acc;
     if (parseLine(line) !== null) return acc;
     if (USUAL_SESSION_RE.test(line) || blankBefore[i]) acc.push(i);
@@ -731,10 +767,11 @@ const NOTES_SYNTAX_BASE =
   `  Développé couché : 3x8\n` +
   `  3x8 développé couché\n` +
   `  4 séries de 8 développé couché\n` +
-  `  Développé militaire 4x12 à 10kg\n` +
+  `  Développé militaire 4x12\n` +
   `  3x12 Développé militaire+ 10 Élévations latérales\n\n` +
   `(le "+" permet de créer un superset ; une fourchette comme 8-12 devient 10)\n\n`;
 const NOTES_SYNTAX_FOOTER =
+  `Les charges (kg) ne sont pas reprises : tu les notes pendant la séance. Le cardio non plus.\n\n` +
   `Le repos et les commentaires sont ignorés. Une ligne non reconnue n'est pas incluse et reste éditable à la main`;
 
 export const NOTES_SYNTAX_HELP =

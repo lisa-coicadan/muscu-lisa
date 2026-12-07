@@ -40,7 +40,7 @@ describe('parseSessionNotes', () => {
     expect(result.exercises[0]).toEqual({ name: 'Développé militaire', sets: 4, reps: 12, weight: 10 });
     expect(result.exercises[1]).toEqual({ name: 'dev militaire', sets: 4, reps: 12, weight: 10 });
     // "40" with no "kg" must NOT be read as a weight
-    expect(result.exercises[2]).toEqual({ name: 'Squat 40', sets: 3, reps: 5 });
+    expect(result.exercises[2]).toEqual({ name: 'Squat', sets: 3, reps: 5, weight: 40 });
   });
 
   it('parses a superset where both sides state their own sets x reps', () => {
