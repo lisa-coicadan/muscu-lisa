@@ -203,7 +203,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     const c = await deps.getClient();
     const { data } = await c.auth.getSession();
     const userId = data.session?.user.id;
-    if (!userId) throw new Error('Tu n’es pas connectée.');
+    if (!userId) throw new Error('Connexion requise.');
     return createRestReader({ url: deps.url, publishableKey: deps.publishableKey, userId, getAccessToken: async () => (await c.auth.getSession()).data.session?.access_token ?? '' });
   };
 
@@ -293,7 +293,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     }),
     saveProfile: ({ pseudo, declaredSessionCount }) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
-      if (!u.user) return fail('Tu n’es pas connectée.');
+      if (!u.user) return fail('Connexion requise.');
       // Consentement : date ET version du texte accepté, toujours ensemble.
       const { error } = await c.from('profiles').upsert({
         user_id: u.user.id, pseudo: pseudo.trim(), app_version: deps.appVersion ?? null,
@@ -315,7 +315,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         const c = await deps.getClient();
         const { data: s } = await c.auth.getSession();
         const userId = s.session?.user.id;
-        if (!userId) return failed('Tu n’es pas connectée.');
+        if (!userId) return failed('Connexion requise.');
         currentUserId = userId;
         const result = await runSync(data, {
           transport: createRestTransport({
@@ -336,7 +336,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     },
     markImportCompleted: (declaredSessionCount) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
-      if (!u.user) return fail('Tu n’es pas connectée.');
+      if (!u.user) return fail('Connexion requise.');
       const t = now().toISOString();
       const { error } = await c.from('profiles').update({ import_completed_at: t, last_sync_at: t, declared_session_count: declaredSessionCount }).eq('user_id', u.user.id);
       return error ? fail('Impossible d’enregistrer la fin de l’envoi.') : ok(undefined);
@@ -344,7 +344,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     deleteAccount: () => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
       const uid = u.user?.id;
-      if (!uid) return fail('Tu n’es pas connectée.');
+      if (!uid) return fail('Connexion requise.');
       const { error } = await c.rpc('delete_my_account');
       if (error) return fail('Le compte n’a pas pu être supprimé. Réessaie dans un instant.');
       // Le compte n'existe plus côté serveur : on ferme la session ici seulement, et on oublie l'état d'envoi.

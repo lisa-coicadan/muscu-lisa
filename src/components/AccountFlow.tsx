@@ -680,7 +680,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <div className="tech-frame rounded-xl p-4 flex flex-col gap-3">
             <div className="flex items-center gap-2 text-foreground font-semibold"><Cloud size={18} className="text-primary" /> Sauvegarde en ligne</div>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Tu n’es pas connectée. Connecte-toi pour retrouver ta sauvegarde en ligne.
+              Connexion requise. Connecte-toi pour retrouver ta sauvegarde en ligne.
             </p>
           </div>
           <button type="button" className={primaryBtn} onClick={() => reset('login')}>Me connecter</button>

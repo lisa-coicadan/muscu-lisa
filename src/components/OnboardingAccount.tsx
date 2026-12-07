@@ -235,7 +235,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
 
   if (p.view === 'login') {
     return (
-      <Screen title="Content de te revoir" sub="Connecte-toi pour retrouver tes séances.">
+      <Screen title="Re-bonjour !" sub="Connecte-toi pour retrouver tes séances.">
         <form onSubmit={submit(p.actions.login)} noValidate>
           <FloatField label="Adresse e-mail" value={p.email} onChange={p.setEmail} type="email" error={p.errors.email}
             inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" />
@@ -285,7 +285,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
   if (p.view === 'resume') {
     const r = p.resume;
     return (
-      <Screen title="On t’a retrouvée." sub={r.email ? `Compte ${r.email}` : undefined}>
+      <Screen title="Tes données sont là." sub={r.email ? `Compte ${r.email}` : undefined}>
         <p className="onb-pill" role="status"><Cloud size={16} className="inline -mt-0.5 mr-1.5" />
           {r.count} séance{r.count > 1 ? 's' : ''} dans ton compte</p>
         <p className="onb-sub">Tout revient sur ce téléphone : séances, programme et réglages.</p>

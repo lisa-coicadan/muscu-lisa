@@ -1031,7 +1031,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
           >
             <h3 className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
             <p className="text-sm text-muted-foreground mb-6">
-              Es-tu sûre de vouloir supprimer cette séance ? Cette action est irréversible.
+              Supprimer cette séance ? Cette action est irréversible.
             </p>
             <div className="flex gap-3">
               <button onClick={() => setShowConfirm(false)} className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm">

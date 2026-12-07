@@ -264,7 +264,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
             >
               <h3 id="delete-session-title" className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Es-tu sûre de vouloir supprimer cette séance ? Cette action est irréversible.
+                Supprimer cette séance ? Cette action est irréversible.
               </p>
               <div className="flex gap-3">
                 <button
@@ -299,7 +299,7 @@ const CalendarTab = ({ data, onDaySelect, onUpdateSession, onDeleteSession, onDe
             >
               <h3 id="delete-cardio-title" className="text-lg font-bold text-foreground mb-2">Supprimer l'activité ?</h3>
               <p className="text-sm text-muted-foreground mb-6">
-                Es-tu sûre de vouloir supprimer cette activité cardio ? Cette action est irréversible.
+                Supprimer cette activité cardio ? Cette action est irréversible.
               </p>
               <div className="flex gap-3">
                 <button

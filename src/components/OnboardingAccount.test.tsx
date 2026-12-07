@@ -77,9 +77,9 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(screen.getByText(/Rien reçu/)).toBeTruthy();
   });
 
-  it('connexion : « Content de te revoir », mot de passe oublié, créer un compte', async () => {
+  it('connexion : « Re-bonjour ! », mot de passe oublié, créer un compte', async () => {
     mount(fake(), { initialView: 'login' });
-    expect(await screen.findByText('Content de te revoir')).toBeTruthy();
+    expect(await screen.findByText('Re-bonjour !')).toBeTruthy();
     expect(screen.getByText('Mot de passe oublié ?')).toBeTruthy();
     expect(screen.getByText('Créer un compte')).toBeTruthy();
     expect(screen.getByText('Se connecter')).toBeTruthy();
