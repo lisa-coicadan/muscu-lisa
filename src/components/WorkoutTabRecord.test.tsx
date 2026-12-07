@@ -37,3 +37,19 @@ describe('carte d’exercice en séance — « Dernière » et « Max »', () =>
     expect(screen.getByText(/^Max:/).querySelector('span')).toHaveClass('text-success');
   });
 });
+
+describe('carte d’exercice en séance — à matériel égal', () => {
+  it('ignore la barre et les échauffements quand on est aux haltères', () => {
+    const dc = (weight: number, equipment: 'barre' | 'halteres', isWarmup?: boolean): SetLog =>
+      ({ exerciseId: 'c', exerciseName: 'Développé couché', setNumber: 1, reps: 5, weight, equipment, isWarmup, completed: true });
+    const data: AppData = {
+      ...DEFAULT_APP_DATA,
+      workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'c', name: 'Développé couché', sets: 1, reps: 5, equipment: 'halteres' }] }],
+      sessions: [{ id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets: [dc(30, 'halteres', true), dc(22, 'halteres'), dc(60, 'barre')] }],
+    };
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    expect(screen.getByText(/^Dernière:/)).toHaveTextContent('Dernière: 22kg × 5');
+    expect(screen.getByText(/^Max:/)).toHaveTextContent('Max: 22kg × 5');
+  });
+});

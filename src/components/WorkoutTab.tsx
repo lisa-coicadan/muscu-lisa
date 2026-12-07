@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
+import { comparisonKey } from '@/lib/statsPage';
 import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise } from '@/lib/types';
 import { buildSessionPlan, replanExercise } from '@/lib/sessionPlan';
 import { currentChannel } from '@/lib/appChannel';
@@ -467,10 +468,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   );
 
   // Get last performance for an exercise (most recent session containing it)
-  const getLastPerformance = useCallback((exerciseName: string) => {
+  // `key` (comparisonKey) : à matériel égal et hors échauffement, pour l'affichage en séance.
+  // Sans `key` (préremplissage après un renommage), le nom suffit.
+  const getLastPerformance = useCallback((exerciseName: string, key?: string) => {
     for (let i = data.sessions.length - 1; i >= 0; i--) {
       const s = data.sessions[i];
-      const matchingSets = s.sets.filter(set => set.exerciseName === exerciseName && set.completed && !set.failed && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
+      const matchingSets = s.sets.filter(set => (key ? comparisonKey(set) === key && !set.isWarmup : set.exerciseName === exerciseName) && set.completed && !set.failed && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
       if (matchingSets.length > 0) {
         const best = matchingSets.reduce((b, set) => set.weight > b.weight ? set : b, matchingSets[0]);
         return { weight: best.weight, reps: best.reps, date: s.date };
@@ -494,11 +497,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   }, [data.sessions]);
 
   // Absolute record (heaviest weight ever lifted) for an exercise, by exact name match
-  const getAbsoluteRecord = useCallback((exerciseName: string) => {
+  const getAbsoluteRecord = useCallback((exerciseName: string, key: string) => {
     let best: { weight: number; reps: number } | null = null;
     data.sessions.forEach(s => {
       s.sets.forEach(set => {
-        if (set.exerciseName !== exerciseName || !set.completed || set.failed) return;
+        if (comparisonKey(set) !== key || !set.completed || set.failed || set.isWarmup) return;
         if (set.weight <= 0 && !isBodyweightOptionalExercise(exerciseName)) return;
         if (!best || set.weight > best.weight || (set.weight === best.weight && set.reps > best.reps)) {
           best = { weight: set.weight, reps: set.reps };
@@ -3744,8 +3747,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
           const { exerciseId, name, entries: exerciseSets } = block;
           const isTestMaxActive = exerciseSets.some(s => sets[s.globalIdx].isTestMax);
-          const lastPerf = getLastPerformance(name);
-          const absRecord = getAbsoluteRecord(name);
+          const variantKey = comparisonKey(sets[exerciseSets[0].globalIdx]);
+          const lastPerf = getLastPerformance(name, variantKey);
+          const absRecord = getAbsoluteRecord(name, variantKey);
           const isTemp = exerciseId.startsWith('temp-');
           const methodEx = methodConfigMap.get(exerciseId);
           // Reminder notes persist on the WorkoutType template — a temp exercise (added
