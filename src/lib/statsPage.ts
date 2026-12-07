@@ -2,10 +2,11 @@
 // n'est jamais comptée comme zéro — les fonctions renvoient null et l'écran l'explique.
 import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } from './types';
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
-import { isBodyweightOptionalExercise, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
+import { isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, resolveBodyWeightAtDate } from './tonnage';
-import { LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
+import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
 import { calculatePaceMinPerKm } from './cardio';
+import { goalForWeek } from './goalHistory';
 import { comparePlan, PlanComparison } from './sessionPlan';
 
 export type Period = 'week' | 'month' | 'all';
@@ -56,32 +57,66 @@ export function weekCounts(data: AppData, today: string) {
   };
 }
 
+// Force pure : à la barre, ou lesté / au poids du corps. Ni haltères, ni machine, ni Smith, ni
+// assisté. Un mouvement ajouté à la main (« Autre ») garde toutes ses variantes.
+export function isForceSet(s: SetLog, movement: string): boolean {
+  if (!FORCE_ELIGIBLE_MOVEMENTS.some(m => m === movement)) return splitEquipmentVariant(s.exerciseName).base === movement;
+  const name = resolveSetVariantName(s);
+  return name === movement || name === `${movement} ${EQUIPMENT_LABELS.barre}`;
+}
+
+// Pour dire « mieux qu'avant », tout est estimé au même poids du corps (le plus récent) : peser
+// un kilo de plus n'est pas un record, il faut plus de répétitions ou plus de lest.
+type Mark = { value: number; date: string; sessionId: string; weight: number; reps: number };
+
+function marksByExercise(data: AppData, today: string): Map<string, Mark[]> {
+  const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, today);
+  const out = new Map<string, Mark[]>();
+  data.sessions.forEach(session => {
+    if (session.date > today) return;
+    session.sets.filter(isStrengthSet).forEach(s => {
+      const name = resolveSetVariantName(s);
+      if (!out.has(name)) out.set(name, []);
+      out.get(name)!.push({ value: computeBodyweightAdjustedE1RM(s, bw), date: session.date, sessionId: session.id, weight: s.weight, reps: s.reps });
+    });
+  });
+  return out;
+}
+
+const bestMark = (marks: Mark[]) => marks.reduce<Mark | null>((best, m) => (!best || m.value > best.value ? m : best), null);
+
 // Exercices (variante d'équipement comprise) dont le 1RM estimé des 30 derniers jours dépasse
 // le record d'avant. Un premier repère n'est pas un record. null = rien à comparer.
 export type NewRecord = { name: string; value: number; previous: number; date: string; sessionId: string };
 
 export function newRecords(data: AppData, today: string): NewRecord[] | null {
   const start = addDays(today, -29);
-  const before = new Map<string, number>();
-  const recent = new Map<string, { value: number; date: string; sessionId: string }>();
-  data.sessions.forEach(session => {
-    if (session.date > today) return;
-    const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
-    session.sets.filter(isStrengthSet).forEach(s => {
-      const name = resolveSetVariantName(s);
-      const value = computeBodyweightAdjustedE1RM(s, bw);
-      if (session.date >= start) {
-        if (!recent.has(name) || value > recent.get(name)!.value) recent.set(name, { value, date: session.date, sessionId: session.id });
-      } else if (!before.has(name) || value > before.get(name)!) {
-        before.set(name, value);
-      }
-    });
+  let comparable = false;
+  const records = [...marksByExercise(data, today)].flatMap(([name, marks]) => {
+    const before = bestMark(marks.filter(m => m.date < start));
+    if (!before) return [];
+    comparable = true;
+    const recent = bestMark(marks.filter(m => m.date >= start));
+    return recent && recent.value > before.value
+      ? [{ name, value: recent.value, previous: before.value, date: recent.date, sessionId: recent.sessionId }]
+      : [];
   });
-  if (before.size === 0) return null;
-  return [...recent]
-    .filter(([name, r]) => before.has(name) && r.value > before.get(name)!)
-    .map(([name, r]) => ({ name, previous: before.get(name)!, ...r }))
-    .sort((x, y) => y.date.localeCompare(x.date) || x.name.localeCompare(y.name));
+  if (!comparable) return null;
+  return records.sort((x, y) => y.date.localeCompare(x.date) || x.name.localeCompare(y.name));
+}
+
+// « Voir plus » : le record des autres exercices, seulement s'ils ont progressé depuis leur
+// première séance.
+export function olderRecords(data: AppData, today: string) {
+  const recent = new Set((newRecords(data, today) ?? []).map(r => r.name));
+  return [...marksByExercise(data, today)]
+    .flatMap(([name, marks]) => {
+      const firstDate = marks.reduce((d, m) => (m.date < d ? m.date : d), marks[0].date);
+      const first = bestMark(marks.filter(m => m.date === firstDate))!;
+      const best = bestMark(marks)!;
+      return !recent.has(name) && best.value > first.value ? [{ name, ...best }] : [];
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export const newRecords30d = (data: AppData, today: string): number | null => newRecords(data, today)?.length ?? null;
@@ -94,13 +129,13 @@ export type ForcePoint = {
 };
 
 // Historique d'un mouvement suivi : meilleur 1RM estimé par séance, plus les vrais 1RM testés.
-export function forceHistory(data: AppData, movement: string): ForcePoint[] {
+export function forceHistory(data: AppData, movement: string, bodyWeight?: number): ForcePoint[] {
   const points: ForcePoint[] = [];
   data.sessions.forEach(session => {
-    const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
+    const bw = bodyWeight ?? resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
     let best: ForcePoint | null = null;
     session.sets
-      .filter(s => isStrengthSet(s) && splitEquipmentVariant(s.exerciseName).base === movement)
+      .filter(s => isStrengthSet(s) && isForceSet(s, movement))
       .forEach(s => {
         const value = computeBodyweightAdjustedE1RM(s, bw);
         if (!best || value > best.value) {
@@ -140,13 +175,15 @@ export function averageLevel(levels: (LevelKey | null)[]): { label: string; coun
 // Progression moyenne en kg : meilleur 1RM estimé des 30 derniers jours moins le meilleur d'avant,
 // pour les mouvements qui ont les deux. En kg et non en % : au poids du corps, la charge ajoutée
 // peut être proche de zéro ou négative.
-export function averageGain(histories: ForcePoint[][], today: string): { kg: number; count: number } | null {
+export function recentGain(points: ForcePoint[], today: string): number | null {
   const start = addDays(today, -29);
-  const gains = histories.flatMap(points => {
-    const recent = points.filter(p => p.date >= start && p.date <= today).map(p => p.value);
-    const before = points.filter(p => p.date < start).map(p => p.value);
-    return recent.length && before.length ? [Math.max(...recent) - Math.max(...before)] : [];
-  });
+  const recent = points.filter(p => p.date >= start && p.date <= today).map(p => p.value);
+  const before = points.filter(p => p.date < start).map(p => p.value);
+  return recent.length && before.length ? Math.max(...recent) - Math.max(...before) : null;
+}
+
+export function averageGain(histories: ForcePoint[][], today: string): { kg: number; count: number } | null {
+  const gains = histories.map(points => recentGain(points, today)).filter(g => g !== null);
   if (!gains.length) return null;
   return { kg: Math.round((gains.reduce((a, g) => a + g, 0) / gains.length) * 10) / 10, count: gains.length };
 }
@@ -163,10 +200,13 @@ export function volumeSegments(data: AppData): VolumeSegment[] {
   const map = new Map<string, VolumeSegment>();
   [...data.sessions].sort((a, b) => a.date.localeCompare(b.date)).forEach(s => {
     const programName = resolveProgramName(s, data);
-    const key = `${s.programId ?? programName ?? ''}|${s.workoutTypeName}`;
+    // Rattaché à la séance elle-même : la renommer ne coupe pas sa courbe.
+    const type = data.workoutTypes.find(t => t.id === s.workoutTypeId);
+    const typeName = type?.name ?? s.workoutTypeName;
+    const key = `${s.programId ?? programName ?? ''}|${s.workoutTypeId || typeName}`;
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, s.date);
-    const tonnage = s.sets.filter(x => x.completed).reduce((a, x) => a + computeSetTonnage(x, bw), 0);
-    if (!map.has(key)) map.set(key, { key, typeName: s.workoutTypeName, programName, points: [] });
+    const tonnage = s.sets.filter(x => x.completed && !x.isWarmup).reduce((a, x) => a + computeSetTonnage(x, bw), 0);
+    if (!map.has(key)) map.set(key, { key, typeName, programName, points: [] });
     map.get(key)!.points.push({
       sessionId: s.id, date: s.date, tonnage,
       isDeload: !!s.isDeload, isTest: s.sets.some(x => x.isTestMax),
@@ -178,23 +218,38 @@ export function volumeSegments(data: AppData): VolumeSegment[] {
 
 const isComparable = (p: VolumePoint) => !p.isDeload && !p.isTest && p.tonnage > 0;
 
-// Les X séances ordinaires de la période face aux X ordinaires juste avant (même nombre des deux
-// côtés : jamais une semaine entamée contre une semaine entière).
+// Total des séances ordinaires de la période face au total de la période d'avant, de même durée.
+// Rien à comparer si elle est vide, ni sur « Tout ».
 export function tonnageComparison(segment: VolumeSegment | undefined, period: Period, today: string) {
   const usable = (segment?.points ?? []).filter(p => isComparable(p) && p.date <= today);
   const current = usable.filter(p => inPeriod(p.date, period, today));
   if (current.length === 0) return null;
   const sum = (list: VolumePoint[]) => list.reduce((a, p) => a + p.tonnage, 0);
-  if (period === 'all') {
-    // Pas de « avant » quand tout est affiché : on compare la dernière à la précédente.
-    const last = usable[usable.length - 1];
-    const prev = usable[usable.length - 2];
-    return { total: sum(current), count: current.length, deltaPct: prev ? ((last.tonnage - prev.tonnage) / prev.tonnage) * 100 : null, compared: prev ? 1 : 0 };
-  }
-  const previous = usable.filter(p => p.date < current[0].date);
-  const n = Math.min(current.length, previous.length);
-  const deltaPct = n > 0 ? ((sum(current.slice(-n)) - sum(previous.slice(-n))) / sum(previous.slice(-n))) * 100 : null;
-  return { total: sum(current), count: current.length, deltaPct, compared: n };
+  const total = sum(current);
+  const days = period === 'week' ? 7 : 30;
+  const previous = period === 'all' ? [] : usable.filter(p => inPeriod(p.date, period, addDays(today, -days)));
+  const deltaPct = previous.length ? ((total - sum(previous)) / sum(previous)) * 100 : null;
+  return { total, count: current.length, deltaPct };
+}
+
+// Exercices faits avec un autre matériel qu'à la séance comparée d'avant : la barre de tonnage
+// n'est alors pas tout à fait comparable.
+export function equipmentChanges(session: SessionLog, previous: SessionLog): string[] {
+  const variants = (s: SessionLog) => {
+    const out = new Map<string, string>();
+    s.sets.filter(x => x.completed && !x.isWarmup).forEach(x => {
+      const base = splitEquipmentVariant(x.exerciseName).base;
+      const { equipmentLabel, unilateral } = resolveSetVariant(x);
+      const plain = FORCE_ELIGIBLE_MOVEMENTS.some(m => m === base) ? EQUIPMENT_LABELS.barre : 'sans matériel';
+      if (!out.has(base)) out.set(base, [equipmentLabel ?? plain, unilateral ? 'unilatéral' : ''].filter(Boolean).join(' '));
+    });
+    return out;
+  };
+  const before = variants(previous);
+  return [...variants(session)].flatMap(([name, now]) => {
+    const was = before.get(name);
+    return was && was.toLowerCase() !== now.toLowerCase() ? [`${name} : ${now} au lieu de ${was}`] : [];
+  });
 }
 
 // ---------- Cardio ----------
@@ -245,14 +300,17 @@ export function bucketByDayOrWeek<T extends { date: string }>(items: T[], value:
 // Semaines du lundi au dimanche tenues à l'objectif muscu. La semaine en cours ne compte que si
 // l'objectif est déjà atteint : elle n'est jamais comptée comme ratée avant d'être finie.
 export function goalWeeks(data: AppData, period: Period, today: string) {
-  const goal = data.weeklyGoal;
   const first = data.sessions.map(s => s.date).sort()[0];
-  if (!goal || !first) return null;
+  if (!data.weeklyGoal || !first) return null;
   const hit = (monday: string) =>
-    data.sessions.filter(s => s.date >= monday && s.date <= addDays(monday, 6) && s.date <= today).length >= goal;
+    data.sessions.filter(s => s.date >= monday && s.date <= addDays(monday, 6) && s.date <= today).length >= goalForWeek(data, monday);
   const weeks: boolean[] = []; // de la plus récente à la plus ancienne
   if (hit(mondayOf(today))) weeks.push(true);
-  for (let m = addDays(mondayOf(today), -7); m >= mondayOf(first); m = addDays(m, -7)) weeks.push(hit(m));
+  for (let m = addDays(mondayOf(today), -7); m >= mondayOf(first); m = addDays(m, -7)) {
+    // La semaine du tout début, commencée en cours de route, n'est jamais comptée comme ratée.
+    if (m === mondayOf(first) && first > m && !hit(m)) continue;
+    weeks.push(hit(m));
+  }
   const shown = period === 'all' ? weeks : weeks.slice(0, period === 'week' ? 1 : 4);
   const missed = weeks.indexOf(false);
   return { hit: shown.filter(Boolean).length, total: shown.length, streak: missed === -1 ? weeks.length : missed };
@@ -263,7 +321,10 @@ export function goalWeeks(data: AppData, period: Period, today: string) {
 export function longestPause(data: AppData, period: Period, today: string): number | null {
   const dates = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map(s => s.date));
   if (!dates.size) return null;
-  const first = periodStart(period, today) ?? [...dates].sort()[0];
+  // Les jours d'avant la toute première séance ne sont pas une pause.
+  const oldest = [...dates].sort()[0];
+  const start = periodStart(period, today);
+  const first = start && start > oldest ? start : oldest;
   let run = 0;
   let best = 0;
   for (let d = first; d < today; d = addDays(d, 1)) {
@@ -324,6 +385,7 @@ export function plannedRows(sessions: SessionLog[], period: Period, today: strin
     exercisesPlanned: sum(c => c.exercises.length),
     exercisesDone: status('done'),
     replaced: status('replaced'),
+    partial: status('partial'),
     skipped: status('skipped'),
     repsPlanned: sum(c => c.repsPlanned),
     repsDone: sum(c => c.repsDone),

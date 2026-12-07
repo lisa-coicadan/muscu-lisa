@@ -8,6 +8,8 @@ import BottomTabBar from '@/components/BottomTabBar';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTabNew from '@/components/StatsTab';
+import { withGoalHistory } from '@/lib/goalHistory';
+import { todayIso } from '@/lib/statsPage';
 import StatsSoon from '@/components/StatsSoon';
 import { currentChannel } from '@/lib/appChannel';
 import FriendsTab from '@/components/FriendsTab';
@@ -83,7 +85,7 @@ const Index = () => {
   }, [data.setupComplete]);
 
   const handleSetupComplete = useCallback((partial: Partial<AppData>) => {
-    setData(prev => ({ ...prev, ...partial }));
+    setData(prev => ({ ...prev, ...withGoalHistory(prev, partial, todayIso()) }));
   }, []);
 
   const handleSaveSession = useCallback((session: SessionLog) => {

@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { coverage, inPeriod, Period, plannedRows, shortDate, tonnageComparison, trendTones, volumeSegments } from '@/lib/statsPage';
+import { coverage, equipmentChanges, inPeriod, Period, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
 import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Ratio, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
@@ -22,6 +23,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
   const planned = plannedRows(data.sessions, period, today);
   const has = planned.rows.length > 0;
   const gaps = [
+    planned.partial ? `${planned.partial} partiel${planned.partial > 1 ? 's' : ''}` : '',
     planned.replaced ? `${planned.replaced} remplacé${planned.replaced > 1 ? 's' : ''}` : '',
     planned.skipped ? `${planned.skipped} sauté${planned.skipped > 1 ? 's' : ''}` : '',
   ].filter(Boolean).join(' · ');
@@ -29,16 +31,31 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
     const s = data.sessions.find(x => x.id === id);
     if (s) onOpenSession(s);
   };
-  const tones = trendTones(points.map(p => (p.isDeload || p.isTest ? null : p.tonnage)));
-  const toneOf = (id: string) => {
-    const i = points.findIndex(p => p.sessionId === id);
-    return points[i].isDeload ? 'warning' : tones[i];
-  };
   const segmentLabel = (s: { typeName: string; programName?: string }) => (s.programName ? `${s.typeName} · ${s.programName}` : s.typeName);
 
+  const span = period === 'week' ? '7 jours' : '30 jours';
   const trend = !comparison ? 'aucune séance sur la période'
-    : comparison.deltaPct === null ? 'premier repère enregistré'
-    : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)} % vs ${period === 'all' ? 'séance d\'avant' : comparison.compared > 1 ? `${comparison.compared} d'avant` : 'séance d\'avant'}`;
+    : period === 'all' ? 'depuis le début'
+    : comparison.deltaPct === null ? `rien à comparer sur les ${span} d'avant`
+    : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)} % vs ${span} d'avant`;
+  // Séance comparée juste avant la barre touchée, pour signaler un matériel différent.
+  const sessionOf = (id?: string) => data.sessions.find(x => x.id === id);
+  const all = segment?.points ?? [];
+  const here = sessionOf(selected?.sessionId);
+  const before = sessionOf(all[all.findIndex(p => p.sessionId === selected?.sessionId) - 1]?.sessionId);
+  const changes = here && before ? equipmentChanges(here, before) : [];
+  // Évolution de la barre touchée depuis la séance ordinaire d'avant : mêmes flèches que le
+  // récap de séance.
+  const ordinary = all.filter(p => !p.isDeload && !p.isTest && p.tonnage > 0);
+  const at = ordinary.findIndex(p => p.sessionId === selected?.sessionId);
+  const pct = at > 0 ? Math.round(((ordinary[at].tonnage - ordinary[at - 1].tonnage) / ordinary[at - 1].tonnage) * 100) : null;
+  const Arrow = pct === null || pct === 0 ? Minus : pct > 0 ? TrendingUp : TrendingDown;
+  const evolution = pct === null ? undefined : (
+    <p role="img" aria-label={pct === 0 ? 'Stable' : `${pct > 0 ? 'Hausse' : 'Baisse'} de ${Math.abs(pct)} %`}
+      className={`flex items-center gap-1 text-xs font-semibold ${pct > 0 ? 'text-success' : pct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+      <Arrow size={12} aria-hidden />{Math.abs(pct)} %
+    </p>
+  );
 
   const picker = segment && (
     <Picker label="Séance comparée" value={segment.key}
@@ -61,7 +78,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
           <Tile label="Exercices faits / prévus" value={has ? <Ratio className="text-primary" done={planned.exercisesDone} goal={planned.exercisesPlanned} /> : '—'}
             progress={has ? { done: planned.exercisesDone, goal: planned.exercisesPlanned } : undefined}
             hint={has ? gaps || 'tous faits' : 'pas encore de données comparables'}
-            tone={!has ? undefined : planned.skipped ? 'warning' : planned.replaced ? undefined : 'success'} />
+            tone={!has ? undefined : planned.skipped || planned.partial ? 'warning' : planned.replaced ? undefined : 'success'} />
           <Tile label="Répétitions faites / prévues"
             value={planned.repsPlanned ? <span className="text-primary">{Math.round((planned.repsDone / planned.repsPlanned) * 100)} %</span> : '—'}
             progress={planned.repsPlanned ? { done: planned.repsDone, goal: planned.repsPlanned } : undefined}
@@ -81,22 +98,21 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
             <Chart kind="bar" selected={selected.sessionId} onSelect={setPicked} format={v => (v ? tons(v) : '0')}
               data={points.map(p => ({
                 key: p.sessionId, label: shortDate(p.date), value: p.tonnage,
-                tone: toneOf(p.sessionId),
+                tone: p.isDeload || p.isTest ? 'muted' : 'blue',
                 aria: `${shortDate(p.date)} : ${formatLoad(p.tonnage)} kg${p.isDeload ? ', deload' : p.isTest ? ', test de max' : ''}`,
               }))} />
-            {points.length > 1 && (
-              <Legend items={[
-                { label: 'En progrès', tone: 'success' }, { label: 'En baisse', tone: 'danger' },
-                ...(points.some(p => p.isDeload) ? [{ label: 'Deload, non comparé', tone: 'warning' as const }] : []),
-                ...(points.some(p => p.isTest) ? [{ label: 'Test de max, non comparé', tone: 'blue' as const }] : []),
-              ]} />
+            {points.some(p => p.isDeload || p.isTest) && (
+              <Legend items={[{ label: 'Deload ou test de max, non comparé', tone: 'muted' }]} />
             )}
-            <Readout date={shortDate(selected.date)} value={`${formatLoad(selected.tonnage)} kg`} tone={toneOf(selected.sessionId)}
+            <Readout date={shortDate(selected.date)} value={`${formatLoad(selected.tonnage)} kg`} tone="neutral" note={evolution}
               source={`Séance ${segmentLabel(segment)}`}
               onOpen={() => {
                 const s = data.sessions.find(x => x.id === selected.sessionId);
                 if (s) onOpenSession(s);
               }} />
+            {changes.length > 0 && (
+              <p className="text-[11px] text-warning">Matériel différent : {changes.join(' · ')}</p>
+            )}
           </>
         )}
       </ChartCard>

@@ -53,4 +53,10 @@ describe('prévu contre réalisé', () => {
     const result = comparePlan({ plan, sets: [done(set('c', 'Leg press')), done(set('d', 'Développé couché haltères'))] })!;
     expect(result.exercises.map(e => e.status)).toEqual(['done', 'done']);
   });
+
+  it('dit « partiel » quand il manque des séries ; une tentative ratée compte', () => {
+    const plan = buildSessionPlan([set('a', 'Squat'), set('a', 'Squat')]);
+    expect(comparePlan({ plan, sets: [done(set('a', 'Squat'))] })!.exercises[0].status).toBe('partial');
+    expect(comparePlan({ plan, sets: [done(set('a', 'Squat')), done(set('a', 'Squat'), { failed: true })] })!.exercises[0].status).toBe('done');
+  });
 });

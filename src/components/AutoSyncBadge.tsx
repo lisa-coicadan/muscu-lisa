@@ -20,6 +20,15 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { 
     return () => clearTimeout(t);
   }, [state, hideMs]);
 
+  // Les messages d'alerte s'effacent aussi : la pastille cachait les boutons du bas de l'écran.
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    setDismissed(false);
+    if (state !== 'waiting' && state !== 'attention') return;
+    const t = setTimeout(() => setDismissed(true), hideMs * 2);
+    return () => clearTimeout(t);
+  }, [state, hideMs]);
+
   if (state === 'signed-out') {
     return (
       <div className="fixed left-0 right-0 z-40 flex justify-center px-4" style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom) + 8px)' }}>
@@ -38,7 +47,7 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { 
   else if (state === 'saved' && showSaved) content = { icon: <CheckCircle2 size={14} />, text: 'Séance sauvegardée en ligne', tone: 'text-success' };
   else if (state === 'waiting') content = { icon: <CloudOff size={14} />, text: 'Sauvegarde en attente : pas de réseau pour l’instant. Tout est gardé sur ton téléphone, l’envoi repartira tout seul.', tone: 'text-foreground' };
   else if (state === 'attention') content = { icon: <AlertTriangle size={14} />, text: 'Sauvegarde en ligne à vérifier : ouvre l’onglet Amis.', tone: 'text-foreground' };
-  if (!content) return null;
+  if (!content || dismissed) return null;
 
   return (
     <div

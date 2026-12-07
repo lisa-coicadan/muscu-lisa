@@ -39,7 +39,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
         <SectionHead title="Force" caption="Repères de force · état actuel" />
         <Tiles columns={2}>
           <Tile label="Exos en force" value={<span className="text-primary">{movements.length}</span>} hint="voir détail" expanded={detail} onClick={() => setDetail(v => !v)} />
-          <Tile label="Meilleur e1RM" value={best ? <span className="text-success">{best.value} kg</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
+          <Tile label="Meilleur e1RM" value={best ? <span className="text-success">{formatWeightDisplay(best.value, best.name)}</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
         </Tiles>
       </div>
 
@@ -72,14 +72,14 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
                 key: p.key, label: shortDate(p.date), value: p.value,
                 tone: toneOf(p),
                 square: p.kind === 'tested',
-                aria: `${shortDate(p.date)} : ${p.value} kg, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,
+                aria: `${shortDate(p.date)} : ${formatWeightDisplay(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,
               }))} />
             <Legend items={[{ label: 'En progrès', tone: 'success' }, { label: 'En baisse', tone: 'danger' }]} />
             {tested.length > 0 && <p className="text-[11px] text-success">◆ Vrai 1RM testé</p>}
             {points.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré : la courbe commence au deuxième.</p>}
             <Readout
               date={shortDate(selected.date)}
-              value={`${selected.value} kg`}
+              value={formatWeightDisplay(selected.value, current.name)}
               tone={toneOf(selected)}
               source={selected.kind === 'tested'
                 ? 'Vrai 1RM testé'

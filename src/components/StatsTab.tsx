@@ -10,12 +10,13 @@ import RememberedScreen from './RememberedScreen';
 import SessionDetailView from './SessionDetailView';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import SignedWeightInput from './SignedWeightInput';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import ForceSection from './stats/ForceSection';
 import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
 import { Ratio, Tile, Tiles } from './stats/StatsUi';
-import { averageGain, forceHistory, goalWeeks, newRecords, Period, shortDate, todayIso } from '@/lib/statsPage';
+import { averageGain, forceHistory, goalWeeks, isForceSet, newRecords, olderRecords, Period, recentGain, shortDate, todayIso } from '@/lib/statsPage';
 
 interface StatsTabProps {
   data: AppData;
@@ -43,6 +44,9 @@ const formatHM = (minsRaw: number) => {
   return `${h}h${String(m).padStart(2, '0')}`;
 };
 
+const signedKg = (kg: number) => `${kg > 0 ? '+' : ''}${(Math.round(kg * 10) / 10).toLocaleString('fr-FR')} kg`;
+const gainTone = (kg: number) => (Math.round(kg * 10) > 0 ? 'text-success' : Math.round(kg * 10) < 0 ? 'text-destructive' : 'text-muted-foreground');
+
 const ago = (date: string) => (daysAgo(date) <= 0 ? "aujourd'hui" : `il y a ${daysAgo(date)} j`);
 
 type StatsView = 'Force' | 'Volume' | 'Cardio' | 'Régularité';
@@ -50,6 +54,7 @@ type StatsView = 'Force' | 'Volume' | 'Cardio' | 'Régularité';
 const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: StatsTabProps) => {
   const [tab, setTab] = useState<StatsView | null>(null);
   const [period, setPeriod] = useState<Period>('month');
+  const [gainOpen, setGainOpen] = useState(false);
   const [allRecords, setAllRecords] = useState(false);
   const [jumpToRecords, setJumpToRecords] = useState(false);
   const recordsWall = useRef<HTMLDivElement>(null);
@@ -88,33 +93,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     return allLoggedExerciseNames.filter(n => foldAccents(n).includes(q)).slice(0, 8);
   }, [allLoggedExerciseNames, exerciseSearch]);
 
-  // All PRs, grouped by normalized name -> best e1rm ever. weight > 0 is required for
-  // everything except bodyweight-optional movements (tractions/dips/muscle-up/pompes,
-  // where 0 or a negative/assisted weight is a real logged value, not "not filled in") —
-  // and a failed max attempt never counts as a record even though it's `completed`.
-  // e1rm uses the bodyweight-adjusted estimate (computeBodyweightAdjustedE1RM), a no-op
-  // for every other movement, so this stays correct for Squat/DC/SDT too.
-  const prByName = useMemo(() => {
-    const map: Record<string, PR> = {};
-    data.sessions.forEach(session => {
-      const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
-      session.sets
-        .filter(s => s.completed && !s.failed && !s.isWarmup && !s.timed && s.reps > 0 && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)))
-        .forEach(s => {
-          const name = resolveSetVariantName(s);
-          const e1rm = computeBodyweightAdjustedE1RM(s, bw);
-          if (!map[name] || e1rm > map[name].e1rm) {
-            map[name] = { name, e1rm, weight: s.weight, reps: s.reps, date: session.date };
-          }
-        });
-    });
-    return map;
-  }, [data.sessions, data.bodyWeightLogs]);
-
-  // Best e1RM per BASE movement (every equipment variant folded together) — feeds
-  // "Records Force" below, which tracks a movement regardless of which variant (barre/
-  // haltères/machine) it was last logged with. Same filters as prByName above, just
-  // keyed by splitEquipmentVariant(...).base instead of the full variant name.
+  // « Records Force » : meilleur 1RM estimé par mouvement, à la barre ou lesté (isForceSet).
   const prByBaseMovement = useMemo(() => {
     const map: Record<string, PR> = {};
     data.sessions.forEach(session => {
@@ -123,6 +102,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         .filter(s => s.completed && !s.failed && !s.isWarmup && !s.timed && s.reps > 0 && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)))
         .forEach(s => {
           const base = splitEquipmentVariant(s.exerciseName).base;
+          if (!isForceSet(s, base)) return;
           const e1rm = computeBodyweightAdjustedE1RM(s, bw);
           if (!map[base] || e1rm > map[base].e1rm) {
             map[base] = { name: base, e1rm, weight: s.weight, reps: s.reps, date: session.date };
@@ -168,13 +148,15 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const view = tab && views.includes(tab) ? tab : views[0];
   const today = todayIso();
   const recordList = newRecords(data, today);
-  // « Voir plus » : le record de tous les autres exercices, du plus récent au plus ancien.
-  const olderPRs = Object.values(prByName)
-    .filter(pr => !recordList?.some(r => r.name === pr.name))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const olderPRs = olderRecords(data, today);
   const records = recordList?.length ?? null;
   // Résumé : « est-ce que je progresse ? » Les objectifs de la semaine sont dans Calendrier.
-  const gain = averageGain((trackedMovements).map(name => forceHistory(data, name)), today);
+  const histories = trackedMovements.map(name => ({ name, points: forceHistory(data, name, resolveBodyWeightAtDate(data.bodyWeightLogs, today)) }));
+  const gain = averageGain(histories.map(h => h.points), today);
+  const gainRows = histories.flatMap(({ name, points }) => {
+    const kg = recentGain(points, today);
+    return kg === null ? [] : [{ name, kg }];
+  });
   const weeks = goalWeeks(data, 'month', today);
 
   if (viewingSession) {
@@ -250,15 +232,31 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             hint={records === null ? 'pas encore de repère' : '30 derniers jours ›'}
             onClick={records === null ? undefined : () => { setTab('Volume'); setJumpToRecords(true); }} />
           {!simple && (
-            <Tile label="Gain moyen e1RM"
-              value={gain ? <span className={gain.kg > 0 ? 'text-success' : gain.kg < 0 ? 'text-destructive' : ''}>{gain.kg > 0 ? '+' : ''}{gain.kg.toLocaleString('fr-FR')} kg</span> : '—'}
-              hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''}` : 'pas encore comparable'} />
+            <Tile label="Évolution moyenne"
+              value={gain ? <span className={gainTone(gain.kg)}>{signedKg(gain.kg)}</span> : '—'}
+              hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''} ›` : 'pas encore comparable'}
+              onClick={gain ? () => setGainOpen(true) : undefined} />
           )}
           <Tile label="Semaines à l'objectif"
             value={weeks?.total ? <Ratio className="text-primary" done={weeks.hit} goal={weeks.total} /> : '—'}
             hint={weeks ? '4 dernières semaines' : 'aucun objectif défini'} />
         </Tiles>
       </section>
+
+      <Dialog open={gainOpen} onOpenChange={setGainOpen}>
+        <DialogContent className="max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+          <DialogTitle className="pr-10 text-sm font-bold text-foreground">Évolution moyenne</DialogTitle>
+          <DialogDescription className="text-[11px]">1RM estimé : 30 derniers jours comparés à avant</DialogDescription>
+          <ul className="divide-y divide-border/40">
+            {gainRows.map(r => (
+              <li key={r.name} className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-foreground">
+                <span>{r.name}</span>
+                <span className={`shrink-0 font-bold tabular-nums ${gainTone(r.kg)}`}>{signedKg(r.kg)}</span>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
 
       <div role="tablist" aria-label="Rubriques" className="mb-3 flex justify-center gap-1.5">
         {views.map(v => (
@@ -330,7 +328,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   <span className="shrink-0 text-right tabular-nums">
                     {pr ? (
                       <>
-                        <span className="block text-base font-bold text-foreground">{pr.e1rm} kg</span>
+                        <span className="block text-base font-bold text-foreground">{formatWeightDisplay(pr.e1rm, name)}</span>
                         <span className="block text-[11px] text-muted-foreground">estimé</span>
                       </>
                     ) : <span className="text-[11px] text-muted-foreground">pas encore de série</span>}
@@ -383,7 +381,10 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                     <span className="block text-sm text-foreground">{r.name}</span>
                     <span className="block text-[11px] text-muted-foreground">{ago(r.date)} · avant {formatWeightDisplay(r.previous, r.name)}</span>
                   </span>
-                  <span className="shrink-0 text-base font-bold tabular-nums text-success">{formatWeightDisplay(r.value, r.name)}</span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="block text-base font-bold text-foreground">{formatWeightDisplay(r.value, r.name)}</span>
+                    <span className="block text-xs font-semibold text-success">{signedKg(r.value - r.previous).replace(',', '.')}</span>
+                  </span>
                   <span aria-hidden className="shrink-0 text-accent-blue">›</span>
                 </button>
               </li>
@@ -404,7 +405,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                         </span>
                       </span>
                       <span className="shrink-0 text-right tabular-nums">
-                        <span className="block text-base font-bold text-foreground">{pr.e1rm} kg</span>
+                        <span className="block text-base font-bold text-foreground">{formatWeightDisplay(pr.value, pr.name)}</span>
                         <span className="block text-[11px] text-muted-foreground">estimé</span>
                       </span>
                       <span aria-hidden className="shrink-0 text-accent-blue">›</span>

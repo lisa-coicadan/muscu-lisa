@@ -35,7 +35,7 @@ describe('règle de couleurs — records en vert', () => {
 
   it('écrit dans les Stats la série réalisée et le vrai 1RM en vert, le 1RM estimé en blanc', () => {
     const stats = read('StatsTab');
-    expect(stats).toContain('text-base font-bold text-foreground">{pr.e1rm} kg');
+    expect(stats).toContain('text-base font-bold text-foreground">{formatWeightDisplay(pr.e1rm, name)}');
     expect(stats).toContain('text-sm font-bold text-success">{pr.reps} ×');
     expect(stats).toMatch(/Vrai 1RM : <strong className="[^"]*text-success">/);
   });
@@ -94,7 +94,7 @@ describe('règle de couleurs — page Statistiques', () => {
   it('écrit les menus (régler) en cyan, le tonnage et le meilleur 1RM en vert, les comptes en magenta', () => {
     expect(source).toContain('text-sm font-semibold text-accent-blue"');
     expect(source).toContain('<span className="text-success">{tons(');
-    expect(source).toContain('<span className="text-success">{best.value} kg');
+    expect(source).toContain('<span className="text-success">{formatWeightDisplay(best.value, best.name)}');
     expect(source).toContain('<Ratio className="text-primary" done={planned.setsDone}');
   });
 });

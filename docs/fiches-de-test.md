@@ -1677,6 +1677,8 @@ Fichiers : `src/lib/exerciseProgress.ts`, `src/components/RpeSlider.tsx`, `src/c
 7. Passe en mode Simple : trois onglets ; squat, bench, etc. sont dans le mur des records de Volume, et le poids de corps est dans Volume.
 8. Couleurs : vert = progrès ou réussite, rouge = baisse, orange = incomplet, sauté ou deload, bleu = le reste.
 
+9. Après l'audit : change ton objectif hebdomadaire dans Réglages, les semaines passées de Régularité ne bougent pas. Force et « Records Force » ne comptent que la barre ou le lesté (ni haltères, machine, Smith, assisté). Les poids au poids du corps se lisent « pdc + ». Le tonnage ne compte plus l'échauffement. La natation est en min/100 m. Le pourcentage de tonnage compare la période entière à la précédente. Renommer une séance garde sa courbe. Un changement de matériel est signalé sous le graphique quand tu touches la barre. Un exercice incomplet est dit « partiel ». Les barres de tonnage sont bleues (grises pour deload et test) ; sous le graphique, une flèche et un pourcentage, vert en hausse, rouge en baisse. Séries : prévu en gris, réalisé en vert.
+
 **Attendu :** les chiffres correspondent à ta séance ; les anciennes séances disent « pas encore de données » ; rien d'autre ne change.
 
 - [ ] ✅ Ça marche et ça me convient
@@ -1685,6 +1687,11 @@ Fichiers : `src/lib/exerciseProgress.ts`, `src/components/RpeSlider.tsx`, `src/c
 > Pourquoi :
 
 Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/ForceSection.tsx`, `src/components/stats/VolumeSection.tsx`, `src/components/stats/CardioSection.tsx`, `src/components/stats/RegularitySection.tsx`, `src/components/stats/StatsUi.tsx`, `src/lib/statsPage.ts`, `src/lib/sessionPlan.ts`, `src/lib/types.ts`, `src/components/WorkoutTab.tsx`
+
+**Ajouts du 07/12**
+- Records : le poids en blanc, « +X kg » en vert.
+- Toucher « Évolution moyenne » : le détail par exercice s'ouvre, la croix le referme.
+- La pastille « Sauvegarde en ligne à vérifier » (ou « en attente ») disparaît après environ 7 secondes.
 
 ### T85 · Noms d'exercices reconnus (synonymes, pluriels, variantes)
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from './types';
 import {
-  averageGain, averageLevel, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
+  averageGain, averageLevel, equipmentChanges, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
   plannedRows, coverage, programSplit, trendTones, goalWeeks, longestPause, neglectedType, tonnageComparison, volumeSegments, weekCounts, inPeriod,
 } from './statsPage';
 
@@ -72,22 +72,39 @@ describe('volume', () => {
     expect(volumeSegments(d).map(s => s.points.length)).toEqual([1, 1]);
   });
 
-  it('compare autant de séances ordinaires avant que dans la période, deload exclu', () => {
+  it('compare le total de la période à celui de la période d\'avant, deload exclu', () => {
     const d = data({ sessions: [
-      session('0', '2026-11-20', 40),
-      session('1', '2026-11-27', 50),
+      session('0', '2026-11-01', 40),
+      session('1', '2026-11-05', 50),
       session('d', '2026-12-01', 20, { isDeload: true }),
-      session('2', '2026-12-08', 60),
+      session('2', '2026-11-20', 60),
+      session('3', '2026-12-08', 60),
     ] });
-    const result = tonnageComparison(volumeSegments(d)[0], 'week', TODAY)!;
-    expect(result).toMatchObject({ total: 300, count: 1, compared: 1 });
-    expect(result.deltaPct).toBeCloseTo(20); // 300 contre 250, pas contre 450
+    const result = tonnageComparison(volumeSegments(d)[0], 'month', TODAY)!;
+    expect(result).toMatchObject({ total: 600, count: 2 });
+    expect(result.deltaPct).toBeCloseTo((600 - 450) / 450 * 100);
   });
 
-  it('n\'invente pas d\'évolution avec une seule séance, ni de total sans séance', () => {
+  it('n\'invente pas d\'évolution sans période d\'avant ni sur « Tout », ni de total sans séance', () => {
     const d = data({ sessions: [session('1', '2026-12-08', 60)] });
     expect(tonnageComparison(volumeSegments(d)[0], 'week', TODAY)!.deltaPct).toBeNull();
+    expect(tonnageComparison(volumeSegments(d)[0], 'all', TODAY)!.deltaPct).toBeNull();
     expect(tonnageComparison(volumeSegments(d)[0], 'week', '2026-12-20')).toBeNull();
+  });
+
+  it('garde une seule courbe quand la séance est renommée', () => {
+    const d = data({
+      workoutTypes: [{ id: 'a', name: 'Squat lourd', color: '', exercises: [] }],
+      sessions: [session('1', '2026-11-01', 60), session('2', '2026-12-08', 60, { workoutTypeName: 'Squat lourd' })],
+    });
+    expect(volumeSegments(d).map(s => [s.typeName, s.points.length])).toEqual([['Squat lourd', 2]]);
+  });
+
+  it('signale un matériel différent, et rien quand il est le même', () => {
+    const smith = session('2', '2026-12-08', 60);
+    smith.sets[0].equipment = 'smith';
+    expect(equipmentChanges(smith, session('1', '2026-11-01', 60))).toEqual(['Squat : Smith au lieu de Barre']);
+    expect(equipmentChanges(session('2', '2026-12-08', 70), session('1', '2026-11-01', 60))).toEqual([]);
   });
 });
 
@@ -147,7 +164,7 @@ describe('prévu / réalisé', () => {
   it('ne compte que les séances qui ont gardé le prévu, et le dit', () => {
     const plan = [{ exerciseId: 'e', name: 'Squat', reps: [5, 5] }];
     const result = plannedRows([session('old', '2026-12-07', 60), session('new', '2026-12-08', 60, { plan })], 'week', TODAY);
-    expect(result).toMatchObject({ total: 2, setsDone: 1, setsPlanned: 2, exercisesDone: 1, repsDone: 5, repsPlanned: 10 });
+    expect(result).toMatchObject({ total: 2, setsDone: 1, setsPlanned: 2, exercisesDone: 0, partial: 1, repsDone: 5, repsPlanned: 10 });
     expect(coverage(result.rows.length, result.total)).toBe('données pour 1 séance sur 2');
   });
 });

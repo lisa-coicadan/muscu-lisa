@@ -28,7 +28,8 @@ const movement = (name: string) => foldAccents(splitEquipmentVariant(name).base)
 const sameMovement = (planned: string, done: string) =>
   [planned, ...planned.split(/\s+ou\s+/i)].some(option => movement(option) === movement(done));
 
-export type ExerciseStatus = 'done' | 'replaced' | 'skipped';
+// « fait » = toutes les séries prévues validées (une tentative ratée a été tentée : elle compte).
+export type ExerciseStatus = 'done' | 'partial' | 'replaced' | 'skipped';
 
 export type PlanComparison = {
   setsPlanned: number;
@@ -44,19 +45,20 @@ export function comparePlan(session: Pick<SessionLog, 'plan' | 'sets'>): PlanCom
   session.plan.forEach(planned => {
     const done = session.sets.filter(s => s.exerciseId === planned.exerciseId && isWorkingSet(s) && s.completed);
     result.setsPlanned += planned.reps.length;
-    result.setsDone += done.length;
+    // Plafonné au prévu : une série en plus ici ne rattrape pas un exercice sauté ailleurs.
+    result.setsDone += Math.min(done.length, planned.reps.length);
 
     const other = done.find(s => !sameMovement(planned.name, s.exerciseName));
     result.exercises.push({
       name: planned.name,
-      status: done.length === 0 ? 'skipped' : other ? 'replaced' : 'done',
+      status: done.length === 0 ? 'skipped' : other ? 'replaced' : done.length < planned.reps.length ? 'partial' : 'done',
       replacedBy: other?.exerciseName,
     });
 
     const target = planned.reps.reduce<number>((a, r) => a + (r ?? 0), 0);
     if (target > 0) {
       result.repsPlanned += target;
-      result.repsDone += done.filter(s => !s.amrap && !s.timed).reduce((a, s) => a + s.reps, 0);
+      result.repsDone += Math.min(target, done.filter(s => !s.amrap && !s.timed).reduce((a, s) => a + s.reps, 0));
     }
   });
   return result;

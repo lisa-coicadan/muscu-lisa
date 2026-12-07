@@ -6,10 +6,10 @@ import { PERIOD_LABELS, Period } from '@/lib/statsPage';
 
 // Couleurs : bleu = la donnée, vert = réussi ou en progrès, rouge = en baisse, orange = sauté,
 // incomplet ou deload. Le magenta reste à « où je suis ».
-export type Tone = 'blue' | 'planned' | 'success' | 'danger' | 'warning';
+export type Tone = 'blue' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
 
 const TONE_VAR: Record<Tone, string> = {
-  blue: '--accent-blue', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning',
+  blue: '--accent-blue', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
 };
 // « prévu » est le même bleu, en retrait, derrière le réalisé.
 const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${tone === 'planned' ? alpha * 0.45 : alpha})`;
@@ -98,13 +98,14 @@ export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs leading-relaxed text-muted-foreground">{children}</p>
 );
 
-export const Readout = ({ date, value, source, tone, onOpen }: {
-  date: string; value: string; source: string; tone: Tone; onOpen?: () => void;
+export const Readout = ({ date, value, source, tone, onOpen, note }: {
+  date: string; value: string; source: string; tone: Tone; onOpen?: () => void; note?: ReactNode;
 }) => (
   <div className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-2.5" aria-live="polite">
     <div className="min-w-0 flex-1">
       <p className="text-[11px] text-muted-foreground">{date}</p>
       <p className="text-lg font-bold leading-tight tabular-nums" style={{ color: color(tone) }}>{value}</p>
+      {note}
       <p className="text-[11px] text-muted-foreground">{source}</p>
     </div>
     {onOpen && (
@@ -199,16 +200,16 @@ export const Legend = ({ items }: { items: { label: string; tone: Tone }[] }) =>
   </p>
 );
 
-// Prévu (cyan) à côté du réalisé (magenta), une paire par séance ; toucher ouvre la séance.
+// Prévu (gris) à côté du réalisé (vert), une paire par séance ; toucher ouvre la séance.
 export const PairChart = ({ data, onSelect }: {
   data: { key: string; label: string; planned: number; done: number; aria: string }[]; onSelect: (key: string) => void;
 }) => {
   const scroller = useScrollToEnd(data.length);
   const max = Math.max(...data.flatMap(d => [d.planned, d.done]), 1);
-  const bar = (value: number, tone: Tone, text: string) => (
+  const bar = (value: number, tone: Tone, text: string, alpha = 1) => (
     <span className="flex h-full w-[21px] flex-col items-center justify-end">
       <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>
-      <span className="w-4 rounded-t-md" style={{ height: `${(value / max) * 82}%`, background: color(tone) }} />
+      <span className="w-4 rounded-t-md" style={{ height: `${(value / max) * 82}%`, background: color(tone, alpha) }} />
     </span>
   );
   return (
@@ -221,8 +222,8 @@ export const PairChart = ({ data, onSelect }: {
               <button key={d.key} type="button" onClick={() => onSelect(d.key)} aria-label={d.aria}
                 className="flex min-w-0 flex-1 flex-col items-center active:brightness-125">
                 <span className="flex h-28 items-end">
-                  {bar(d.planned, 'planned', 'text-muted-foreground')}
-                  {bar(d.done, d.done >= d.planned ? 'success' : 'warning', 'font-bold text-foreground')}
+                  {bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}
+                  {bar(d.done, 'success', 'font-bold text-foreground')}
                 </span>
                 <span className="mt-1 h-4 whitespace-nowrap text-[10px] text-muted-foreground">{d.label}</span>
               </button>
@@ -230,7 +231,7 @@ export const PairChart = ({ data, onSelect }: {
           </div>
         </div>
       </div>
-      <Legend items={[{ label: 'Prévu', tone: 'planned' }, { label: 'Tout fait', tone: 'success' }, { label: 'Incomplet', tone: 'warning' }]} />
+      <Legend items={[{ label: 'Prévu', tone: 'muted' }, { label: 'Réalisé', tone: 'success' }]} />
     </>
   );
 };

@@ -26,6 +26,14 @@ describe('pastille de sauvegarde en ligne', () => {
   });
 });
 
+describe('la pastille ne reste pas devant les boutons', () => {
+  it.each(['waiting', 'attention'] as const)('« %s » s\'efface tout seul', async state => {
+    render(<AutoSyncBadge state={state} hideMs={30} />);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+});
+
 describe('mise à jour depuis le compte', () => {
   it('le dit quand le compte vient de mettre le téléphone à jour', () => {
     render(<AutoSyncBadge state="off" pulled />);

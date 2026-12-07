@@ -342,6 +342,8 @@ export interface AppData {
   workoutTypes: WorkoutType[];
   sessions: SessionLog[];
   weeklyGoal: number;
+  // Objectifs successifs (voir lib/goalHistory.ts) ; absent = l'objectif n'a jamais changé.
+  weeklyGoalHistory?: { from: string; goal: number }[];
   setupComplete: boolean;
   restDuration: number; // seconds
   bodyWeightLogs: BodyWeightLog[];

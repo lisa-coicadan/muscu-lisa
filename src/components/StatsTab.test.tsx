@@ -14,7 +14,13 @@ const demoStats = (mode?: 'simple') => {
   const data = { ...demo, sessions: demo.sessions.slice(-12), experienceMode: mode };
   return render(<StatsTab data={data} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
 };
-beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  // Les données de démo suivent la date du jour : on la fige.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-10T12:00:00'));
+});
+afterEach(() => vi.useRealTimers());
 
 const tabs = () => screen.getAllByRole('tab').map(t => t.textContent);
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -24,7 +30,7 @@ describe('Stats — résumé et onglets', () => {
     demoStats();
     expect(tabs()).toEqual(['Force', 'Volume', 'Cardio', 'Régularité']);
     // Dans le résumé seulement, pas répété dans l'onglet Force.
-    expect(screen.getAllByText('Gain moyen e1RM')).toHaveLength(1);
+    expect(screen.getAllByText('Évolution moyenne')).toHaveLength(1);
     expect(screen.getByText("Semaines à l'objectif")).toBeInTheDocument();
     expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
     expect(screen.getByText('Records Force')).toBeInTheDocument();
@@ -58,10 +64,34 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
   });
 
+  it('« Évolution moyenne » ouvre le détail par exercice, que la croix referme', () => {
+    demoStats();
+    fireEvent.click(screen.getByRole('button', { name: /Évolution moyenne/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Évolution moyenne' });
+    const rows = [...dialog.querySelectorAll('li span:last-child')];
+    expect(rows.length).toBeGreaterThan(0);
+    rows.forEach(el => {
+      const text = el.textContent!;
+      expect(el.className).toContain(text.startsWith('+') ? 'text-success' : text.startsWith('-') ? 'text-destructive' : 'text-muted-foreground');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('un nouveau record : poids en blanc, gain en vert', () => {
+    demoStats();
+    openTab('Volume');
+    const row = screen.getByRole('list', { name: 'Nouveaux records' }).querySelector('button')!;
+    const [weight, delta] = [...row.querySelectorAll('.text-right > span')];
+    expect(weight.className).toContain('text-foreground');
+    expect(delta.textContent).toMatch(/^\+[\d.]+ kg$/);
+    expect(delta.className).toContain('text-success');
+  });
+
   it('mode Simple : trois onglets, sans Force', () => {
     demoStats('simple');
     expect(tabs()).toEqual(['Volume', 'Cardio', 'Régularité']);
-    expect(screen.queryByText('Gain moyen e1RM')).not.toBeInTheDocument();
+    expect(screen.queryByText('Évolution moyenne')).not.toBeInTheDocument();
     expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
   });
 
