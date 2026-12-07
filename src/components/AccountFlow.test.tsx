@@ -276,9 +276,9 @@ describe('parcours de compte', () => {
 
     it('exporter et importer sont dans « Mon compte » ; l’import demande confirmation', async () => {
       const onSaveFile = vi.fn(async () => 'cancelled' as const); const onRestore = vi.fn();
-      render(<FriendsTab data={inApp()} service={member()} onSaveFile={onSaveFile} onRestore={onRestore} />);
+      render(<FriendsTab data={inApp()} service={member()} onSaveFile={onSaveFile} onRestore={onRestore} showImport />);
       await screen.findByText('Léa');
-      click('Exporter mes données (fichier)');
+      click('Exporter mes données');
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export annulé'));
       const file = new File([JSON.stringify({ sessions: [], workoutTypes: [] })], 'a.json', { type: 'application/json' });
       Object.defineProperty(file, 'text', { value: async () => JSON.stringify({ sessions: [], workoutTypes: [] }) });
@@ -287,6 +287,13 @@ describe('parcours de compte', () => {
       expect(onRestore).not.toHaveBeenCalled();
       click('Remplacer par ce fichier');
       expect(onRestore).toHaveBeenCalledTimes(1);
+    });
+
+    it('chez les amis (hors « Muscu DEV ») : export seulement, pas d’import', async () => {
+      render(<FriendsTab data={inApp()} service={member()} showImport={false} />);
+      await screen.findByText('Léa');
+      expect(screen.getByRole('button', { name: 'Exporter mes données' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Importer un fichier' })).not.toBeInTheDocument();
     });
 
     it('tout n’est pas parti : le dit, ne déconnecte pas, n’efface rien', async () => {

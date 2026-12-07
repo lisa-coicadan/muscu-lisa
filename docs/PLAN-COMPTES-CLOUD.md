@@ -251,4 +251,6 @@ Avant chaque commit : `npx tsc -p tsconfig.app.json --noEmit` et `npm test`, nom
 | E | Ancien principe retiré des textes (page données personnelles, CLAUDE.md, ce plan) | relecture |
 | F | Envoi automatique activé aussi en production (aujourd'hui : canal `dev` seulement) | essai Lisa, puis un ami |
 
+**État au 2026-12-07** : A, B, C, D faites sur `dev` et validées par Lisa (import visible seulement dans « Muscu DEV »). Les règles 5.1 « envoi à sens unique » et 9 ne valent plus. F reste à faire, avec l'accord explicite de Lisa : tables sur muscu-prod, essai d'e-mail réel, interrupteur `CLOUD_ACCOUNTS_ON_PROD`, Lisa dans `admins`.
+
 **Garde-fous** : `data-risk-guard` s'applique (export JSON de sauvegarde avant chaque étape qui touche au stockage) ; jamais d'effacement local sans vérification d'envoi ; démo et mode sans réseau inchangés.

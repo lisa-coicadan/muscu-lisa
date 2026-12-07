@@ -7,6 +7,7 @@ import { EXPORT_MESSAGES, exportBackup, parseBackupFile, type ExportOutcome } fr
 import { eraseDeviceAndRestart } from '@/lib/eraseDevice';
 import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
+import { currentChannel } from '@/lib/appChannel';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
@@ -124,6 +125,8 @@ interface Props {
   /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
   embedded?: boolean;
   onRestore?: (cloud: AppData) => void;
+  /** « Importer un fichier » : outil d'essai de Lisa, visible seulement dans « Muscu DEV ». */
+  showImport?: boolean;
   /** Efface le téléphone et revient à la première page (après déconnexion vérifiée ou suppression). */
   onLeft?: () => void;
   /** Par défaut : feuille de partage / téléchargement, comme l'export des Réglages. */
@@ -138,7 +141,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, onSaveFile = (d) => exportBackup(d) }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d) }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -890,9 +893,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       <button type="button" className={linkBtn} disabled={busy} onClick={openBackups}>Sauvegarde et restauration</button>
       {data.setupComplete && (
         <>
-          <button type="button" className={linkBtn} disabled={busy} onClick={doExport}>Exporter mes données (fichier)</button>
-          <button type="button" className="touch-target text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => fileRef.current?.click()}>Importer un fichier</button>
-          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier à importer" onChange={pickImport} />
+          <button type="button" className={linkBtn} disabled={busy} onClick={doExport}>Exporter mes données</button>
+          {showImport && (
+            <>
+              <button type="button" className="touch-target text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => fileRef.current?.click()}>Importer un fichier</button>
+              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier à importer" onChange={pickImport} />
+            </>
+          )}
         </>
       )}
       <button type="button" className={linkBtn} onClick={() => openPrivacy('account')}>Mes données personnelles</button>
