@@ -169,7 +169,7 @@ describe('troisième série d’écritures (07/12)', () => {
   it('parenthèses, fréquence, tours', () => {
     expect(seul('Dips (3x10)')).toEqual(['Dips|3|10']);
     expect(ex('Push : 3x par semaine\nDips 3x10')).toEqual([['Push', ['Dips|3|10']]]);
-    expect(seul('3 tours : 10 dips, 15 pompes')).toEqual(['dips|3|10', 'pompes|3|15']);
+    expect(seul('3 tours : 10 dips, 15 pompes')).toEqual(['Dips|3|10', 'Pompes|3|15']);
   });
   it('« Semaine 1 » au-dessus, et « --- » entre deux séances', () => {
     expect(ex('Semaine 1\nPush\nDips 3x10')).toEqual([['Push', ['Dips|3|10']]]);

@@ -605,7 +605,7 @@ function expandRounds(line: string): string[] | null {
   const m = line.match(/^(\d+)\s*(?:tours?|rounds?|circuits?)\s*(?:de\s*)?:\s*(.+)$/i);
   if (!m) return null;
   const items = m[2].split(/\s*(?:,|;|\+|\bet\b|\bpuis\b)\s*/i).filter(Boolean).map(i => i.match(/^(\d+)\s+(\p{L}.*)$/u));
-  return items.every(Boolean) ? items.map(i => `${i![2]} ${m[1]}x${i![1]}`) : null;
+  return items.every(Boolean) ? items.map(i => `${i![2][0].toUpperCase()}${i![2].slice(1)} ${m[1]}x${i![1]}`) : null;
 }
 
 function readLines(text: string): { line: string; blankBefore: boolean }[] {
