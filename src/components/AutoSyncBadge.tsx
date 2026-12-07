@@ -4,7 +4,14 @@ import type { AutoSyncState } from '@/lib/cloudSync/autoSync';
 
 // Petite pastille au-dessus de la barre d'onglets : dit si la sauvegarde en ligne est faite ou en attente.
 // Rien n'est affiché sans compte, ni quand tout est déjà à jour. « Sauvegardé » disparaît après quelques secondes.
-const AutoSyncBadge = ({ state, hideMs = 3500 }: { state: AutoSyncState; hideMs?: number }) => {
+const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500 }: { state: AutoSyncState; pulled?: boolean; hideMs?: number }) => {
+  const [showPulled, setShowPulled] = useState(false);
+  useEffect(() => {
+    if (!pulled) return;
+    setShowPulled(true);
+    const t = setTimeout(() => setShowPulled(false), hideMs);
+    return () => clearTimeout(t);
+  }, [pulled, hideMs]);
   const [showSaved, setShowSaved] = useState(false);
   useEffect(() => {
     if (state !== 'saved') { setShowSaved(false); return; }
@@ -14,7 +21,8 @@ const AutoSyncBadge = ({ state, hideMs = 3500 }: { state: AutoSyncState; hideMs?
   }, [state, hideMs]);
 
   let content: { icon: JSX.Element; text: string; tone: string } | null = null;
-  if (state === 'syncing') content = { icon: <Loader2 size={14} className="animate-spin" />, text: 'Sauvegarde en ligne…', tone: 'text-muted-foreground' };
+  if (showPulled && state !== 'waiting' && state !== 'attention') content = { icon: <Cloud size={14} />, text: 'Mis à jour depuis ton compte', tone: 'text-success' };
+  else if (state === 'syncing') content = { icon: <Loader2 size={14} className="animate-spin" />, text: 'Sauvegarde en ligne…', tone: 'text-muted-foreground' };
   else if (state === 'saved' && showSaved) content = { icon: <CheckCircle2 size={14} />, text: 'Séance sauvegardée en ligne', tone: 'text-success' };
   else if (state === 'waiting') content = { icon: <CloudOff size={14} />, text: 'Sauvegarde en attente : pas de réseau pour l’instant. Tout est gardé sur ton téléphone, l’envoi repartira tout seul.', tone: 'text-foreground' };
   else if (state === 'attention') content = { icon: <AlertTriangle size={14} />, text: 'Sauvegarde en ligne à vérifier : ouvre l’onglet Amis.', tone: 'text-foreground' };

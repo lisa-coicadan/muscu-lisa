@@ -51,3 +51,9 @@ export function createMemoryStateStore(initial: SyncState = emptySyncState()): S
   const store = { current: initial, load: () => store.current, save: (s: SyncState) => { store.current = s; } };
   return store;
 }
+
+/** Copie des données du téléphone mise de côté juste avant que le compte les remplace (une seule, la dernière). */
+export const BEFORE_ACCOUNT_KEY = 'fitness-tracker-before-account';
+export function keepCopyBeforeAccount(data: unknown, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage(), nowIso = new Date().toISOString()): boolean {
+  try { if (!storage) return false; storage.setItem(BEFORE_ACCOUNT_KEY, JSON.stringify({ savedAt: nowIso, data })); return true; } catch { return false; }
+}

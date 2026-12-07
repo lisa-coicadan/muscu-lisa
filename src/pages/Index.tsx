@@ -11,6 +11,7 @@ import StatsTab from '@/components/StatsTab';
 import FriendsTab from '@/components/FriendsTab';
 import AutoSyncBadge from '@/components/AutoSyncBadge';
 import { useAutoSync } from '@/hooks/useAutoSync';
+import { useStartupPull } from '@/hooks/useStartupPull';
 import { Briefcase, X } from 'lucide-react';
 
 const Index = () => {
@@ -43,6 +44,8 @@ const Index = () => {
 
   // Envoi automatique vers le compte en ligne (s'il y en a un), après l'enregistrement local ci-dessus.
   const autoSyncState = useAutoSync(data, isDemoMode);
+  // À l'ouverture, le compte met le téléphone à jour (jamais tant que des séances attendent d'être envoyées).
+  const pulledFromAccount = useStartupPull(data, isDemoMode, setData);
 
   const handleDemoRequest = useCallback(() => {
     setData(generateDemoData());
@@ -161,7 +164,7 @@ const Index = () => {
       </div>
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} />}
-      {!keyboardOpen && !isDemoMode && <AutoSyncBadge state={autoSyncState} />}
+      {!keyboardOpen && !isDemoMode && <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} />}
       {!keyboardOpen && (
         <BottomTabBar
           activeTab={activeTab}

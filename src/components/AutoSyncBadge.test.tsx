@@ -25,3 +25,10 @@ describe('pastille de sauvegarde en ligne', () => {
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
   });
 });
+
+describe('mise à jour depuis le compte', () => {
+  it('le dit quand le compte vient de mettre le téléphone à jour', () => {
+    render(<AutoSyncBadge state="off" pulled />);
+    expect(screen.getByRole('status')).toHaveTextContent('Mis à jour depuis ton compte');
+  });
+});

@@ -27,6 +27,7 @@ function fakeService(over: Record<string, unknown> = {}): CloudAccountService {
     isAdmin: async () => false,
     adminListUsers: async () => ({ ok: true, value: [] }),
     readCloud: vi.fn(async () => ({ ok: true, value: dataWith(2) })),
+    pullAtStartup: async () => ({ kind: 'skipped' as const, reason: 'identical' as const }),
     listSnapshots: async () => ({ ok: true, value: [] }),
     ...over,
   } as CloudAccountService;
