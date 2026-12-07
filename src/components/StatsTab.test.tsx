@@ -1,41 +1,77 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import StatsTab from './StatsTab';
 import { generateDemoData } from '@/lib/demoData';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 
-describe('Stats — le haut d\'abord, les graphiques ensuite', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
+beforeAll(() => {
+  Element.prototype.scrollTo ??= () => {};
+  window.scrollTo = () => {};
+});
 
-  // Un extrait des données de démo suffit : un an de graphiques est trop lent sous jsdom.
-  const renderStats = () => {
-    const demo = generateDemoData();
-    return render(<StatsTab data={{ ...demo, sessions: demo.sessions.slice(-12) }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
-  };
+const demoStats = (mode?: 'simple') => {
+  const demo = generateDemoData();
+  const data = { ...demo, sessions: demo.sessions.slice(-12), experienceMode: mode };
+  return render(<StatsTab data={data} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+};
+beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 
-  it('montre les records immédiatement, avec un emplacement à la place des graphiques', () => {
-    renderStats();
+const tabs = () => screen.getAllByRole('tab').map(t => t.textContent);
+const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+
+describe('Stats — résumé et onglets', () => {
+  it('mode Complet : quatre onglets, Force ouvert, résumé et records visibles', () => {
+    demoStats();
+    expect(tabs()).toEqual(['Force', 'Volume', 'Cardio', 'Régularité']);
+    expect(screen.getByText('Séances muscu')).toBeInTheDocument();
+    expect(screen.getByText('Séances cardio')).toBeInTheDocument();
+    expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
     expect(screen.getByText('Records Force')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Chargement des graphiques' })).toBeInTheDocument();
-    expect(screen.queryByText('Séances par semaine')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Période' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Ajouter un vrai 1RM/ }).length).toBeGreaterThan(0);
   });
 
-  it('affiche les graphiques juste après le premier affichage', () => {
-    renderStats();
-    act(() => { vi.advanceTimersByTime(50); });
-    expect(screen.queryByRole('status', { name: 'Chargement des graphiques' })).not.toBeInTheDocument();
-    expect(screen.getByText('Séances par semaine')).toBeInTheDocument();
-    expect(screen.getByText('Tonnage par séance (kg)')).toBeInTheDocument();
-    // La note de séance n'a plus de courbe : l'effort se lit avec la charge, dans l'historique.
-    expect(screen.queryByText(/Ressenti des séances/)).not.toBeInTheDocument();
+  it('mode Simple : trois onglets, sans Force', () => {
+    demoStats('simple');
+    expect(tabs()).toEqual(['Volume', 'Cardio', 'Régularité']);
+    expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
+  });
+
+  it('la période vaut 1 semaine par défaut et suit d\'un onglet à l\'autre', () => {
+    demoStats();
+    openTab('Volume');
+    const period = screen.getByRole('combobox', { name: 'Période' });
+    expect(period).toHaveValue('week');
+    fireEvent.change(period, { target: { value: 'all' } });
+    openTab('Cardio');
+    expect(screen.getByRole('combobox', { name: 'Période' })).toHaveValue('all');
+  });
+
+  it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
+    demoStats();
+    openTab('Volume');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'all' } });
+    fireEvent.click(screen.getAllByRole('button', { name: / : .* kg/ })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Voir' }));
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   }, 20000);
+
+  it('dit qu\'il n\'y a pas de données au lieu d\'afficher zéro', () => {
+    render(<StatsTab data={DEFAULT_APP_DATA} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Volume');
+    expect(screen.getAllByText(/pas encore de données comparables/i).length).toBeGreaterThanOrEqual(2);
+    openTab('Cardio');
+    expect(screen.getByText('non renseignée')).toBeInTheDocument();
+    expect(screen.getByText('non comparable')).toBeInTheDocument();
+  });
+
+  it('garde le temps d\'entraînement dans Régularité', () => {
+    demoStats();
+    openTab('Régularité');
+    fireEvent.click(screen.getByRole('button', { name: /Temps d'entraînement/ }));
+    expect(screen.getByText('Séances par semaine')).toBeInTheDocument();
+    expect(screen.getByText('Temps d\'entraînement mensuel')).toBeInTheDocument();
+  });
 });
 
 describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
@@ -60,6 +96,6 @@ describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc +11.2 kg')).toBeInTheDocument();
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
     // Le vrai 1RM est en vert ; le libellé reste gris.
-    expect(screen.getByText('87.5 kg').className).toContain('text-success');
+    expect(screen.getByText('87.5 kg', { selector: 'strong' }).className).toContain('text-success');
   });
 });

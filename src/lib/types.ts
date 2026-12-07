@@ -195,6 +195,14 @@ export interface LowLoadFlag {
 export type Feeling = 1 | 2 | 3 | 4 | 5;
 export type FeelingReason = 'recuperation' | 'douleur' | 'moral' | 'contretemps' | 'conditions';
 
+// Ce qui était prévu au démarrage d'une séance, pour un exercice (voir sessionPlan.ts).
+// `reps` : une entrée par série de travail ; null = pas de cible (AMRAP, au temps).
+export interface PlannedExercise {
+  exerciseId: string;
+  name: string;
+  reps: (number | null)[];
+}
+
 export interface SessionLog {
   id: string;
   date: string; // YYYY-MM-DD
@@ -222,6 +230,8 @@ export interface SessionLog {
   // deload (see src/lib/deload.ts) — surfaces the orange "Deload" highlight in Calendrier
   // for this specific day, independently of whatever deload state is active *now*.
   isDeload?: boolean;
+  // Photo du prévu au démarrage. Absente des séances d'avant : jamais reconstituée.
+  plan?: PlannedExercise[];
 }
 
 // Snapshot of an in-progress (not yet saved) session, written continuously while she's
@@ -238,6 +248,7 @@ export interface DraftSession {
   selectedDate?: string;
   selectedWeeks?: Record<string, number>;
   exerciseDifficulty?: Record<string, number>;
+  plan?: PlannedExercise[];
 }
 
 // @deprecated legacy global 5/3/1 config, replaced by Exercise.method. Kept only so

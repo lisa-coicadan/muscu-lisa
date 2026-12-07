@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
-import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession } from '@/lib/types';
+import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise } from '@/lib/types';
+import { buildSessionPlan, replanExercise } from '@/lib/sessionPlan';
 import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovementKey } from '@/lib/531';
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
@@ -183,6 +184,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [sets, setSets] = useState<SetLog[]>([]);
   const [startTime, setStartTime] = useState(Date.now());
   const [selectedWeeks, setSelectedWeeks] = useState<Record<string, number>>({});
+  // Photo du prévu, prise au démarrage (voir lib/sessionPlan.ts).
+  const [sessionPlan, setSessionPlan] = useState<PlannedExercise[] | undefined>();
   // Raw text of a weight field while she's actively typing it (keyed by set index),
   // decoupled from the committed numeric sets[i].weight. Without this, a controlled
   // <input value={sets[i].weight}> gets reformatted back to a bare number on every
@@ -380,6 +383,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const doApplyMethodOverride = (ex: Exercise, opt: 'cluster' | 'emom' | 'none') => {
     setMethodOverrides(prev => ({ ...prev, [ex.id]: opt }));
     const effectiveMethod = resolveOverrideMethod(ex, opt);
+    setSessionPlan(prev => replanExercise(prev, ex.id, buildSetsForExercise(ex, effectiveMethod, 0, getEffectiveTags(ex))));
     setSets(prev => {
       const idx = prev.findIndex(s => s.exerciseId === ex.id);
       if (idx === -1) return prev;
@@ -451,9 +455,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       selectedDate: selectedDate ?? undefined,
       selectedWeeks,
       exerciseDifficulty,
+      plan: sessionPlan,
     };
     onUpdateData({ draftSession: draft });
-  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, onUpdateData]);
+  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, onUpdateData]);
 
   const activeProgramId = data.activeProgramId ?? null;
   const activeTypes = data.workoutTypes.filter(t =>
@@ -698,6 +703,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       }
     });
     setSets(initialSets);
+    setSessionPlan(buildSessionPlan(initialSets));
   };
 
   // Rehydrates a session AppData.draftSession left behind by a previous visit that never
@@ -717,6 +723,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     resetAutoTimers();
     setSelectedType(type);
     setSets(draft.sets);
+    // Un brouillon d'avant n'a pas de photo : on ne la fabrique pas après coup.
+    setSessionPlan(draft.plan);
     setStartTime(draft.startTime);
     setSelectedWeeks(draft.selectedWeeks || {});
     setExerciseDifficulty(draft.exerciseDifficulty || {});
@@ -1918,6 +1926,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       programId: selectedType.programId,
       programName: data.programs?.find(p => p.id === selectedType.programId)?.name,
       sets: finalSets,
+      plan: sessionPlan,
       startTime,
       endTime,
       duration: Math.round((endTime - startTime) / 60000) || 60,
