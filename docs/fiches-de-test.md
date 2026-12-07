@@ -1736,10 +1736,10 @@ Fichiers : `src/lib/notesParser.ts`, `src/lib/onboardingProgram.ts`, `src/compon
 
 ### T87 · Préciser le matériel (démarrage, séance, historique) et tonnage aux haltères
 
-Élastique s'ajoute au matériel. Le matériel est prérempli au démarrage et proposé une fois à qui a déjà un programme. « Garder pour les prochaines fois » en séance. « Préciser le matériel » dans la fiche d'un exercice. Le tonnage des haltères compte double, y compris sur les anciennes séances (sauf un haltère tenu à deux mains).
+Élastique s'ajoute au matériel. Le matériel est prérempli au démarrage. Rien ne s'ouvre tout seul pour qui a déjà un programme (écran retiré à ta demande). « Garder pour les prochaines fois » en séance. « Préciser le matériel » dans la fiche d'un exercice. Le tonnage des haltères compte double, y compris sur les anciennes séances (sauf un haltère tenu à deux mains).
 
 À faire sur le téléphone, après un export de sauvegarde :
-1. Si « Précise ton matériel » s'affiche, vérifier les suggestions puis Valider (ou Plus tard).
+1. Ouvrir l'app : aucun écran « Précise ton matériel » ne doit s'afficher.
 2. Ouvrir la fiche d'un exercice « Sans précision » : Préciser, décocher une séance, Attribuer, puis Annuler.
 3. En séance, changer le matériel, toucher « Garder », relancer la séance.
 4. Vérifier le tonnage d'une séance aux haltères.
@@ -1750,11 +1750,11 @@ Fichiers : `src/lib/notesParser.ts`, `src/lib/onboardingProgram.ts`, `src/compon
 
 > Pourquoi :
 
-Fichiers : `src/lib/equipment.ts`, `src/lib/tonnage.ts`, `src/lib/types.ts`, `src/lib/exerciseNormalize.ts`, `src/lib/onboardingProgram.ts`, `src/components/EquipmentReview.tsx`, `src/components/EquipmentSelect.tsx`, `src/components/PreciseEquipment.tsx`, `src/components/Onboarding.tsx`, `src/components/WorkoutTab.tsx`, `src/components/ExerciseHistory.tsx`, `src/pages/Index.tsx`
+Fichiers : `src/lib/equipment.ts`, `src/lib/tonnage.ts`, `src/lib/types.ts`, `src/lib/exerciseNormalize.ts`, `src/lib/onboardingProgram.ts`, `src/components/EquipmentSelect.tsx`, `src/components/PreciseEquipment.tsx`, `src/components/Onboarding.tsx`, `src/components/WorkoutTab.tsx`, `src/components/ExerciseHistory.tsx`, `src/pages/Index.tsx`
 
 ### T88 · Nouveaux exercices reconnus
 
-Front squat, hack squat, fentes bulgares, step-up, soulevé de terre sumo, pull-through, abduction, adduction, chest press, écarté à la poulie, pec deck, pompes lestées, rowing T-bar, shrugs, élévations frontales, oiseau machine, curls, barre au front, reverse crunch, mountain climber. « Relevé de bassin » compte maintenant comme reverse crunch.
+Front squat, hack squat, fentes bulgares, step-up, soulevé de terre sumo, pull-through, abduction, adduction, chest press, écarté à la poulie, pec deck, pompes lestées, rowing T-bar, shrugs, élévations frontales, oiseau machine, curls, barre au front, reverse crunch, mountain climber. « Relevé de bassin » compte maintenant comme reverse crunch. Ajoutés ensuite : squat sauté, nordic curl, good morning, mollets assis, kickback, banc lombaire, Arnold, pompes diamant, pike, handstand, curl pupitre, arraché, épaulé-jeté, burpees, farmer walk, russian twist, roue abdominale, hollow hold.
 
 À faire sur le téléphone : ajouter « BSS », « skull crusher » et « butterfly », puis vérifier le nom dans l'historique et le matériel proposé.
 

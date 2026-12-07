@@ -12,6 +12,12 @@ describe('matériel', () => {
     expect(suggestEquipment('tirage maison')).toBeUndefined();
   });
 
+  it('rowing bûcheron propose les haltères ; le fractionné ne demande rien', () => {
+    expect(suggestEquipment('rowing bûcheron')).toBe('halteres');
+    expect(equipmentKind('Fractionné')).toBe('none');
+    expect(equipmentKind('Développé couché')).toBe('equipment'); // « développé » contient « vélo »
+  });
+
   it('tractions : seulement l’aide', () => {
     expect(equipmentKind('tractions')).toBe('assist');
     expect(equipmentOptions('tractions')).toEqual(['elastique', 'machine']);

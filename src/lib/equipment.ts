@@ -1,17 +1,35 @@
 // Which equipment to propose for an exercise, which past sets lack one, and how many
 // "implements" a rep moves. Pure, no React.
-import { EQUIPMENT_LABELS, type Exercise, type ExerciseEquipment, type SessionLog, type SetLog, type WorkoutType } from './types';
+import { EQUIPMENT_LABELS, type ExerciseEquipment, type SessionLog, type SetLog } from './types';
 import { detectEquipmentFromName, resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
 
 /** 'none' : poids du corps, rien à demander. 'assist' : tractions/dips, on ne demande que l'aide. */
 export type EquipmentKind = 'equipment' | 'assist' | 'none';
 
-const BODYWEIGHT = ['Pompes', 'Pompes inclinées', 'Planche', 'Planche latérale', 'Dead bug', 'Crunch', 'Sit-up', 'Relevé de genoux', 'Relevé de jambes', 'Reverse crunch', 'Mountain climber'];
+const BODYWEIGHT = ['Pompes', 'Pompes inclinées', 'Planche', 'Planche latérale', 'Dead bug', 'Crunch', 'Sit-up', 'Relevé de genoux', 'Relevé de jambes', 'Reverse crunch', 'Mountain climber',
+  'Pompes diamant', 'Pike push-up', 'Handstand push-up', 'Burpees', 'Hollow hold'];
+
+// Du cardio noté parmi les exercices : aucun matériel à demander.
+const CARDIO = /(^|\s)(fractionn[ée]|course|footing|running|v[ée]lo|rameur|natation|corde [àa] sauter|elliptique)(?=\s|$)/i;
 const ASSISTABLE = ['Tractions lestées', 'Dips lestés', 'Dips entre deux bancs', 'Muscle up'];
 
 // First entry = suggested ; the others = likely variants, listed first in the picker.
 // An empty first slot (Fentes, Glute bridge, Mollets) means: nothing suggested.
 const LIKELY: Record<string, (ExerciseEquipment | undefined)[]> = {
+  'Rowing bûcheron': ['halteres'],
+  'Squat sauté': [undefined, 'halteres', 'barre', 'smith'],
+  'Nordic curl': [undefined, 'elastique', 'machine'],
+  'Good morning': ['barre', 'smith', 'halteres', 'elastique'],
+  'Mollets assis': ['machine', 'halteres'],
+  'Kickback fessiers': ['poulie', 'machine', 'elastique'],
+  'Banc lombaire': [undefined, 'halteres', 'barre', 'machine'],
+  'Développé Arnold': ['halteres'],
+  'Curl pupitre': ['machine', 'barre', 'halteres', 'poulie'],
+  'Arraché': ['barre', 'halteres'],
+  'Épaulé-jeté': ['barre', 'halteres'],
+  'Farmer walk': ['halteres', 'barre'],
+  'Russian twist': [undefined, 'halteres', 'poulie', 'elastique'],
+  'Roue abdominale': ['machine', 'barre'],
   'Squat': ['barre', 'smith', 'machine'],
   'Front Squat': ['barre', 'smith', 'machine', 'halteres'],
   'Hack Squat': ['machine', 'smith'],
@@ -67,6 +85,7 @@ const LIKELY: Record<string, (ExerciseEquipment | undefined)[]> = {
 const baseOf = (name: string) => splitEquipmentVariant(name).base.replace(/ unilatéral$/, '');
 
 export function equipmentKind(name: string): EquipmentKind {
+  if (CARDIO.test(name)) return 'none';
   const base = baseOf(name);
   if (ASSISTABLE.includes(base)) return 'assist';
   // "Crunch poulie" says its equipment: it is no longer a plain bodyweight exercise.
@@ -122,9 +141,4 @@ export function assignEquipment(sessions: SessionLog[], picked: UnspecifiedSessi
     if (!target) return s;
     return { ...s, sets: s.sets.map((set, i) => (target.indexes.includes(i) ? { ...set, equipment } : set)) };
   });
-}
-
-/** Programme exercises that could get an equipment but have none. */
-export function exercisesMissingEquipment(types: WorkoutType[]): Exercise[] {
-  return types.flatMap(t => t.exercises).filter(e => !e.equipment && equipmentKind(e.name) === 'equipment');
 }

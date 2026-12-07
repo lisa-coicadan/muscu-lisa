@@ -16,10 +16,6 @@ const importOnFirstScreen = async (page: Page, file: string) => {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: 'Démarrer', exact: true }).click();
   await expect(page.getByRole('button', { name: /démarrer la séance/i }).first()).toBeVisible();
-  // Une sauvegarde sans matériel fait proposer le récapitulatif, une seule fois.
-  const review = page.getByRole('dialog', { name: 'Précise ton matériel' });
-  if (await review.isVisible()) await review.getByRole('button', { name: 'Plus tard' }).click();
-  await expect(review).toBeHidden();
 };
 
 test.beforeEach(async ({ page }) => {

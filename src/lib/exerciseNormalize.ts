@@ -94,6 +94,24 @@ const both = (a: string, b: string) => new RegExp(`^(?=.*\\b${a}\\b)(?=.*\\b${b}
 // ORDER MATTERS: the first match wins, so every specific variant sits above the generic
 // movement it must never be merged with (loads are not comparable).
 const RULES: NormalizationRule[] = [
+  rule('Squat sauté', /\b(squat jump|jump squat|saut squat|squat saute|squat avec saut)\b/),
+  rule('Nordic curl', /\b(nordic|nordique)\b/),
+  rule('Good morning', /\b(good ?morning|gm|flexion de hanches? barre)\b/),
+  rule('Mollets assis', /\b(seated calf|calf raise assis|mollet assis)\b/, { inherent: ['machine'] }),
+  rule('Kickback fessiers', /^(?!.*\btriceps\b).*\b(kick ?back|donkey kick|extension de hanches? arriere)\b/),
+  rule('Banc lombaire', /\b(extension lombaire|back extension|hyper ?extension|extension du dos|lombaire au banc|banc lombaire)\b/),
+  rule('Développé Arnold', /\barnold\b/),
+  rule('Pompes diamant', /\b(diamond pushup|pompe (prise )?diamant|pompe mains? serree?)\b/),
+  rule('Pike push-up', /\b(pike pushup|pompe (en )?pike|pompe en v inversee?)\b/),
+  rule('Handstand push-up', /\b(handstand pushup|hspu|pompe en equilibre|pompe renversee?)\b/),
+  rule('Curl pupitre', /\b(preacher|pupitre|larry scott)\b/),
+  rule('Arraché', /^(?!.*\b(power|muscle|force)\b).*\b(snatch|arrache)\b/),
+  rule('Épaulé-jeté', /\b(clean (and )?jerk|c (and )?j|epaule jete)\b/),
+  rule('Burpees', /\bburpee\b/),
+  rule('Farmer walk', /\b(farmer( s)? (walk|carry)|marche du fermier|marche avec charge)\b/),
+  rule('Russian twist', /\b(russian twist|rotation russe|twist russe)\b/),
+  rule('Roue abdominale', /^(?!.*\bbarre\b).*\b(ab wheel|rollout|roue a abdo|roue abdominale|deploiement a la roue)\b/),
+  rule('Hollow hold', /\b(hollow|banane)\b/),
   // Variantes précises, avant les mouvements génériques qu'elles contiennent
   rule('Step-up', /\b(step ?up|montee sur (un )?(banc|box))\b/),
   rule('Soulevé de terre sumo', /^(?=.*\bsumo\b)(?=.*\b(souleve de terre|deadlift)\b)/),
@@ -441,8 +459,8 @@ export function withNameDetectedTags<T extends { name: string; equipment?: Exerc
 // Everything else logs `weight` as the total load already, so it contributes 0 extra.
 export function bodyweightTonnageFraction(name: string): number {
   const base = splitEquipmentVariant(name).base;
-  if (base === 'Tractions lestées' || base === 'Dips lestés' || base === 'Dips entre deux bancs' || base === 'Muscle up') return 1;
-  if (base === 'Pompes' || base === 'Pompes inclinées' || base === 'Pompes lestées') return 0.65;
+  if (base === 'Tractions lestées' || base === 'Dips lestés' || base === 'Dips entre deux bancs' || base === 'Muscle up' || base === 'Handstand push-up') return 1;
+  if (base === 'Pompes' || base === 'Pompes inclinées' || base === 'Pompes lestées' || base === 'Pompes diamant' || base === 'Pike push-up') return 0.65;
   return 0;
 }
 

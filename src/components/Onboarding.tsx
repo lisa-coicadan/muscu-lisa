@@ -160,7 +160,6 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       programs: [program],
       activeProgramId: program.id,
       experienceMode: m,
-      equipmentReviewDone: true,
     };
   };
   // Données montrées au parcours de compte : l'ensemble qui sera envoyé.
