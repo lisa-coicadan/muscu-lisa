@@ -32,3 +32,12 @@ describe('mise à jour depuis le compte', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Mis à jour depuis ton compte');
   });
 });
+
+describe('connexion perdue', () => {
+  it('le dit, et un toucher mène à la reconnexion', () => {
+    let n = 0;
+    render(<AutoSyncBadge state="signed-out" onReconnect={() => { n++; }} />);
+    screen.getByRole('button', { name: 'Reconnecte-toi pour sauvegarder' }).click();
+    expect(n).toBe(1);
+  });
+});

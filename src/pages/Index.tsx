@@ -22,6 +22,8 @@ const Index = () => {
   // useEffect de sauvegarde ci-dessous est explicitement coupé tant que ce flag est actif.
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState(1);
+  // Venue de « Reconnecte-toi » : l'onglet Amis s'ouvre directement sur la connexion.
+  const [reconnect, setReconnect] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [sessionProgress, setSessionProgress] = useState<number | null>(null);
   // Hides BottomTabBar whenever a text field is focused anywhere in the app (not just one
@@ -163,13 +165,15 @@ const Index = () => {
         />
       </div>
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
-      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} />}
-      {!keyboardOpen && !isDemoMode && <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} />}
+      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={reconnect} />}
+      {!keyboardOpen && !isDemoMode && !(activeTab === 3 && autoSyncState === 'signed-out') && (
+        <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(3); }} />
+      )}
       {!keyboardOpen && (
         <BottomTabBar
           activeTab={activeTab}
           // Retoucher l'onglet affiché remonte aussi en haut.
-          onTabChange={(tab) => { if (tab === activeTab) window.scrollTo(0, 0); setActiveTab(tab); }}
+          onTabChange={(tab) => { setReconnect(false); if (tab === activeTab) window.scrollTo(0, 0); setActiveTab(tab); }}
           sessionProgress={sessionProgress}
         />
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppData } from '@/lib/types';
 import { createAutoSync, type AutoSyncState } from '@/lib/cloudSync/autoSync';
+import { hasSyncedBefore } from '@/lib/cloudSync/syncState';
 import { getSharedAccountService, hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 
 /**
@@ -15,6 +16,8 @@ export function useAutoSync(data: AppData, isDemoMode: boolean): AutoSyncState {
   useEffect(() => {
     const c = createAutoSync({
       getService: async () => (hasStoredAccountSession() ? getSharedAccountService() : null),
+      wasConnected: hasSyncedBefore,
+      hasStoredSession: hasStoredAccountSession,
       onState: setState,
     });
     ctl.current = c;
@@ -30,6 +33,13 @@ export function useAutoSync(data: AppData, isDemoMode: boolean): AutoSyncState {
   }, []);
 
   useEffect(() => { ctl.current?.notify(data, { isDemo: isDemoMode }); }, [data, isDemoMode]);
+
+  // Déconnectée : on regarde de temps en temps si la reconnexion a eu lieu (lecture locale, aucun réseau).
+  useEffect(() => {
+    if (state !== 'signed-out') return;
+    const t = setInterval(() => ctl.current?.retryNow(), 3000);
+    return () => clearInterval(t);
+  }, [state]);
 
   return state;
 }

@@ -274,6 +274,21 @@ describe('parcours de compte', () => {
       expect(onLeft).not.toHaveBeenCalled();
     });
 
+    it('exporter et importer sont dans « Mon compte » ; l’import demande confirmation', async () => {
+      const onSaveFile = vi.fn(async () => 'cancelled' as const); const onRestore = vi.fn();
+      render(<FriendsTab data={inApp()} service={member()} onSaveFile={onSaveFile} onRestore={onRestore} />);
+      await screen.findByText('Léa');
+      click('Exporter mes données (fichier)');
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export annulé'));
+      const file = new File([JSON.stringify({ sessions: [], workoutTypes: [] })], 'a.json', { type: 'application/json' });
+      Object.defineProperty(file, 'text', { value: async () => JSON.stringify({ sessions: [], workoutTypes: [] }) });
+      fireEvent.change(screen.getByLabelText('Fichier à importer'), { target: { files: [file] } });
+      expect(await screen.findByText(/remplacera les données de ce téléphone/)).toBeInTheDocument();
+      expect(onRestore).not.toHaveBeenCalled();
+      click('Remplacer par ce fichier');
+      expect(onRestore).toHaveBeenCalledTimes(1);
+    });
+
     it('tout n’est pas parti : le dit, ne déconnecte pas, n’efface rien', async () => {
       const signOut = vi.fn(); const onLeft = vi.fn();
       const svc = member({ checkAllSent: async () => ({ ok: false, message: 'Tout n’est pas encore dans ton compte : rien n’a été effacé.' }), signOut });

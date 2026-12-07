@@ -13,6 +13,7 @@ export type AutoSyncState =
   | 'syncing'    // envoi en cours
   | 'saved'      // vient d'être sauvegardé et vérifié
   | 'waiting'    // pas de réseau ou envoi refusé : les données sont gardées sur le téléphone, on réessaie
+  | 'signed-out' // ce téléphone sauvegardait dans un compte et n'y est plus connecté : plus rien ne part
   | 'attention'; // garde-fou : des séances manquent sur le téléphone, la copie en ligne n'a pas été modifiée
 
 export interface AutoSyncService {
@@ -24,6 +25,10 @@ export interface AutoSyncDeps {
   /** null = comptes indisponibles ou aucune session mémorisée (on ne charge alors rien). */
   getService: () => Promise<AutoSyncService | null>;
   isOnline?: () => boolean;
+  /** Ce téléphone sauvegardait-il déjà dans un compte ? */
+  wasConnected?: () => boolean;
+  /** Une connexion est-elle encore gardée sur le téléphone (même si on ne peut pas la renouveler pour l'instant) ? */
+  hasStoredSession?: () => boolean;
   onState?: (s: AutoSyncState) => void;
   debounceMs?: number;
   /** Délais successifs entre deux réessais après un échec ; le dernier se répète. */
@@ -65,10 +70,16 @@ export function createAutoSync(deps: AutoSyncDeps) {
     running = true; dirty = false;
     try {
       const service = await deps.getService();
-      if (!service) { set('off'); return; }
-      const session = await service.getSession();
-      if (!session) { set('off'); return; }
+      const lost = (): AutoSyncState => (deps.wasConnected?.() ? 'signed-out' : 'off');
+      if (!service) { set(lost()); return; }
+      // Hors ligne d'abord : un jeton périmé ne peut pas être renouvelé sans réseau, ce n'est pas une déconnexion.
       if (!isOnline()) { set('waiting'); return; } // on attend l'événement « en ligne » (retryNow)
+      const session = await service.getSession();
+      if (!session) {
+        if (deps.hasStoredSession?.()) { set('waiting'); schedule(retries[Math.min(failures, retries.length - 1)]); failures += 1; return; }
+        set(lost());
+        return;
+      }
       const before = state;
       set('syncing');
       const r = await service.sync(data, { isDemo: false });
@@ -109,7 +120,7 @@ export function createAutoSync(deps: AutoSyncDeps) {
     /** Réseau revenu, appli de nouveau au premier plan : on retente sans attendre. */
     retryNow() {
       if (stopped || !latest || demo) return;
-      if (state === 'waiting') { failures = 0; schedule(0); }
+      if (state === 'waiting' || state === 'signed-out') { failures = 0; schedule(0); }
     },
     stop() { stopped = true; clear(); },
     getState: () => state,

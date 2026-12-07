@@ -11,6 +11,8 @@ import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experienceMode';
 import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2, Share } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
+import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
+import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
@@ -216,6 +218,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // ou recommandé), jamais caché derrière un clic supplémentaire.
   const [deloadOpen, setDeloadOpen] = useState(() => !!activeDeload || recCriteria.anyTrue);
   const [backupOpen, setBackupOpen] = useState(false);
+  // Compte connecté : l'export/import est dans « Mon compte » et « Réinitialiser » n'existe plus (le compte fait foi,
+  // se déconnecter efface le téléphone). Sans compte (version de tout le monde, ou déconnectée) : tout reste ici.
+  const [onAccount] = useState(() => cloudAccountsAvailable() && hasStoredAccountSession());
   // « Comment installer l'app » : sur iPhone, tant que l'app n'est pas sur l'écran d'accueil.
   const [installOpen, setInstallOpen] = useState(false);
   const showInstallHelp = canShowInstallHelp({ search: window.location.search, dev: import.meta.env.DEV, userAgent: navigator.userAgent, standalone: isStandalone() });
@@ -1916,6 +1921,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         </button>
         {backupOpen && (
           <div className="px-4 pb-4">
+            {!onAccount && (<>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Export / import</p>
             <p className="text-[11px] text-muted-foreground mb-3">
               Vos données sont stockées uniquement sur cet appareil. Exportez un fichier pour ne rien perdre.
@@ -1946,6 +1952,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             </p>
 
             <div className="h-px bg-border my-3" />
+            </>)}
 
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Copie de secours automatique</p>
             <p className="text-[11px] text-muted-foreground mb-3">
@@ -1974,6 +1981,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
               Si l'app semble bloquée sur une ancienne version. Ne touche pas aux séances enregistrées.
             </p>
 
+            {!onAccount && (<>
             <div className="h-px bg-border my-3" />
 
             <p className="text-[10px] uppercase tracking-wider text-destructive/70 font-semibold mb-1.5">Réinitialiser</p>
@@ -1986,6 +1994,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             <p className="text-[10px] text-muted-foreground mt-2">
               Supprime toutes les données locales et relance l'initialisation. Pense à exporter une sauvegarde avant.
             </p>
+            </>)}
           </div>
         )}
       </div>

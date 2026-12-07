@@ -175,3 +175,27 @@ describe('envoi automatique', () => {
     expect(env.syncs).toBe(0);
   });
 });
+
+describe('connexion perdue', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const make = (o: { service: AutoSyncService | null; online?: boolean; stored?: boolean; was?: boolean }) => createAutoSync({
+    getService: async () => o.service, isOnline: () => o.online ?? true, hasStoredSession: () => !!o.stored, wasConnected: () => o.was ?? true, debounceMs: 10,
+  });
+  const noSession = (): AutoSyncService => ({ getSession: vi.fn(async () => null), sync: vi.fn() });
+  const run = async (a: ReturnType<typeof createAutoSync>) => { a.notify(dataOf(1)); await vi.advanceTimersByTimeAsync(20); return a.getState(); };
+
+  it('plus de connexion alors que le téléphone sauvegardait : « reconnecte-toi »', async () => {
+    expect(await run(make({ service: null }))).toBe('signed-out');
+    expect(await run(make({ service: noSession() }))).toBe('signed-out');
+  });
+  it('jamais eu de compte : rien', async () => {
+    expect(await run(make({ service: null, was: false }))).toBe('off');
+  });
+  it('longue coupure (connexion gardée, impossible à renouveler) : « en attente », pas « reconnecte-toi »', async () => {
+    const s = noSession();
+    expect(await run(make({ service: s, online: false, stored: true }))).toBe('waiting');
+    expect(s.getSession).not.toHaveBeenCalled();
+    expect(await run(make({ service: noSession(), online: true, stored: true }))).toBe('waiting');
+  });
+});

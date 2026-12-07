@@ -57,3 +57,14 @@ export const BEFORE_ACCOUNT_KEY = 'fitness-tracker-before-account';
 export function keepCopyBeforeAccount(data: unknown, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage(), nowIso = new Date().toISOString()): boolean {
   try { if (!storage) return false; storage.setItem(BEFORE_ACCOUNT_KEY, JSON.stringify({ savedAt: nowIso, data })); return true; } catch { return false; }
 }
+
+/** Ce téléphone a-t-il déjà envoyé vers un compte (et pas été effacé depuis) ? Sert à dire « reconnecte-toi ». */
+export function hasSyncedBefore(storage: Storage | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined): boolean {
+  try {
+    for (let i = 0; i < (storage?.length ?? 0); i++) {
+      const k = storage!.key(i);
+      if (k?.startsWith(`${SYNC_STATE_KEY}-`) && parseSyncState(storage!.getItem(k)).lastSuccessAt) return true;
+    }
+  } catch { /* stockage indisponible */ }
+  return false;
+}

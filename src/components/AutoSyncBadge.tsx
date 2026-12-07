@@ -4,7 +4,7 @@ import type { AutoSyncState } from '@/lib/cloudSync/autoSync';
 
 // Petite pastille au-dessus de la barre d'onglets : dit si la sauvegarde en ligne est faite ou en attente.
 // Rien n'est affiché sans compte, ni quand tout est déjà à jour. « Sauvegardé » disparaît après quelques secondes.
-const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500 }: { state: AutoSyncState; pulled?: boolean; hideMs?: number }) => {
+const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { state: AutoSyncState; pulled?: boolean; hideMs?: number; onReconnect?: () => void }) => {
   const [showPulled, setShowPulled] = useState(false);
   useEffect(() => {
     if (!pulled) return;
@@ -19,6 +19,18 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500 }: { state: AutoSy
     const t = setTimeout(() => setShowSaved(false), hideMs);
     return () => clearTimeout(t);
   }, [state, hideMs]);
+
+  if (state === 'signed-out') {
+    return (
+      <div className="fixed left-0 right-0 z-40 flex justify-center px-4" style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom) + 8px)' }}>
+        <button type="button" onClick={onReconnect} data-testid="auto-sync-badge"
+          className="touch-target flex min-h-[44px] max-w-sm items-center gap-2 rounded-full border border-destructive/60 bg-card/95 px-4 py-2 text-xs font-semibold text-foreground shadow-lg backdrop-blur">
+          <CloudOff size={14} className="shrink-0 text-destructive" />
+          <span role="status">Reconnecte-toi pour sauvegarder</span>
+        </button>
+      </div>
+    );
+  }
 
   let content: { icon: JSX.Element; text: string; tone: string } | null = null;
   if (showPulled && state !== 'waiting' && state !== 'attention') content = { icon: <Cloud size={14} />, text: 'Mis à jour depuis ton compte', tone: 'text-success' };

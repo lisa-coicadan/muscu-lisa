@@ -9,8 +9,8 @@ import type { CloudAccountService } from '@/lib/cloudSync/account';
 // Onglet Amis : le compte se crée à l'accueil du premier lancement, jamais ici. Tout ce qui touche au compte
 // (dernière sauvegarde, déconnexion, données personnelles, sauvegardes, suppression) est dans la feuille
 // « Mon compte », ouverte par l'icône en haut à droite : elle s'ouvre et se ferme comme Réglages (flèche retour, ou glisser depuis le bord gauche).
-const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean }) => {
-  const [open, setOpen] = useState(false);
+const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean; reconnect?: boolean }) => {
+  const [open, setOpen] = useState(!!props.reconnect);
   const available = props.available ?? cloudAccountsAvailable();
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
   if (props.isDemoMode || (!props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
@@ -41,7 +41,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
             <ChevronLeft size={22} />
           </button>
           <div className="onb">
-            <AccountFlow {...props} allowSignup embedded variant="onboarding" />
+            <AccountFlow {...props} allowSignup embedded variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
           </div>
         </SwipeBackScreen>
       )}

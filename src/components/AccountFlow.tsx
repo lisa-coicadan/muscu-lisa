@@ -3,7 +3,7 @@ import { Users, Cloud, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
-import { exportBackup } from '@/lib/backupFile';
+import { EXPORT_MESSAGES, exportBackup, parseBackupFile, type ExportOutcome } from '@/lib/backupFile';
 import { eraseDeviceAndRestart } from '@/lib/eraseDevice';
 import { countOf, planRestore, type CloudSource, type RestorePlan } from '@/lib/cloudSync/cloudData';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -20,7 +20,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'delete' | 'admin' | 'backups';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin' | 'backups';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -175,6 +175,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [fileReady, setFileReady] = useState<AppData | null>(null);
   const [restoreInfo, setRestoreInfo] = useState<{ plan: RestorePlan; cloud: AppData } | null>(null);
   const [resume, setResume] = useState<AppData | null>(null);
+  const [imported, setImported] = useState<AppData | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const uploadRunning = useRef(false);
@@ -471,6 +473,20 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   });
   const askSignOut = () => { if (data.setupComplete) reset('leave'); else doSignOut(); };
 
+  const doExport = () => guarded(async () => {
+    const outcome = await onSaveFile(data);
+    const m = outcome ? EXPORT_MESSAGES[outcome as ExportOutcome] : undefined;
+    if (m) setInfo(`${m.title}. ${m.description}`);
+  });
+  const pickImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setMessage(null); setInfo(null);
+    try { setImported(await parseBackupFile(file)); setView('import'); }
+    catch (err) { setMessage(err instanceof Error ? err.message : 'Fichier JSON invalide.'); }
+  };
+
   // ───── Écrans ─────
   const emailField = (
     <Field label="Adresse e-mail" error={errors.email}>
@@ -582,6 +598,19 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <ErrorLine message={message} />
         <button type="button" className={primaryBtn} disabled={busy} onClick={doLeave}>{busy ? 'Vérification…' : 'Oui, me déconnecter'}</button>
         <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
+      </Shell>
+    );
+  }
+
+  if (view === 'import' && imported) {
+    return (
+      <Shell title="Importer ce fichier ?">
+        <p className="text-sm text-foreground leading-relaxed">
+          {imported.sessions.length} séance{imported.sessions.length > 1 ? 's' : ''} et {imported.workoutTypes.length} type{imported.workoutTypes.length > 1 ? 's' : ''} de séance.
+          Ce fichier remplacera les données de ce téléphone, puis celles de ton compte.
+        </p>
+        <button type="button" className={primaryBtn} onClick={() => onRestore(imported)}>Remplacer par ce fichier</button>
+        <button type="button" className={linkBtn} onClick={() => { setImported(null); reset('account'); }}>Annuler</button>
       </Shell>
     );
   }
@@ -859,6 +888,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       <button type="button" className={linkBtn} disabled={busy} onClick={askSignOut}>Me déconnecter</button>
       <button type="button" className={linkBtn} disabled={busy} onClick={openBackups}>Sauvegarde et restauration</button>
+      {data.setupComplete && (
+        <>
+          <button type="button" className={linkBtn} disabled={busy} onClick={doExport}>Exporter mes données (fichier)</button>
+          <button type="button" className="touch-target text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => fileRef.current?.click()}>Importer un fichier</button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier à importer" onChange={pickImport} />
+        </>
+      )}
       <button type="button" className={linkBtn} onClick={() => openPrivacy('account')}>Mes données personnelles</button>
       {admin && <button type="button" className={linkBtn} disabled={busy} onClick={openAdmin}>Espace admin</button>}
       <button type="button" className="touch-target text-sm text-destructive underline-offset-2 hover:underline" onClick={() => reset('delete')}>Supprimer mon compte</button>
