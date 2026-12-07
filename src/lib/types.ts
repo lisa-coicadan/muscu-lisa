@@ -53,7 +53,7 @@ export interface EMOMMethod {
 
 export type ExerciseMethod = FiveThreeOneMethod | ClusterMethod | EMOMMethod;
 
-export type ExerciseEquipment = 'barre' | 'halteres' | 'machine' | 'smith' | 'poulie';
+export type ExerciseEquipment = 'barre' | 'halteres' | 'machine' | 'smith' | 'poulie' | 'elastique';
 
 export const EQUIPMENT_LABELS: Record<ExerciseEquipment, string> = {
   barre: 'Barre',
@@ -61,6 +61,7 @@ export const EQUIPMENT_LABELS: Record<ExerciseEquipment, string> = {
   machine: 'Machine',
   smith: 'Smith',
   poulie: 'Poulie',
+  elastique: 'Élastique',
 };
 
 // Drop set: not a standing "method" like 531/Cluster/EMOM (those generate every set

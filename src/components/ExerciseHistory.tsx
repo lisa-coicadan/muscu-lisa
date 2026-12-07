@@ -1,3 +1,5 @@
+import PreciseEquipment from './PreciseEquipment';
+import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
@@ -297,6 +299,9 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
           {tab === 'progress' ? (
             <div role="tabpanel" aria-label="Progression">
+              {equipmentKind(base) === 'equipment' && (
+                <PreciseEquipment sessions={data.sessions} base={base} onChange={sessions => onUpdateData({ sessions })} />
+              )}
               {sortedGroups.length > 1 && (
                 <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Équipement">
                   {sortedGroups.map(g => {

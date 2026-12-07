@@ -58,6 +58,15 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(pencil.parentElement!.lastElementChild).toBe(pencil);
   });
 
+  it('« Garder » enregistre le matériel choisi pour les prochaines séances', () => {
+    const update = start([curl]);
+    click('Options de Curl pupitre');
+    pick('Curl pupitre', 'elastique');
+    click('Garder pour les prochaines fois');
+    const saved = update.mock.calls.map(c => c[0]).reverse().find(c => c.workoutTypes)?.workoutTypes[0].exercises[0];
+    expect(saved?.equipment).toBe('elastique');
+  });
+
   it('règle le matériel et l’unilatéral dans le pop-up, qui reste ouvert', () => {
     start([curl]);
     click('Options de Curl pupitre');
@@ -96,11 +105,11 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(link).toHaveClass('min-h-11');
   });
 
-  it('propose les cinq matériels dans un menu déroulant, à part de l’unilatéral', () => {
+  it('propose les six matériels dans un menu déroulant, à part de l’unilatéral', () => {
     start([curl]);
     click('Options de Curl pupitre');
     const select = material('Curl pupitre')!;
-    expect([...select.options].map(o => o.textContent)).toEqual(['Non précisé', 'Barre', 'Haltères', 'Machine', 'Smith', 'Poulie']);
+    expect([...select.options].map(o => o.textContent)).toEqual(['Non précisé', 'Barre', 'Haltères', 'Machine', 'Smith', 'Poulie', 'Élastique']);
     expect(select).toHaveClass('min-h-11');
     expect(select).not.toContainElement(query('Unilatéral pour Curl pupitre'));
   });
