@@ -53,7 +53,7 @@ export interface EMOMMethod {
 
 export type ExerciseMethod = FiveThreeOneMethod | ClusterMethod | EMOMMethod;
 
-export type ExerciseEquipment = 'barre' | 'halteres' | 'machine' | 'smith' | 'poulie';
+export type ExerciseEquipment = 'barre' | 'halteres' | 'machine' | 'smith' | 'poulie' | 'elastique';
 
 export const EQUIPMENT_LABELS: Record<ExerciseEquipment, string> = {
   barre: 'Barre',
@@ -61,6 +61,7 @@ export const EQUIPMENT_LABELS: Record<ExerciseEquipment, string> = {
   machine: 'Machine',
   smith: 'Smith',
   poulie: 'Poulie',
+  elastique: 'Élastique',
 };
 
 // Drop set: not a standing "method" like 531/Cluster/EMOM (those generate every set
@@ -383,6 +384,7 @@ export interface AppData {
   // Mode d'utilisation choisi à l'accueil (src/lib/experienceMode.ts). Absent = « complete »,
   // donc rien à migrer pour les comptes existants.
   experienceMode?: 'simple' | 'complete';
+  equipmentReviewDone?: boolean; // le récapitulatif du matériel a été proposé
   // Méthodes (5/3/1, Cluster, EMOM) retirées des exercices au passage en Simple, par id d'exercice :
   // repasser en Complet les remet (src/lib/experienceMode.ts). Absent = rien à restaurer.
   methodsBackup?: Record<string, ExerciseMethod>;

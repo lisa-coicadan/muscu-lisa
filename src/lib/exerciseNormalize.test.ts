@@ -429,8 +429,8 @@ describe('detectEquipmentFromName', () => {
     expect(detectEquipmentFromName('Curl poulie')).toBe('poulie');
   });
 
-  it('returns undefined for keywords with no structured equivalent (élastique/assisté)', () => {
-    expect(detectEquipmentFromName('Tractions élastique')).toBeUndefined();
+  it('returns undefined for keywords with no structured equivalent (assisté)', () => {
+    expect(detectEquipmentFromName('Tractions élastique')).toBe('elastique');
     expect(detectEquipmentFromName('Dips assisté')).toBeUndefined();
   });
 

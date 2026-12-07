@@ -1,3 +1,6 @@
+import EquipmentSelect from './EquipmentSelect';
+import { equipmentKind } from '@/lib/equipment';
+import { draftEquipment } from '@/lib/onboardingProgram';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Upload } from 'lucide-react';
 import type { AppData } from '@/lib/types';
@@ -157,6 +160,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       programs: [program],
       activeProgramId: program.id,
       experienceMode: m,
+      equipmentReviewDone: true,
     };
   };
   // Données montrées au parcours de compte : l'ensemble qui sera envoyé.
@@ -351,6 +355,15 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                         <span className="text-foreground">{e.name}</span>
                         <span className="text-muted-foreground shrink-0">{specLabel(e)}</span>
                       </div>
+                      {equipmentKind(e.name) !== 'none' && (
+                        <div className="mt-1">
+                          <EquipmentSelect
+                            exerciseName={e.name}
+                            value={draftEquipment(e)}
+                            onChange={v => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, equipment: v ?? null } : x)) })}
+                          />
+                        </div>
+                      )}
                       <div className="flex flex-wrap gap-1 mt-1">
                         {e.method && e.method !== '531' && <span className="onb-chip">{e.method === 'cluster' ? 'Cluster' : 'EMOM'}</span>}
                         {e.method === '531' && <span className="onb-chip">5/3/1</span>}

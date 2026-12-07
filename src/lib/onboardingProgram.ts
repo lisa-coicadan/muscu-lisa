@@ -1,6 +1,7 @@
-import { WORKOUT_COLORS, type Exercise, type ExerciseMethod, type WorkoutType } from './types';
+import { WORKOUT_COLORS, type Exercise, type ExerciseEquipment, type ExerciseMethod, type WorkoutType } from './types';
 import { CLUSTER_PRESETS } from './cluster';
 import { withNameDetectedTags } from './exerciseNormalize';
+import { suggestEquipment } from './equipment';
 import { stripMethods, type ExperienceMode } from './experienceMode';
 import { parseMultiSessionNotes, parseSessionNotes, type ParsedExercise } from './notesParser';
 
@@ -17,6 +18,8 @@ export function backupIsProminent(now: Date = new Date()): boolean {
 export interface DraftExercise extends ParsedExercise {
   /** Index of the chosen option when the notes said "A ou B". */
   chosen?: number;
+  /** Absent : on suit la suggestion. null : « Je ne sais pas ». */
+  equipment?: ExerciseEquipment | null;
 }
 
 export interface DraftSession {
@@ -58,6 +61,9 @@ export function draftsFromNotes(text: string): DraftSession[] {
   }
   return drafts;
 }
+
+export const draftEquipment = (e: DraftExercise): ExerciseEquipment | undefined =>
+  e.equipment === undefined ? suggestEquipment(e.name) : e.equipment ?? undefined;
 
 export const countExercises = (drafts: DraftSession[]) => drafts.reduce((n, d) => n + d.exercises.length, 0);
 
@@ -137,7 +143,8 @@ export function buildWorkoutTypes(drafts: DraftSession[], mode: ExperienceMode, 
         ...(complete && e.dropset ? { dropSet: {} } : {}),
         ...(method ? { method } : {}),
       };
-      return withNameDetectedTags(ex);
+      const equipment = draftEquipment(e);
+      return withNameDetectedTags(equipment ? { ...ex, equipment } : ex);
     });
     const type: WorkoutType = {
       id: nextId('t'),

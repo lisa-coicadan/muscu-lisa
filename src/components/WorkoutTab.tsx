@@ -1154,6 +1154,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(prev => prev.map(s => (s.exerciseId === ex.id && !s.completed) ? { ...s, ...patch } : s));
   };
 
+  // « Garder » : le choix de cette séance devient le réglage prévu de l'exercice.
+  const keepTags = (ex: Exercise) => {
+    const tags = tagOverrides[ex.id];
+    if (!tags) return;
+    const patch = (e: Exercise) => (e.id === ex.id ? { ...e, equipment: tags.equipment, unilateral: tags.unilateral } : e);
+    onUpdateData({ workoutTypes: data.workoutTypes.map(t => ({ ...t, exercises: t.exercises.map(patch) })) });
+    setSelectedType(prev => (prev ? { ...prev, exercises: prev.exercises.map(patch) } : prev));
+    setTagOverrides(prev => { const next = { ...prev }; delete next[ex.id]; return next; });
+  };
+
   // Default target-1RM for an exercise: the latest confirmed true 1RM for this movement if
   // any, otherwise reverse-derived from the current TM (TM = 1RM * 0.9). Used to pre-fill
   // the "Jour de test" bulk screen below. Always on the same axis as the set weights: for
@@ -1440,6 +1450,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               Revenir au réglage par défaut
             </button>
           )}
+          {!!tagOverrides[ex.id] && (
+            <button type="button" onClick={() => keepTags(ex)} className="min-h-11 w-full text-xs text-accent-blue underline">
+              Garder pour les prochaines fois
+            </button>
+          )}
         </div>
       </>
     );
@@ -1524,6 +1539,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 {effective.unilateral && <Check size={12} />}
               </span>
             </button>
+            {isOverridden && (
+              <button type="button" onClick={() => keepTags(ex)} className="min-h-11 w-full border-t border-border/70 px-3 text-left text-sm text-accent-blue">
+                Garder pour les prochaines fois
+              </button>
+            )}
           </PopoverContent>
         </Popover>
         {isOverridden && (

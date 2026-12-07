@@ -1731,6 +1731,24 @@ Les charges et le cardio ne sont expliqués que si tes notes en contiennent. Der
 
 Fichiers : `src/lib/notesParser.ts`, `src/lib/onboardingProgram.ts`, `src/components/Onboarding.tsx`, `src/components/SettingsPanel.tsx`, `src/components/SetupWizard.tsx`, `src/components/AccountFlow.tsx`, `src/components/FriendsTab.tsx`, `src/components/StatsSoon.tsx`, `src/components/StatsTabClassic.tsx`, `src/pages/Index.tsx`
 
+### T86 · Préciser le matériel (démarrage, séance, historique) et tonnage aux haltères
+
+Élastique s'ajoute au matériel. Le matériel est prérempli au démarrage et proposé une fois à qui a déjà un programme. « Garder pour les prochaines fois » en séance. « Préciser le matériel » dans la fiche d'un exercice. Le tonnage des haltères compte double, y compris sur les anciennes séances (sauf un haltère tenu à deux mains).
+
+À faire sur le téléphone, après un export de sauvegarde :
+1. Si « Précise ton matériel » s'affiche, vérifier les suggestions puis Valider (ou Plus tard).
+2. Ouvrir la fiche d'un exercice « Sans précision » : Préciser, décocher une séance, Attribuer, puis Annuler.
+3. En séance, changer le matériel, toucher « Garder », relancer la séance.
+4. Vérifier le tonnage d'une séance aux haltères.
+5. Au démarrage (sur un autre navigateur), le matériel apparaît sur « Une dernière vérification ».
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/equipment.ts`, `src/lib/tonnage.ts`, `src/lib/types.ts`, `src/lib/exerciseNormalize.ts`, `src/lib/onboardingProgram.ts`, `src/components/EquipmentReview.tsx`, `src/components/EquipmentSelect.tsx`, `src/components/PreciseEquipment.tsx`, `src/components/Onboarding.tsx`, `src/components/WorkoutTab.tsx`, `src/components/ExerciseHistory.tsx`, `src/pages/Index.tsx`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.

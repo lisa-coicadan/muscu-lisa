@@ -381,6 +381,7 @@ const STRUCTURED_EQUIPMENT: Partial<Record<EquipmentDetection['key'], ExerciseEq
   machine: 'machine',
   poulie: 'poulie',
   barre: 'barre',
+  elastique: 'elastique',
 };
 
 export function detectEquipmentFromName(name: string): ExerciseEquipment | undefined {

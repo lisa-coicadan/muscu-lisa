@@ -1,3 +1,5 @@
+import EquipmentReview from '@/components/EquipmentReview';
+import { exercisesMissingEquipment } from '@/lib/equipment';
 import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { AppData, SessionLog, CardioSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
@@ -139,6 +141,9 @@ const Index = () => {
     setData(prev => ({ ...prev, ...partial }));
   }, []);
 
+  const reviewEquipment = data.setupComplete && !isDemoMode && !data.equipmentReviewDone
+    && exercisesMissingEquipment(data.workoutTypes).length > 0;
+
   if (!data.setupComplete) {
     return <Onboarding onComplete={handleSetupComplete} onDemoRequest={handleDemoRequest} />;
   }
@@ -156,6 +161,12 @@ const Index = () => {
             <X size={12} /> Exit
           </button>
         </div>
+      )}
+      {reviewEquipment && (
+        <EquipmentReview
+          types={data.workoutTypes}
+          onDone={types => handleUpdateData({ equipmentReviewDone: true, ...(types ? { workoutTypes: types } : {}) })}
+        />
       )}
       {activeTab === 0 && (
         <CalendarTab data={data} onDaySelect={handleDaySelect} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onDeleteCardioSession={handleDeleteCardioSession} onUpdateCardioSession={handleUpdateCardioSession} onUpdateData={handleUpdateData} />
