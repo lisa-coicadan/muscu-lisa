@@ -6,13 +6,33 @@ import { detectEquipmentFromName, resolveSetVariant, splitEquipmentVariant } fro
 /** 'none' : poids du corps, rien à demander. 'assist' : tractions/dips, on ne demande que l'aide. */
 export type EquipmentKind = 'equipment' | 'assist' | 'none';
 
-const BODYWEIGHT = ['Pompes', 'Pompes inclinées', 'Planche', 'Planche latérale', 'Dead bug', 'Crunch', 'Sit-up', 'Relevé de genoux', 'Relevé de jambes'];
+const BODYWEIGHT = ['Pompes', 'Pompes inclinées', 'Planche', 'Planche latérale', 'Dead bug', 'Crunch', 'Sit-up', 'Relevé de genoux', 'Relevé de jambes', 'Reverse crunch', 'Mountain climber'];
 const ASSISTABLE = ['Tractions lestées', 'Dips lestés', 'Dips entre deux bancs', 'Muscle up'];
 
 // First entry = suggested ; the others = likely variants, listed first in the picker.
 // An empty first slot (Fentes, Glute bridge, Mollets) means: nothing suggested.
 const LIKELY: Record<string, (ExerciseEquipment | undefined)[]> = {
   'Squat': ['barre', 'smith', 'machine'],
+  'Front Squat': ['barre', 'smith', 'machine', 'halteres'],
+  'Hack Squat': ['machine', 'smith'],
+  'Bulgarian Split Squat': [undefined, 'halteres', 'barre', 'smith'],
+  'Step-up': [undefined, 'halteres', 'barre', 'smith'],
+  'Soulevé de terre sumo': ['barre', 'halteres'],
+  'Pull-through': ['poulie', 'elastique'],
+  'Abduction': ['machine', 'poulie', 'elastique'],
+  'Adduction': ['machine', 'poulie', 'elastique'],
+  'Chest press': ['machine'],
+  'Pec deck': ['machine'],
+  'Pompes lestées': [undefined, 'elastique'],
+  'Rowing T-bar': ['machine', 'barre'],
+  'Shrugs': ['halteres', 'barre', 'smith', 'machine'],
+  'Élévations frontales': ['halteres', 'barre', 'poulie', 'elastique'],
+  'Curl incliné': ['halteres'],
+  'Curl concentration': ['halteres'],
+  'Curl barre EZ': ['barre'],
+  'Barre au front': ['barre', 'halteres', 'poulie'],
+  'Reverse crunch': [],
+  'Mountain climber': [],
   'Goblet Squat': ['halteres'],
   'Leg press': ['machine'],
   'Fentes': [undefined, 'halteres', 'barre', 'smith'],

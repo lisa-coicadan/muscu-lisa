@@ -18,8 +18,8 @@ const EQUIPMENT: EquipmentDetection[] = [
   // and from "elastique" (band-assisted): tractions/dips have both an elastic-band and a
   // dedicated assisted-machine variant, with different load characteristics.
   { key: 'assiste', label: 'assisté', keywords: ['assiste', 'assistee', 'assistes', 'assistees', 'assisted'] },
-  { key: 'machine', label: 'machine', keywords: ['machine', 'guide', 'hammer'] },
-  { key: 'poulie', label: 'poulie', keywords: ['poulie', 'cable', 'cables'] },
+  { key: 'machine', label: 'machine', keywords: ['machine', 'guide', 'hammer', 'pec deck', 'pecdeck', 'butterfly'] },
+  { key: 'poulie', label: 'poulie', keywords: ['poulie', 'cable', 'cables', 'crossover'] },
   { key: 'elastique', label: 'élastique', keywords: ['elastique', 'band', 'bands'] },
   { key: 'barre', label: 'barre', keywords: ['barre', 'barbell', 'bb'] },
 ];
@@ -94,12 +94,32 @@ const both = (a: string, b: string) => new RegExp(`^(?=.*\\b${a}\\b)(?=.*\\b${b}
 // ORDER MATTERS: the first match wins, so every specific variant sits above the generic
 // movement it must never be merged with (loads are not comparable).
 const RULES: NormalizationRule[] = [
+  // Variantes précises, avant les mouvements génériques qu'elles contiennent
+  rule('Step-up', /\b(step ?up|montee sur (un )?(banc|box))\b/),
+  rule('Soulevé de terre sumo', /^(?=.*\bsumo\b)(?=.*\b(souleve de terre|deadlift)\b)/),
+  rule('Pull-through', /\b(pull ?through|tirage entre les? jambe)\b/, { inherent: ['poulie'] }),
+  rule('Abduction', /\b(abduction|abducteur)\b/, { inherent: ['machine'] }),
+  rule('Adduction', /\b(adduction|adducteur)\b/, { inherent: ['machine'] }),
+  rule('Chest press', /\b(chest press|press(e)? (poitrine|pectoraux))\b/, { inherent: ['machine'] }),
+  rule('Oiseau', /\b(reverse pec ?deck|pec ?deck inversee?|butterfly inversee?|rear delt machine)\b/),
+  rule('Pec deck', /\b(pec ?deck|butterfly|machine fly|papillon)\b/, { inherent: ['machine'] }),
+  rule('Écartés', /\bcrossover\b/),
+  rule('Pompes lestées', /\b(weighted pushup|(pushup|pompe) (lestee?|avec poid|elastique))\b/),
+  rule('Rowing T-bar', /\b(t bar (row|rowing)|rowing (barre en t|t bar|landmine))\b/),
+  rule('Shrugs', /\b(shrug|haussement d epaule)\b/),
+  rule('Élévations frontales', /\b(front(al)? raise|elevation (frontale?|avant|anterieure?))\b/),
+  rule('Curl incliné', /^(?=.*\bcurl\b)(?=.*\bincline\b)/),
+  rule('Curl concentration', /\b(concentration curl|curl concentre|curl concentration|curl unilateral assis)\b/),
+  rule('Curl barre EZ', /\bcurl .*\bez\b/),
+  rule('Barre au front', /\b(barre au front|skull ?crusher|lying triceps extension|extension triceps allongee?|french press allongee?)\b/),
+  rule('Reverse crunch', /\b(reverse crunch(e)?|crunch inversee?|releve de bassin)\b/),
+  rule('Mountain climber', /\b(mountain climber|climber|escaladeur|grimpeur|course en planche)\b/),
   // Jambes
-  rule('Bulgarian Split Squat', /\b(bulgarian( split)? squat|squat bulgare|fente bulgare)\b/),
+  rule('Bulgarian Split Squat', /\b(bulgarian( split)? squat|(split )?squat bulgare|fente bulgare|bulgare|bss)\b/),
   rule('Split Squat', /\bsplit squat\b/),
-  rule('Front Squat', /\b(front squat|squat avant)\b/),
+  rule('Front Squat', /\b(front (squat|sqaut)|squat (avant|frontal)|fs)\b/),
   rule('Leg press unilatéral', /\b(single (leg )?press|leg press unilateral)\b/),
-  rule('Hack Squat', /\bhack squat\b/),
+  rule('Hack Squat', /\b(hack|squat hack)\b/, { inherent: ['machine'] }),
   rule('Squat pendule', /\b(squat pendule|pendulum squat)\b/),
   rule('Développé militaire', /\b(militaire|military press|shoulder press|overhead press|developpe( haltere)? epaule|presse epaule|ohp|ovh|dm)\b/),
   rule('Leg press', /\b(leg press|legpress|lp|press(e)?( a)? cuisse)\b|^press(e)?$/),
@@ -110,7 +130,7 @@ const RULES: NormalizationRule[] = [
   rule('RDL', /\b(rdl|roumain|romanian|semi tendue?)\b/, { baseLabel: 'RDL' }),
   rule('Soulevé de terre', /\b(souleve de terre|deadlift)\b/),
   rule('Glute bridge', /\bglute bridge\b/),
-  rule('Hip thrust', /\b(hip thrust|hiptrust|hipthrust|ht|poussee de hanche|releve de bassin)\b/),
+  rule('Hip thrust', /\b(hip thrust|hiptrust|hipthrust|ht|poussee de hanche)\b/),
   rule('Leg curl', /\b(leg curl|legcurl|lc|curl (des )?(jambe|ischio)|flexion des jambe)\b/),
   rule('Mollets debout', /^(?!.*\b(assis|seated)\b).*\b(mollet debout|standing calf|calf raise|montee sur (les )?pointe|elevation des mollet|extension mollet debout)\b/),
   rule('Extension de jambes', /\b(extension (des |de )?(jambe|quadriceps)|leg extension)\b/),
@@ -136,7 +156,7 @@ const RULES: NormalizationRule[] = [
   rule('Pull-over', /\b(pull ?over|straight arm pulldown|tirage bras tendu)\b/),
   rule('Tirage nuque', /\btirage( vertical)? nuque\b/, { inherent: ['poulie'] }),
   rule('Extension triceps au-dessus de la tête', /\b(extension (triceps )?(au dessus de la tete|overhead|nuque)|overhead triceps extension|french press)\b/),
-  rule('Extension triceps', /\b(extension (des )?triceps|triceps extension|push ?down|extension (a la )?poulie|barre au front a la poulie)\b/),
+  rule('Extension triceps', /\b(extension (des )?triceps|triceps extension|push ?down|extension (a la )?poulie)\b/),
   rule('Tirage vertical', /\b(tirage (vertical|poitrine|(a la )?poulie haute)|pulldown)\b/, { inherent: ['poulie'] }),
   rule('Rowing un bras', /\b((rowing|row|tirage) (a )?(un|1) bras|(rowing|row) uni(lat|laterale?)?|(one|single) arm row|tirage unilateral)\b/),
   rule('Tirage horizontal', /\b(tirage horizontal|seated row|cable row|rowing assis|rowing (a la )?poulie)\b/, { inherent: ['poulie'] }),
@@ -186,7 +206,7 @@ function matchForm(name: string): string {
 
 // "curl uni" must not join the two-arm history.
 function ruleNames(matched: NormalizationRule, name: string) {
-  const suffix = detectUnilateralFromName(name) && !/unilat|un bras/.test(matched.canonical) ? ' unilatéral' : '';
+  const suffix = detectUnilateralFromName(name) && !/unilat|un bras|concentration/.test(matched.canonical) ? ' unilatéral' : '';
   return { canonical: matched.canonical + suffix, baseLabel: matched.baseLabel + suffix };
 }
 
@@ -422,7 +442,7 @@ export function withNameDetectedTags<T extends { name: string; equipment?: Exerc
 export function bodyweightTonnageFraction(name: string): number {
   const base = splitEquipmentVariant(name).base;
   if (base === 'Tractions lestées' || base === 'Dips lestés' || base === 'Dips entre deux bancs' || base === 'Muscle up') return 1;
-  if (base === 'Pompes' || base === 'Pompes inclinées') return 0.65;
+  if (base === 'Pompes' || base === 'Pompes inclinées' || base === 'Pompes lestées') return 0.65;
   return 0;
 }
 

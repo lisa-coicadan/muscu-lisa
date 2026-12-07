@@ -1731,7 +1731,7 @@ Les charges et le cardio ne sont expliqués que si tes notes en contiennent. Der
 
 Fichiers : `src/lib/notesParser.ts`, `src/lib/onboardingProgram.ts`, `src/components/Onboarding.tsx`, `src/components/SettingsPanel.tsx`, `src/components/SetupWizard.tsx`, `src/components/AccountFlow.tsx`, `src/components/FriendsTab.tsx`, `src/components/StatsSoon.tsx`, `src/components/StatsTabClassic.tsx`, `src/pages/Index.tsx`
 
-### T86 · Préciser le matériel (démarrage, séance, historique) et tonnage aux haltères
+### T87 · Préciser le matériel (démarrage, séance, historique) et tonnage aux haltères
 
 Élastique s'ajoute au matériel. Le matériel est prérempli au démarrage et proposé une fois à qui a déjà un programme. « Garder pour les prochaines fois » en séance. « Préciser le matériel » dans la fiche d'un exercice. Le tonnage des haltères compte double, y compris sur les anciennes séances (sauf un haltère tenu à deux mains).
 
@@ -1748,6 +1748,19 @@ Fichiers : `src/lib/notesParser.ts`, `src/lib/onboardingProgram.ts`, `src/compon
 > Pourquoi :
 
 Fichiers : `src/lib/equipment.ts`, `src/lib/tonnage.ts`, `src/lib/types.ts`, `src/lib/exerciseNormalize.ts`, `src/lib/onboardingProgram.ts`, `src/components/EquipmentReview.tsx`, `src/components/EquipmentSelect.tsx`, `src/components/PreciseEquipment.tsx`, `src/components/Onboarding.tsx`, `src/components/WorkoutTab.tsx`, `src/components/ExerciseHistory.tsx`, `src/pages/Index.tsx`
+
+### T88 · Nouveaux exercices reconnus
+
+Front squat, hack squat, fentes bulgares, step-up, soulevé de terre sumo, pull-through, abduction, adduction, chest press, écarté à la poulie, pec deck, pompes lestées, rowing T-bar, shrugs, élévations frontales, oiseau machine, curls, barre au front, reverse crunch, mountain climber. « Relevé de bassin » compte maintenant comme reverse crunch.
+
+À faire sur le téléphone : ajouter « BSS », « skull crusher » et « butterfly », puis vérifier le nom dans l'historique et le matériel proposé.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/exerciseNormalize.ts`, `src/lib/equipment.ts`
 
 ## Anomalies encore ouvertes
 
