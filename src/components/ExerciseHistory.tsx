@@ -367,7 +367,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {franceRecord ? (
-                          <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong> · {franceRecord.holder}</>
+                          <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
                         ) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
                       </p>
                     </>

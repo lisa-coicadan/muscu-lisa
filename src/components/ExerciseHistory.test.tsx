@@ -93,13 +93,14 @@ describe('Historique — niveau et record de France', () => {
     expect(card.compareDocumentPosition(screen.getByRole('list', { name: 'Séances' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('reste court : niveau, pourcentage en vert, record avec son détenteur', () => {
+  it('reste court : niveau, pourcentage en vert, record, puis détenteur et année à la ligne', () => {
     show('Développé couché', data);
     tab('Historique');
     const card = screen.getByLabelText('Niveau');
     expect(card.querySelector('.text-success')).toHaveTextContent(/^top /);
     const record = getFranceRecord('F', 60, 'Développé couché')!;
-    expect(card).toHaveTextContent(`Record de France ${record.categoryLabel} : ${record.recordKg} kg · ${record.holder}`);
+    expect(card).toHaveTextContent(`Record de France ${record.categoryLabel} : ${record.recordKg} kg`);
+    expect(screen.getByText(`${record.holder}, ${record.year}`)).toHaveClass('block');
     expect(card).not.toHaveTextContent(/Plus que|Basé sur|Tu es dans|Catégorie/);
   });
 });
