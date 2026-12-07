@@ -1704,6 +1704,22 @@ Les différentes écritures d'un même exercice sont regroupées dans l'historiq
 
 Fichiers : `src/lib/exerciseNormalize.ts`
 
+### T86 · Notes, onglets Stats et Amis, prénom au premier démarrage
+
+**Changement (pas encore publié) :** les notes collées sont mieux lues. L'onglet Stats de tout le monde invite à revenir avant 2 séances, puis montre l'ancienne page (« Muscu DEV » garde la nouvelle). Amis affiche « À venir : mise à jour en cours… ». « C'est prêt » salue par le prénom du compte. Les charges écrites dans les notes ne sont plus reprises dans le programme. Vu dans un aperçu d'ordinateur, pas sur un iPhone ; le prénom n'a pas été essayé avec un vrai compte.
+
+1. Dans Réglages, crée des séances à partir de : « Push », « Développé 3x8 60kg, Dips 3x10 et Pompes 3x15 », « Gainage 1min30 », « Tractions 3 x max », puis une ligne vide, « Pull » et « Rowing 3x10 ».
+2. Ouvre Amis.
+
+**Attendu :** deux séances (Push et Pull), les exercices séparés, aucune charge dans le programme, le gainage au temps.
+
+- [ ] ✅ Ça marche et ça me convient
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/notesParser.ts`, `src/lib/onboardingProgram.ts`, `src/components/Onboarding.tsx`, `src/components/SettingsPanel.tsx`, `src/components/SetupWizard.tsx`, `src/components/AccountFlow.tsx`, `src/components/FriendsTab.tsx`, `src/components/StatsSoon.tsx`, `src/components/StatsTabClassic.tsx`, `src/pages/Index.tsx`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
