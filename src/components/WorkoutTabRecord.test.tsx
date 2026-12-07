@@ -17,5 +17,8 @@ describe('carte d’exercice en séance — « Dernière » et « Max »', () =>
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
     expect(screen.getByText(/^Dernière:/)).toHaveTextContent('Dernière: 20kg × 3');
     expect(screen.getByText(/^Max:/)).toHaveTextContent('Max: 20kg × 3');
+    // Seul le Max est en vert, même quand la dernière séance l’égale.
+    expect(screen.getByText(/^Max:/).querySelector('span')).toHaveClass('text-success');
+    expect(screen.getByText(/^Dernière:/).querySelector('span')).not.toHaveClass('text-success');
   });
 });

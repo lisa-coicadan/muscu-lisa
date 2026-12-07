@@ -3876,19 +3876,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               <SetDots states={exerciseSets.map(e => sets[e.globalIdx].completed)} next={exerciseSets.findIndex(e => e.globalIdx === nextSetOf(sets, exerciseId))} className="mb-2 ml-6" />
 
               {(lastPerf || absRecord) && (() => {
-                // Highlighting when she's already at her all-time best on this exercise —
-                // same color as "Max" so it jumps out instead of blending into the muted text.
-                const lastIsMax = !!(lastPerf && absRecord && lastPerf.weight === absRecord.weight && lastPerf.reps === absRecord.reps);
                 return (
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 mb-2">
                     {lastPerf && (
                       <p className="text-[10px] text-muted-foreground">
-                        Dernière: <span className={`font-medium ${lastIsMax ? 'text-success' : 'text-foreground/80'}`}>{lastPerf.weight}kg × {lastPerf.reps}</span>
+                        Dernière: <span className="text-foreground/80 font-medium">{lastPerf.weight}kg × {lastPerf.reps}</span>
                       </p>
                     )}
                     {absRecord && (
                       <p className="text-[10px] text-muted-foreground">
-                        Max: <span className="text-foreground font-medium">{absRecord.weight}kg × {absRecord.reps}</span>
+                        Max: <span className="text-success font-medium">{absRecord.weight}kg × {absRecord.reps}</span>
                       </p>
                     )}
                   </div>

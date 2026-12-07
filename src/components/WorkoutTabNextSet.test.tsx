@@ -35,7 +35,8 @@ describe('la prochaine série en magenta', () => {
   it('une par carte, et le point de progression correspondant en magenta', () => {
     start([{ id: 'a', name: 'Curl pupitre', sets: 2, reps: 10 }, { id: 'b', name: 'Mollets debout', sets: 2, reps: 15 }]);
     expect(next()).toHaveLength(2);
-    expect(document.querySelectorAll('span.w-2.bg-primary')).toHaveLength(2);
+    expect(document.querySelectorAll('span.w-2.bg-secondary.border-primary')).toHaveLength(2);
+    expect(document.querySelectorAll('span.w-2.bg-primary')).toHaveLength(0);
   });
 
   it('5/3/1 : la coche avance, échec compris', () => {
