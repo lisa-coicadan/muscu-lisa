@@ -98,3 +98,11 @@ export function bestSuccessfulSet<T extends Pick<SetLog, 'failed'>>(sets: T[], s
     .filter(s => !s.failed)
     .reduce<T | undefined>((best, s) => (best === undefined || score(s) > score(best) ? s : best), undefined);
 }
+
+// LA règle de tonnage d'une séance, la même sur tous les écrans : séries cochées, hors
+// échauffement et hors tentatives ratées. Ne jamais refiltrer à la main ailleurs.
+export function computeSessionTonnage(sets: SetLog[], bodyWeightKg: number | undefined): number {
+  return sets
+    .filter(s => s.completed && !s.isWarmup && !s.failed)
+    .reduce((sum, s) => sum + computeSetTonnage(s, bodyWeightKg), 0);
+}

@@ -3,7 +3,7 @@
 import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } from './types';
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
 import { isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
-import { computeBodyweightAdjustedE1RM, computeSetTonnage, resolveBodyWeightAtDate } from './tonnage';
+import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
 import { calculatePaceMinPerKm } from './cardio';
 import { goalForWeek } from './goalHistory';
@@ -210,7 +210,7 @@ export function volumeSegments(data: AppData): VolumeSegment[] {
     const typeName = type?.name ?? s.workoutTypeName;
     const key = `${s.programId ?? programName ?? ''}|${s.workoutTypeId || typeName}`;
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, s.date);
-    const tonnage = s.sets.filter(x => x.completed && !x.isWarmup).reduce((a, x) => a + computeSetTonnage(x, bw), 0);
+    const tonnage = computeSessionTonnage(s.sets, bw);
     if (!map.has(key)) map.set(key, { key, typeName, programName, points: [] });
     map.get(key)!.points.push({
       sessionId: s.id, date: s.date, tonnage,

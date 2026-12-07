@@ -1,8 +1,8 @@
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
-import { SessionLog, SetLog, AppData, calculate1RM, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
+import { SessionLog, SetLog, AppData, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSetTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { isForceFocusExercise } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
@@ -52,10 +52,8 @@ function dataUrlToBlob(dataUrl: string): Blob {
 // have a genuine (if small) 1RM once bodyweight is factored in. Using calculate1RM
 // directly on the raw delta silently showed "1RM: 0 kg" (or hid the line entirely) for
 // most of her actual dips/tractions sets.
-function effectiveE1RM(set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName'>, bodyWeightKg: number | undefined): number {
-  return isBodyweightOptionalExercise(set.exerciseName)
-    ? computeBodyweightAdjustedE1RM(set, bodyWeightKg)
-    : calculate1RM(set.weight, set.reps);
+function effectiveE1RM(set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 'timed'>, bodyWeightKg: number | undefined): number {
+  return computeBodyweightAdjustedE1RM(set, bodyWeightKg); // 0 pour une série au temps
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
@@ -118,7 +116,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
   );
   // Warm-up sets stay in completedSets (they're still shown, badged, in the card below)
   // but don't count toward tonnage — a warm-up ramp isn't real training volume.
-  const totalVolume = completedSets.filter(s => !s.isWarmup).reduce((acc, s) => acc + computeSetTonnage(s, sessionBodyWeight), 0);
+  const totalVolume = computeSessionTonnage(session.sets, sessionBodyWeight);
 
   // Toutes les comparaisons de cette vue partent des séances antérieures à celle affichée.
   const earlierSessions = useMemo(() => sessionsBefore(data.sessions, session), [data.sessions, session]);
@@ -198,9 +196,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
     const lastSession = earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
     if (!lastSession) return null;
 
-    const lastCompleted = lastSession.sets.filter(s => s.completed);
     const lastSessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, lastSession.date);
-    const lastVolume = lastCompleted.reduce((acc, s) => acc + computeSetTonnage(s, lastSessionBodyWeight), 0);
+    const lastVolume = computeSessionTonnage(lastSession.sets, lastSessionBodyWeight);
     const volDiff = lastVolume > 0 ? ((totalVolume - lastVolume) / lastVolume) * 100 : 0;
 
     const progValues = Object.values(progressions);
