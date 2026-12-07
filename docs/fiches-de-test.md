@@ -1686,6 +1686,24 @@ Fichiers : `src/lib/exerciseProgress.ts`, `src/components/RpeSlider.tsx`, `src/c
 
 Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/ForceSection.tsx`, `src/components/stats/VolumeSection.tsx`, `src/components/stats/CardioSection.tsx`, `src/components/stats/RegularitySection.tsx`, `src/components/stats/StatsUi.tsx`, `src/lib/statsPage.ts`, `src/lib/sessionPlan.ts`, `src/lib/types.ts`, `src/components/WorkoutTab.tsx`
 
+### T85 · Noms d'exercices reconnus (synonymes, pluriels, variantes)
+
+Les différentes écritures d'un même exercice sont regroupées dans l'historique et les statistiques (« dev coucher », « DC », « bench »). Les variantes restent à part : incliné, soulevé de terre roumain ou jambes tendues, haltères, un seul bras, rameur. Envoyé sur « Muscu DEV » (3d95b0a), pas encore vu à l'écran.
+
+À faire sur le téléphone, après un export de sauvegarde :
+1. Vérifier que le nombre de séances n'a pas changé.
+2. Ajouter « dev coucher » : il doit rejoindre « Développé couché ».
+3. Ajouter « squats » : il doit rejoindre « Squat ».
+4. Vérifier que « développé couché incliné » est bien séparé du développé couché.
+5. Regarder les records des exercices habituels.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/exerciseNormalize.ts`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.

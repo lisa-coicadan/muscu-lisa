@@ -76,7 +76,7 @@ const REPS_ONLY_RE = /(?<!\d)[x×]\s*(\d+)/i; // e.g. "x12 tractions" — sets u
 const REPS_WORD_RE = /(?<![\d.,])(\d+)\s*(?:reps?|répétitions?|rép)\b/i; // e.g. "12 reps" — sets unknown
 const BULLET_RE = /^(?:[-*•–]|\d+[.)])\s*/;
 const BRACKETS_RE = /\[[^\]]*\]/g;
-const SYMBOLS_RE = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu;
+const SYMBOLS_RE = /\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu;
 // Lines where a duration is not the length of a set.
 const NOT_A_SET_RE = /\b(?:course|footing|running|jogging|v[ée]lo|natation|nage|rameur|marche|elliptique|corde|cardio|tapis|stepper|hiit)\b|[ée]chauffement|[ée]tirement|retour au calme/i;
 const EDGE_PUNCT_RE = /^[:\-–—]+|[:\-–—]+$/g;
