@@ -1,3 +1,4 @@
+import { currentChannel } from '@/lib/appChannel';
 export type RangeFilter = '1m' | '3m' | '6m' | '1y' | 'all';
 
 const RANGE_LABELS: Record<RangeFilter, string> = {
@@ -35,7 +36,10 @@ const RangeButtons = ({
         key={opt}
         onClick={() => onChange(opt)}
         className={`touch-target inline-flex items-center justify-center px-2 rounded-lg text-[10px] font-medium transition-colors ${
-          value === opt ? 'border border-accent-blue/50 bg-accent-blue/15 text-accent-blue' : 'bg-secondary text-muted-foreground'
+          value === opt
+            // Le bleu va avec la nouvelle page Statistiques, pas terminée : « Muscu DEV » seulement.
+            ? (currentChannel() === 'dev' ? 'border border-accent-blue/50 bg-accent-blue/15 text-accent-blue' : 'bg-primary text-primary-foreground')
+            : 'bg-secondary text-muted-foreground'
         }`}
       >
         {RANGE_LABELS[opt]}
