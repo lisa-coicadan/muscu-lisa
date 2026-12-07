@@ -48,9 +48,9 @@ describe('version de tout le monde et version d\'essai', () => {
 
   it('marque l\'export de la version d\'essai, pour ne pas confondre les fichiers', () => {
     const now = new Date('2026-11-30T10:00:00Z');
-    expect(buildBackupFile(DEFAULT_APP_DATA, now).name).toBe('fittrack-backup-2026-11-30.json');
+    expect(buildBackupFile(DEFAULT_APP_DATA, now).name).toBe('muscu-lisa-2026-11-30.json');
     vi.stubEnv('VITE_APP_CHANNEL', 'dev');
     expect(currentChannel()).toBe('dev');
-    expect(buildBackupFile(DEFAULT_APP_DATA, now).name).toBe('fittrack-backup-DEV-2026-11-30.json');
+    expect(buildBackupFile(DEFAULT_APP_DATA, now).name).toBe('muscu-lisa-DEV-2026-11-30.json');
   });
 });

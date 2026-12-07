@@ -46,7 +46,7 @@ export function buildBackupFile(data: AppData, now = new Date()): File {
   const payload = { __app: 'fittrack', __version: 1, exportedAt: now.toISOString(), data };
   return new File(
     [JSON.stringify(payload, null, 2)],
-    `fittrack-backup-${currentChannel() === 'dev' ? 'DEV-' : ''}${now.toISOString().split('T')[0]}.json`,
+    `muscu-lisa-${currentChannel() === 'dev' ? 'DEV-' : ''}${now.toISOString().split('T')[0]}.json`,
     { type: 'application/json' },
   );
 }

@@ -705,7 +705,7 @@ Fichiers : `src/components/WorkoutTab.tsx`
 2. Choisis « Enregistrer dans Fichiers », puis ouvre l'app Fichiers.
 3. Recommence et referme la feuille de partage sans rien choisir.
 
-**Attendu :** la feuille de partage s'ouvre ; le fichier `fittrack-backup-…json` est bien dans Fichiers et sa taille n'est pas nulle ; après fermeture, le message dit « Export annulé ».
+**Attendu :** la feuille de partage s'ouvre ; le fichier `muscu-lisa-…json` est bien dans Fichiers et sa taille n'est pas nulle ; après fermeture, le message dit « Export annulé ».
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -1550,7 +1550,7 @@ Fichiers : `src/components/BrandMark.tsx`, `src/lib/brandMark.ts`, `src/componen
 
 ### T78 · Version « Muscu DEV »
 
-**Changement (pas encore publié) :** toute mise en ligne qui n'est pas la production s'installe sous le nom « Muscu DEV », avec une icône ambre portant « DEV » et un repère « DEV » en haut de l'écran. Ses sauvegardes s'appellent `fittrack-backup-DEV-….json`.
+**Changement (pas encore publié) :** toute mise en ligne qui n'est pas la production s'installe sous le nom « Muscu DEV », avec une icône ambre portant « DEV » et un repère « DEV » en haut de l'écran. Ses sauvegardes s'appellent `muscu-lisa-DEV-….json`.
 
 1. Ouvre l'adresse de la version d'essai dans Safari et ajoute-la à l'écran d'accueil.
 2. Compare son icône et son nom avec ceux de « Muscu Lisa ».

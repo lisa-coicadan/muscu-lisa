@@ -83,7 +83,7 @@ Entre parenthèses : le numéro de la fiche détaillée (`docs/fiches-de-test.md
 
 - [ ] **Cardio** : « Activité cardio » > Course à pied, 30 min, 5 km > « Voir le récap » ; enregistre une activité avec « Au top » puis une sans rien choisir ; calendrier : activités d'il y a 4, 6 et 15 jours (D11, T64).
 - [ ] **Programmes** : « Programme vide », « Hypertrophie PPL », puis « Force 5/3/1 » (D11).
-- [ ] **Sauvegarde** : « Exporter » (feuille de partage, fichier `fittrack-backup-DEV-….json`, T78) ; « Réinitialiser l'app », réimporte ce fichier depuis le premier écran (D11).
+- [ ] **Sauvegarde** : « Exporter » (feuille de partage, fichier `muscu-lisa-DEV-….json`, T78) ; « Réinitialiser l'app », réimporte ce fichier depuis le premier écran (D11).
 - [ ] **Partage** : séance passée > « Partager » : image « MUSCU LISA » avec le nouvel haltère ; envoie-toi `muscu-lisa.fr` : aperçu avec le logo (T77).
 - [ ] **Icône et repère** : icône ambre « DEV », repère « DEV » en haut qui ne gêne aucun bouton (T78).
 - [ ] **Safari, hors de l'app** : `muscu-lisa.fr` affiche le grand conseil d'installation en trois étapes (T79).

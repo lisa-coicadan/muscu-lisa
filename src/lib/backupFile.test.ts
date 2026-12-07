@@ -138,7 +138,7 @@ describe('exportBackup', () => {
     await expect(exportBackup(data, now)).resolves.toBe('shared');
     expect(downloaded).toEqual([]);
     const file = fn.mock.calls[0][0].files![0];
-    expect(file.name).toBe('fittrack-backup-2026-11-30.json');
+    expect(file.name).toBe('muscu-lisa-2026-11-30.json');
     const text = await read(file);
     expect(JSON.parse(text)).toMatchObject({ __app: 'fittrack', __version: 1, exportedAt: now.toISOString() });
     await expect(parseBackupFile({ text: async () => text } as unknown as File)).resolves.toEqual(data);
@@ -162,7 +162,7 @@ describe('exportBackup', () => {
     const downloaded = spyDownload();
     share(async () => { throw new DOMException('refusé', 'NotAllowedError'); });
     await expect(exportBackup(data, now)).resolves.toBe('downloaded');
-    expect(downloaded).toEqual(['fittrack-backup-2026-11-30.json']);
+    expect(downloaded).toEqual(['muscu-lisa-2026-11-30.json']);
   });
 
   it('télécharge le fichier quand le partage de fichiers n\'existe pas', async () => {
