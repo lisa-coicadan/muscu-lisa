@@ -317,7 +317,6 @@ const OnboardingAccount = (p: OnbAccountProps) => {
   return (
     <Screen title="On sauvegarde…" sub="Garde l’app ouverte pendant l’envoi.">
       <div className="onb-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
-      {u.state === 'idle' && <button type="button" className="btn-neon touch-target w-full px-4 mt-6" onClick={u.retry}>Envoyer mon historique</button>}
     </Screen>
   );
 };

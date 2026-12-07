@@ -250,8 +250,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (uploadNow && view === 'ready' && content) { setUploadState('idle'); setView('upload'); }
   }, [uploadNow, view, content]);
   useEffect(() => {
-    if (uploadNow && view === 'upload' && uploadState === 'idle' && (!deferUpload || content)) runUploadRef.current();
-  }, [uploadNow, view, uploadState, deferUpload, content]);
+    // Aucun bouton à toucher : dès qu'on arrive sur l'étape d'envoi, il part (« Réessayer » seulement après un échec).
+    if (view === 'upload' && uploadState === 'idle' && (!deferUpload || content)) runUploadRef.current();
+  }, [view, uploadState, deferUpload, content]);
 
   // Espace admin : le bouton n'apparaît que si le serveur confirme que ce compte est administrateur.
   useEffect(() => {
@@ -844,17 +845,10 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.sent / progress.total) * 100)) : 0;
     return (
       <Shell title="Envoi de ton historique">
-        {uploadState === 'idle' && (
-          <>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              {total > 0 ? `${total} séance${total > 1 ? 's' : ''} vont être copiées en ligne.` : 'Ton programme et tes réglages vont être copiés en ligne.'} Garde l’app ouverte pendant l’envoi.
-            </p>
-            <button type="button" className={primaryBtn} onClick={runUpload}>Envoyer mon historique</button>
-          </>
-        )}
-        {uploadState === 'running' && (
+        {(uploadState === 'idle' || uploadState === 'running') && (
           <div className="flex flex-col gap-2" role="status" aria-live="polite">
             <p className="text-sm text-foreground">Envoi en cours… {progress ? `${progress.sent} / ${progress.total}` : ''}</p>
+            <p className="text-sm text-muted-foreground">Garde l’app ouverte pendant l’envoi.</p>
             <div className="h-2 rounded-full bg-border overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
               <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
             </div>

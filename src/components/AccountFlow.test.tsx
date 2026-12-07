@@ -119,10 +119,10 @@ describe('parcours de compte', () => {
     expect(svc.signUp).toHaveBeenCalledWith('marie@example.com', 'motdepasse1', 'Marie');
     type(/Code à 6 chiffres/, '123456');
     click('Valider');
-    await screen.findByRole('button', { name: 'Envoyer mon historique' });
-    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'Marie', declaredSessionCount: 2 });
-    click('Envoyer mon historique');
+    // L'envoi part tout seul : aucun bouton à toucher.
     expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Envoyer mon historique' })).not.toBeInTheDocument();
+    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'Marie', declaredSessionCount: 2 });
     expect(svc.markImportCompleted).toHaveBeenCalledWith(2);
   });
 
@@ -134,7 +134,6 @@ describe('parcours de compte', () => {
       sync: vi.fn(async () => bad), markImportCompleted: vi.fn(async () => ({ ok: true, value: undefined })),
     });
     render(<FriendsTab data={dataWith(2)} service={svc} />);
-    click(await screen.findByRole('button', { name: 'Envoyer mon historique' }).then(() => 'Envoyer mon historique'));
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
     expect(screen.queryByText(/sauvegardées/)).not.toBeInTheDocument();
     expect(svc.markImportCompleted).not.toHaveBeenCalled();
