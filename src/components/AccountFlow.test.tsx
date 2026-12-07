@@ -98,6 +98,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
     // Le compte fait foi et la suppression existe : plus de texte dépassé.
     expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
+    expect(screen.getByText('Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.')).toBeInTheDocument();
     expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
@@ -235,7 +236,8 @@ describe('parcours de compte', () => {
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     await screen.findByText('Léa');
     click('Supprimer mon compte');
-    expect(screen.getByText(/copies techniques/)).toBeInTheDocument();
+    expect(screen.queryByText(/copies techniques/)).not.toBeInTheDocument();
+    expect(screen.getByText(/effacés tout de suite/)).toBeInTheDocument();
     expect(screen.queryByText(/tout est effacé immédiatement/i)).not.toBeInTheDocument();
     expect(svc.deleteAccount).not.toHaveBeenCalled();
     click('Supprimer définitivement mon compte');

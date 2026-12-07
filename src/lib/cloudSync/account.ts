@@ -153,7 +153,6 @@ export interface AdminUser {
 // peut subsister dans des copies techniques. Ne jamais écrire « tout est effacé immédiatement ».
 export const DELETE_ACCOUNT_TEXT = [
   'Tes séances, tes réglages, ton profil et tes sauvegardes en ligne sont effacés tout de suite, ainsi que ton compte.',
-  'Des copies techniques de la base (celles de l’hébergeur, et plus tard une sauvegarde hebdomadaire) peuvent encore te contenir quelque temps, jusqu’à leur renouvellement automatique : elles ne servent qu’à restaurer en cas de panne.',
   'Les données de ce téléphone sont effacées aussi : tu reviens à la toute première page.',
 ] as const;
 

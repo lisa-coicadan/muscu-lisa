@@ -618,11 +618,12 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="pink" icon={Eye} />
-            <div><h2 className="font-semibold text-foreground">Qui voit quoi</h2><p className="text-muted-foreground">Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances, jamais tes pesées. On te redemandera un clic au lancement de cette fonction.</p></div>
+            <div><h2 className="font-semibold text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
+              <p className="text-muted-foreground">Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={History} />
-            <div><h2 className="font-semibold text-foreground">À quoi ça sert</h2><p className="text-muted-foreground">Retrouver tes séances si ton téléphone casse ou si tu en changes. Ton compte fait référence : l’app peut mettre ton téléphone à jour depuis le compte, avec des protections pour ne rien perdre.</p></div>
+            <div><h2 className="font-semibold text-foreground">À quoi ça sert</h2><p className="text-muted-foreground">Retrouver tes séances si tu changes de téléphone. Ton compte fait référence.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={Check} />
@@ -836,21 +837,21 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   return (
     <Shell title="Mon compte" plain>
       <div className="glass-card p-4 flex flex-col gap-3">
-        <div className="flex items-center gap-4">
-          <div aria-hidden="true" className={`h-16 w-16 shrink-0 rounded-full p-[3px] ${status.upToDate ? 'bg-[conic-gradient(hsl(var(--accent-blue)),hsl(var(--accent-purple)),hsl(var(--primary)),hsl(var(--accent-blue)))]' : 'bg-warning'}`}>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div aria-hidden="true" className={`h-28 w-28 rounded-full p-1 ${status.upToDate ? 'bg-[conic-gradient(hsl(var(--accent-blue)),hsl(var(--accent-purple)),hsl(var(--primary)),hsl(var(--accent-blue)))] shadow-[0_0_28px_hsl(var(--accent-purple)/0.35)]' : 'bg-warning'}`}>
             <div className="h-full w-full rounded-full bg-card flex items-center justify-center">
-              {status.upToDate ? <Check size={28} strokeWidth={3} className="text-success" /> : <AlertTriangle size={26} className="text-warning" />}
+              {status.upToDate ? <Check size={46} strokeWidth={2.5} className="text-success" /> : <AlertTriangle size={42} className="text-warning" />}
             </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-lg font-bold leading-tight text-foreground">{status.upToDate ? 'Tout est sauvegardé' : 'À vérifier'}</p>
-            {!status.upToDate && (
-              <p className="text-sm text-foreground">
-                {pending > 0 ? `${pending} changement${pending > 1 ? 's' : ''} de séance pas encore dans ton compte` : 'Des changements ne sont pas encore dans ton compte'}
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">Dernière sauvegarde : {formatWhen(lastSyncAt)}</p>
-            <p className="text-xs text-muted-foreground break-all"><span>{pseudo || 'Mon compte'}</span> · <span>{session?.email}</span></p>
+          <p className="text-2xl font-bold leading-tight tracking-tight text-foreground">{status.upToDate ? 'Tout est sauvegardé' : 'À vérifier'}</p>
+          {!status.upToDate && (
+            <p className="text-sm text-foreground text-balance">
+              {pending > 0 ? `${pending} changement${pending > 1 ? 's' : ''} de séance pas encore dans ton compte` : 'Des changements ne sont pas encore dans ton compte'}
+            </p>
+          )}
+          <div className="text-xs leading-relaxed text-muted-foreground">
+            <p>Dernière sauvegarde<span className="block">{formatWhen(lastSyncAt)}</span></p>
+            <p className="mt-1 break-all"><span>{pseudo || 'Mon compte'}</span> · <span>{session?.email}</span></p>
           </div>
         </div>
         <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy && !sheetOpen ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
