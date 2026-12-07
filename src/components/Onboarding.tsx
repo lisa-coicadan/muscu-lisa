@@ -65,8 +65,8 @@ const smallLink = 'touch-target px-2 text-xs text-muted-foreground underline und
 const exportSteps = [
   <>Ouvre l’ancienne app, puis <b>Réglages</b>.</>,
   <>Dans <b>Export / import</b>, touche <b>Exporter</b>.</>,
-  <>Un fichier <code>.json</code> se crée : enregistre-le dans <b>Fichiers</b>.</>,
-  <>Reviens ici, touche <b>Reprendre ma sauvegarde</b> et choisis ce fichier.</>,
+  <>Un fichier se crée : enregistre-le dans <b>Fichiers</b>.</>,
+  <>Reviens ici, touche <b>Reprendre mes séances</b> et choisis ce fichier.</>,
 ];
 
 const notesExample: [string, string][] = [
@@ -225,22 +225,23 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'sauvegarde') {
     return (
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil" dots={dots('sauvegarde')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Tu as une sauvegarde ?</h2>
-        <p className="text-muted-foreground text-sm text-center mt-1 mb-6">Reprends tout là où tu t’étais arrêté.</p>
+        <h2 className="text-2xl font-bold text-foreground text-center">Crée tes séances</h2>
+        <p className="text-muted-foreground text-sm text-center mt-1 mb-6">Deux façons de commencer.</p>
         <div className="glass-card onb-hero p-4 mb-3 text-left">
-          <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-primary bg-primary/10 rounded-full px-2.5 py-1 mb-2">Si tu avais l’ancienne app</span>
+          <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-primary bg-primary/10 rounded-full px-2.5 py-1 mb-2">J’utilisais déjà l’appli</span>
           <button onClick={() => fileRef.current?.click()} className="block w-full text-left text-foreground font-bold text-lg touch-target">
-            <Upload size={16} className="inline mr-2 -mt-0.5" />Reprendre ma sauvegarde
+            <Upload size={16} className="inline mr-2 -mt-0.5" />Reprendre mes séances
           </button>
-          <p className="text-sm text-muted-foreground">Choisis ton fichier .json.</p>
-          <button onClick={() => setExportOpen(true)} className={`${smallLink} mt-2`}>Comment exporter ?</button>
+          <p className="text-sm text-muted-foreground">Avec le fichier exporté depuis l’ancienne app.</p>
+          <button onClick={() => setExportOpen(true)} className={`${smallLink} mt-2`}>Comment l’exporter ?</button>
         </div>
         <button onClick={() => setStep('notes')} className="w-full glass-card p-4 text-left transition-transform active:scale-[0.99]">
-          <span className="block text-foreground font-bold text-lg">Non, je commence</span>
-          <span className="block text-sm text-muted-foreground">Je colle mes notes.</span>
+          <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-primary bg-primary/10 rounded-full px-2.5 py-1 mb-2">Je découvre l’appli</span>
+          <span className="block text-foreground font-bold text-lg"><FileText size={16} className="inline mr-2 -mt-0.5" />Partir de mes notes</span>
+          <span className="block text-sm text-muted-foreground">Je colle mon programme, l’app crée les séances.</span>
         </button>
         {hiddenFile}
-        <SimpleSheet open={exportOpen} onOpenChange={setExportOpen} title="Comment exporter ma sauvegarde ?">
+        <SimpleSheet open={exportOpen} onOpenChange={setExportOpen} title="Comment exporter mes séances ?">
           <ol className="list-decimal pl-5 space-y-2">{exportSteps.map((t, i) => <li key={i}>{t}</li>)}</ol>
           <p className="mt-3 text-muted-foreground">Ton ancienne app reste intacte : on ne touche à rien.</p>
         </SimpleSheet>
@@ -258,7 +259,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         <textarea
           value={notesText}
           onChange={e => setNotesText(e.target.value)}
-          placeholder={'Push\nDéveloppé couché : 3x8\nDéveloppé militaire 4x12 à 10kg\n\nPull\nTractions 4x6\nRowing 3x10'}
+          placeholder={'Push\nDéveloppé couché : 3x8\nDéveloppé militaire 4x12\n\nPull\nTractions 4x6\nRowing 3x10'}
           rows={9}
           aria-label="Tes notes"
           className="w-full flex-1 text-foreground px-3 py-3 text-sm outline-none resize-none min-h-[220px] mb-3 font-mono"
@@ -324,7 +325,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     const incomplete = drafts.some(d => d.exercises.some(missingSpec));
     return (
       <Frame onBack={() => setStep('notes')} backLabel="Retour à mes notes" dots={dots('verif')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Voilà ce qu’on a compris</h2>
+        <h2 className="text-2xl font-bold text-foreground text-center">Une dernière vérification</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Vérifie, tu pourras tout modifier ensuite.</p>
         <div className="space-y-4 mb-5">
           {drafts.map((d, i) => (

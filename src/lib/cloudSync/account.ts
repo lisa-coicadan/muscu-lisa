@@ -83,12 +83,33 @@ export function translateAuthError(err: unknown): string {
 }
 
 // ───────────────────────── Aides de formulaire ─────────────────────────
-/** Pseudo proposé à partir de l’adresse e-mail (modifiable) : « marie.dupont@… » → « Marie Dupont ». */
+// Prénoms reconnus quand l’adresse colle prénom et nom (« lisacoicadan »).
+const FIRST_NAMES = ('adam adele adrien agathe alexandre alexis alice alicia amandine amelie anais andrea anthony antoine arnaud arthur audrey aurelie axel ' +
+  'baptiste bastien benjamin benoit camille capucine caroline cedric celia celine charles charlotte chloe christophe clara clarisse claire clement coralie corentin cyril ' +
+  'damien daniel david delphine dylan elisa elise elodie eloise emilie emma enzo erwan estelle ethan fabien fanny florent florian francois ' +
+  'gabriel gael gaetan guillaume hugo ines jade jeanne jeremy jerome jessica johan jonathan jordan julie julien juliette justine kevin killian ' +
+  'laetitia laura lauren laurent lea leo lena lisa loane loic lola lorenzo louis louise lucas lucie ludovic ' +
+  'maelle maeva manon marc margaux margot marie marine marion mathieu mathilde mathis matthieu maxence maxime melanie melissa morgane ' +
+  'nathan nicolas nina noah noemie oceane olivier ophelie pauline philippe pierre quentin raphael remi robin romain romane ' +
+  'sabrina samuel sarah sebastien simon solene sophie stephane theo thibault thomas tom valentin valentine vanessa victor victoria vincent yanis yann zoe').split(' ');
+// Débuts à deux consonnes courants : sinon la première lettre est prise pour l’initiale du prénom (« lcoicadan »).
+const ONSETS = /^(bl|br|ch|cl|cr|dj|dr|fl|fr|gh|gl|gn|gr|kh|kl|kr|ph|pl|pr|rh|sc|sh|sk|sl|sm|sn|sp|st|sw|sz|th|tr|ts|vl|vr|wh|wr)/;
+
+/** Découpe une adresse sans séparateur en « prénom, nom » quand on sait le deviner. */
+function splitStuck(word: string): string[] {
+  if (FIRST_NAMES.includes(word)) return [word];
+  const first = FIRST_NAMES.filter((n) => word.startsWith(n) && word.length - n.length >= 4).sort((a, b) => b.length - a.length)[0];
+  if (first) return [first, word.slice(first.length)];
+  if (word.length >= 4 && /^[bcdfghjklmnpqrstvwxz]{2}/.test(word) && !ONSETS.test(word)) return [word[0], word.slice(1)];
+  return [word];
+}
+
+/** Pseudo « Prénom Nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
 export function suggestPseudo(email: string): string {
-  const local = email.split('@')[0] ?? '';
-  const words = local.replace(/[0-9]+$/g, '').split(/[._\-+\s]+/).filter(Boolean);
-  const out = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-  return out.slice(0, 60);
+  const local = (email.split('@')[0] ?? '').toLowerCase();
+  let words = local.split('+')[0].replace(/[0-9]+/g, '').split(/[._\-\s]+/).filter(Boolean);
+  if (words.length === 1) words = splitStuck(words[0]);
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 60);
 }
 
 export const MIN_PASSWORD_LENGTH = 8;

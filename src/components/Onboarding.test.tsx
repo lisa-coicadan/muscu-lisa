@@ -15,7 +15,7 @@ const setup = (props: Partial<React.ComponentProps<typeof Onboarding>> = {}) => 
 
 const toNotes = (u: ReturnType<typeof setup>) => {
   fireEvent.click(u.getByText('Commencer'));
-  fireEvent.click(u.getByText('Non, je commence'));
+  fireEvent.click(u.getByText('Partir de mes notes'));
 };
 const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES) => {
   fireEvent.change(u.getByLabelText('Tes notes'), { target: { value: text } });
@@ -46,20 +46,21 @@ describe('onboarding — accueil', () => {
 describe('onboarding — sauvegarde', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('met en avant « Reprendre ma sauvegarde » avec « Comment exporter ? » dans la même carte', () => {
+  it('met en avant « Reprendre mes séances » avec « Comment l’exporter ? », sans parler de JSON dans la même carte', () => {
     const u = setup();
     fireEvent.click(u.getByText('Commencer'));
-    expect(u.getByText('Tu as une sauvegarde ?')).toBeTruthy();
-    const card = u.getByText('Reprendre ma sauvegarde').closest('div')!;
-    expect(within(card).getByText('Comment exporter ?')).toBeTruthy();
-    fireEvent.click(within(card).getByText('Comment exporter ?'));
+    expect(u.getByText('Crée tes séances')).toBeTruthy();
+    const card = u.getByText('Reprendre mes séances').closest('div')!;
+    expect(within(card).getByText('Comment l’exporter ?')).toBeTruthy();
+    expect(u.queryByText(/json/i)).toBeNull();
+    fireEvent.click(within(card).getByText('Comment l’exporter ?'));
     expect(u.getByText(/Ouvre l’ancienne app/)).toBeTruthy();
   });
 
   it('à partir du 3 janvier 2027, l’écran disparaît : seul un petit lien reste sous les notes', () => {
     const u = setup({ now: AFTER });
     fireEvent.click(u.getByText('Commencer'));
-    expect(u.queryByText('Tu as une sauvegarde ?')).toBeNull();
+    expect(u.queryByText('Crée tes séances')).toBeNull();
     expect(u.getByText('Colle tes notes')).toBeTruthy();
     expect(u.getByText('J’ai une sauvegarde de l’ancienne app')).toBeTruthy();
   });
@@ -91,6 +92,12 @@ describe('onboarding — notes et vérification', () => {
     expect((u.getByText('Voir mes séances').closest('button') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('l’exemple grisé ne montre aucune charge en kg', () => {
+    const u = setup();
+    toNotes(u);
+    expect(u.getByLabelText('Tes notes').getAttribute('placeholder')).not.toMatch(/kg/i);
+  });
+
   it('refuse un texte sans exercice', () => {
     const u = setup();
     toNotes(u);
@@ -111,7 +118,7 @@ describe('onboarding — notes et vérification', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u);
-    expect(u.getByText('Voilà ce qu’on a compris')).toBeTruthy();
+    expect(u.getByText('Une dernière vérification')).toBeTruthy();
     expect(u.getByText('Développé couché')).toBeTruthy();
     expect(u.getAllByText('3 × 6').length).toBeGreaterThan(0); // 6–10 → on arrondit en bas
     expect(u.getByText('Lignes non comprises (1)')).toBeTruthy();

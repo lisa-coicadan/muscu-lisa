@@ -34,8 +34,14 @@ const make = (c: SupabaseClient, storage?: { getItem: (k: string) => string | nu
 describe('aides de formulaire', () => {
   it('pseudo proposé depuis l’adresse e-mail', () => {
     expect(suggestPseudo('marie.dupont@gmail.com')).toBe('Marie Dupont');
-    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('Lisa C Oi Muscu');
+    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('Lisa C Oi');
     expect(suggestPseudo('jean42@x.fr')).toBe('Jean');
+    expect(suggestPseudo('lisacoicadan@gmail.com')).toBe('Lisa Coicadan');
+    expect(suggestPseudo('lcoicadan@x.fr')).toBe('L Coicadan');
+    expect(suggestPseudo('Lisa92.Coicadan75@x.fr')).toBe('Lisa Coicadan');
+    expect(suggestPseudo('juliette@x.fr')).toBe('Juliette');
+    expect(suggestPseudo('christophe@x.fr')).toBe('Christophe');
+    expect(suggestPseudo('martin@x.fr')).toBe('Martin');
     expect(suggestPseudo('')).toBe('');
     expect(suggestPseudo('a'.repeat(100) + '@x.fr').length).toBeLessThanOrEqual(60);
   });

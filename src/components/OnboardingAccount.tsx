@@ -175,9 +175,8 @@ const OnboardingAccount = (p: OnbAccountProps) => {
               <PasswordHint password={p.password} error={p.errors.password} />
             </>
           )}
-          <div className="mt-2.5">
+          <div className="mt-2.5 mb-3">
             <FloatField label="Pseudo" value={p.pseudo} onChange={p.setPseudo} autoComplete="nickname" maxLength={60} error={p.errors.pseudo} />
-            <p className="onb-hint -mt-1 mb-3">Le nom que tes amis verront plus tard.</p>
           </div>
           <div className="onb-consent">
             <button type="button" role="checkbox" aria-checked={p.consent} aria-label="J’accepte" className={`onb-box${p.consent ? ' on' : ''}`}
@@ -209,7 +208,6 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           <Notice message={p.message} />
           <div className="onb-tip">
             <p>Regarde dans tes courriers indésirables (spams) et dans l’onglet « Promotions ».</p>
-            <p className="mt-2">Le message vient de <b>no-reply@mail.muscu-lisa.fr</b>.</p>
           </div>
           {resendRow(reset ? 'reset' : 'signup')}
           <button type="submit" className="btn-neon touch-target w-full px-4" disabled={p.busy || p.code.length !== 6}>{p.busy ? 'Vérification…' : 'Confirmer'}</button>
