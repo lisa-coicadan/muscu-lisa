@@ -343,6 +343,21 @@ describe('parcours de compte', () => {
     expect(svc.deleteAccount).not.toHaveBeenCalled();
   });
 
+  it('espace admin : tri par dernière sauvegarde, avec « il y a »', async () => {
+    const user = (n: string, lastSyncAt: string | null) => ({ userId: n, email: `${n}@ex.fr`, pseudo: n, createdAt: '2026-01-01T10:00:00Z', importCompletedAt: '2026-01-01T10:05:00Z', lastSyncAt, declaredSessionCount: 1, cloudSessionCount: 1 });
+    const svc = signedIn({
+      isAdmin: async () => true,
+      adminListUsers: async () => ({ ok: true, value: [user('jamais', null), user('vieux', new Date(Date.now() - 3 * 86_400_000 - 1000).toISOString()), user('recent', new Date(Date.now() - 2 * 3_600_000 - 1000).toISOString())] }),
+    });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows.map((r) => r.querySelector('p')!.textContent)).toEqual(['recent', 'vieux', 'jamais']);
+    expect(rows[0]).toHaveTextContent('il y a 2 heures');
+    expect(rows[1]).toHaveTextContent('il y a 3 jours');
+  });
+
   it('espace admin : visible seulement pour une administratrice, avec e-mail et séances sans contenu', async () => {
     const plain = signedIn();
     const { unmount } = render(<FriendsTab data={dataWith(2)} service={plain} />);

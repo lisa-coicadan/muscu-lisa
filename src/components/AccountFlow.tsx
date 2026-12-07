@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, MapPin, Eye, History } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -48,13 +48,30 @@ function formatWhen(iso: string | null | undefined): string {
   return d.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
 
+function formatAgo(iso: string | null | undefined, now = Date.now()): string | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return null;
+  const min = Math.max(0, Math.floor((now - t) / 60_000));
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `il y a ${h} heure${h > 1 ? 's' : ''}`;
+  const j = Math.floor(h / 24);
+  return `il y a ${j} jour${j > 1 ? 's' : ''}`;
+}
+
 // Dans la feuille « Mon compte » de l'onglet Amis, l'écran n'occupe pas toute la page.
 const EmbeddedContext = createContext(false);
 
 function Shell({ title, plain = false, children }: { title: string; plain?: boolean; children: React.ReactNode }) {
   const embedded = useContext(EmbeddedContext);
+  // Chaque page s'ouvre en haut (la feuille « Mon compte » garde sinon la position de la précédente).
+  const topRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    for (let el = topRef.current?.parentElement; el; el = el.parentElement) el.scrollTop = 0;
+  }, [title]);
   return (
-    <div className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4'}>
+    <div ref={topRef} className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4'}>
       <div className="flex items-center gap-3">
         {!plain && (
           <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
@@ -167,6 +184,8 @@ interface Props {
   /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
   embedded?: boolean;
   onRestore?: (cloud: AppData) => void;
+  /** Page secondaire ouverte : donne à la feuille la fonction qui revient à « Mon compte » (null sur l'accueil du compte). */
+  onSubPage?: (back: (() => void) | null) => void;
   /** « Importer un fichier » : outil d'essai de Lisa, visible seulement dans « Muscu DEV ». */
   showImport?: boolean;
   /** Efface le téléphone et revient à la première page (après déconnexion vérifiée ou suppression). */
@@ -183,7 +202,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d) }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -309,6 +328,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     void svc.pendingRemovals?.(data).then((n) => { if (alive) setRemovals(n); });
     return () => { alive = false; };
   }, [view, svc, data]);
+
+  // Depuis une page secondaire, la flèche de la feuille revient à « Mon compte ».
+  useEffect(() => {
+    const back = view === 'admin' || view === 'import' ? () => reset('account')
+      : view === 'privacy' ? () => setView(privacyBack) : null;
+    onSubPage?.(back);
+  }, [view, privacyBack]);
 
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -587,7 +613,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   }
 
   if (view === 'admin') {
-    const users = (adminUsers ?? []).map((u) => ({
+    // Dernière sauvegarde la plus récente en premier ; « jamais » à la fin.
+    const savedAt = (u: AdminUser) => (u.lastSyncAt ? Date.parse(u.lastSyncAt) : 0);
+    const users = [...(adminUsers ?? [])].sort((a, b) => savedAt(b) - savedAt(a)).map((u) => ({
       ...u,
       status: !u.importCompletedAt ? 'compte créé' : u.declaredSessionCount != null && u.cloudSessionCount === u.declaredSessionCount ? 'sauvegarde à jour' : 'à vérifier',
     }));
@@ -616,7 +644,10 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
                 </div>
                 <div aria-hidden="true" className="h-1.5 rounded-full bg-border overflow-hidden"><div className={`h-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
                 <p className="text-xs text-muted-foreground">Séances : {u.declaredSessionCount ?? '?'} sur le téléphone, {u.cloudSessionCount} dans le cloud</p>
-                <p className="text-xs text-muted-foreground">Inscrit le {formatWhen(u.createdAt)} · dernière sauvegarde {formatWhen(u.lastSyncAt)}</p>
+                <div className="text-xs text-muted-foreground">
+                  <p>Inscrit le {formatWhen(u.createdAt)}</p>
+                  <p>Dernière sauvegarde : {formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && <span className="text-foreground"> · {formatAgo(u.lastSyncAt)}</span>}</p>
+                </div>
               </li>
             );
           })}
@@ -878,7 +909,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <p className="mt-1 break-all"><span>{pseudo || 'Mon compte'}</span> · <span>{session?.email}</span></p>
           </div>
         </div>
-        <button type="button" className={primaryBtn} disabled={busy} onClick={doSyncNow}>{busy && !sheetOpen ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
+        <button type="button" className={`${primaryBtn} !shadow-none`} disabled={busy} onClick={doSyncNow}>{busy && !sheetOpen ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       </div>
       {!sheetOpen && <ErrorLine message={message} />}
       {info && <p role="status" className="text-sm text-success">{info}</p>}
@@ -889,7 +920,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           </p>
           {!askRemoval ? (
             <>
-              <button type="button" className={primaryBtn} disabled={busy} onClick={recoverMissing}>Récupérer mes séances</button>
+              <button type="button" className={`${primaryBtn} !shadow-none`} disabled={busy} onClick={recoverMissing}>Récupérer mes séances</button>
               {countOf(data) > 0 && (
                 <button type="button" className={linkBtn} disabled={busy} onClick={() => setAskRemoval(true)}>Je les ai bien supprimées</button>
               )}

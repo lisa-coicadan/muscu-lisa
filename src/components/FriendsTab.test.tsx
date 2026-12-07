@@ -30,3 +30,23 @@ describe('onglet Amis', () => {
     expect(screen.getByText(/Onglet à venir/)).toBeInTheDocument();
   });
 });
+
+describe('onglet Amis, pages secondaires du compte', () => {
+  it('la flèche revient à « Mon compte » (pas à Amis), puis ferme la feuille', async () => {
+    const connected = {
+      getSession: async () => ({ userId: 'u1', email: 'moi@ex.fr' }),
+      onSessionChange: () => () => {},
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Moi', importCompletedAt: '2026-01-01T10:00:00Z', lastSyncAt: null, consentVersion: '1' } }),
+      lastSuccessfulSyncAt: () => null,
+      isAdmin: async () => false,
+    } as unknown as CloudAccountService;
+    render(<FriendsTab data={DEFAULT_APP_DATA} service={connected} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mes données personnelles' }));
+    expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retour' })[0]);
+    expect(screen.getByRole('button', { name: 'Supprimer mon compte' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(screen.queryByRole('button', { name: 'Supprimer mon compte' })).not.toBeInTheDocument();
+  });
+});
