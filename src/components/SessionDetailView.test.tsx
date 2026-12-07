@@ -60,9 +60,9 @@ describe('SessionDetailView — une tentative ratée ne compte pas comme perform
     const avant = dc('s0', '2026-08-25', 40, 60);
     const jour = dc('s1', '2026-09-01', 44, 70);
     render(<SessionDetailView session={jour} data={{ ...DEFAULT_APP_DATA, sessions: [avant, jour] }} onClose={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText('1RM: 45.5 kg')).toBeInTheDocument();
+    expect(screen.getByText('1RM: 44 kg')).toBeInTheDocument();
     expect(screen.getByText(/^Dernière fois :/)).toHaveTextContent('Dernière fois : 40 kg × 1');
-    expect(screen.getByText('+10.2% vs séance précédente')).toBeInTheDocument();
+    expect(screen.getByText('+10% vs séance précédente')).toBeInTheDocument();
   });
 });
 

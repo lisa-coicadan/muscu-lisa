@@ -4,7 +4,7 @@ import { calculate1RM, resolveProgramName } from './types';
 describe('calculate1RM', () => {
   it('applies the Epley formula, rounded to 1 decimal', () => {
     expect(calculate1RM(100, 5)).toBe(116.7); // 100 * (1 + 5/30)
-    expect(calculate1RM(100, 1)).toBe(103.3);
+    expect(calculate1RM(100, 1)).toBe(100); // une répétition : la charge elle-même
   });
 
   it('returns 0 for non-positive weight or reps', () => {

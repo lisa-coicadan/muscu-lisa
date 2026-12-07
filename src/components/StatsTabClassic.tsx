@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppData, SessionLog, WORKOUT_COLORS, CardioActivityType, resolveProgramName } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { isForceSet } from '@/lib/statsPage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { calculatePaceMinPerKm, formatCardioDuration, formatPace, formatCardioDistance } from '@/lib/cardio';
@@ -203,6 +204,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         .filter(s => s.completed && !s.failed && !s.isWarmup && !s.timed && s.reps > 0 && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)))
         .forEach(s => {
           const base = splitEquipmentVariant(s.exerciseName).base;
+          if (!isForceSet(s, base)) return; // barre ou lest seulement, comme le « Niveau »
           const e1rm = computeBodyweightAdjustedE1RM(s, bw);
           if (!map[base] || e1rm > map[base].e1rm) {
             map[base] = { name: base, e1rm, weight: s.weight, reps: s.reps, date: session.date };

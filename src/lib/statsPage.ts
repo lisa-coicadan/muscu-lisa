@@ -59,6 +59,15 @@ export function weekCounts(data: AppData, today: string) {
 
 // Force pure : à la barre, ou lesté / au poids du corps. Ni haltères, ni machine, ni Smith, ni
 // assisté. Un mouvement ajouté à la main (« Autre ») garde toutes ses variantes.
+// Deux séries ne se comparent qu'à matériel égal. Pour les mouvements de force, une série
+// sans précision vaut une série à la barre (même règle qu'isForceSet).
+export function comparisonKey(s: SetLog): string {
+  const name = resolveSetVariantName(s);
+  const bar = ` ${EQUIPMENT_LABELS.barre}`;
+  const base = name.endsWith(bar) ? name.slice(0, -bar.length) : name;
+  return FORCE_ELIGIBLE_MOVEMENTS.some(m => m === base) ? base : name;
+}
+
 export function isForceSet(s: SetLog, movement: string): boolean {
   if (!FORCE_ELIGIBLE_MOVEMENTS.some(m => m === movement)) return splitEquipmentVariant(s.exerciseName).base === movement;
   const name = resolveSetVariantName(s);

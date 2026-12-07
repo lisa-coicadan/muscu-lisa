@@ -3,7 +3,9 @@ import { render, cleanup } from '@testing-library/react';
 import SessionDetailView from './SessionDetailView';
 import SessionSummary from './SessionSummary';
 import { DEFAULT_APP_DATA, SessionLog, SetLog } from '@/lib/types';
-import { computeSessionTonnage } from '@/lib/tonnage';
+import { calculate1RM } from '@/lib/types';
+import { computeSessionTonnage, bestSuccessfulSet } from '@/lib/tonnage';
+import { comparisonKey } from '@/lib/statsPage';
 import { volumeSegments } from '@/lib/statsPage';
 
 const set = (o: Partial<SetLog> = {}): SetLog =>
@@ -39,5 +41,31 @@ describe('Tonnage identique sur tous les écrans', () => {
   it('aucun 1RM pour une série au temps', () => {
     const s = sess('c', '2026-09-09', [set({ exerciseName: 'Gainage', weight: 10, reps: 60, timed: true })]);
     expect(text(<SessionDetailView session={s} data={{ ...data, sessions: [s] }} onClose={vi.fn()} onUpdate={vi.fn()} />)).not.toContain('1RM');
+  });
+});
+
+describe('Performances comparables', () => {
+  afterEach(cleanup);
+
+  it('une répétition : le 1RM est la charge soulevée', () => {
+    expect(calculate1RM(100, 1)).toBe(100);
+    expect(calculate1RM(100, 5)).toBe(116.7);
+  });
+
+  it('un échauffement n’est jamais la meilleure série', () => {
+    expect(bestSuccessfulSet([set({ isWarmup: true, weight: 90 }), set()], x => x.weight)?.weight).toBe(50);
+  });
+
+  it('barre et sans précision se comparent, pas les haltères', () => {
+    expect(comparisonKey(set({ equipment: 'barre' }))).toBe(comparisonKey(set()));
+    expect(comparisonKey(set({ equipment: 'halteres' }))).not.toBe(comparisonKey(set()));
+  });
+
+  it('passer aux haltères n’affiche pas de régression face à la barre', () => {
+    const a = sess('a', '2026-09-01', [set({ equipment: 'barre', weight: 60 })]);
+    const b = sess('b', '2026-09-08', [set({ equipment: 'halteres', weight: 24 })]);
+    const detail = text(<SessionDetailView session={b} data={{ ...DEFAULT_APP_DATA, sessions: [a, b] }} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    expect(detail).not.toContain('vs séance précédente');
+    expect(detail).not.toContain('Dernière fois');
   });
 });
