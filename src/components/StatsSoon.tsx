@@ -8,7 +8,7 @@ const StatsSoon = () => (
       <BarChart3 size={36} />
     </div>
     <h1 className="text-xl font-bold text-foreground">Statistiques</h1>
-    <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">À venir : mise à jour en cours. Tes séances sont bien gardées.</p>
+    <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">À venir : mise à jour en cours…</p>
   </div>
 );
 

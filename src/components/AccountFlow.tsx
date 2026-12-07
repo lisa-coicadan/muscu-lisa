@@ -117,7 +117,7 @@ interface Props {
   /** Écran de départ quand personne n'est connecté (« Crée ton compte » / « Se connecter ») : saute l'écran « Amis ». */
   initialView?: 'signup' | 'login';
   /** Appelée au toucher de « Continuer » sur l'écran « N séances sauvegardées » : l'accueil enchaîne alors. */
-  onUploadDone?: () => void;
+  onUploadDone?: (pseudo?: string) => void;
   /** Connexion à un compte déjà sauvegardé depuis un téléphone sans rien : propose tout de suite de restaurer la copie. */
   restoreOnLogin?: boolean;
   /** Habillage du premier démarrage (maquette). Même logique, autre présentation. */
@@ -527,7 +527,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         resume={{ count: resume ? countOf(resume) : 0, email: session?.email ?? '', busy, restore: () => { if (resume) onRestore({ ...resume, setupComplete: true }); }, notMe: doSignOut }}
         upload={{
           state: uploadState, sent: progress?.sent ?? 0, total: progress?.total ?? 0, count: uploadCount, message: uploadMsg,
-          retry: runUpload, done: () => (onUploadDone ? onUploadDone() : reset('account')),
+          retry: runUpload, done: () => (onUploadDone ? onUploadDone(pseudo) : reset('account')),
         }}
       />
     );
@@ -859,7 +859,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <p className="flex items-center gap-2 text-foreground font-semibold">
               <CheckCircle2 size={20} className="text-success" /> {uploadCount > 0 ? `${uploadCount} séance${uploadCount > 1 ? 's' : ''} sauvegardée${uploadCount > 1 ? 's' : ''}` : 'Ton programme est sauvegardé'}
             </p>
-            <button type="button" className={primaryBtn} onClick={() => (onUploadDone ? onUploadDone() : reset('account'))}>Continuer</button>
+            <button type="button" className={primaryBtn} onClick={() => (onUploadDone ? onUploadDone(pseudo) : reset('account'))}>Continuer</button>
           </div>
         )}
         {uploadState === 'error' && (

@@ -15,6 +15,11 @@ describe('onglet Amis', () => {
     expect(screen.getByRole('button', { name: /Créer mon compte/ })).toBeInTheDocument();
   });
 
+  it('une seule ligne d’annonce', () => {
+    render(<FriendsTab data={DEFAULT_APP_DATA} service={svc} />);
+    expect(screen.getByText('À venir : mise à jour en cours…')).toBeInTheDocument();
+  });
+
   it('l’icône du compte reste au-dessus du bloc centré (qui est remonté et la recouvrait)', () => {
     render(<FriendsTab data={DEFAULT_APP_DATA} service={svc} />);
     expect(screen.getByRole('button', { name: 'Mon compte' }).parentElement).toHaveClass('relative', 'z-10');

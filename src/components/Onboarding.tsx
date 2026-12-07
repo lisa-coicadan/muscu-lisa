@@ -112,6 +112,12 @@ const Frame = ({ onBack, backLabel, dots, children }: { onBack?: () => void; bac
   </div>
 );
 
+/** Premier mot du pseudo « Prénom Nom » ; une simple initiale n’est pas un prénom. */
+const firstNameOf = (pseudo?: string): string => {
+  const first = pseudo?.trim().split(/\s+/)[0] ?? '';
+  return first.replace(/\./g, '').length > 1 ? first : '';
+};
+
 const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) => {
   const cloud = cloudAvailable ?? cloudAccountsAvailable();
   const prominent = backupIsProminent(now);
@@ -121,6 +127,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const [drafts, setDrafts] = useState<DraftSession[]>([]);
   const [imported, setImported] = useState<AppData | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('simple');
+  const [firstName, setFirstName] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -175,7 +182,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   );
 
   const afterVerif = () => setStep(cloud ? 'compte' : imported ? 'pret' : 'mode');
-  const afterAccount = () => setStep(imported ? 'pret' : 'mode');
+  const afterAccount = (pseudo?: string) => {
+    setFirstName(firstNameOf(pseudo));
+    setStep(imported ? 'pret' : 'mode');
+  };
 
   // ============================================================ Démo
   if (step === 'demo') {
@@ -474,7 +484,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   return (
     <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : 'mode')} backLabel="Retour" dots={dots('pret')}>
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
-      <h2 className="text-2xl font-bold text-foreground text-center mb-5">C’est prêt.</h2>
+      <h2 className="text-2xl font-bold text-foreground text-center mb-5">{firstName ? `C’est prêt, ${firstName}.` : 'C’est prêt.'}</h2>
       <div className="glass-card p-4 mb-6 space-y-2 text-foreground">
         {types.slice(0, 6).map(t => (
           <div key={t.id} className="flex justify-between"><b>{t.name}</b><span className="text-muted-foreground">{t.exercises.length} exercice{t.exercises.length > 1 ? 's' : ''}</span></div>

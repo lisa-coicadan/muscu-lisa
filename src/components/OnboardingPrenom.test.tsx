@@ -1,0 +1,34 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import Onboarding from './Onboarding';
+
+let pseudo = '';
+vi.mock('@/components/AccountFlow', () => ({
+  default: ({ onUploadDone }: { onUploadDone?: (p: string) => void }) => <button onClick={() => onUploadDone?.(pseudo)}>Compte créé</button>,
+}));
+
+const jusquAPret = () => {
+  render(<Onboarding onComplete={vi.fn()} onDemoRequest={vi.fn()} now={new Date('2027-01-10T12:00:00')} cloudAvailable />);
+  fireEvent.click(screen.getByText('Créer un compte'));
+  fireEvent.change(screen.getByLabelText('Tes notes'), { target: { value: 'PUSH\nDéveloppé couché 3x8' } });
+  fireEvent.click(screen.getByText('Voir mes séances'));
+  fireEvent.click(screen.getByText('Continuer'));
+  fireEvent.click(screen.getByText('Compte créé'));
+  fireEvent.click(screen.getByText('Continuer'));
+};
+
+describe('prénom sur « C’est prêt »', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('salue par le premier mot du pseudo', () => {
+    pseudo = 'Sarah Martin';
+    jusquAPret();
+    expect(screen.getByText('C’est prêt, Sarah.')).toBeInTheDocument();
+  });
+
+  it('une simple initiale ou un pseudo vide : pas de prénom', () => {
+    pseudo = 'L Martin';
+    jusquAPret();
+    expect(screen.getByText('C’est prêt.')).toBeInTheDocument();
+  });
+});

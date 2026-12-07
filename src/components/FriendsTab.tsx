@@ -29,7 +29,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
         </div>
         <h1 className="text-xl font-bold text-foreground">Amis</h1>
         <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-          Bientôt : suivre les séances de tes amis. En attendant, ton compte garde ta sauvegarde en ligne.
+          À venir : mise à jour en cours…
         </p>
       </div>
       {open && (
