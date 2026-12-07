@@ -132,7 +132,7 @@ export interface OnbAccountProps {
     signup: () => void; verifySignup: () => void; resend: (k: 'signup' | 'reset') => void; login: () => void;
     forgot: () => void; verifyReset: () => void; newPassword: () => void; finishProfile: () => void; go: (v: string) => void;
   };
-  resume: { count: number; email: string; busy: boolean; restore: () => void; notMe: () => void };
+  resume: { count: number; busy: boolean; restore: () => void };
   upload: {
     state: 'idle' | 'running' | 'done' | 'error'; sent: number; total: number; count: number; message: string | null;
     retry: () => void; done: () => void;
@@ -283,12 +283,10 @@ const OnboardingAccount = (p: OnbAccountProps) => {
   if (p.view === 'resume') {
     const r = p.resume;
     return (
-      <Screen title="Tes données sont là." sub={r.email ? `Compte ${r.email}` : undefined}>
+      <Screen title="Compte retrouvé.">
         <p className="onb-pill" role="status"><Cloud size={16} className="inline -mt-0.5 mr-1.5" />
           {r.count} séance{r.count > 1 ? 's' : ''} dans ton compte</p>
-        <p className="onb-sub">Tout revient sur ce téléphone : séances, programme et réglages.</p>
-        <button type="button" className="btn-neon touch-target w-full px-4 mt-4" disabled={r.busy} onClick={r.restore}>Reprendre mes données</button>
-        <button type="button" className="onb-link mx-auto mt-4 touch-target" disabled={r.busy} onClick={r.notMe}>Ce n’est pas mon compte</button>
+        <button type="button" className="btn-neon touch-target w-full px-4 mt-4" disabled={r.busy} onClick={r.restore}>Continuer</button>
       </Screen>
     );
   }

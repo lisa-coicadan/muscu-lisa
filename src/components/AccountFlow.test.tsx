@@ -458,7 +458,7 @@ describe('parcours de compte', () => {
     type('Adresse e-mail', 'a@b.fr');
     type('Mot de passe', 'motdepasse1');
     click('Se connecter');
-    expect(await screen.findByRole('heading', { name: 'Tes données sont là.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Compte retrouvé.' })).toBeInTheDocument();
     expect(screen.getByText(/2 séances dans ton compte/)).toBeInTheDocument();
   });
 
@@ -470,24 +470,11 @@ describe('parcours de compte', () => {
     const onRestore = vi.fn();
     // Le brouillon de l'accueil contient déjà un programme : ça ne doit pas empêcher la reprise.
     render(<FriendsTab data={dataWith(2)} service={svc} initialView="login" restoreOnLogin onRestore={onRestore} variant="onboarding" />);
-    expect(await screen.findByRole('heading', { name: 'Tes données sont là.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Compte retrouvé.' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sauvegarder maintenant' })).not.toBeInTheDocument();
-    click('Reprendre mes données');
+    expect(screen.queryByRole('button', { name: 'Ce n’est pas mon compte' })).not.toBeInTheDocument();
+    click('Continuer');
     expect(onRestore).toHaveBeenCalledTimes(1);
     expect(onRestore.mock.calls[0][0].setupComplete).toBe(true);
-  });
-
-  it('« Ce n’est pas mon compte » déconnecte et revient à la connexion', async () => {
-    const signOut = vi.fn(async () => ({ ok: true as const, value: undefined }));
-    const svc = fakeService({
-      signOut,
-      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
-      getProfile: async () => ({ ok: true, value: { pseudo: 'A', importCompletedAt: '2026-12-01T10:00:00Z', lastSyncAt: null, consentVersion: '2026-12-v2' } }),
-    });
-    render(<FriendsTab data={dataWith(0)} service={svc} initialView="login" restoreOnLogin variant="onboarding" />);
-    await screen.findByRole('heading', { name: 'Tes données sont là.' });
-    click('Ce n’est pas mon compte');
-    expect(await screen.findByLabelText('Adresse e-mail')).toBeInTheDocument();
-    expect(signOut).toHaveBeenCalled();
   });
 });

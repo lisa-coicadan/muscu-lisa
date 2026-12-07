@@ -524,7 +524,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           signup: doSignup, verifySignup: doVerifySignup, resend: doResend, login: doLogin, forgot: doForgot,
           verifyReset: doVerifyReset, newPassword: doNewPassword, finishProfile: doFinishProfile, go: (v) => reset(v as View),
         }}
-        resume={{ count: resume ? countOf(resume) : 0, email: session?.email ?? '', busy, restore: () => { if (resume) onRestore({ ...resume, setupComplete: true }); }, notMe: doSignOut }}
+        resume={{ count: resume ? countOf(resume) : 0, busy, restore: () => { if (resume) onRestore({ ...resume, setupComplete: true }); } }}
         upload={{
           state: uploadState, sent: progress?.sent ?? 0, total: progress?.total ?? 0, count: uploadCount, message: uploadMsg,
           retry: runUpload, done: () => (onUploadDone ? onUploadDone(pseudo) : reset('account')),
