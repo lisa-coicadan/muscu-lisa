@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import type { AppData, CardioActivityType } from '@/lib/types';
 import { formatCardioDistance, formatPace } from '@/lib/cardio';
-import { bucketByDayOrWeek, cardioStats, formatHours, trendTones, Period, shortDate } from '@/lib/statsPage';
+import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, trendTones, Period, shortDate } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const weekday = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
 const km = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
 const paceShort = (v: number) => formatPace(v).replace(/\s*\/\s*km|\s*min\/km/i, '');
 
-const CardioSection = ({ data, today, period, onPeriod }: {
-  data: AppData; today: string; period: Period; onPeriod: (p: Period) => void;
-}) => {
+const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
+  // Deux réglages : les chiffres (7 jours par défaut) et les graphiques (30 jours par défaut).
+  const [kpiPeriod, setKpiPeriod] = useState<Period>('week');
+  const [period, setPeriod] = useState<Period>('month');
   const [filter, setFilter] = useState<CardioActivityType | 'all'>('all');
   const [pickedDuration, setPickedDuration] = useState<string | undefined>();
   const [pickedDistance, setPickedDistance] = useState<string | undefined>();
@@ -19,6 +20,7 @@ const CardioSection = ({ data, today, period, onPeriod }: {
   const types = Array.from(new Set(all.map(s => s.activityType)));
   const active = filter !== 'all' && types.includes(filter) ? filter : null;
   const stats = cardioStats(all, active, period, today);
+  const kpi = cardioStats(all, active, kpiPeriod, today);
   const byDay = period === 'week';
   const bucketLabel = (start: string) => (byDay ? weekday(start) : shortDate(start));
   const bucketTitle = (start: string) => (byDay ? shortDate(start) : `Semaine du ${shortDate(start)}`);
@@ -36,7 +38,7 @@ const CardioSection = ({ data, today, period, onPeriod }: {
   return (
     <div className="space-y-3">
       <div>
-        <SectionHead title="Cardio" caption="Repères de cardio" period={period} onPeriod={onPeriod} />
+        <SectionHead title="Cardio" caption="Repères de cardio" period={kpiPeriod} onPeriod={setKpiPeriod} />
         {types.length > 1 && (
           <div className="my-2">
             <Picker label="Activité" value={active ?? 'all'} onChange={v => setFilter(v as CardioActivityType | 'all')}
@@ -44,13 +46,19 @@ const CardioSection = ({ data, today, period, onPeriod }: {
           </div>
         )}
         <Tiles>
-          <Tile label="Durée" value={stats.minutes === null ? '—' : formatHours(stats.minutes)}
-            hint={stats.list.length ? `sur ${outings(stats.list.length)}` : 'pas encore de données'} />
-          <Tile label="Distance" value={stats.distanceKm === null ? '—' : km(stats.distanceKm)}
-            hint={stats.distanceKm === null ? 'non renseignée' : `sur ${stats.withDistance.length} / ${outings(stats.list.length)}`} />
-          <Tile label="Allure" value={stats.pace === null ? '—' : paceShort(stats.pace)}
-            hint={stats.paceType ? `min/km · ${stats.paceType}` : 'non comparable'} />
+          <Tile label="Durée" value={kpi.minutes === null ? '—' : formatHours(kpi.minutes)}
+            hint={kpi.list.length ? `sur ${outings(kpi.list.length)}` : 'pas encore de données'} />
+          <Tile label="Distance" value={kpi.distanceKm === null ? '—' : km(kpi.distanceKm)}
+            hint={kpi.distanceKm === null ? 'non renseignée' : `sur ${kpi.withDistance.length} / ${outings(kpi.list.length)}`} />
+          <Tile label="Allure" value={kpi.pace === null ? '—' : paceShort(kpi.pace)}
+            hint={kpi.paceType ? `min/km · ${kpi.paceType}` : 'non comparable'} />
         </Tiles>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-bold text-foreground">Graphiques</h3>
+        <Picker compact label="Période des graphiques" value={period} onChange={v => setPeriod(v as Period)}
+          options={(['month', 'all'] as const).map(p => ({ value: p, label: PERIOD_LABELS[p] }))} />
       </div>
 
       <ChartCard title={byDay ? 'Durée cardio par jour' : 'Durée cardio par semaine'} subtitle={active ?? undefined}>

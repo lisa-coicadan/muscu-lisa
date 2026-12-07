@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from './types';
 import {
-  activeDays, averageLevel, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
-  plannedRows, coverage, programSplit, trendTones, tonnageComparison, volumeSegments, weekCounts, weekGrid,
+  averageGain, averageLevel, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
+  plannedRows, coverage, programSplit, trendTones, goalWeeks, longestPause, neglectedType, tonnageComparison, volumeSegments, weekCounts, inPeriod,
 } from './statsPage';
 
 const TODAY = '2026-12-10'; // jeudi
@@ -42,6 +42,15 @@ describe('liste des records', () => {
     expect(newRecords(d, TODAY)).toMatchObject([{ name: expect.stringContaining('Squat'), sessionId: '2', date: '2026-12-01' }]);
     const [r] = newRecords(d, TODAY)!;
     expect(r.value).toBeGreaterThan(r.previous);
+  });
+});
+
+describe('gain moyen', () => {
+  const p = (date: string, value: number) => ({ date, value, kind: 'estimate' as const });
+  it('moyenne en kg les mouvements comparables, ignore les autres', () => {
+    expect(averageGain([[p('2026-09-01', 80), p('2026-12-01', 85)], [p('2026-09-01', 50), p('2026-12-01', 49)], [p('2026-12-01', 40)]], TODAY))
+      .toEqual({ kg: 2, count: 2 });
+    expect(averageGain([[p('2026-12-01', 40)]], TODAY)).toBeNull();
   });
 });
 
@@ -102,7 +111,9 @@ describe('cardio', () => {
   it('fait 7 jours sur la semaine, des semaines au-delà', () => {
     const items = [{ date: '2026-12-08' }];
     expect(bucketByDayOrWeek(items, () => 1, 'week', TODAY)).toHaveLength(7);
-    expect(bucketByDayOrWeek(items, () => 1, 'month', TODAY).map(b => b.value)).toEqual([0, 0, 0, 1]);
+    expect(bucketByDayOrWeek(items, () => 1, 'month', TODAY).map(b => b.value)).toEqual([0, 0, 0, 0, 1]);
+    // 7 jours glissants : le jeudi, le vendredi d'avant compte encore.
+    expect([inPeriod('2026-12-04', 'week', TODAY), inPeriod('2026-12-03', 'week', TODAY)]).toEqual([true, false]);
   });
 });
 
@@ -112,11 +123,16 @@ describe('régularité', () => {
     { id: 'b', name: 'B', color: '', exercises: [] },
   ];
 
-  it('compte un jour une seule fois, même avec muscu et cardio', () => {
-    const d = data({ sessions: [session('1', '2026-12-08', 60)], cardioSessions: [cardio('c', '2026-12-08')] });
-    expect(activeDays(d, 'week', TODAY)).toBe(1);
-    expect(weekGrid(d, 'month', TODAY)).toHaveLength(4);
-    expect(weekGrid(d, 'week', TODAY)[0][1]).toMatchObject({ date: '2026-12-08' });
+  it('compte les semaines tenues, la série en cours, sans condamner la semaine pas finie', () => {
+    const d = data({ weeklyGoal: 1, sessions: [session('1', '2026-11-17', 60), session('2', '2026-11-24', 60), session('3', '2026-12-01', 60)] });
+    expect(goalWeeks(d, 'month', TODAY)).toEqual({ hit: 3, total: 3, streak: 3 });
+    expect(goalWeeks({ ...d, weeklyGoal: 2 }, 'week', TODAY)).toEqual({ hit: 0, total: 1, streak: 0 });
+  });
+
+  it('mesure la plus longue pause et la séance délaissée', () => {
+    const d = data({ workoutTypes: types, sessions: [session('1', '2026-12-01', 60), session('2', '2026-12-08', 60, { workoutTypeId: 'b' })] });
+    expect(longestPause(d, 'all', TODAY)).toBe(6);
+    expect(neglectedType(d, TODAY)).toEqual({ name: 'A', days: 9 });
   });
 
   it('ne juge l\'équilibre qu\'avec assez de séances', () => {

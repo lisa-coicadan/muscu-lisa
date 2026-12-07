@@ -23,8 +23,9 @@ describe('Stats — résumé et onglets', () => {
   it('mode Complet : quatre onglets, Force ouvert, résumé et records visibles', () => {
     demoStats();
     expect(tabs()).toEqual(['Force', 'Volume', 'Cardio', 'Régularité']);
-    expect(screen.getByText('Séances muscu')).toBeInTheDocument();
-    expect(screen.getByText('Séances cardio')).toBeInTheDocument();
+    // Dans le résumé seulement, pas répété dans l'onglet Force.
+    expect(screen.getAllByText('Gain moyen e1RM')).toHaveLength(1);
+    expect(screen.getByText("Semaines à l'objectif")).toBeInTheDocument();
     expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
     expect(screen.getByText('Records Force')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Période' })).not.toBeInTheDocument();
@@ -33,32 +34,49 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM pour Squat' })).toBeInTheDocument();
   });
 
-  it('chaque case du résumé se déplie sur ce qu\'elle compte', () => {
+  it('sur 7 jours, les chiffres restent et les graphiques attendent ; les répétitions sont dans Volume', () => {
     demoStats();
-    const records = screen.getByRole('button', { name: /Nouveaux records/ });
-    const count = Number(records.textContent!.match(/\+(\d+?)30 derniers/)?.[1] ?? 0);
-    fireEvent.click(records);
-    expect(records).toHaveAttribute('aria-expanded', 'true');
-    const list = screen.getByRole('region', { name: "En un coup d'œil" }).querySelectorAll('li');
-    expect(list.length).toBe(Math.max(count, 1));
-    fireEvent.click(screen.getByRole('button', { name: /Séances muscu/ }));
-    expect(records).toHaveAttribute('aria-expanded', 'false');
+    openTab('Volume');
+    expect(screen.getByText('Répétitions faites / prévues')).toBeInTheDocument();
+    expect(screen.queryByText(/Exercices réalisés|Répétitions prévues/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Records plus anciens' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
+    expect(screen.getByRole('list', { name: 'Records plus anciens' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'week' } });
+    expect(screen.queryByText('Tonnage par séance comparable')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Séance comparée' })).toBeInTheDocument();
+    openTab('Régularité');
+    expect(screen.queryByText('Répartition du programme', { selector: 'h3' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Répétitions/)).not.toBeInTheDocument();
+  });
+
+  it('« Nouveaux records » mène au mur dans Volume', () => {
+    demoStats();
+    fireEvent.click(screen.getByRole('button', { name: /Nouveaux records/ }));
+    expect(screen.getByRole('tab', { name: 'Volume' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Records')).toBeInTheDocument();
+    expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
   });
 
   it('mode Simple : trois onglets, sans Force', () => {
     demoStats('simple');
     expect(tabs()).toEqual(['Volume', 'Cardio', 'Régularité']);
+    expect(screen.queryByText('Gain moyen e1RM')).not.toBeInTheDocument();
     expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
   });
 
-  it('la période vaut 1 semaine par défaut et suit d\'un onglet à l\'autre', () => {
+  it('la période vaut 30 jours par défaut et suit d\'un onglet à l\'autre', () => {
     demoStats();
     openTab('Volume');
     const period = screen.getByRole('combobox', { name: 'Période' });
-    expect(period).toHaveValue('week');
+    expect(period).toHaveValue('month');
     fireEvent.change(period, { target: { value: 'all' } });
-    openTab('Cardio');
+    openTab('Régularité');
     expect(screen.getByRole('combobox', { name: 'Période' })).toHaveValue('all');
+    // Cardio : chiffres sur 7 jours par défaut, graphiques sur 30 jours.
+    openTab('Cardio');
+    expect(screen.getByRole('combobox', { name: 'Période' })).toHaveValue('week');
+    expect(screen.getByRole('combobox', { name: 'Période des graphiques' })).toHaveValue('month');
   });
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
@@ -70,6 +88,16 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   }, 20000);
 
+  it('chaque barre cardio porte sa valeur au-dessus', () => {
+    demoStats();
+    openTab('Cardio');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Période des graphiques' }), { target: { value: 'all' } });
+    const bars = screen.getAllByRole('button', { pressed: false }).concat(screen.getAllByRole('button', { pressed: true }))
+      .filter(b => b.querySelector('.rounded-t-md'));
+    expect(bars.length).toBeGreaterThan(0);
+    bars.forEach(b => expect(b.querySelector('.tabular-nums')?.textContent).toMatch(/\d/));
+  }, 20000);
+
   it('dit qu\'il n\'y a pas de données au lieu d\'afficher zéro', () => {
     render(<StatsTab data={DEFAULT_APP_DATA} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
     openTab('Volume');
@@ -79,12 +107,23 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByText('non comparable')).toBeInTheDocument();
   });
 
-  it('garde le temps d\'entraînement dans Régularité', () => {
+  it('Régularité : un camembert chiffré, sans grille de jours ni temps d\'entraînement', () => {
     demoStats();
     openTab('Régularité');
-    fireEvent.click(screen.getByRole('button', { name: /Temps d'entraînement/ }));
-    expect(screen.getByText('Séances par semaine')).toBeInTheDocument();
-    expect(screen.getByText('Temps d\'entraînement mensuel')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Période' }), { target: { value: 'all' } });
+    const pie = screen.getByRole('img', { name: /: \d+/ });
+    // Pointillés entre les parts seulement, pas de contour.
+    expect(pie.querySelectorAll('[stroke-dasharray] path').length).toBeGreaterThan(1);
+    expect(pie.querySelector('[stroke-dasharray] circle')).toBeNull();
+    expect(screen.queryByRole('img', { name: /jour actif/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Temps d'entraînement/)).not.toBeInTheDocument();
+  });
+
+  it('le résumé parle de progression : les objectifs de la semaine restent dans Calendrier', () => {
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, weeklyGoal: 4, cardioWeeklyGoal: 2 }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    expect(screen.queryByText(/cette semaine/)).not.toBeInTheDocument();
+    expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
+    expect(screen.getByText("Semaines à l'objectif")).toBeInTheDocument();
   });
 });
 

@@ -9,7 +9,7 @@ import { calculatePaceMinPerKm } from './cardio';
 import { comparePlan, PlanComparison } from './sessionPlan';
 
 export type Period = 'week' | 'month' | 'all';
-export const PERIOD_LABELS: Record<Period, string> = { week: '1 sem.', month: '1 mois', all: 'Tout' };
+export const PERIOD_LABELS: Record<Period, string> = { week: '7 jours', month: '30 jours', all: 'Tout' };
 
 // Dates 'YYYY-MM-DD' manipulées en UTC pur (même règle que deload.ts).
 const toUtc = (d: string) => new Date(d + 'T00:00:00Z');
@@ -25,9 +25,9 @@ export const todayIso = (now: Date = new Date()) =>
 export const shortDate = (d: string) =>
   toUtc(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-// 1 sem. = semaine en cours (lundi à dimanche) ; 1 mois = 4 semaines pile ; Tout = pas de borne.
+// 7 et 30 jours glissants, aujourd'hui compris (jamais vide le lundi) ; Tout = pas de borne.
 export const periodStart = (period: Period, today: string): string | null =>
-  period === 'week' ? mondayOf(today) : period === 'month' ? addDays(mondayOf(today), -21) : null;
+  period === 'week' ? addDays(today, -6) : period === 'month' ? addDays(today, -29) : null;
 
 export const inPeriod = (date: string, period: Period, today: string) => {
   const start = periodStart(period, today);
@@ -47,10 +47,12 @@ const isStrengthSet = (s: SetLog) =>
   s.completed && !s.failed && !s.isWarmup && !s.timed && s.reps > 0 &&
   (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName));
 
+// Les objectifs, eux, restent sur la semaine du lundi au dimanche, comme au Calendrier.
 export function weekCounts(data: AppData, today: string) {
+  const thisWeek = (s: { date: string }) => s.date >= mondayOf(today) && s.date <= today;
   return {
-    strength: data.sessions.filter(s => inPeriod(s.date, 'week', today)).length,
-    cardio: (data.cardioSessions ?? []).filter(s => inPeriod(s.date, 'week', today)).length,
+    strength: data.sessions.filter(thisWeek).length,
+    cardio: (data.cardioSessions ?? []).filter(thisWeek).length,
   };
 }
 
@@ -135,6 +137,20 @@ export function averageLevel(levels: (LevelKey | null)[]): { label: string; coun
   return { label: LEVEL_LABELS[LEVEL_ORDER[Math.floor(mean + 0.5)]].name, count: known.length };
 }
 
+// Progression moyenne en kg : meilleur 1RM estimé des 30 derniers jours moins le meilleur d'avant,
+// pour les mouvements qui ont les deux. En kg et non en % : au poids du corps, la charge ajoutée
+// peut être proche de zéro ou négative.
+export function averageGain(histories: ForcePoint[][], today: string): { kg: number; count: number } | null {
+  const start = addDays(today, -29);
+  const gains = histories.flatMap(points => {
+    const recent = points.filter(p => p.date >= start && p.date <= today).map(p => p.value);
+    const before = points.filter(p => p.date < start).map(p => p.value);
+    return recent.length && before.length ? [Math.max(...recent) - Math.max(...before)] : [];
+  });
+  if (!gains.length) return null;
+  return { kg: Math.round((gains.reduce((a, g) => a + g, 0) / gains.length) * 10) / 10, count: gains.length };
+}
+
 // ---------- Volume ----------
 
 export type VolumePoint = {
@@ -212,8 +228,8 @@ export function cardioStats(sessions: CardioSession[], filter: CardioActivityTyp
 
 // Une barre par jour sur la semaine en cours, sinon une par semaine (semaines vides comprises).
 export function bucketByDayOrWeek<T extends { date: string }>(items: T[], value: (item: T) => number, period: Period, today: string) {
-  const first = periodStart(period, today)
-    ?? (items.length ? mondayOf([...items].map(i => i.date).sort()[0]) : mondayOf(today));
+  const start = periodStart(period, today) ?? [...items].map(i => i.date).sort()[0] ?? today;
+  const first = period === 'week' ? start : mondayOf(start);
   const step = period === 'week' ? 1 : 7;
   const end = period === 'week' ? addDays(first, 6) : mondayOf(today);
   const out: { start: string; value: number; count: number }[] = [];
@@ -226,37 +242,53 @@ export function bucketByDayOrWeek<T extends { date: string }>(items: T[], value:
 
 // ---------- Régularité ----------
 
-export type Day = { date: string; strength: SessionLog[]; cardio: CardioSession[] };
-
-export function activeDays(data: AppData, period: Period, today: string): number {
-  const dates = new Set<string>();
-  [...data.sessions, ...(data.cardioSessions ?? [])].forEach(s => { if (inPeriod(s.date, period, today)) dates.add(s.date); });
-  return dates.size;
+// Semaines du lundi au dimanche tenues à l'objectif muscu. La semaine en cours ne compte que si
+// l'objectif est déjà atteint : elle n'est jamais comptée comme ratée avant d'être finie.
+export function goalWeeks(data: AppData, period: Period, today: string) {
+  const goal = data.weeklyGoal;
+  const first = data.sessions.map(s => s.date).sort()[0];
+  if (!goal || !first) return null;
+  const hit = (monday: string) =>
+    data.sessions.filter(s => s.date >= monday && s.date <= addDays(monday, 6) && s.date <= today).length >= goal;
+  const weeks: boolean[] = []; // de la plus récente à la plus ancienne
+  if (hit(mondayOf(today))) weeks.push(true);
+  for (let m = addDays(mondayOf(today), -7); m >= mondayOf(first); m = addDays(m, -7)) weeks.push(hit(m));
+  const shown = period === 'all' ? weeks : weeks.slice(0, period === 'week' ? 1 : 4);
+  const missed = weeks.indexOf(false);
+  return { hit: shown.filter(Boolean).length, total: shown.length, streak: missed === -1 ? weeks.length : missed };
 }
 
-// Semaines (lundi→dimanche) de la période, la plus récente d'abord.
-export function weekGrid(data: AppData, period: Period, today: string): Day[][] {
-  const all = [...data.sessions, ...(data.cardioSessions ?? [])].map(s => s.date).sort();
-  const first = periodStart(period, today) ?? mondayOf(all[0] ?? today);
-  const weeks: Day[][] = [];
-  for (let monday = mondayOf(today); monday >= first; monday = addDays(monday, -7)) {
-    weeks.push(Array.from({ length: 7 }, (_, i) => {
-      const date = addDays(monday, i);
-      return {
-        date,
-        strength: data.sessions.filter(s => s.date === date),
-        cardio: (data.cardioSessions ?? []).filter(s => s.date === date),
-      };
-    }));
+// Plus grand nombre de jours d'affilée sans muscu ni cardio sur la période. Aujourd'hui n'est
+// pas fini : il ne compte pas.
+export function longestPause(data: AppData, period: Period, today: string): number | null {
+  const dates = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map(s => s.date));
+  if (!dates.size) return null;
+  const first = periodStart(period, today) ?? [...dates].sort()[0];
+  let run = 0;
+  let best = 0;
+  for (let d = first; d < today; d = addDays(d, 1)) {
+    run = dates.has(d) ? 0 : run + 1;
+    best = Math.max(best, run);
   }
-  return weeks;
+  return best;
+}
+
+// Type du programme actif fait il y a le plus longtemps (days = null : jamais fait).
+export function neglectedType(data: AppData, today: string): { name: string; days: number | null } | null {
+  const types = data.workoutTypes.filter(t => !t.hidden && (!data.activeProgramId || t.programId === data.activeProgramId));
+  if (!types.length || !data.sessions.length) return null;
+  const rows = types.map(t => {
+    const last = data.sessions.filter(s => s.workoutTypeId === t.id && s.date <= today).map(s => s.date).sort().pop();
+    return { name: t.name, days: last ? Math.round((toUtc(today).getTime() - toUtc(last).getTime()) / 86_400_000) : null };
+  });
+  return rows.sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity))[0];
 }
 
 // Répartition entre les types du programme actif, face à une part égale.
 export function programSplit(data: AppData, period: Period, today: string) {
   const types = data.workoutTypes.filter(t => !t.hidden && (!data.activeProgramId || t.programId === data.activeProgramId));
   const rows = types.map(t => ({
-    id: t.id, name: t.name,
+    id: t.id, name: t.name, color: t.color,
     count: data.sessions.filter(s => s.workoutTypeId === t.id && inPeriod(s.date, period, today)).length,
   }));
   const total = rows.reduce((a, r) => a + r.count, 0);

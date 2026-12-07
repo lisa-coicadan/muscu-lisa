@@ -1668,13 +1668,14 @@ Fichiers : `src/lib/exerciseProgress.ts`, `src/components/RpeSlider.tsx`, `src/c
 ### T84 · Nouvelle page Statistiques et « prévu / réalisé »
 **Changement (pas encore publié) :** la page Statistiques est refaite : un résumé en haut, puis les onglets Force, Volume, Cardio et Régularité (trois onglets sans Force en mode Simple). Chaque séance démarrée à partir de maintenant garde ce qui était prévu, pour comparer séries, exercices et répétitions. Les séances d'avant n'ont pas ces données. Vérifié dans un aperçu à la largeur d'un iPhone, pas sur un vrai iPhone ; le toucher des jours de la grille n'a pas été essayé à l'écran. **Fais un export JSON avant.**
 
-1. Ouvre Stats : résumé, puis les onglets. Dans Force, change d'exercice et touche des points ; « Voir » ouvre la séance. Plus bas, touche un mouvement de « Records Force » : meilleure série, « Historique » et « +1RM » apparaissent.
-2. Dans Volume, Cardio et Régularité, change la période (1 sem., 1 mois, Tout) ; touche des barres et des jours.
-3. Démarre une vraie séance, ne valide pas un exercice, renomme-en un autre, enregistre. Retourne dans Volume : séries faites / prévues, un « sauté », un « remplacé ».
-4. Dans Régularité, regarde les répétitions et le temps d'entraînement (replié en bas).
-5. Passe en mode Simple : trois onglets.
-6. En haut, touche les trois cases : séances de la semaine, cardio de la semaine, liste des nouveaux records (une ligne ouvre la séance).
-7. Couleurs : vert = progrès ou réussite, rouge = baisse, orange = incomplet, sauté ou deload, bleu = le reste.
+1. Ouvre Stats : résumé, puis les onglets. En haut, trois chiffres : nouveaux records (mène au mur dans Volume), gain moyen e1RM et semaines à l'objectif (deux en mode Simple). Plus de barres d'objectif.
+2. Force : change d'exercice, touche des points, « Voir » ouvre la séance. Vérifie les deux cases (« Exos en force », « Meilleur e1RM ») et « Records Force » ; le poids de corps n'y est plus.
+3. Volume : le menu de séance comparée, les valeurs au-dessus des barres de tonnage, le graphique « Séries prévues / réalisées » (toutes les séances). En bas, le mur des records montre les 30 derniers jours ; « Voir plus » ajoute les records plus anciens.
+4. Cardio : les trois chiffres sont sur 7 jours au départ (30 jours ou Tout au choix) ; le menu « Graphiques » règle seulement les graphiques.
+5. Régularité : semaines à l'objectif, série en cours, plus longue pause (suit le menu de période), séance délaissée ; camembert avec les parts égales en pointillés.
+6. Démarre une vraie séance, ne valide pas un exercice, renomme-en un autre, enregistre. Dans Volume : séries faites / prévues, un « sauté », un « remplacé ».
+7. Passe en mode Simple : trois onglets ; squat, bench, etc. sont dans le mur des records de Volume, et le poids de corps est dans Volume.
+8. Couleurs : vert = progrès ou réussite, rouge = baisse, orange = incomplet, sauté ou deload, bleu = le reste.
 
 **Attendu :** les chiffres correspondent à ta séance ; les anciennes séances disent « pas encore de données » ; rien d'autre ne change.
 

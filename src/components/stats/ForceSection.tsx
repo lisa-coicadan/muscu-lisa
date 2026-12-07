@@ -3,7 +3,7 @@ import type { AppData, SessionLog } from '@/lib/types';
 import { formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import { averageLevel, forceHistory, movementLevel, shortDate, trendTones, ForcePoint } from '@/lib/statsPage';
+import { forceHistory, movementLevel, shortDate, trendTones, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Legend, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
@@ -17,7 +17,6 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
   const best = histories
     .flatMap(h => h.points.map(p => ({ ...p, name: h.name })))
     .sort((a, b) => b.value - a.value)[0];
-  const level = averageLevel(histories.map(h => h.level));
   const current = histories.find(h => h.name === movement) ?? histories.find(h => h.points.length) ?? histories[0];
 
   const tested: ForcePoint[] = current
@@ -34,18 +33,13 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
   const toneOf = (p: { kind: string; key: string }) =>
     p.kind === 'tested' ? 'success' : tones[points.findIndex(x => x.key === p.key)];
 
-  const levelHint = !data.gender || !data.bodyWeightLogs?.length
-    ? 'profil et poids à renseigner'
-    : 'pas encore de données';
-
   return (
     <div className="space-y-3">
       <div>
         <SectionHead title="Force" caption="Repères de force · état actuel" />
-        <Tiles>
-          <Tile label="Exos en force" value={movements.length} hint="voir détail" expanded={detail} onClick={() => setDetail(v => !v)} />
-          <Tile label="Meilleur e1RM" value={best ? `${best.value} kg` : '—'} hint={best ? best.name : 'pas encore de données'} />
-          <Tile label="Niveau moyen" value={level?.label ?? '—'} hint={level ? `sur ${level.count} exo${level.count > 1 ? 's' : ''} · voir` : levelHint} expanded={detail} onClick={() => setDetail(v => !v)} />
+        <Tiles columns={2}>
+          <Tile label="Exos en force" value={<span className="text-primary">{movements.length}</span>} hint="voir détail" expanded={detail} onClick={() => setDetail(v => !v)} />
+          <Tile label="Meilleur e1RM" value={best ? <span className="text-success">{best.value} kg</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
         </Tiles>
       </div>
 

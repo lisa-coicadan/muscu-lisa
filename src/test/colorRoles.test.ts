@@ -91,8 +91,10 @@ describe('règle de couleurs — page Statistiques', () => {
     expect(source).toContain("success: '--success', danger: '--destructive'");
   });
 
-  it('écrit les menus (régler) en cyan et les jours faits en vert', () => {
+  it('écrit les menus (régler) en cyan, le tonnage et le meilleur 1RM en vert, les comptes en magenta', () => {
     expect(source).toContain('text-sm font-semibold text-accent-blue"');
-    expect(source).toContain("'bg-success text-success-foreground'");
+    expect(source).toContain('<span className="text-success">{tons(');
+    expect(source).toContain('<span className="text-success">{best.value} kg');
+    expect(source).toContain('<Ratio className="text-primary" done={planned.setsDone}');
   });
 });

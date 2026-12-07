@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
 import { coverage, inPeriod, Period, plannedRows, shortDate, tonnageComparison, trendTones, volumeSegments } from '@/lib/statsPage';
-import { Chart, ChartCard, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
+import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Ratio, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
 
@@ -18,8 +18,8 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
   const comparison = tonnageComparison(segment, period, today);
   const points = (segment?.points ?? []).filter(p => inPeriod(p.date, period, today));
   const selected = points.find(p => p.sessionId === picked) ?? points[points.length - 1];
-  const ids = new Set(points.map(p => p.sessionId));
-  const planned = plannedRows(data.sessions.filter(s => ids.has(s.id)), period, today);
+  // Prévu / réalisé se compare à soi-même : toutes les séances, quel que soit leur type.
+  const planned = plannedRows(data.sessions, period, today);
   const has = planned.rows.length > 0;
   const gaps = [
     planned.replaced ? `${planned.replaced} remplacé${planned.replaced > 1 ? 's' : ''}` : '',
@@ -40,30 +40,42 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
     : comparison.deltaPct === null ? 'premier repère enregistré'
     : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)} % vs ${period === 'all' ? 'séance d\'avant' : comparison.compared > 1 ? `${comparison.compared} d'avant` : 'séance d\'avant'}`;
 
+  const picker = segment && (
+    <Picker label="Séance comparée" value={segment.key}
+      onChange={k => { setKey(k); setPicked(undefined); }}
+      options={segments.map(s => ({ value: s.key, label: segmentLabel(s) }))} />
+  );
+
   return (
     <div className="space-y-3">
       <div>
         <SectionHead title="Volume" caption="Repères de volume" period={period} onPeriod={onPeriod} />
-        <Tiles>
-          <Tile label="Tonnage comparable" value={comparison ? tons(comparison.total) : '—'} hint={trend}
+        {period === 'week' && segment && <div className="my-2">{picker}</div>}
+        <Tiles columns={2}>
+          <Tile label="Tonnage comparable" value={comparison ? <span className="text-success">{tons(comparison.total)}</span> : '—'} hint={segment ? `${segment.typeName} · ${trend}` : trend}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
-          <Tile label="Séries faites / prévues" value={has ? `${planned.setsDone}/${planned.setsPlanned}` : '—'}
+          <Tile label="Séries faites / prévues" value={has ? <Ratio className="text-primary" done={planned.setsDone} goal={planned.setsPlanned} /> : '—'}
+            progress={has ? { done: planned.setsDone, goal: planned.setsPlanned } : undefined}
             hint={has ? coverage(planned.rows.length, planned.total) : 'pas encore de données comparables'}
             tone={!has ? undefined : planned.setsDone >= planned.setsPlanned ? 'success' : 'warning'} />
-          <Tile label="Exercices faits / prévus" value={has ? `${planned.exercisesDone}/${planned.exercisesPlanned}` : '—'}
+          <Tile label="Exercices faits / prévus" value={has ? <Ratio className="text-primary" done={planned.exercisesDone} goal={planned.exercisesPlanned} /> : '—'}
+            progress={has ? { done: planned.exercisesDone, goal: planned.exercisesPlanned } : undefined}
             hint={has ? gaps || 'tous faits' : 'pas encore de données comparables'}
             tone={!has ? undefined : planned.skipped ? 'warning' : planned.replaced ? undefined : 'success'} />
+          <Tile label="Répétitions faites / prévues"
+            value={planned.repsPlanned ? <span className="text-primary">{Math.round((planned.repsDone / planned.repsPlanned) * 100)} %</span> : '—'}
+            progress={planned.repsPlanned ? { done: planned.repsDone, goal: planned.repsPlanned } : undefined}
+            hint={planned.repsPlanned ? `${planned.repsDone} sur ${planned.repsPlanned}` : 'pas encore de données comparables'} />
         </Tiles>
       </div>
 
+      {period === 'week' ? <ChartsLater /> : (
+      <>
+
       <ChartCard title="Tonnage par séance comparable" subtitle="Même type de séance, même programme">
-        {segment && (
-          <Picker label="Séance comparée" value={segment.key}
-            onChange={k => { setKey(k); setPicked(undefined); }}
-            options={segments.map(s => ({ value: s.key, label: segmentLabel(s) }))} />
-        )}
+        {picker}
         {!selected || !segment ? (
-          <Empty>{segment ? 'Pas encore de données sur cette période. Essaie « 1 mois » ou « Tout ».' : 'Pas encore de données.'}</Empty>
+          <Empty>{segment ? 'Pas encore de données sur cette période. Essaie « Tout ».' : 'Pas encore de données.'}</Empty>
         ) : (
           <>
             <Chart kind="bar" selected={selected.sessionId} onSelect={setPicked} format={v => (v ? tons(v) : '0')}
@@ -98,36 +110,8 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
             }))} />
         )}
       </ChartCard>
-      <ChartCard title="Exercices réalisés / prévus" subtitle={has ? 'Touche une ligne pour voir la séance' : undefined}>
-        {!has ? <Empty>{NO_PLAN}</Empty> : (
-          <>
-            <ul>
-              {[...planned.rows].reverse().map(({ session, comparison }) => {
-                const count = (status: string) => comparison.exercises.filter(e => e.status === status).length;
-                const text = `${count('done')}/${comparison.exercises.length} faits`
-                  + (count('replaced') ? ` · ${count('replaced')} remplacé${count('replaced') > 1 ? 's' : ''}` : '')
-                  + (count('skipped') ? ` · ${count('skipped')} sauté${count('skipped') > 1 ? 's' : ''}` : '');
-                return (
-                  <li key={session.id}>
-                    <button type="button" onClick={() => openById(session.id)} className="block min-h-11 w-full py-1.5 text-left active:brightness-125">
-                      <span className="flex justify-between gap-3 text-xs">
-                        <span className="font-semibold text-foreground">{shortDate(session.date)}</span>
-                        <span className="text-muted-foreground">{text}</span>
-                      </span>
-                      <span aria-hidden className="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full">
-                        {comparison.exercises.map((e, i) => (
-                          <span key={i} className={`flex-1 ${e.status === 'done' ? 'bg-success' : e.status === 'replaced' ? 'bg-accent-blue' : 'bg-warning'}`} />
-                        ))}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <Legend items={[{ label: 'Fait', tone: 'success' }, { label: 'Remplacé', tone: 'blue' }, { label: 'Sauté', tone: 'warning' }]} />
-          </>
-        )}
-      </ChartCard>
+      </>
+      )}
     </div>
   );
 };

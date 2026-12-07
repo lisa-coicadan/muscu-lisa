@@ -1,15 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppData, SessionLog } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { Trophy, Scale, Crown, ChevronDown, Search, X, Dumbbell } from 'lucide-react';
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, ReferenceLine
-} from 'recharts';
-import RangeButtons, { RangeFilter, rangeWeeks, rangeCutoffDate } from './RangeButtons';
 import ExerciseHistory from './ExerciseHistory';
 import RememberedScreen from './RememberedScreen';
 import SessionDetailView from './SessionDetailView';
@@ -19,8 +14,8 @@ import ForceSection from './stats/ForceSection';
 import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
-import { Tile, Tiles } from './stats/StatsUi';
-import { inPeriod, newRecords, Period, shortDate, todayIso, weekCounts } from '@/lib/statsPage';
+import { Ratio, Tile, Tiles } from './stats/StatsUi';
+import { averageGain, forceHistory, goalWeeks, newRecords, Period, shortDate, todayIso } from '@/lib/statsPage';
 
 interface StatsTabProps {
   data: AppData;
@@ -36,15 +31,6 @@ const daysAgo = (dateStr: string) => {
   return diff;
 };
 
-const mondayOf = (d: Date): Date => {
-  const day = d.getDay();
-  const diff = d.getDate() - (day === 0 ? 6 : day - 1);
-  const m = new Date(d);
-  m.setDate(diff);
-  m.setHours(0, 0, 0, 0);
-  return m;
-};
-
 const formatHM = (minsRaw: number) => {
   if (!minsRaw || minsRaw <= 0) return '0min';
   // Cardio's durationMinutes is a float (min + sec/60) — rounded here so a session
@@ -57,51 +43,22 @@ const formatHM = (minsRaw: number) => {
   return `${h}h${String(m).padStart(2, '0')}`;
 };
 
-// 1 mois = 4 semaines pile (pas de semaine coupée) ; 3 mois ≈ 13 semaines ; 6 mois ≈ 26.
-const rangeMonths = (range: RangeFilter): number | null => (
-  range === '1m' ? 1 : range === '3m' ? 3 : range === '6m' ? 6 : null
-);
-
-// Builds the list of Mondays to display for a given range: exactly `rangeWeeks` weeks
-// ending on the current week for '1m'/'3m', or every week since the earliest reference
-// date for 'all' (so charts show real zero-filled weeks, not just weeks with data).
-const weekRangeMondays = (range: RangeFilter, referenceDates: string[]): Date[] => {
-  const nowMonday = mondayOf(new Date());
-  const n = rangeWeeks(range);
-  let firstMonday: Date;
-  if (n === null) {
-    if (referenceDates.length === 0) {
-      firstMonday = new Date(nowMonday);
-      firstMonday.setDate(firstMonday.getDate() - 7 * 3);
-    } else {
-      const earliest = [...referenceDates].sort()[0];
-      firstMonday = mondayOf(new Date(earliest + 'T00:00:00'));
-    }
-  } else {
-    firstMonday = new Date(nowMonday);
-    firstMonday.setDate(firstMonday.getDate() - 7 * (n - 1));
-  }
-  const out: Date[] = [];
-  const cursor = new Date(firstMonday);
-  while (cursor <= nowMonday) {
-    out.push(new Date(cursor));
-    cursor.setDate(cursor.getDate() + 7);
-  }
-  return out;
-};
-
 const ago = (date: string) => (daysAgo(date) <= 0 ? "aujourd'hui" : `il y a ${daysAgo(date)} j`);
 
 type StatsView = 'Force' | 'Volume' | 'Cardio' | 'Régularité';
 
 const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: StatsTabProps) => {
   const [tab, setTab] = useState<StatsView | null>(null);
-  const [period, setPeriod] = useState<Period>('week');
-  const [weeklyRange, setWeeklyRange] = useState<RangeFilter>('all');
-  const [weeklyTimeRange, setWeeklyTimeRange] = useState<RangeFilter>('all');
-  const [monthlyTimeRange, setMonthlyTimeRange] = useState<RangeFilter>('all');
-  const [extrasOpen, setExtrasOpen] = useState(false);
-  const [glance, setGlance] = useState<'strength' | 'cardio' | 'records' | null>(null);
+  const [period, setPeriod] = useState<Period>('month');
+  const [allRecords, setAllRecords] = useState(false);
+  const [jumpToRecords, setJumpToRecords] = useState(false);
+  const recordsWall = useRef<HTMLDivElement>(null);
+  // La case « Nouveaux records » mène au mur : on attend que l'onglet Volume soit affiché.
+  useEffect(() => {
+    if (!jumpToRecords) return;
+    recordsWall.current?.scrollIntoView?.({ block: 'start' });
+    setJumpToRecords(false);
+  }, [jumpToRecords]);
   const [openRecord, setOpenRecord] = useState<string | null>(null);
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -154,30 +111,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     return map;
   }, [data.sessions, data.bodyWeightLogs]);
 
-  // Exercises with an active training method (5/3/1, Cluster, EMOM) get their own
-  // isolated PR card up top, same treatment the Squat card used to get alone.
-  const methodExerciseNames = useMemo(() => {
-    const names = new Set<string>();
-    data.workoutTypes.forEach(t => t.exercises.forEach(e => {
-      if (e.method) names.add(resolveSetVariantName({ exerciseName: e.name, equipment: e.equipment, unilateral: e.unilateral }));
-    }));
-    return names;
-  }, [data.workoutTypes]);
-
-  const methodPRs = useMemo(() => {
-    return Array.from(methodExerciseNames)
-      .map(name => prByName[name])
-      .filter((p): p is PR => !!p)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [methodExerciseNames, prByName]);
-
-  const otherPRs = useMemo(() => {
-    return Object.values(prByName)
-      .filter(p => !methodExerciseNames.has(p.name))
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 5);
-  }, [prByName, methodExerciseNames]);
-
   // Best e1RM per BASE movement (every equipment variant folded together) — feeds
   // "Records Force" below, which tracks a movement regardless of which variant (barre/
   // haltères/machine) it was last logged with. Same filters as prByName above, just
@@ -227,112 +160,22 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const [addTrueOneRMFor, setAddTrueOneRMFor] = useState<string | null>(null);
   const [addTrueOneRMDraft, setAddTrueOneRMDraft] = useState({ date: new Date().toISOString().split('T')[0], weight: '' });
 
-  // Weekly frequency — include empty weeks
-  const weeklyData = useMemo(() => {
-    const countByWeek = new Map<string, number>();
-    data.sessions.forEach(s => {
-      const key = mondayOf(new Date(s.date + 'T00:00:00')).toISOString().split('T')[0];
-      countByWeek.set(key, (countByWeek.get(key) || 0) + 1);
-    });
-    (data.cardioSessions || []).forEach(s => {
-      const key = mondayOf(new Date(s.date + 'T00:00:00')).toISOString().split('T')[0];
-      countByWeek.set(key, (countByWeek.get(key) || 0) + 1);
-    });
-    const allDates = [...data.sessions.map(s => s.date), ...(data.cardioSessions || []).map(s => s.date)];
-    return weekRangeMondays(weeklyRange, allDates).map(m => {
-      const key = m.toISOString().split('T')[0];
-      return {
-        week: m.toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' }),
-        sessions: countByWeek.get(key) || 0,
-        goal: data.weeklyGoal,
-      };
-    });
-  }, [data.sessions, data.cardioSessions, data.weeklyGoal, weeklyRange]);
-
-  // Weekly training time — include empty weeks. Counts both strength sessions and
-  // cardio sessions, since cardio time is training time too.
-  const weeklyTimeData = useMemo(() => {
-    const withDuration = data.sessions.filter(s => s.duration);
-    const cardioSessions = data.cardioSessions || [];
-    const minutesByWeek = new Map<string, number>();
-    withDuration.forEach(s => {
-      const key = mondayOf(new Date(s.date + 'T00:00:00')).toISOString().split('T')[0];
-      minutesByWeek.set(key, (minutesByWeek.get(key) || 0) + (s.duration || 0));
-    });
-    cardioSessions.forEach(s => {
-      const key = mondayOf(new Date(s.date + 'T00:00:00')).toISOString().split('T')[0];
-      minutesByWeek.set(key, (minutesByWeek.get(key) || 0) + s.durationMinutes);
-    });
-    return weekRangeMondays(weeklyTimeRange, [...withDuration.map(s => s.date), ...cardioSessions.map(s => s.date)]).map(m => {
-      const key = m.toISOString().split('T')[0];
-      return {
-        week: m.toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' }),
-        minutes: minutesByWeek.get(key) || 0,
-      };
-    });
-  }, [data.sessions, data.cardioSessions, weeklyTimeRange]);
-
-  // Monthly training time — same, strength + cardio combined.
-  const monthlyTimeData = useMemo(() => {
-    const months: Record<string, number> = {};
-    data.sessions.filter(s => s.duration).forEach(s => {
-      const d = new Date(s.date);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months[key] = (months[key] || 0) + (s.duration || 0);
-    });
-    (data.cardioSessions || []).forEach(s => {
-      const d = new Date(s.date);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months[key] = (months[key] || 0) + s.durationMinutes;
-    });
-    const entries = Object.entries(months).sort(([a], [b]) => a.localeCompare(b));
-    const n = rangeMonths(monthlyTimeRange);
-    const sliced = n === null ? entries : entries.slice(-n);
-    return sliced.map(([month, minutes]) => ({
-      month: new Date(month + '-01').toLocaleDateString('fr-FR', { month: 'short' }),
-      minutes,
-    }));
-  }, [data.sessions, data.cardioSessions, monthlyTimeRange]);
-
-  const currentWeekTime = weeklyTimeData.length > 0 ? weeklyTimeData[weeklyTimeData.length - 1]?.minutes || 0 : 0;
-  const prevWeekTime = weeklyTimeData.length > 1 ? weeklyTimeData[weeklyTimeData.length - 2]?.minutes || 0 : 0;
   const latestBodyWeight = (data.bodyWeightLogs || []).sort((a, b) => b.date.localeCompare(a.date))[0];
 
-  const chartStyle = { fontSize: 10, fill: 'hsl(240 12% 72%)' };
-  const tooltipStyle = {
-    background: 'hsl(240 16% 12%)',
-    border: '1px solid hsl(189 94% 55% / 0.35)',
-    borderRadius: 10,
-    fontSize: 12,
-    boxShadow: '0 0 24px -8px hsl(189 94% 55% / 0.35)',
-  };
   const noData = data.sessions.length === 0 && !data.cardioSessions?.length;
   const simple = isSimpleMode(data);
   const views: StatsView[] = simple ? ['Volume', 'Cardio', 'Régularité'] : ['Force', 'Volume', 'Cardio', 'Régularité'];
   const view = tab && views.includes(tab) ? tab : views[0];
   const today = todayIso();
-  const week = weekCounts(data, today);
   const recordList = newRecords(data, today);
-  const toggleGlance = (key: 'strength' | 'cardio' | 'records') => setGlance(g => (g === key ? null : key));
-  const glanceRows: { key: string; title: string; detail: string; value?: string; sessionId?: string }[] =
-    glance === 'strength'
-      ? data.sessions.filter(x => inPeriod(x.date, 'week', today))
-          .map(x => ({ key: x.id, title: x.workoutTypeName, detail: shortDate(x.date), sessionId: x.id }))
-      : glance === 'cardio'
-        ? (data.cardioSessions ?? []).filter(x => inPeriod(x.date, 'week', today))
-            .map(x => ({ key: x.id, title: x.activityType === 'Autre' ? x.customActivityLabel || 'Autre' : x.activityType, detail: `${shortDate(x.date)} · ${formatHM(x.durationMinutes)}` }))
-        : glance === 'records'
-          ? (recordList ?? []).map(r => ({
-              key: r.name, title: r.name, sessionId: r.sessionId,
-              detail: `${shortDate(r.date)} · avant ${formatWeightDisplay(r.previous, r.name)}`,
-              value: formatWeightDisplay(r.value, r.name),
-            }))
-          : [];
-  const listedPRs = [
-    ...methodPRs.filter(pr => !FORCE_ELIGIBLE_MOVEMENTS.includes(splitEquipmentVariant(pr.name).base as ForceEligibleMovement)),
-    ...otherPRs,
-  ];
+  // « Voir plus » : le record de tous les autres exercices, du plus récent au plus ancien.
+  const olderPRs = Object.values(prByName)
+    .filter(pr => !recordList?.some(r => r.name === pr.name))
+    .sort((a, b) => b.date.localeCompare(a.date));
   const records = recordList?.length ?? null;
+  // Résumé : « est-ce que je progresse ? » Les objectifs de la semaine sont dans Calendrier.
+  const gain = averageGain((trackedMovements).map(name => forceHistory(data, name)), today);
+  const weeks = goalWeeks(data, 'month', today);
 
   if (viewingSession) {
     return (
@@ -402,46 +245,19 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
       <section aria-labelledby="stats-glance" className="glass-card p-3 mb-3">
         <h2 id="stats-glance" className="mb-2 text-sm font-bold text-foreground">En un coup d'œil</h2>
-        <Tiles>
-          <Tile label="Séances muscu" value={data.weeklyGoal ? `${week.strength}/${data.weeklyGoal}` : week.strength}
-            hint="cette semaine ›" expanded={glance === 'strength'} onClick={() => toggleGlance('strength')} />
-          <Tile label="Séances cardio" value={data.cardioWeeklyGoal ? `${week.cardio}/${data.cardioWeeklyGoal}` : week.cardio}
-            hint="cette semaine ›" expanded={glance === 'cardio'} onClick={() => toggleGlance('cardio')} />
-          <Tile label="Nouveaux records" value={records === null ? '—' : records > 0 ? `+${records}` : '0'}
+        <Tiles columns={simple ? 2 : 3}>
+          <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
             hint={records === null ? 'pas encore de repère' : '30 derniers jours ›'}
-            expanded={records === null ? undefined : glance === 'records'}
-            onClick={records === null ? undefined : () => toggleGlance('records')} />
+            onClick={records === null ? undefined : () => { setTab('Volume'); setJumpToRecords(true); }} />
+          {!simple && (
+            <Tile label="Gain moyen e1RM"
+              value={gain ? <span className={gain.kg > 0 ? 'text-success' : gain.kg < 0 ? 'text-destructive' : ''}>{gain.kg > 0 ? '+' : ''}{gain.kg.toLocaleString('fr-FR')} kg</span> : '—'}
+              hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''}` : 'pas encore comparable'} />
+          )}
+          <Tile label="Semaines à l'objectif"
+            value={weeks?.total ? <Ratio className="text-primary" done={weeks.hit} goal={weeks.total} /> : '—'}
+            hint={weeks ? '4 dernières semaines' : 'aucun objectif défini'} />
         </Tiles>
-        {glance && (
-          <ul className="mt-2 divide-y divide-border/40">
-            {glanceRows.length === 0 && (
-              <li className="py-3 text-xs text-muted-foreground">
-                {glance === 'records' ? 'Aucun record battu sur les 30 derniers jours.' : 'Rien d’enregistré depuis lundi.'}
-              </li>
-            )}
-            {glanceRows.map(row => {
-              const body = (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-foreground">{row.title}</span>
-                    <span className="block text-[11px] text-muted-foreground">{row.detail}</span>
-                  </span>
-                  {row.value && <span className="shrink-0 text-sm font-bold tabular-nums text-success">{row.value}</span>}
-                </>
-              );
-              return (
-                <li key={row.key}>
-                  {row.sessionId ? (
-                    <button type="button" onClick={() => { const found = data.sessions.find(x => x.id === row.sessionId); if (found) setViewingSession(found); }}
-                      className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left active:brightness-125">
-                      {body}<span aria-hidden className="text-accent-blue">›</span>
-                    </button>
-                  ) : <div className="flex min-h-11 items-center gap-3 py-1.5">{body}</div>}
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </section>
 
       <div role="tablist" aria-label="Rubriques" className="mb-3 flex justify-center gap-1.5">
@@ -460,14 +276,14 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         {view === 'Volume' && (
           <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={setViewingSession} />
         )}
-        {view === 'Cardio' && <CardioSection data={data} today={today} period={period} onPeriod={setPeriod} />}
+        {view === 'Cardio' && <CardioSection data={data} today={today} />}
         {view === 'Régularité' && (
-          <RegularitySection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={setViewingSession} />
+          <RegularitySection data={data} today={today} period={period} onPeriod={setPeriod} />
         )}
       </div>
 
-      {/* Records et poids de corps : sous l'onglet Force (sous Volume en mode Simple). */}
-      {view === (simple ? 'Volume' : 'Force') && (
+      {/* Records Force et poids de corps dans Force ; le mur de tous les exercices dans Volume. */}
+      {(view === 'Force' || view === 'Volume') && (
         <div className="mt-3">
       {/* Records Force — movements picked in Réglages ("Exercices en Force"), one neon card
           each, at the very top (above the generic method-PR cards below) since these are the
@@ -477,7 +293,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           the only place a Force movement's record shows, always in the same neon style as any
           other Record card. Empty state points back to Réglages instead of just disappearing,
           so the section stays discoverable even after the one-time onboarding nudge is gone. */}
-      {isSimpleMode(data) ? null : trackedMovements.length === 0 ? (
+      {view !== 'Force' ? null : trackedMovements.length === 0 ? (
         <div className="glass-card p-4 mb-4">
           <div className="flex items-center gap-2 mb-2">
             <Dumbbell size={16} className="text-muted-foreground" />
@@ -550,37 +366,65 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
       {/* Autres exercices : ceux qui suivent une méthode, puis les 5 derniers records. Les
           mouvements Force sont déjà dans la liste ci-dessus. */}
-      {listedPRs.length > 0 && (
-        <div className="glass-card px-4 pt-4 pb-1 mb-4">
+      {view === 'Volume' && (olderPRs.length > 0 || !!recordList?.length) && (
+        <div ref={recordsWall} className="glass-card px-4 pt-4 pb-2 mb-4 scroll-mt-4">
           <div className="flex items-center gap-2 mb-1">
             <Trophy size={16} className="text-muted-foreground" />
-            <h3 className="text-sm font-semibold text-foreground">Autres records</h3>
+            <h3 className="text-sm font-semibold text-foreground">Records</h3>
           </div>
-          <ul className="divide-y divide-border/40">
-            {listedPRs.map(pr => (
-              <li key={pr.name}>
-                <button type="button" onClick={() => setHistoryExercise(splitEquipmentVariant(pr.name).base)}
+          <p className="pt-1 text-[11px] text-muted-foreground">Battus sur les 30 derniers jours</p>
+          {!recordList?.length && <p className="py-3 text-xs text-muted-foreground">Aucun record battu sur les 30 derniers jours.</p>}
+          <ul aria-label="Nouveaux records" className="divide-y divide-border/40">
+            {recordList?.map(r => (
+              <li key={r.name}>
+                <button type="button" onClick={() => setHistoryExercise(splitEquipmentVariant(r.name).base)}
                   className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-foreground">{pr.name}</span>
-                    <span className="block text-[11px] text-muted-foreground">
-                      <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span> · {ago(pr.date)}
-                    </span>
+                    <span className="block text-sm text-foreground">{r.name}</span>
+                    <span className="block text-[11px] text-muted-foreground">{ago(r.date)} · avant {formatWeightDisplay(r.previous, r.name)}</span>
                   </span>
-                  <span className="shrink-0 text-right tabular-nums">
-                    <span className="block text-base font-bold text-foreground">{pr.e1rm} kg</span>
-                    <span className="block text-[11px] text-muted-foreground">estimé</span>
-                  </span>
+                  <span className="shrink-0 text-base font-bold tabular-nums text-success">{formatWeightDisplay(r.value, r.name)}</span>
                   <span aria-hidden className="shrink-0 text-accent-blue">›</span>
                 </button>
               </li>
             ))}
           </ul>
+          {allRecords && (
+            <>
+              <p className="border-t border-border pt-3 text-[11px] text-muted-foreground">Records plus anciens, toute la période</p>
+              <ul aria-label="Records plus anciens" className="divide-y divide-border/40">
+                {olderPRs.map(pr => (
+                  <li key={pr.name}>
+                    <button type="button" onClick={() => setHistoryExercise(splitEquipmentVariant(pr.name).base)}
+                      className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm text-foreground">{pr.name}</span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span> · {ago(pr.date)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right tabular-nums">
+                        <span className="block text-base font-bold text-foreground">{pr.e1rm} kg</span>
+                        <span className="block text-[11px] text-muted-foreground">estimé</span>
+                      </span>
+                      <span aria-hidden className="shrink-0 text-accent-blue">›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {olderPRs.length > 0 && (
+            <button type="button" aria-expanded={allRecords} onClick={() => setAllRecords(v => !v)}
+              className="btn-secondary-outline mt-2 min-h-11 w-full rounded-xl text-xs font-semibold">
+              {allRecords ? 'Voir moins' : `Voir plus (${olderPRs.length})`}
+            </button>
+          )}
         </div>
       )}
 
       {/* Latest body weight */}
-      {latestBodyWeight && (
+      {latestBodyWeight && simple && view === 'Volume' && (
         <div className="glass-card p-4 mb-4 flex items-center gap-3">
           <Scale size={18} className="text-muted-foreground" />
           <div>
@@ -595,99 +439,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         </div>
       )}
 
-      {/* Anciens graphiques d'activité, repliés. */}
-      {view === 'Régularité' && !noData && (
-        <div className="mt-3">
-          <button type="button" onClick={() => setExtrasOpen(v => !v)} aria-expanded={extrasOpen}
-            className="glass-card mb-3 flex min-h-11 w-full items-center justify-between px-4 text-sm font-semibold text-foreground">
-            Temps d'entraînement
-            <ChevronDown size={16} className={`text-muted-foreground transition-transform ${extrasOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {extrasOpen && (
-          <>
-      {/* Weekly Frequency */}
-      {weeklyData.length > 0 && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-foreground">Séances par semaine</h3>
-            <RangeButtons value={weeklyRange} onChange={setWeeklyRange} />
-          </div>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={weeklyData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-              <XAxis dataKey="week" tick={chartStyle} axisLine={false} tickLine={false} />
-              <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={30} allowDecimals={false} />
-              <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} />
-              <ReferenceLine y={data.weeklyGoal + (data.cardioWeeklyGoal ?? 2)} stroke="hsl(38 92% 52%)" strokeDasharray="4 4" strokeWidth={1.5} />
-              <Bar isAnimationActive={false}
-                dataKey="sessions"
-                fill="hsl(189 94% 55%)"
-                radius={[4, 4, 0, 0]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* Weekly Training Time */}
-      {weeklyTimeData.length > 0 && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-semibold text-foreground">Temps d'entraînement hebdo</h3>
-            <RangeButtons value={weeklyTimeRange} onChange={setWeeklyTimeRange} />
-          </div>
-          <div className="flex gap-4 mb-3">
-            <div className="text-center">
-              <p className="text-lg font-bold text-foreground">{formatHM(currentWeekTime)}</p>
-              <p className="text-[10px] text-muted-foreground">Cette semaine</p>
-            </div>
-            <div className="text-center">
-              <p className="text-lg font-bold text-muted-foreground">{formatHM(prevWeekTime)}</p>
-              <p className="text-[10px] text-muted-foreground">Semaine dernière</p>
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={160}>
-            <BarChart data={weeklyTimeData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-              <XAxis dataKey="week" tick={chartStyle} axisLine={false} tickLine={false} />
-              <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={35} />
-              <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} formatter={(value: number) => [formatHM(value), 'Temps']} />
-              <Bar isAnimationActive={false}
-                dataKey="minutes"
-                fill="hsl(189 94% 55%)"
-                radius={[4, 4, 0, 0]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* Monthly Training Time */}
-      {monthlyTimeData.length > 0 && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-foreground">Temps d'entraînement mensuel</h3>
-            <RangeButtons value={monthlyTimeRange} onChange={setMonthlyTimeRange} options={['3m', '6m', 'all']} />
-          </div>
-          <ResponsiveContainer width="100%" height={160}>
-            <BarChart data={monthlyTimeData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(240 12% 20%)" />
-              <XAxis dataKey="month" tick={chartStyle} axisLine={false} tickLine={false} />
-              <YAxis tick={chartStyle} axisLine={false} tickLine={false} width={35} />
-              <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} formatter={(value: number) => [formatHM(value), 'Temps']} />
-              <Bar isAnimationActive={false}
-                dataKey="minutes"
-                fill="hsl(189 94% 55%)"
-                radius={[4, 4, 0, 0]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-          </>
-          )}
-        </div>
-      )}
     </RememberedScreen>
 
     {addTrueOneRMFor && (

@@ -14,8 +14,15 @@ const TONE_VAR: Record<Tone, string> = {
 // « prévu » est le même bleu, en retrait, derrière le réalisé.
 const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${tone === 'planned' ? alpha * 0.45 : alpha})`;
 
-export const Tile = ({ label, value, hint, onClick, expanded, tone }: {
-  label: string; value: ReactNode; hint: ReactNode; onClick?: () => void; expanded?: boolean; tone?: 'success' | 'danger' | 'warning';
+// Barre d'objectif, comme dans le Calendrier.
+export const GoalBar = ({ done, goal, fill }: { done: number; goal: number; fill: 'bg-primary' | 'bg-accent-blue' }) => (
+  <span aria-hidden className="mt-1 block h-2 overflow-hidden rounded-full bg-progress-track">
+    <span className={`block h-full rounded-full ${fill}`} style={{ width: `${goal ? Math.min(done / goal, 1) * 100 : 0}%` }} />
+  </span>
+);
+
+export const Tile = ({ label, value, hint, onClick, expanded, tone, progress }: {
+  label: string; value: ReactNode; hint: ReactNode; onClick?: () => void; expanded?: boolean; tone?: 'success' | 'danger' | 'warning'; progress?: { done: number; goal: number };
 }) => {
   const body = (
     <>
@@ -24,6 +31,7 @@ export const Tile = ({ label, value, hint, onClick, expanded, tone }: {
       <span className={`block font-bold leading-tight text-foreground mt-1 tabular-nums ${typeof value === 'string' && value.length > 8 ? 'text-[13px]' : 'text-xl tracking-tight'}`}>
         {value}
       </span>
+      {progress && <GoalBar done={progress.done} goal={progress.goal} fill="bg-primary" />}
       <span className={`block text-[10px] leading-snug mt-1 ${tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : onClick ? 'text-accent-blue' : 'text-muted-foreground'}`}>{hint}</span>
     </>
   );
@@ -33,7 +41,18 @@ export const Tile = ({ label, value, hint, onClick, expanded, tone }: {
     : <div className={box}>{body}</div>;
 };
 
-export const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-3 gap-2">{children}</div>;
+// « 22/26 » : le réalisé en couleur, l'objectif en blanc.
+export const Ratio = ({ done, goal, className }: { done: ReactNode; goal?: ReactNode; className: string }) => (
+  <><span className={className}>{done}</span>{goal !== undefined && `/${goal}`}</>
+);
+
+export const Tiles = ({ children, columns = 3 }: { children: ReactNode; columns?: 2 | 3 }) => (
+  <div className={`grid gap-2 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>{children}</div>
+);
+
+export const ChartsLater = () => <Empty>Les graphiques s'affichent sur 30 jours ou Tout.</Empty>;
+
+const COMPACT_MENU = "rounded-xl bg-secondary text-sm font-semibold text-accent-blue";
 
 // Menu natif : sur iPhone il ouvre la roue système, facile d'une main.
 export const Picker = <T extends string>({ label, value, options, onChange, compact }: {
@@ -44,7 +63,7 @@ export const Picker = <T extends string>({ label, value, options, onChange, comp
     <select
       value={value}
       onChange={e => onChange(e.target.value as T)}
-      className="w-full min-h-11 appearance-none rounded-xl bg-secondary pl-3 pr-8 text-sm font-semibold text-accent-blue"
+      className={`w-full min-h-11 appearance-none pl-3 pr-8 ${compact ? COMPACT_MENU : 'rounded-lg border border-accent-blue/40 bg-background/60 text-sm font-medium text-foreground'}`}
     >
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -98,6 +117,9 @@ export const Readout = ({ date, value, source, tone, onOpen }: {
 
 export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string };
 
+// Une semaine tient toujours entière : sinon lundi sortait de l'écran et le graphique semblait vide.
+const minWidth = (length: number, column = 46) => (length > 7 ? length * column : undefined);
+
 // Défile jusqu'à la donnée la plus récente quand tout ne tient pas à l'écran.
 const useScrollToEnd = (length: number) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -128,7 +150,7 @@ export const Chart = ({ data, kind, selected, onSelect, format }: {
     <div className="flex gap-2">
       <Axis top={values.length ? format(max) : ''} bottom={values.length ? format(min) : ''} />
       <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto">
-        <div className="relative" style={{ minWidth: data.length * 46 }}>
+        <div className="relative" style={{ minWidth: minWidth(data.length) }}>
           <div aria-hidden className="absolute inset-x-0 top-0 h-28 border-y border-dashed border-border" />
           {kind === 'line' && (
             <svg aria-hidden className="absolute inset-x-0 top-0 h-28 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -144,8 +166,12 @@ export const Chart = ({ data, kind, selected, onSelect, format }: {
                   className="group flex min-w-0 flex-1 flex-col items-center">
                   <span className="relative block h-28 w-full">
                     {d.value !== null && kind === 'bar' && d.value > 0 && (
-                      <span className="absolute bottom-0 left-1/2 w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
-                        style={{ height: `${Math.max((d.value / (max || 1)) * 92, 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
+                      <>
+                        <span className="absolute inset-x-0 whitespace-nowrap text-center text-[9px] leading-3 tabular-nums text-foreground"
+                          style={{ bottom: `${Math.max((d.value / (max || 1)) * 82, 4)}%` }}>{format(d.value)}</span>
+                        <span className="absolute bottom-0 left-1/2 w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
+                          style={{ height: `${Math.max((d.value / (max || 1)) * 82, 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
+                      </>
                     )}
                     {d.value !== null && kind === 'line' && (
                       <span className={`absolute left-1/2 block -translate-x-1/2 -translate-y-1/2 border-2 ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
@@ -179,19 +205,25 @@ export const PairChart = ({ data, onSelect }: {
 }) => {
   const scroller = useScrollToEnd(data.length);
   const max = Math.max(...data.flatMap(d => [d.planned, d.done]), 1);
-  const bar = (value: number, tone: Tone) => (
-    <span className="w-3 rounded-t-md" style={{ height: `${(value / max) * 92}%`, background: color(tone) }} />
+  const bar = (value: number, tone: Tone, text: string) => (
+    <span className="flex h-full w-[21px] flex-col items-center justify-end">
+      <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>
+      <span className="w-4 rounded-t-md" style={{ height: `${(value / max) * 82}%`, background: color(tone) }} />
+    </span>
   );
   return (
     <>
       <div className="flex gap-2">
         <Axis top={`${max}`} bottom="0" />
         <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto">
-          <div className="flex border-b border-border" style={{ minWidth: data.length * 46 }}>
+          <div className="flex border-b border-border" style={{ minWidth: data.length > 4 ? data.length * 60 : undefined }}>
             {data.map(d => (
               <button key={d.key} type="button" onClick={() => onSelect(d.key)} aria-label={d.aria}
                 className="flex min-w-0 flex-1 flex-col items-center active:brightness-125">
-                <span className="flex h-28 items-end gap-1">{bar(d.planned, 'planned')}{bar(d.done, d.done >= d.planned ? 'success' : 'warning')}</span>
+                <span className="flex h-28 items-end">
+                  {bar(d.planned, 'planned', 'text-muted-foreground')}
+                  {bar(d.done, d.done >= d.planned ? 'success' : 'warning', 'font-bold text-foreground')}
+                </span>
                 <span className="mt-1 h-4 whitespace-nowrap text-[10px] text-muted-foreground">{d.label}</span>
               </button>
             ))}

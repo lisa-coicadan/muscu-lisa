@@ -8,7 +8,7 @@ describe('graphiques — affichage direct', () => {
     expect(source).not.toMatch(/animate-|transition-(all|\[height|\[width)/);
   });
 
-  it.each([['StatsTab', 3], ['StatsTabClassic', 6], ['exercise/ExerciseProgressChart', 1]])('%s : chaque courbe et barre est sans animation', (name, count) => {
+  it.each([['StatsTabClassic', 6], ['exercise/ExerciseProgressChart', 1]])('%s : chaque courbe et barre est sans animation', (name, count) => {
     const source = readFileSync(`src/components/${name}.tsx`, 'utf-8');
     // Balises JSX réelles (suivies d'un attribut), pas les « <Line> » cités en commentaire.
     const series = source.match(/<(Line|Bar)(?=\s+[A-Za-z])[^\n]*(\n\s+[^\n]*)?/g) ?? [];
