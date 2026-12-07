@@ -139,6 +139,12 @@ export const DELETE_ACCOUNT_TEXT = [
 // Un instantané complet au plus une fois par semaine (plan §9.2) ; la base n'en garde que 5.
 export const SNAPSHOT_INTERVAL_DAYS = 7;
 
+/** La session gardée sur ce téléphone n'est plus reconnue par le serveur (déconnexion ailleurs, compte supprimé). */
+export const SESSION_EXPIRED = 'Reconnecte-toi.';
+export const SESSION_EXPIRED_DETAIL = 'Ta connexion a expiré. Tes séances sont toujours sur ce téléphone.';
+const isDeadSession = (e: { status?: number; code?: string; name?: string } | null | undefined) =>
+  !!e && (e.status === 401 || e.status === 403 || e.name === 'AuthSessionMissingError' || e.code === 'session_not_found' || e.code === 'user_not_found');
+
 export interface CloudAccountService {
   getSession(): Promise<AccountSession | null>;
   onSessionChange(cb: (s: AccountSession | null) => void): () => void;
@@ -268,12 +274,18 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       return error ? failAuth(error) : ok(undefined);
     }),
     signOut: () => guard(async (c) => {
-      const { error } = await c.auth.signOut();
+      // « local » : on déconnecte CE téléphone seulement, jamais les autres appareils du compte.
+      const { error } = await c.auth.signOut({ scope: 'local' });
       return error ? failAuth(error) : ok(undefined);
     }),
     getProfile: () => guard(async (c) => {
-      const { data: u } = await c.auth.getUser();
-      if (!u.user) return fail('Tu n’es pas connectée.');
+      const { data: u, error: userError } = await c.auth.getUser();
+      if (!u.user) {
+        // Pas de réseau : on le dit. Session refusée par le serveur : on l'oublie, pour ne pas rester « à moitié connectée ».
+        if (userError && !isDeadSession(userError)) return failAuth(userError);
+        try { await c.auth.signOut({ scope: 'local' }); } catch { /* déjà oubliée */ }
+        return fail(SESSION_EXPIRED, SESSION_EXPIRED_DETAIL);
+      }
       const { data, error } = await c.from('profiles').select('pseudo,import_completed_at,last_sync_at,consent_version').eq('user_id', u.user.id).maybeSingle();
       if (error) return fail('Impossible de lire ton profil pour le moment.');
       if (!data) return ok(null);

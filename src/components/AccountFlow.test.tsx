@@ -258,10 +258,20 @@ describe('parcours de compte', () => {
       render(<FriendsTab data={inApp()} service={svc} onLeft={() => order.push('efface')} />);
       await screen.findByText('Léa');
       click('Me déconnecter');
-      expect(screen.getByText(/seront effacées/)).toBeInTheDocument();
+      expect(screen.queryByText(/effacé/)).not.toBeInTheDocument();
       expect(order).toEqual([]);
-      click('Me déconnecter et effacer ce téléphone');
+      click('Oui, me déconnecter');
       await waitFor(() => expect(order).toEqual(['vérifie', 'déconnecte', 'efface']));
+    });
+
+    it('session refusée par le serveur : écran de connexion, jamais une page de compte à moitié remplie', async () => {
+      const onLeft = vi.fn();
+      const svc = member({ getProfile: async () => ({ ok: false, message: 'Reconnecte-toi.', detail: 'Ta connexion a expiré.' }) });
+      render(<FriendsTab data={inApp()} service={svc} onLeft={onLeft} />);
+      expect(await screen.findByRole('button', { name: /connecter/i })).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Reconnecte-toi.');
+      expect(screen.queryByText(/Dernière sauvegarde/)).not.toBeInTheDocument();
+      expect(onLeft).not.toHaveBeenCalled();
     });
 
     it('tout n’est pas parti : le dit, ne déconnecte pas, n’efface rien', async () => {
@@ -270,7 +280,7 @@ describe('parcours de compte', () => {
       render(<FriendsTab data={inApp()} service={svc} onLeft={onLeft} />);
       await screen.findByText('Léa');
       click('Me déconnecter');
-      click('Me déconnecter et effacer ce téléphone');
+      click('Oui, me déconnecter');
       expect(await screen.findByRole('alert')).toHaveTextContent('rien n’a été effacé');
       expect(signOut).not.toHaveBeenCalled();
       expect(onLeft).not.toHaveBeenCalled();

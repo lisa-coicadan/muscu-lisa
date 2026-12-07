@@ -11,7 +11,7 @@ import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
-  suggestPseudo, validateSignup, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
+  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -227,13 +227,16 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       setSession(s);
       const p = await svc.getProfile();
       if (!alive) return;
-      if (!p.ok) { setMessage(errMsg(p)); setView('account'); return; }
+      if (!p.ok) {
+        if ((p as { message: string }).message === SESSION_EXPIRED) { setSession(null); setMessage(errMsg(p)); setView('login'); return; }
+        setMessage(errMsg(p)); setView('account'); return;
+      }
       if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       setView(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
     })();
-    const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(homeView); } });
+    const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(initialView ?? 'login'); } });
     return () => { alive = false; off(); };
   }, [svc, isDemoMode]);
 
@@ -458,6 +461,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 
   // Depuis l'appli : se déconnecter efface le téléphone, seulement si tout est relu dans le compte (plan §13).
   const doLeave = () => guarded(async () => {
+    const still = await svc.getProfile();
+    if (still.ok === false && still.message === SESSION_EXPIRED) { setSession(null); reset('login'); setMessage(errMsg(still)); return; }
     const checked = await svc.checkAllSent(data);
     if (!checked.ok) { setMessage(errMsg(checked)); return; }
     const r = await svc.signOut();
@@ -573,13 +578,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 
   if (view === 'leave') {
     return (
-      <Shell title="Me déconnecter">
-        <div className="flex flex-col gap-3 text-sm text-foreground leading-relaxed">
-          <p>Les données de ce téléphone seront effacées et tu reviendras à la toute première page.</p>
-          <p>Elles restent dans ton compte : reconnecte-toi pour les retrouver. Avant d’effacer, on vérifie que tout est bien arrivé.</p>
-        </div>
+      <Shell title="Te déconnecter ?">
         <ErrorLine message={message} />
-        <button type="button" className={primaryBtn} disabled={busy} onClick={doLeave}>{busy ? 'Vérification…' : 'Me déconnecter et effacer ce téléphone'}</button>
+        <button type="button" className={primaryBtn} disabled={busy} onClick={doLeave}>{busy ? 'Vérification…' : 'Oui, me déconnecter'}</button>
         <button type="button" className={linkBtn} disabled={busy} onClick={() => reset('account')}>Annuler</button>
       </Shell>
     );

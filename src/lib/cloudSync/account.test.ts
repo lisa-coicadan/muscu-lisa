@@ -203,3 +203,23 @@ describe('interrupteur de lancement', () => {
     expect(cloudAccountsAvailable('dev', { url: 'x' })).toBe(false);
   });
 });
+
+describe('session et déconnexion', () => {
+  it('se déconnecter ne touche que ce téléphone', async () => {
+    const { client, auth } = fakeClient();
+    await make(client).signOut();
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+  it('session refusée par le serveur : oubliée, et on demande de se reconnecter', async () => {
+    const { client, auth } = fakeClient({ getUser: async () => ({ data: { user: null }, error: { status: 403, code: 'session_not_found' } }) });
+    const r = await make(client).getProfile();
+    expect(r).toMatchObject({ ok: false, message: 'Reconnecte-toi.' });
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+  it('pas de réseau : on garde la session', async () => {
+    const signOut = vi.fn(async () => ({ error: null }));
+    const { client } = fakeClient({ getUser: async () => ({ data: { user: null }, error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' } }), signOut });
+    expect(await make(client).getProfile()).toMatchObject({ ok: false, message: 'Pas de connexion.' });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+});
