@@ -127,7 +127,9 @@ describe('Stats — résumé et onglets', () => {
     openTab('Volume');
     expect(picked()).toBe('1 mois');
     pick('Tout');
-    expect(screen.getByRole('button', { name: /^Nouveaux records/ })).toHaveTextContent('depuis le début');
+    // « Tout » : pas de période d'avant, donc pas de « nouveaux » records, mais la liste de tous.
+    expect(screen.queryByRole('button', { name: /^Nouveaux records/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Tous les records' })).toBeInTheDocument();
     openTab('Régularité');
     expect(picked()).toBe('Tout');
     expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
@@ -169,10 +171,23 @@ describe('Stats — résumé et onglets', () => {
     openTab('Régularité');
     expect(picked()).toBe('1 mois');
     expect(screen.queryByRole('button', { name: '1 sem' })).not.toBeInTheDocument();
-    expect(screen.getByText('Pas faite depuis')).toBeInTheDocument();
+    expect(screen.getByText('Séance non réalisée depuis')).toBeInTheDocument();
     pick('3 mois');
     openTab('Volume');
     expect(screen.queryByRole('button', { name: /^Séance du .*séries faites/ })).not.toBeInTheDocument();
+  });
+
+  it('séries : le choix et la moyenne côte à côte, « fait » en vert ; records anciens grisés avec leur gain', () => {
+    demoStats();
+    openTab('Volume');
+    const average = screen.getByText('par séance').parentElement!;
+    expect(average).toHaveTextContent('Moyenne');
+    expect(average.querySelector('.text-success')).not.toBeNull();
+    expect(screen.getByText('séries faites / prévues').parentElement!.querySelector('.text-success')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
+    const older = screen.getByRole('list', { name: 'Records plus anciens' });
+    expect(older.className).toContain('opacity-60');
+    expect(older.querySelector('button')).toHaveTextContent(/avant .*\+[\d,]+ kg/);
   });
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
@@ -276,7 +291,7 @@ describe('Stats — du record à l\'historique', () => {
       id, date, workoutTypeId: 'a', workoutTypeName: 'Upper', startTime: 0,
       sets: [{ exerciseId: 'e', exerciseName: 'Élévations latérales', equipment: 'halteres' as const, unilateral: true, setNumber: 1, reps: 8, weight, completed: true }],
     });
-    render(<StatsTab data={{ ...DEFAULT_APP_DATA, sessions: [session('1', day(60), 5), session('2', day(2), 7)] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, sessions: [session('1', day(45), 5), session('2', day(2), 7)] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
     openTab('Volume');
     fireEvent.click(screen.getByRole('list', { name: 'Nouveaux records' }).querySelector('button')!);
     expect(screen.queryByText("Pas encore d'historique")).not.toBeInTheDocument();

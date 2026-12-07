@@ -97,15 +97,17 @@ function marksByExercise(data: AppData, today: string): Map<string, Mark[]> {
 
 const bestMark = (marks: Mark[]) => marks.reduce<Mark | null>((best, m) => (!best || m.value > best.value ? m : best), null);
 
-// Exercices (variante d'équipement comprise) dont le 1RM estimé de la période dépasse le record
-// d'avant (sur « Tout » : celui de la toute première séance). Un premier repère n'est pas un record. null = rien à comparer.
+// Exercices (variante d'équipement comprise) dont le meilleur 1RM estimé de la période dépasse celui
+// de la période de même durée juste avant. null = rien à comparer (toujours le cas sur « Tout »).
 export type NewRecord = { name: string; value: number; previous: number; date: string; sessionId: string };
 
 export function newRecords(data: AppData, today: string, period: Period = 'month'): NewRecord[] | null {
+  const start = periodStart(period, today);
+  if (!start) return null;
+  const previousStart = periodStart(period, addDays(start, -1))!;
   let comparable = false;
   const records = [...marksByExercise(data, today)].flatMap(([name, marks]) => {
-    const start = periodStart(period, today) ?? addDays(marks.reduce((d, m) => (m.date < d ? m.date : d), marks[0].date), 1);
-    const before = bestMark(marks.filter(m => m.date < start));
+    const before = bestMark(marks.filter(m => m.date >= previousStart && m.date < start));
     if (!before) return [];
     comparable = true;
     const recent = bestMark(marks.filter(m => m.date >= start));
@@ -126,7 +128,10 @@ export function olderRecords(data: AppData, today: string, period: Period = 'mon
       const firstDate = marks.reduce((d, m) => (m.date < d ? m.date : d), marks[0].date);
       const first = bestMark(marks.filter(m => m.date === firstDate))!;
       const best = bestMark(marks)!;
-      return !recent.has(name) && best.value > first.value ? [{ name, ...best }] : [];
+      if (recent.has(name) || best.value <= first.value) return [];
+      // Le record qu'il a battu : le meilleur d'avant sa date.
+      const previous = bestMark(marks.filter(m => m.date < best.date && m.value < best.value))!.value;
+      return [{ name, ...best, previous }];
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 }

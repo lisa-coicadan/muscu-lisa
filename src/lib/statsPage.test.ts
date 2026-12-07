@@ -29,16 +29,19 @@ describe('résumé', () => {
     expect(weekCounts(d, TODAY)).toEqual({ strength: 1, cardio: 1 });
   });
 
-  it('ne compte comme record que le dépassement d\'un record antérieur aux 30 jours', () => {
+  it('ne compte comme record que le dépassement d\'un record des 30 jours d\'avant', () => {
     expect(newRecords30d(data({ sessions: [session('1', '2026-12-01', 80)] }), TODAY)).toBeNull();
-    expect(newRecords30d(data({ sessions: [session('1', '2026-09-01', 60), session('2', '2026-12-01', 80)] }), TODAY)).toBe(1);
-    expect(newRecords30d(data({ sessions: [session('1', '2026-09-01', 80), session('2', '2026-12-01', 80)] }), TODAY)).toBe(0);
+    expect(newRecords30d(data({ sessions: [session('1', '2026-11-01', 60), session('2', '2026-12-01', 80)] }), TODAY)).toBe(1);
+    // Plus vieux que les 30 jours d'avant : rien à comparer ; et « Tout » n'a pas de période d'avant.
+    expect(newRecords30d(data({ sessions: [session('1', '2026-09-01', 60), session('2', '2026-12-01', 80)] }), TODAY)).toBeNull();
+    expect(newRecords(data({ sessions: [session('1', '2026-11-01', 60), session('2', '2026-12-01', 80)] }), TODAY, 'all')).toBeNull();
+    expect(newRecords30d(data({ sessions: [session('1', '2026-11-01', 80), session('2', '2026-12-01', 80)] }), TODAY)).toBe(0);
   });
 });
 
 describe('liste des records', () => {
   it('dit quel exercice, de combien à combien, et dans quelle séance', () => {
-    const d = data({ sessions: [session('1', '2026-09-01', 60), session('2', '2026-12-01', 80)] });
+    const d = data({ sessions: [session('1', '2026-11-01', 60), session('2', '2026-12-01', 80)] });
     expect(newRecords(d, TODAY)).toMatchObject([{ name: expect.stringContaining('Squat'), sessionId: '2', date: '2026-12-01' }]);
     const [r] = newRecords(d, TODAY)!;
     expect(r.value).toBeGreaterThan(r.previous);

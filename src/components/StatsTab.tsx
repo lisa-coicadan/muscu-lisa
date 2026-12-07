@@ -175,7 +175,9 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const recordList = newRecords(data, today, period);
   const olderPRs = olderRecords(data, today, period);
   const records = recordList?.length ?? null;
-  const recordSpan = period === 'all' ? 'depuis le début' : `sur ${PERIOD_LABELS[period]}`;
+  const recordSpan = `sur ${PERIOD_LABELS[period]}`;
+  // Sur « Tout », il n'y a pas de période d'avant : tous les records, sans « nouveaux ».
+  const showOlder = allRecords || period === 'all';
   const histories = trackedMovements.map(name => ({ name, points: forceHistory(data, name, resolveBodyWeightAtDate(data.bodyWeightLogs, today)) }));
   const gain = averageGain(histories.map(h => h.points), today);
   const gainRows = histories.flatMap(({ name, points }) => {
@@ -206,6 +208,23 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" />
   ) : null;
 
+  // Même ligne pour les records récents et anciens.
+  const recordRow = (r: { name: string; value: number; previous: number; date: string }) => (
+    <li key={r.name}>
+      <button type="button" onClick={() => openVariantHistory(r.name)}
+        className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm text-foreground">{r.name}</span>
+          <span className="block text-[11px] text-muted-foreground">{ago(r.date)} · avant {frWeight(r.previous, r.name)}</span>
+        </span>
+        <span className="shrink-0 text-right tabular-nums">
+          <span className="block text-base font-bold text-foreground">{frWeight(r.value, r.name)}</span>
+          <span className="block text-xs font-semibold text-success">{signedKg(r.value - r.previous)}</span>
+        </span>
+        <span aria-hidden className="shrink-0 text-accent-blue">›</span>
+      </button>
+    </li>
+  );
   return (
     <>
     {sheet}
@@ -320,7 +339,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         )}
         {view === 'Volume' && (
           <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
-            recordsTile={<Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
+            recordsTile={period === 'all' ? undefined : <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
               hint={records === null ? 'pas encore de repère' : `${recordSpan}\u00a0›`}
               onClick={records === null ? undefined : () => setJumpToRecords(true)} />} />
         )}
@@ -420,52 +439,25 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             <Trophy size={16} className="text-muted-foreground" />
             <h3 className="text-sm font-semibold text-foreground">Records</h3>
           </div>
-          <p className="pt-1 text-[11px] text-muted-foreground">1RM estimé · battus {recordSpan}</p>
-          {!recordList?.length && <p className="py-3 text-xs text-muted-foreground">Aucun record battu {recordSpan}.</p>}
-          <ul aria-label="Nouveaux records" className="divide-y divide-border/40">
-            {recordList?.map(r => (
-              <li key={r.name}>
-                <button type="button" onClick={() => openVariantHistory(r.name)}
-                  className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-foreground">{r.name}</span>
-                    <span className="block text-[11px] text-muted-foreground">{ago(r.date)} · avant {frWeight(r.previous, r.name)}</span>
-                  </span>
-                  <span className="shrink-0 text-right tabular-nums">
-                    <span className="block text-base font-bold text-foreground">{frWeight(r.value, r.name)}</span>
-                    <span className="block text-xs font-semibold text-success">{signedKg(r.value - r.previous)}</span>
-                  </span>
-                  <span aria-hidden className="shrink-0 text-accent-blue">›</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {allRecords && (
+          <p className="pt-1 text-[11px] text-muted-foreground">1RM estimé{period !== 'all' && ` · battus ${recordSpan}`}</p>
+          {period !== 'all' && (
             <>
-              <p className="border-t border-border pt-3 text-[11px] text-muted-foreground">Records plus anciens, toute la période</p>
-              <ul aria-label="Records plus anciens" className="divide-y divide-border/40">
-                {olderPRs.map(pr => (
-                  <li key={pr.name}>
-                    <button type="button" onClick={() => openVariantHistory(pr.name)}
-                      className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm text-foreground">{pr.name}</span>
-                        <span className="block text-[11px] text-muted-foreground">
-                          <span className="text-sm font-bold text-foreground">{pr.reps} × {frWeight(pr.weight, pr.name)}</span> · {ago(pr.date)}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right tabular-nums">
-                        <span className="block text-base font-bold text-foreground">{frWeight(pr.value, pr.name)}</span>
-                        <span className="block text-[11px] text-muted-foreground">estimé</span>
-                      </span>
-                      <span aria-hidden className="shrink-0 text-accent-blue">›</span>
-                    </button>
-                  </li>
-                ))}
+              {!recordList?.length && <p className="py-3 text-xs text-muted-foreground">Aucun record battu {recordSpan}.</p>}
+              <ul aria-label="Nouveaux records" className="divide-y divide-border/40">
+                {recordList?.map(recordRow)}
               </ul>
             </>
           )}
-          {olderPRs.length > 0 && (
+          {showOlder && (
+            <>
+              {period !== 'all' && <p className="border-t border-border pt-3 text-[11px] text-muted-foreground">Records plus anciens, toute la période</p>}
+              <ul aria-label={period === 'all' ? 'Tous les records' : 'Records plus anciens'}
+                className={`divide-y divide-border/40 ${period === 'all' ? '' : 'opacity-60'}`}>
+                {olderPRs.map(recordRow)}
+              </ul>
+            </>
+          )}
+          {period !== 'all' && olderPRs.length > 0 && (
             <button type="button" aria-expanded={allRecords} onClick={() => setAllRecords(v => !v)}
               className="btn-secondary-outline mt-2 min-h-11 w-full rounded-xl text-xs font-semibold">
               {allRecords ? 'Voir moins' : `Voir plus (${olderPRs.length})`}

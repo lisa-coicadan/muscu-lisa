@@ -67,7 +67,7 @@ describe('à l\'écran : comportements qui tiennent', () => {
 
 describe('calculs : cas limites qui tiennent', () => {
   it('une série ratée n\'est jamais un record', () => {
-    const d = data({ sessions: [session('1', '2026-09-01'), session('2', '2026-12-08', [set({ weight: 200, failed: true })])] });
+    const d = data({ sessions: [session('1', '2026-11-01'), session('2', '2026-12-08', [set({ weight: 200, failed: true })])] });
     expect(newRecords(d, TODAY)).toEqual([]);
   });
   it('deload et test de max sont hors du prévu / réalisé', () => {
@@ -110,7 +110,7 @@ describe('défauts trouvés à l\'audit, corrigés', () => {
     const pompes = [set({ exerciseName: 'Pompes', weight: 0, reps: 10 })];
     const d = data({
       bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }, { date: '2026-12-01', weight: 61 }],
-      sessions: [session('1', '2026-09-01', pompes), session('2', '2026-12-08', pompes)],
+      sessions: [session('1', '2026-11-01', pompes), session('2', '2026-12-08', pompes)],
     });
     expect(newRecords(d, TODAY)).toEqual([]);
   });
@@ -162,7 +162,7 @@ describe('ajouts après l\'audit', () => {
     expect(tile('Semaines à l\'objectif')).toHaveTextContent('2/2'); // l'ancien objectif (1) vaut pour le passé
     expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
     expect(tile('Plus longue pause')).toHaveTextContent('8 jours');
-    expect(tile('Pas faite depuis')).toHaveTextContent('9 j');
+    expect(tile('Séance non réalisée depuis')).toHaveTextContent('9 j');
   });
 
   it('camembert : une seule séance faite = disque plein, les autres nommées dessous', () => {

@@ -1833,4 +1833,6 @@ _Rien en attente : chaque modification a sa fiche._
 5. Les charges sont en blanc et écrites avec une virgule.
 6. Force : toucher plusieurs points sur iPhone, aucun ne bouge de côté. Ordonnées en chiffres ronds.
 7. Volume, « 3 mois » ou « Tout » : les séries sont regroupées par semaine.
-8. Régularité : pas de « 1 sem » ; la case « Pas faite depuis ».
+8. Régularité : pas de « 1 sem » ; la case « Séance non réalisée depuis ».
+9. Volume : sous les séries, le choix à gauche et la moyenne à droite, « fait » en vert. Toucher une barre puis « Voir » ouvre la séance.
+10. Volume, records : « 1 sem », « 1 mois », « 3 mois » comparent à la même durée juste avant. « Voir plus » : anciens grisés avec « +X kg ». « Tout » : liste de tous les records, sans case « Nouveaux records ».

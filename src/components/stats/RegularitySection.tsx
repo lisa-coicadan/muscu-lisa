@@ -26,7 +26,7 @@ const RegularitySection = ({ data, today, period: chosen, onPeriod }: {
             hint={weeks ? (period === 'all' ? 'depuis le début' : period === 'quarter' ? '13 dernières semaines' : '4 dernières semaines') : 'aucun objectif défini'} />
           <Tile label="Plus longue pause" value={pause === null ? '—' : plural(pause, 'jour')}
             hint={periodLabel} />
-          <Tile label="Pas faite depuis"
+          <Tile label="Séance non réalisée depuis"
             value={!neglected ? '—' : neglected.days === null ? 'jamais' : neglected.days === 0 ? "aujourd'hui" : `${neglected.days} j`}
             hint={neglected?.name ?? 'pas encore de données'} />
         </Tiles>

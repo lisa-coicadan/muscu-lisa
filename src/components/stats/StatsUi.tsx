@@ -108,8 +108,8 @@ export const Empty = ({ children }: { children: ReactNode }) => (
 );
 
 export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
-  date: string; value: string; source: string; tone: Tone; onOpen?: () => void; note?: ReactNode;
-  average?: { value: string; source: string };
+  date: string; value: ReactNode; source: string; tone: Tone; onOpen?: () => void; note?: ReactNode;
+  average?: { value: ReactNode; source: string };
 }) => (
   <div className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-2.5" aria-live="polite">
     <div className="min-w-0 flex-1">
@@ -242,6 +242,10 @@ export const Legend = ({ items }: { items: { label: string; tone: Tone }[] }) =>
 
 // Prévu (gris) à côté du réalisé (vert), une paire par séance. Peu de séances : toucher ouvre la
 // séance. Beaucoup : les paires s'affinent pour tenir à l'écran, toucher affiche le détail.
+const pair = (done: number, planned: number) => (
+  <><span className="text-success">{done.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</span> / {planned.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</>
+);
+
 export const PairChart = ({ data, onOpen }: {
   data: { key: string; label: string; planned: number; done: number; aria: string }[]; onOpen?: (key: string) => void;
 }) => {
@@ -249,6 +253,7 @@ export const PairChart = ({ data, onOpen }: {
   const dense = data.length > DENSE;
   const selected = data.find(d => d.key === picked) ?? data[data.length - 1];
   const max = Math.max(...data.flatMap(d => [d.planned, d.done]), 1);
+  const mean = (k: 'planned' | 'done') => data.reduce((sum, d) => sum + d[k], 0) / data.length;
   const bar = (value: number, tone: Tone, text: string, alpha = 1) => (
     <span className={`flex h-full flex-col items-center justify-end ${dense ? 'min-w-0 flex-1' : 'w-[21px]'}`}>
       {!dense && <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>}
@@ -259,8 +264,8 @@ export const PairChart = ({ data, onOpen }: {
     <>
       <div className="flex border-b border-border">
         {data.map(d => (
-          <button key={d.key} type="button" onClick={() => (dense || !onOpen ? setPicked(d.key) : onOpen(d.key))} aria-label={d.aria}
-            aria-pressed={dense || !onOpen ? d.key === selected.key : undefined}
+          <button key={d.key} type="button" onClick={() => setPicked(d.key)} aria-label={d.aria}
+            aria-pressed={d.key === selected.key}
             className={`flex min-w-0 flex-1 flex-col items-center active:brightness-125 ${dense && d.key !== selected.key ? 'opacity-60' : ''}`}>
             <span className={`flex h-28 items-end justify-center ${dense ? 'w-full px-px' : ''}`}>
               {bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}
@@ -275,10 +280,9 @@ export const PairChart = ({ data, onOpen }: {
           <span>{data[0].label}</span><span>{data[data.length - 1].label}</span>
         </p>
       )}
-      {(dense || !onOpen) && (
-        <Readout date={onOpen ? selected.label : `Semaine du ${selected.label}`} value={`${selected.done} / ${selected.planned}`} tone="neutral"
-          source="séries faites / prévues" onOpen={onOpen && (() => onOpen(selected.key))} />
-      )}
+      <Readout date={onOpen ? selected.label : `Semaine du ${selected.label}`} value={pair(selected.done, selected.planned)} tone="neutral"
+        source="séries faites / prévues" onOpen={onOpen && (() => onOpen(selected.key))}
+        average={{ value: pair(mean('done'), mean('planned')), source: onOpen ? 'par séance' : 'par semaine' }} />
       <Legend items={[{ label: 'Prévu', tone: 'muted' }, { label: 'Réalisé', tone: 'success' }]} />
     </>
   );
