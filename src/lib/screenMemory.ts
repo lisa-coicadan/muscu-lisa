@@ -3,7 +3,7 @@
 // compris), pour la montrer sous la page qui glisse. Copie du DOM uniquement : rien n'est
 // recalculé, rien n'est écrit dans les données.
 
-export type ScreenId = 'calendar:month' | 'stats:main' | 'seance:select' | 'seance:recap' | 'seance:cardio';
+export type ScreenId = 'calendar:month' | 'stats:main' | 'seance:select' | 'seance:recap' | 'seance:cardio' | 'compte:main';
 
 export interface ScreenSnapshot {
   node: HTMLElement;

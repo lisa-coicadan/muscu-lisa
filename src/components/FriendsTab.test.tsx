@@ -49,4 +49,28 @@ describe('onglet Amis, pages secondaires du compte', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
     expect(screen.queryByRole('button', { name: 'Supprimer mon compte' })).not.toBeInTheDocument();
   });
+
+  it('balayage depuis une page du compte : elle glisse jusqu’au bout puis « Mon compte » apparaît, sans rebond', async () => {
+    const connected = {
+      getSession: async () => ({ userId: 'u1', email: 'moi@ex.fr' }),
+      onSessionChange: () => () => {},
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Moi', importCompletedAt: '2026-01-01T10:00:00Z', lastSyncAt: null, consentVersion: '1' } }),
+      lastSuccessfulSyncAt: () => null,
+      isAdmin: async () => false,
+    } as unknown as CloudAccountService;
+    render(<FriendsTab data={DEFAULT_APP_DATA} service={connected} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mes données personnelles' }));
+    const panel = screen.getByText('Tes données personnelles').closest('.fixed') as HTMLElement;
+    const at = (x: number) => ({ touches: [{ clientX: x, clientY: 200 }], changedTouches: [{ clientX: x, clientY: 200 }] });
+    fireEvent.touchStart(panel, at(5));
+    fireEvent.touchMove(panel, at(100));
+    fireEvent.touchMove(panel, at(320));
+    fireEvent.touchEnd(panel, at(320));
+    // La page continue vers la droite au lieu de revenir en arrière.
+    expect(panel.style.transform).toBe(`translateX(${window.innerWidth}px)`);
+    expect(await screen.findByRole('button', { name: 'Supprimer mon compte' })).toBeInTheDocument();
+    expect(panel.style.transform).toBe('');
+    expect(panel.style.transition).toBe('none');
+  });
 });

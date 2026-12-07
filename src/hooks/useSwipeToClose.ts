@@ -32,6 +32,8 @@ export function useSwipeToClose({ onClose, closeDelayMs = 220, canClose, onBlock
   const [dragActive, setDragActive] = useState(false);
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
+  // La page qui reste montée après la fermeture (page du compte) reprend sa place d'un coup, sans re-glisser.
+  const [instant, setInstant] = useState(false);
   // Vrai du début du glissement jusqu'à ce que la page soit revenue en place (ou partie) :
   // c'est le moment où ce qu'il y a dessous se voit.
   const [revealing, setRevealing] = useState(false);
@@ -69,6 +71,7 @@ export function useSwipeToClose({ onClose, closeDelayMs = 220, canClose, onBlock
     const onStart = (e: TouchEvent) => {
       if (closingRef.current) return;
       cancel();
+      setInstant(false);
       if (e.touches.length !== 1) return;
       // Une fenêtre de confirmation ouverte dans la page bloque le geste.
       if (panel.querySelector('[role="dialog"], [role="alertdialog"]')) return;
@@ -139,6 +142,7 @@ export function useSwipeToClose({ onClose, closeDelayMs = 220, canClose, onBlock
       optionsRef.current.onClose();
       closingRef.current = false;
       setClosing(false);
+      setInstant(true);
       setDragX(0);
       setRevealing(false);
     }, closeDelayMs);
@@ -152,7 +156,7 @@ export function useSwipeToClose({ onClose, closeDelayMs = 220, canClose, onBlock
     revealing,
     panelStyle: {
       transform: dragX ? `translateX(${dragX}px)` : undefined,
-      transition: dragActive ? 'none' : 'transform 0.22s ease-out',
+      transition: dragActive || instant ? 'none' : 'transform 0.22s ease-out',
       touchAction: 'pan-y' as const,
     },
   };

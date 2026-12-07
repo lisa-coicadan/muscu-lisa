@@ -3,6 +3,7 @@ import { ChevronLeft, UserRound, Users } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
+import { rememberScreen } from '@/lib/screenMemory';
 import type { AppData } from '@/lib/types';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
 
@@ -13,6 +14,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   const [open, setOpen] = useState(!!props.reconnect);
   // Page secondaire du compte ouverte : la flèche et le glissement reviennent d'abord à « Mon compte ».
   const subBack = useRef<(() => void) | null>(null);
+  const [onSub, setOnSub] = useState(false);
   const goBack = () => { if (subBack.current) subBack.current(); else setOpen(false); };
   const available = props.available ?? cloudAccountsAvailable();
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
@@ -39,15 +41,15 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
       {open && (
         <SwipeBackScreen
           className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-slide-up"
-          onClose={() => setOpen(false)}
-          canClose={() => !subBack.current}
-          onBlocked={() => subBack.current?.()}
+          onClose={goBack}
+          under={onSub ? 'compte:main' : undefined}
+          fixed
         >
           <button type="button" aria-label="Retour" onClick={goBack} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground">
             <ChevronLeft size={22} />
           </button>
-          <div className="onb">
-            <AccountFlow {...props} allowSignup embedded onSubPage={(back) => { subBack.current = back; }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
+          <div className="onb" onClickCapture={(e) => { if (!subBack.current) rememberScreen('compte:main', e.currentTarget.parentElement!); }}>
+            <AccountFlow {...props} allowSignup embedded onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
           </div>
         </SwipeBackScreen>
       )}

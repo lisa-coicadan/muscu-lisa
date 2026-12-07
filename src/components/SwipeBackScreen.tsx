@@ -15,6 +15,8 @@ interface SwipeBackScreenProps {
   /** Page sur laquelle on revient : montrée dessous pendant le glissement. */
   under?: ScreenId;
   className?: string;
+  /** Page déjà en plein écran fixe : elle ne doit pas être repositionnée pendant le glissement. */
+  fixed?: boolean;
   children: ReactNode;
 }
 
@@ -30,7 +32,7 @@ const LIFTED: CSSProperties = {
 // composant plutôt que le hook seul : l'état du glissement disparaît avec la page, il ne
 // peut pas laisser la suivante décalée hors de l'écran. Quand deux pages se succèdent au
 // même endroit de l'arbre, leur donner des `key` différentes.
-const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, children }: SwipeBackScreenProps) => {
+const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, fixed = false, children }: SwipeBackScreenProps) => {
   const { panelRef, panelStyle, dragX, dragging, revealing } = useSwipeToClose({
     onClose: () => {
       if (under && recallScreen(under)) markRevealed(under);
@@ -58,7 +60,7 @@ const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, c
         // `bg-background` seulement pendant le glissement ; une page qui a déjà son fond
         // (Réglages) le garde tel quel.
         className={snapshot ? `${memory.className} bg-background` : memory.className}
-        style={snapshot ? { ...panelStyle, ...LIFTED } : panelStyle}
+        style={snapshot ? { ...panelStyle, ...(fixed ? { boxShadow: LIFTED.boxShadow } : LIFTED) } : panelStyle}
       >
         {children}
       </div>
