@@ -12,6 +12,7 @@ import { getEmomConfig, getEmomWeight } from '../src/lib/emom';
 import { getDropSetConfig, getDropSetStage } from '../src/lib/dropset';
 import { generateRampPlan } from '../src/lib/oneRepMaxTest';
 import { roundWeightSmart } from '../src/lib/weightRounding';
+import { buildSessionPlan } from '../src/lib/sessionPlan';
 
 // ------------------------------------------------------------------------------ Outils
 
@@ -531,6 +532,58 @@ export function jeuDebut(): AppData {
 const enveloppe = (data: AppData, now: Date) =>
   JSON.stringify({ __app: 'fittrack', __version: 1, exportedAt: now.toISOString(), data }, null, 2);
 
+// ------------------------------------------------------- 08 · Page Statistiques
+
+// Le jeu complet, plus ce que seule la page Statistiques regarde : le prévu gardé au démarrage
+// (fait, remplacé, sauté, incomplet) sur les séances des 4 dernières semaines, les plus anciennes
+// restant sans, et de l'activité le jour même pour la vue « 1 sem. ».
+export function jeuStatistiques(now: Date = new Date()): AppData {
+  const { jour, heure } = outils(now);
+  const data = jeuComplet(now);
+
+  const modele = data.sessions.filter(s => s.workoutTypeId === 't-squat' && !s.isDeload).slice(-1)[0];
+  const aujourdhui: SessionLog = {
+    ...modele,
+    id: 's-aujourdhui',
+    date: jour(0),
+    startTime: heure(0, 8),
+    endTime: heure(0, 9),
+    duration: 60,
+    notes: undefined,
+    // Un peu plus lourd que la dernière fois : un point vert et un nouveau record.
+    sets: modele.sets.map(s => (s.isWarmup ? s : { ...s, weight: s.weight + 2.5 })),
+  };
+
+  let rang = 0;
+  const sessions = [...data.sessions, aujourdhui].map(s => {
+    if (s.date < jour(-27) || s.isDeload || s.sets.some(x => x.isTestMax)) return s;
+    const plan = buildSessionPlan(s.sets);
+    const cas = rang++ % 4; // 0 tout fait, 1 sauté, 2 remplacé, 3 incomplet
+    const dernier = plan[plan.length - 1].exerciseId;
+    const sets = s.sets.map(set => {
+      if (set.exerciseId !== dernier) return set;
+      if (cas === 1) return { ...set, completed: false };
+      if (cas === 2) return { ...set, exerciseName: 'Exercice de remplacement' };
+      return set;
+    });
+    if (cas === 3) {
+      const i = sets.map(x => x.completed && !x.isWarmup && !x.dropSetStage).lastIndexOf(true);
+      sets[i] = { ...sets[i], completed: false };
+    }
+    return { ...s, plan, sets };
+  });
+
+  return {
+    ...data,
+    sessions,
+    experienceMode: 'complete',
+    cardioSessions: [
+      ...data.cardioSessions!,
+      { id: 'c-aujourdhui', date: jour(0), activityType: 'Course à pied', durationMinutes: 30, distanceKm: 5.1, difficulty: 5 },
+    ],
+  };
+}
+
 export function fichiersDeTest(now: Date = new Date()): Record<string, string> {
   return {
     '01-complet.json': enveloppe(jeuComplet(now), now),
@@ -541,5 +594,6 @@ export function fichiersDeTest(now: Date = new Date()): Record<string, string> {
     '05-debut-sans-historique.json': enveloppe(jeuDebut(), now),
     '06-fichier-abime.json': '{ “workoutTypes”: [], “sessions”: [] }\n',
     '07-mauvais-fichier.json': '{ "recette": "crêpes", "oeufs": 3 }\n',
+    '08-statistiques.json': enveloppe(jeuStatistiques(now), now),
   };
 }

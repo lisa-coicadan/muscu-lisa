@@ -28,7 +28,21 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByText('Nouveaux records')).toBeInTheDocument();
     expect(screen.getByText('Records Force')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Période' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Ajouter un vrai 1RM/ }).length).toBeGreaterThan(0);
+    // Le « +1RM » est dans la ligne dépliée de chaque mouvement.
+    fireEvent.click(screen.getAllByRole('button', { name: /^Squat/, expanded: false })[0]);
+    expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM pour Squat' })).toBeInTheDocument();
+  });
+
+  it('chaque case du résumé se déplie sur ce qu\'elle compte', () => {
+    demoStats();
+    const records = screen.getByRole('button', { name: /Nouveaux records/ });
+    const count = Number(records.textContent!.match(/\+(\d+?)30 derniers/)?.[1] ?? 0);
+    fireEvent.click(records);
+    expect(records).toHaveAttribute('aria-expanded', 'true');
+    const list = screen.getByRole('region', { name: "En un coup d'œil" }).querySelectorAll('li');
+    expect(list.length).toBe(Math.max(count, 1));
+    fireEvent.click(screen.getByRole('button', { name: /Séances muscu/ }));
+    expect(records).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('mode Simple : trois onglets, sans Force', () => {

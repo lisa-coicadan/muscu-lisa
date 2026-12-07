@@ -3,7 +3,7 @@ import type { AppData, SessionLog } from '@/lib/types';
 import { formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import { averageLevel, forceHistory, movementLevel, shortDate, ForcePoint } from '@/lib/statsPage';
+import { averageLevel, forceHistory, movementLevel, shortDate, trendTones, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Legend, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
@@ -29,6 +29,10 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((p, i) => ({ ...p, key: `${p.kind}-${p.date}-${i}` }));
   const selected = points.find(p => p.key === picked) ?? points[points.length - 1];
+  // Le vrai 1RM testé (losange) n'entre pas dans la comparaison des estimations.
+  const tones = trendTones(points.map(p => (p.kind === 'tested' ? null : p.value)));
+  const toneOf = (p: { kind: string; key: string }) =>
+    p.kind === 'tested' ? 'success' : tones[points.findIndex(x => x.key === p.key)];
 
   const levelHint = !data.gender || !data.bodyWeightLogs?.length
     ? 'profil et poids à renseigner'
@@ -61,7 +65,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
 
       <ChartCard title="Progression 1RM estimé" subtitle="Tout l'historique disponible">
         {current ? (
-          <Picker label="Exercice affiché" tone="violet" value={current.name}
+          <Picker label="Exercice affiché" value={current.name}
             onChange={name => { setMovement(name); setPicked(undefined); }}
             options={movements.map(m => ({ value: m, label: m }))} />
         ) : null}
@@ -69,18 +73,20 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise }: {
           <Empty>{movements.length ? 'Pas encore de données pour cet exercice.' : 'Choisis tes exercices suivis en Force dans Réglages.'}</Empty>
         ) : (
           <>
-            <Chart kind="line" tone="violet" selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
+            <Chart kind="line" selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
               data={points.map(p => ({
                 key: p.key, label: shortDate(p.date), value: p.value,
-                tone: p.kind === 'tested' ? 'success' : undefined,
+                tone: toneOf(p),
+                square: p.kind === 'tested',
                 aria: `${shortDate(p.date)} : ${p.value} kg, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,
               }))} />
-            <Legend items={[{ label: '1RM estimé', tone: 'violet' }, ...(tested.length ? [{ label: 'Vrai 1RM testé', tone: 'success' as const }] : [])]} />
+            <Legend items={[{ label: 'En progrès', tone: 'success' }, { label: 'En baisse', tone: 'danger' }]} />
+            {tested.length > 0 && <p className="text-[11px] text-success">◆ Vrai 1RM testé</p>}
             {points.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré : la courbe commence au deuxième.</p>}
             <Readout
               date={shortDate(selected.date)}
               value={`${selected.value} kg`}
-              tone={selected.kind === 'tested' ? 'success' : 'violet'}
+              tone={toneOf(selected)}
               source={selected.kind === 'tested'
                 ? 'Vrai 1RM testé'
                 : `Estimation d'après ${selected.reps} × ${formatWeightDisplay(selected.weight!, current.name)}`}

@@ -56,23 +56,33 @@ export function weekCounts(data: AppData, today: string) {
 
 // Exercices (variante d'équipement comprise) dont le 1RM estimé des 30 derniers jours dépasse
 // le record d'avant. Un premier repère n'est pas un record. null = rien à comparer.
-export function newRecords30d(data: AppData, today: string): number | null {
+export type NewRecord = { name: string; value: number; previous: number; date: string; sessionId: string };
+
+export function newRecords(data: AppData, today: string): NewRecord[] | null {
   const start = addDays(today, -29);
   const before = new Map<string, number>();
-  const recent = new Map<string, number>();
+  const recent = new Map<string, { value: number; date: string; sessionId: string }>();
   data.sessions.forEach(session => {
     if (session.date > today) return;
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
-    const target = session.date >= start ? recent : before;
     session.sets.filter(isStrengthSet).forEach(s => {
       const name = resolveSetVariantName(s);
-      const e1rm = computeBodyweightAdjustedE1RM(s, bw);
-      if (!target.has(name) || e1rm > target.get(name)!) target.set(name, e1rm);
+      const value = computeBodyweightAdjustedE1RM(s, bw);
+      if (session.date >= start) {
+        if (!recent.has(name) || value > recent.get(name)!.value) recent.set(name, { value, date: session.date, sessionId: session.id });
+      } else if (!before.has(name) || value > before.get(name)!) {
+        before.set(name, value);
+      }
     });
   });
   if (before.size === 0) return null;
-  return [...recent].filter(([name, e1rm]) => before.has(name) && e1rm > before.get(name)!).length;
+  return [...recent]
+    .filter(([name, r]) => before.has(name) && r.value > before.get(name)!)
+    .map(([name, r]) => ({ name, previous: before.get(name)!, ...r }))
+    .sort((x, y) => y.date.localeCompare(x.date) || x.name.localeCompare(y.name));
 }
+
+export const newRecords30d = (data: AppData, today: string): number | null => newRecords(data, today)?.length ?? null;
 
 // ---------- Force ----------
 
@@ -291,3 +301,17 @@ export function plannedRows(sessions: SessionLog[], period: Period, today: strin
 // « 6 séances », ou « données pour 3 séances sur 5 » quand des anciennes n'ont rien enregistré.
 export const coverage = (withData: number, total: number) =>
   withData === total ? `${withData} séance${withData > 1 ? 's' : ''}` : `données pour ${withData} séance${withData > 1 ? 's' : ''} sur ${total}`;
+
+// ---------- Couleur d'une évolution ----------
+
+// Vert = mieux que la valeur d'avant, rouge = moins bien, bleu = premier repère ou égal.
+// `null` = point hors comparaison (deload, test) : ni jugé, ni pris comme référence.
+export function trendTones(values: (number | null)[], lowerIsBetter = false): ('success' | 'danger' | 'blue')[] {
+  let previous: number | null = null;
+  return values.map(v => {
+    if (v === null) return 'blue';
+    const tone = previous === null || v === previous ? 'blue' : (v > previous) !== lowerIsBetter ? 'success' : 'danger';
+    previous = v;
+    return tone;
+  });
+}

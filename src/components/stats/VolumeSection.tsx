@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { coverage, inPeriod, Period, plannedRows, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
+import { coverage, inPeriod, Period, plannedRows, shortDate, tonnageComparison, trendTones, volumeSegments } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
@@ -29,6 +29,11 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
     const s = data.sessions.find(x => x.id === id);
     if (s) onOpenSession(s);
   };
+  const tones = trendTones(points.map(p => (p.isDeload || p.isTest ? null : p.tonnage)));
+  const toneOf = (id: string) => {
+    const i = points.findIndex(p => p.sessionId === id);
+    return points[i].isDeload ? 'warning' : tones[i];
+  };
   const segmentLabel = (s: { typeName: string; programName?: string }) => (s.programName ? `${s.typeName} · ${s.programName}` : s.typeName);
 
   const trend = !comparison ? 'aucune séance sur la période'
@@ -40,17 +45,20 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
       <div>
         <SectionHead title="Volume" caption="Repères de volume" period={period} onPeriod={onPeriod} />
         <Tiles>
-          <Tile label="Tonnage comparable" value={comparison ? tons(comparison.total) : '—'} hint={trend} />
+          <Tile label="Tonnage comparable" value={comparison ? tons(comparison.total) : '—'} hint={trend}
+            tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
           <Tile label="Séries faites / prévues" value={has ? `${planned.setsDone}/${planned.setsPlanned}` : '—'}
-            hint={has ? coverage(planned.rows.length, planned.total) : 'pas encore de données comparables'} />
+            hint={has ? coverage(planned.rows.length, planned.total) : 'pas encore de données comparables'}
+            tone={!has ? undefined : planned.setsDone >= planned.setsPlanned ? 'success' : 'warning'} />
           <Tile label="Exercices faits / prévus" value={has ? `${planned.exercisesDone}/${planned.exercisesPlanned}` : '—'}
-            hint={has ? gaps || 'tous faits' : 'pas encore de données comparables'} />
+            hint={has ? gaps || 'tous faits' : 'pas encore de données comparables'}
+            tone={!has ? undefined : planned.skipped ? 'warning' : planned.replaced ? undefined : 'success'} />
         </Tiles>
       </div>
 
       <ChartCard title="Tonnage par séance comparable" subtitle="Même type de séance, même programme">
         {segment && (
-          <Picker label="Séance comparée" tone="magenta" value={segment.key}
+          <Picker label="Séance comparée" value={segment.key}
             onChange={k => { setKey(k); setPicked(undefined); }}
             options={segments.map(s => ({ value: s.key, label: segmentLabel(s) }))} />
         )}
@@ -58,20 +66,20 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
           <Empty>{segment ? 'Pas encore de données sur cette période. Essaie « 1 mois » ou « Tout ».' : 'Pas encore de données.'}</Empty>
         ) : (
           <>
-            <Chart kind="bar" tone="magenta" selected={selected.sessionId} onSelect={setPicked} format={v => (v ? tons(v) : '0')}
+            <Chart kind="bar" selected={selected.sessionId} onSelect={setPicked} format={v => (v ? tons(v) : '0')}
               data={points.map(p => ({
                 key: p.sessionId, label: shortDate(p.date), value: p.tonnage,
-                tone: p.isDeload ? 'warning' : p.isTest ? 'cyan' : undefined,
+                tone: toneOf(p.sessionId),
                 aria: `${shortDate(p.date)} : ${formatLoad(p.tonnage)} kg${p.isDeload ? ', deload' : p.isTest ? ', test de max' : ''}`,
               }))} />
-            {points.some(p => p.isDeload || p.isTest) && (
+            {points.length > 1 && (
               <Legend items={[
-                { label: 'Séance ordinaire', tone: 'magenta' },
+                { label: 'En progrès', tone: 'success' }, { label: 'En baisse', tone: 'danger' },
                 ...(points.some(p => p.isDeload) ? [{ label: 'Deload, non comparé', tone: 'warning' as const }] : []),
-                ...(points.some(p => p.isTest) ? [{ label: 'Test de max, non comparé', tone: 'cyan' as const }] : []),
+                ...(points.some(p => p.isTest) ? [{ label: 'Test de max, non comparé', tone: 'blue' as const }] : []),
               ]} />
             )}
-            <Readout date={shortDate(selected.date)} value={`${formatLoad(selected.tonnage)} kg`} tone="magenta"
+            <Readout date={shortDate(selected.date)} value={`${formatLoad(selected.tonnage)} kg`} tone={toneOf(selected.sessionId)}
               source={`Séance ${segmentLabel(segment)}`}
               onOpen={() => {
                 const s = data.sessions.find(x => x.id === selected.sessionId);
@@ -108,7 +116,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
                       </span>
                       <span aria-hidden className="mt-1.5 flex h-2 gap-0.5 overflow-hidden rounded-full">
                         {comparison.exercises.map((e, i) => (
-                          <span key={i} className={`flex-1 ${e.status === 'done' ? 'bg-accent-blue' : e.status === 'replaced' ? 'bg-accent-purple' : 'bg-warning'}`} />
+                          <span key={i} className={`flex-1 ${e.status === 'done' ? 'bg-success' : e.status === 'replaced' ? 'bg-accent-blue' : 'bg-warning'}`} />
                         ))}
                       </span>
                     </button>
@@ -116,7 +124,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession }: {
                 );
               })}
             </ul>
-            <Legend items={[{ label: 'Fait', tone: 'cyan' }, { label: 'Remplacé', tone: 'violet' }, { label: 'Sauté', tone: 'warning' }]} />
+            <Legend items={[{ label: 'Fait', tone: 'success' }, { label: 'Remplacé', tone: 'blue' }, { label: 'Sauté', tone: 'warning' }]} />
           </>
         )}
       </ChartCard>

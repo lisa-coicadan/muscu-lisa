@@ -4,15 +4,18 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { PERIOD_LABELS, Period } from '@/lib/statsPage';
 
-export type Tone = 'cyan' | 'violet' | 'magenta' | 'success' | 'warning';
+// Couleurs : bleu = la donnée, vert = réussi ou en progrès, rouge = en baisse, orange = sauté,
+// incomplet ou deload. Le magenta reste à « où je suis ».
+export type Tone = 'blue' | 'planned' | 'success' | 'danger' | 'warning';
 
 const TONE_VAR: Record<Tone, string> = {
-  cyan: '--accent-blue', violet: '--accent-purple', magenta: '--primary', success: '--success', warning: '--warning',
+  blue: '--accent-blue', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning',
 };
-const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${alpha})`;
+// « prévu » est le même bleu, en retrait, derrière le réalisé.
+const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${tone === 'planned' ? alpha * 0.45 : alpha})`;
 
-export const Tile = ({ label, value, hint, onClick, expanded }: {
-  label: string; value: ReactNode; hint: ReactNode; onClick?: () => void; expanded?: boolean;
+export const Tile = ({ label, value, hint, onClick, expanded, tone }: {
+  label: string; value: ReactNode; hint: ReactNode; onClick?: () => void; expanded?: boolean; tone?: 'success' | 'danger' | 'warning';
 }) => {
   const body = (
     <>
@@ -21,7 +24,7 @@ export const Tile = ({ label, value, hint, onClick, expanded }: {
       <span className={`block font-bold leading-tight text-foreground mt-1 tabular-nums ${typeof value === 'string' && value.length > 8 ? 'text-[13px]' : 'text-xl tracking-tight'}`}>
         {value}
       </span>
-      <span className={`block text-[10px] leading-snug mt-1 ${onClick ? 'text-accent-blue' : 'text-muted-foreground'}`}>{hint}</span>
+      <span className={`block text-[10px] leading-snug mt-1 ${tone === 'success' ? 'text-success' : tone === 'danger' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : onClick ? 'text-accent-blue' : 'text-muted-foreground'}`}>{hint}</span>
     </>
   );
   const box = 'min-w-0 rounded-xl border border-border/70 bg-card/80 px-2.5 py-2 text-left';
@@ -33,20 +36,19 @@ export const Tile = ({ label, value, hint, onClick, expanded }: {
 export const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-3 gap-2">{children}</div>;
 
 // Menu natif : sur iPhone il ouvre la roue système, facile d'une main.
-export const Picker = <T extends string>({ label, value, options, onChange, tone, compact }: {
-  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; tone?: Tone; compact?: boolean;
+export const Picker = <T extends string>({ label, value, options, onChange, compact }: {
+  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; compact?: boolean;
 }) => (
   <label className={`relative block ${compact ? 'w-28 shrink-0' : 'w-full'}`}>
     <span className="sr-only">{label}</span>
     <select
       value={value}
       onChange={e => onChange(e.target.value as T)}
-      className="w-full min-h-11 appearance-none rounded-xl bg-secondary pl-3 pr-8 text-sm font-semibold text-foreground"
-      style={tone ? { color: color(tone) } : undefined}
+      className="w-full min-h-11 appearance-none rounded-xl bg-secondary pl-3 pr-8 text-sm font-semibold text-accent-blue"
     >
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
-    <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+    <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-accent-blue" />
   </label>
 );
 
@@ -87,14 +89,14 @@ export const Readout = ({ date, value, source, tone, onOpen }: {
       <p className="text-[11px] text-muted-foreground">{source}</p>
     </div>
     {onOpen && (
-      <button type="button" onClick={onOpen} className="btn-neon min-h-11 shrink-0 rounded-xl px-5 text-sm font-semibold active:scale-[0.97] transition-transform">
+      <button type="button" onClick={onOpen} className="btn-secondary-outline min-h-11 shrink-0 rounded-xl px-5 text-sm font-semibold active:scale-[0.97] transition-transform">
         Voir
       </button>
     )}
   </div>
 );
 
-export type Datum = { key: string; label: string; value: number | null; tone?: Tone; aria: string };
+export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string };
 
 // Défile jusqu'à la donnée la plus récente quand tout ne tient pas à l'écran.
 const useScrollToEnd = (length: number) => {
@@ -109,8 +111,8 @@ const Axis = ({ top, bottom }: { top: string; bottom: string }) => (
   </div>
 );
 
-export const Chart = ({ data, kind, tone, selected, onSelect, format }: {
-  data: Datum[]; kind: 'bar' | 'line'; tone: Tone; selected?: string; onSelect: (key: string) => void; format: (v: number) => string;
+export const Chart = ({ data, kind, selected, onSelect, format }: {
+  data: Datum[]; kind: 'bar' | 'line'; selected?: string; onSelect: (key: string) => void; format: (v: number) => string;
 }) => {
   const scroller = useScrollToEnd(data.length);
   const values = data.map(d => d.value).filter((v): v is number => v !== null);
@@ -130,23 +132,23 @@ export const Chart = ({ data, kind, tone, selected, onSelect, format }: {
           <div aria-hidden className="absolute inset-x-0 top-0 h-28 border-y border-dashed border-border" />
           {kind === 'line' && (
             <svg aria-hidden className="absolute inset-x-0 top-0 h-28 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <polyline points={line} fill="none" stroke={color(tone)} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              <polyline points={line} fill="none" stroke={color('blue')} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </svg>
           )}
           <div className="relative flex">
             {data.map(d => {
               const active = d.key === selected;
-              const own = d.tone ?? tone;
+              const own = d.tone ?? 'blue';
               return (
                 <button key={d.key} type="button" onClick={() => onSelect(d.key)} aria-label={d.aria} aria-pressed={active}
                   className="group flex min-w-0 flex-1 flex-col items-center">
                   <span className="relative block h-28 w-full">
                     {d.value !== null && kind === 'bar' && d.value > 0 && (
                       <span className="absolute bottom-0 left-1/2 w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
-                        style={{ height: `${Math.max((d.value / (max || 1)) * 92, 4)}%`, background: color(own, active || !selected ? 1 : 0.55) }} />
+                        style={{ height: `${Math.max((d.value / (max || 1)) * 92, 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
                     )}
                     {d.value !== null && kind === 'line' && (
-                      <span className="absolute left-1/2 block -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+                      <span className={`absolute left-1/2 block -translate-x-1/2 -translate-y-1/2 border-2 ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
                         style={{ top: `${y(d.value)}%`, width: active ? 14 : 9, height: active ? 14 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
                     )}
                   </span>
@@ -189,14 +191,14 @@ export const PairChart = ({ data, onSelect }: {
             {data.map(d => (
               <button key={d.key} type="button" onClick={() => onSelect(d.key)} aria-label={d.aria}
                 className="flex min-w-0 flex-1 flex-col items-center active:brightness-125">
-                <span className="flex h-28 items-end gap-1">{bar(d.planned, 'cyan')}{bar(d.done, 'magenta')}</span>
+                <span className="flex h-28 items-end gap-1">{bar(d.planned, 'planned')}{bar(d.done, d.done >= d.planned ? 'success' : 'warning')}</span>
                 <span className="mt-1 h-4 whitespace-nowrap text-[10px] text-muted-foreground">{d.label}</span>
               </button>
             ))}
           </div>
         </div>
       </div>
-      <Legend items={[{ label: 'Prévu', tone: 'cyan' }, { label: 'Réalisé', tone: 'magenta' }]} />
+      <Legend items={[{ label: 'Prévu', tone: 'planned' }, { label: 'Tout fait', tone: 'success' }, { label: 'Incomplet', tone: 'warning' }]} />
     </>
   );
 };

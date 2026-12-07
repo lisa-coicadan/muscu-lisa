@@ -20,7 +20,7 @@ import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
 import { Tile, Tiles } from './stats/StatsUi';
-import { newRecords30d, Period, todayIso, weekCounts } from '@/lib/statsPage';
+import { inPeriod, newRecords, Period, shortDate, todayIso, weekCounts } from '@/lib/statsPage';
 
 interface StatsTabProps {
   data: AppData;
@@ -90,6 +90,8 @@ const weekRangeMondays = (range: RangeFilter, referenceDates: string[]): Date[] 
   return out;
 };
 
+const ago = (date: string) => (daysAgo(date) <= 0 ? "aujourd'hui" : `il y a ${daysAgo(date)} j`);
+
 type StatsView = 'Force' | 'Volume' | 'Cardio' | 'Régularité';
 
 const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: StatsTabProps) => {
@@ -99,6 +101,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const [weeklyTimeRange, setWeeklyTimeRange] = useState<RangeFilter>('all');
   const [monthlyTimeRange, setMonthlyTimeRange] = useState<RangeFilter>('all');
   const [extrasOpen, setExtrasOpen] = useState(false);
+  const [glance, setGlance] = useState<'strength' | 'cardio' | 'records' | null>(null);
+  const [openRecord, setOpenRecord] = useState<string | null>(null);
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
@@ -308,7 +312,27 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   const view = tab && views.includes(tab) ? tab : views[0];
   const today = todayIso();
   const week = weekCounts(data, today);
-  const records = newRecords30d(data, today);
+  const recordList = newRecords(data, today);
+  const toggleGlance = (key: 'strength' | 'cardio' | 'records') => setGlance(g => (g === key ? null : key));
+  const glanceRows: { key: string; title: string; detail: string; value?: string; sessionId?: string }[] =
+    glance === 'strength'
+      ? data.sessions.filter(x => inPeriod(x.date, 'week', today))
+          .map(x => ({ key: x.id, title: x.workoutTypeName, detail: shortDate(x.date), sessionId: x.id }))
+      : glance === 'cardio'
+        ? (data.cardioSessions ?? []).filter(x => inPeriod(x.date, 'week', today))
+            .map(x => ({ key: x.id, title: x.activityType === 'Autre' ? x.customActivityLabel || 'Autre' : x.activityType, detail: `${shortDate(x.date)} · ${formatHM(x.durationMinutes)}` }))
+        : glance === 'records'
+          ? (recordList ?? []).map(r => ({
+              key: r.name, title: r.name, sessionId: r.sessionId,
+              detail: `${shortDate(r.date)} · avant ${formatWeightDisplay(r.previous, r.name)}`,
+              value: formatWeightDisplay(r.value, r.name),
+            }))
+          : [];
+  const listedPRs = [
+    ...methodPRs.filter(pr => !FORCE_ELIGIBLE_MOVEMENTS.includes(splitEquipmentVariant(pr.name).base as ForceEligibleMovement)),
+    ...otherPRs,
+  ];
+  const records = recordList?.length ?? null;
 
   if (viewingSession) {
     return (
@@ -377,18 +401,47 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       )}
 
       <section aria-labelledby="stats-glance" className="glass-card p-3 mb-3">
-        <div className="mb-2 flex items-baseline justify-between">
-          <h2 id="stats-glance" className="text-sm font-bold text-foreground">En un coup d'œil</h2>
-          <span className="text-[11px] text-accent-blue">cette semaine</span>
-        </div>
+        <h2 id="stats-glance" className="mb-2 text-sm font-bold text-foreground">En un coup d'œil</h2>
         <Tiles>
           <Tile label="Séances muscu" value={data.weeklyGoal ? `${week.strength}/${data.weeklyGoal}` : week.strength}
-            hint={data.weeklyGoal ? 'objectif semaine' : 'aucun objectif défini'} />
+            hint="cette semaine ›" expanded={glance === 'strength'} onClick={() => toggleGlance('strength')} />
           <Tile label="Séances cardio" value={data.cardioWeeklyGoal ? `${week.cardio}/${data.cardioWeeklyGoal}` : week.cardio}
-            hint={data.cardioWeeklyGoal ? 'objectif semaine' : 'aucun objectif défini'} />
+            hint="cette semaine ›" expanded={glance === 'cardio'} onClick={() => toggleGlance('cardio')} />
           <Tile label="Nouveaux records" value={records === null ? '—' : records > 0 ? `+${records}` : '0'}
-            hint={records === null ? 'pas encore de repère' : '30 derniers jours'} />
+            hint={records === null ? 'pas encore de repère' : '30 derniers jours ›'}
+            expanded={records === null ? undefined : glance === 'records'}
+            onClick={records === null ? undefined : () => toggleGlance('records')} />
         </Tiles>
+        {glance && (
+          <ul className="mt-2 divide-y divide-border/40">
+            {glanceRows.length === 0 && (
+              <li className="py-3 text-xs text-muted-foreground">
+                {glance === 'records' ? 'Aucun record battu sur les 30 derniers jours.' : 'Rien d’enregistré depuis lundi.'}
+              </li>
+            )}
+            {glanceRows.map(row => {
+              const body = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-foreground">{row.title}</span>
+                    <span className="block text-[11px] text-muted-foreground">{row.detail}</span>
+                  </span>
+                  {row.value && <span className="shrink-0 text-sm font-bold tabular-nums text-success">{row.value}</span>}
+                </>
+              );
+              return (
+                <li key={row.key}>
+                  {row.sessionId ? (
+                    <button type="button" onClick={() => { const found = data.sessions.find(x => x.id === row.sessionId); if (found) setViewingSession(found); }}
+                      className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left active:brightness-125">
+                      {body}<span aria-hidden className="text-accent-blue">›</span>
+                    </button>
+                  ) : <div className="flex min-h-11 items-center gap-3 py-1.5">{body}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <div role="tablist" aria-label="Rubriques" className="mb-3 flex justify-center gap-1.5">
@@ -425,9 +478,9 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           other Record card. Empty state points back to Réglages instead of just disappearing,
           so the section stays discoverable even after the one-time onboarding nudge is gone. */}
       {isSimpleMode(data) ? null : trackedMovements.length === 0 ? (
-        <div className="glass-card p-4 mb-4 border border-warning/20">
+        <div className="glass-card p-4 mb-4">
           <div className="flex items-center gap-2 mb-2">
-            <Dumbbell size={16} className="text-warning" />
+            <Dumbbell size={16} className="text-muted-foreground" />
             <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -435,7 +488,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           </p>
         </div>
       ) : (
-        <div className="glass-card record-card p-4 mb-4">
+        <div className="glass-card record-card px-4 pt-4 pb-1 mb-4">
           <div className="flex items-center gap-2 mb-1">
             <span className="relative inline-flex w-4 h-4 items-center justify-center shrink-0">
               <span className="absolute inset-0 bg-primary/50 rounded-full blur-sm animate-pulse-glow" />
@@ -443,93 +496,93 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
             </span>
             <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
           </div>
-          {trackedMovements.map((name, i) => {
+          <ul className="divide-y divide-border/40">
+          {trackedMovements.map(name => {
             const pr = prByBaseMovement[name];
             const trueOneRM = latestTrueOneRMByName[name];
+            const open = openRecord === `force-${name}`;
             return (
-              <div key={name} className={`py-2.5 ${i > 0 ? 'border-t border-border/40' : ''}`}>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-semibold text-foreground flex-1 truncate">{name}</h4>
-                  <button
-                    onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(name); }}
-                    className="touch-target flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-warning border border-warning/30 shrink-0"
-                    aria-label={`Ajouter un vrai 1RM pour ${name}`}
-                  >
-                    <Dumbbell size={11} /> +1RM
-                  </button>
-                </div>
-                {pr ? (
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    <span className="text-base font-bold text-foreground">{pr.e1rm} kg</span>
-                    {' '}1RM théorique · <span className="text-sm font-semibold text-foreground">{pr.reps} × {formatWeightDisplay(pr.weight, name)}</span> — il y a {daysAgo(pr.date)}j
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground mt-0.5">Pas encore de série enregistrée pour ce mouvement.</p>
+              <li key={name}>
+                <button type="button" aria-expanded={open} onClick={() => setOpenRecord(open ? null : `force-${name}`)}
+                  className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">{name}</span>
+                    {trueOneRM && (
+                      <p className="text-[11px] text-muted-foreground">Vrai 1RM : <strong className="font-semibold text-success">{formatWeightDisplay(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></p>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    {pr ? (
+                      <>
+                        <span className="block text-base font-bold text-foreground">{pr.e1rm} kg</span>
+                        <span className="block text-[11px] text-muted-foreground">estimé</span>
+                      </>
+                    ) : <span className="text-[11px] text-muted-foreground">pas encore de série</span>}
+                  </span>
+                  <ChevronDown size={14} aria-hidden className={`shrink-0 text-accent-blue transition-transform ${open ? 'rotate-180' : ''}`} />
+                </button>
+                {open && (
+                  <div className="pb-3">
+                    {pr && (
+                      <p className="text-xs text-muted-foreground">
+                        Meilleure série : <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, name)}</span> · {ago(pr.date)}
+                      </p>
+                    )}
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => setHistoryExercise(name)}
+                        className="min-h-11 flex-1 rounded-xl text-xs font-semibold btn-secondary-outline">
+                        Historique
+                      </button>
+                      <button type="button" aria-label={`Ajouter un vrai 1RM pour ${name}`}
+                        onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setAddTrueOneRMFor(name); }}
+                        className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold btn-secondary-outline">
+                        <Dumbbell size={12} /> +1RM
+                      </button>
+                    </div>
+                  </div>
                 )}
-                {trueOneRM && (
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Vrai 1RM : <strong className="text-xs font-semibold text-success">{formatWeightDisplay(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></p>
-                )}
-              </div>
+              </li>
             );
           })}
+          </ul>
         </div>
       )}
 
-      {/* PRs for exercises with an active training method — isolated, one card each.
-          Force-eligible movements are excluded here: they already got their unified card
-          above, keyed by base movement instead of exact variant name. */}
-      {methodPRs
-        .filter(pr => !FORCE_ELIGIBLE_MOVEMENTS.includes(splitEquipmentVariant(pr.name).base as ForceEligibleMovement))
-        .map(pr => (
-        <div key={pr.name} className="glass-card record-card p-4 mb-4">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="relative inline-flex w-4 h-4 items-center justify-center">
-              <span className="absolute inset-0 bg-primary/50 rounded-full blur-sm animate-pulse-glow" />
-              <Crown size={16} className="relative text-primary" />
-            </span>
-            <h3 className="text-sm font-semibold text-foreground flex-1">Record — {pr.name}</h3>
+      {/* Autres exercices : ceux qui suivent une méthode, puis les 5 derniers records. Les
+          mouvements Force sont déjà dans la liste ci-dessus. */}
+      {listedPRs.length > 0 && (
+        <div className="glass-card px-4 pt-4 pb-1 mb-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Trophy size={16} className="text-muted-foreground" />
+            <h3 className="text-sm font-semibold text-foreground">Autres records</h3>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-foreground">{pr.e1rm} kg</span>
-            <span className="text-sm text-muted-foreground">1RM théorique</span>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            <span className="text-sm font-semibold text-foreground">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span> — il y a {daysAgo(pr.date)} jour{daysAgo(pr.date) > 1 ? 's' : ''}
-          </p>
-        </div>
-      ))}
-
-      {/* Top 5 other PRs */}
-      {otherPRs.length > 0 && (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Trophy size={16} className="text-primary" />
-            <h3 className="text-sm font-semibold text-foreground">Derniers records</h3>
-          </div>
-          <div className="space-y-2">
-            {otherPRs.map(pr => {
-              const d = daysAgo(pr.date);
-              return (
-                <div key={pr.name} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2 border border-border/40">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-foreground truncate">{pr.name}</p>
-                    <p className="text-[10px] text-muted-foreground">Il y a {d} jour{d > 1 ? 's' : ''}</p>
-                  </div>
-                  <div className="text-right shrink-0 ml-2">
-                    <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span>
-                    <p className="text-[10px] text-foreground">1RM {pr.e1rm} kg</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <ul className="divide-y divide-border/40">
+            {listedPRs.map(pr => (
+              <li key={pr.name}>
+                <button type="button" onClick={() => setHistoryExercise(splitEquipmentVariant(pr.name).base)}
+                  className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-foreground">{pr.name}</span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      <span className="text-sm font-bold text-success">{pr.reps} × {formatWeightDisplay(pr.weight, pr.name)}</span> · {ago(pr.date)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className="block text-base font-bold text-foreground">{pr.e1rm} kg</span>
+                    <span className="block text-[11px] text-muted-foreground">estimé</span>
+                  </span>
+                  <span aria-hidden className="shrink-0 text-accent-blue">›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       {/* Latest body weight */}
       {latestBodyWeight && (
         <div className="glass-card p-4 mb-4 flex items-center gap-3">
-          <Scale size={18} className="text-primary" />
+          <Scale size={18} className="text-muted-foreground" />
           <div>
             <p className="text-2xl font-bold text-foreground">{latestBodyWeight.weight} kg</p>
             <p className="text-[10px] text-muted-foreground">
@@ -570,7 +623,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 dataKey="sessions"
                 fill="hsl(189 94% 55%)"
                 radius={[4, 4, 0, 0]}
-                style={{ filter: 'drop-shadow(0 0 5px hsl(189 94% 55% / 0.55))' }}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -604,7 +656,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                 dataKey="minutes"
                 fill="hsl(189 94% 55%)"
                 radius={[4, 4, 0, 0]}
-                style={{ filter: 'drop-shadow(0 0 5px hsl(189 94% 55% / 0.55))' }}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -626,9 +677,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'hsl(0 0% 95%)' }} formatter={(value: number) => [formatHM(value), 'Temps']} />
               <Bar isAnimationActive={false}
                 dataKey="minutes"
-                fill="hsl(262 83% 66%)"
+                fill="hsl(189 94% 55%)"
                 radius={[4, 4, 0, 0]}
-                style={{ filter: 'drop-shadow(0 0 5px hsl(262 83% 66% / 0.5))' }}
               />
             </BarChart>
           </ResponsiveContainer>

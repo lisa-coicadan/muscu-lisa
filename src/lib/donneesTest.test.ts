@@ -12,6 +12,7 @@ import { getFranceRecord, getLevel, StandardMovement } from './strengthStandards
 import { computeBodyweightAdjustedE1RM, resolveBodyWeightAtDate } from './tonnage';
 import { resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
 import { AppData } from './types';
+import * as stats from './statsPage';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
 const fichier = (contenu: string) => ({ text: async () => contenu }) as unknown as File;
@@ -44,7 +45,7 @@ describe('jeux de données de test', () => {
 
   it.each([
     '01-complet.json', '02-seance-en-cours-et-deload.json', '03-cas-limites.json',
-    '04-ancien-format.json', '05-debut-sans-historique.json',
+    '04-ancien-format.json', '05-debut-sans-historique.json', '08-statistiques.json',
   ])('%s s’importe sans perdre une seule séance', async nom => {
     const source = await parseBackupFile(fichier(fichiersDeTest(NOW)[nom]));
     const charge = await importe(nom);
@@ -128,5 +129,35 @@ describe('jeux de données de test', () => {
     expect(data.forceExerciseSelectionAcknowledged).toBe(false);
     expect(data.plannedSessions).toEqual([]);
     expect(jeuAncienFormat(NOW)).not.toHaveProperty('rpeScaleV2');
+  });
+
+  it('08 : chaque case de la page Statistiques a de quoi s’afficher', async () => {
+    const data = await importe('08-statistiques.json');
+    const today = '2026-11-30';
+
+    expect(stats.weekCounts(data, today)).toEqual({ strength: 1, cardio: 1 });
+    expect(stats.newRecords30d(data, today)).toBeGreaterThan(0);
+
+    const prevu = stats.plannedRows(data.sessions, 'month', today);
+    expect(prevu.rows.length).toBeGreaterThanOrEqual(4);
+    expect(prevu.replaced).toBeGreaterThan(0);
+    expect(prevu.skipped).toBeGreaterThan(0);
+    expect(prevu.rows.some(r => r.comparison.setsDone === r.comparison.setsPlanned)).toBe(true);
+    expect(prevu.rows.some(r => r.comparison.setsDone < r.comparison.setsPlanned)).toBe(true);
+    // Les plus anciennes n'ont rien gardé : « données pour X séances sur Y ».
+    expect(stats.plannedRows(data.sessions, 'all', today).total).toBeGreaterThan(prevu.total);
+
+    const points = stats.volumeSegments(data).flatMap(s => s.points);
+    expect(points.some(p => p.isDeload)).toBe(true);
+    expect(points.some(p => p.isTest)).toBe(true);
+
+    const cardio = stats.cardioStats(data.cardioSessions!, null, 'all', today);
+    expect(cardio.paceType).toBe('Course à pied');
+    expect(cardio.withDistance.length).toBeLessThan(cardio.list.length);
+    expect(new Set(cardio.list.map(c => c.activityType)).size).toBe(5);
+
+    expect(stats.programSplit(data, 'month', today).balance).not.toBeNull();
+    expect(stats.averageLevel(data.forceExercises!.map(m => stats.movementLevel(data, m)))).not.toBeNull();
+    expect(data.trueOneRepMaxes!.length).toBeGreaterThan(0);
   });
 });

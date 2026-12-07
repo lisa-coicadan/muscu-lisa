@@ -35,7 +35,7 @@ const RangeButtons = ({
         key={opt}
         onClick={() => onChange(opt)}
         className={`touch-target inline-flex items-center justify-center px-2 rounded-lg text-[10px] font-medium transition-colors ${
-          value === opt ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
+          value === opt ? 'border border-accent-blue/50 bg-accent-blue/15 text-accent-blue' : 'bg-secondary text-muted-foreground'
         }`}
       >
         {RANGE_LABELS[opt]}

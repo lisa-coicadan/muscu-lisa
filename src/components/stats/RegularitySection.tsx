@@ -29,6 +29,7 @@ const RegularitySection = ({ data, today, period, onPeriod, onOpenSession }: {
         <Tiles>
           <Tile label="Jours actifs" value={days} hint={periodLabel} />
           <Tile label="Répartition du programme" value={split.balance ?? '—'}
+            tone={!split.balance ? undefined : split.balance === 'Équilibrée' ? 'success' : 'warning'}
             hint={split.balance ? `sur ${split.rows.length} types` : 'pas encore comparable'} />
           <Tile label="Répétitions faites / prévues"
             value={repRows.length ? `${Math.round((planned.repsDone / planned.repsPlanned) * 100)} %` : '—'}
@@ -52,7 +53,7 @@ const RegularitySection = ({ data, today, period, onPeriod, onOpenSession }: {
                 const on = d.strength.length + d.cardio.length > 0;
                 const label = `${shortDate(d.date)} : ${on ? 'jour actif' : 'pas d\'activité'}`;
                 const dot = (
-                  <span className={`flex h-7 w-7 items-center justify-center rounded-full ${on ? 'bg-accent-blue text-primary-foreground' : 'bg-secondary'} ${picked === d.date ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}>
+                  <span className={`flex h-7 w-7 items-center justify-center rounded-full ${on ? 'bg-success text-success-foreground' : 'bg-secondary'} ${picked === d.date ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}>
                     {on && <Check size={14} strokeWidth={3} />}
                   </span>
                 );
@@ -71,7 +72,7 @@ const RegularitySection = ({ data, today, period, onPeriod, onOpenSession }: {
             {day.strength.map(s => (
               <li key={s.id} className="flex min-h-11 items-center justify-between gap-3">
                 <span className="text-sm text-foreground">{shortDate(day.date)} · {s.workoutTypeName}</span>
-                <button type="button" onClick={() => onOpenSession(s)} className="btn-neon min-h-11 rounded-xl px-5 text-sm font-semibold">Voir</button>
+                <button type="button" onClick={() => onOpenSession(s)} className="btn-secondary-outline min-h-11 rounded-xl px-5 text-sm font-semibold">Voir</button>
               </li>
             ))}
             {day.cardio.map(c => (

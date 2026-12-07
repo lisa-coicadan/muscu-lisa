@@ -36,7 +36,6 @@ describe('règle de couleurs — records en vert', () => {
   it('écrit dans les Stats la série réalisée et le vrai 1RM en vert, le 1RM estimé en blanc', () => {
     const stats = read('StatsTab');
     expect(stats).toContain('text-base font-bold text-foreground">{pr.e1rm} kg');
-    expect(stats).toContain('text-3xl font-bold text-foreground">{pr.e1rm} kg');
     expect(stats).toContain('text-sm font-bold text-success">{pr.reps} ×');
     expect(stats).toMatch(/Vrai 1RM : <strong className="[^"]*text-success">/);
   });
@@ -75,5 +74,25 @@ describe('règle de couleurs — drop set en bleu partout', () => {
     const wizard = readFileSync('src/components/SetupWizard.tsx', 'utf-8');
     expect(wizard).toMatch(/text-accent-blue">% \/ palier/);
     expect(wizard).toMatch(/text-accent-blue">reps \/ palier/);
+  });
+});
+
+describe('règle de couleurs — page Statistiques', () => {
+  const files = ['StatsUi', 'ForceSection', 'VolumeSection', 'CardioSection', 'RegularitySection']
+    .map(f => `src/components/stats/${f}.tsx`);
+  const source = files.map(f => readFileSync(f, 'utf-8')).join('\n');
+
+  it('n’emploie ni violet, ni magenta de remplissage pour des données ou des boutons « Voir »', () => {
+    expect(source).not.toMatch(/accent-purple|btn-neon|tone="(violet|magenta)"/);
+  });
+
+  it('dessine les données en bleu, le progrès en vert, la baisse en rouge', () => {
+    expect(source).toContain("stroke={color('blue')}");
+    expect(source).toContain("success: '--success', danger: '--destructive'");
+  });
+
+  it('écrit les menus (régler) en cyan et les jours faits en vert', () => {
+    expect(source).toContain('text-sm font-semibold text-accent-blue"');
+    expect(source).toContain("'bg-success text-success-foreground'");
   });
 });

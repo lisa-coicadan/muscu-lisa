@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from './types';
 import {
-  activeDays, averageLevel, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords30d,
-  plannedRows, coverage, programSplit, tonnageComparison, volumeSegments, weekCounts, weekGrid,
+  activeDays, averageLevel, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
+  plannedRows, coverage, programSplit, trendTones, tonnageComparison, volumeSegments, weekCounts, weekGrid,
 } from './statsPage';
 
 const TODAY = '2026-12-10'; // jeudi
@@ -33,6 +33,15 @@ describe('résumé', () => {
     expect(newRecords30d(data({ sessions: [session('1', '2026-12-01', 80)] }), TODAY)).toBeNull();
     expect(newRecords30d(data({ sessions: [session('1', '2026-09-01', 60), session('2', '2026-12-01', 80)] }), TODAY)).toBe(1);
     expect(newRecords30d(data({ sessions: [session('1', '2026-09-01', 80), session('2', '2026-12-01', 80)] }), TODAY)).toBe(0);
+  });
+});
+
+describe('liste des records', () => {
+  it('dit quel exercice, de combien à combien, et dans quelle séance', () => {
+    const d = data({ sessions: [session('1', '2026-09-01', 60), session('2', '2026-12-01', 80)] });
+    expect(newRecords(d, TODAY)).toMatchObject([{ name: expect.stringContaining('Squat'), sessionId: '2', date: '2026-12-01' }]);
+    const [r] = newRecords(d, TODAY)!;
+    expect(r.value).toBeGreaterThan(r.previous);
   });
 });
 
@@ -124,5 +133,12 @@ describe('prévu / réalisé', () => {
     const result = plannedRows([session('old', '2026-12-07', 60), session('new', '2026-12-08', 60, { plan })], 'week', TODAY);
     expect(result).toMatchObject({ total: 2, setsDone: 1, setsPlanned: 2, exercisesDone: 1, repsDone: 5, repsPlanned: 10 });
     expect(coverage(result.rows.length, result.total)).toBe('données pour 1 séance sur 2');
+  });
+});
+
+describe('couleur d\'une évolution', () => {
+  it('juge chaque point face au précédent comparable, et à l\'envers pour l\'allure', () => {
+    expect(trendTones([10, 12, null, 11, 11])).toEqual(['blue', 'success', 'blue', 'danger', 'blue']);
+    expect(trendTones([6, 5.5, 5.8], true)).toEqual(['blue', 'success', 'danger']);
   });
 });
