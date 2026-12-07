@@ -28,12 +28,12 @@ jobs:
       - name: Tests et part du code couverte
         run: npm run test:coverage
 
-      - name: Navigateur pour les parcours
-        run: npx playwright install --with-deps chromium
-
       # Construit l'app puis déroule les parcours en taille iPhone.
+      # Google Chrome est déjà installé sur la machine GitHub : rien à télécharger.
       - name: Parcours dans un navigateur
         run: npm run test:e2e
+        env:
+          CHROME_EXE: /usr/bin/google-chrome
 
       - name: Sécurité des bibliothèques (informatif)
         run: npm audit --audit-level=high

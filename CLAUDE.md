@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Verification before claiming done
 - Always verify changes in the browser preview before saying a feature works.
-- Run `npx tsc -p tsconfig.app.json --noEmit` and `npm test` and report the pass count before committing.
+- Run `npx tsc -p tsconfig.app.json --noEmit` and only the tests related to the changed files (`npx vitest related --run --maxWorkers=2 <files>`), and report the pass count before committing. Never run the full suite or Playwright locally unless Lisa asks (it freezes her computer): GitHub CI runs them after the push. The full suite still matters: check the CI result after each push, and never send a version to production (`migration`/`main`) unless the full CI is green on that exact version.
 - Never document a behaviour as "working" unless you observed it working in this session.
 
 ## Commandes
