@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, ForcePoint } from '@/lib/statsPage';
+import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, recordBreaks, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, PeriodTabs, Picker, Readout, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile }: {
@@ -29,10 +29,10 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
     .map((p, i) => ({ ...p, key: `${p.kind}-${p.date}-${i}` }));
   const points = history.filter(p => inPeriod(p.date, span, todayIso()));
   const selected = points.find(p => p.key === picked) ?? points[points.length - 1];
-  // Une seule étoile : le record actuel (à sa première fois). Il faut au moins deux séances pour parler de record.
-  const estimates = history.filter(p => p.kind !== 'tested');
-  const record = estimates.length > 1 ? estimates.reduce((top, p) => (p.value > top.value ? p : top)) : undefined;
-  const toneOf = (p: { kind: string }) => (p.kind === 'tested' ? 'success' as const : 'blue' as const);
+  // Une étoile à chaque fois que le record a été battu ; la dernière est le record actuel.
+  const records = recordBreaks(history.filter(p => p.kind !== 'tested'), p => p.value);
+  const starred = new Set(records.map(p => p.key));
+  const latest = records[records.length - 1]?.key;
 
   return (
     <div className="space-y-3">
@@ -78,12 +78,11 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
             <Chart kind="line" axis selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
               data={points.map(p => ({
                 key: p.key, date: p.date, label: shortDate(p.date), value: p.value,
-                tone: toneOf(p),
+                tone: 'blue',
                 square: p.kind === 'tested',
-                star: p.key === record?.key,
-                aria: `${shortDate(p.date)} : ${frWeight(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}${p.key === record?.key ? ', record' : ''}`,
+                star: starred.has(p.key),
+                aria: `${shortDate(p.date)} : ${frWeight(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}${starred.has(p.key) ? ', record' : ''}`,
               }))} />
-            {tested.length > 0 && <p className="text-[11px] text-success">◆ Vrai 1RM testé</p>}
             {history.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré : la courbe commence au deuxième.</p>}
             <Readout
               date={shortDate(selected.date)}
@@ -91,8 +90,8 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
               tone={selected.kind === 'tested' ? 'neutral' : 'blue'}
               source={selected.kind === 'tested'
                 ? 'Vrai 1RM testé'
-                : selected.key === record?.key
-                  ? <>Estimation d'après <span className="font-semibold text-success">{selected.reps} × {frWeight(selected.weight!, current.name)}</span> <span className="whitespace-nowrap font-semibold text-warning">★ Record</span></>
+                : selected.key === latest
+                  ? <>Estimation d'après <span className="font-semibold text-success">{selected.reps} × {frWeight(selected.weight!, current.name)}</span> <span className="whitespace-nowrap font-semibold text-success">★ Record</span></>
                   : `Estimation d'après ${selected.reps} × ${frWeight(selected.weight!, current.name)}`}
               onOpen={selected.sessionId ? () => {
                 const s = data.sessions.find(x => x.id === selected.sessionId);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppData, CardioActivityType } from '@/lib/types';
 import { formatCardioDistance, formatPace } from '@/lib/cardio';
-import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, Period, shortDate } from '@/lib/statsPage';
+import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, recordBreaks, Period, shortDate } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Picker, Readout, roundTicks, SectionHead, Tile, Tiles } from './StatsUi';
 
 const weekday = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
@@ -42,9 +42,10 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const distances = bucketByDayOrWeek(whole.withDistance, s => s.distanceKm!, period, today);
   const distance = distances.find(b => b.start === pickedDistance) ?? [...distances].reverse().find(b => b.count);
   const pace = stats.paced.find(p => p.session.id === pickedPace) ?? stats.paced[stats.paced.length - 1];
-  // Une seule étoile : la meilleure allure de tout l'historique de cette activité (la plus basse).
-  const everPaced = cardioStats(all, stats.paceType, 'all', today).paced;
-  const record = everPaced.length > 1 ? everPaced.reduce((top, p) => (p.pace < top.pace ? p : top)) : undefined;
+  // Une étoile à chaque meilleure allure battue, sur tout l'historique de l'activité (plus bas = mieux).
+  const records = recordBreaks(cardioStats(all, stats.paceType, 'all', today).paced, p => p.pace, true);
+  const starred = new Set(records.map(p => p.session.id));
+  const latest = records[records.length - 1]?.session.id;
   // Moyennes de la période affichée, dans la même unité que le chiffre d'à côté ; une semaine sans sortie ne compte pas.
   const mean = (list: { value: number; count: number }[]) => {
     const used = list.filter(b => b.count);
@@ -102,11 +103,11 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (
           <>
             <Chart kind="line" axis ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
-              data={stats.paced.map(p => ({ star: p.session.id === record?.session.id, key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
+              data={stats.paced.map(p => ({ star: starred.has(p.session.id), key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
             {stats.paced.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré.</p>}
             <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone="blue"
-              source={pace.session.id === record?.session.id
-                ? <><span className="font-semibold text-success">{outing}</span> <span className="whitespace-nowrap font-semibold text-warning">★ Record</span></>
+              source={pace.session.id === latest
+                ? <><span className="font-semibold text-success">{outing}</span> <span className="whitespace-nowrap font-semibold text-success">★ Record</span></>
                 : outing} />
           </>
         )}

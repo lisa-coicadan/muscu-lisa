@@ -255,6 +255,17 @@ export function volumeSegments(data: AppData): VolumeSegment[] {
   return [...map.values()].sort((a, b) => b.points[b.points.length - 1].date.localeCompare(a.points[a.points.length - 1].date));
 }
 
+// Les points où le record a été battu, dans l'ordre chronologique : le premier n'a rien battu.
+export function recordBreaks<T>(chronological: T[], value: (p: T) => number, lowerIsBetter = false): T[] {
+  const score = (p: T) => (lowerIsBetter ? -value(p) : value(p));
+  let best = chronological.length ? score(chronological[0]) : 0;
+  return chronological.slice(1).filter(p => {
+    if (score(p) <= best) return false;
+    best = score(p);
+    return true;
+  });
+}
+
 // Tout ce qui a été soulevé sur la période, face à la période de même durée juste avant (rien sur « Tout »).
 export function totalTonnage(segments: VolumeSegment[], period: Period, today: string) {
   const points = segments.flatMap(s => s.points).filter(p => p.date <= today);
