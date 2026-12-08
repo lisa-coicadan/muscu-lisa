@@ -52,5 +52,6 @@ describe('Anciens programmes', () => {
     click(/Anciens programmes/);
     const names = screen.getAllByRole('button').map(b => b.textContent ?? '').filter(t => /^(Vieux|Récent)/.test(t));
     expect(names.map(t => t.slice(0, 5))).toEqual(['Récen', 'Vieux']);
+    expect(screen.getAllByText(/2026/)[0]).toHaveClass('text-accent-blue');
   });
 });

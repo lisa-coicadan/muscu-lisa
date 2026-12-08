@@ -28,16 +28,14 @@ export const ProgramCard = ({ program, data, onNew, onReview }: { program: Progr
         Programme actif {weeks > 0 ? `depuis ${weeks} semaine${weeks > 1 ? 's' : ''}` : days > 0 ? `depuis ${days} jour${days > 1 ? 's' : ''}` : 'depuis aujourd’hui'}
       </p>
       <button onClick={onNew} className={`${cta} mt-3`}>Nouveau programme</button>
-      {reviewEnabled() && (
-        <button onClick={onReview} disabled={locked} className={`${ghost} mt-2 disabled:text-muted-foreground`}>
-          {locked ? `Bilan disponible dans ${REVIEW_AFTER_DAYS - days} jours` : 'Voir le bilan du programme'}
-        </button>
-      )}
+      <button onClick={onReview} disabled={locked} className={`${ghost} mt-2 disabled:text-muted-foreground`}>
+        {locked ? `Bilan disponible dans ${REVIEW_AFTER_DAYS - days} jours` : 'Voir le bilan du programme'}
+      </button>
     </div>
   );
 };
 
-const Screen = ({ title, subtitle, onBack, children }: { title: string; subtitle?: string; onBack: () => void; children: React.ReactNode }) => (
+const Screen = ({ title, subtitle, onBack, children }: { title: string; subtitle?: React.ReactNode; onBack: () => void; children: React.ReactNode }) => (
   // `key` : chaque page glisse à son arrivée et repart d'une position neuve.
   <SwipeBackScreen key={title} fixed onClose={onBack} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in">
   <div role="region" aria-label={title}>
@@ -76,7 +74,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
         {old.map(p => (
           <button key={p.id} onClick={() => setOpenId(p.id)} className="w-full glass-card p-3 text-left">
             <span className="block text-sm font-bold">{p.name}</span>
-            <span className="block text-xs text-muted-foreground">{types.filter(t => t.programId === p.id).length} séances · {period(p)}</span>
+            <span className="block text-xs text-muted-foreground">{types.filter(t => t.programId === p.id).length} séances · <span className="text-accent-blue">{period(p)}</span></span>
           </button>
         ))}
       </Screen>
@@ -84,7 +82,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
   }
   const summary = programSummary(program, types, data.sessions);
   return (
-    <Screen title={program.name} subtitle={period(program)} onBack={() => setOpenId(null)}>
+    <Screen title={program.name} subtitle={<span className="text-accent-blue">{period(program)}</span>} onBack={() => setOpenId(null)}>
       <div className="glass-card p-3 text-sm space-y-2">
         <div className="flex justify-between"><span>Séances faites</span><b>{summary.count}</b></div>
         {summary.lifts.length > 0 && <p className="text-xs font-bold text-muted-foreground pt-1">Exercices les plus fréquents</p>}
