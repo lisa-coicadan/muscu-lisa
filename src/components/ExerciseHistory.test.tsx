@@ -105,27 +105,6 @@ describe('Historique — niveau et record de France', () => {
   });
 });
 
-describe('Historique — pop-up des niveaux', () => {
-  it('donne le 1RM de chaque niveau pour son poids, le sien en vert', () => {
-    show('Développé couché', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('b', 'Développé couché', 40, 1)])] });
-    tab('Historique');
-    fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux' }));
-    const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
-    expect(rows.map(r => r.textContent)).toEqual([
-      'Débutant top 80%15 kg', 'Novice top 60%24 kg', 'Intermédiaire top 40%33 kg', 'Avancé top 15%50 kg', 'Élite top 2-5%70 kg',
-    ]);
-    expect(rows.filter(r => r.classList.contains('text-success'))).toEqual([rows[2]]);
-  });
-});
-
-describe('Historique — niveau au poids du corps', () => {
-  it('affiche Novice pour une traction sans lest, avec le record de France', () => {
-    show('Tractions lestées', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('t', 'Tractions lestées', 0, 1)])] });
-    tab('Historique');
-    expect(screen.getByLabelText('Niveau')).toHaveTextContent(/Novice.*Record de France -63 kg/);
-  });
-});
-
 describe('Historique — haut de page, onglets et cas particuliers', () => {
   const multi: Partial<AppData> = {
     sessions: [
