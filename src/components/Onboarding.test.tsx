@@ -206,7 +206,8 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
   const toMode = () => {
     const u = setup();
     toNotes(u);
-    pasteAndContinue(u);
+    // Sans méthode (sinon le mode Complet est pris d'office) ; le drop set reste réservé à Complet.
+    pasteAndContinue(u, 'PUSH\nLeg curl 3x10+10\nPULL\nRowing 3x10');
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
     return u;
@@ -221,10 +222,10 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(u.queryByText(/⚙/)).toBeNull();
   });
 
-  it('« Conseillé » sur Complet quand les notes contiennent une méthode, avec ce qui la demande', () => {
+  it('« Conseillé » sur Complet quand les notes contiennent un drop set, avec ce qui la demande', () => {
     const u = toMode();
     expect(u.getByText('Conseillé')).toBeTruthy();
-    expect(u.getByText(/Ton programme contient EMOM, qui demande le mode Complet/)).toBeTruthy();
+    expect(u.getByText(/Ton programme contient dropset, qui demande le mode Complet/)).toBeTruthy();
   });
 
   it('pas de « Conseillé » quand Simple suffit', () => {
@@ -236,7 +237,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(u.queryByText('Conseillé')).toBeNull();
   });
 
-  it('Simple : « Démarrer » crée le programme sans aucune méthode', () => {
+  it('Simple : « Démarrer » crée le programme sans drop set', () => {
     const u = toMode();
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByText('C’est prêt.')).toBeTruthy();
@@ -246,15 +247,18 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(d.experienceMode).toBe('simple');
     expect(d.workoutTypes.map((t: { name: string }) => t.name)).toEqual(['Push', 'Pull']);
     expect(d.workoutTypes.flatMap((t: { exercises: { method?: unknown }[] }) => t.exercises).some((e: { method?: unknown }) => e.method)).toBe(false);
+    expect(d.workoutTypes[0].exercises[0].dropSet).toBeUndefined();
     expect(d.programs).toHaveLength(1);
     expect(d.activeProgramId).toBe(d.programs[0].id);
   });
 
   it('Complet : la méthode reconnue (EMOM) est appliquée', () => {
-    const u = toMode();
-    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u);
     fireEvent.click(u.getByText('Continuer'));
-    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
+    fireEvent.click(u.getByText('Continuer')); // exercices en Force
     fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const d = u.onComplete.mock.calls[0][0];
@@ -263,22 +267,16 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(leg.method).toMatchObject({ type: 'emom', durationMinutes: 6 });
   });
 
-  it('5/3/1 : le Training Max est obligatoire en mode Complet, jamais demandé en mode Simple', () => {
-    const go = (complete: boolean) => {
-      const u = setup();
-      toNotes(u);
-      pasteAndContinue(u, 'Push\nSquat 5/3/1');
-      fireEvent.click(u.getByText('Continuer'));
-      remplirProfil(u);
-      if (complete) fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
-      fireEvent.click(u.getByText('Continuer'));
-      if (complete) fireEvent.click(u.getByText('Continuer'));
-      return u;
-    };
-    const complet = go(true);
-    expect((complet.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
-    complet.unmount();
-    expect(go(false).queryByText(/Training Max/)).toBeNull();
+  it('une méthode dans les notes : Complet d’office sans question, Training Max obligatoire en 5/3/1', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat 5/3/1');
+    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
+    expect(u.queryByRole('radiogroup', { name: "Mode d'utilisation" })).toBeNull();
+    expect(u.getByText('Les records à suivre')).toBeTruthy();
+    fireEvent.click(u.getByText('Continuer'));
+    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('l’exercice choisi à « A ou B » part dans le programme', () => {
@@ -288,7 +286,8 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
-    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer')); // exercices en Force
+    fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const names = u.onComplete.mock.calls[0][0].workoutTypes[0].exercises.map((e: { name: string }) => e.name);
     expect(names).toContain('Tirage vertical');
@@ -430,8 +429,6 @@ describe('onboarding — vérification épurée', () => {
     pasteAndContinue(u, 'Push\nSquat 5/3/1');
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
-    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
-    fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Le calculer'));
     fireEvent.change(u.getByLabelText('Charge de ta meilleure série : Squat'), { target: { value: '100' } });
@@ -449,8 +446,6 @@ describe('onboarding — vérification épurée', () => {
     pasteAndContinue(u, 'Push\nDips 3x8 en cluster\nEMOM squat 10 min');
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
-    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
-    fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByText('Exercice 1 sur 2')).toBeTruthy();
     fireEvent.click(u.getByText('Continuer'));

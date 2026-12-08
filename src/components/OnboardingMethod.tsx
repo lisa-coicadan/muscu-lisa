@@ -43,7 +43,7 @@ const Stepper = ({ label, value, min = 1, onChange }: { label: string; value: nu
 );
 
 /** Training Max d'un exercice à méthode, calculable, puis ses réglages fins un niveau plus bas. */
-const MethodCard = ({ exercise, onChange }: { exercise: DraftExercise; onChange: (patch: MethodSettings) => void }) => {
+const MethodCard = ({ exercise, simple, onChange }: { exercise: DraftExercise; simple: boolean; onChange: (patch: MethodSettings) => void }) => {
   const [computing, setComputing] = useState(false);
   const [fine, setFine] = useState(false);
   const [weight, setWeight] = useState(0);
@@ -58,6 +58,9 @@ const MethodCard = ({ exercise, onChange }: { exercise: DraftExercise; onChange:
     const rm = estimateOneRepMax(w, r);
     if (rm > 0) onChange({ trainingMax: estimateTrainingMax(rm) });
   };
+
+  // En mode Simple, ni méthode ni Training Max.
+  if (simple) return null;
 
   return (
     <section className="glass-card p-4" aria-label={exercise.name}>

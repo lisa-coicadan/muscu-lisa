@@ -116,7 +116,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const [notesText, setNotesText] = useState('');
   const [drafts, setDrafts] = useState<DraftSession[]>([]);
   const [imported, setImported] = useState<AppData | null>(null);
-  const [mode, setMode] = useState<ExperienceMode>('simple');
+  const [chosenMode, setMode] = useState<ExperienceMode>('simple');
   const [firstName, setFirstName] = useState('');
   const [gender, setGender] = useState<Gender | undefined>();
   const [weight, setWeight] = useState('');
@@ -130,6 +130,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const programId = useRef(`p${Date.now()}`);
   const base = useMemo(() => loadData(), []);
 
+  // Des méthodes écrites dans les notes : mode Complet d'office, sans poser la question (modifiable dans Réglages).
+  const hasMethods = drafts.some(d => d.exercises.some(e => e.method));
+  const mode: ExperienceMode = hasMethods ? 'complete' : chosenMode;
+
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [step]);
 
   // Étapes affichées (pour les points de progression) : l'écran « sauvegarde » disparaît après la date, le compte sans cloud.
@@ -137,7 +141,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     ...(prominent ? (['sauvegarde'] as Step[]) : []),
     'notes', 'verif',
     ...(cloud ? (['compte'] as Step[]) : []),
-    ...(imported ? [] : (['profil', 'mode'] as Step[])),
+    ...(imported ? [] : (['profil'] as Step[])),
+    ...(imported || hasMethods ? [] : (['mode'] as Step[])),
     ...(!imported && mode === 'complete' ? (['force'] as Step[]) : []),
     ...(!imported && mode === 'complete' && drafts.some(d => d.exercises.some(e => e.method)) ? (['tm'] as Step[]) : []),
     'pret',
@@ -476,7 +481,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         </section>
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras tout modifier dans Réglages.</p>
         {!profileDone && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Choisis Femme ou Homme et indique ton poids pour continuer.</p>}
-        <button className={primaryBtn} disabled={!profileDone} onClick={() => setStep('mode')}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} disabled={!profileDone} onClick={() => setStep(hasMethods ? 'force' : 'mode')}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -537,7 +542,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Exercices en Force (mode Complet)
   if (step === 'force') {
     return (
-      <Frame onBack={() => setStep('mode')} backLabel="Retour" dots={dots('force')}>
+      <Frame onBack={() => setStep(hasMethods ? 'profil' : 'mode')} backLabel="Retour" dots={dots('force')}>
         <h2 className="text-2xl font-bold text-foreground text-center mb-5">Les records à suivre</h2>
         <p className="text-sm text-foreground mb-2 px-1">Pour chaque exercice coché :</p>
         <ul className="space-y-1.5 mb-4 px-1">
@@ -576,7 +581,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
         {tmExercises.length > 1 && <p className="text-center text-xs text-muted-foreground mb-2">Exercice {tmIndex + 1} sur {tmExercises.length}</p>}
         <div className="mb-4">
-          <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} onChange={patch => setSettings(tmCurrent.name, tmCurrent.method, patch)} />
+          <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} simple={mode === 'simple'} onChange={patch => setSettings(tmCurrent.name, tmCurrent.method, patch)} />
         </div>
         {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Le Training Max est obligatoire pour le 5/3/1.</p>}
         <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else setStep('pret'); }}>Continuer <ChevronRight size={20} /></button>
