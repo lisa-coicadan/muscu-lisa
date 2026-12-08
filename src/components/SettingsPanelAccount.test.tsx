@@ -9,7 +9,7 @@ vi.mock('@/lib/cloudSync/client', async (orig) => ({ ...(await orig<object>()), 
 const open = () => {
   render(<SettingsPanel data={DEFAULT_APP_DATA} onUpdateData={vi.fn()} onClose={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: 'Paramètres avancés' }));
-  fireEvent.click(screen.getByRole('button', { name: /sauvegarde et mise à jour/i }));
+  fireEvent.click(screen.getByRole('button', { name: /mise à jour/i }));
 };
 const has = (name: string) => !!screen.queryByRole('button', { name });
 

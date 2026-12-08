@@ -7,5 +7,8 @@ import type { SetLog } from './types';
 export const formatRepsOrTime = (set: Pick<SetLog, 'reps' | 'timed'>): string =>
   set.timed ? `${set.reps} s` : String(set.reps);
 
-/** Petite étiquette grise affichée à côté du nombre : « sec » pour un exercice au temps, « rep » sinon. */
-export const repsUnit = (set: object): 'sec' | 'rep' => ((set as { timed?: boolean }).timed ? 'sec' : 'rep');
+/** Petite étiquette grise affichée à côté du nombre : « sec » pour un exercice au temps, « reps » sinon (« rep » pour une seule). */
+export const repsUnit = (set: object): 'sec' | 'rep' | 'reps' => {
+  const { timed, reps } = set as { timed?: boolean; reps?: number };
+  return timed ? 'sec' : reps === 1 ? 'rep' : 'reps';
+};

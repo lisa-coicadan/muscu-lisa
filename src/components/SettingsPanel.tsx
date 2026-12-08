@@ -12,8 +12,8 @@ import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experience
 import { RPE_LEVELS, getRpeLevel } from '@/lib/rpeLevel';
 import { ArrowLeft, Plus, Scale, Download, Upload, Database, AlertTriangle, FileText, TrendingDown, TrendingUp, User, RefreshCw, ChevronDown, Target, Dumbbell, Undo2, Share, Check, X, Pencil, Trash2 } from 'lucide-react';
 import SessionList from './SessionList';
-import { ProgramCard, OldPrograms, NewProgram } from './ProgramViews';
-import { Sheet, SheetContent, SheetTitle } from './ui/sheet';
+import { ProgramCard, OldPrograms, NewProgram, ProgramReview } from './ProgramViews';
+import './onboarding.css';
 import { SortableList, DragHandle } from './SortableBlock';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
@@ -26,7 +26,6 @@ import { canShowInstallHelp } from '@/lib/migration';
 import { getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
-import { repsUnit } from '@/lib/timedExercise';
 
 
 
@@ -92,7 +91,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // below "Objectifs"). Unchecking a custom entry removes it outright, there's no separate
   // "known but unchecked" list to maintain.
   const [forceExercises, setForceExercises] = useState<string[]>(data.forceExercises ?? []);
-  const [forceExercisesModalOpen, setForceExercisesModalOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesText, setNotesText] = useState('');
   const [notesTargetId, setNotesTargetId] = useState<string | null>(null);
@@ -159,7 +157,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // deload, qui doit rester visible d'emblée s'il y a une action à prendre (deload actif
   // ou recommandé), jamais caché derrière un clic supplémentaire.
   const [deloadOpen, setDeloadOpen] = useState(() => !!activeDeload || recCriteria.anyTrue);
-  const [backupOpen, setBackupOpen] = useState(false);
   // Compte connecté : l'export/import est dans « Mon compte » et « Réinitialiser » n'existe plus (le compte fait foi,
   // se déconnecter efface le téléphone). Sans compte (version de tout le monde, ou déconnectée) : tout reste ici.
   const [onAccount] = useState(() => cloudAccountsAvailable() && hasStoredAccountSession());
@@ -170,8 +167,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // Relit la copie de secours à chaque ouverture de la section plutôt qu'en continu — elle
   // ne change qu'au rythme des sauvegardes de fond (voir saveData), pas besoin de plus.
   useEffect(() => {
-    if (backupOpen) setAutoBackup(readBackup());
-  }, [backupOpen]);
+    if (section === 'backup') setAutoBackup(readBackup());
+  }, [section]);
 
   // Program management ----------------------------------------------------------
   // Switching the active program via its pill used to only move `activeProgramId` —
@@ -568,7 +565,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           ['deload', 'Semaine de deload', activeDeload ? 'Actif' : recCriteria.anyTrue ? 'Conseillée' : 'Pas besoin'],
         ]]]),
         ['Application', [
-          ['backup', 'Sauvegarde et mise à jour', ''],
+          ['backup', onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour', ''],
           ...(showInstallHelp ? [['install', 'Comment installer l’app', '']] : []),
         ]],
       ] as [string, [string, string, string][]][]).map(([title, rows]) => (
@@ -579,10 +576,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
               <button
                 key={key}
                 onClick={() => {
-                  if (key === 'force') return setForceExercisesModalOpen(true);
                   if (key === 'install') return setInstallOpen(true);
                   if (key === 'deload') setDeloadOpen(true);
-                  if (key === 'backup') setBackupOpen(true);
                   setSection(key);
                 }}
                 className="w-full min-h-[52px] px-4 py-2 flex items-center gap-3 text-left text-sm"
@@ -662,9 +657,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
       </div>
 
-      <Sheet open={section !== null} onOpenChange={o => !o && setSection(null)}>
-        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-3xl pt-10" aria-describedby={undefined}>
-          <SheetTitle className="sr-only">Réglage</SheetTitle>
+      {section !== null && (
+        <div className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24" role="dialog" aria-label="Réglage">
+          <button onClick={() => setSection(null)} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
           {section === 'mode' && (<>
       {/* Mode d'utilisation : Simple masque RPE, ressenti, méthodes, test 1RM, deload et records
           de force. Rien n'est supprimé : repasser en Complet les fait réapparaître. */}
@@ -940,18 +935,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           qu'occasionnellement (contrairement au deload, rien ici ne réclame d'attention
           immédiate au chargement). */}
       <div className="glass-card mb-6 overflow-hidden">
-        <button
-          onClick={() => setBackupOpen(o => !o)}
-          className="w-full flex items-center justify-between p-4"
-          aria-expanded={backupOpen}
-        >
-          <div className="flex items-center gap-2">
-            <Database size={16} className="text-primary" />
-            <h3 className="text-sm font-bold text-foreground">Sauvegarde et mise à jour</h3>
-          </div>
-          <ChevronDown size={16} className={`text-muted-foreground transition-transform ${backupOpen ? 'rotate-180' : ''}`} />
-        </button>
-        {backupOpen && (
+        <div className="flex items-center gap-2 p-4">
+          <Database size={16} className="text-primary" />
+          <h3 className="text-sm font-bold text-foreground">{onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour'}</h3>
+        </div>
+        {(
           <div className="px-4 pb-4">
             {!onAccount && (<>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Export / import</p>
@@ -1013,7 +1001,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
               <RefreshCw size={14} /> Forcer la mise à jour
             </button>
             <p className="text-[10px] text-muted-foreground mt-2">
-              Si l'app semble bloquée sur une ancienne version. Ne touche pas aux séances enregistrées.
+              Si l'app semble bloquée sur une ancienne version.
             </p>
 
             {!onAccount && (<>
@@ -1036,8 +1024,46 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
 
           </>)}
-        </SheetContent>
-      </Sheet>
+          {section === 'force' && (
+            <>
+              <h2 className="text-2xl font-bold text-foreground text-center mb-5">Les records à suivre</h2>
+              <p className="text-sm text-foreground mb-2 px-1">Pour chaque exercice coché :</p>
+              <ul className="space-y-1.5 mb-4 px-1">
+                {['Suivi détaillé du RPE', 'Accompagnement au test 1RM', 'Statistiques à part'].map(t => (
+                  <li key={t} className="flex gap-2 text-sm text-foreground/90"><Check size={14} className="text-success mt-0.5 shrink-0" />{t}</li>
+                ))}
+              </ul>
+              <div className="onb space-y-2 mb-3" role="group" aria-label="Exercices en Force">
+                {[...FORCE_ELIGIBLE_MOVEMENTS, ...forceExercises.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(f => f === m))].map(m => {
+                  const on = forceExercises.includes(m);
+                  return (
+                    <button key={m} role="checkbox" aria-checked={on}
+                      onClick={() => setForceExercises(prev => (on ? prev.filter(x => x !== m) : [...prev, m]))}
+                      className="w-full glass-card px-4 py-3 touch-target flex items-center justify-between text-left text-foreground">
+                      {m}
+                      <span className={`onb-box ${on ? 'on' : ''}`}>{on && <Check size={16} />}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                onClick={() => {
+                  setNamePromptValue('');
+                  setNamePrompt({
+                    title: 'Nom de l’exercice à suivre en Force',
+                    placeholder: 'ex. Presse à cuisses',
+                    onSubmit: name => setForceExercises(prev => (prev.includes(name) ? prev : [...prev, name])),
+                  });
+                }}
+                className="flex items-center gap-1.5 text-sm font-medium text-accent-blue touch-target px-1 mb-4"
+              >
+                <Plus size={14} /> Autre
+              </button>
+              <button onClick={() => setSection(null)} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">Terminé</button>
+            </>
+          )}
+        </div>
+      )}
       {showInstallHelp && <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />}
 
       {isDirty && (
@@ -1054,78 +1080,18 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
       <OldPrograms data={data} programs={programs} types={workoutTypes} activeProgramId={activeProgramId}
         onResume={switchActiveProgram} onRename={renameProgram} onDelete={deleteProgram} onBack={() => setView(null)} />
     )}
-    {(view === 'new' || view === 'review') && (
+    {view === 'review' && (
+      <ProgramReview data={data} program={programs.find(p => p.id === activeProgramId) ?? programs[0]} types={workoutTypes} onBack={() => setView(null)} />
+    )}
+    {view === 'new' && (
       <NewProgram data={data} program={programs.find(p => p.id === activeProgramId) ?? programs[0]} types={workoutTypes} simple={simple}
-        startAtReview={view === 'review'} onActivate={activateProgram} onBack={() => setView(null)} />
+        onActivate={activateProgram} onBack={() => setView(null)} />
     )}
 
     {/* Exercices en Force popup — presence in forceExercises IS the checked state (see the
         state declaration above); "Autre" opens namePrompt on top of this modal (both fixed,
         namePrompt renders later in the DOM so it stacks above at the same z-index), each
         entry it adds becomes its own checkbox here, no limit on how many. */}
-    {forceExercisesModalOpen && (
-      <div
-        className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-        onClick={() => setForceExercisesModalOpen(false)}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="force-exercises-title"
-          className="glass-card p-6 max-w-sm w-full max-h-[80vh] overflow-y-auto"
-          onClick={e => e.stopPropagation()}
-        >
-          <h3 id="force-exercises-title" className="text-lg font-bold text-foreground mb-1">Exercices en Force</h3>
-          <p className="text-[11px] text-muted-foreground mb-4">
-            Coche les exercices à suivre en Force : ils apparaîtront dans Stats avec leur 1RM estimé, et tu pourras y noter tes vrais 1RM testés.
-          </p>
-          <div className="space-y-2 mb-4">
-            {FORCE_ELIGIBLE_MOVEMENTS.map(movement => (
-              <label key={movement} className="flex items-center gap-2.5 touch-target">
-                <input
-                  type="checkbox"
-                  checked={forceExercises.includes(movement)}
-                  onChange={e => setForceExercises(prev => e.target.checked ? [...prev, movement] : prev.filter(m => m !== movement))}
-                  className="w-4 h-4 accent-warning shrink-0"
-                />
-                <span className="text-sm text-foreground">{movement}</span>
-              </label>
-            ))}
-            {forceExercises.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(fm => fm === m)).map(custom => (
-              <label key={custom} className="flex items-center gap-2.5 touch-target">
-                <input
-                  type="checkbox"
-                  checked
-                  onChange={() => setForceExercises(prev => prev.filter(m => m !== custom))}
-                  className="w-4 h-4 accent-warning shrink-0"
-                />
-                <span className="text-sm text-foreground">{custom}</span>
-              </label>
-            ))}
-          </div>
-          <button
-            onClick={() => {
-              setNamePromptValue('');
-              setNamePrompt({
-                title: 'Nom de l’exercice à suivre en Force',
-                placeholder: 'ex. Presse à cuisses',
-                onSubmit: name => setForceExercises(prev => prev.includes(name) ? prev : [...prev, name]),
-              });
-            }}
-            className="flex items-center gap-1.5 text-xs font-medium text-warning underline touch-target px-1 py-1 mb-4"
-          >
-            <Plus size={12} /> Autre
-          </button>
-          <button
-            onClick={() => setForceExercisesModalOpen(false)}
-            className="w-full btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
-          >
-            Fermer
-          </button>
-        </div>
-      </div>
-    )}
-
     {/* Rendered outside the animated wrapper above — same reason RestTimer moved out in
         WorkoutTab: an animated `transform` ancestor makes iOS Safari treat `fixed`
         descendants as if they were `absolute` to that ancestor instead of the viewport. */}

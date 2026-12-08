@@ -21,7 +21,7 @@ const renderPanel = () => {
 
 const advanced = () => fireEvent.click(screen.getByRole('tab', { name: 'Paramètres avancés' }));
 const row = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const closeSheet = () => fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+const closeSheet = () => fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
 const pickMode = (name: string) => { row(/^Mode d’utilisation/); fireEvent.click(screen.getByRole('radio', { name })); closeSheet(); };
 const program = () => fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
 

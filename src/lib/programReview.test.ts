@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { programDates, programSummary, reviewProgram, suggestReps } from './programReview';
+import { programDates, programSummary, programTrends, reviewProgram, suggestReps } from './programReview';
 import type { SessionLog, WorkoutType } from './types';
 
 const program = { id: 'p1', name: 'PPL' };
@@ -23,8 +23,12 @@ describe('programReview', () => {
       ['Écarté', 'skipped'], ['Militaire', 'stalled'], ['Triceps', 'down'],
     ]);
   });
+  it('montre aussi ce qui progresse, dès 3 séances', () => {
+    expect(programTrends(program, types, sessions.slice(0, 3)).find(i => i.exercise.name === 'Couché')?.status).toBe('progress');
+    expect(programTrends(program, types, sessions.slice(0, 2))).toEqual([]);
+  });
   it('résume les charges', () => {
-    expect(programSummary(program, types, sessions).lifts[0]).toMatchObject({ name: 'Couché', first: 40, last: 48 });
+    expect(programSummary(program, types, sessions).lifts[0]).toMatchObject({ name: 'Couché', weight: 48, reps: 8 });
   });
   it('propose les répétitions', () => {
     expect([12, 10, 8, 6, 5].map(suggestReps)).toEqual([8, 8, 6, 8, 8]);

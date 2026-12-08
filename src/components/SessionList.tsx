@@ -6,7 +6,8 @@ import { getEmomConfig, getEmomWeight, getDefaultEmomPercentage } from '@/lib/em
 import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cluster';
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
-import { Plus, Trash2, Link2Off, Zap, Timer, Clock, Check, Calculator, TrendingDown, TrendingUp, Infinity as InfinityIcon, Pencil, X, ChevronDown, Repeat, MoreHorizontal, Hash } from 'lucide-react';
+import { Plus, Trash2, Link2Off, Zap, Timer, Clock, Check, Calculator, TrendingDown, TrendingUp, Infinity as InfinityIcon, Pencil, X, ChevronDown, Repeat, MoreHorizontal } from 'lucide-react';
+import { repsUnit } from '@/lib/timedExercise';
 import { SortableList, DragHandle } from './SortableBlock';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
@@ -165,7 +166,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
       <div className="border-t border-border py-1.5">
         <div className="flex items-center gap-1">
           {!superset && <DragHandle />}
-          {superset && <span className="text-[11px] font-bold text-primary w-4 shrink-0">{superset}</span>}
+          {superset && <span className="text-[11px] font-bold text-accent-blue w-4 shrink-0">{superset}</span>}
           <div className="flex items-center gap-1 flex-1 min-w-0 flex-wrap">
             {renaming === ex.id || !ex.name ? (
               <input
@@ -192,7 +193,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                 aria-label={`Retirer ${tag} de ${label}`}
                 title={tag}
               >
-                <Icon size={12} /><X size={10} />
+                <Icon size={12} /><span className="text-[11px] mx-0.5">{tag}</span><X size={10} />
               </button>
             ))}
           </div>
@@ -216,7 +217,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                   )}
                   {!method && (
                     <div className="grid grid-cols-2 gap-1 p-1" role="radiogroup" aria-label="Comptage">
-                      {([[false, 'Par répétitions', Hash], [true, 'Au temps', Timer]] as const).map(([timed, text, Icon]) => (
+                      {([[false, 'Par répétitions', 'Reps'], [true, 'Au temps', 'Sec']] as const).map(([timed, text, short]) => (
                         <button
                           key={text}
                           role="radio"
@@ -226,7 +227,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                           onClick={() => updateExercise(ti, ei, 'timed', timed || undefined)}
                           className={`min-h-[44px] flex items-center justify-center rounded-lg border ${!!ex.timed === timed ? 'border-primary text-primary' : 'border-transparent bg-secondary text-muted-foreground'}`}
                         >
-                          <Icon size={18} />
+                          <span className="text-sm font-bold">{short}</span>
                         </button>
                       ))}
                     </div>
@@ -255,7 +256,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
               )}
               <input type="number" inputMode="numeric" value={ex.reps || ''} onChange={e => updateExercise(ti, ei, 'reps', numberValue(e.target.value))}
                 className="w-12 min-h-[40px] bg-background border border-border text-foreground rounded-lg text-base text-center outline-none" aria-label={`${ex.timed ? 'Secondes' : 'Répétitions'}, ${label}`} />
-              <span className="text-xs text-muted-foreground">{ex.timed ? 'sec' : 'rep'}</span>
+              <span className="text-xs text-muted-foreground">{repsUnit(ex)}</span>
             </>
           )}
           {/* Texte fin + menu natif invisible par-dessus : la largeur suit le texte, même sur iPhone. */}
@@ -677,10 +678,10 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                     const [a, b] = pair;
                     const names = `${a.name}${b ? ' + ' + b.name : ''}`;
                     return (
-                      <div className="border-l-2 border-primary pl-2 my-1">
+                      <div className="border-l-2 border-accent-blue pl-2 my-1">
                         <div className="flex items-center gap-2 text-xs">
                           <DragHandle />
-                          <span className="font-bold text-primary">Superset</span>
+                          <span className="font-bold text-accent-blue">Superset</span>
                           <input type="number" inputMode="numeric" value={a.sets || ''} onChange={e => updateExercise(ti, type.exercises.indexOf(a), 'sets', numberValue(e.target.value))}
                             className="w-11 min-h-[36px] bg-background border border-border rounded-lg text-base text-center outline-none" aria-label={`Nombre de séries, superset ${names}`} />
                           <span className="text-muted-foreground">séries</span>

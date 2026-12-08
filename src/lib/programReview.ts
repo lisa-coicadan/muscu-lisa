@@ -37,8 +37,9 @@ export const programSummary = (program: Program, types: WorkoutType[], sessions:
   const names = [...new Set(own.flatMap(s => s.sets.map(set => set.exerciseName)))];
   const lifts = names
     .map(name => {
-      const points = own.map(s => best(s, name)).filter(p => p && p.weight > 0);
-      return { name, count: points.length, first: points[0]?.weight ?? 0, last: points.at(-1)?.weight ?? 0 };
+      const points = own.map(s => best(s, name)).filter(p => p && p.weight > 0) as { score: number; weight: number; reps: number }[];
+      const top = points.reduce<(typeof points)[number] | null>((a, p) => (!a || p.score > a.score ? p : a), null);
+      return { name, count: points.length, weight: top?.weight ?? 0, reps: top?.reps ?? 0 };
     })
     .filter(l => l.count >= 2)
     .sort((a, b) => b.count - a.count)
@@ -46,7 +47,7 @@ export const programSummary = (program: Program, types: WorkoutType[], sessions:
   return { count: own.length, lifts };
 };
 
-export type ReviewStatus = 'stalled' | 'down' | 'skipped';
+export type ReviewStatus = 'progress' | 'stalled' | 'down' | 'skipped';
 export interface ReviewItem {
   typeId: string;
   exercise: Exercise;
@@ -54,8 +55,13 @@ export interface ReviewItem {
   detail: string;
 }
 
-/** Seuls les exercices à revoir : souvent sautés, en baisse ou qui stagnent. */
-export const reviewProgram = (program: Program, types: WorkoutType[], sessions: SessionLog[]): ReviewItem[] => {
+export const MIN_SESSIONS = 3;
+
+/**
+ * Tendance de chaque exercice : souvent sauté, sinon (dès 3 séances comparables) les 2 dernières
+ * face à celles d'avant : au-dessus = progresse, 3 % en dessous = baisse, sinon stagne.
+ */
+export const programTrends = (program: Program, types: WorkoutType[], sessions: SessionLog[]): ReviewItem[] => {
   const own = sessionsOf(program, types, sessions).filter(s => !s.isDeload);
   return types
     .filter(t => t.programId === program.id)
@@ -64,18 +70,20 @@ export const reviewProgram = (program: Program, types: WorkoutType[], sessions: 
       return type.exercises.flatMap((exercise): ReviewItem[] => {
         const points = ofType.map(s => best(s, exercise.name)).filter(Boolean) as { score: number }[];
         const item = (status: ReviewStatus, detail: string) => [{ typeId: type.id, exercise, status, detail }];
-        if (ofType.length >= 3 && points.length < ofType.length / 2) return item('skipped', `fait ${points.length} fois sur ${ofType.length}`);
-        if (exercise.timed || points.length < 3) return [];
-        const [a, b, c] = points.slice(-3).map(p => p.score);
-        if (c < b && b < a) return item('down', '3 séances de suite');
-        if (points.length >= 5) {
-          const before = Math.max(...points.slice(0, -4).map(p => p.score));
-          if (Math.max(...points.slice(-4).map(p => p.score)) <= before) return item('stalled', 'pas de progrès sur 4 séances');
-        }
-        return [];
+        if (ofType.length >= MIN_SESSIONS && points.length < ofType.length / 2) return item('skipped', `fait ${points.length} fois sur ${ofType.length}`);
+        if (exercise.timed || points.length < MIN_SESSIONS) return [];
+        const recent = Math.max(...points.slice(-2).map(p => p.score));
+        const before = Math.max(...points.slice(0, -2).map(p => p.score));
+        const detail = `sur ${points.length} séances`;
+        if (recent > before * 1.01) return item('progress', detail);
+        return item(recent < before * 0.97 ? 'down' : 'stalled', detail);
       });
     });
 };
+
+/** Seulement ce qui est à revoir (parcours « Nouveau programme »). */
+export const reviewProgram = (program: Program, types: WorkoutType[], sessions: SessionLog[]) =>
+  programTrends(program, types, sessions).filter(i => i.status !== 'progress');
 
 /** Nouvelle zone de répétitions proposée quand ça stagne : 9 et plus → 8, 7-8 → 6, 6 et moins → 8. */
 export const suggestReps = (reps: number) => (reps >= 9 ? 8 : reps >= 7 ? 6 : 8);

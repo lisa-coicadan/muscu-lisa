@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
-import { programDates, programSummary, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
+import { programDates, programSummary, programTrends, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
 import { parseMultiSessionNotes } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
@@ -82,7 +82,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
       <div className="glass-card p-3 text-sm space-y-2">
         <div className="flex justify-between"><span>Séances faites</span><b>{summary.count}</b></div>
         {summary.lifts.map(l => (
-          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}</span><b className="whitespace-nowrap">{l.first} → {l.last} kg</b></div>
+          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}<span className="block text-xs text-muted-foreground">meilleure série</span></span><b className="whitespace-nowrap">{l.weight} kg × {l.reps}</b></div>
         ))}
       </div>
       {types.filter(t => t.programId === program.id).map(t => (
@@ -91,7 +91,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
           {t.exercises.map(e => (
             <div key={e.id} className="flex justify-between gap-2 text-sm py-0.5">
               <span>{e.name}</span>
-              <span className="text-muted-foreground whitespace-nowrap">{e.method ? e.method.type.replace('531', '5/3/1') : `${e.sets} × ${e.amrap ? 'max' : e.reps}${e.timed ? ' sec' : ''}`}</span>
+              <span className={`whitespace-nowrap ${e.method ? 'text-primary font-bold' : 'text-muted-foreground'}`}>{e.method ? METHODS[e.method.type] : `${e.sets} × ${e.amrap ? 'max' : e.reps}${e.timed ? ' sec' : ''}`}</span>
             </div>
           ))}
         </div>
@@ -105,26 +105,64 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
   );
 };
 
+/** Bilan consultable à tout moment : on regarde, on ne décide rien ici. */
+export const ProgramReview = ({ data, program, types, onBack }: { data: AppData; program: Program; types: WorkoutType[]; onBack: () => void }) => {
+  const [soon, setSoon] = useState(false);
+  const trends = programTrends(program, types, data.sessions);
+  if (soon) {
+    return (
+      <Screen title="Modifier mon programme" onBack={() => setSoon(false)}>
+        <p className="text-center text-muted-foreground">À venir.</p>
+      </Screen>
+    );
+  }
+  return (
+    <Screen title="Bilan" subtitle={`${programSummary(program, types, data.sessions).count} séances faites`} onBack={onBack}>
+      {trends.length === 0 && (
+        <p className="text-sm text-muted-foreground text-center">Pas encore assez de données : il faut 3 séances d’un même exercice.</p>
+      )}
+      {(['progress', 'stalled', 'down', 'skipped'] as const).map(status => {
+        const list = trends.filter(i => i.status === status);
+        if (list.length === 0) return null;
+        const [label, color] = STATUS[status];
+        return (
+          <section key={status}>
+            <h3 className={`text-sm font-bold mb-1 ${color}`}>{label}</h3>
+            <div className="glass-card divide-y divide-border">
+              {list.map(i => (
+                <div key={`${i.typeId}:${i.exercise.id}`} className="p-3 flex justify-between gap-2 text-sm">
+                  <span>{i.exercise.name}</span>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">{i.detail}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      <button className={cta} onClick={() => setSoon(true)}>Modifier mon programme</button>
+    </Screen>
+  );
+};
+
 interface NewProps {
   data: AppData;
   program: Program;
   types: WorkoutType[];
   simple: boolean;
-  /** Ouvert depuis « Voir le bilan du programme ». */
-  startAtReview?: boolean;
   onActivate: (program: Program, types: WorkoutType[]) => void;
   onBack: () => void;
 }
 
 type Step = 'structure' | 'notes' | 'review' | 'edit' | 'tm' | 'activate';
-const STATUS = { stalled: ['Stagne', 'text-warning'], down: ['En baisse', 'text-destructive'], skipped: ['Souvent sauté', 'text-accent-purple'] } as const;
+const METHODS = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' } as const;
+const STATUS = { progress: ['Progresse', 'text-success'], stalled: ['Stagne', 'text-warning'], down: ['En baisse', 'text-destructive'], skipped: ['Souvent sauté', 'text-accent-purple'] } as const;
 
-export const NewProgram = ({ data, program, types, simple, startAtReview, onActivate, onBack }: NewProps) => {
+export const NewProgram = ({ data, program, types, simple, onActivate, onBack }: NewProps) => {
   const [stamp] = useState(() => Date.now());
   const own = types.filter(t => t.programId === program.id && !t.hidden);
   // Brouillon : des copies, pour que l'ancien programme reste intact.
   const copy = () => own.map((t, i) => ({ ...t, id: `wt${stamp}_${i}`, exercises: t.exercises.map(e => structuredClone(e)) }));
-  const [step, setStep] = useState<Step>(startAtReview ? 'review' : 'structure');
+  const [step, setStep] = useState<Step>('structure');
   const [history, setHistory] = useState<Step[]>([]);
   const [draft, setDraft] = useState<WorkoutType[]>([]);
   const [name, setName] = useState(`${program.name} 2`);
@@ -243,7 +281,7 @@ export const NewProgram = ({ data, program, types, simple, startAtReview, onActi
                       <div className="flex-1 min-w-0">
                         <p className="text-sm">{ex.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          <span className={color}>{label}</span> · {item.detail}{!ex.method && ` · aujourd’hui ${ex.sets} × ${ex.reps}`}
+                          <span className={color}>{label}</span> · {item.detail}{!ex.method && ` · au programme ${ex.sets} × ${ex.reps}`}
                         </p>
                       </div>
                       <select value={choices[key] ?? ''} onChange={e => setChoices(c => ({ ...c, [key]: e.target.value }))} aria-label={`Décision pour ${ex.name}`}

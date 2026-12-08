@@ -19,10 +19,10 @@ describe('timed exercises', () => {
 });
 
 describe('repsUnit', () => {
-  it('« sec » pour un exercice au temps, « rep » sinon', async () => {
+  it('« sec » pour un exercice au temps, « reps » sinon, « rep » pour une seule', async () => {
     const { repsUnit } = await import('./timedExercise');
     expect(repsUnit({ timed: true })).toBe('sec');
-    expect(repsUnit({})).toBe('rep');
-    expect(repsUnit({ timed: false })).toBe('rep');
+    expect(repsUnit({ reps: 8 })).toBe('reps');
+    expect(repsUnit({ timed: false, reps: 1 })).toBe('rep');
   });
 });
