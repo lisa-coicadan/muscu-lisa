@@ -27,6 +27,14 @@ describe('programReview', () => {
     expect(programTrends(program, types, sessions.slice(0, 3)).find(i => i.exercise.name === 'Couché')?.status).toBe('progress');
     expect(programTrends(program, types, sessions.slice(0, 2))).toEqual([]);
   });
+  it('donne la hausse en question', () => {
+    expect(programTrends(program, types, sessions).find(i => i.exercise.name === 'Couché')?.change).toEqual({ from: '44 kg × 8', to: '48 kg × 8', percent: 9 });
+  });
+  it('un exercice écrit de deux façons n’apparaît qu’une fois', () => {
+    const twice = sessions.map((s, i) => (i % 2 ? { ...s, sets: s.sets.map(x => ({ ...x, exerciseName: `${x.exerciseName.toUpperCase()} ` })) } : s));
+    const names = programSummary(program, types, twice).lifts.map(l => l.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+  });
   it('résume les charges', () => {
     expect(programSummary(program, types, sessions).lifts[0]).toMatchObject({ name: 'Couché', weight: 48, reps: 8 });
   });

@@ -152,6 +152,17 @@ describe('Glissement de fermeture', () => {
       expect(screen.getAllByRole('dialog').length).toBeGreaterThan(0);
     });
 
+    it('page d’un réglage avancé : le glissement revient aux paramètres, sans fermer les Réglages', () => {
+      const onClose = vi.fn();
+      render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={onClose} />);
+      fireEvent.click(screen.getByRole('tab', { name: 'Paramètres avancés' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Objectifs/ }));
+      swipe(screen.getByRole('region', { name: 'Réglage' }), { to: 300, ms: 200 });
+      act(() => { vi.runAllTimers(); });
+      expect(screen.queryByRole('region', { name: 'Réglage' })).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('activité cardio, puis son récap qui revient au formulaire', () => {
       render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: /activité cardio/i }));

@@ -30,11 +30,12 @@ const best = (session: SessionLog, name: string) => {
   const top = done.reduce((a, b) => (score(b) > score(a) ? b : a));
   return { score: score(top), weight: top.weight, reps: top.reps };
 };
+const label = (p: { weight: number; reps: number }) => (p.weight > 0 ? `${p.weight} kg × ${p.reps}` : `${p.reps} ${p.reps === 1 ? 'rep' : 'reps'}`);
 const score = (s: { weight: number; reps: number }) => (s.weight > 0 ? s.weight * (1 + s.reps / 30) : s.reps);
 
 export const programSummary = (program: Program, types: WorkoutType[], sessions: SessionLog[]) => {
   const own = sessionsOf(program, types, sessions);
-  const names = [...new Set(own.flatMap(s => s.sets.map(set => set.exerciseName)))];
+  const names = [...new Map(own.flatMap(s => s.sets.map(set => [norm(set.exerciseName), set.exerciseName.trim()] as const))).values()];
   const lifts = names
     .map(name => {
       const points = own.map(s => best(s, name)).filter(p => p && p.weight > 0) as { score: number; weight: number; reps: number }[];
@@ -53,6 +54,8 @@ export interface ReviewItem {
   exercise: Exercise;
   status: ReviewStatus;
   detail: string;
+  /** Meilleure série d'avant → des 2 dernières séances (absent pour un exercice sauté). */
+  change?: { from: string; to: string; percent: number };
 }
 
 export const MIN_SESSIONS = 3;
@@ -68,15 +71,17 @@ export const programTrends = (program: Program, types: WorkoutType[], sessions: 
     .flatMap(type => {
       const ofType = own.filter(s => s.workoutTypeId === type.id);
       return type.exercises.flatMap((exercise): ReviewItem[] => {
-        const points = ofType.map(s => best(s, exercise.name)).filter(Boolean) as { score: number }[];
-        const item = (status: ReviewStatus, detail: string) => [{ typeId: type.id, exercise, status, detail }];
+        const points = ofType.map(s => best(s, exercise.name)).filter(Boolean) as { score: number; weight: number; reps: number }[];
+        const item = (status: ReviewStatus, detail: string, change?: ReviewItem['change']) => [{ typeId: type.id, exercise, status, detail, change }];
         if (ofType.length >= MIN_SESSIONS && points.length < ofType.length / 2) return item('skipped', `fait ${points.length} fois sur ${ofType.length}`);
         if (exercise.timed || points.length < MIN_SESSIONS) return [];
-        const recent = Math.max(...points.slice(-2).map(p => p.score));
-        const before = Math.max(...points.slice(0, -2).map(p => p.score));
+        const top = (list: typeof points) => list.reduce((x, y) => (y.score > x.score ? y : x));
+        const recent = top(points.slice(-2));
+        const before = top(points.slice(0, -2));
+        const change = { from: label(before), to: label(recent), percent: Math.round((recent.score / before.score - 1) * 100) };
         const detail = `sur ${points.length} séances`;
-        if (recent > before * 1.01) return item('progress', detail);
-        return item(recent < before * 0.97 ? 'down' : 'stalled', detail);
+        if (recent.score > before.score * 1.01) return item('progress', detail, change);
+        return item(recent.score < before.score * 0.97 ? 'down' : 'stalled', detail, change);
       });
     });
 };

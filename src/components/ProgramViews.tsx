@@ -7,6 +7,7 @@ import { currentChannel } from '@/lib/appChannel';
 import { stripMethods } from '@/lib/experienceMode';
 import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
 import SessionList from './SessionList';
+import SwipeBackScreen from './SwipeBackScreen';
 
 // « Oui, je l'ajuste à partir du bilan » n'est pas terminé : réservé à « Muscu DEV ».
 const reviewEnabled = () => currentChannel() === 'dev' || import.meta.env.DEV;
@@ -36,12 +37,15 @@ export const ProgramCard = ({ program, data, onNew, onReview }: { program: Progr
 };
 
 const Screen = ({ title, subtitle, onBack, children }: { title: string; subtitle?: string; onBack: () => void; children: React.ReactNode }) => (
-  <div className="fixed inset-0 z-50 bg-background overflow-y-auto px-4 pt-screen pb-24" role="dialog" aria-label={title}>
+  // `key` : chaque page glisse à son arrivée et repart d'une position neuve.
+  <SwipeBackScreen key={title} fixed onClose={onBack} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in">
+  <div role="region" aria-label={title}>
     <button onClick={onBack} className="touch-target text-accent-blue" aria-label="Retour"><ArrowLeft size={20} /></button>
     <h2 className="text-2xl font-extrabold text-center text-foreground">{title}</h2>
     {subtitle && <p className="text-sm text-muted-foreground text-center mt-1">{subtitle}</p>}
     <div className="mt-5 space-y-3">{children}</div>
   </div>
+  </SwipeBackScreen>
 );
 
 interface OldProps {
@@ -82,7 +86,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
       <div className="glass-card p-3 text-sm space-y-2">
         <div className="flex justify-between"><span>Séances faites</span><b>{summary.count}</b></div>
         {summary.lifts.map(l => (
-          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}<span className="block text-xs text-muted-foreground">meilleure série</span></span><b className="whitespace-nowrap">{l.weight} kg × {l.reps}</b></div>
+          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}</span><b className="whitespace-nowrap text-success">{l.weight} kg × {l.reps}</b></div>
         ))}
       </div>
       {types.filter(t => t.programId === program.id).map(t => (
@@ -121,7 +125,7 @@ export const ProgramReview = ({ data, program, types, onBack }: { data: AppData;
       {trends.length === 0 && (
         <p className="text-sm text-muted-foreground text-center">Pas encore assez de données : il faut 3 séances d’un même exercice.</p>
       )}
-      {(['progress', 'stalled', 'down', 'skipped'] as const).map(status => {
+      {(['skipped', 'progress', 'stalled', 'down'] as const).map(status => {
         const list = trends.filter(i => i.status === status);
         if (list.length === 0) return null;
         const [label, color] = STATUS[status];
@@ -131,8 +135,15 @@ export const ProgramReview = ({ data, program, types, onBack }: { data: AppData;
             <div className="glass-card divide-y divide-border">
               {list.map(i => (
                 <div key={`${i.typeId}:${i.exercise.id}`} className="p-3 flex justify-between gap-2 text-sm">
-                  <span>{i.exercise.name}</span>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">{i.detail}</span>
+                  <span className="min-w-0">
+                    {i.exercise.name}
+                    <span className="block text-xs text-muted-foreground">
+                      {i.change ? `${i.change.from} → ${i.change.to}` : i.detail}
+                    </span>
+                  </span>
+                  {i.change && (
+                    <b className={`whitespace-nowrap ${color}`}>{i.change.percent > 0 ? '+' : ''}{i.change.percent} %</b>
+                  )}
                 </div>
               ))}
             </div>

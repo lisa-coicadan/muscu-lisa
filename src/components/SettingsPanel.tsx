@@ -657,8 +657,21 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
       </div>
 
+      {showInstallHelp && <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />}
+
+      {isDirty && (
+        <div className="sticky bottom-0 pt-2 pb-2 bg-background">
+          <button onClick={save} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">
+            Enregistrer les réglages
+          </button>
+        </div>
+      )}
+
+    </SwipeBackScreen>
+
       {section !== null && (
-        <div className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24" role="dialog" aria-label="Réglage">
+        <SwipeBackScreen key={section} fixed onClose={() => setSection(null)} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in">
+        <div role="region" aria-label="Réglage">
           <button onClick={() => setSection(null)} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
           {section === 'mode' && (<>
       {/* Mode d'utilisation : Simple masque RPE, ressenti, méthodes, test 1RM, deload et records
@@ -1063,18 +1076,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             </>
           )}
         </div>
+        </SwipeBackScreen>
       )}
-      {showInstallHelp && <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />}
-
-      {isDirty && (
-        <div className="sticky bottom-0 pt-2 pb-2 bg-background">
-          <button onClick={save} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">
-            Enregistrer les réglages
-          </button>
-        </div>
-      )}
-
-    </SwipeBackScreen>
 
     {view === 'old' && (
       <OldPrograms data={data} programs={programs} types={workoutTypes} activeProgramId={activeProgramId}

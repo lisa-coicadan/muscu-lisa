@@ -102,6 +102,10 @@ export default {
           "0%, 100%": { opacity: "1" },
           "50%": { opacity: "0.6" },
         },
+        "page-in": {
+          from: { transform: "translateX(100%)" },
+          to: { transform: "translateX(0)" },
+        },
         "slide-up": {
           from: { transform: "translateY(8px)", opacity: "0" },
           to: { transform: "translateY(0)", opacity: "1" },
@@ -151,6 +155,7 @@ export default {
         "accordion-up": "accordion-up 0.2s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "slide-up": "slide-up 0.3s ease-out",
+        "page-in": "page-in 0.28s cubic-bezier(.22,1,.36,1)",
         // Changement d'onglet : volontairement court, vu des dizaines de fois par séance.
         "tab-fade": "fade-in 0.15s ease-out",
         // Durées alignées sur les minuteries de CheckPulse, SavedCheckOverlay et LevelUpSparks.
