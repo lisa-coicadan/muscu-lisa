@@ -284,6 +284,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Un vrai 1RM compte pour la barre (ou sans matériel précisé) et pour le poids du corps, pas
   // pour des haltères, une Smith, une machine ou un travail unilatéral : leurs charges ne se
   // comparent pas (voir exerciseNormalize.ts).
+  // Test 1RM : un mouvement de force, et seulement s'il est coché « à suivre ».
+  const offersOneRepMax = (ex: Exercise): boolean => isForceFocusExercise(ex) && ratesEachSet(ex.name, data.forceExercises);
   const countsAsTrueOneRepMax = (ex: Pick<Exercise, 'name' | 'equipment' | 'unilateral'>): boolean => {
     if (isBodyweightOptionalExercise(ex.name)) return true;
     const { equipmentLabel, unilateral } = resolveSetVariant({ exerciseName: ex.name, ...getEffectiveTags(ex as Exercise) });
@@ -1250,7 +1252,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // the selection and targets.
   const openTestDaySetup = () => {
     if (!selectedType) return;
-    const eligible = selectedType.exercises.filter(isForceFocusExercise);
+    const eligible = selectedType.exercises.filter(offersOneRepMax);
     setTestDaySelected(Object.fromEntries(eligible.map(ex => [ex.id, true])));
     const draft = { ...testMaxTargetDraft };
     const assisted = { ...testMaxAssisted };
@@ -1981,7 +1983,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     new Set(finalSets.map(s => s.exerciseId)).forEach(exerciseId => {
       const exerciseSets = finalSets.filter(s => s.exerciseId === exerciseId);
       const name = exerciseSets[0]?.exerciseName;
-      if (!name || !isForceFocusExercise({ name })) return;
+      if (!name || !ratesEachSet(name, data.forceExercises)) return;
       // Une note posée sur une série finalement non faite ne compte pas.
       const rated = exerciseSets.filter(s => !s.isWarmup && s.completed && s.rpe !== undefined).map(s => s.rpe!);
       if (rated.length === 0) return;
@@ -2764,7 +2766,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   }
 
   if (mode === 'testMaxSetup' && selectedType) {
-    const eligible = selectedType.exercises.filter(isForceFocusExercise);
+    const eligible = selectedType.exercises.filter(offersOneRepMax);
     const checkedCount = eligible.filter(ex => testDaySelected[ex.id]).length;
     const canLaunch = eligible.some(ex => testDaySelected[ex.id] && getTestMaxTarget(ex) !== null);
     return (
@@ -2978,7 +2980,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             {/* "Jour de test" — bulk 1RM test entry point, only when this séance has at
                 least one Force exercise. A quiet link on purpose: it is a rare action and
                 must not outshine the sets. */}
-            {!simple && selectedType.exercises.some(isForceFocusExercise) && (
+            {!simple && selectedType.exercises.some(offersOneRepMax) && (
               <button
                 onClick={openTestDaySetup}
                 className="touch-target shrink-0 inline-flex items-center px-2 text-xs text-muted-foreground underline underline-offset-4 active:text-accent-blue"
@@ -4019,7 +4021,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 aria-label={`Répétitions ${rowLabel}, ${name}`}
                               />
                               <span className="text-[9px] text-muted-foreground shrink-0">{repsUnit(sets[globalIdx])}</span>
-                              {!simple && templateEx && isForceFocusExercise(templateEx) && countsAsTrueOneRepMax(templateEx) && sets[globalIdx].reps === 1 && (
+                              {!simple && templateEx && offersOneRepMax(templateEx) && countsAsTrueOneRepMax(templateEx) && sets[globalIdx].reps === 1 && (
                                 <button
                                   onClick={() => setTrueOneRMConfirm({ exerciseId, name, globalIdx, rpeConfirmed: false })}
                                   className="touch-target shrink-0 flex items-center gap-0.5 px-1.5 rounded-lg text-[10px] font-medium text-accent-blue bg-accent-blue/10"

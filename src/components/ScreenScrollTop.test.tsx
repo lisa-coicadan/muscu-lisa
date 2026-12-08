@@ -1,3 +1,4 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
@@ -7,7 +8,7 @@ import { forgetScreens } from '@/lib/screenMemory';
 import { AppData, DEFAULT_APP_DATA, SessionLog } from '@/lib/types';
 
 const data = {
-  ...DEFAULT_APP_DATA, setupComplete: true,
+  ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS], setupComplete: true,
   workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'a', name: 'Développé couché', sets: 2, reps: 8 }] }],
 } as AppData;
 let scrollTo: ReturnType<typeof vi.fn>;

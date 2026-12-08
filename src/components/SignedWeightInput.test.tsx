@@ -1,3 +1,4 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -42,7 +43,7 @@ describe('SignedWeightInput — saisir une assistance sans touche « − »', ()
 });
 
 describe("Historique d'un exercice — ajouter un vrai 1RM assisté", () => {
-  const data: AppData = { ...DEFAULT_APP_DATA, bodyWeightLogs: [{ date: '2026-01-01', weight: 60 }] };
+  const data: AppData = { ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS], bodyWeightLogs: [{ date: '2026-01-01', weight: 60 }] };
 
   const openDialog = (exerciseName: string) => {
     const onUpdateData = vi.fn();

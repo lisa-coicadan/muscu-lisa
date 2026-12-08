@@ -1,3 +1,4 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect } from 'vitest';
 import { vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -6,7 +7,7 @@ import { AppData, DEFAULT_APP_DATA, Exercise } from '@/lib/types';
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const start = (exercises: Exercise[]) => {
-  const data = { ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'wt1', name: 'Test', color: '189 94% 55%', exercises }] } as AppData;
+  const data = { ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS], workoutTypes: [{ id: 'wt1', name: 'Test', color: '189 94% 55%', exercises }] } as AppData;
   render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
   click(/démarrer la séance/i);
 };

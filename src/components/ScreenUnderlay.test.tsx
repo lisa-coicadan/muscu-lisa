@@ -1,3 +1,4 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import CalendarTab from './CalendarTab';
@@ -8,7 +9,7 @@ import { forgetScreens } from '@/lib/screenMemory';
 import { AppData, DEFAULT_APP_DATA } from '@/lib/types';
 
 const data: AppData = {
-  ...DEFAULT_APP_DATA,
+  ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS],
   workoutTypes: [
     { id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'ex1', name: 'Développé couché', sets: 3, reps: 8 }] },
   ],

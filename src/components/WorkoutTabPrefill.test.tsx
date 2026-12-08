@@ -1,3 +1,4 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
@@ -8,7 +9,7 @@ const done = (name: string, weight: number, setNumber = 1): SetLog =>
 const ex = (name: string, more: Partial<Exercise> = {}): Exercise => ({ id: name, name, sets: 1, reps: 5, ...more });
 const start = (exercises: Exercise[], sets: SetLog[]) => {
   const data: AppData = {
-    ...DEFAULT_APP_DATA,
+    ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS],
     workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises }],
     sessions: [{ id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets }],
   };

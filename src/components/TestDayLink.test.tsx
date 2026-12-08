@@ -1,10 +1,11 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 
 const data = {
-  ...DEFAULT_APP_DATA,
+  ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS],
   workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'ex1', name: 'Développé couché', sets: 3, reps: 8 }] }],
 };
 

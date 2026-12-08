@@ -3,7 +3,7 @@ import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
-import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevel, isForceFocusExercise, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
@@ -142,7 +142,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     () => data.workoutTypes.some(t => t.exercises.some(e => splitEquipmentVariant(e.name).base === base && isForceFocusExercise(e))),
     [data.workoutTypes, base]
   );
-  const isForceEligible = FORCE_ELIGIBLE_MOVEMENTS.includes(base as ForceEligibleMovement) && isForceFocusForBase;
+  const isForceEligible = FORCE_ELIGIBLE_MOVEMENTS.includes(base as ForceEligibleMovement) && isForceFocusForBase && ratesEachSet(base, data.forceExercises);
   const defaultVariantGroups = useMemo(
     () => variantGroups.filter(g => g.label === null || g.label === EQUIPMENT_LABELS.barre),
     [variantGroups]

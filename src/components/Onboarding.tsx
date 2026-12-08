@@ -647,6 +647,7 @@ const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises
               <input inputMode="numeric" value={exercise.sets || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(num(e.target.value), exercise.reps, exercise.maxReps)} aria-label={`Séries : ${exercise.name}`} />
             </label>
           )}
+          <div className="flex items-center gap-1">
           {askReps && (
             <label>
               <span>Combien de {unit} ?</span>
@@ -660,11 +661,12 @@ const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises
               aria-label={`Au maximum : ${exercise.name}`}
               tabIndex={closed ? -1 : 0}
               onClick={() => onChange(exercise.sets, 0, !exercise.maxReps)}
-              className={`touch-target rounded-full border px-4 text-sm ${exercise.maxReps ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}
+              className={`touch-target px-2 text-xs italic underline-offset-4 ${exercise.maxReps ? 'text-primary font-semibold underline' : 'text-muted-foreground'}`}
             >
-              Max
+              max
             </button>
           )}
+          </div>
         </div>
       </div>
     </div>

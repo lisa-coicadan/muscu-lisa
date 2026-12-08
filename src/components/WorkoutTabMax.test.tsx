@@ -1,3 +1,4 @@
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
@@ -5,7 +6,7 @@ import { AppData, DEFAULT_APP_DATA, Exercise, SetLog, TrueOneRepMax } from '@/li
 
 const start = (exercises: Exercise[], extra: Partial<AppData> = {}) => {
   const data: AppData = {
-    ...DEFAULT_APP_DATA,
+    ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS],
     workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises }],
     bodyWeightLogs: [{ date: '2026-08-01', weight: 61.5 }],
     ...extra,
