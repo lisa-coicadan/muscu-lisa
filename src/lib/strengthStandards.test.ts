@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
+import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
 
 describe('getFranceRecord', () => {
   it('picks the smallest fitting "under" category', () => {
@@ -145,5 +145,13 @@ describe('isForceFocusExercise', () => {
     expect(isForceFocusExercise({ name: 'Muscle up' })).toBe(true);
     expect(STANDARD_MOVEMENTS).toContain('Muscle up');
     expect(FORCE_ELIGIBLE_MOVEMENTS).toContain('Muscle up');
+  });
+});
+
+describe('getLevelTargets', () => {
+  it('arrondit au palier de salle (plus large quand c\'est lourd), jamais sous le seuil', () => {
+    expect(getLevelTargets('F', 'Squat', 51).map(t => t.kg)).toEqual([26, 39, 52.5, 72.5, 92.5]);
+    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([90, 115, 135, 180, 225]);
+    for (const t of getLevelTargets('F', 'Squat', 51)) expect(getLevel('F', 'Squat', t.kg! / 51)).toBe(t.level);
   });
 });

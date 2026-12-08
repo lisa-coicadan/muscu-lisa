@@ -8,3 +8,10 @@ export function roundWeightSmart(value: number): number {
   const nearest = value < 15 ? 0.5 : value < 40 ? 1 : value < 100 ? 2.5 : 5;
   return Math.round(value / nearest) * nearest;
 }
+
+/** Mêmes paliers, arrondi au-dessus : pour un seuil à atteindre, qui ne doit pas être annoncé trop bas. */
+export function roundWeightSmartUp(value: number): number {
+  if (value <= 0) return 0;
+  const step = value < 15 ? 0.5 : value < 40 ? 1 : value < 100 ? 2.5 : 5;
+  return Math.ceil(value / step - 1e-6) * step;
+}

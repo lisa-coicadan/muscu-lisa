@@ -1,4 +1,5 @@
 import { Gender, Exercise } from './types';
+import { roundWeightSmartUp } from './weightRounding';
 import { splitEquipmentVariant } from './exerciseNormalize';
 
 // Static reference data supplied by Lisa (records_et_standards_complet.xlsx, generated
@@ -230,7 +231,7 @@ export function getLevelMessage(level: LevelKey): string {
 export function getLevelTargets(gender: Gender, movement: StandardMovement, bodyweightKg: number): { level: LevelKey; kg: number | null }[] {
   return LEVEL_ORDER.map(level => {
     const ratio = LEVEL_THRESHOLDS[gender][movement][level];
-    // Arrondi au dixième supérieur : la valeur affichée atteint toujours le niveau.
-    return { level, kg: ratio === NO_FLOOR ? null : Math.ceil(ratio * bodyweightKg * 10 - 1e-6) / 10 };
+    // Paliers de salle, arrondi au-dessus : la valeur affichée atteint toujours le niveau.
+    return { level, kg: ratio === NO_FLOOR ? null : roundWeightSmartUp(ratio * bodyweightKg) };
   });
 }
