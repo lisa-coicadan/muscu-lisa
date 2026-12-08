@@ -29,7 +29,7 @@ const RegularitySection = ({ data, today, period: chosen, onPeriod }: {
             hint={periodLabel} />
           <Tile label="Séance non réalisée depuis"
             value={!neglected ? '—' : neglected.days === null ? 'jamais' : neglected.days === 0 ? "aujourd'hui" : `${neglected.days} j`}
-            hint={neglected ? <span className="text-sm font-bold text-destructive">{neglected.name}</span> : 'pas encore de données'} />
+            hint={neglected ? <span className="block break-words text-xl font-bold leading-tight text-destructive">{neglected.name}</span> : 'pas encore de données'} />
         </Tiles>
       </div>
 

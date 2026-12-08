@@ -36,7 +36,7 @@ describe('à l\'écran : comportements qui tiennent', () => {
     openTab('Volume');
     expect(screen.queryByText('Séries faites / prévues')).not.toBeInTheDocument();
     expect(screen.queryByText('Exercices faits / prévus')).not.toBeInTheDocument();
-    expect(screen.getByText('Répétitions faites / prévues').parentElement).toHaveTextContent('5 sur 10');
+    expect(screen.getByText('Répétitions faites / prévues').parentElement).toHaveTextContent('50 %');
   });
 
   it('« Voir plus » ajoute les records non battus, « Voir moins » les retire', () => {
@@ -184,10 +184,10 @@ describe('ajouts après l\'audit', () => {
 });
 
 describe('Volume : matériel différent', () => {
-  it('le signale sous le graphique pour la barre concernée', () => {
+  it('plus de message sous le graphique', () => {
     show(data({ sessions: [session('1', '2026-12-01'), session('2', '2026-12-08', [set({ equipment: 'smith' })])] }));
     openTab('Volume');
-    expect(screen.getByText('Matériel différent : Squat : Smith au lieu de Barre')).toBeInTheDocument();
+    expect(screen.queryByText(/Matériel différent/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^1 déc\. : / }));
     expect(screen.queryByText(/Matériel différent/)).not.toBeInTheDocument();
   });
@@ -214,7 +214,7 @@ describe('Volume : séries prévues / réalisées', () => {
     expect(screen.getByRole('button', { name: /1 séries faites sur 2 prévues/ })).toBeInTheDocument();
     // jsdom jette les couleurs écrites avec var() : on les vérifie dans la source.
     const ui = readFileSync('src/components/stats/StatsUi.tsx', 'utf-8');
-    expect(ui).toContain("{bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}");
+    expect(ui).toContain("{bar(d.planned, 'muted', '', 0.4)}");
     expect(ui).toContain("{bar(d.done, 'success', 'font-bold text-foreground')}");
   });
 });

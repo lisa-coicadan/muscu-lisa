@@ -1842,3 +1842,4 @@ _Rien en attente : chaque modification a sa fiche._
 14. Force : « Records Force » sans boutons ; toucher une ligne ouvre la fiche (ajout du vrai 1RM dedans). Dans « Historique », la séance du record est sur fond vert.
 15. Force et Allure : points espacés selon les vraies dates. Cardio sur « 3 mois » : une valeur sur chaque barre.
 16. Régularité : « Semaines objectif atteint », nom de séance en rouge, nom du programme.
+17. Volume : toucher « Tonnage total » ouvre le détail des séances (pas sur « Tout »). Sur « Tout », « voir tout ↓ » mène aux records.

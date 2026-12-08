@@ -2,7 +2,8 @@ import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { addDays, coverage, equipmentChanges, inPeriod, Period, PERIOD_LABELS, plannedRows, setsByWeek, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
+import { addDays, coverage, inPeriod, Period, PERIOD_LABELS, plannedRows, setsByWeek, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
@@ -14,6 +15,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
 }) => {
   const [key, setKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | undefined>();
+  const [detail, setDetail] = useState(false);
   const segments = volumeSegments(data);
   const segment = segments.find(s => s.key === key) ?? segments[0];
   const comparison = totalTonnage(segments, period, today);
@@ -42,12 +44,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const repsTrend = period === 'all' ? 'depuis le début'
     : repsDelta === null ? 'rien à comparer avant'
     : `${repsDelta >= 0 ? '+' : ''}${repsDelta} pts vs ${span} d'avant`;
-  // Séance comparée juste avant la barre touchée, pour signaler un matériel différent.
-  const sessionOf = (id?: string) => data.sessions.find(x => x.id === id);
   const all = segment?.points ?? [];
-  const here = sessionOf(selected?.sessionId);
-  const before = sessionOf(all[all.findIndex(p => p.sessionId === selected?.sessionId) - 1]?.sessionId);
-  const changes = here && before ? equipmentChanges(here, before) : [];
   // Évolution de la barre touchée depuis la séance ordinaire d'avant : mêmes flèches que le
   // récap de séance.
   const ordinary = all.filter(p => !p.isDeload && !p.isTest && p.tonnage > 0);
@@ -60,6 +57,14 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
       <Arrow size={12} aria-hidden />{Math.abs(pct)} %
     </p>
   );
+
+  // Détail du tonnage : les séances de la période, puis celles de la période d'avant.
+  const inDetail = (end: string) => segments.flatMap(s => s.points.map(p => ({ ...p, name: s.typeName })))
+    .filter(p => inPeriod(p.date, period, end)).sort((a, b) => b.date.localeCompare(a.date));
+  const groups = period === 'all' ? [] : [
+    { title: `Sur ${span}`, rows: inDetail(today) },
+    { title: `Les ${span} d'avant`.replace('Les 1 sem', 'La semaine').replace('Les 1 mois', 'Le mois'), rows: inDetail(addDays(today, -days)) },
+  ];
 
   const picker = segment && (
     <Picker label="Séance comparée" value={segment.key}
@@ -74,14 +79,48 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         {period === 'week' && segment && <div className="my-2">{picker}</div>}
         <Tiles columns={3}>
           {recordsTile}
-          <Tile label="Tonnage total" value={comparison ? <span>{tons(comparison.total)}</span> : '—'} hint={trend}
+          <Tile label="Tonnage total" value={comparison ? <span>{tons(comparison.total)}</span> : '—'}
+            hint={comparison && period !== 'all' ? `${trend}\u00a0›` : trend}
+            onClick={comparison && period !== 'all' ? () => setDetail(true) : undefined}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
           <Tile label="Répétitions faites / prévues"
             value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}
-            hint={reps === null ? 'pas encore de données comparables' : <>{planned.repsDone} sur {planned.repsPlanned}<span className="block">{repsTrend}</span></>}
+            hint={reps === null ? 'pas encore de données comparables' : repsTrend}
             tone={!repsDelta ? undefined : repsDelta > 0 ? 'success' : 'danger'} />
         </Tiles>
       </div>
+
+      <Dialog open={detail && period !== 'all'} onOpenChange={setDetail}>
+        <DialogContent
+          onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
+          className="outline-none max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">Tonnage total</DialogTitle>
+          <DialogDescription className="text-[11px]">{trend}</DialogDescription>
+          {groups.map(g => (
+            <section key={g.title} aria-label={g.title}>
+              <h4 className="flex justify-between gap-3 border-b border-border pb-1 pt-2 text-xs font-bold text-foreground">
+                <span>{g.title}</span><span className="tabular-nums">{formatLoad(g.rows.reduce((a, p) => a + p.tonnage, 0))} kg</span>
+              </h4>
+              {!g.rows.length && <p className="py-2 text-xs text-muted-foreground">Aucune séance.</p>}
+              <ul className="divide-y divide-border/40">
+                {g.rows.map(p => (
+                  <li key={p.sessionId}>
+                    <button type="button" onClick={() => { setDetail(false); openById(p.sessionId); }}
+                      className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left active:brightness-125">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm text-foreground">{p.name}</span>
+                        <span className="block text-[11px] text-muted-foreground">{shortDate(p.date)}</span>
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{formatLoad(p.tonnage)} kg</span>
+                      <span aria-hidden className="shrink-0 text-accent-blue">›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </DialogContent>
+      </Dialog>
 
       {period === 'week' ? <ChartsLater /> : (
       <>
@@ -107,9 +146,6 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
                 const s = data.sessions.find(x => x.id === selected.sessionId);
                 if (s) onOpenSession(s);
               }} />
-            {changes.length > 0 && (
-              <p className="text-[11px] text-warning">Matériel différent : {changes.join(' · ')}</p>
-            )}
           </>
         )}
       </ChartCard>

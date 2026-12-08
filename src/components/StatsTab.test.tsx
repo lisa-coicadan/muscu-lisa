@@ -128,8 +128,8 @@ describe('Stats — résumé et onglets', () => {
     openTab('Volume');
     expect(picked()).toBe('1 mois');
     pick('Tout');
-    // « Tout » : pas de période d'avant, donc pas de « nouveaux » records, mais la liste de tous.
-    expect(screen.queryByRole('button', { name: /^Nouveaux records/ })).not.toBeInTheDocument();
+    // « Tout » : pas de période d'avant ; la case mène à la liste de tous les records.
+    expect(screen.getByRole('button', { name: /^Nouveaux records/ })).toHaveTextContent('voir tout');
     expect(screen.getByRole('list', { name: 'Tous les records' })).toBeInTheDocument();
     openTab('Régularité');
     expect(picked()).toBe('Tout');
@@ -200,6 +200,17 @@ describe('Stats — résumé et onglets', () => {
     const lefts = screen.getAllByRole('button', { name: /\/km$/ }).map(b => parseFloat(b.style.left));
     expect(lefts[2] - lefts[1]).toBeGreaterThan((lefts[1] - lefts[0]) * 5);
   });
+
+  it('Tonnage total : le détail liste les séances de la période et de celle d\'avant, sauf sur « Tout »', () => {
+    demoStats();
+    openTab('Volume');
+    fireEvent.click(screen.getByRole('button', { name: /^Tonnage total/ }));
+    expect(screen.getByRole('region', { name: 'Sur 1 mois' }).querySelectorAll('button').length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: 'Le mois d\'avant' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /close|fermer/i }));
+    pick('Tout');
+    expect(screen.queryByRole('button', { name: /^Tonnage total/ })).not.toBeInTheDocument();
+  }, 20000);
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
     demoStats();

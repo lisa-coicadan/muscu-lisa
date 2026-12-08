@@ -274,7 +274,7 @@ export const PairChart = ({ data, onOpen }: {
   const mean = (k: 'planned' | 'done') => Math.round(data.reduce((sum, d) => sum + d[k], 0) / data.length);
   const bar = (value: number, tone: Tone, text: string, alpha = 1) => (
     <span className={`flex h-full flex-col items-center justify-end ${dense ? 'min-w-0 flex-1' : 'w-[21px]'}`}>
-      {data.length <= CROWDED && <span className={`tabular-nums ${text} ${dense ? 'mb-0.5 text-[8px] leading-none [writing-mode:vertical-rl] rotate-180' : 'text-[9px] leading-3'}`}>{value}</span>}
+      {data.length <= CROWDED && text && <span className={`tabular-nums ${text} ${dense ? 'mb-0.5 text-[8px] leading-none [writing-mode:vertical-rl] rotate-180' : 'text-[9px] leading-3'}`}>{value}</span>}
       <span className={`w-full rounded-t-md ${dense ? 'max-w-2' : 'max-w-4'}`} style={{ height: `${(value / max) * (dense ? 70 : 82)}%`, background: color(tone, alpha) }} />
     </span>
   );
@@ -286,7 +286,7 @@ export const PairChart = ({ data, onOpen }: {
             aria-pressed={d.key === selected.key}
             className={`flex min-w-0 flex-1 flex-col items-center active:brightness-125 ${dense && d.key !== selected.key ? 'opacity-60' : ''}`}>
             <span className={`flex h-28 items-end justify-center ${dense ? 'w-full px-px' : ''}`}>
-              {bar(d.planned, 'muted', 'text-muted-foreground', 0.4)}
+              {bar(d.planned, 'muted', '', 0.4)}
               {bar(d.done, 'success', 'font-bold text-foreground')}
             </span>
             {!dense && <span className="mt-1 h-4 whitespace-nowrap text-[10px] text-muted-foreground">{d.label}</span>}

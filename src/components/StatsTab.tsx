@@ -339,7 +339,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         )}
         {view === 'Volume' && (
           <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
-            recordsTile={period === 'all' ? undefined : <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
+            recordsTile={period === 'all' ? <Tile label="Nouveaux records" value={<span className="text-success">{olderPRs.length}</span>}
+              hint={'voir tout\u00a0↓'} onClick={() => setJumpToRecords(true)} /> : <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
               hint={records === null ? 'pas encore de repère' : `${recordSpan}\u00a0↓`}
               onClick={records === null ? undefined : () => setJumpToRecords(true)} />} />
         )}
@@ -390,7 +391,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground">{name}</span>
                     <span className="block text-[11px] tabular-nums text-muted-foreground">
-                      {pr ? `${pr.reps} × ${frWeight(pr.weight, name)} · ${ago(pr.date)}` : 'pas encore de série'}
+                      {pr ? <><span className="font-semibold text-success">{pr.reps} × {frWeight(pr.weight, name)}</span> · {ago(pr.date)}</> : 'pas encore de série'}
                     </span>
                     {trueOneRM && (
                       <span className="block text-[11px] text-muted-foreground">Vrai 1RM : <strong className="font-semibold text-foreground">{frWeight(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></span>
