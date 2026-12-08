@@ -47,7 +47,7 @@ describe('Options d’un exercice en icône', () => {
 
 describe('Anciens programmes', () => {
   it('le plus récent est en haut, le plus ancien en bas', () => {
-    const programs = [...data.programs!, { id: 'vieux', name: 'Vieux', endedAt: '2025-01-01' }, { id: 'recent', name: 'Récent', endedAt: '2026-06-01' }];
+    const programs = [...data.programs!, { id: 'vieux', name: 'Vieux', startedAt: '2024-10-01', endedAt: '2025-01-01' }, { id: 'recent', name: 'Récent', startedAt: '2026-02-01', endedAt: '2026-06-01' }];
     render(<SettingsPanel data={{ ...data, programs }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     click(/Anciens programmes/);
     const names = screen.getAllByRole('button').map(b => b.textContent ?? '').filter(t => /^(Vieux|Récent)/.test(t));
