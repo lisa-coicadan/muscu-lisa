@@ -164,6 +164,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const inProgram = new Set(drafts.flatMap(d => d.exercises.map(e => splitEquipmentVariant(e.name).base)));
   const forceExercises = forcePick ?? FORCE_ELIGIBLE_MOVEMENTS.filter(m => inProgram.has(m));
   const bodyWeight = parseDecimalInput(weight);
+  const profileDone = !!gender && !!bodyWeight && bodyWeight > 0;
 
   // Ce que l'app recevra à « Démarrer ».
   const partial = (m: ExperienceMode): Partial<AppData> => {
@@ -467,8 +468,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'profil') {
     return (
       <Frame onBack={() => setStep(cloud ? 'compte' : 'verif')} backLabel="Retour" dots={dots('profil')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Parle-nous de toi</h2>
-        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Pour te situer et suivre ta régularité.</p>
+        <h2 className="text-2xl font-bold text-foreground text-center mb-5">Parle-nous de toi</h2>
         <section className="glass-card p-4 mb-3" aria-label="Profil">
           <h3 className="text-foreground font-semibold mb-3">Profil</h3>
           <div className="grid grid-cols-2 gap-2 mb-3">
@@ -494,7 +494,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           <GoalSlider label="Cardio" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioGoal} unit="activité" onChange={setCardioGoal} />
         </section>
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras tout modifier dans Réglages.</p>
-        <button className={primaryBtn} onClick={() => setStep('mode')}>Continuer <ChevronRight size={20} /></button>
+        {!profileDone && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Choisis Femme ou Homme et indique ton poids pour continuer.</p>}
+        <button className={primaryBtn} disabled={!profileDone} onClick={() => setStep('mode')}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -556,8 +557,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'force') {
     return (
       <Frame onBack={() => setStep('mode')} backLabel="Retour" dots={dots('force')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Tes exercices en Force</h2>
-        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Ceux où tu veux soulever le plus lourd possible.</p>
+        <h2 className="text-2xl font-bold text-foreground text-center mb-5">Tes exercices en Force</h2>
         <div className="onb-tip mb-3">
           Un exercice coché a son suivi dans <b>Stats</b> : ta charge maximale estimée sur une répétition (1RM), et tes vrais 1RM testés.
         </div>

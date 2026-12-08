@@ -194,6 +194,12 @@ describe('onboarding — notes et vérification', () => {
   });
 });
 
+const remplirProfil = (u: ReturnType<typeof setup>) => {
+  fireEvent.click(u.getByText('Femme'));
+  fireEvent.change(u.getByLabelText('Poids (kg)'), { target: { value: '61' } });
+  fireEvent.click(u.getByText('Continuer'));
+};
+
 describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
@@ -202,7 +208,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u);
     fireEvent.click(u.getByText('Continuer'));
-    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
     return u;
   };
 
@@ -226,7 +232,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u, 'PUSH\nDips 3x8\nPULL\nTractions 3x6');
     fireEvent.click(u.getByText('Continuer'));
-    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
     expect(u.queryByText('Conseillé')).toBeNull();
   });
 
@@ -262,7 +268,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
       toNotes(u);
       pasteAndContinue(u, 'Push\nSquat 5/3/1');
       fireEvent.click(u.getByText('Continuer'));
-      fireEvent.click(u.getByText('Continuer'));
+      remplirProfil(u);
       if (complete) fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
       fireEvent.click(u.getByText('Continuer'));
       if (complete) fireEvent.click(u.getByText('Continuer'));
@@ -280,7 +286,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     pasteAndContinue(u);
     fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
     fireEvent.click(u.getByText('Continuer'));
-    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
     fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Démarrer'));
     const names = u.onComplete.mock.calls[0][0].workoutTypes[0].exercises.map((e: { name: string }) => e.name);
@@ -334,19 +340,19 @@ describe('onboarding — profil, objectifs et exercices en Force', () => {
     expect(d.forceExercises).toBeUndefined();
   });
 
-  it('profil laissé vide : rien d’inventé', () => {
+  it('sexe et poids obligatoires : « Continuer » reste bloqué tant qu’il en manque un', () => {
     const u = toProfil();
-    fireEvent.click(u.getByText('Continuer'));
-    fireEvent.click(u.getByText('Continuer'));
-    fireEvent.click(u.getByText('Démarrer'));
-    const d = u.onComplete.mock.calls[0][0];
-    expect(d.gender).toBeUndefined();
-    expect(d.bodyWeightLogs).toBeUndefined();
+    const bloque = () => (u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled;
+    expect(bloque()).toBe(true);
+    fireEvent.click(u.getByText('Femme'));
+    expect(bloque()).toBe(true);
+    fireEvent.change(u.getByLabelText('Poids (kg)'), { target: { value: '61' } });
+    expect(bloque()).toBe(false);
   });
 
   it('Complet : les mouvements du programme sont précochés, et le choix est gardé', () => {
     const u = toProfil();
-    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
     fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByRole('checkbox', { name: 'Squat' }).getAttribute('aria-checked')).toBe('true');

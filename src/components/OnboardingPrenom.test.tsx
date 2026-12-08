@@ -14,6 +14,8 @@ const jusquAPret = () => {
   fireEvent.click(screen.getByText('Voir mes séances'));
   fireEvent.click(screen.getByText('Continuer'));
   fireEvent.click(screen.getByText('Compte créé'));
+  fireEvent.click(screen.getByText('Homme'));
+  fireEvent.change(screen.getByLabelText('Poids (kg)'), { target: { value: '75' } });
   fireEvent.click(screen.getByText('Continuer')); // profil
   fireEvent.click(screen.getByText('Continuer')); // mode
 };
