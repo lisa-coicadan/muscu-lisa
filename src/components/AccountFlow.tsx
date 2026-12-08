@@ -665,24 +665,24 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <ul className="glass-card divide-y divide-border text-sm leading-relaxed">
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={Database} />
-            <div><h2 className="font-semibold text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={MapPin} />
-            <div><h2 className="font-semibold text-foreground">Où</h2><p className="text-muted-foreground">Dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Où</h2><p className="text-muted-foreground">Dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="pink" icon={Eye} />
-            <div><h2 className="font-semibold text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
               <p className="text-muted-foreground">Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={History} />
-            <div><h2 className="font-semibold text-foreground">À quoi ça sert</h2><p className="text-muted-foreground">Retrouver tes séances si tu changes de téléphone. Ton compte fait référence.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">À quoi ça sert</h2><p className="text-muted-foreground">Retrouver tes séances si tu changes de téléphone. Ton compte fait référence.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={Check} />
-            <div><h2 className="font-semibold text-foreground">Tes droits</h2><p className="text-muted-foreground">Tu peux télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne. Pour toute question, écris à Lisa.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Tes droits</h2><p className="text-muted-foreground">Tu peux télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne. Pour toute question, écris à Lisa.</p></div>
           </li>
         </ul>
         <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>
