@@ -224,10 +224,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         const bw = resolveBodyWeightAtDate(bodyWeightLogs, s.date);
         return s.sets.filter(qualifies).map(set => computeBodyweightAdjustedE1RM(set, bw));
       });
-      const previousPR = prevSets.length > 0 ? Math.max(...prevSets) : -Infinity;
+      const previousPR = prevSets.length > 0 ? Math.max(...prevSets) : 0;
       if (newPR <= previousPR) return;
 
-      const levelBefore = prevSets.length > 0 ? getLevel(gender, movement, previousPR / latestBodyweight) : null;
+      const levelBefore = getLevel(gender, movement, previousPR / latestBodyweight);
       const levelAfter = getLevel(gender, movement, newPR / latestBodyweight);
       if (!levelAfter) return;
       const beforeIdx = levelBefore ? LEVEL_ORDER.indexOf(levelBefore) : -1;

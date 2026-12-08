@@ -9,15 +9,23 @@ import { splitEquipmentVariant } from './exerciseNormalize';
 // Movement keys match the canonical `base` names produced by
 // src/lib/exerciseNormalize.ts's splitEquipmentVariant — only the barbell/no-equipment
 // variant is compared (machine/assisted variants have different load characteristics).
-export type StandardMovement = 'Squat' | 'Développé couché' | 'Soulevé de terre' | 'Tractions lestées' | 'Dips lestés' | 'Muscle up';
+// This list is specifically the 5 lifts with official France-record/niveau data below —
+// NOT the same thing as "eligible for Force/1RM-test" (see FORCE_ELIGIBLE_MOVEMENTS).
+export type StandardMovement = 'Squat' | 'Développé couché' | 'Soulevé de terre' | 'Tractions lestées' | 'Dips lestés';
 
 export const STANDARD_MOVEMENTS: StandardMovement[] = [
-  'Squat', 'Développé couché', 'Soulevé de terre', 'Tractions lestées', 'Dips lestés', 'Muscle up',
+  'Squat', 'Développé couché', 'Soulevé de terre', 'Tractions lestées', 'Dips lestés',
 ];
 
-export type ForceEligibleMovement = StandardMovement;
+// Force/1RM-test/vrai-1RM feature set is offered on the 5 record-tracked lifts above PLUS
+// any movement here that has no official France-record/niveau data to compare against —
+// currently just Muscle up (no federation publishes results for it). Keeping this list
+// separate from STANDARD_MOVEMENTS means getFranceRecord/getLevel are never even asked
+// about a movement they have no data for, instead of returning a misleading "no record"
+// answer for something that was never meant to be compared in the first place.
+export type ForceEligibleMovement = StandardMovement | 'Muscle up';
 
-export const FORCE_ELIGIBLE_MOVEMENTS: ForceEligibleMovement[] = STANDARD_MOVEMENTS;
+export const FORCE_ELIGIBLE_MOVEMENTS: ForceEligibleMovement[] = [...STANDARD_MOVEMENTS, 'Muscle up'];
 
 // Unconditional on the 6 eligible movements — no manual Force/Hypertrophie toggle anymore
 // (removed: it was too easy to forget when creating an exercise, and the features it gated
@@ -47,103 +55,58 @@ export interface FranceRecordRow {
   source: string;
 }
 
-// Colonnes « France » relevées le 08/12/2026. Squat / développé couché / soulevé de terre :
-// meilleures performances brutes d'athlètes français (powerlifting.fr, pas la liste homologuée
-// FFForce), affichées « Record de France » comme le reste.
-// Tractions / dips / muscle-up : StreetLiftings.fr, charge ajoutée.
+// Transcribed from sheet "Records de France" — Force Athlétique (Squat/Développé
+// couché/Soulevé de terre) and Street Lifting (Tractions/Dips lestés) categories. Some
+// weight ranges have gaps in the source (e.g. no French national FA record listed above
+// -83kg men or -63kg women) — getFranceRecord returns null rather than guessing.
 export const FRANCE_RECORDS: FranceRecordRow[] = [
-  // Femmes
-  { gender: 'F', categoryLabel: '-43 kg', direction: 'under', boundKg: 43, movement: 'Squat', recordKg: 122.5, holder: 'Tiffany Chapon', year: 2021, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-43 kg', direction: 'under', boundKg: 43, movement: 'Développé couché', recordKg: 70, holder: 'Tiffany Chapon', year: 2021, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-43 kg', direction: 'under', boundKg: 43, movement: 'Soulevé de terre', recordKg: 146.5, holder: 'Tiffany Chapon', year: 2021, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-47 kg', direction: 'under', boundKg: 47, movement: 'Squat', recordKg: 170.5, holder: 'Tiffany Chapon', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-47 kg', direction: 'under', boundKg: 47, movement: 'Développé couché', recordKg: 107.5, holder: 'Tiffany Chapon', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-47 kg', direction: 'under', boundKg: 47, movement: 'Soulevé de terre', recordKg: 177.5, holder: 'Tiffany Chapon', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Squat', recordKg: 172, holder: 'Tiffany Chapon', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Développé couché', recordKg: 107.5, holder: 'Tiffany Chapon', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Soulevé de terre', recordKg: 200, holder: 'Noémie Allabert', year: 2023, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Squat', recordKg: 188, holder: 'Jade Jacob', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Développé couché', recordKg: 112.5, holder: 'Marie Boyer', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Soulevé de terre', recordKg: 231.5, holder: 'Jade Jacob', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Squat', recordKg: 214.5, holder: 'Prescillia Bavoil', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Développé couché', recordKg: 122, holder: 'Prescillia Bavoil', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Soulevé de terre', recordKg: 232, holder: 'Jade Jacob', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-69 kg', direction: 'under', boundKg: 69, movement: 'Squat', recordKg: 225, holder: 'Prescillia Bavoil', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-69 kg', direction: 'under', boundKg: 69, movement: 'Développé couché', recordKg: 125, holder: 'Prescillia Bavoil', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-69 kg', direction: 'under', boundKg: 69, movement: 'Soulevé de terre', recordKg: 237.5, holder: 'Clara Peyraud', year: 2023, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-76 kg', direction: 'under', boundKg: 76, movement: 'Squat', recordKg: 202.5, holder: 'Laura Mautalen', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-76 kg', direction: 'under', boundKg: 76, movement: 'Développé couché', recordKg: 150.5, holder: 'Laura Mautalen', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-76 kg', direction: 'under', boundKg: 76, movement: 'Soulevé de terre', recordKg: 250, holder: 'Laura Mautalen', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-84 kg', direction: 'under', boundKg: 84, movement: 'Squat', recordKg: 215, holder: 'Kelly Millecamps', year: 2022, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-84 kg', direction: 'under', boundKg: 84, movement: 'Développé couché', recordKg: 135, holder: 'Emilie Mouchet', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '-84 kg', direction: 'under', boundKg: 84, movement: 'Soulevé de terre', recordKg: 225, holder: 'Barbara Neau', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '+84 kg', direction: 'over', boundKg: 84, movement: 'Squat', recordKg: 252.5, holder: 'Amélie Mierger', year: 2022, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '+84 kg', direction: 'over', boundKg: 84, movement: 'Développé couché', recordKg: 167.5, holder: 'Amélie Mierger', year: 2023, source: 'powerlifting.fr' },
-  { gender: 'F', categoryLabel: '+84 kg', direction: 'over', boundKg: 84, movement: 'Soulevé de terre', recordKg: 242.5, holder: 'Amélie Mierger', year: 2026, source: 'powerlifting.fr' },
+  // Femmes — Force Athlétique
+  { gender: 'F', categoryLabel: '-47 kg', direction: 'under', boundKg: 47, movement: 'Squat', recordKg: 115, holder: 'Elodie Esposito', year: 2021, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-47 kg', direction: 'under', boundKg: 47, movement: 'Développé couché', recordKg: 85, holder: 'Stephanie Legard', year: 2019, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-47 kg', direction: 'under', boundKg: 47, movement: 'Soulevé de terre', recordKg: 145, holder: 'Elodie Esposito', year: 2021, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Squat', recordKg: 135, holder: 'Alison Huet', year: 2021, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Développé couché', recordKg: 85.5, holder: 'Alison Huet', year: 2021, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Soulevé de terre', recordKg: 165, holder: 'Alison Huet', year: 2021, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Squat', recordKg: 150, holder: 'Melodie Anthouard', year: 2019, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Développé couché', recordKg: 107.5, holder: 'Melodie Anthouard', year: 2019, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Soulevé de terre', recordKg: 180, holder: 'Melodie Anthouard', year: 2019, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Squat', recordKg: 165, holder: 'Chloé Esposito', year: 2022, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Développé couché', recordKg: 115, holder: 'Chloé Esposito', year: 2022, source: 'FFForce' },
+  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Soulevé de terre', recordKg: 195, holder: 'Chloé Esposito', year: 2022, source: 'FFForce' },
+  // Femmes — Street Lifting
   { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Tractions lestées', recordKg: 44, holder: 'Céline Chatelain', year: 2024, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Dips lestés', recordKg: 67.5, holder: 'Ludivine Compain', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Muscle up', recordKg: 20, holder: 'Ludivine Compain', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'F', categoryLabel: '-52 kg', direction: 'under', boundKg: 52, movement: 'Dips lestés', recordKg: 65, holder: 'Ludivine Compain', year: 2025, source: 'StreetLiftings.fr' },
   { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Tractions lestées', recordKg: 55, holder: 'Lylia Ammour', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Dips lestés', recordKg: 82.5, holder: 'Julie Brion', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Muscle up', recordKg: 27.5, holder: 'Lylia Ammour', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'F', categoryLabel: '-57 kg', direction: 'under', boundKg: 57, movement: 'Dips lestés', recordKg: 77.5, holder: 'Lylia Ammour', year: 2026, source: 'StreetLiftings.fr' },
   { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Tractions lestées', recordKg: 45, holder: 'Lylia Ammour', year: 2024, source: 'StreetLiftings.fr' },
   { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Dips lestés', recordKg: 72.5, holder: 'Maëlle Vioulac', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-63 kg', direction: 'under', boundKg: 63, movement: 'Muscle up', recordKg: 20.25, holder: 'Elina Illouz', year: 2026, source: 'StreetLiftings.fr' },
   { gender: 'F', categoryLabel: '-70 kg', direction: 'under', boundKg: 70, movement: 'Tractions lestées', recordKg: 55, holder: 'Florence Wong', year: 2025, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-70 kg', direction: 'under', boundKg: 70, movement: 'Dips lestés', recordKg: 80.75, holder: 'Guilhemette de Malleray', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '-70 kg', direction: 'under', boundKg: 70, movement: 'Muscle up', recordKg: 20, holder: 'Axelle Ditacroute', year: 2024, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '+70 kg', direction: 'over', boundKg: 70, movement: 'Tractions lestées', recordKg: 35, holder: 'Eliza Puech', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '+70 kg', direction: 'over', boundKg: 70, movement: 'Dips lestés', recordKg: 71.25, holder: 'Dorène Iliev', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'F', categoryLabel: '+70 kg', direction: 'over', boundKg: 70, movement: 'Muscle up', recordKg: 15, holder: 'Eliza Puech', year: 2026, source: 'StreetLiftings.fr' },
-  // Hommes
-  { gender: 'H', categoryLabel: '-53 kg', direction: 'under', boundKg: 53, movement: 'Squat', recordKg: 172.5, holder: 'Philippe Phy', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-53 kg', direction: 'under', boundKg: 53, movement: 'Développé couché', recordKg: 110, holder: 'Killian Valette', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-53 kg', direction: 'under', boundKg: 53, movement: 'Soulevé de terre', recordKg: 246.5, holder: 'Allan Duong Dinh Hy', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-59 kg', direction: 'under', boundKg: 59, movement: 'Squat', recordKg: 240.5, holder: 'Antoine Garcia', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-59 kg', direction: 'under', boundKg: 59, movement: 'Développé couché', recordKg: 146, holder: 'Valentin Dupuy-Noel', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-59 kg', direction: 'under', boundKg: 59, movement: 'Soulevé de terre', recordKg: 286.5, holder: 'Allan Duong Dinh Hy', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Squat', recordKg: 258.5, holder: 'Sacha Cialdella', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Développé couché', recordKg: 178, holder: 'Panagiotis Tarinidis', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Soulevé de terre', recordKg: 308, holder: 'Quentin Burban', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-74 kg', direction: 'under', boundKg: 74, movement: 'Squat', recordKg: 312.5, holder: 'Balthazar Bertrand', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-74 kg', direction: 'under', boundKg: 74, movement: 'Développé couché', recordKg: 210.5, holder: 'Adrien Poinson', year: 2015, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-74 kg', direction: 'under', boundKg: 74, movement: 'Soulevé de terre', recordKg: 335, holder: 'Nabil Lahlou', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-83 kg', direction: 'under', boundKg: 83, movement: 'Squat', recordKg: 305, holder: 'Vichet Duong', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-83 kg', direction: 'under', boundKg: 83, movement: 'Développé couché', recordKg: 220, holder: 'Mehdi Sahari', year: 2022, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-83 kg', direction: 'under', boundKg: 83, movement: 'Soulevé de terre', recordKg: 345, holder: 'Yanis Bouchou', year: 2023, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-93 kg', direction: 'under', boundKg: 93, movement: 'Squat', recordKg: 315.5, holder: 'Richmond Baiden', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-93 kg', direction: 'under', boundKg: 93, movement: 'Développé couché', recordKg: 237.5, holder: 'Léo Ottinger', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-93 kg', direction: 'under', boundKg: 93, movement: 'Soulevé de terre', recordKg: 370, holder: 'Quentin Fébrissy', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-105 kg', direction: 'under', boundKg: 105, movement: 'Squat', recordKg: 340.5, holder: 'Corentin Clément', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-105 kg', direction: 'under', boundKg: 105, movement: 'Développé couché', recordKg: 247.5, holder: 'Léo Ottinger', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-105 kg', direction: 'under', boundKg: 105, movement: 'Soulevé de terre', recordKg: 375.5, holder: 'Eliam Tchandeu Noundou', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-120 kg', direction: 'under', boundKg: 120, movement: 'Squat', recordKg: 345, holder: 'Benjy Vincent', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-120 kg', direction: 'under', boundKg: 120, movement: 'Développé couché', recordKg: 247.5, holder: 'Henry Claude Gilles', year: 2025, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '-120 kg', direction: 'under', boundKg: 120, movement: 'Soulevé de terre', recordKg: 387.5, holder: 'Antoine de Rohden', year: 2026, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '+120 kg', direction: 'over', boundKg: 120, movement: 'Squat', recordKg: 385, holder: 'Stanley Odin', year: 2024, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '+120 kg', direction: 'over', boundKg: 120, movement: 'Développé couché', recordKg: 263, holder: 'Romuald Massé', year: 2022, source: 'powerlifting.fr' },
-  { gender: 'H', categoryLabel: '+120 kg', direction: 'over', boundKg: 120, movement: 'Soulevé de terre', recordKg: 385, holder: 'Stanley Odin', year: 2023, source: 'powerlifting.fr' },
+  { gender: 'F', categoryLabel: '-70 kg', direction: 'under', boundKg: 70, movement: 'Dips lestés', recordKg: 80.5, holder: 'Guilhemette De Malleray', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'F', categoryLabel: '+70 kg', direction: 'over', boundKg: 70, movement: 'Tractions lestées', recordKg: 33.5, holder: 'Eliza Puech', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'F', categoryLabel: '+70 kg', direction: 'over', boundKg: 70, movement: 'Dips lestés', recordKg: 85, holder: 'Eliza Puech', year: 2026, source: 'StreetLiftings.fr' },
+  // Hommes — Force Athlétique
+  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Squat', recordKg: 210, holder: 'Virgilio Manuel', year: 2015, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Développé couché', recordKg: 175, holder: 'Virgilio Manuel', year: 2015, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Soulevé de terre', recordKg: 250, holder: 'Virgilio Manuel', year: 2015, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-74 kg', direction: 'under', boundKg: 74, movement: 'Squat', recordKg: 240, holder: 'Bastien Poyet', year: 2019, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-74 kg', direction: 'under', boundKg: 74, movement: 'Développé couché', recordKg: 205, holder: 'Bastien Poyet', year: 2019, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-74 kg', direction: 'under', boundKg: 74, movement: 'Soulevé de terre', recordKg: 285, holder: 'Bastien Poyet', year: 2019, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-83 kg', direction: 'under', boundKg: 83, movement: 'Squat', recordKg: 270, holder: 'Geraud Dupont', year: 2022, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-83 kg', direction: 'under', boundKg: 83, movement: 'Développé couché', recordKg: 222.5, holder: 'Geraud Dupont', year: 2022, source: 'FFForce' },
+  { gender: 'H', categoryLabel: '-83 kg', direction: 'under', boundKg: 83, movement: 'Soulevé de terre', recordKg: 310, holder: 'Geraud Dupont', year: 2022, source: 'FFForce' },
+  // Hommes — Street Lifting
   { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Tractions lestées', recordKg: 95, holder: 'Florent Geschlecht', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Dips lestés', recordKg: 143.5, holder: 'Julien Capdeville', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Muscle up', recordKg: 40.5, holder: 'Alexis Serre', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '-66 kg', direction: 'under', boundKg: 66, movement: 'Dips lestés', recordKg: 143.25, holder: 'Julien Capdeville', year: 2025, source: 'StreetLiftings.fr' },
   { gender: 'H', categoryLabel: '-73 kg', direction: 'under', boundKg: 73, movement: 'Tractions lestées', recordKg: 108, holder: 'Aubin Chevillard', year: 2024, source: 'StreetLiftings.fr' },
   { gender: 'H', categoryLabel: '-73 kg', direction: 'under', boundKg: 73, movement: 'Dips lestés', recordKg: 158, holder: 'Johan Sanon', year: 2025, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-73 kg', direction: 'under', boundKg: 73, movement: 'Muscle up', recordKg: 46.25, holder: 'Aubin Chevillard', year: 2024, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-80 kg', direction: 'under', boundKg: 80, movement: 'Tractions lestées', recordKg: 109, holder: 'Aubin Chevillard', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-80 kg', direction: 'under', boundKg: 80, movement: 'Dips lestés', recordKg: 160.5, holder: 'Aubin Chevillard', year: 2025, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-80 kg', direction: 'under', boundKg: 80, movement: 'Muscle up', recordKg: 46.25, holder: 'Aubin Chevillard', year: 2025, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-87 kg', direction: 'under', boundKg: 87, movement: 'Tractions lestées', recordKg: 120, holder: 'Ludovic Adigery', year: 2023, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-87 kg', direction: 'under', boundKg: 87, movement: 'Dips lestés', recordKg: 170, holder: 'Clément Vysavat', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-87 kg', direction: 'under', boundKg: 87, movement: 'Muscle up', recordKg: 42.5, holder: 'Ludovic Adigery', year: 2023, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '-80 kg', direction: 'under', boundKg: 80, movement: 'Tractions lestées', recordKg: 106, holder: 'Aubin Chevillard', year: 2025, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '-80 kg', direction: 'under', boundKg: 80, movement: 'Dips lestés', recordKg: 161.25, holder: 'Aubin Chevillard', year: 2025, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '-87 kg', direction: 'under', boundKg: 87, movement: 'Tractions lestées', recordKg: 125, holder: 'Ludovic Adigery', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '-87 kg', direction: 'under', boundKg: 87, movement: 'Dips lestés', recordKg: 182.5, holder: 'Clément Vysavat', year: 2026, source: 'StreetLiftings.fr' },
   { gender: 'H', categoryLabel: '-94 kg', direction: 'under', boundKg: 94, movement: 'Tractions lestées', recordKg: 125, holder: 'Ludovic Adigery', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-94 kg', direction: 'under', boundKg: 94, movement: 'Dips lestés', recordKg: 190.25, holder: 'Théo Gouttetoquet', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-94 kg', direction: 'under', boundKg: 94, movement: 'Muscle up', recordKg: 47.5, holder: 'Dylan Heurteux', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-101 kg', direction: 'under', boundKg: 101, movement: 'Tractions lestées', recordKg: 95, holder: 'Bakary Fofana', year: 2024, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-101 kg', direction: 'under', boundKg: 101, movement: 'Dips lestés', recordKg: 167.5, holder: 'Christian-Kévin Bikai', year: 2026, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '-101 kg', direction: 'under', boundKg: 101, movement: 'Muscle up', recordKg: 30, holder: 'Rémi Hennion', year: 2024, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '+101 kg', direction: 'over', boundKg: 101, movement: 'Tractions lestées', recordKg: 95, holder: 'Farouk Lahiadi', year: 2025, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '-94 kg', direction: 'under', boundKg: 94, movement: 'Dips lestés', recordKg: 180.25, holder: 'Théo Gouttetoquet', year: 2026, source: 'StreetLiftings.fr' },
+  { gender: 'H', categoryLabel: '+101 kg', direction: 'over', boundKg: 101, movement: 'Tractions lestées', recordKg: 142, holder: 'Farouk Lahiadi', year: 2025, source: 'StreetLiftings.fr' },
   { gender: 'H', categoryLabel: '+101 kg', direction: 'over', boundKg: 101, movement: 'Dips lestés', recordKg: 160, holder: 'Farouk Lahiadi', year: 2025, source: 'StreetLiftings.fr' },
-  { gender: 'H', categoryLabel: '+101 kg', direction: 'over', boundKg: 101, movement: 'Muscle up', recordKg: 25, holder: 'Farouk Lahiadi', year: 2025, source: 'StreetLiftings.fr' },
 ];
 
 // Picks the smallest "under" category her bodyweight fits into, or the "over" (open)
@@ -187,26 +150,24 @@ export const LEVEL_LABELS: Record<LevelKey, { name: string; percentLabel: string
 // fraction-of-bodyweight threshold.
 type LevelThresholds = Record<LevelKey, number>;
 
-// -999 : pas de plancher, « Débutant » est atteint même assisté (ou sans répétition stricte).
-// Seuils estimés, validés par Lisa le 08/12/2026 (pas des percentiles mesurés).
+// -999 marks "no floor" — women's Tractions lestées "Débutant" tier is explicitly
+// reached even assisted (negative ratio), per the source sheet ("0% (Assistées)").
 const NO_FLOOR = -999;
 
 export const LEVEL_THRESHOLDS: Record<Gender, Record<StandardMovement, LevelThresholds>> = {
   F: {
-    'Squat': { debutant: 0.50, novice: 0.75, intermediaire: 1.00, avance: 1.40, elite: 1.80 },
-    'Développé couché': { debutant: 0.25, novice: 0.40, intermediaire: 0.55, avance: 0.80, elite: 1.15 },
-    'Soulevé de terre': { debutant: 0.65, novice: 0.90, intermediaire: 1.15, avance: 1.60, elite: 2.00 },
-    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.15, avance: 0.35, elite: 0.60 },
-    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.25, elite: 0.45 },
-    'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.12, elite: 0.22 },
+    'Squat': { debutant: 0.65, novice: 0.85, intermediaire: 1.10, avance: 1.50, elite: 1.85 },
+    'Développé couché': { debutant: 0.35, novice: 0.50, intermediaire: 0.65, avance: 0.95, elite: 1.25 },
+    'Soulevé de terre': { debutant: 0.80, novice: 1.05, intermediaire: 1.30, avance: 1.75, elite: 2.15 },
+    'Dips lestés': { debutant: 0, novice: 0.05, intermediaire: 0.15, avance: 0.40, elite: 0.70 },
+    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.10, avance: 0.30, elite: 0.50 },
   },
   H: {
-    'Squat': { debutant: 0.75, novice: 1.00, intermediaire: 1.25, avance: 1.75, elite: 2.25 },
-    'Développé couché': { debutant: 0.50, novice: 0.75, intermediaire: 1.00, avance: 1.40, elite: 1.80 },
-    'Soulevé de terre': { debutant: 1.00, novice: 1.25, intermediaire: 1.50, avance: 2.00, elite: 2.50 },
-    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.35, avance: 0.75, elite: 1.20 },
-    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.25, avance: 0.50, elite: 0.75 },
-    'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.08, avance: 0.20, elite: 0.35 },
+    'Squat': { debutant: 1.00, novice: 1.25, intermediaire: 1.60, avance: 2.10, elite: 2.60 },
+    'Développé couché': { debutant: 0.75, novice: 1.00, intermediaire: 1.25, avance: 1.65, elite: 2.05 },
+    'Soulevé de terre': { debutant: 1.20, novice: 1.50, intermediaire: 1.90, avance: 2.40, elite: 3.00 },
+    'Dips lestés': { debutant: 0.15, novice: 0.30, intermediaire: 0.55, avance: 0.90, elite: 1.30 },
+    'Tractions lestées': { debutant: 0.10, novice: 0.20, intermediaire: 0.40, avance: 0.70, elite: 1.00 },
   },
 };
 
@@ -224,13 +185,4 @@ export function getLevel(gender: Gender, movement: StandardMovement, ratio: numb
 export function getLevelMessage(level: LevelKey): string {
   const { name, percentLabel } = LEVEL_LABELS[level];
   return `Tu es dans le ${percentLabel}, niveau ${name}.`;
-}
-
-/** 1RM minimum (kg) de chaque niveau à ce poids de corps ; null = aucun minimum (assisté accepté). */
-export function getLevelTargets(gender: Gender, movement: StandardMovement, bodyweightKg: number): { level: LevelKey; kg: number | null }[] {
-  return LEVEL_ORDER.map(level => {
-    const ratio = LEVEL_THRESHOLDS[gender][movement][level];
-    // Arrondi au dixième supérieur : la valeur affichée atteint toujours le niveau.
-    return { level, kg: ratio === NO_FLOOR ? null : Math.ceil(ratio * bodyweightKg * 10 - 1e-6) / 10 };
-  });
 }

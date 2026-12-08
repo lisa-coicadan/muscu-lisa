@@ -95,8 +95,8 @@ describe('jeux de données de test', () => {
     const bw = data.bodyWeightLogs.at(-1)!.weight;
     const avant = record(data, 'Dips lestés');
     const apres = computeBodyweightAdjustedE1RM({ exerciseName: 'Dips lestés', weight: 25, reps: 6 }, bw);
-    expect(getLevel('F', 'Dips lestés', avant / bw)).toBe('avance');
-    expect(getLevel('F', 'Dips lestés', apres / bw)).toBe('elite');
+    expect(getLevel('F', 'Dips lestés', avant / bw)).toBe('intermediaire');
+    expect(getLevel('F', 'Dips lestés', apres / bw)).toBe('avance');
   });
 
   it('01 : une séance 5/3/1 en historique précède bien la semaine 3 du cycle 5', () => {
@@ -114,9 +114,9 @@ describe('jeux de données de test', () => {
     expect(shouldShowBodyweightReminder(data, NOW)).toBe(false);
   });
 
-  it('03 : catégorie -120 au squat, record dépassé aux dips', () => {
+  it('03 : pas de record de France au squat, record dépassé aux dips', () => {
     const data = jeuCasLimites(NOW);
-    expect(getFranceRecord('H', 112.5, 'Squat')?.categoryLabel).toBe('-120 kg');
+    expect(getFranceRecord('H', 112.5, 'Squat')).toBeNull();
     expect(record(data, 'Dips lestés')).toBeGreaterThan(getFranceRecord('H', 112.5, 'Dips lestés')!.recordKg);
   });
 

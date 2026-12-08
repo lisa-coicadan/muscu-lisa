@@ -3,10 +3,9 @@ import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
-import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
-import { ArrowLeft, ChevronDown, Info } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import { buildSetMethodResolver } from '@/lib/setMethod';
@@ -153,9 +152,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     if (history.length === 0) return 0;
     return Math.max(...history.map(h => h.e1rm));
   }, [defaultVariantGroups]);
-  // Au poids du corps ou assisté, le 1RM « ajouté » vaut 0 ou moins : il compte quand même.
-  const hasLevelPerf = defaultVariantPR > 0 || (isBodyweightOptionalExercise(base)
-    && defaultVariantGroups.some(g => g.history.some(h => !h.isWarmup && !h.failed)));
   const latestBodyweight = useMemo(() => {
     const logs = data.bodyWeightLogs || [];
     if (logs.length === 0) return null;
@@ -198,7 +194,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   // --- Fiche : haut de page, deux onglets, variante affichée, période du graphique ---
   const [tab, setTab] = useState<'progress' | 'history'>('progress');
-  const [levelsOpen, setLevelsOpen] = useState(false);
   const [range, setRange] = useState<RangeFilter>('3m');
   const [variantKey, setVariantKey] = useState<string | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
@@ -226,7 +221,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const openSession = (isoDate: string) => { setFocusDate(isoDate); setTab('history'); };
 
   const level = (() => {
-    if (!isStandardMovement || !hasLevelPerf || !data.gender || !latestBodyweight) return null;
+    if (!isStandardMovement || defaultVariantPR <= 0 || !data.gender || !latestBodyweight) return null;
     return getLevel(data.gender, base as StandardMovement, defaultVariantPR / latestBodyweight);
   })();
   const franceRecord = isStandardMovement && data.gender && latestBodyweight
@@ -365,14 +360,8 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             </div>
           ) : (
             <div role="tabpanel" aria-label="Historique">
-              {isStandardMovement && hasLevelPerf && (
-                <section className="glass-card relative mb-3 p-4" aria-label="Niveau">
-                  {data.gender && latestBodyweight && (
-                    <button type="button" onClick={() => setLevelsOpen(true)} aria-label="Voir tous les niveaux"
-                      className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-accent-blue active:brightness-125">
-                      <Info size={18} />
-                    </button>
-                  )}
+              {isStandardMovement && defaultVariantPR > 0 && (
+                <section className="glass-card mb-3 p-4" aria-label="Niveau">
                   <p className="text-xs text-muted-foreground">Niveau</p>
                   {!data.gender || !latestBodyweight ? (
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -412,27 +401,6 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         </>
       )}
     </SwipeBackScreen>
-
-    {isStandardMovement && data.gender && latestBodyweight && (
-      <Dialog open={levelsOpen} onOpenChange={setLevelsOpen}>
-        <DialogContent
-          // Sans ça la croix reçoit la sélection à l'ouverture et garde son contour bleu.
-          onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
-          className="outline-none w-[calc(100%-2rem)] max-w-sm gap-2 rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
-          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">Niveaux · {base}</DialogTitle>
-          <DialogDescription className="text-[11px]">1RM estimé pour {latestBodyweight} kg</DialogDescription>
-          <ul className="divide-y divide-border/40">
-            {getLevelTargets(data.gender, base as StandardMovement, latestBodyweight).map(t => (
-              <li key={t.level} aria-current={t.level === level || undefined}
-                className={`flex items-center justify-between gap-3 py-2.5 text-sm ${t.level === level ? 'font-bold text-success' : 'text-foreground'}`}>
-                <span>{LEVEL_LABELS[t.level].name} <span className="text-[11px] font-normal opacity-70">{LEVEL_LABELS[t.level].percentLabel}</span></span>
-                <span className="tabular-nums">{t.kg === null ? 'assisté' : formatWeightDisplayFor(t.kg, bodyweightOptional)}</span>
-              </li>
-            ))}
-          </ul>
-        </DialogContent>
-      </Dialog>
-    )}
 
     {showAddTrueOneRM && (
       <div
