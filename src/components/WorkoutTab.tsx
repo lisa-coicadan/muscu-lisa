@@ -8,6 +8,7 @@ import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovem
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
+import { reweightExercise, setToCopy } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
@@ -296,6 +297,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // checked to test today, keyed by exercise id.
   const [testDaySelected, setTestDaySelected] = useState<Record<string, boolean>>({});
   const restTimerRef = useRef<RestTimerHandle>(null);
+  // Les séries d'avant un test 1RM, rendues telles quelles si elle l'annule.
+  const setsBeforeTestRef = useRef<Record<string, SetLog[]>>({});
 
   // Cardio logging is a simple after-the-fact form (not an interactive session like the
   // rest of this component) — its own small state block, reset whenever the form closes.
@@ -406,16 +409,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const doApplyMethodOverride = (ex: Exercise, opt: 'cluster' | 'emom' | 'none') => {
     setMethodOverrides(prev => ({ ...prev, [ex.id]: opt }));
     const effectiveMethod = resolveOverrideMethod(ex, opt);
-    setSessionPlan(prev => replanExercise(prev, ex.id, buildSetsForExercise(ex, effectiveMethod, 0, getEffectiveTags(ex))));
+    const fresh = rebuildWorkingSets(ex, effectiveMethod);
+    setSessionPlan(prev => replanExercise(prev, ex.id, fresh));
     setSets(prev => {
-      const idx = prev.findIndex(s => s.exerciseId === ex.id);
-      if (idx === -1) return prev;
-      const insertAt = prev.slice(0, idx).filter(s => s.exerciseId !== ex.id).length;
-      const filtered = prev.filter(s => s.exerciseId !== ex.id);
-      const fresh = buildSetsForExercise(ex, effectiveMethod, 0, getEffectiveTags(ex));
-      const result = [...filtered];
-      result.splice(insertAt, 0, ...fresh);
-      return result;
+      const warmups = prev.filter(s => s.exerciseId === ex.id && s.isWarmup);
+      return replaceExerciseSets(prev, ex.id, [...warmups, ...fresh]);
     });
   };
 
@@ -584,8 +582,27 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     return weights;
   }, [data.sessions]);
 
+  // La charge qu'aurait ce nom d'exercice au démarrage : dernière série réussie, deload compris.
+  const getStartingWeight = (exerciseId: string, name: string): number => {
+    if (!selectedType) return 0;
+    const weight = getLastSessionWeights(selectedType.id, [{ id: exerciseId, name, sets: 0, reps: 0 }])[exerciseId]
+      ?? selectedType.exercises.find(e => e.id === exerciseId && e.name === name && e.supersetGroupId)?.weight ?? 0;
+    const deload = getActiveDeload(data);
+    if (!deload?.pendingWorkoutTypeIds.includes(selectedType.id) || deload.type === 'volume') return weight;
+    return applyDeloadToWeight(weight, deload.type, deload.intensity);
+  };
+
+  // Les séries de travail d'un exercice reconstruites en cours de séance.
+  const rebuildWorkingSets = (ex: Exercise, method: ExerciseMethod | undefined): SetLog[] => {
+    const deload = selectedType && getActiveDeload(data);
+    const fewerSets = !ex.method && deload && deload.pendingWorkoutTypeIds.includes(selectedType.id) && shouldReduceSets(deload.type);
+    const planned = fewerSets ? { ...ex, sets: getDeloadSetCount(ex.sets, deload.intensity) } : ex;
+    return buildSetsForExercise(planned, method, method ? 0 : getStartingWeight(ex.id, ex.name), getEffectiveTags(ex));
+  };
+
   const startWorkout = (type: WorkoutType) => {
     announceSessionStart();
+    setsBeforeTestRef.current = {};
     const pains = countRecentPain([...data.sessions, ...(data.cardioSessions || [])], new Date().toISOString().split('T')[0]);
     setPainNotice(pains >= PAIN_THRESHOLD ? pains : null);
     resetAutoTimers();
@@ -747,6 +764,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     // resume into, so just clear the stale draft instead of silently doing nothing.
     if (!type) { onUpdateData({ draftSession: undefined }); return; }
     resetAutoTimers();
+    setsBeforeTestRef.current = {};
     setSelectedType(type);
     setSets(draft.sets);
     // Un brouillon d'avant n'a pas de photo : on ne la fabrique pas après coup.
@@ -928,7 +946,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Add extra set to an exercise
   const addSetToExercise = (exerciseId: string, exerciseName: string) => {
     const existingSets = sets.filter(s => s.exerciseId === exerciseId);
-    const lastSet = existingSets[existingSets.length - 1];
+    const lastSet = setToCopy(existingSets);
     let insertIndex = sets.length;
     for (let i = sets.length - 1; i >= 0; i--) {
       if (sets[i].exerciseId === exerciseId) { insertIndex = i + 1; break; }
@@ -1068,6 +1086,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // The WorkoutType template is never touched; only this live `sets` array, which is what
   // every card/history lookup below reads its name from.
   const updateExerciseName = (exerciseId: string, name: string) => {
+    // Ouvrir le champ et le refermer sans rien changer ne doit rien réécrire.
+    if (sets.find(s => s.exerciseId === exerciseId)?.exerciseName === name) return;
     // Equipment/unilatéral get a fresh guess from the NEW name (same detectEquipmentFromName
     // used for a Réglages rename) instead of carrying over whatever the OLD exercise had —
     // renaming "Triceps poulie" to "Pec deck" must not leave "poulie" pre-filled on an
@@ -1075,16 +1095,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     // with "Pec deck") means it comes out genuinely empty, ready for her to set by hand.
     const detectedEquipment = detectEquipmentFromName(name);
     const detectedUnilateral = detectUnilateralFromName(name) || undefined;
-    // Same reasoning applies to weight: whatever's currently in these sets (baked in at
-    // session start from the OLD exercise's history, or just left at 0 for a brand new
-    // temp exercise) belongs to the exercise she's leaving, not to `name`. Re-pull from
-    // THIS exercise's own last performance (0 if it's never been logged before). Only
-    // touches sets she hasn't completed yet — one already logged under the old name keeps
-    // what she actually did.
-    const newWeight = getLastPerformance(name)?.weight ?? 0;
-    setSets(prev => prev.map(s => s.exerciseId === exerciseId
-      ? { ...s, exerciseName: name, equipment: detectedEquipment, unilateral: detectedUnilateral, weight: s.completed ? s.weight : newWeight }
-      : s));
+    // Same reasoning applies to weight: it belongs to the exercise she's leaving. Same rule as
+    // at session start for `name`; warm-ups and drop sets are recomputed from it.
+    const template = selectedType?.exercises.find(e => e.id === exerciseId);
+    const newWeight = getStartingWeight(exerciseId, name);
+    setSets(prev => reweightExercise(
+      prev.map(s => (s.exerciseId === exerciseId ? { ...s, exerciseName: name, equipment: detectedEquipment, unilateral: detectedUnilateral } : s)),
+      exerciseId, newWeight,
+      { dropSet: template?.dropSet, barbell: detectedEquipment === 'barre' || /barre/i.test(name) },
+    ));
     // The équipement chip/button she actually sees (renderTagChips)
     // reads getEffectiveTags(templateEx) — tagOverrides if set, else the Réglages
     // template's own default — never the sets[] fields above. Without also replacing
@@ -1291,7 +1310,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       reps: p.reps, weight: p.weight, completed: false, isTestMax: true,
       equipment: tags.equipment, unilateral: tags.unilateral,
     }));
-    setSets(prev => replaceExerciseSets(prev, ex.id, rampSets));
+    setSets(prev => {
+      const own = prev.filter(s => s.exerciseId === ex.id);
+      if (!own.some(s => s.isTestMax)) setsBeforeTestRef.current[ex.id] = own;
+      return replaceExerciseSets(prev, ex.id, rampSets);
+    });
   };
 
   // Ajoute au test, juste sous la série concernée, une tentative proposée : plus légère
@@ -1312,8 +1335,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // override made before starting the test is respected on cancel too, instead of
   // reverting to whatever method the template has configured by default.
   const cancelTestMaxRamp = (ex: Exercise) => {
-    const normalSets = buildSetsForExercise(ex, getEffectiveMethod(ex), 0, getEffectiveTags(ex));
-    setSets(prev => replaceExerciseSets(prev, ex.id, normalSets));
+    // Après une reprise de séance, la photo d'avant test n'existe plus : on reconstruit.
+    const restored = setsBeforeTestRef.current[ex.id] ?? rebuildWorkingSets(ex, getEffectiveMethod(ex));
+    setSets(prev => replaceExerciseSets(prev, ex.id, restored));
   };
 
   // Available on every exercise regardless of method — 531/Cluster/EMOM derive the

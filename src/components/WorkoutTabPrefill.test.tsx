@@ -1,0 +1,68 @@
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import WorkoutTab from './WorkoutTab';
+import { AppData, DEFAULT_APP_DATA, Exercise, SetLog } from '@/lib/types';
+
+const done = (name: string, weight: number, setNumber = 1): SetLog =>
+  ({ exerciseId: name, exerciseName: name, setNumber, reps: 5, weight, completed: true });
+const ex = (name: string, more: Partial<Exercise> = {}): Exercise => ({ id: name, name, sets: 1, reps: 5, ...more });
+const start = (exercises: Exercise[], sets: SetLog[]) => {
+  const data: AppData = {
+    ...DEFAULT_APP_DATA,
+    workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises }],
+    sessions: [{ id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets }],
+  };
+  render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+  click(/démarrer la séance/i);
+};
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const charges = (name: string) =>
+  screen.getAllByLabelText(new RegExp(`^Poids .*, ${name} \\(kg\\)$`)).map(i => (i as HTMLInputElement).value);
+const rename = (from: string, to: string) => {
+  fireEvent.click(screen.getByTitle('Renommer pour cette séance (ex. quel équipement utilisé)'));
+  const field = screen.getByDisplayValue(from);
+  fireEvent.change(field, { target: { value: to } });
+  fireEvent.blur(field);
+};
+
+describe('Préremplissages en séance', () => {
+  it('« Ajouter une série » après un drop set recopie la série de travail', () => {
+    start([ex('Squat', { dropSet: {} })], [done('Squat', 80)]);
+    click(/Ajouter une série/);
+    expect(charges('Squat')).toEqual(['80', '67.5', '80']);
+  });
+
+  it('au renommage, prend la dernière série réussie et non la plus lourde', () => {
+    start([ex('Squat', { dropSet: {} })], [done('Squat', 80), done('Presse', 120), done('Presse', 100, 2)]);
+    rename('Squat', 'Presse');
+    expect(charges('Presse')).toEqual(['100', '85']);
+  });
+
+  it('refermer le nom sans le changer ne réécrit rien', () => {
+    start([ex('Squat')], [done('Squat', 80)]);
+    const field = screen.getByLabelText(/^Poids .*, Squat \(kg\)$/);
+    fireEvent.change(field, { target: { value: '90' } });
+    rename('Squat', 'Squat');
+    expect(charges('Squat')).toEqual(['90']);
+  });
+
+  it('annuler un test 1RM rend les séries telles qu’elles étaient', () => {
+    start([ex('Squat')], [done('Squat', 80)]);
+    click(/Échauffement/);
+    const before = charges('Squat');
+    click('Jour de test — tester un 1RM');
+    fireEvent.change(screen.getByLabelText('Charge cible, Squat (kg)'), { target: { value: '100' } });
+    click('🎯 Lancer le test');
+    click('Annuler le test — reprendre les séries normales');
+    expect(charges('Squat')).toEqual(before);
+  });
+
+  it('revenir en « Normal » reprend la charge connue et garde les échauffements', () => {
+    start([ex('Squat', { method: { type: 'emom', trainingMax: 100 } })], [done('Squat', 80)]);
+    click(/Échauffement/);
+    const warmups = screen.getAllByLabelText(/^Poids échauffement/).map(i => (i as HTMLInputElement).value);
+    click('Options de Squat');
+    click('Méthode Normal');
+    expect(charges('Squat')).toEqual([...warmups, '80']);
+  });
+});
