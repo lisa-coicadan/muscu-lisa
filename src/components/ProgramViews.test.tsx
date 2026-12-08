@@ -33,6 +33,27 @@ describe('Nouveau programme depuis des notes', () => {
   });
 });
 
+describe('Nouveau programme : même lecture que le premier démarrage', () => {
+  it('garde la méthode et le drop set écrits, et exige le Training Max du 5/3/1', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Nouveau programme');
+    click(/je change de découpage/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Jambes\nSquat 5/3/1\nCurl biceps 3x10 dropset' } });
+    click('Lire mes notes');
+    click('Continuer');
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Training Max de Squat' }), { target: { value: '100' } });
+    click('Continuer');
+    click('Activer ce programme');
+    click('Enregistrer les réglages');
+    const saved = onUpdateData.mock.calls.at(-1)![0] as AppData;
+    const [squat, curl] = saved.workoutTypes.find(t => t.programId === saved.activeProgramId)!.exercises;
+    expect(squat.method).toMatchObject({ type: '531', trainingMax: 100 });
+    expect(curl.dropSet).toBeDefined();
+  });
+});
+
 describe('Options d’un exercice en icône', () => {
   it('retirer « Drop set » demande confirmation, puis il revient dans le menu', () => {
     render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
