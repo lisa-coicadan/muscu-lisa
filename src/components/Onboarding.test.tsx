@@ -255,6 +255,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
     fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const d = u.onComplete.mock.calls[0][0];
     expect(d.experienceMode).toBe('complete');
@@ -271,7 +272,10 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
       remplirProfil(u);
       if (complete) fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
       fireEvent.click(u.getByText('Continuer'));
-      if (complete) fireEvent.click(u.getByText('Continuer'));
+      if (complete) {
+        fireEvent.click(u.getByText('Continuer'));
+        fireEvent.click(u.getByText('Continuer')); // Training Max laissé vide
+      }
       return u;
     };
     const complet = go(true);
@@ -367,14 +371,15 @@ describe('onboarding — profil, objectifs et exercices en Force', () => {
 describe('onboarding — renommer et ajouter à la vérification', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('le stylo renomme, « Ajouter un exercice » ajoute', () => {
+  it('« ⋯ » renomme, « Ajouter un exercice » ajoute', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\nDips 3x8');
-    fireEvent.click(u.getByRole('button', { name: 'Renommer Dips' }));
+    fireEvent.click(u.getByRole('button', { name: 'Options de Dips' }));
     const nom = u.getByLabelText('Nom de l’exercice : Dips');
     fireEvent.change(nom, { target: { value: 'Dips machine' } });
     fireEvent.blur(nom);
+    fireEvent.click(u.getByRole('button', { name: 'Close' }));
     fireEvent.click(u.getByRole('button', { name: 'Ajouter un exercice à Push' }));
     fireEvent.change(u.getByLabelText('Nouvel exercice de Push'), { target: { value: 'Squat 3x5' } });
     fireEvent.click(u.getByText('Ajouter'));
@@ -386,19 +391,50 @@ describe('onboarding — renommer et ajouter à la vérification', () => {
 describe('onboarding — vérification épurée', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('première séance ouverte, point bleu sur celle à corriger, méthode modifiable', () => {
+  it('tout est ouvert, point bleu sur la séance à corriger, drop set retiré depuis « ⋯ »', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\n3x10+10 leg press\nPull\ntractions 4x');
-    const push = u.getByRole('button', { name: /^Push/ });
-    const pull = u.getByRole('button', { name: /^Pull/ });
-    expect(push.getAttribute('aria-expanded')).toBe('true');
-    expect(pull.getAttribute('aria-expanded')).toBe('false');
-    expect(pull.querySelector('[aria-label="à corriger"]')).toBeTruthy();
-    expect(push.querySelector('[aria-label="à corriger"]')).toBeNull();
-    const methode = u.getByLabelText('Méthode : leg press') as HTMLSelectElement;
-    expect(methode.value).toBe('dropset');
-    fireEvent.change(methode, { target: { value: 'none' } });
-    expect(u.queryByLabelText('Méthode : leg press')).toBeNull();
+    expect(u.getByText('tractions')).toBeVisible();
+    const titre = (nom: string) => u.getByRole('heading', { name: new RegExp(`^${nom}`) });
+    expect(titre('Pull').querySelector('[aria-label="à corriger"]')).toBeTruthy();
+    expect(titre('Push').querySelector('[aria-label="à corriger"]')).toBeNull();
+    expect(u.getByText('Drop set')).toBeTruthy();
+    fireEvent.click(u.getByRole('button', { name: 'Options de leg press' }));
+    fireEvent.click(u.getByRole('button', { name: 'Drop set' }));
+    fireEvent.click(u.getByRole('button', { name: 'Close' }));
+    expect(u.queryByText('Drop set')).toBeNull();
+  });
+
+  it('« ⋯ » : superset, méthode de force en rose et suppression', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nDips 3x8\nCurl 3x10\nSquat 3x5');
+    fireEvent.click(u.getByRole('button', { name: 'Options de Dips' }));
+    fireEvent.click(u.getByRole('button', { name: 'Squat' }));
+    expect(u.getByRole('group', { name: 'Superset' }).textContent).toMatch(/Dips.*Squat/);
+    fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
+    fireEvent.click(u.getByRole('button', { name: 'EMOM' }));
+    fireEvent.click(u.getByRole('button', { name: 'Close' }));
+    expect(u.getByText('EMOM').className).toContain('#ff1fa9');
+    fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
+    fireEvent.click(u.getByRole('button', { name: /Supprimer/ }));
+    expect(u.queryByText('Curl')).toBeNull();
+  });
+
+  it('le Training Max se saisit dans le parcours et part dans le programme', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat 5/3/1');
+    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
+    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.change(u.getByRole('spinbutton'), { target: { value: '100' } });
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.queryByText(/renseigne-le dans Réglages/)).toBeNull();
+    fireEvent.click(u.getByText('Démarrer'));
+    expect(u.onComplete.mock.calls[0][0].workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 100 });
   });
 });

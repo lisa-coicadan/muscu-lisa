@@ -2,8 +2,9 @@ import { WORKOUT_COLORS, type Exercise, type ExerciseEquipment, type ExerciseMet
 import { CLUSTER_PRESETS } from './cluster';
 import { withNameDetectedTags } from './exerciseNormalize';
 import { suggestEquipment } from './equipment';
+import { linkSuperset, unlinkSuperset } from './superset';
 import { stripMethods, type ExperienceMode } from './experienceMode';
-import { parseMultiSessionNotes, parseSessionNotes, type ParsedExercise } from './notesParser';
+import { HOLD_RE, parseMultiSessionNotes, parseSessionNotes, type ParsedExercise } from './notesParser';
 
 // Pure logic of the first-launch onboarding: turns pasted notes into a draft the person can
 // check ("Voilà ce qu'on a compris"), then into real WorkoutTypes. No React in here.
@@ -16,6 +17,10 @@ export function backupIsProminent(now: Date = new Date()): boolean {
 }
 
 export interface DraftExercise extends ParsedExercise {
+  /** Identifiant le temps de la vérification (ordre, menu « ⋯ »). */
+  id?: string;
+  /** Training Max saisi pendant le parcours, pour 5/3/1, Cluster et EMOM. */
+  trainingMax?: number;
   /** Index of the chosen option when the notes said "A ou B". */
   chosen?: number;
   /** Absent : on suit la suggestion. null : « Je ne sais pas ». */
@@ -30,6 +35,8 @@ export interface DraftSession {
   /** Cardio lines: a programme only holds strength sessions, so they are never added. */
   cardio: string[];
 }
+
+const withId = (e: DraftExercise): DraftExercise => ({ ...e, id: e.id ?? nextId('d') });
 
 const capitalize = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
@@ -47,7 +54,7 @@ export function draftsFromNotes(text: string): DraftSession[] {
     }
     drafts.push({
       name: r.sessionName || 'Nouvelle séance',
-      exercises: r.exercises.map(e => ({ ...e })),
+      exercises: r.exercises.map(withId),
       rejected: r.unrecognizedLines,
       cardio: r.cardioLines ?? [],
     });
@@ -93,7 +100,7 @@ export function recoverLine(session: DraftSession, oldLine: string, newLine: str
   if (parsed.length === 0) return null;
   return {
     ...session,
-    exercises: [...session.exercises, ...parsed.map(e => ({ ...e }))],
+    exercises: [...session.exercises, ...parsed.map(withId)],
     rejected: session.rejected.filter(l => l !== oldLine),
   };
 }
@@ -103,8 +110,8 @@ export function addExercise(session: DraftSession, text: string): DraftSession {
   const line = text.trim();
   if (!line) return session;
   const parsed = parseSessionNotes(`x\n${line}`).exercises;
-  const added = parsed.length ? parsed : [{ name: line, sets: 0, reps: 0 }];
-  return { ...session, exercises: [...session.exercises, ...added.map(e => ({ ...e }))] };
+  const added = parsed.length ? parsed : [{ name: line, sets: 0, reps: 0, ...(HOLD_RE.test(line) ? { timed: true } : {}) }];
+  return { ...session, exercises: [...session.exercises, ...added.map(withId)] };
 }
 
 /** Change la méthode d'un exercice à la vérification ; « none » la retire. */
@@ -113,18 +120,50 @@ export function setTechnique(ex: DraftExercise, value: 'none' | 'dropset' | 'clu
   return { ...ex, method, dropset: value === 'dropset' || undefined };
 }
 
+/** Applique une modification à un exercice ; les séries restent communes aux deux côtés d'un superset. */
+export function patchExercise(session: DraftSession, id: string, patch: Partial<DraftExercise>): DraftSession {
+  const group = session.exercises.find(e => e.id === id)?.supersetGroupId;
+  return {
+    ...session,
+    exercises: session.exercises.map(e => {
+      if (e.id === id) return { ...e, ...patch };
+      return group && e.supersetGroupId === group && patch.sets !== undefined ? { ...e, sets: patch.sets } : e;
+    }),
+  };
+}
+
+/** Lie deux exercices en superset et place le second juste après le premier. */
+export function pairExercises(session: DraftSession, idA: string, idB: string): DraftSession {
+  const linked = linkSuperset(session.exercises as unknown as Exercise[], idA, idB) as unknown as DraftExercise[];
+  const b = linked.find(e => e.id === idB);
+  const rest = linked.filter(e => e.id !== idB);
+  rest.splice(rest.findIndex(e => e.id === idA) + 1, 0, b);
+  return { ...session, exercises: rest };
+}
+
+export function unpairExercise(session: DraftSession, id: string): DraftSession {
+  const group = session.exercises.find(e => e.id === id)?.supersetGroupId;
+  if (!group) return session;
+  return { ...session, exercises: unlinkSuperset(session.exercises as unknown as Exercise[], group) as unknown as DraftExercise[] };
+}
+
+export function removeExercise(session: DraftSession, id: string): DraftSession {
+  const next = unpairExercise(session, id);
+  return { ...next, exercises: next.exercises.filter(e => e.id !== id) };
+}
+
 export const dropRejectedLine = (session: DraftSession, line: string): DraftSession => ({
   ...session,
   rejected: session.rejected.filter(l => l !== line),
 });
 
 function methodFor(ex: DraftExercise): ExerciseMethod | undefined {
-  if (ex.method === '531') return { type: '531', trainingMax: 0, currentCycle: 1, currentWeek: 1, increment: 2.5 };
-  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: 0, miniSeries: CLUSTER_PRESETS[1].miniSeries };
+  if (ex.method === '531') return { type: '531', trainingMax: ex.trainingMax ?? 0, currentCycle: 1, currentWeek: 1, increment: 2.5 };
+  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: ex.trainingMax ?? 0, miniSeries: CLUSTER_PRESETS[1].miniSeries };
   if (ex.method === 'emom') {
     return {
       type: 'emom',
-      trainingMax: 0,
+      trainingMax: ex.trainingMax ?? 0,
       ...(ex.emomMinutes ? { durationMinutes: ex.emomMinutes } : {}),
       ...(ex.reps ? { repsPerMinute: ex.reps } : {}),
     };

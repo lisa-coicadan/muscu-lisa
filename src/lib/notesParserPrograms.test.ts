@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { addExercise, buildWorkoutTypes, draftsFromNotes } from './onboardingProgram';
 import { equipmentInDoubt, suggestEquipment } from './equipment';
+import { parseSessionNotes } from './notesParser';
 
 // Deux programmes réels collés au premier démarrage (08/12/2026).
 const LISTE = "haut du corps 1 : \n\n* handstand \n* 4x chest pull ups ou muscle up élastique\n* 3x10 dips \n* 3x10 rowing bucheron \n* 3x10 curl haltères\n\n\nhaut du corps 2 : \n\n* 4x tractions (lestée puis à vide) \n* 3x10 dev militaire \n* 3x12 élévations latérales\n* 3x12 poulie triceps \n* L sit et gainage banane \n\n\nbas du corps 1 : (squat force, barre libre)\n\n* squat en force\n* 3x10 RDL barre \n* 4x10 hip trust barre\n* 3x15 banc lombaire \n\n\nbas du corps 2 : \n\n* 4x10 fentes bulgares smith \n* 3x10 squat smith pieds avancés \n* 3x10 step up \n* 3x10 leg curl\n";
@@ -74,5 +75,40 @@ describe('matériel demandé seulement en cas de doute', () => {
   });
   it.each(['squat', 'dev couché', 'dev militaire', 'leg curl'])('%s : on demande', name => {
     expect(equipmentInDoubt(name)).toBe(true);
+  });
+});
+
+describe('tiret qui enchaîne un second exercice', () => {
+  const read = (line: string) => parseSessionNotes(`Jambes\n${line}`).exercises;
+
+  it('« fentes smith - chaise » : superset, la chaise est au temps', () => {
+    const [a, b] = read('* 4x8-10 fentes smith - chaise');
+    expect(a.name.toLowerCase()).toBe('fentes smith');
+    expect(b.name.toLowerCase()).toBe('chaise');
+    expect(a.supersetGroupId).toBe(b.supersetGroupId);
+    expect(a.supersetGroupId).toBeTruthy();
+    expect(b).toMatchObject({ sets: 4, reps: 0, timed: true });
+  });
+
+  it('« curl haltère banc - 10 marteau » : superset', () => {
+    const [a, b] = read('3x10 curl haltère banc - 10 marteau');
+    expect(b.name.toLowerCase()).toBe('marteau');
+    expect(b).toMatchObject({ sets: 3, reps: 10, supersetGroupId: a.supersetGroupId });
+  });
+
+  it('« chaise 45s » : 45 secondes, le nom reste « chaise »', () => {
+    expect(read('4x8 fentes smith - chaise 45s')[1]).toMatchObject({ name: 'chaise', reps: 45, timed: true });
+  });
+
+  it('un commentaire après un tiret ne crée pas de superset', () => {
+    expect(read('3x8 squat - lourd')).toHaveLength(1);
+  });
+});
+
+describe('chaise et marteau : pas de question sur le matériel', () => {
+  it('chaise sans matériel, marteau aux haltères', () => {
+    expect(equipmentInDoubt('chaise')).toBe(false);
+    expect(equipmentInDoubt('marteau')).toBe(false);
+    expect(suggestEquipment('marteau')).toBe('halteres');
   });
 });

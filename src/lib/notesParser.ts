@@ -62,6 +62,7 @@ export interface ParseNotesResult {
 
 interface Clause {
   name: string;
+  timed?: boolean;
   sets?: number;
   reps?: number;
   weight?: number;
@@ -467,7 +468,14 @@ interface ParsedLine {
 const DISTANCE_RE = /(?<![\d.,])\d+(?:[.,]\d+)?\s*(?:km|m[èe]tres?|m)(?![\p{L}\d'’])/iu;
 const MAX_SETS = 20;
 
-function parseLine(line: string): ParsedLine | null {
+// « 3x10 curl - 10 marteau », « 4x8 fentes smith - chaise » : le tiret enchaîne un second exercice.
+// Seulement si la ligne commence par ses séries et que la suite est un exercice connu (« - lourd » n'en est pas un).
+const DASH_PAIR_RE = /^(\s*\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?\s+\p{L}[^+]*?)\s+[-–—]\s+((?:\d+\s+)?(?:chaise|gainage|planche|marteau|pompes?|dips|tractions?|squats?|fentes?|curl|[ée]l[ée]vations?|extensions?|rowing|tirage|d[ée]velopp[ée]|[ée]cart[ée]s?|presse|leg|mollets?|abdos?|crunch|burpees?|oiseau|shrugs?|hip|face pull)(?![\p{L}])[^+]*)$/iu;
+/** Positions tenues : comptées en secondes, pas en répétitions. */
+export const HOLD_RE = /^(?:la\s+)?(?:chaise|gainage|planche)(?![\p{L}])(?!.*(?:romaine|dips))/iu;
+
+function parseLine(raw: string): ParsedLine | null {
+  const line = raw.replace(DASH_PAIR_RE, '$1 + $2');
   if (!line || DISTANCE_RE.test(line.replace(/\b(?:repos|pause|rest)\b.*$/i, ''))) return null;
 
   const { text, hints, explicitSuperset, tag, rounds } = extractHints(line);
@@ -479,6 +487,7 @@ function parseLine(line: string): ParsedLine | null {
     const out: ParsedExercise = { ...ex, ...hints };
     // "60x8": nobody does 60 sets, so the number of sets is asked again.
     if (!out.method && out.sets > MAX_SETS) out.sets = 0;
+    if (HOLD_RE.test(out.name) && (!out.reps || out.reps >= 20 || out.timed)) out.timed = true;
     const alts = alternativesOf(out.name);
     if (alts) out.alternatives = alts;
     return out;
@@ -539,13 +548,15 @@ function parseLine(line: string): ParsedLine | null {
         rem = (rem.slice(0, weightMatch.index) + rem.slice(weightMatch.index + weightMatch[0].length)).trim();
       }
       let reps: number | undefined;
-      const repsMatch = rem.match(/[x×]?\s*(\d+)/i);
+      let timed = false;
+      const repsMatch = rem.match(/[x×]?\s*(\d+)(\s*(?:s|sec\w*)(?![\p{L}]))?/iu);
       if (repsMatch && repsMatch.index !== undefined) {
         reps = parseInt(repsMatch[1], 10);
+        timed = !!repsMatch[2];
         rem = (rem.slice(0, repsMatch.index) + rem.slice(repsMatch.index + repsMatch[0].length)).trim();
       }
       const name = finalName(rem);
-      if (name) b = { name, sets: a.sets, reps, weight };
+      if (name) b = { name, sets: a.sets, reps, weight, ...(timed ? { timed } : {}) };
     }
     if (!b) return null;
 
@@ -560,7 +571,7 @@ function parseLine(line: string): ParsedLine | null {
     return {
       exercises: [
         withHints({ name: a.name, sets: a.sets ?? 0, reps: a.reps ?? 0, weight: a.weight, supersetGroupId: groupId, supersetRole: 'A' }),
-        withHints({ name: b.name, sets: b.sets ?? 0, reps: b.reps ?? 0, weight: b.weight, supersetGroupId: groupId, supersetRole: 'B' }),
+        withHints({ ...(b.timed ? { timed: true } : {}), name: b.name, sets: b.sets ?? 0, reps: b.reps ?? 0, weight: b.weight, supersetGroupId: groupId, supersetRole: 'B' }),
       ],
       tag,
     };
