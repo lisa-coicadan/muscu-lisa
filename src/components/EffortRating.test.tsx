@@ -11,6 +11,7 @@ const start = (exercises: Exercise[], sessions: SessionLog[] = []) => {
   const data = { ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS], sessions, workoutTypes: [{ id: 'wt1', name: 'Bras', color: '189 94% 55%', exercises }] } as AppData;
   const onSaveSession = vi.fn();
   render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
+  screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
   fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
   return onSaveSession;
 };
@@ -349,6 +350,7 @@ describe('exercice Force non coché « à suivre »', () => {
   it('se note une seule fois, comme les autres', () => {
     const data = { ...DEFAULT_APP_DATA, forceExercises: [], sessions: [], workoutTypes: [{ id: 'wt1', name: 'Jambes', color: '189 94% 55%', exercises: [{ id: 's', name: 'Squat', sets: 1, reps: 5 }] }] } as AppData;
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
+    screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
     click('Valider Série 1');
     expect(screen.queryByLabelText(/RPE série/i)).not.toBeInTheDocument();
@@ -360,6 +362,7 @@ describe('test 1RM réservé aux exercices cochés', () => {
   const ouvre = (forceExercises: string[]) => {
     const data = { ...DEFAULT_APP_DATA, forceExercises, workoutTypes: [{ id: 'wt1', name: 'Jambes', color: '189 94% 55%', exercises: [{ id: 's', name: 'Squat', sets: 1, reps: 5 }] }] } as AppData;
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
+    screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     click(/démarrer la séance/i);
   };
   it('Squat décoché : pas de « Tester un 1RM »', () => {

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil Séance : 3 propositions</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{--bg:240 18% 5%;--fg:0 0% 96%;--card:240 14% 9%;--sec:240 12% 15%;--mut:240 8% 62%;--line:240 12% 20%;--pink:322 100% 60%;--cyan:189 94% 55%;--violet:262 83% 66%}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#050507;color:hsl(var(--fg));font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;padding:20px}
+.page-head{margin-bottom:18px}.page-head h1{font-size:20px}.page-head p{color:hsl(var(--mut));font-size:13px;margin:4px 0 10px}
+.toggle{background:hsl(var(--sec));color:hsl(var(--fg));border:1px solid hsl(var(--line));border-radius:99px;padding:0 16px;min-height:44px;font:inherit;font-size:13px;cursor:pointer}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.col{width:375px}.col h2{font-size:15px;margin-bottom:2px}.col>p{font-size:12px;color:hsl(var(--mut));margin-bottom:10px;min-height:34px;line-height:1.4}
+.phone{width:375px;height:760px;background:hsl(var(--bg));border:1px solid hsl(var(--line));border-radius:44px;overflow:hidden;position:relative}
+.scroll{height:100%;overflow-y:auto;padding:46px 16px 120px;scrollbar-width:none;transition:transform .4s cubic-bezier(.32,.72,0,1),filter .4s}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.top h3{font-size:34px;font-weight:700;letter-spacing:-.025em;line-height:1.05}
+.top .small{font-size:24px}
+.ver{font-size:10px;color:hsl(var(--mut));margin-left:6px;letter-spacing:0;font-weight:400}
+.date{font-size:13px;color:hsl(var(--mut));margin-bottom:2px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-align:left}
+.press{transition:transform .35s cubic-bezier(.32,.72,0,1),background-color .2s}
+.press:active{transform:scale(.97);transition-duration:.08s}
+.gear{width:44px;height:44px;border-radius:50%;background:hsl(var(--sec));display:grid;place-items:center}
+.cta{width:100%;min-height:50px;border-radius:99px;background:hsl(var(--pink));color:hsl(240 18% 8%);font-weight:700;font-size:16px;text-align:center;box-shadow:0 0 18px -6px hsl(var(--pink)/.6)}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--line)/.7);border-radius:22px;padding:16px}
+.dot{width:10px;height:10px;border-radius:50%;background:hsl(var(--c));box-shadow:0 0 10px hsl(var(--c));flex:none}
+.chip{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:hsl(var(--sec));color:hsl(var(--mut));white-space:nowrap}
+.chip.c{background:hsl(var(--c)/.14);color:hsl(var(--c))}
+.label{font-size:13px;color:hsl(var(--mut));margin:22px 4px 8px;font-weight:500}
+.group{background:hsl(var(--card));border-radius:18px;overflow:hidden}
+.item{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:62px}
+.item:active{background:hsl(var(--sec))}
+.item+.item{border-top:1px solid hsl(var(--line)/.6)}
+.item .txt{flex:1;min-width:0}.item b{display:block;font-size:16px;font-weight:600}
+.item small{display:block;font-size:12px;color:hsl(var(--mut));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.chev{color:hsl(var(--mut));font-size:20px}
+.ex{display:flex;justify-content:space-between;font-size:14px;padding:9px 0;border-top:1px solid hsl(var(--line)/.6)}
+.ex span:last-child{color:hsl(var(--mut));font-variant-numeric:tabular-nums}
+.tabs{position:absolute;left:14px;right:14px;bottom:14px;height:64px;border-radius:99px;display:flex;background:hsl(var(--card)/.65);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid hsl(0 0% 100%/.09);z-index:2}
+.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;color:hsl(240 8% 56%)}
+.tabs div.on{color:hsl(var(--pink))}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* A */
+.hero{background:linear-gradient(165deg,hsl(var(--c)/.22),hsl(var(--card)) 62%);border-color:hsl(var(--c)/.4);padding:20px}
+.hero h4{font-size:28px;letter-spacing:-.02em;margin:10px 0 2px}.hero .meta{font-size:13px;color:hsl(var(--mut));margin-bottom:14px}
+.hero .cta{margin-top:14px}
+/* B */
+.sheet-bg{position:absolute;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:hsl(240 13% 11%);border-radius:30px 30px 0 0;padding:10px 20px 26px;transform:translateY(105%);transition:transform .42s cubic-bezier(.32,.72,0,1);z-index:4;touch-action:none}
+.grab{width:38px;height:5px;border-radius:9px;background:hsl(var(--line));margin:0 auto 16px}
+.sheet h4{font-size:24px;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sheet .cta{margin-top:16px}
+.open .sheet{transform:none}.open .sheet-bg{opacity:1;pointer-events:auto}.open .scroll{transform:scale(.94);filter:brightness(.7)}
+/* C */
+.deck{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:4px 28px 8px;scrollbar-width:none;scroll-padding:0 28px}
+.deck .card{flex:0 0 calc(100% - 4px);scroll-snap-align:center;height:450px;display:flex;flex-direction:column;border-radius:30px}
+.deck .list{flex:1;margin-top:12px;overflow:hidden}
+.dots{display:flex;justify-content:center;gap:7px;margin:6px 0 14px}.dots i{width:7px;height:7px;border-radius:9px;background:hsl(var(--line));transition:.3s}.dots i.on{width:22px;background:hsl(var(--pink))}
+.cardio{margin-top:14px;border-radius:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page-head">
+  <h1>Accueil de l'onglet Séance</h1>
+  <p>Maquettes cliquables, avec des séances d'exemple. Même palette néon que l'app.</p>
+  <button class="toggle press" id="plan">Aujourd'hui : Pull est prévue · toucher pour changer</button>
+</div>
+<div class="row">
+  <div class="col"><h2>A · Aujourd'hui d'abord</h2><p>La séance du jour en grand, prête à démarrer. Les autres en liste courte.</p><div class="phone" id="a"></div></div>
+  <div class="col"><h2>B · Liste + volet</h2><p>Tout tient sur un écran. Toucher une séance ouvre son détail par le bas.</p><div class="phone" id="b"></div></div>
+  <div class="col"><h2>C · Cartes à feuilleter</h2><p>Une séance à la fois, on glisse de côté pour changer.</p><div class="phone" id="c"></div></div>
+</div>
+<script>
+const S=[
+ {n:'Push',c:'322 100% 60%',last:'il y a 5 jours',tag:'5/3/1',ex:[['Développé couché','5/3/1'],['Développé militaire','4 × 8'],['Dips','3 × 10'],['Élévations latérales','3 × 15']]},
+ {n:'Pull',c:'189 94% 55%',last:'il y a 3 jours',tag:'Cluster',ex:[['Tractions','Cluster'],['Rowing barre','4 × 8'],['Face pull','3 × 15'],['Curl incliné','3 × 12']]},
+ {n:'Legs',c:'262 83% 66%',last:'hier',tag:'',ex:[['Squat','4 × 6'],['Soulevé de terre roumain','3 × 8'],['Fentes marchées','3 × 12'],['Mollets','4 × 15']]}
+];
+let planned=1;
+const I={gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>',
+cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+db:'<svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>',
+st:'<svg viewBox="0 0 24 24"><path d="M4 20V11M12 20V4M20 20v-6"/></svg>',
+fr:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 15c2 .7 3 2.4 3 5"/></svg>',
+run:'<svg viewBox="0 0 24 24" style="color:hsl(189 94% 55%)"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>'};
+const tabs=`<div class="tabs"><div>${I.cal}Calendrier</div><div class="on">${I.db}Séance</div><div>${I.st}Stats</div><div>${I.fr}Amis</div></div>`;
+const gear=`<button class="gear press" aria-label="Réglages">${I.gear}</button>`;
+const head=`<div class="top"><div><div class="date">Mardi 8 décembre</div><h3>Séance<span class="ver">v1.125</span></h3></div>${gear}</div>`;
+const exs=s=>s.ex.map(e=>`<div class="ex"><span>${e[0]}</span><span>${e[1]}</span></div>`).join('');
+const names=s=>s.ex.map(e=>e[0]).join(' · ');
+const item=(s,i)=>`<button class="item" style="--c:${s.c}" data-i="${i}"><i class="dot"></i><span class="txt"><b>${s.n}</b><small>${names(s)}</small></span>${i===planned?'<span class="chip c">Prévue</span>':''}<span class="chev">›</span></button>`;
+const cardio=`<div class="group cardio"><button class="item">${I.run}<span class="txt"><b>Activité cardio</b><small>Course, natation…</small></span><span class="chev">›</span></button></div>`;
+
+let heroPick=null;
+function drawA(){
+  const h=heroPick??(planned??1), s=S[h];
+  a.innerHTML=`<div class="scroll">${head}
+  <div class="card hero" style="--c:${s.c}">
+    <span class="chip c">${h===planned?"Prévue aujourd'hui":'Ta sélection'}</span>
+    <h4>${s.n}</h4><div class="meta">${s.ex.length} exercices · dernière fois ${s.last}${s.tag?' · '+s.tag:''}</div>
+    ${exs(s)}<button class="cta press">Démarrer la séance</button>
+  </div>
+  <div class="label">Autres séances</div>
+  <div class="group">${S.map((x,i)=>i===h?'':item(x,i)).join('')}</div>${cardio}</div>${tabs}`;
+  a.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{heroPick=+el.dataset.i;drawA()});
+}
+function drawB(){
+  b.classList.remove('open');
+  b.innerHTML=`<div class="scroll">${head}
+  <div class="label" style="margin-top:0">Choisis une séance</div>
+  <div class="group">${S.map(item).join('')}</div>${cardio}</div>${tabs}<div class="sheet-bg"></div><div class="sheet" role="dialog"></div>`;
+  const sheet=b.querySelector('.sheet'), close=()=>{b.classList.remove('open');sheet.style.transform=''};
+  b.querySelector('.sheet-bg').onclick=close;
+  b.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{
+    const s=S[+el.dataset.i];
+    sheet.innerHTML=`<div class="grab"></div><h4 style="--c:${s.c}"><i class="dot"></i>${s.n}</h4><div class="date" style="margin-bottom:8px">Dernière fois ${s.last}</div>${exs(s)}<button class="cta press">Démarrer la séance</button>`;
+    b.classList.add('open');
+  });
+  let y0=null,t0=0,dy=0;
+  sheet.onpointerdown=e=>{if(e.target.closest('button'))return;y0=e.clientY;t0=e.timeStamp;dy=0;sheet.setPointerCapture(e.pointerId);sheet.style.transition='none'};
+  sheet.onpointermove=e=>{if(y0===null)return;dy=e.clientY-y0;sheet.style.transform=`translateY(${dy>0?dy:dy/5}px)`};
+  sheet.onpointerup=sheet.onpointercancel=e=>{if(y0===null)return;const v=dy/Math.max(1,e.timeStamp-t0);y0=null;sheet.style.transition='';sheet.style.transform='';if(dy>120||v>.5)close()};
+}
+function drawC(){
+  c.innerHTML=`<div class="scroll">${head}
+  <div class="deck">${S.map((s,i)=>`<div class="card hero" style="--c:${s.c}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><span class="chip c">${i===planned?"Prévue aujourd'hui":'Dernière fois '+s.last}</span>${s.tag?`<span class="chip">${s.tag}</span>`:''}</div>
+    <h4 style="font-size:40px">${s.n}</h4><div class="meta" style="margin:0">${s.ex.length} exercices</div>
+    <div class="list">${exs(s)}</div><button class="cta press">Démarrer la séance</button></div>`).join('')}</div>
+  <div class="dots">${S.map(()=>'<i></i>').join('')}</div>${cardio}</div>${tabs}`;
+  const d=c.querySelector('.deck'), dots=c.querySelectorAll('.dots i'), step=()=>d.children[1].offsetLeft-d.children[0].offsetLeft;
+  const mark=()=>{const k=Math.round(d.scrollLeft/step());dots.forEach((x,i)=>x.classList.toggle('on',i===k))};
+  d.onscroll=mark; d.scrollLeft=(planned??0)*step(); mark();
+}
+const all=()=>{heroPick=null;drawA();drawB();drawC()};
+plan.onclick=()=>{planned=planned===null?1:null;plan.textContent=(planned===null?"Aujourd'hui : rien de prévu":"Aujourd'hui : Pull est prévue")+' · toucher pour changer';all()};
+all();
+</script>
+</body>
+</html>

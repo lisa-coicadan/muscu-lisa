@@ -12,6 +12,7 @@ const dataWith = (tm: number) => ({
 
 const start = (tm: number) => {
   render(<WorkoutTab data={dataWith(tm)} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
+  screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
   fireEvent.click(screen.getAllByRole('button', { name: /démarrer la séance/i })[0]);
 };
 

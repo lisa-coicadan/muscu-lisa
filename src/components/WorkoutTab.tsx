@@ -48,6 +48,7 @@ import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
 import CheckPulse, { Pulse } from './CheckPulse';
 import SavedCheckOverlay from './SavedCheckOverlay';
+import SessionHomeList from './SessionHomeList';
 import SwipeBackScreen from './SwipeBackScreen';
 import LeaveConfirmDialog from './LeaveConfirmDialog';
 import RememberedScreen from './RememberedScreen';
@@ -2173,17 +2174,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const pendingDeloadIds = getActiveDeload(data)?.pendingWorkoutTypeIds;
     const todayISO = new Date().toISOString().split('T')[0];
     const plannedToday = data.plannedSessions?.find(p => p.date === todayISO);
-    const plannedTodayTypeId = plannedToday?.workoutTypeId;
-    const plannedTodayIsTestMax = !simple && !!plannedToday?.testMaxMode;
     return (
       <>
       <RememberedScreen id="seance:select" className="px-4 pt-screen pb-24 animate-tab-fade">
         <div className="flex items-center justify-between mb-6">
-          <div className="flex items-baseline gap-2">
-            <h1 className="text-2xl font-bold text-foreground">Séance</h1>
-            {APP_VERSION && (
-              <span className="text-[10px] text-muted-foreground">v{APP_VERSION}</span>
-            )}
+          <div>
+            <p className="text-xs text-muted-foreground first-letter:uppercase">
+              {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </p>
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-3xl font-bold tracking-tight text-foreground">Séance</h1>
+              {APP_VERSION && (
+                <span className="text-[10px] text-muted-foreground">v{APP_VERSION}</span>
+              )}
+            </div>
           </div>
           <button
             onClick={() => setMode('settings')}
@@ -2349,7 +2353,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         )}
 
         {/* Session Selection */}
-        <p className="text-sm text-muted-foreground mb-3">Choisis une séance</p>
+        <h2 className="sr-only">Choisis une séance</h2>
         {activeTypes.length === 0 ? (
           <div className="glass-card p-6 text-center">
             <p className="text-sm text-foreground font-medium mb-1">Aucune séance configurée</p>
@@ -2364,61 +2368,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </button>
           </div>
         ) : (
-        <div className="space-y-2">
-          {activeTypes.map(type => {
-            const isDeloadPending = !!pendingDeloadIds?.includes(type.id);
-            const isPlannedToday = plannedTodayTypeId === type.id;
-            const isTestMaxToday = isPlannedToday && plannedTodayIsTestMax;
-            return (
-            <div key={type.id}>
-              {isTestMaxToday && (
-                <div className="flex items-center gap-2 bg-warning/10 border border-warning/30 rounded-xl px-3 py-2 mb-1.5">
-                  <span className="text-xs font-semibold text-warning">🎯 Tester un 1RM</span>
-                  <span className="text-[10px] text-warning/80">— repère indicatif, à confirmer en séance</span>
-                </div>
-              )}
-              <div
-                className={`glass-card p-4 ${isDeloadPending ? 'border-warning/40 bg-warning/5' : isTestMaxToday ? 'border-2 border-warning/50' : isPlannedToday ? 'border-2' : ''}`}
-                style={isPlannedToday && !isDeloadPending && !isTestMaxToday ? { borderColor: `hsl(${type.color})` } : undefined}
-              >
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: `hsl(${type.color})` }} />
-                <span className="text-foreground font-semibold flex-1">{type.name}</span>
-                {isPlannedToday && !isTestMaxToday && (
-                  <span
-                    className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-                    style={{ color: `hsl(${type.color})`, backgroundColor: `hsl(${type.color} / 0.1)` }}
-                  >
-                    Prévue aujourd'hui
-                  </span>
-                )}
-                {isDeloadPending && (
-                  <span className="text-[10px] font-medium text-warning bg-warning/10 px-2 py-0.5 rounded-full">Deload</span>
-                )}
-                {type.exercises.some(e => e.method?.type === '531') && (
-                  <span className="text-[10px] font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">5/3/1</span>
-                )}
-                {type.exercises.some(e => e.method?.type === 'cluster') && (
-                  <span className="text-[10px] font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">Cluster</span>
-                )}
-                {type.exercises.some(e => e.method?.type === 'emom') && (
-                  <span className="text-[10px] font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">EMOM</span>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground mb-3">
-                {type.exercises.map(e => e.name).join(' · ')}
-              </p>
-              <button
-                onClick={() => startWorkout(type)}
-                className="w-full btn-neon font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-1.5 touch-target transition-transform active:scale-95"
-              >
-                <Check size={14} /> Démarrer la séance
-              </button>
-              </div>
-            </div>
-            );
-          })}
-        </div>
+        <SessionHomeList
+          types={activeTypes}
+          sessions={data.sessions}
+          plannedToday={plannedToday}
+          pastDate={selectedDate && selectedDate !== todayISO ? selectedDate : null}
+          simple={simple}
+          deloadIds={pendingDeloadIds}
+          onStart={startWorkout}
+          onStartCardio={cardio => { setCardioActivityType(cardio.activityType); setMode('cardio'); }}
+        />
         )}
 
         {/* Cardio is a simple after-the-fact log (duration/distance/RPE), not an

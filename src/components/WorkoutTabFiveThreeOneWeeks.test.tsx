@@ -18,6 +18,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const finish = (before: () => void) => {
   const onUpdate = vi.fn();
   render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdate} selectedDate="2026-11-30" />);
+  screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
   fireEvent.click(screen.getAllByRole('button', { name: /démarrer la séance/i })[0]);
   before();
   click(/terminer la séance/i);

@@ -223,6 +223,7 @@ describe('WorkoutTab — ce que handleSummaryComplete écrit réellement dans Ap
     });
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} selectedDate="2026-08-01" />);
 
+    screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
     fireEvent.click(screen.getByLabelText('Valider Série 1'));
     fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));

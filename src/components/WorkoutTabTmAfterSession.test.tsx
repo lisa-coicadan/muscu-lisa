@@ -26,6 +26,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const start = (source: AppData = withHistory) => {
   const onUpdate = vi.fn();
   render(<WorkoutTab data={source} onSaveSession={vi.fn()} onUpdateData={onUpdate} />);
+  screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
   fireEvent.click(screen.getAllByRole('button', { name: /démarrer la séance/i })[0]);
   return onUpdate;
 };
