@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { programDates, programSummary, programTrends, reviewProgram, suggestReps } from './programReview';
+import { programDates, programCycles, programSummary, programTrends, reviewProgram, suggestReps } from './programReview';
 import type { SessionLog, WorkoutType } from './types';
 
 const program = { id: 'p1', name: 'PPL' };
@@ -27,9 +27,9 @@ describe('programReview', () => {
     expect(programTrends(program, types, sessions.slice(0, 3)).find(i => i.exercise.name === 'Couché')?.status).toBe('progress');
     expect(programTrends(program, types, sessions.slice(0, 2))).toEqual([]);
   });
-  it('de 3 à 5 séances : dernière face à la moyenne d’avant, provisoire', () => {
+  it('de 3 à 5 séances : dernière face à la moyenne d’avant', () => {
     const couche = programTrends(program, types, sessions).find(i => i.exercise.name === 'Couché')!;
-    expect(couche).toMatchObject({ status: 'progress', detail: 'provisoire, 5 séances', change: { percent: 12 } });
+    expect(couche).toMatchObject({ status: 'progress', detail: '5 séances', change: { from: '42,5 kg × 8', to: '48 kg × 8', percent: 12 } });
   });
   it('dès 6 séances : moyenne des 3 dernières face aux 3 précédentes', () => {
     const six = [100, 100, 100, 101, 101, 101].map((w, i) => ({ ...sessions[0], id: `n${i}`, date: `2026-06-0${i + 1}`, sets: [set('Couché', w)] })) as unknown as SessionLog[];
@@ -46,6 +46,11 @@ describe('programReview', () => {
   });
   it('résume les charges', () => {
     expect(programSummary(program, types, sessions).lifts[0]).toMatchObject({ name: 'Couché', weight: 48, reps: 8 });
+  });
+  it('compte un cycle quand toutes les séances du programme sont passées', () => {
+    const two: WorkoutType[] = [...types, { ...types[0], id: 'b', name: 'Pull' }];
+    const done = ['a', 'b', 'a', 'a', 'b', 'a'].map((id, i) => ({ ...sessions[0], id: `c${i}`, date: `2026-07-0${i + 1}`, workoutTypeId: id }));
+    expect(programCycles(program, two, done)).toBe(2);
   });
   it('propose les répétitions', () => {
     expect([12, 10, 8, 6, 5].map(suggestReps)).toEqual([8, 8, 6, 8, 8]);

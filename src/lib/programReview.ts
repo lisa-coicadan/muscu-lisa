@@ -1,4 +1,5 @@
 import { resolveSetVariant } from './exerciseNormalize';
+import { roundWeightSmart } from './weightRounding';
 // Anciens programmes et bilan : dates, résumé et exercices à revoir. Calculs purs.
 import type { Exercise, Program, SessionLog, WorkoutType } from './types';
 
@@ -49,13 +50,28 @@ export const programSummary = (program: Program, types: WorkoutType[], sessions:
   return { count: own.length, lifts };
 };
 
+/** Tours complets : un cycle se termine quand chaque séance du programme a été faite. */
+export const programCycles = (program: Program, types: WorkoutType[], sessions: SessionLog[]) => {
+  const all = types.filter(t => t.programId === program.id);
+  const shown = all.filter(t => !t.hidden);
+  const ids = new Set((shown.length ? shown : all).map(t => t.id));
+  const seen = new Set<string>();
+  let cycles = 0;
+  sessionsOf(program, types, sessions).forEach(s => {
+    if (!ids.has(s.workoutTypeId)) return;
+    seen.add(s.workoutTypeId);
+    if (seen.size === ids.size) { cycles++; seen.clear(); }
+  });
+  return cycles;
+};
+
 export type ReviewStatus = 'progress' | 'stalled' | 'down' | 'skipped';
 export interface ReviewItem {
   typeId: string;
   exercise: Exercise;
   status: ReviewStatus;
   detail: string;
-  /** Force estimée avant → récente (reps si sans charge) ; absent pour un exercice sauté. */
+  /** Charge × reps avant → récentes (reps si sans charge) ; absent pour un exercice sauté. */
   change?: { from: string; to: string; percent: number };
 }
 
@@ -63,27 +79,27 @@ export const MIN_SESSIONS = 3;
 const GROUP = 3;
 const THRESHOLD = 2; // %, dans les deux sens
 
-type Point = { score: number; key: string };
+type Point = { score: number; weight: number; reps: number; key: string };
 
 // Ne se comparent que des séries faites dans les mêmes conditions : matériel, un côté ou deux,
 // méthode suivie, avec ou sans charge. Drop sets et tests de max restent à part.
 const comparable = (session: SessionLog, name: string): Point[] => {
-  const byKey = new Map<string, number>();
+  const byKey = new Map<string, Point>();
   session.sets
     .filter(s => norm(s.exerciseName) === norm(name) && s.completed && !s.isWarmup && !s.failed && !s.isTestMax && !s.dropSetStage && !s.timed)
     .forEach(s => {
       const variant = resolveSetVariant(s);
       const key = [variant.equipmentLabel ?? '', variant.unilateral, s.methodUsed ?? 'none', s.weight > 0].join('|');
-      byKey.set(key, Math.max(byKey.get(key) ?? 0, score(s)));
+      if (score(s) > (byKey.get(key)?.score ?? 0)) byKey.set(key, { key, score: score(s), weight: s.weight, reps: s.reps });
     });
-  return [...byKey].map(([key, value]) => ({ key, score: value }));
+  return [...byKey.values()];
 };
 
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
 /**
  * Évolution de la meilleure série de chaque séance : dès 6 séances comparables, moyenne des 3
- * dernières face aux 3 précédentes ; de 3 à 5, dernière face à la moyenne d'avant (provisoire).
+ * dernières face aux 3 précédentes ; de 3 à 5, dernière face à la moyenne d'avant.
  */
 export const programTrends = (program: Program, types: WorkoutType[], sessions: SessionLog[]): ReviewItem[] => {
   const own = sessionsOf(program, types, sessions).filter(s => !s.isDeload);
@@ -99,16 +115,24 @@ export const programTrends = (program: Program, types: WorkoutType[], sessions: 
         const perSession = done.map(s => comparable(s, exercise.name)).filter(p => p.length > 0);
         // Les conditions de la séance la plus récente servent de référence.
         const key = perSession.at(-1)?.[0].key;
-        const points = perSession.flatMap(p => p.filter(x => x.key === key).map(x => x.score));
+        const points = perSession.flatMap(p => p.filter(x => x.key === key));
         if (points.length < MIN_SESSIONS) return [];
         const full = points.length >= GROUP * 2;
-        const recent = mean(full ? points.slice(-GROUP) : points.slice(-1));
-        const before = mean(full ? points.slice(-GROUP * 2, -GROUP) : points.slice(0, -1));
+        const last = full ? points.slice(-GROUP) : points.slice(-1);
+        const previous = full ? points.slice(-GROUP * 2, -GROUP) : points.slice(0, -1);
+        const recent = mean(last.map(p => p.score));
+        const before = mean(previous.map(p => p.score));
         const percent = Math.round((recent / before - 1) * 100);
         const weighted = key!.endsWith('true');
-        const show = (v: number) => `${String(Math.round(v * 2) / 2).replace('.', ',')} ${weighted ? 'kg' : Math.round(v * 2) / 2 === 1 ? 'rep' : 'reps'}`;
-        const detail = full ? `sur ${points.length} séances` : `provisoire, ${points.length} séances`;
-        const change = { from: show(before), to: show(recent), percent };
+        // Charge × reps réellement faites ; une moyenne s'arrondit comme les charges des méthodes.
+        const show = (list: Point[]) => {
+          const reps = Math.round(mean(list.map(p => p.reps)));
+          if (!weighted) return `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
+          const weight = list.length === 1 ? list[0].weight : roundWeightSmart(mean(list.map(p => p.weight)));
+          return `${String(weight).replace('.', ',')} kg × ${reps}`;
+        };
+        const detail = `${points.length} séances`;
+        const change = { from: show(previous), to: show(last), percent };
         const exact = (recent / before - 1) * 100;
         return item(exact > THRESHOLD ? 'progress' : exact < -THRESHOLD ? 'down' : 'stalled', detail, change);
       });

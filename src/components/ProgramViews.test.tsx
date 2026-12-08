@@ -44,3 +44,13 @@ describe('Options d’un exercice en icône', () => {
     expect(screen.getByRole('button', { name: 'Drop set' })).toBeInTheDocument();
   });
 });
+
+describe('Anciens programmes', () => {
+  it('le plus récent est en haut, le plus ancien en bas', () => {
+    const programs = [...data.programs!, { id: 'vieux', name: 'Vieux', endedAt: '2025-01-01' }, { id: 'recent', name: 'Récent', endedAt: '2026-06-01' }];
+    render(<SettingsPanel data={{ ...data, programs }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click(/Anciens programmes/);
+    const names = screen.getAllByRole('button').map(b => b.textContent ?? '').filter(t => /^(Vieux|Récent)/.test(t));
+    expect(names.map(t => t.slice(0, 5))).toEqual(['Récen', 'Vieux']);
+  });
+});

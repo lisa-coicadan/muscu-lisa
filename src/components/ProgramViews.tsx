@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
-import { programDates, programSummary, programTrends, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
+import { programDates, programSummary, programTrends, programCycles, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
 import { parseMultiSessionNotes } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
@@ -10,6 +10,7 @@ import SessionList from './SessionList';
 import SwipeBackScreen from './SwipeBackScreen';
 
 // « Oui, je l'ajuste à partir du bilan » n'est pas terminé : réservé à « Muscu DEV ».
+const cycles = (n: number) => `${n} cycle${n > 1 ? 's' : ''}`;
 const reviewEnabled = () => currentChannel() === 'dev' || import.meta.env.DEV;
 const today = () => new Date().toISOString().split('T')[0];
 const month = (date?: string) => (date ? new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '');
@@ -61,7 +62,8 @@ interface OldProps {
 
 export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, onRename, onDelete, onBack }: OldProps) => {
   const [openId, setOpenId] = useState<string | null>(null);
-  const old = programs.filter(p => p.id !== activeProgramId);
+  const lastUse = (p: Program) => programDates(p, types, data.sessions).end ?? '';
+  const old = programs.filter(p => p.id !== activeProgramId).sort((a, b) => lastUse(b).localeCompare(lastUse(a)));
   const program = old.find(p => p.id === openId);
   const period = (p: Program) => {
     const { start, end } = programDates(p, types, data.sessions);
@@ -122,7 +124,7 @@ export const ProgramReview = ({ data, program, types, onBack }: { data: AppData;
     );
   }
   return (
-    <Screen title="Bilan" subtitle={`${programSummary(program, types, data.sessions).count} séances faites`} onBack={onBack}>
+    <Screen title="Bilan" subtitle={`${programSummary(program, types, data.sessions).count} séances faites · ${cycles(programCycles(program, types, data.sessions))}`} onBack={onBack}>
       {trends.length === 0 && (
         <p className="text-sm text-muted-foreground text-center">Pas encore assez de données : il faut 3 séances d’un même exercice, avec le même matériel.</p>
       )}
@@ -273,7 +275,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     const summary = programSummary(program, types, data.sessions);
     const total = own.reduce((n, t) => n + t.exercises.length, 0);
     return (
-      <Screen title="Bilan" subtitle={`${summary.count} séances faites`} onBack={back}>
+      <Screen title="Bilan" subtitle={`${summary.count} séances faites · ${cycles(programCycles(program, types, data.sessions))}`} onBack={back}>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center">Rien à signaler : aucun exercice ne stagne, ne baisse ou n’est souvent sauté.</p>
         ) : (
