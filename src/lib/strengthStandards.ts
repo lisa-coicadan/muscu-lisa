@@ -48,7 +48,8 @@ export interface FranceRecordRow {
 }
 
 // Colonnes « France » relevées le 08/12/2026. Squat / développé couché / soulevé de terre :
-// meilleures performances brutes (powerlifting.fr, pas la liste homologuée FFForce).
+// meilleures performances brutes d'athlètes français (powerlifting.fr, pas la liste homologuée
+// FFForce), affichées « Record de France » comme le reste.
 // Tractions / dips / muscle-up : StreetLiftings.fr, charge ajoutée.
 export const FRANCE_RECORDS: FranceRecordRow[] = [
   // Femmes
@@ -157,18 +158,12 @@ export function getFranceRecord(gender: Gender, bodyweightKg: number, movement: 
   return overRow ?? null;
 }
 
-export function getRecordLabel(record: FranceRecordRow): string {
-  return record.source === 'powerlifting.fr' ? 'Meilleure performance française' : 'Record de France';
-}
-
 export function getRecordMessage(record: FranceRecordRow, oneRepMax: number): string {
   const ecart = Math.round((record.recordKg - oneRepMax) * 10) / 10;
-  const perf = record.source === 'powerlifting.fr';
-  const name = perf ? 'la meilleure performance française' : 'le record de France';
   if (ecart <= 0) {
-    return `Tu as dépassé ${name} (${record.recordKg} kg, détenu par ${record.holder} en ${record.year}) !`;
+    return `Tu as dépassé le record de France (${record.recordKg} kg, détenu par ${record.holder} en ${record.year}) !`;
   }
-  return `Plus que ${ecart} kg pour atteindre ${name} (${record.recordKg} kg, détenu par ${record.holder} en ${record.year}).`;
+  return `Plus que ${ecart} kg pour atteindre le record de France (${record.recordKg} kg, détenu par ${record.holder} en ${record.year}).`;
 }
 
 // --- Standards / niveaux (percentiles), sheet "Standards & Niveaux" ---------------
@@ -229,4 +224,13 @@ export function getLevel(gender: Gender, movement: StandardMovement, ratio: numb
 export function getLevelMessage(level: LevelKey): string {
   const { name, percentLabel } = LEVEL_LABELS[level];
   return `Tu es dans le ${percentLabel}, niveau ${name}.`;
+}
+
+/** 1RM minimum (kg) de chaque niveau à ce poids de corps ; null = aucun minimum (assisté accepté). */
+export function getLevelTargets(gender: Gender, movement: StandardMovement, bodyweightKg: number): { level: LevelKey; kg: number | null }[] {
+  return LEVEL_ORDER.map(level => {
+    const ratio = LEVEL_THRESHOLDS[gender][movement][level];
+    // Arrondi au dixième supérieur : la valeur affichée atteint toujours le niveau.
+    return { level, kg: ratio === NO_FLOOR ? null : Math.ceil(ratio * bodyweightKg * 10 - 1e-6) / 10 };
+  });
 }
