@@ -1,4 +1,5 @@
 import { useState, useRef, useLayoutEffect } from 'react';
+import { getDropSetConfig } from '@/lib/dropset';
 import { AppData, WorkoutType, Exercise, ExerciseMethod, FiveThreeOneMethod, ClusterMethod, EMOMMethod, WORKOUT_COLORS, Gender } from '@/lib/types';
 import { CLUSTER_PRESETS } from '@/lib/cluster';
 import { getDefaultEmomPercentage } from '@/lib/emom';
@@ -797,7 +798,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
                             <input
                               type="checkbox"
                               checked={!!ex.dropSet}
-                              onChange={e => updateExercise(ei, 'dropSet', e.target.checked ? { stepPercentage: 0.15, stepReps: 2 } : undefined)}
+                              onChange={e => updateExercise(ei, 'dropSet', e.target.checked ? {} : undefined)}
                               className="w-3.5 h-3.5 accent-accent-blue"
                             />
                             <TrendingDown size={10} className="text-accent-blue" /> Drop set
@@ -832,7 +833,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
                         <TrendingDown size={10} className="text-accent-blue shrink-0" />
                         <input
                           type="number"
-                          value={Math.round((ex.dropSet.stepPercentage ?? 0.15) * 100)}
+                          value={Math.round(getDropSetConfig(ex.dropSet).stepPercentage * 100)}
                           onChange={e => updateExercise(ei, 'dropSet', { ...ex.dropSet, stepPercentage: (parseFloat(e.target.value) || 0) / 100 })}
                           className="w-10 bg-accent-blue/10 text-accent-blue rounded-md px-1 py-1 text-[10px] text-center outline-none"
                           aria-label={`Pourcentage de réduction par palier de drop set, ${ex.name || 'exercice'}`}
@@ -840,7 +841,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
                         <span className="text-[10px] text-accent-blue">% / palier</span>
                         <input
                           type="number"
-                          value={ex.dropSet.stepReps ?? 2}
+                          value={getDropSetConfig(ex.dropSet).stepReps}
                           onChange={e => updateExercise(ei, 'dropSet', { ...ex.dropSet, stepReps: parseInt(e.target.value) || 0 })}
                           className="w-8 bg-accent-blue/10 text-accent-blue rounded-md px-1 py-1 text-[10px] text-center outline-none"
                           aria-label={`Répétitions en moins par palier de drop set, ${ex.name || 'exercice'}`}

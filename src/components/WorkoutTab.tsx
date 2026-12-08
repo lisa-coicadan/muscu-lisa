@@ -8,9 +8,9 @@ import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovem
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
-import { reweightExercise, setToCopy } from '@/lib/prefill';
+import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
+import { getDropSetConfig } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
@@ -199,6 +199,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // keystroke — "90," parses fine to 90 and re-renders as "90", silently deleting the
   // decimal separator before she can type the digits after it. Cleared on blur so the
   // field falls back to displaying the canonical committed number once she's done.
+  const editStartRef = useRef<Record<string, number>>({});
+  // Sans historique, la charge reste vide plutôt qu'un 0 inventé (0 reste affiché au poids du corps).
+  const shownWeight = (set: SetLog) =>
+    set.weight === 0 && !set.completed && !isBodyweightOptionalExercise(set.exerciseName) && !(selectedType && lastPerformance(data.sessions, selectedType.id, set.exerciseName)) ? '' : set.weight;
   const [weightDraft, setWeightDraft] = useState<Record<number, string>>({});
   // Same pattern as weightDraft, for reps fields — without it, backspacing a reps digit
   // down to empty gets silently reverted back to the last committed number on the very
@@ -534,65 +538,24 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     return best;
   }, [data.sessions]);
 
-  // Get last session weights for pre-fill
-  const getLastSessionWeights = useCallback((typeId: string, exercises: Exercise[]) => {
-    const lastSession = data.sessions
-      .filter(s => s.workoutTypeId === typeId)
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
-
-    // A logged set's exerciseId can outlive a session-only rename (e.g. she swapped
-    // "Développé incliné" for "Développé couché" just for that one session, without
-    // touching the exercise's configured default) — matching by id alone would then pull
-    // that other exercise's weight into today's "Développé incliné" pre-fill. Only trust
-    // a logged weight when the exercise's CURRENT name still matches what was logged.
-    const currentNameById = new Map(exercises.map(e => [e.id, e.name]));
-
-    const weights: Record<string, number> = {};
-    if (lastSession) {
-      // Keep overwriting as we walk the sets in order, so each exercise ends up with its
-      // LAST completed set's weight, not its first — if she started light and worked up to
-      // 12kg×10, the next session should pre-fill 12kg, not the 10kg she warmed up with.
-      // Drop-set stages are excluded: they're a deliberately lighter cascade below the real
-      // working weight, never a sensible baseline for the next session. Same for a 1RM test:
-      // a one-rep maximum is not a working weight.
-      lastSession.sets.forEach(s => {
-        if (
-          s.completed && !s.failed && !s.isTestMax && !s.dropSetStage && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)) &&
-          currentNameById.get(s.exerciseId) === s.exerciseName
-        ) {
-          weights[s.exerciseId] = s.weight;
-        }
-      });
-    }
-
-    // The last session of THIS workout type may simply not have included every exercise
-    // (skipped that day, added since) — that's not the same as "no history at all". Fall
-    // back to each exercise's own most recent completed performance across ALL sessions
-    // (same name-match safety as above) rather than leaving it at 0.
-    exercises.forEach(ex => {
-      if (weights[ex.id] !== undefined) return;
-      for (let i = data.sessions.length - 1; i >= 0; i--) {
-        const matching = data.sessions[i].sets.filter(set =>
-          set.exerciseName === ex.name && set.completed && !set.failed && !set.isTestMax && !set.dropSetStage &&
-          (set.weight > 0 || isBodyweightOptionalExercise(set.exerciseName))
-        );
-        if (matching.length > 0) {
-          weights[ex.id] = matching[matching.length - 1].weight;
-          break;
-        }
-      }
-    });
-
-    return weights;
-  }, [data.sessions]);
-
-  // La charge qu'aurait ce nom d'exercice au démarrage : dernière série réussie, deload compris.
-  const getStartingWeight = (exerciseId: string, name: string): number => {
-    if (!selectedType) return 0;
-    const weight = getLastSessionWeights(selectedType.id, [{ id: exerciseId, name, sets: 0, reps: 0 }])[exerciseId]
-      ?? selectedType.exercises.find(e => e.id === exerciseId && e.name === name && e.supersetGroupId)?.weight ?? 0;
+  // Ce qui a été fait la dernière fois pour cet exercice, charges allégées en deload.
+  const historyFor = useCallback((typeId: string, name: string) => {
+    const history = lastPerformance(data.sessions, typeId, name);
     const deload = getActiveDeload(data);
-    if (!deload?.pendingWorkoutTypeIds.includes(selectedType.id) || deload.type === 'volume') return weight;
+    if (!history || !deload?.pendingWorkoutTypeIds.includes(typeId) || deload.type === 'volume') return history;
+    return { ...history, weights: history.weights.map(w => (w === undefined ? w : applyDeloadToWeight(w, deload.type, deload.intensity))) };
+  }, [data]);
+
+  const dropRuleFor = (exerciseId: string, name: string): DropRule => ({
+    config: getDropSetConfig(selectedType?.exercises.find(e => e.id === exerciseId)?.dropSet),
+    ratios: selectedType ? lastPerformance(data.sessions, selectedType.id, name)?.dropRatios : undefined,
+  });
+
+  // Charge d'un superset sans historique : celle des Réglages, deload compris.
+  const configuredWeight = (exerciseId: string, name: string): number => {
+    const weight = selectedType?.exercises.find(e => e.id === exerciseId && e.name === name && e.supersetGroupId)?.weight ?? 0;
+    const deload = getActiveDeload(data);
+    if (!selectedType || !deload?.pendingWorkoutTypeIds.includes(selectedType.id) || deload.type === 'volume') return weight;
     return applyDeloadToWeight(weight, deload.type, deload.intensity);
   };
 
@@ -601,7 +564,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const deload = selectedType && getActiveDeload(data);
     const fewerSets = !ex.method && deload && deload.pendingWorkoutTypeIds.includes(selectedType.id) && shouldReduceSets(deload.type);
     const planned = fewerSets ? { ...ex, sets: getDeloadSetCount(ex.sets, deload.intensity) } : ex;
-    return buildSetsForExercise(planned, method, method ? 0 : getStartingWeight(ex.id, ex.name), getEffectiveTags(ex));
+    const built = buildSetsForExercise(planned, method, configuredWeight(ex.id, ex.name), getEffectiveTags(ex));
+    const history = selectedType && historyFor(selectedType.id, ex.name);
+    return method ? built : built.map((s, i) => ({ ...s, weight: historyWeight(history, i) ?? s.weight }));
   };
 
   const startWorkout = (type: WorkoutType) => {
@@ -640,7 +605,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     });
     setSelectedWeeks(initialWeeks);
 
-    const lastWeights = getLastSessionWeights(type.id, type.exercises);
     const initialSets: SetLog[] = [];
 
     const exerciseMap = new Map(type.exercises.map(e => [e.id, e]));
@@ -649,8 +613,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         const a = exerciseMap.get(block.exerciseIds[0])!;
         const b = exerciseMap.get(block.exerciseIds[1])!;
         const sharedSets = deloadSets(a.sets);
-        const aWeight = deloadWeight(lastWeights[a.id] || a.weight || 0);
-        const bWeight = deloadWeight(lastWeights[b.id] || b.weight || 0);
+        const aWeight = deloadWeight(a.weight || 0);
+        const bWeight = deloadWeight(b.weight || 0);
         // Either side of a superset can have its own pre-configured drop set (Settings) —
         // same auto-cascade-stage-1 behavior as a standalone exercise, just scoped to
         // whichever partner(s) actually have one, and stamped with that partner's own
@@ -673,7 +637,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           };
           initialSets.push(aAnchor);
           if (aDropConfig) {
-            const { weight, reps } = getDropSetStage(aAnchor.weight, aAnchor.reps, 1, aDropConfig);
+            const { weight, reps } = dropFrom(aAnchor.weight, aAnchor.reps, 1, { config: aDropConfig });
             initialSets.push({
               exerciseId: a.id, exerciseName: a.name, setNumber: aAnchor.setNumber + 1,
               reps, weight, completed: false, dropSetStage: 1,
@@ -696,7 +660,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           };
           initialSets.push(bAnchor);
           if (bDropConfig) {
-            const { weight, reps } = getDropSetStage(bAnchor.weight, bAnchor.reps, 1, bDropConfig);
+            const { weight, reps } = dropFrom(bAnchor.weight, bAnchor.reps, 1, { config: bDropConfig });
             initialSets.push({
               exerciseId: b.id, exerciseName: b.name, setNumber: bAnchor.setNumber + 1,
               reps, weight, completed: false, dropSetStage: 1,
@@ -709,9 +673,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         // Session always starts from each exercise's configured default method — the
         // live picker to switch Cluster/EMOM/Normal only appears once inside the session.
         const ex = exerciseMap.get(block.exerciseIds[0])!;
-        const lastWeight = lastWeights[ex.id] || 0;
         let effectiveEx = ex;
-        let effectiveWeight = lastWeight;
         if (isDeloadPending) {
           if (ex.method?.type === '531') {
             const effectiveWeek = effectiveFiveThreeOneWeek(ex.method);
@@ -723,11 +685,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               effectiveEx = { ...ex, method: { ...ex.method, trainingMax: applyDeloadToTrainingMax(ex.method.trainingMax, deloadActive!.type, deloadActive!.intensity) } };
             }
           } else if (!ex.method) {
-            effectiveWeight = deloadWeight(lastWeight);
             effectiveEx = { ...ex, sets: deloadSets(ex.sets) };
           }
         }
-        const exSets = buildSetsForExercise(effectiveEx, effectiveEx.method, effectiveWeight);
+        const exSets = buildSetsForExercise(effectiveEx, effectiveEx.method, 0);
         // Pre-configured drop set (Settings): auto-cascade a stage-1 drop below EVERY
         // regular set of this exercise, not just the last one, so the whole session is
         // ready without tapping "+ Drop set" under each series by hand. Interleaved right
@@ -736,7 +697,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           const config = getDropSetConfig(ex.dropSet);
           exSets.forEach(anchor => {
             initialSets.push(anchor);
-            const { weight, reps } = getDropSetStage(anchor.weight, anchor.reps, 1, config);
+            const { weight, reps } = dropFrom(anchor.weight, anchor.reps, 1, { config });
             initialSets.push({
               exerciseId: ex.id, exerciseName: ex.name, setNumber: anchor.setNumber + 1,
               reps, weight, completed: false, dropSetStage: 1,
@@ -748,9 +709,17 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         }
       }
     });
-    setSets(initialSets);
+    // La dernière fois, série par série ; drop sets recalculés et échauffements repris.
+    const prefilled = type.exercises.reduce((all, ex) => {
+      const history = historyFor(type.id, ex.name);
+      if (!history) return all;
+      const rule = { config: getDropSetConfig(ex.dropSet), ratios: lastPerformance(data.sessions, type.id, ex.name)?.dropRatios };
+      const weighted = ex.method ? all : reweightExercise(all, ex.id, i => historyWeight(history, i), { rule, barbell: false });
+      return withWarmups(weighted, ex.id, history.warmups);
+    }, initialSets);
+    setSets(prefilled);
     // Prévu / réalisé fait partie de la nouvelle page Statistiques, pas terminée : « Muscu DEV » seulement.
-    setSessionPlan(currentChannel() === 'dev' ? buildSessionPlan(initialSets) : undefined);
+    setSessionPlan(currentChannel() === 'dev' ? buildSessionPlan(prefilled) : undefined);
   };
 
   // Rehydrates a session AppData.draftSession left behind by a previous visit that never
@@ -821,6 +790,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       setRepsDraft(prev => ({ ...prev, [index]: value }));
     }
     if (value === '') return;
+    // La valeur d'avant la saisie, pour répercuter l'écart quand on quitte le champ.
+    editStartRef.current[`${index}:${field}`] ??= sets[index][field];
     const updated = [...sets];
     if (field === 'weight') {
       const parsed = parseFloat(value.replace(',', '.')) || 0;
@@ -864,37 +835,22 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(updated);
   };
 
-  // Weight field left empty on blur finalizes to 0 (an abandoned edit shouldn't leave a
-  // stale pre-clear value behind) and propagates set-1's weight to remaining empty sets —
-  // merged into one pass over `sets` so the propagate step always reads the just-finalized
-  // value instead of stale state from before the blur.
+  const takeEditStart = (index: number, field: 'reps' | 'weight'): number | undefined => {
+    const before = editStartRef.current[`${index}:${field}`];
+    delete editStartRef.current[`${index}:${field}`];
+    return before;
+  };
+
+  // Champ quitté : vide, il vaut 0 ; modifié, le même écart descend sur les séries suivantes.
   const finalizeWeightOnBlur = (index: number, rawValue: string) => {
-    const updated = [...sets];
-    if (rawValue.trim() === '') updated[index] = { ...updated[index], weight: 0 };
-    const currentSet = updated[index];
-    const touched = [index];
-    if (currentSet && currentSet.setNumber === 1 && (currentSet.weight > 0 || isBodyweightOptionalExercise(currentSet.exerciseName))) {
-      for (let i = index + 1; i < updated.length; i++) {
-        // Drop-set rows keep their own computed (discounted) weight — never overwritten by
-        // this. Completed sets are already logged and protected too — only sync forward
-        // into sets she hasn't finished yet. Everything else in between syncs to whatever
-        // she just set on the first set, whether it was empty or already pre-filled with a
-        // different value — editing set 1 is meant to carry through to the rest.
-        if (updated[i].exerciseId === currentSet.exerciseId && !updated[i].dropSetStage && !updated[i].completed) {
-          updated[i] = { ...updated[i], weight: currentSet.weight };
-          touched.push(i);
-        }
-      }
-    }
+    const before = takeEditStart(index, 'weight');
+    const row = sets[index];
+    let updated = sets;
+    if (rawValue.trim() === '') updated = sets.map((s, i) => (i === index ? { ...s, weight: 0 } : s));
+    else if (before !== undefined) updated = propagateEdit(sets, index, 'weight', before, dropRuleFor(row.exerciseId, row.exerciseName));
     setSets(updated);
-    // Drop the raw-typing draft for every index just committed above — otherwise a stale
-    // draft would keep shadowing the fresh numeric value in the display (see updateSet).
-    setWeightDraft(prev => {
-      const next = { ...prev };
-      let changed = false;
-      touched.forEach(i => { if (i in next) { delete next[i]; changed = true; } });
-      return changed ? next : prev;
-    });
+    // Les saisies en cours des lignes recalculées ne doivent pas masquer la nouvelle valeur.
+    setWeightDraft(prev => Object.fromEntries(Object.entries(prev).filter(([i]) => Number(i) !== index && updated[Number(i)] === sets[Number(i)])));
   };
 
   // Same "empty finalizes to 0 instead of a stale value" fix, for weight fields that never
@@ -906,7 +862,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       delete next[index];
       return next;
     });
-    if (rawValue.trim() !== '') return;
+    const before = takeEditStart(index, 'weight');
+    if (rawValue.trim() !== '') {
+      // Un drop set retouché à la main n'est plus recalculé.
+      if (before !== undefined && sets[index].dropSetStage && sets[index].weight !== before) {
+        setSets(sets.map((s, i) => (i === index ? { ...s, manualWeight: true } : s)));
+      }
+      return;
+    }
     const updated = [...sets];
     updated[index] = { ...updated[index], weight: 0 };
     setSets(updated);
@@ -922,7 +885,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       delete next[index];
       return next;
     });
-    if (rawValue.trim() !== '') return;
+    const before = takeEditStart(index, 'reps');
+    if (rawValue.trim() !== '') {
+      const row = sets[index];
+      const template = selectedType?.exercises.find(e => e.id === row.exerciseId);
+      // Échauffements, test 1RM et méthodes ont leurs propres reps : rien à répercuter.
+      if (before === undefined || row.isWarmup || row.isTestMax || (template && getEffectiveMethod(template))) return;
+      setSets(propagateEdit(sets, index, 'reps', before, dropRuleFor(row.exerciseId, row.exerciseName)));
+      setRepsDraft({});
+      return;
+    }
     const updated = [...sets];
     updated[index] = { ...updated[index], reps: 0 };
     setSets(updated);
@@ -994,9 +966,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       insertIdx++;
     }
     stage += 1;
-    const ex = selectedType?.exercises.find(e => e.id === exerciseId);
-    const config = getDropSetConfig(ex?.dropSet);
-    const { weight, reps } = getDropSetStage(anchor.weight, anchor.reps, stage, config);
+    const { weight, reps } = dropFrom(sets[insertIdx - 1].weight, anchor.reps, stage, dropRuleFor(exerciseId, exerciseName));
     const newSet: SetLog = {
       exerciseId, exerciseName, setNumber: anchor.setNumber + stage,
       reps, weight, completed: false, dropSetStage: stage,
@@ -1102,11 +1072,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     // Same reasoning applies to weight: it belongs to the exercise she's leaving. Same rule as
     // at session start for `name`; warm-ups and drop sets are recomputed from it.
     const template = selectedType?.exercises.find(e => e.id === exerciseId);
-    const newWeight = getStartingWeight(exerciseId, name);
+    const history = selectedType ? historyFor(selectedType.id, name) : undefined;
+    const fallback = configuredWeight(exerciseId, name);
     setSets(prev => reweightExercise(
       prev.map(s => (s.exerciseId === exerciseId ? { ...s, exerciseName: name, equipment: detectedEquipment, unilateral: detectedUnilateral } : s)),
-      exerciseId, newWeight,
-      { dropSet: template?.dropSet, barbell: detectedEquipment === 'barre' || /barre/i.test(name) },
+      exerciseId, i => historyWeight(history, i) ?? fallback,
+      {
+        rule: { config: getDropSetConfig(template?.dropSet), ratios: history?.dropRatios },
+        barbell: detectedEquipment === 'barre' || /barre/i.test(name),
+        warmups: history?.warmups,
+      },
     ));
     // The équipement chip/button she actually sees (renderTagChips)
     // reads getEffectiveTags(templateEx) — tagOverrides if set, else the Réglages
@@ -1624,7 +1599,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             <input
               type="text"
               inputMode="decimal"
-              value={weightDraft[s.globalIdx] ?? sets[s.globalIdx].weight}
+              value={weightDraft[s.globalIdx] ?? shownWeight(sets[s.globalIdx])}
               onChange={e => updateSet(s.globalIdx, 'weight', e.target.value)}
               onFocus={e => onWeightFocus(e, s.globalIdx)}
               onBlur={e => finalizeSimpleWeightOnBlur(s.globalIdx, e.target.value)}
@@ -1734,7 +1709,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   <input
                     type="text"
                     inputMode="decimal"
-                    value={weightDraft[globalIdx] ?? set.weight}
+                    value={weightDraft[globalIdx] ?? shownWeight(sets[globalIdx])}
                     onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
                     onFocus={e => onWeightFocus(e, globalIdx)}
                     onBlur={e => finalizeSimpleWeightOnBlur(globalIdx, e.target.value)}
@@ -1998,7 +1973,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       workoutTypeName: selectedType.name,
       programId: selectedType.programId,
       programName: data.programs?.find(p => p.id === selectedType.programId)?.name,
-      sets: finalSets,
+      sets: finalSets.map(({ manualWeight, manualReps, ...set }) => set),
       plan: sessionPlan,
       startTime,
       endTime,
@@ -3115,7 +3090,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                           <input
                             type="text"
                             inputMode="decimal"
-                            value={weightDraft[globalIdx] ?? sets[globalIdx].weight}
+                            value={weightDraft[globalIdx] ?? shownWeight(sets[globalIdx])}
                             onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
                             onFocus={e => onWeightFocus(e, globalIdx)}
                             onBlur={e => finalizeSimpleWeightOnBlur(globalIdx, e.target.value)}
@@ -3694,7 +3669,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                value={weightDraft[row.idx] ?? sets[row.idx].weight}
+                                value={weightDraft[row.idx] ?? shownWeight(sets[row.idx])}
                                 onChange={e => updateSet(row.idx, 'weight', e.target.value)}
                                 onFocus={e => onWeightFocus(e, row.idx)}
                                 onBlur={e => finalizeWeightOnBlur(row.idx, e.target.value)}
@@ -3725,7 +3700,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 <input
                                   type="text"
                                   inputMode="decimal"
-                                  value={weightDraft[dropIdx] ?? sets[dropIdx].weight}
+                                  value={weightDraft[dropIdx] ?? shownWeight(sets[dropIdx])}
                                   onChange={e => updateSet(dropIdx, 'weight', e.target.value)}
                                   onFocus={e => onWeightFocus(e, dropIdx)}
                                   onBlur={e => finalizeSimpleWeightOnBlur(dropIdx, e.target.value)}
@@ -4000,7 +3975,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                value={weightDraft[globalIdx] ?? sets[globalIdx].weight}
+                                value={weightDraft[globalIdx] ?? shownWeight(sets[globalIdx])}
                                 onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
                                 onFocus={e => onWeightFocus(e, globalIdx)}
                                 onBlur={e => finalizeWeightOnBlur(globalIdx, e.target.value)}

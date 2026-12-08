@@ -5,8 +5,8 @@ import { DropSetConfig } from './types';
 // actually doing (P0/R0 = weight/reps of that anchor set), not a standing TM. Each
 // stage is computed relative to the ORIGINAL anchor, not the previous stage — stage 2
 // is P0 x 0.70, not (stage 1 weight) x 0.85 again.
-export const DROPSET_DEFAULT_STEP_PERCENTAGE = 0.15; // -15% of the anchor weight per stage
-export const DROPSET_DEFAULT_STEP_REPS = 2; // -2 reps of the anchor reps per stage
+export const DROPSET_DEFAULT_STEP_PERCENTAGE = 0.2; // -20% par palier, faute d'historique
+export const DROPSET_DEFAULT_STEP_REPS = 0; // reps prévues conservées
 export const DROPSET_MIN_REPS = 1;
 
 export interface ResolvedDropSetConfig {
@@ -15,6 +15,8 @@ export interface ResolvedDropSetConfig {
 }
 
 export function getDropSetConfig(config: DropSetConfig | undefined): ResolvedDropSetConfig {
+  // 15 % / -2 reps était écrit d'office par Réglages : ce n'est pas un choix à garder.
+  if (config?.stepPercentage === 0.15 && config.stepReps === 2) config = undefined;
   return {
     stepPercentage: config?.stepPercentage ?? DROPSET_DEFAULT_STEP_PERCENTAGE,
     stepReps: config?.stepReps ?? DROPSET_DEFAULT_STEP_REPS,

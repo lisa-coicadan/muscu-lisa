@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { reweightExercise, setToCopy } from './prefill';
-import { SetLog } from './types';
+import { historyWeight, lastPerformance, propagateEdit, reweightExercise, setToCopy, withWarmups } from './prefill';
+import { getDropSetConfig } from './dropset';
+import { SessionLog, SetLog } from './types';
 
 const set = (weight: number, more: Partial<SetLog> = {}): SetLog =>
   ({ exerciseId: 'a', exerciseName: 'A', setNumber: 1, reps: 10, weight, completed: false, ...more });
@@ -14,19 +15,52 @@ describe('setToCopy', () => {
   });
 });
 
-describe('reweightExercise', () => {
-  const weights = (sets: SetLog[]) => sets.map(s => s.weight);
-  it('recalcule échauffements et drop sets depuis la nouvelle charge', () => {
-    const sets = [set(0, { isWarmup: true }), set(0, { isWarmup: true }), set(80), set(68, { dropSetStage: 1 })];
-    expect(weights(reweightExercise(sets, 'a', 40, { barbell: false }))).toEqual([18, 28, 40, 34]);
+const rule = { config: getDropSetConfig(undefined) };
+const weights = (sets: SetLog[]) => sets.map(s => s.weight);
+const session = (date: string, sets: SetLog[], type = 't'): SessionLog =>
+  ({ id: date, date, workoutTypeId: type, workoutTypeName: type, startTime: 0, sets });
+const done = (weight: number, more: Partial<SetLog> = {}) => set(weight, { completed: true, ...more });
+
+describe('lastPerformance', () => {
+  it('rend la charge série par série, puis la dernière réussie', () => {
+    const history = lastPerformance([session('2026-01-01', [done(50), done(60), set(70)])], 't', 'A');
+    expect([0, 1, 2, 3].map(i => historyWeight(history, i))).toEqual([50, 60, 60, 60]);
   });
-  it('ne touche ni aux séries validées ni aux autres exercices', () => {
-    const sets = [set(80, { completed: true }), set(67.5, { dropSetStage: 1 }), set(30, { exerciseId: 'b' })];
-    expect(weights(reweightExercise(sets, 'a', 40, { barbell: false }))).toEqual([80, 67.5, 30]);
+  it('préfère le même type de séance et reprend baisse et échauffements', () => {
+    const history = lastPerformance([
+      session('2026-01-01', [done(20, { isWarmup: true }), done(100), done(70, { dropSetStage: 1 })]),
+      session('2026-01-05', [done(40)], 'autre'),
+    ], 't', 'A');
+    expect(history).toEqual({ weights: [100], dropRatios: [0.3], warmups: [{ weight: 20, reps: 10 }] });
+  });
+  it('ne rend rien sans série réussie', () => {
+    expect(lastPerformance([session('2026-01-01', [set(80)])], 't', 'A')).toBeUndefined();
+  });
+});
+
+describe('propagateEdit', () => {
+  it('répercute le même écart aux suivantes et recalcule leurs drops', () => {
+    const sets = [set(50), set(65), set(52.5, { dropSetStage: 1 }), set(70)];
+    expect(weights(propagateEdit(sets, 1, 'weight', 60, rule))).toEqual([50, 65, 52.5, 75]);
+    expect(weights(propagateEdit(sets, 0, 'weight', 45, rule))).toEqual([50, 70, 55, 75]);
+  });
+  it('laisse les séries validées ou personnalisées, et fonctionne pour les reps', () => {
+    const sets = [set(0, { reps: 8 }), set(0, { completed: true }), set(0, { manualReps: true }), set(0)];
+    expect(propagateEdit(sets, 0, 'reps', 10, rule).map(s => s.reps)).toEqual([8, 10, 10, 8]);
+  });
+});
+
+describe('reweightExercise et withWarmups', () => {
+  it('applique les charges, recalcule les drops et épargne les séries validées', () => {
+    const sets = [done(80), set(0), set(0, { dropSetStage: 1 }), set(30, { exerciseId: 'b' })];
+    expect(weights(reweightExercise(sets, 'a', () => 40, { rule, barbell: false }))).toEqual([80, 40, 32, 30]);
   });
   it('commence à la barre vide, sauf sans charge connue', () => {
     const sets = [set(30, { isWarmup: true }), set(80)];
-    expect(weights(reweightExercise(sets, 'a', 60, { barbell: true }))).toEqual([20, 60]);
-    expect(weights(reweightExercise(sets, 'a', 0, { barbell: true }))).toEqual([0, 0]);
+    expect(weights(reweightExercise(sets, 'a', () => 60, { rule, barbell: true }))).toEqual([20, 60]);
+    expect(weights(reweightExercise(sets, 'a', () => 0, { rule, barbell: true }))).toEqual([0, 0]);
+  });
+  it('remplace les échauffements par ceux de la dernière fois', () => {
+    expect(weights(withWarmups([set(30, { isWarmup: true }), set(80)], 'a', [{ weight: 25, reps: 8 }, { weight: 50, reps: 3 }]))).toEqual([25, 50, 80]);
   });
 });

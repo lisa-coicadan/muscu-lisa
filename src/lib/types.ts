@@ -71,8 +71,8 @@ export const EQUIPMENT_LABELS: Record<ExerciseEquipment, string> = {
 // and auto-adds the first cascade at session start; the "+ Drop set" button itself is
 // always available on any regular exercise card regardless (see dropset.ts).
 export interface DropSetConfig {
-  stepPercentage?: number; // fraction of the base weight shed per stage, default 0.15
-  stepReps?: number; // reps shed per stage (from the base reps), default 2
+  stepPercentage?: number; // fraction of the base weight shed per stage, default 0.2
+  stepReps?: number; // reps shed per stage (from the base reps), default 0
 }
 
 // Legacy — no longer read by any code. isForceFocusExercise (strengthStandards.ts) used to
@@ -140,6 +140,9 @@ export interface SetLog {
   supersetRole?: 'A' | 'B';
   dropSetStage?: number; // 1, 2, ... — present only on auto-generated drop-set rows, cascading below their anchor set
   timed?: boolean; // copied from Exercise.timed: `reps` is seconds held
+  // Séance en cours seulement (retirés à l'enregistrement) : saisi à la main, plus recalculé.
+  manualWeight?: boolean;
+  manualReps?: boolean;
   amrap?: boolean; // "as many reps as possible" — no pre-filled target, she logs whatever she actually got
   // Fields below are only ever set by the "Tester un 1RM" ramp (see src/lib/oneRepMaxTest.ts)
   // — a dedicated PR-testing flow, distinct from the normal per-exercise RPE
