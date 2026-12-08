@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { PlannedSession, SessionLog, WorkoutType } from '@/lib/types';
-import { exerciseTarget, lastDoneLabel, nextLogicalType } from '@/lib/sessionHome';
+import { exerciseRows, lastDoneLabel, nextLogicalType } from '@/lib/sessionHome';
 import { formatCardioDistance, formatCardioDuration } from '@/lib/cardio';
 
 interface Props {
@@ -106,15 +106,12 @@ const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, delo
                   isDeload ? 'Deload' : isPlanned ? "Prévue aujourd'hui" : isNext ? 'À faire ensuite' : undefined,
                   <>
                     <ul>
-                      {type.exercises.map(ex => {
-                        const target = exerciseTarget(ex);
-                        return (
-                          <li key={ex.id} className="flex justify-between gap-3 text-sm py-2 border-t border-border/60">
-                            <span className="text-foreground min-w-0">{ex.name}</span>
-                            <span className={`shrink-0 tabular-nums ${target.isMethod ? 'text-primary font-bold' : 'text-muted-foreground'}`}>{target.text}</span>
+                      {exerciseRows(type.exercises).map(line => (
+                          <li key={line.id} className="flex justify-between gap-3 text-sm py-2 border-t border-border/60">
+                            <span className="text-foreground min-w-0">{line.name}</span>
+                            <span className={`shrink-0 tabular-nums ${line.isMethod ? 'text-primary font-bold' : 'text-muted-foreground'}`}>{line.text}</span>
                           </li>
-                        );
-                      })}
+                      ))}
                     </ul>
                     <button onClick={() => onStart(type)} className={`w-full btn-neon font-semibold py-3 rounded-full text-sm mt-3 flex items-center justify-center gap-1.5 touch-target ${press}`}>
                       <Check size={14} /> Démarrer la séance

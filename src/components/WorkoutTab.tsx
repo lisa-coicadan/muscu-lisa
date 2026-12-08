@@ -2385,11 +2385,17 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             sets×reps workout types above. */}
         <button
           onClick={() => setMode('cardio')}
-          className="w-full glass-card p-4 mt-4 mb-6 flex items-center gap-3 border-accent-blue/30 active:scale-[0.99] transition-transform"
+          className="w-full glass-card p-4 mt-4 mb-6 flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
+          style={{ border: '1px solid hsl(var(--accent-blue) / 0.55)', background: 'hsl(var(--accent-blue) / 0.1)' }}
         >
           <Activity size={18} className="text-accent-blue shrink-0" />
-          <span className="text-sm font-medium text-foreground">Activité cardio</span>
-          <span className="text-xs text-muted-foreground ml-auto">Course, natation...</span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold text-foreground">Activité cardio</span>
+            <span className="block text-xs text-muted-foreground">Course, natation, vélo…</span>
+          </span>
+          <span aria-hidden className="w-11 h-11 rounded-full bg-accent-blue text-background flex items-center justify-center shrink-0">
+            <Plus size={20} strokeWidth={3} />
+          </span>
         </button>
       </RememberedScreen>
       {showSavedCheck && <SavedCheckOverlay onDone={() => setShowSavedCheck(false)} />}

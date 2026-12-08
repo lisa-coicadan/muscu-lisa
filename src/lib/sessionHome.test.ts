@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exerciseTarget, lastDoneLabel, nextLogicalType } from './sessionHome';
+import { exerciseTarget, lastDoneLabel, nextLogicalType, exerciseRows } from './sessionHome';
 import { SessionLog, WorkoutType } from './types';
 
 const type = (id: string) => ({ id, name: id, color: '0 0% 0%', exercises: [] }) as WorkoutType;
@@ -38,5 +38,18 @@ describe('exerciseTarget', () => {
   });
   it('remplace par la méthode', () => {
     expect(exerciseTarget({ ...ex, method: { type: '531' } as never })).toEqual({ text: '5/3/1', isMethod: true });
+  });
+});
+
+describe('exerciseRows', () => {
+  const ex = (id: string, name: string, sets: number, reps: number, role?: 'A' | 'B') =>
+    ({ id, name, sets, reps, ...(role && { supersetGroupId: 'g', supersetRole: role }) });
+
+  it('réunit un superset sur une ligne, à la place du premier partenaire', () => {
+    const rows = exerciseRows([ex('b', 'Triceps corde', 3, 8, 'B'), ex('x', 'Dips', 4, 6), ex('a', 'Curl biceps', 3, 10, 'A')]);
+    expect(rows.map(r => `${r.name} | ${r.text}`)).toEqual(['Curl biceps + Triceps corde | 3 × 10 + 8', 'Dips | 4 × 6']);
+  });
+  it('écrit les deux nombres de séries quand ils diffèrent', () => {
+    expect(exerciseRows([ex('a', 'A', 3, 10, 'A'), ex('b', 'B', 4, 8, 'B')])[0].text).toBe('3 × 10 + 4 × 8');
   });
 });

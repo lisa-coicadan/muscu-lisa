@@ -25,3 +25,19 @@ export const exerciseTarget = (ex: Exercise): { text: string; isMethod: boolean 
   const reps = ex.amrap ? 'max' : ex.timed ? `${ex.reps} s` : ex.reps;
   return { text: `${ex.sets} × ${reps}`, isMethod: false };
 };
+
+// Une ligne par exercice ; les deux partenaires d'un superset partagent la leur
+// (« Curl + Triceps · 3 × 10 + 8 »), à la place du premier des deux.
+export const exerciseRows = (exercises: Exercise[]): { id: string; name: string; text: string; isMethod: boolean }[] => {
+  const done = new Set<string>();
+  return exercises.flatMap(ex => {
+    if (done.has(ex.id)) return [];
+    const pair = ex.supersetGroupId ? exercises.filter(e => e.supersetGroupId === ex.supersetGroupId) : [ex];
+    pair.sort((a, b) => (a.supersetRole ?? '').localeCompare(b.supersetRole ?? ''));
+    pair.forEach(e => done.add(e.id));
+    const targets = pair.map(exerciseTarget);
+    const sameSets = targets.every((t, i) => !t.isMethod && pair[i].sets === pair[0].sets);
+    const text = targets.map((t, i) => (i && sameSets ? t.text.split(' × ')[1] : t.text)).join(' + ');
+    return [{ id: ex.id, name: pair.map(e => e.name).join(' + '), text, isMethod: targets.some(t => t.isMethod) }];
+  });
+};
