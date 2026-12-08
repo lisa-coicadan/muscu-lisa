@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import SessionSummary from './SessionSummary';
 import { SessionLog, SetLog, WorkoutType } from '@/lib/types';
 
@@ -42,17 +42,17 @@ describe('récap — la méthode suit l’exercice, pas son nom', () => {
   const recap = (sets: SetLog[]) => render(
     <SessionSummary session={session('s2', '2026-09-08', sets)} previousSessions={[]} workoutTypes={types} onSave={vi.fn()} onBack={vi.fn()} />,
   );
-  const compte = () => screen.getByText('Séries faites').previousElementSibling;
+  const compte = () => screen.getByText(/kg soulevés/);
 
   it('compte 4 séries classiques, sans mention EMOM', () => {
     recap(series('libre'));
-    expect(compte()).toHaveTextContent(/^4$/);
+    expect(compte()).toHaveTextContent('· 4 séries ·');
     expect(screen.queryByText(/EMOM/)).not.toBeInTheDocument();
   });
 
   it('compte toujours un EMOM comme un seul bloc', () => {
     recap(series('emom'));
-    expect(compte()).toHaveTextContent(/^1$/);
+    expect(compte()).toHaveTextContent('· 1 série ·');
     expect(screen.getByText(/EMOM/)).toBeInTheDocument();
   });
 });
@@ -108,7 +108,7 @@ describe('récap — un test 1RM sur un exercice EMOM', () => {
 
   it('compte chaque palier et n’affiche pas « EMOM »', () => {
     render(<SessionSummary session={session('s2', '2026-09-08', [palier(1), palier(2), palier(3)])} previousSessions={[]} workoutTypes={types} onSave={vi.fn()} onBack={vi.fn()} />);
-    expect(screen.getByText('Séries faites').previousElementSibling).toHaveTextContent(/^3$/);
+    expect(screen.getByText(/kg soulevés/)).toHaveTextContent('· 3 séries ·');
     expect(screen.queryByText(/EMOM —/)).not.toBeInTheDocument();
   });
 });
@@ -124,8 +124,8 @@ describe('récap — le volume se compare à la séance qui précède', () => {
         onBack={vi.fn()}
       />,
     );
-    expect(screen.getByText(/vs dernière séance/)).toHaveTextContent('(35 kg)');
-    expect(screen.getByText(/Moyenne/)).toHaveTextContent('sur 1 séance');
+    expect(screen.getByText('vs dernière').nextElementSibling).toHaveTextContent(/^35 kg$/);
+    expect(screen.getByText('vs moyenne').nextElementSibling).toHaveTextContent('35 kg · 1 séance');
   });
 });
 
@@ -150,5 +150,30 @@ describe('récap — mode Simple', () => {
   it('en Complet, le ressenti est bien là aussi', () => {
     recap(false);
     expect(screen.getByRole('group', { name: 'Comment tu t’es senti·e ?' })).toBeInTheDocument();
+  });
+});
+
+describe('récap — nouvelle présentation', () => {
+  it('annonce le niveau en grand, sans la ligne du record de France', () => {
+    finish([bench(35)], [bench(50)]);
+    expect(screen.getByText(/^Niveau /)).toHaveClass('text-2xl');
+    expect(screen.queryByText(/Catégorie|record de France/i)).not.toBeInTheDocument();
+  });
+
+  it('replie les séries et les déplie au toucher', () => {
+    finish([bench(35)], [bench(36)]);
+    const row = screen.getByRole('button', { name: /Développé couché/ });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('règle la durée avec − et +, et l’enregistre', () => {
+    const onSave = vi.fn();
+    render(<SessionSummary session={session('s2', '2026-09-08', [bench(40)])} onSave={onSave} onBack={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Une minute de plus' }));
+    expect(screen.getByText(/kg soulevés/)).toHaveTextContent('61 min');
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer la séance/ }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ duration: 61 }));
   });
 });

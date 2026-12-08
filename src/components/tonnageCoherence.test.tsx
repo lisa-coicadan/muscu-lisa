@@ -33,9 +33,9 @@ describe('Tonnage identique sur tous les écrans', () => {
     expect(detail).toContain('Volume : 0%');
     cleanup();
     const recap = text(<SessionSummary session={cur} previousSessions={[prev]} onSave={vi.fn()} onBack={vi.fn()} />);
-    expect(recap).toContain('500Total kg');
-    expect(recap).toContain('vs dernière séance Push (500 kg)');
-    expect(recap).toContain('Moyenne Push : 500 kg');
+    expect(recap).toContain('500kg soulevés');
+    expect(recap).toContain('0%vs dernière500 kg');
+    expect(recap).toContain('0%vs moyenne500 kg');
   });
 
   it('aucun 1RM pour une série au temps', () => {

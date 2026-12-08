@@ -6,10 +6,10 @@ import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjust
 import { comparisonKey } from '@/lib/statsPage';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import { sessionsBefore } from '@/lib/sessionOrder';
-import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getFranceRecord, getRecordMessage, getLevel, getLevelMessage } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getLevel, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
-import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
 import LevelUpSparks from './LevelUpSparks';
 import EffortPicker from './EffortPicker';
@@ -44,6 +44,18 @@ interface SessionSummaryProps {
   // Mode Simple : pas de note d'effort par exercice ; le ressenti reste (voir src/lib/experienceMode.ts).
   simple?: boolean;
 }
+
+const ComparisonPill = ({ pct, label, detail }: { pct: number; label: string; detail: string }) => (
+  <div className={`min-w-0 flex-1 rounded-full border px-2 py-2 ${
+    pct > 0 ? 'border-success/35 bg-success/10' : pct < 0 ? 'border-destructive/35 bg-destructive/10' : 'border-border bg-secondary'
+  }`}>
+    <p className={`text-xl font-bold leading-tight ${pct > 0 ? 'text-success' : pct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+      {pct > 0 ? '+' : ''}{pct}%
+    </p>
+    <p className="text-[11px] text-foreground">{label}</p>
+    <p className="truncate text-[10px] text-muted-foreground">{detail}</p>
+  </div>
+);
 
 const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false }: SessionSummaryProps) => {
   const [duration, setDuration] = useState(session.duration || 0);
@@ -197,7 +209,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
   const levelUps = useMemo(() => {
     if (!gender || !latestBodyweight) return [];
-    const results: { movement: string; level: LevelKey; record: ReturnType<typeof getFranceRecord>; newPR: number }[] = [];
+    const results: { movement: string; level: LevelKey }[] = [];
     STANDARD_MOVEMENTS.forEach(movement => {
       // Barbell (or untagged, which defaults to barbell) only, same rule as the
       // ExerciseHistory panel — reads the structured equipment/unilateral tag
@@ -233,10 +245,12 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       const beforeIdx = levelBefore ? LEVEL_ORDER.indexOf(levelBefore) : -1;
       if (LEVEL_ORDER.indexOf(levelAfter) <= beforeIdx) return;
 
-      results.push({ movement, level: levelAfter, record: getFranceRecord(gender, latestBodyweight, movement), newPR });
+      results.push({ movement, level: levelAfter });
     });
     return results;
   }, [gender, latestBodyweight, session.sets, previousSessions, sessionBodyWeight, bodyWeightLogs]);
+
+  const [openExercises, setOpenExercises] = useState<string[]>([]);
 
   const handleSave = () => {
     const rated = unrated.filter(u => ratings[u.id] !== undefined);
@@ -279,26 +293,48 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   return (
     <>
     <SwipeBackScreen
-      className="px-4 pt-screen pb-24 animate-tab-fade"
+      className="px-4 pt-screen pb-44 animate-tab-fade"
       under="seance:recap"
       onClose={onBack}
       canClose={() => !isDirty}
       onBlocked={() => setConfirmLeave(true)}
     >
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={requestBack} className="text-muted-foreground touch-target p-1" aria-label="Retour à la séance">
+      <div className="flex items-center justify-between mb-2">
+        <button onClick={requestBack} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground" aria-label="Retour à la séance">
           <ArrowLeft size={20} />
         </button>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold text-foreground">
-            {readOnly ? session.workoutTypeName : 'Séance terminée ! 🎉'}
-          </h1>
-          <p className="text-xs text-muted-foreground">{sessionDate}</p>
-        </div>
-        <button onClick={handleShare} className="touch-target p-2 text-primary">
+        <button onClick={handleShare} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary" aria-label="Partager">
           <Share2 size={18} />
         </button>
       </div>
+
+      <header className="mb-4 text-center">
+        <h1 className="text-[28px] font-bold leading-tight text-foreground">
+          {readOnly ? session.workoutTypeName : 'Bravo, c’est fait 🎉'}
+        </h1>
+        <p className="mt-1 text-xs text-muted-foreground">{readOnly ? sessionDate : `${session.workoutTypeName} · ${sessionDate}`}</p>
+        <p className="mt-5 text-[64px] font-bold leading-none tracking-tight text-foreground">{formatLoad(totalVolume)}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          kg soulevés · {logicalSetsCount} série{logicalSetsCount > 1 ? 's' : ''} · {(readOnly ? session.duration : duration) || '—'} min
+        </p>
+
+        {/* Deload/PR-test sessions skip the tonnage comparisons entirely — the number means
+            something different by design, comparing it would just be misleading. */}
+        {isSpecialSession ? (
+          <p className="mt-4 text-xs text-muted-foreground">
+            {session.isDeload ? 'Séance deload' : 'Séance avec test de PR'} : le volume n'est pas comparable à une séance normale.
+          </p>
+        ) : (volumePct !== null || avgPct !== null) && (
+          <div className="mt-4 flex justify-center gap-2.5">
+            {volumePct !== null && (
+              <ComparisonPill pct={volumePct} label="vs dernière" detail={`${formatLoad(lastTotalVolume)} kg`} />
+            )}
+            {avgPct !== null && avgSampleSize > 0 && (
+              <ComparisonPill pct={avgPct} label="vs moyenne" detail={`${formatLoad(avgTonnage)} kg · ${avgSampleSize} séance${avgSampleSize > 1 ? 's' : ''}`} />
+            )}
+          </div>
+        )}
+      </header>
 
       {!readOnly && !simple && levelUps.length > 0 && (
         <LevelUpSparks>
@@ -307,17 +343,11 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             <Trophy size={16} className="text-primary" />
             <h3 className="text-sm font-bold text-success">Nouveau niveau !</h3>
           </div>
-          <div className="space-y-2.5">
-            {levelUps.map(({ movement, level, record, newPR }) => (
+          <div className="space-y-3">
+            {levelUps.map(({ movement, level }) => (
               <div key={movement}>
-                <p className="text-sm text-foreground font-semibold">
-                  {movement} — {getLevelMessage(level)}
-                </p>
-                {record && (
-                  <p className="text-xs text-muted-foreground">
-                    Catégorie {record.categoryLabel} : {getRecordMessage(record, newPR)}
-                  </p>
-                )}
+                <p className="text-sm text-foreground">{movement}</p>
+                <p className="text-2xl font-bold leading-tight text-foreground">Niveau {LEVEL_LABELS[level].name.toLowerCase()}</p>
               </div>
             ))}
           </div>
@@ -325,81 +355,11 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         </LevelUpSparks>
       )}
 
-      {/* Stats summary */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-primary">{logicalSetsCount}</p>
-          <p className="text-[10px] text-muted-foreground">Séries faites</p>
-        </div>
-        <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-foreground">{formatLoad(totalVolume)}</p>
-          <p className="text-[10px] text-muted-foreground">Total kg</p>
-        </div>
-        <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-foreground">{readOnly ? (session.duration || '—') : duration}</p>
-          <p className="text-[10px] text-muted-foreground">Minutes</p>
-        </div>
-      </div>
-
-      {/* Deload/PR-test sessions skip the tonnage comparisons below entirely — the number
-          means something different by design, comparing it would just be misleading. */}
-      {isSpecialSession && (
-        <div className="glass-card p-4 mb-6 flex items-center gap-3">
-          <span className="text-xl shrink-0">{session.isDeload ? '↘' : '🎯'}</span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-muted-foreground">
-              {session.isDeload ? 'Séance deload' : 'Séance avec test de PR'}
-            </p>
-            <p className="text-[10px] text-muted-foreground">Le volume n'est pas comparable à une séance normale.</p>
-          </div>
-        </div>
-      )}
-
-      {/* Total tonnage vs last session of same type */}
-      {!isSpecialSession && volumePct !== null && (
-        <div className="glass-card p-4 mb-6 flex items-center gap-3">
-          {volumePct > 0 ? (
-            <TrendingUp size={20} className="text-success shrink-0" />
-          ) : volumePct < 0 ? (
-            <TrendingDown size={20} className="text-destructive shrink-0" />
-          ) : (
-            <Minus size={20} className="text-muted-foreground shrink-0" />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className={`text-sm font-bold ${volumePct > 0 ? 'text-success' : volumePct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-              {volumePct > 0 ? '+' : ''}{volumePct}% de volume
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              vs dernière séance {session.workoutTypeName} ({formatLoad(lastTotalVolume)} kg)
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Total tonnage vs historical average of same type */}
-      {!isSpecialSession && avgPct !== null && avgSampleSize > 0 && (
-        <div className="glass-card p-4 mb-6 flex items-center gap-3">
-          {avgPct > 0 ? (
-            <TrendingUp size={20} className="text-success shrink-0" />
-          ) : avgPct < 0 ? (
-            <TrendingDown size={20} className="text-destructive shrink-0" />
-          ) : (
-            <Minus size={20} className="text-muted-foreground shrink-0" />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className={`text-sm font-bold ${avgPct > 0 ? 'text-success' : avgPct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-              {avgPct > 0 ? '+' : ''}{avgPct}% vs moyenne
-            </p>
-            <p className="text-[10px] text-muted-foreground">
-              Moyenne {session.workoutTypeName} : {formatLoad(avgTonnage)} kg sur {avgSampleSize} séance{avgSampleSize > 1 ? 's' : ''}
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Exercises with 1RM and progression */}
       {groupedExercises.length > 0 && (
-        <div className="space-y-3 mb-6">
+        <>
+        <h2 className="mb-2 px-1 text-base font-bold text-foreground">Exercices</h2>
+        <div className="glass-card mb-6 divide-y divide-border/70">
           {groupedExercises.map(([name, sets]) => {
             const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
             const e1rm = best ? computeBodyweightAdjustedE1RM(best, sessionBodyWeight) : 0;
@@ -408,30 +368,29 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             const hasMethod = !!method;
             const methodColorClass = method?.type === 'cluster' ? 'text-accent-purple' : method?.type === 'emom' ? 'text-accent-blue' : 'text-primary';
 
+            const open = openExercises.includes(name);
+
             return (
-              <div key={name} className="glass-card p-4">
-                <div className="flex items-center justify-between mb-1">
-                  <h3 className="text-sm font-semibold text-foreground">{name}</h3>
-                  {hasMethod && e1rm > 0 && (
-                    <span className="text-xs text-foreground font-medium">1RM: {e1rm} kg</span>
-                  )}
-                </div>
-                {method && (
-                  <p className={`text-[10px] font-medium mb-1.5 ${methodColorClass}`}>{methodDetailLabel(method)}</p>
-                )}
-                <div className="space-y-1.5 mb-2">
-                  {sets.map((s, i) => (
-                    <div key={i} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2">
-                      <span className="flex items-center gap-1.5">
-                        <span className="text-xs text-muted-foreground">Série {i + 1}</span>
-                        {s.failed && <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>}
+              <div key={name}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpenExercises(prev => open ? prev.filter(n => n !== name) : [...prev, name])}
+                  className="flex min-h-[60px] w-full items-center gap-2 px-4 py-2.5 text-left active:bg-secondary/60"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">{name}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {best ? `${formatWeightDisplay(best.weight, name)} × ${best.reps} · ` : ''}{sets.length} série{sets.length > 1 ? 's' : ''}
+                    </span>
+                    {method && (
+                      <span className={`block text-[11px] font-medium ${methodColorClass}`}>
+                        {methodDetailLabel(method)}{hasMethod && e1rm > 0 ? ` · 1RM: ${e1rm} kg` : ''}
                       </span>
-                      <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5">{repsUnit(s)}</span></span>
-                    </div>
-                  ))}
-                </div>
+                    )}
+                  </span>
                 {prog && (
-                  <div className="flex items-center gap-2 mt-2">
+                  <span className="flex shrink-0 items-center gap-1">
                     {prog.e1rmDiff > 0 ? (
                       <TrendingUp size={12} className="text-success" />
                     ) : prog.e1rmDiff < 0 ? (
@@ -444,68 +403,90 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                     }`}>
                       {prog.weightDiff !== 0 && `${prog.weightDiff > 0 ? '+' : ''}${prog.weightDiff}kg`}
                       {prog.repDiff !== 0 && ` ${prog.repDiff > 0 ? '+' : ''}${prog.repDiff} rep${Math.abs(prog.repDiff) > 1 ? 's' : ''}`}
-                      {prog.weightDiff === 0 && prog.repDiff === 0 && 'Identique à la dernière fois'}
+                      {prog.weightDiff === 0 && prog.repDiff === 0 && 'Identique'}
                     </span>
-                  </div>
+                  </span>
                 )}
+                  <ChevronRight size={16} className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
+                </button>
+                <div className={`px-4 pb-1 ${open ? '' : 'hidden'}`}>
+                <div className="space-y-1.5 mb-2">
+                  {sets.map((s, i) => (
+                    <div key={i} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground">Série {i + 1}</span>
+                        {s.failed && <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>}
+                      </span>
+                      <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5">{repsUnit(s)}</span></span>
+                    </div>
+                  ))}
+                </div>
+                </div>
               </div>
             );
           })}
         </div>
+        </>
       )}
 
       {!readOnly && (
         <>
-          {/* Duration */}
-          <div className="glass-card p-4 mb-4">
-            <label className="text-xs text-muted-foreground mb-1.5 block">Durée (minutes)</label>
-            <input
-              type="number"
-              value={duration || ''}
-              onChange={e => setDuration(e.target.value === '' ? 0 : parseInt(e.target.value))}
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center text-lg"
-            />
-          </div>
-
-          {!simple && unrated.length > 0 && (
-            <div className="glass-card p-4 mb-4">
-              <p className="text-xs text-muted-foreground">
-                {unrated.length} exercice{unrated.length > 1 ? 's' : ''} sans note (facultatif)
-              </p>
-              {unrated.map(u => (
-                <EffortPicker
-                  key={u.id}
-                  showName
-                  exerciseName={u.top.exerciseName}
-                  top={u.top}
-                  value={ratings[u.id]}
-                  onPick={value => setRatings(prev => ({ ...prev, [u.id]: value }))}
-                />
-              ))}
+          <h2 className="mb-2 px-1 text-base font-bold text-foreground">Pour finir</h2>
+          <div className="glass-card divide-y divide-border/70">
+            <div className="p-4">
+              <FeelingPicker value={mood} onChange={setMood} />
             </div>
-          )}
 
-          <div className="glass-card p-4 mb-4">
-            <FeelingPicker value={mood} onChange={setMood} />
+            {!simple && unrated.length > 0 && (
+              <div className="p-4">
+                <p className="text-xs text-muted-foreground">
+                  {unrated.length} exercice{unrated.length > 1 ? 's' : ''} sans note (facultatif)
+                </p>
+                {unrated.map(u => (
+                  <EffortPicker
+                    key={u.id}
+                    showName
+                    exerciseName={u.top.exerciseName}
+                    top={u.top}
+                    value={ratings[u.id]}
+                    onPick={value => setRatings(prev => ({ ...prev, [u.id]: value }))}
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3 p-4">
+              <label htmlFor="summary-duration" className="text-sm text-foreground">Durée (minutes)</label>
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="Une minute de moins" onClick={() => setDuration(d => Math.max(1, (d || 0) - 1))} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground active:scale-95">
+                  <Minus size={18} />
+                </button>
+                <input
+                  id="summary-duration"
+                  type="number"
+                  inputMode="numeric"
+                  value={duration || ''}
+                  onChange={e => setDuration(e.target.value === '' ? 0 : parseInt(e.target.value))}
+                  className="h-11 w-16 rounded-xl bg-secondary text-center font-mono text-lg text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button type="button" aria-label="Une minute de plus" onClick={() => setDuration(d => (d || 0) + 1)} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground active:scale-95">
+                  <Plus size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div className="p-4">
+              <label htmlFor="summary-notes" className="mb-1.5 block text-xs text-muted-foreground">Notes</label>
+              <textarea
+                id="summary-notes"
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+                placeholder="Comment s'est passée la séance ?"
+                className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
+              />
+            </div>
           </div>
-
-          {/* Notes */}
-          <div className="glass-card p-4 mb-6">
-            <label className="text-xs text-muted-foreground mb-1.5 block">Notes</label>
-            <textarea
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              placeholder="Comment s'est passée la séance ?"
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
-            />
-          </div>
-
-          <button
-            onClick={handleSave}
-            className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
-          >
-            Enregistrer la séance <ChevronRight size={20} />
-          </button>
         </>
       )}
 
@@ -525,6 +506,17 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         </div>
       )}
     </SwipeBackScreen>
+    {/* Toujours sous le pouce, juste au-dessus de la barre d'onglets. */}
+    {!readOnly && (
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 bg-gradient-to-t from-background from-60% to-transparent px-4 pb-3 pt-6">
+        <button
+          onClick={handleSave}
+          className="mx-auto flex w-full max-w-lg items-center justify-center gap-2 btn-neon font-semibold py-4 rounded-full touch-target text-lg transition-transform active:scale-95"
+        >
+          Enregistrer la séance <ChevronRight size={20} />
+        </button>
+      </div>
+    )}
     {confirmLeave && (
       <LeaveConfirmDialog
         description="La durée, la forme et les notes modifiées ici seront perdus. Tes séries restent dans la séance."

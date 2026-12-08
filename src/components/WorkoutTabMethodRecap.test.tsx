@@ -11,7 +11,7 @@ const start = (exercise: Exercise) => {
   return onSaveSession;
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const compte = () => screen.getByText('Séries faites').previousElementSibling;
+const compte = () => screen.getByText(/kg soulevés/);
 
 describe('récap — la méthode choisie pour la séance', () => {
   it('un EMOM passé en « Normal » compte ses séries une à une, sans mention EMOM', () => {
@@ -20,7 +20,7 @@ describe('récap — la méthode choisie pour la séance', () => {
     click('Méthode Normal');
     screen.getAllByRole('button', { name: /^Valider (la série|Série) \d+$/i }).forEach(b => fireEvent.click(b));
     click(/terminer la séance/i);
-    expect(compte()).toHaveTextContent(/^3$/);
+    expect(compte()).toHaveTextContent('· 3 séries ·');
     expect(screen.queryByText(/EMOM/)).not.toBeInTheDocument();
   });
 
@@ -31,7 +31,7 @@ describe('récap — la méthode choisie pour la séance', () => {
     // La première série Cluster : ses trois mini-séries.
     screen.getAllByRole('button', { name: '13.5kg × 2' }).slice(0, 3).forEach(b => fireEvent.click(b));
     click(/terminer la séance/i);
-    expect(compte()).toHaveTextContent(/^1$/);
+    expect(compte()).toHaveTextContent('· 1 série ·');
     expect(screen.getByText(/^Cluster —/)).toBeInTheDocument();
     expect(screen.queryByText(/^EMOM —/)).not.toBeInTheDocument();
   });
