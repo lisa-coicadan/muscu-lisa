@@ -23,6 +23,7 @@ import AccountFlow from '@/components/AccountFlow';
 import SetupWizard from '@/components/SetupWizard';
 import BrandMark from '@/components/BrandMark';
 import './onboarding.css';
+import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 
 // Premier lancement. Ordre voulu par Lisa : HISTORIQUE D'ABORD (sauvegarde ou notes, puis vérification),
 // COMPTE ENSUITE (l'envoi part juste après le code), puis profil et objectifs, le mode, les exercices en Force
@@ -489,45 +490,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Mode
   if (step === 'mode') {
     const needs = completeOnlyFeatures(drafts);
-    const options: { value: ExperienceMode; title: string; items: string[] }[] = [
-      { value: 'simple', title: 'Simple', items: ['Noter mes séries', 'Suivre mon historique', 'Voir mes stats'] },
-      {
-        value: 'complete',
-        title: 'Complet',
-        items: ['Méthodes d’intensification (5/3/1, Cluster, EMOM)', 'Training Max et tests de 1RM', 'Suivi du RPE', 'Proposition de décharge (deload)', 'Records de force'],
-      },
-    ];
     return (
       <Frame onBack={() => setStep('profil')} backLabel="Retour" dots={dots('mode')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Comment tu t’entraînes ?</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Choisis ta façon d’utiliser l’app.</p>
-        <div className="space-y-3 mb-3" role="radiogroup" aria-label="Mode d'utilisation">
-          {options.map(o => {
-            const selected = mode === o.value;
-            return (
-              <button
-                key={o.value}
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setMode(o.value)}
-                className={`w-full glass-card p-4 text-left transition-all active:scale-[0.99] ${selected ? 'border-primary/60 ring-1 ring-primary/40' : ''}`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-foreground font-semibold flex items-center gap-2">
-                    {o.title}
-                    {o.value === 'complete' && needs.length > 0 && <span className="onb-chip">Conseillé</span>}
-                  </p>
-                  {selected && <Check size={18} className="text-primary" />}
-                </div>
-                <ul className="space-y-1.5">
-                  {o.items.map(t => (
-                    <li key={t} className="flex gap-2 text-sm text-foreground/90"><Check size={14} className="text-success mt-0.5 shrink-0" />{t}</li>
-                  ))}
-                </ul>
-              </button>
-            );
-          })}
-        </div>
+        <ModeCards value={mode} onChange={setMode} advised={needs.length > 0} />
         {needs.length > 0 && (
           <p className="text-sm text-primary mb-3 px-1" role="note">
             Ton programme contient {needs.join(', ').replace(/, ([^,]*)$/, ' et $1')}, qui demande{needs.length > 1 ? 'nt' : ''} le mode Complet.
@@ -606,15 +573,6 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   );
 };
 
-const GoalSlider = ({ label, name, min, value, unit, tone, accent, onChange }: { tone: string; accent: string; label: string; name: string; min: number; value: number; unit: string; onChange: (v: number) => void }) => (
-  <div className="mb-2 last:mb-0">
-    <div className="flex items-center justify-between text-sm">
-      <span className="text-foreground">{label}</span>
-      <span className={`font-bold ${tone}`}>{value} {unit}{value > 1 ? 's' : ''}</span>
-    </div>
-    <input type="range" aria-label={name} min={min} max={7} value={value} onChange={e => onChange(parseInt(e.target.value, 10))} className={`w-full h-11 ${accent}`} />
-  </div>
-);
 
 const AddExercise = ({ session, onAdd }: { session: string; onAdd: (text: string) => void }) => {
   const [text, setText] = useState<string | null>(null);

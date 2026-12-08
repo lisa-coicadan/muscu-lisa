@@ -20,6 +20,8 @@ import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
+import { GoalSlider, ModeCards } from '@/components/ProfileFields';
+import './onboarding.css';
 import SwipeBackScreen from './SwipeBackScreen';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
@@ -668,96 +670,65 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     </SwipeBackScreen>
 
       {section !== null && (
-        <SwipeBackScreen key={section} fixed onClose={() => setSection(null)} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none">
+        <SwipeBackScreen key={section} fixed onClose={() => setSection(null)} className={`fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none ${['mode', 'profile', 'goals', 'rpe'].includes(section) ? 'onb' : ''}`}>
         <div role="region" aria-label="Réglage">
           <button onClick={() => setSection(null)} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
           {section === 'mode' && (<>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Mode d’utilisation</h2>
-            <p className="text-sm text-muted-foreground mb-5">Tu peux changer quand tu veux : rien n’est supprimé.</p>
-            <div className="space-y-3" role="radiogroup" aria-label="Mode d'utilisation">
-              {([
-                ['simple', 'Simple', ['Séries et chrono', 'Historique et statistiques']],
-                ['complete', 'Complet', ['Tout le mode Simple', 'Méthodes 5/3/1, Cluster, EMOM', 'RPE, test 1RM, deload, records']],
-              ] as const).map(([value, label, items]) => (
-                <button key={value} role="radio" aria-checked={experienceMode === value} aria-label={label} onClick={() => chooseMode(value)}
-                  className={`w-full text-left rounded-3xl border p-4 transition-[transform,border-color,background-color] duration-100 active:scale-[0.98] ${experienceMode === value ? 'border-accent-blue bg-accent-blue/10' : 'border-transparent bg-secondary'}`}>
-                  <span className="flex items-center justify-between mb-2">
-                    <span className="text-lg font-bold text-foreground">{label}</span>
-                    {experienceMode === value && <Check size={20} className="text-accent-blue" />}
-                  </span>
-                  {items.map(item => <span key={item} className="block text-sm text-muted-foreground leading-6">{item}</span>)}
-                </button>
-              ))}
-            </div>
+            <h2 className="text-2xl font-bold text-foreground text-center mb-5">Mode d’utilisation</h2>
+            <ModeCards value={experienceMode} onChange={chooseMode} />
           </>)}
           {section === 'profile' && (<>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Profil</h2>
-            <p className="text-sm text-muted-foreground mb-5">Reste sur ton téléphone et ton compte, pour comparer tes records.</p>
-            <div className="grid grid-cols-2 gap-1 bg-secondary rounded-2xl p-1 mb-5">
-              {(['F', 'H'] as const).map(g => (
-                <button key={g} onClick={() => setGender(gender === g ? undefined : g)} aria-pressed={gender === g}
-                  className={`touch-target rounded-xl text-sm font-bold transition-[transform,background-color] duration-100 active:scale-[0.97] ${gender === g ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
-                  {g === 'F' ? 'Femme' : 'Homme'}
-                </button>
-              ))}
-            </div>
-            <label className="block rounded-3xl bg-secondary p-4">
-              <span className="block text-sm text-muted-foreground">Poids du corps</span>
-              <span className="flex items-baseline gap-2">
-                <input type="text" inputMode="decimal" value={bodyWeight} onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))}
-                  placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : '75'} aria-label="Bodyweight (kg)"
-                  className="min-w-0 flex-1 bg-transparent text-4xl font-bold tracking-tight tabular-nums text-foreground outline-none" />
-                <span className="text-lg text-muted-foreground">kg</span>
-              </span>
-            </label>
+            <h2 className="text-2xl font-bold text-foreground text-center mb-5">Profil</h2>
+            <section className="glass-card p-4 mb-3">
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {(['F', 'H'] as const).map(g => (
+                  <button key={g} aria-pressed={gender === g} onClick={() => setGender(gender === g ? undefined : g)}
+                    className={`touch-target rounded-full text-sm border ${gender === g ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}>
+                    {g === 'F' ? 'Femme' : 'Homme'}
+                  </button>
+                ))}
+              </div>
+              <label className="onb-field !flex items-center gap-3">
+                <span className="text-sm text-muted-foreground">Poids</span>
+                <input type="text" inputMode="decimal" aria-label="Bodyweight (kg)" className="min-w-0 flex-1 text-center" value={bodyWeight}
+                  placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : '75'} onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))} />
+                <span className="text-sm text-muted-foreground">kg</span>
+              </label>
+            </section>
             {lastBodyWeightLog && (
-              <p className="text-xs text-muted-foreground mt-2 px-1">Dernière pesée : {lastBodyWeightLog.weight} kg, {formatDaysSince(lastBodyWeightLog.date)}</p>
+              <p className="text-center text-[11px] text-muted-foreground">Dernière pesée : {lastBodyWeightLog.weight} kg, {formatDaysSince(lastBodyWeightLog.date)}</p>
             )}
           </>)}
           {section === 'goals' && (<>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Objectifs</h2>
-            <p className="text-sm text-muted-foreground mb-5">Par semaine.</p>
-            {([
-              ['Muscu', 'séances', weeklyGoal, setWeeklyGoal, 1, 'text-primary'],
-              ['Cardio', 'activités', cardioWeeklyGoal, setCardioWeeklyGoal, 0, 'text-accent-blue'],
-            ] as const).map(([label, unit, value, set, min, color]) => (
-              <div key={label} className="rounded-3xl bg-secondary p-4 mb-3 flex items-center gap-3">
-                <span className="flex-1">
-                  <span className="block text-base font-bold text-foreground">{label}</span>
-                  <span className="block text-xs text-muted-foreground">{unit}</span>
-                </span>
-                <button onClick={() => set(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Moins de ${unit}`}
-                  className="w-12 h-12 rounded-full bg-background text-2xl active:scale-90 transition-transform duration-100 disabled:opacity-30">−</button>
-                <span className={`w-8 text-center text-3xl font-bold tabular-nums ${color}`} aria-live="polite">{value}</span>
-                <button onClick={() => set(Math.min(7, value + 1))} disabled={value >= 7} aria-label={`Plus de ${unit}`}
-                  className="w-12 h-12 rounded-full bg-background text-2xl active:scale-90 transition-transform duration-100 disabled:opacity-30">+</button>
-              </div>
-            ))}
+            <h2 className="text-2xl font-bold text-foreground text-center mb-5">Objectifs par semaine</h2>
+            <section className="glass-card p-4">
+              <GoalSlider label="Musculation" tone="text-[#ff1fa9]" accent="accent-[#ff1fa9]" name="Objectif hebdomadaire de séances" min={1} value={weeklyGoal} unit="séance" onChange={setWeeklyGoal} />
+              <GoalSlider label="Cardio" tone="text-[#22d3ee]" accent="accent-[#22d3ee]" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioWeeklyGoal} unit="activité" onChange={setCardioWeeklyGoal} />
+            </section>
           </>)}
           {section === 'rpe' && (<>
-      <div className="glass-card p-4 mb-6">
-        <h3 className="text-sm font-bold text-foreground mb-1">Noter l’effort (RPE)</h3>
-        <p className="text-xs text-muted-foreground mb-3">Préréglé selon ton mode {simple ? 'Simple' : 'Complet'}.</p>
-        <div className="space-y-2" role="radiogroup" aria-label="Noter l’effort (RPE)">
+      <div>
+        <h2 className="text-2xl font-bold text-foreground text-center mb-1">Noter l’effort (RPE)</h2>
+        <p className="text-sm text-muted-foreground text-center mb-5">Préréglé selon ton mode {simple ? 'Simple' : 'Complet'}.</p>
+        <div className="space-y-3" role="radiogroup" aria-label="Noter l’effort (RPE)">
           {RPE_LEVELS.map((level, i) => (
             <button
               key={level.value}
               role="radio"
               aria-checked={shownRpe === level.value}
               onClick={() => setRpeLevel(level.value)}
-              className={`w-full flex items-center gap-3 rounded-xl px-3 py-2 min-h-[52px] text-left border transition-colors ${
-                shownRpe === level.value ? 'bg-accent-blue/15 border-accent-blue' : 'bg-secondary border-transparent'
-              }`}
+              className={`w-full glass-card flex items-center gap-3 p-4 text-left transition-all active:scale-[0.99] ${shownRpe === level.value ? 'border-primary/60 ring-1 ring-primary/40' : ''}`}
             >
               <span className="flex items-end gap-0.5 h-5 shrink-0" aria-hidden="true">
                 {[8, 12, 16, 20].map((height, bar) => (
-                  <span key={height} style={{ height }} className={`w-1 rounded-sm ${i > 0 && bar <= i ? 'bg-accent-blue' : 'bg-muted-foreground/30'}`} />
+                  <span key={height} style={{ height }} className={`w-1 rounded-sm ${i > 0 && bar <= i ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
                 ))}
               </span>
-              <span>
+              <span className="flex-1">
                 <span className="block text-sm font-medium text-foreground">{level.label}</span>
                 <span className="block text-xs text-muted-foreground">{level.detail}</span>
               </span>
+              {shownRpe === level.value && <Check size={18} className="text-primary shrink-0" />}
             </button>
           ))}
         </div>
@@ -771,8 +742,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           derrière un clic quand ça compte ; le badge "Actif" reste visible même repliée. */}
       {!simple && (
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Semaine de deload</h2>
-          <p className="text-sm text-muted-foreground mb-5">Une semaine plus légère pour récupérer.{activeDeload && <span className="ml-1 font-bold text-warning">Active</span>}</p>
+          <h2 className="text-2xl font-bold text-foreground text-center mb-1">Semaine de deload</h2>
+          <p className="text-sm text-muted-foreground text-center mb-5">Une semaine plus légère pour récupérer.{activeDeload && <span className="ml-1 font-bold text-warning">Active</span>}</p>
           {(
             <div>
               {activeDeload ? (
@@ -876,14 +847,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           </>)}
           {section === 'backup' && (<>
       <div>
-        <h2 className="text-2xl font-bold tracking-tight text-foreground mb-5">{onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour'}</h2>
+        <h2 className="text-2xl font-bold text-foreground text-center mb-5">{onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour'}</h2>
         {(
           <div className="space-y-3">
             {!onAccount && (<div className="rounded-3xl bg-secondary/50 p-4">
-            <p className="text-sm font-semibold text-foreground mb-1">Export / import</p>
-            <p className="text-xs leading-relaxed text-muted-foreground mb-3">
-              Tes données sont stockées uniquement sur cet appareil. Exporte un fichier pour ne rien perdre.
-            </p>
+            <p className="text-sm font-semibold text-foreground mb-2">Export / import</p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={handleExport}
@@ -915,8 +883,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             <p className="text-sm font-semibold text-foreground mb-1">Copie de secours automatique</p>
             <p className="text-xs leading-relaxed text-muted-foreground mb-3">
               {autoBackup
-                ? `Copie du ${new Date(autoBackup.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${autoBackup.data.sessions?.length || 0} séances. Gardée automatiquement en plus de tes exports, pour annuler un pépin sans fichier à portée de main.`
-                : "Pas encore de copie — elle apparaît dès le prochain enregistrement."}
+                ? `${new Date(autoBackup.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${autoBackup.data.sessions?.length || 0} séances`
+                : "Pas encore de copie."}
             </p>
             <button
               onClick={handleRestoreAutoBackup}
@@ -935,9 +903,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             >
               <RefreshCw size={14} /> Forcer la mise à jour
             </button>
-            <p className="text-xs leading-relaxed text-muted-foreground mt-2">
-              Si l'app semble bloquée sur une ancienne version.
-            </p>
             </div>
 
             {!onAccount && (<div className="rounded-3xl bg-secondary/50 p-4">
@@ -950,7 +915,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
               <AlertTriangle size={14} /> Réinitialiser l'app
             </button>
             <p className="text-xs leading-relaxed text-muted-foreground mt-2">
-              Supprime toutes les données locales et relance l'initialisation. Pense à exporter une sauvegarde avant.
+              Efface tout. Exporte d’abord.
             </p>
             </div>)}
           </div>
