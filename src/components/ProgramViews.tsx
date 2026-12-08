@@ -1,0 +1,338 @@
+import { useState } from 'react';
+import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
+import { programDates, programSummary, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
+import { parseMultiSessionNotes } from '@/lib/notesParser';
+import { withNameDetectedTags } from '@/lib/exerciseNormalize';
+import { currentChannel } from '@/lib/appChannel';
+import { stripMethods } from '@/lib/experienceMode';
+import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
+import SessionList from './SessionList';
+
+// « Oui, je l'ajuste à partir du bilan » n'est pas terminé : réservé à « Muscu DEV ».
+const reviewEnabled = () => currentChannel() === 'dev' || import.meta.env.DEV;
+const today = () => new Date().toISOString().split('T')[0];
+const month = (date?: string) => (date ? new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '');
+const cta = 'w-full btn-neon touch-target rounded-2xl font-bold py-3 disabled:opacity-40';
+const ghost = 'w-full touch-target rounded-2xl bg-secondary font-bold text-sm py-3';
+
+export const ProgramCard = ({ program, data, onNew, onReview }: { program: Program; data: AppData; onNew: () => void; onReview: () => void }) => {
+  const days = daysSince(programDates(program, data.workoutTypes, data.sessions).start, today());
+  const weeks = Math.floor(days / 7);
+  const locked = days < REVIEW_AFTER_DAYS;
+  return (
+    <div className="rounded-3xl p-4 border border-accent-blue/20 bg-gradient-to-br from-accent-blue/15 to-accent-purple/10">
+      <p className="text-xl font-extrabold text-foreground">{program.name}</p>
+      <p className="text-sm text-muted-foreground">
+        Programme actif {weeks > 0 ? `depuis ${weeks} semaine${weeks > 1 ? 's' : ''}` : days > 0 ? `depuis ${days} jour${days > 1 ? 's' : ''}` : 'depuis aujourd’hui'}
+      </p>
+      <button onClick={onNew} className={`${cta} mt-3`}>Nouveau programme</button>
+      {reviewEnabled() && (
+        <button onClick={onReview} disabled={locked} className={`${ghost} mt-2 disabled:text-muted-foreground`}>
+          {locked ? `Bilan disponible dans ${REVIEW_AFTER_DAYS - days} jours` : 'Voir le bilan du programme'}
+        </button>
+      )}
+    </div>
+  );
+};
+
+const Screen = ({ title, subtitle, onBack, children }: { title: string; subtitle?: string; onBack: () => void; children: React.ReactNode }) => (
+  <div className="fixed inset-0 z-50 bg-background overflow-y-auto px-4 pt-screen pb-24" role="dialog" aria-label={title}>
+    <button onClick={onBack} className="touch-target text-accent-blue" aria-label="Retour"><ArrowLeft size={20} /></button>
+    <h2 className="text-2xl font-extrabold text-center text-foreground">{title}</h2>
+    {subtitle && <p className="text-sm text-muted-foreground text-center mt-1">{subtitle}</p>}
+    <div className="mt-5 space-y-3">{children}</div>
+  </div>
+);
+
+interface OldProps {
+  data: AppData;
+  programs: Program[];
+  types: WorkoutType[];
+  activeProgramId: string | null;
+  onResume: (id: string) => void;
+  onRename: (id: string) => void;
+  onDelete: (id: string) => void;
+  onBack: () => void;
+}
+
+export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, onRename, onDelete, onBack }: OldProps) => {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const old = programs.filter(p => p.id !== activeProgramId);
+  const program = old.find(p => p.id === openId);
+  const period = (p: Program) => {
+    const { start, end } = programDates(p, types, data.sessions);
+    return start ? `${month(start)} à ${month(end)}` : 'jamais utilisé';
+  };
+  if (!program) {
+    return (
+      <Screen title="Anciens programmes" onBack={onBack}>
+        {old.length === 0 && <p className="text-sm text-muted-foreground text-center">Aucun pour l’instant.</p>}
+        {old.map(p => (
+          <button key={p.id} onClick={() => setOpenId(p.id)} className="w-full glass-card p-3 text-left">
+            <span className="block text-sm font-bold">{p.name}</span>
+            <span className="block text-xs text-muted-foreground">{types.filter(t => t.programId === p.id).length} séances · {period(p)}</span>
+          </button>
+        ))}
+      </Screen>
+    );
+  }
+  const summary = programSummary(program, types, data.sessions);
+  return (
+    <Screen title={program.name} subtitle={period(program)} onBack={() => setOpenId(null)}>
+      <div className="glass-card p-3 text-sm space-y-2">
+        <div className="flex justify-between"><span>Séances faites</span><b>{summary.count}</b></div>
+        {summary.lifts.map(l => (
+          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}</span><b className="whitespace-nowrap">{l.first} → {l.last} kg</b></div>
+        ))}
+      </div>
+      {types.filter(t => t.programId === program.id).map(t => (
+        <div key={t.id} className="glass-card p-3">
+          <p className="text-sm font-bold mb-1">{t.name}</p>
+          {t.exercises.map(e => (
+            <div key={e.id} className="flex justify-between gap-2 text-sm py-0.5">
+              <span>{e.name}</span>
+              <span className="text-muted-foreground whitespace-nowrap">{e.method ? e.method.type.replace('531', '5/3/1') : `${e.sets} × ${e.amrap ? 'max' : e.reps}${e.timed ? ' sec' : ''}`}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      <button className={cta} onClick={() => { onResume(program.id); setOpenId(null); onBack(); }}>Reprendre ce programme</button>
+      <div className="grid grid-cols-2 gap-2">
+        <button className={`${ghost} flex items-center justify-center gap-1`} onClick={() => onRename(program.id)}><Pencil size={14} /> Renommer</button>
+        <button className={`${ghost} flex items-center justify-center gap-1 text-destructive`} onClick={() => onDelete(program.id)}><Trash2 size={14} /> Supprimer</button>
+      </div>
+    </Screen>
+  );
+};
+
+interface NewProps {
+  data: AppData;
+  program: Program;
+  types: WorkoutType[];
+  simple: boolean;
+  /** Ouvert depuis « Voir le bilan du programme ». */
+  startAtReview?: boolean;
+  onActivate: (program: Program, types: WorkoutType[]) => void;
+  onBack: () => void;
+}
+
+type Step = 'structure' | 'notes' | 'review' | 'edit' | 'tm' | 'activate';
+const STATUS = { stalled: ['Stagne', 'text-warning'], down: ['En baisse', 'text-destructive'], skipped: ['Souvent sauté', 'text-accent-purple'] } as const;
+
+export const NewProgram = ({ data, program, types, simple, startAtReview, onActivate, onBack }: NewProps) => {
+  const [stamp] = useState(() => Date.now());
+  const own = types.filter(t => t.programId === program.id && !t.hidden);
+  // Brouillon : des copies, pour que l'ancien programme reste intact.
+  const copy = () => own.map((t, i) => ({ ...t, id: `wt${stamp}_${i}`, exercises: t.exercises.map(e => structuredClone(e)) }));
+  const [step, setStep] = useState<Step>(startAtReview ? 'review' : 'structure');
+  const [history, setHistory] = useState<Step[]>([]);
+  const [draft, setDraft] = useState<WorkoutType[]>([]);
+  const [name, setName] = useState(`${program.name} 2`);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [reps, setReps] = useState<Record<string, number>>({});
+  const [replacement, setReplacement] = useState<Record<string, string>>({});
+  const items = reviewProgram(program, types, data.sessions);
+
+  const go = (next: Step) => { setHistory(h => [...h, step]); setStep(next); };
+  const back = () => {
+    const previous = history.at(-1);
+    if (!previous) return onBack();
+    setHistory(h => h.slice(0, -1));
+    setStep(previous);
+  };
+
+  const readNotes = () => {
+    const results = parseMultiSessionNotes(text).filter(r => r.exercises.length > 0);
+    if (results.length === 0) return setError('Aucun exercice reconnu.');
+    const next = results.map((r, i): WorkoutType => ({
+      id: `wt${stamp}_${i}`,
+      name: r.sessionName || `Séance ${i + 1}`,
+      color: WORKOUT_COLORS[i % WORKOUT_COLORS.length],
+      exercises: r.exercises.map((e, j) => {
+        // Un exercice déjà connu garde son identifiant et ses réglages (méthode, équipement).
+        const known = own.flatMap(t => t.exercises).find(x => x.name.trim().toLowerCase() === e.name.trim().toLowerCase());
+        const read = { name: e.name, sets: e.sets, reps: e.reps, supersetGroupId: e.supersetGroupId, supersetRole: e.supersetRole, timed: e.timed, amrap: e.maxReps || undefined };
+        return known ? { ...known, ...read } : withNameDetectedTags({ id: `e${stamp}-${i}-${j}`, ...read });
+      }),
+    }));
+    setError('');
+    setDraft(simple ? next.map(stripMethods) : next);
+    go('edit');
+  };
+
+  const choiceKey = (item: ReviewItem) => `${item.typeId}:${item.exercise.id}`;
+  const applyReview = () => {
+    const next = copy();
+    items.forEach(item => {
+      const choice = choices[choiceKey(item)];
+      const type = next[own.findIndex(t => t.id === item.typeId)];
+      const at = type?.exercises.findIndex(e => e.id === item.exercise.id) ?? -1;
+      if (!choice || at < 0) return;
+      const ex = type.exercises[at];
+      if (choice === 'reps') type.exercises[at] = { ...ex, reps: suggestReps(ex.reps) };
+      if (choice === 'custom') type.exercises[at] = { ...ex, reps: reps[choiceKey(item)] || ex.reps };
+      if (choice === 'swap' && replacement[choiceKey(item)]?.trim()) {
+        type.exercises[at] = withNameDetectedTags({ id: `e${stamp}-r${at}`, name: replacement[choiceKey(item)].trim(), sets: ex.sets, reps: ex.reps });
+      }
+      if (choice === 'remove') type.exercises.splice(at, 1);
+      if (choice === 'earlier') type.exercises.splice(Math.min(2, at), 0, ...type.exercises.splice(at, 1));
+    });
+    setDraft(next);
+    go('edit');
+  };
+
+  const withMax = draft.flatMap(t => t.exercises).filter(e => e.method);
+  const setTm = (id: string, trainingMax: number) => setDraft(d => d.map(t => ({
+    ...t,
+    exercises: t.exercises.map(e => (e.id === id && e.method ? { ...e, method: { ...e.method, trainingMax } } : e)),
+  })));
+
+  if (step === 'structure') {
+    return (
+      <Screen title="Tu gardes la même structure ?" subtitle={`Aujourd’hui : ${own.map(t => t.name).join(', ') || 'aucune séance'}.`} onBack={back}>
+        {reviewEnabled() && (
+          <button className="w-full text-left rounded-3xl p-4 bg-gradient-to-br from-accent-blue/15 to-accent-purple/10" onClick={() => go('review')}>
+            <b className="block">Oui, je l’ajuste à partir du bilan</b>
+            <span className="text-sm text-muted-foreground">Mêmes séances. Je change des exercices, des séries ou des méthodes.</span>
+          </button>
+        )}
+        {['Oui, je l’importe de mes notes', 'Non, je change de découpage'].map(label => (
+          <button key={label} className="w-full glass-card p-4 flex items-center gap-3 text-left font-bold" onClick={() => go('notes')}>
+            <FileText size={18} className="text-accent-blue shrink-0" /> {label}
+          </button>
+        ))}
+      </Screen>
+    );
+  }
+
+  if (step === 'notes') {
+    return (
+      <Screen title="Colle tes notes" subtitle="Tu vérifies ensuite ce que l’app a lu." onBack={back}>
+        <textarea value={text} onChange={e => setText(e.target.value)} rows={10} aria-label="Tes notes"
+          placeholder={'Push\nDéveloppé couché 4x6\nDéveloppé militaire 4x8'}
+          className="w-full bg-secondary rounded-2xl p-3 text-base font-mono outline-none" />
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <button className={cta} onClick={readNotes} disabled={!text.trim()}>Lire mes notes</button>
+      </Screen>
+    );
+  }
+
+  if (step === 'review') {
+    const summary = programSummary(program, types, data.sessions);
+    const total = own.reduce((n, t) => n + t.exercises.length, 0);
+    return (
+      <Screen title="Bilan" subtitle={`${summary.count} séances faites`} onBack={back}>
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center">Rien à signaler : aucun exercice ne stagne, ne baisse ou n’est souvent sauté.</p>
+        ) : (
+          <>
+            <div className="flex justify-between text-sm font-bold">
+              <span>À décider</span>
+              <span className="text-muted-foreground">{items.filter(i => choices[choiceKey(i)]).length} sur {items.length}</span>
+            </div>
+            <div className="glass-card divide-y divide-border">
+              {items.map(item => {
+                const key = choiceKey(item);
+                const [label, color] = STATUS[item.status];
+                const ex = item.exercise;
+                return (
+                  <div key={key} className="p-3">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm">{ex.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          <span className={color}>{label}</span> · {item.detail}{!ex.method && ` · aujourd’hui ${ex.sets} × ${ex.reps}`}
+                        </p>
+                      </div>
+                      <select value={choices[key] ?? ''} onChange={e => setChoices(c => ({ ...c, [key]: e.target.value }))} aria-label={`Décision pour ${ex.name}`}
+                        className={`bg-transparent text-xs font-bold min-h-[44px] w-28 text-right ${choices[key] ? 'text-accent-blue' : 'text-warning'}`}>
+                        <option value="" disabled>À choisir</option>
+                        <option value="keep">Garder</option>
+                        {item.status === 'stalled' && !ex.method && <option value="reps">Passer à {ex.sets} × {suggestReps(ex.reps)}</option>}
+                        {item.status === 'stalled' && !ex.method && <option value="custom">Autres reps</option>}
+                        {item.status === 'skipped' && <option value="earlier">Placer plus tôt</option>}
+                        <option value="swap">Changer d’exercice</option>
+                        {item.status !== 'stalled' && <option value="remove">Retirer</option>}
+                      </select>
+                    </div>
+                    {choices[key] === 'custom' && (
+                      <input type="number" inputMode="numeric" value={reps[key] || ''} onChange={e => setReps(r => ({ ...r, [key]: parseInt(e.target.value) || 0 }))}
+                        placeholder="Répétitions" aria-label={`Nouvelles répétitions de ${ex.name}`} className="mt-2 w-full bg-secondary rounded-lg min-h-[44px] px-3 text-base" />
+                    )}
+                    {choices[key] === 'swap' && (
+                      <input value={replacement[key] ?? ''} onChange={e => setReplacement(r => ({ ...r, [key]: e.target.value }))}
+                        placeholder="Nouvel exercice" aria-label={`Remplaçant de ${ex.name}`} className="mt-2 w-full bg-secondary rounded-lg min-h-[44px] px-3 text-base" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+        <p className="text-xs text-muted-foreground text-center">{total - items.length} autres exercices gardés</p>
+        <button className={cta} onClick={applyReview}>Continuer</button>
+      </Screen>
+    );
+  }
+
+  if (step === 'edit') {
+    return (
+      <Screen title="Ton nouveau programme" subtitle="Vérifie chaque séance." onBack={back}>
+        <input value={name} onChange={e => setName(e.target.value)} aria-label="Nom du programme" className="w-full bg-secondary rounded-xl min-h-[44px] px-3 text-base font-bold" />
+        <SessionList types={draft} onChange={setDraft} simple={simple} openIds={draft.slice(0, 1).map(t => t.id)} />
+        <button className={ghost} onClick={() => setDraft(d => [...d, { id: `wt${Date.now()}`, name: '', color: WORKOUT_COLORS[d.length % WORKOUT_COLORS.length], exercises: [] }])}>+ Séance</button>
+        <button className={cta} disabled={!name.trim() || draft.length === 0} onClick={() => go(!simple && withMax.length > 0 ? 'tm' : 'activate')}>Continuer</button>
+      </Screen>
+    );
+  }
+
+  if (step === 'tm') {
+    return (
+      <Screen title="Training Max" subtitle="Tes dernières séries à ce poids ?" onBack={back}>
+        {withMax.map((e: Exercise) => <TmRow key={e.id} exercise={e} onChange={tm => setTm(e.id, tm)} />)}
+        <button className={cta} onClick={() => go('activate')}>Continuer</button>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen title="C’est prêt." subtitle={name} onBack={back}>
+      <div className="glass-card divide-y divide-border">
+        {draft.map(t => (
+          <div key={t.id} className="p-3 flex justify-between text-sm"><span>{t.name || 'Séance'}</span><span className="text-muted-foreground">{t.exercises.length} exercices</span></div>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground text-center">L’ancien est rangé dans « Anciens programmes ».</p>
+      <button className={cta} onClick={() => {
+        const id = `p${stamp}`;
+        onActivate({ id, name: name.trim(), startedAt: today() }, draft.map(t => ({ ...t, name: t.name || 'Séance', programId: id, hidden: false })));
+      }}>Activer ce programme</button>
+    </Screen>
+  );
+};
+
+const TmRow = ({ exercise, onChange }: { exercise: Exercise; onChange: (tm: number) => void }) => {
+  const [initial] = useState(exercise.method!.trainingMax);
+  const [answer, setAnswer] = useState<'ok' | 'hard' | 'unsure'>('ok');
+  return (
+    <div className="glass-card p-3">
+      <p className="text-sm font-bold">{exercise.name}</p>
+      <div className="flex gap-2 my-2">
+        {([['ok', 'Ça passe'], ['hard', 'Trop dures'], ['unsure', 'Pas sûre']] as const).map(([value, label]) => (
+          <button key={value} aria-pressed={answer === value} className={`flex-1 touch-target rounded-xl text-sm ${answer === value ? 'border border-accent-blue bg-accent-blue/15' : 'bg-secondary text-muted-foreground'}`}
+            onClick={() => { setAnswer(value); onChange(value === 'hard' ? Math.round((initial * 0.9) / 2.5) * 2.5 : initial); }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        Training Max
+        <input type="number" inputMode="decimal" value={exercise.method!.trainingMax || ''} onChange={e => onChange(parseFloat(e.target.value) || 0)}
+          className="w-24 ml-auto bg-secondary rounded-lg min-h-[44px] text-center text-base font-bold" aria-label={`Training Max de ${exercise.name}`} />
+        kg
+      </label>
+    </div>
+  );
+};

@@ -125,6 +125,8 @@ export interface WorkoutType {
 export interface Program {
   id: string;
   name: string;
+  startedAt?: string; // YYYY-MM-DD ; absent : déduit des séances (src/lib/programReview.ts)
+  endedAt?: string;
 }
 
 export interface SetLog {

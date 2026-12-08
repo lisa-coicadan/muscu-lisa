@@ -1,6 +1,6 @@
 import ExerciseRow, { METHOD_LABELS } from './OnboardingExercise';
 import { SortableList, DragHandle } from './SortableBlock';
-import { TrainingMaxField } from './SettingsPanel';
+import { TrainingMaxField } from './SessionList';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Plus, Upload } from 'lucide-react';

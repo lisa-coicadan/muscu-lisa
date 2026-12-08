@@ -1,0 +1,46 @@
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import SettingsPanel from './SettingsPanel';
+import { DEFAULT_APP_DATA, AppData } from '@/lib/types';
+
+const data: AppData = {
+  ...DEFAULT_APP_DATA,
+  programs: [{ id: 'p1', name: 'PPL' }],
+  activeProgramId: 'p1',
+  workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', programId: 'p1', exercises: [{ id: 'ex1', name: 'Développé couché', sets: 3, reps: 8, dropSet: {} }] }],
+};
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+describe('Nouveau programme depuis des notes', () => {
+  it('crée un programme à part et garde l’ancien intact', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Nouveau programme');
+    click(/je l’importe de mes notes/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Push\nDéveloppé couché 4x6' } });
+    click('Lire mes notes');
+    click('Continuer');
+    click('Activer ce programme');
+    click('Enregistrer les réglages');
+    const saved = onUpdateData.mock.calls.at(-1)![0] as AppData;
+    expect(saved.programs).toHaveLength(2);
+    expect(saved.activeProgramId).not.toBe('p1');
+    const old = saved.workoutTypes.find(t => t.id === 'wt1')!;
+    expect(old.hidden).toBe(true);
+    expect(old.exercises[0]).toMatchObject({ sets: 3, reps: 8 });
+    const fresh = saved.workoutTypes.find(t => t.programId === saved.activeProgramId)!;
+    expect(fresh.exercises[0]).toMatchObject({ id: 'ex1', sets: 4, reps: 6 });
+  });
+});
+
+describe('Options d’un exercice en icône', () => {
+  it('retirer « Drop set » demande confirmation, puis il revient dans le menu', () => {
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Retirer Drop set de Développé couché');
+    click('Retirer');
+    expect(screen.queryByRole('button', { name: 'Retirer Drop set de Développé couché' })).toBeNull();
+    click('Options de Développé couché');
+    expect(screen.getByRole('button', { name: 'Drop set' })).toBeInTheDocument();
+  });
+});

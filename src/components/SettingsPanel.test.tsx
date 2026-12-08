@@ -20,15 +20,18 @@ const renderPanel = () => {
 };
 
 const advanced = () => fireEvent.click(screen.getByRole('tab', { name: 'Paramètres avancés' }));
+const row = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const closeSheet = () => fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+const pickMode = (name: string) => { row(/^Mode d’utilisation/); fireEvent.click(screen.getByRole('radio', { name })); closeSheet(); };
 const program = () => fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
 
 describe('Réglages — séances repliées', () => {
   it('masque les exercices à l\'ouverture mais garde le nom et la suppression', () => {
     renderPanel();
     program();
-    expect(screen.queryByDisplayValue('Développé couché')).not.toBeInTheDocument();
-    expect(screen.getByDisplayValue('Push')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Supprimer Push' })).toBeInTheDocument();
+    expect(screen.queryByText('Développé couché')).not.toBeInTheDocument();
+    expect(screen.getByText('Push')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Réglages de la séance Push' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ouvrir Pull' })).toHaveTextContent('2 exercices');
   });
 
@@ -36,8 +39,8 @@ describe('Réglages — séances repliées', () => {
     renderPanel();
     program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
-    expect(screen.getByDisplayValue('Développé couché')).toBeInTheDocument();
-    expect(screen.queryByDisplayValue('Tractions')).not.toBeInTheDocument();
+    expect(screen.getByText('Développé couché')).toBeInTheDocument();
+    expect(screen.queryByText('Tractions')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Replier Push' })).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -45,7 +48,8 @@ describe('Réglages — séances repliées', () => {
     const onUpdateData = renderPanel();
     program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
-    fireEvent.change(screen.getByDisplayValue('Développé couché'), { target: { value: 'Développé incliné' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Renommer Développé couché' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de l’exercice' }), { target: { value: 'Développé incliné' } });
     fireEvent.click(screen.getByRole('button', { name: 'Replier Push' }));
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].name).toBe('Développé incliné');
@@ -55,14 +59,15 @@ describe('Réglages — séances repliées', () => {
     Element.prototype.scrollIntoView = vi.fn(); // absent de jsdom
     renderPanel();
     program();
-    fireEvent.click(screen.getByRole('button', { name: /ajouter un type de séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Séance' }));
     expect(screen.getByRole('button', { name: 'Replier cette séance' })).toBeInTheDocument();
   });
 
   it('enregistre un poids du corps tapé avec une virgule', () => {
     const onUpdateData = renderPanel();
-    program();
+    row(/^Profil/);
     fireEvent.change(screen.getByLabelText('Bodyweight (kg)'), { target: { value: '62,5' } });
+    closeSheet();
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].bodyWeightLogs.at(-1).weight).toBe(62.5);
   });
@@ -89,14 +94,15 @@ describe('Réglages — export de la sauvegarde', () => {
 describe('Réglages — mode Simple / Complet', () => {
   it('un compte existant (sans champ) est en Complet : les blocs avancés sont visibles', () => {
     renderPanel();
-    expect(screen.getByRole('radio', { name: 'Complet' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('Exercices en Force')).toBeInTheDocument();
     expect(screen.getByText('Semaine de deload')).toBeInTheDocument();
+    row(/^Mode d’utilisation/);
+    expect(screen.getByRole('radio', { name: 'Complet' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('passer en Simple masque Force et deload, et enregistre le mode', () => {
     const onUpdateData = renderPanel();
-    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    pickMode('Simple');
     expect(screen.queryByText('Exercices en Force')).not.toBeInTheDocument();
     expect(screen.queryByText('Semaine de deload')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
@@ -117,7 +123,8 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={d as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
-    fireEvent.click(screen.getByRole('radio', { name: clickMode }));
+    pickMode(clickMode);
+    if (!screen.queryByRole('button', { name: /Enregistrer/ })) { row(/^Objectifs/); fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '5' } }); closeSheet(); }
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     return onUpdateData.mock.calls.at(-1)[0];
   };
@@ -143,7 +150,9 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
-    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    row(/^Objectifs/);
+    fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '5' } });
+    closeSheet();
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].method).toEqual(M531);
   });
@@ -153,9 +162,9 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Jambes' }));
     expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
     advanced();
-    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    pickMode('Simple');
     expect(screen.queryByText(/5\/3\/1/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    pickMode('Complet');
     expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
   });
 
@@ -163,12 +172,12 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
-    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    pickMode('Simple');
     const applied = onUpdateData.mock.calls[0][0];
     expect(applied.experienceMode).toBe('simple');
     expect(applied.workoutTypes[0].exercises.every((e: { method?: unknown }) => e.method === undefined)).toBe(true);
     expect(applied.methodsBackup).toEqual({ ex1: M531 });
-    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    pickMode('Complet');
     expect(onUpdateData.mock.calls[1][0].experienceMode).toBe('complete');
   });
 });
@@ -198,8 +207,9 @@ describe('Réglages — exercice au temps', () => {
     const onUpdateData = renderPanel();
     program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
-    fireEvent.click(screen.getByRole('button', { name: /Options avancées/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Au temps/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Au temps' }));
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Au temps' }), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].timed).toBe(true);
   });
@@ -211,10 +221,11 @@ describe('Réglages — onglets et choix du RPE', () => {
     render(<SettingsPanel data={DEFAULT_APP_DATA} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     expect(screen.queryByRole('radio', { name: /aucun rpe/i })).toBeNull();
     advanced();
+    row(/^Effort/);
     expect(screen.getByRole('radio', { name: /force : chaque série/i })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('radio', { name: /sur tous les exercices/i }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
-    expect(screen.getByRole('radio', { name: /sur tous les exercices/i })).toHaveAttribute('aria-checked', 'true');
+    closeSheet();
+    pickMode('Simple');
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les réglages' }));
     expect(onUpdateData).toHaveBeenLastCalledWith(expect.objectContaining({ rpeLevel: 'all' }));
   });
