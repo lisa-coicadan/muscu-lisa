@@ -1,3 +1,4 @@
+import { resolveSetVariant } from './exerciseNormalize';
 // Anciens programmes et bilan : dates, résumé et exercices à revoir. Calculs purs.
 import type { Exercise, Program, SessionLog, WorkoutType } from './types';
 
@@ -30,7 +31,6 @@ const best = (session: SessionLog, name: string) => {
   const top = done.reduce((a, b) => (score(b) > score(a) ? b : a));
   return { score: score(top), weight: top.weight, reps: top.reps };
 };
-const label = (p: { weight: number; reps: number }) => (p.weight > 0 ? `${p.weight} kg × ${p.reps}` : `${p.reps} ${p.reps === 1 ? 'rep' : 'reps'}`);
 const score = (s: { weight: number; reps: number }) => (s.weight > 0 ? s.weight * (1 + s.reps / 30) : s.reps);
 
 export const programSummary = (program: Program, types: WorkoutType[], sessions: SessionLog[]) => {
@@ -40,10 +40,11 @@ export const programSummary = (program: Program, types: WorkoutType[], sessions:
     .map(name => {
       const points = own.map(s => best(s, name)).filter(p => p && p.weight > 0) as { score: number; weight: number; reps: number }[];
       const top = points.reduce<(typeof points)[number] | null>((a, p) => (!a || p.score > a.score ? p : a), null);
-      return { name, count: points.length, weight: top?.weight ?? 0, reps: top?.reps ?? 0 };
+      const last = own.filter(s => best(s, name)).at(-1)?.date ?? '';
+      return { name, last, count: points.length, weight: top?.weight ?? 0, reps: top?.reps ?? 0 };
     })
     .filter(l => l.count >= 2)
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last))
     .slice(0, 3);
   return { count: own.length, lifts };
 };
@@ -54,15 +55,35 @@ export interface ReviewItem {
   exercise: Exercise;
   status: ReviewStatus;
   detail: string;
-  /** Meilleure série d'avant → des 2 dernières séances (absent pour un exercice sauté). */
+  /** Force estimée avant → récente (reps si sans charge) ; absent pour un exercice sauté. */
   change?: { from: string; to: string; percent: number };
 }
 
 export const MIN_SESSIONS = 3;
+const GROUP = 3;
+const THRESHOLD = 2; // %, dans les deux sens
+
+type Point = { score: number; key: string };
+
+// Ne se comparent que des séries faites dans les mêmes conditions : matériel, un côté ou deux,
+// méthode suivie, avec ou sans charge. Drop sets et tests de max restent à part.
+const comparable = (session: SessionLog, name: string): Point[] => {
+  const byKey = new Map<string, number>();
+  session.sets
+    .filter(s => norm(s.exerciseName) === norm(name) && s.completed && !s.isWarmup && !s.failed && !s.isTestMax && !s.dropSetStage && !s.timed)
+    .forEach(s => {
+      const variant = resolveSetVariant(s);
+      const key = [variant.equipmentLabel ?? '', variant.unilateral, s.methodUsed ?? 'none', s.weight > 0].join('|');
+      byKey.set(key, Math.max(byKey.get(key) ?? 0, score(s)));
+    });
+  return [...byKey].map(([key, value]) => ({ key, score: value }));
+};
+
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
 /**
- * Tendance de chaque exercice : souvent sauté, sinon (dès 3 séances comparables) les 2 dernières
- * face à celles d'avant : au-dessus = progresse, 3 % en dessous = baisse, sinon stagne.
+ * Évolution de la meilleure série de chaque séance : dès 6 séances comparables, moyenne des 3
+ * dernières face aux 3 précédentes ; de 3 à 5, dernière face à la moyenne d'avant (provisoire).
  */
 export const programTrends = (program: Program, types: WorkoutType[], sessions: SessionLog[]): ReviewItem[] => {
   const own = sessionsOf(program, types, sessions).filter(s => !s.isDeload);
@@ -71,17 +92,25 @@ export const programTrends = (program: Program, types: WorkoutType[], sessions: 
     .flatMap(type => {
       const ofType = own.filter(s => s.workoutTypeId === type.id);
       return type.exercises.flatMap((exercise): ReviewItem[] => {
-        const points = ofType.map(s => best(s, exercise.name)).filter(Boolean) as { score: number; weight: number; reps: number }[];
         const item = (status: ReviewStatus, detail: string, change?: ReviewItem['change']) => [{ typeId: type.id, exercise, status, detail, change }];
-        if (ofType.length >= MIN_SESSIONS && points.length < ofType.length / 2) return item('skipped', `fait ${points.length} fois sur ${ofType.length}`);
-        if (exercise.timed || points.length < MIN_SESSIONS) return [];
-        const top = (list: typeof points) => list.reduce((x, y) => (y.score > x.score ? y : x));
-        const recent = top(points.slice(-2));
-        const before = top(points.slice(0, -2));
-        const change = { from: label(before), to: label(recent), percent: Math.round((recent.score / before.score - 1) * 100) };
-        const detail = `sur ${points.length} séances`;
-        if (recent.score > before.score * 1.01) return item('progress', detail, change);
-        return item(recent.score < before.score * 0.97 ? 'down' : 'stalled', detail, change);
+        const done = ofType.filter(s => s.sets.some(x => norm(x.exerciseName) === norm(exercise.name) && x.completed && !x.isWarmup));
+        if (ofType.length >= MIN_SESSIONS && done.length < ofType.length / 2) return item('skipped', `fait ${done.length} fois sur ${ofType.length}`);
+        if (exercise.timed) return [];
+        const perSession = done.map(s => comparable(s, exercise.name)).filter(p => p.length > 0);
+        // Les conditions de la séance la plus récente servent de référence.
+        const key = perSession.at(-1)?.[0].key;
+        const points = perSession.flatMap(p => p.filter(x => x.key === key).map(x => x.score));
+        if (points.length < MIN_SESSIONS) return [];
+        const full = points.length >= GROUP * 2;
+        const recent = mean(full ? points.slice(-GROUP) : points.slice(-1));
+        const before = mean(full ? points.slice(-GROUP * 2, -GROUP) : points.slice(0, -1));
+        const percent = Math.round((recent / before - 1) * 100);
+        const weighted = key!.endsWith('true');
+        const show = (v: number) => `${String(Math.round(v * 2) / 2).replace('.', ',')} ${weighted ? 'kg' : Math.round(v * 2) / 2 === 1 ? 'rep' : 'reps'}`;
+        const detail = full ? `sur ${points.length} séances` : `provisoire, ${points.length} séances`;
+        const change = { from: show(before), to: show(recent), percent };
+        const exact = (recent / before - 1) * 100;
+        return item(exact > THRESHOLD ? 'progress' : exact < -THRESHOLD ? 'down' : 'stalled', detail, change);
       });
     });
 };

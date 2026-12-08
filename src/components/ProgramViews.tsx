@@ -85,6 +85,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
     <Screen title={program.name} subtitle={period(program)} onBack={() => setOpenId(null)}>
       <div className="glass-card p-3 text-sm space-y-2">
         <div className="flex justify-between"><span>Séances faites</span><b>{summary.count}</b></div>
+        {summary.lifts.length > 0 && <p className="text-xs font-bold text-muted-foreground pt-1">Exercices les plus fréquents</p>}
         {summary.lifts.map(l => (
           <div key={l.name} className="flex justify-between gap-2"><span>{l.name}</span><b className="whitespace-nowrap text-success">{l.weight} kg × {l.reps}</b></div>
         ))}
@@ -123,7 +124,7 @@ export const ProgramReview = ({ data, program, types, onBack }: { data: AppData;
   return (
     <Screen title="Bilan" subtitle={`${programSummary(program, types, data.sessions).count} séances faites`} onBack={onBack}>
       {trends.length === 0 && (
-        <p className="text-sm text-muted-foreground text-center">Pas encore assez de données : il faut 3 séances d’un même exercice.</p>
+        <p className="text-sm text-muted-foreground text-center">Pas encore assez de données : il faut 3 séances d’un même exercice, avec le même matériel.</p>
       )}
       {(['skipped', 'progress', 'stalled', 'down'] as const).map(status => {
         const list = trends.filter(i => i.status === status);
@@ -138,7 +139,7 @@ export const ProgramReview = ({ data, program, types, onBack }: { data: AppData;
                   <span className="min-w-0">
                     {i.exercise.name}
                     <span className="block text-xs text-muted-foreground">
-                      {i.change ? `${i.change.from} → ${i.change.to}` : i.detail}
+                      {i.change ? `${i.change.from} → ${i.change.to} · ${i.detail}` : i.detail}
                     </span>
                   </span>
                   {i.change && (

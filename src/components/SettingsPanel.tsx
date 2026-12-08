@@ -156,7 +156,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // Deload/Sauvegarde sont repliées par défaut pour ne pas surcharger la page — sauf le
   // deload, qui doit rester visible d'emblée s'il y a une action à prendre (deload actif
   // ou recommandé), jamais caché derrière un clic supplémentaire.
-  const [deloadOpen, setDeloadOpen] = useState(() => !!activeDeload || recCriteria.anyTrue);
   // Compte connecté : l'export/import est dans « Mon compte » et « Réinitialiser » n'existe plus (le compte fait foi,
   // se déconnecter efface le téléphone). Sans compte (version de tout le monde, ou déconnectée) : tout reste ici.
   const [onAccount] = useState(() => cloudAccountsAvailable() && hasStoredAccountSession());
@@ -577,7 +576,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
                 key={key}
                 onClick={() => {
                   if (key === 'install') return setInstallOpen(true);
-                  if (key === 'deload') setDeloadOpen(true);
                   setSection(key);
                 }}
                 className="w-full min-h-[52px] px-4 py-2 flex items-center gap-3 text-left text-sm"
@@ -670,126 +668,71 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     </SwipeBackScreen>
 
       {section !== null && (
-        <SwipeBackScreen key={section} fixed onClose={() => setSection(null)} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in">
+        <SwipeBackScreen key={section} fixed onClose={() => setSection(null)} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none">
         <div role="region" aria-label="Réglage">
           <button onClick={() => setSection(null)} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
           {section === 'mode' && (<>
-      {/* Mode d'utilisation : Simple masque RPE, ressenti, méthodes, test 1RM, deload et records
-          de force. Rien n'est supprimé : repasser en Complet les fait réapparaître. */}
-      <div className="glass-card p-4 mb-6">
-        <h3 className="text-sm font-bold text-foreground mb-1">Mode d'utilisation</h3>
-        <p className="text-xs text-muted-foreground mb-3">
-          {simple
-            ? 'Simple : séries, chrono, historique et stats. Les options avancées sont masquées (tes données sont conservées).'
-            : 'Complet : toutes les options (RPE, ressenti, méthodes, test 1RM, deload, records de force).'}
-        </p>
-        <div className="flex gap-2" role="radiogroup" aria-label="Mode d'utilisation">
-          {([['simple', 'Simple'], ['complete', 'Complet']] as const).map(([value, label]) => (
-            <button
-              key={value}
-              role="radio"
-              aria-checked={experienceMode === value}
-              onClick={() => chooseMode(value)}
-              className={`flex-1 touch-target rounded-lg text-sm font-medium transition-all ${
-                experienceMode === value ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Mode d’utilisation</h2>
+            <p className="text-sm text-muted-foreground mb-5">Tu peux changer quand tu veux : rien n’est supprimé.</p>
+            <div className="space-y-3" role="radiogroup" aria-label="Mode d'utilisation">
+              {([
+                ['simple', 'Simple', ['Séries et chrono', 'Historique et statistiques']],
+                ['complete', 'Complet', ['Tout le mode Simple', 'Méthodes 5/3/1, Cluster, EMOM', 'RPE, test 1RM, deload, records']],
+              ] as const).map(([value, label, items]) => (
+                <button key={value} role="radio" aria-checked={experienceMode === value} aria-label={label} onClick={() => chooseMode(value)}
+                  className={`w-full text-left rounded-3xl border p-4 transition-[transform,border-color,background-color] duration-100 active:scale-[0.98] ${experienceMode === value ? 'border-accent-blue bg-accent-blue/10' : 'border-transparent bg-secondary'}`}>
+                  <span className="flex items-center justify-between mb-2">
+                    <span className="text-lg font-bold text-foreground">{label}</span>
+                    {experienceMode === value && <Check size={20} className="text-accent-blue" />}
+                  </span>
+                  {items.map(item => <span key={item} className="block text-sm text-muted-foreground leading-6">{item}</span>)}
+                </button>
+              ))}
+            </div>
           </>)}
           {section === 'profile' && (<>
-      {/* Sexe : utilisé uniquement pour la comparaison "Record de France" / niveau-percentile
-          dans l'historique d'exercice (src/lib/strengthStandards.ts). Purement local,
-          jamais envoyé nulle part. */}
-      <div className="glass-card p-4 mb-6">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <User size={16} className="text-primary" />
-            <h3 className="text-sm font-bold text-foreground">Profil</h3>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {(['F', 'H'] as const).map(g => (
-              <button
-                key={g}
-                onClick={() => setGender(gender === g ? undefined : g)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  gender === g ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
-                }`}
-                aria-pressed={gender === g}
-              >
-                {g === 'F' ? 'Femme' : 'Homme'}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 mb-2">
-          <Scale size={14} className="text-primary" />
-          <span className="text-xs font-medium text-foreground">Bodyweight</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <input
-            type="text"
-            inputMode="decimal"
-            value={bodyWeight}
-            onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))}
-            className="flex-1 bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center"
-            placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : 'ex. 75'}
-            aria-label="Bodyweight (kg)"
-          />
-          <span className="text-sm text-muted-foreground w-8">kg</span>
-        </div>
-        {lastBodyWeightLog && (
-          <p className="text-[10px] text-muted-foreground mt-2">
-            Dernier : {lastBodyWeightLog.weight} kg — {formatDaysSince(lastBodyWeightLog.date)}
-          </p>
-        )}
-      </div>
-
+            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Profil</h2>
+            <p className="text-sm text-muted-foreground mb-5">Reste sur ton téléphone et ton compte, pour comparer tes records.</p>
+            <div className="grid grid-cols-2 gap-1 bg-secondary rounded-2xl p-1 mb-5">
+              {(['F', 'H'] as const).map(g => (
+                <button key={g} onClick={() => setGender(gender === g ? undefined : g)} aria-pressed={gender === g}
+                  className={`touch-target rounded-xl text-sm font-bold transition-[transform,background-color] duration-100 active:scale-[0.97] ${gender === g ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
+                  {g === 'F' ? 'Femme' : 'Homme'}
+                </button>
+              ))}
+            </div>
+            <label className="block rounded-3xl bg-secondary p-4">
+              <span className="block text-sm text-muted-foreground">Poids du corps</span>
+              <span className="flex items-baseline gap-2">
+                <input type="text" inputMode="decimal" value={bodyWeight} onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))}
+                  placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : '75'} aria-label="Bodyweight (kg)"
+                  className="min-w-0 flex-1 bg-transparent text-4xl font-bold tracking-tight tabular-nums text-foreground outline-none" />
+                <span className="text-lg text-muted-foreground">kg</span>
+              </span>
+            </label>
+            {lastBodyWeightLog && (
+              <p className="text-xs text-muted-foreground mt-2 px-1">Dernière pesée : {lastBodyWeightLog.weight} kg, {formatDaysSince(lastBodyWeightLog.date)}</p>
+            )}
           </>)}
           {section === 'goals' && (<>
-      {/* Objectifs — muscu + cardio empilés dans une seule carte plutôt que deux cartes
-          quasi identiques l'une sous l'autre. */}
-      <div className="glass-card p-4 mb-6">
-        <div className="flex items-center gap-2 mb-3">
-          <Target size={16} className="text-primary" />
-          <h3 className="text-sm font-bold text-foreground">Objectifs</h3>
-        </div>
-        <div className="mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-foreground">Séances hebdo</span>
-            <span className="text-sm font-bold text-primary">{weeklyGoal} séances</span>
-          </div>
-          <input
-            type="range"
-            aria-label="Objectif hebdomadaire de séances"
-            min={1}
-            max={7}
-            value={weeklyGoal}
-            onChange={e => setWeeklyGoal(parseInt(e.target.value))}
-            className="w-full accent-primary h-2"
-          />
-        </div>
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-foreground">Cardio hebdo</span>
-            <span className="text-sm font-bold text-accent-blue">{cardioWeeklyGoal} activité{cardioWeeklyGoal > 1 ? 's' : ''}</span>
-          </div>
-          <input
-            type="range"
-            aria-label="Objectif hebdomadaire d'activités cardio"
-            min={0}
-            max={7}
-            value={cardioWeeklyGoal}
-            onChange={e => setCardioWeeklyGoal(parseInt(e.target.value))}
-            className="w-full accent-accent-blue h-2"
-          />
-        </div>
-      </div>
-
+            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Objectifs</h2>
+            <p className="text-sm text-muted-foreground mb-5">Par semaine.</p>
+            {([
+              ['Muscu', 'séances', weeklyGoal, setWeeklyGoal, 1, 'text-primary'],
+              ['Cardio', 'activités', cardioWeeklyGoal, setCardioWeeklyGoal, 0, 'text-accent-blue'],
+            ] as const).map(([label, unit, value, set, min, color]) => (
+              <div key={label} className="rounded-3xl bg-secondary p-4 mb-3 flex items-center gap-3">
+                <span className="flex-1">
+                  <span className="block text-base font-bold text-foreground">{label}</span>
+                  <span className="block text-xs text-muted-foreground">{unit}</span>
+                </span>
+                <button onClick={() => set(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Moins de ${unit}`}
+                  className="w-12 h-12 rounded-full bg-background text-2xl active:scale-90 transition-transform duration-100 disabled:opacity-30">−</button>
+                <span className={`w-8 text-center text-3xl font-bold tabular-nums ${color}`} aria-live="polite">{value}</span>
+                <button onClick={() => set(Math.min(7, value + 1))} disabled={value >= 7} aria-label={`Plus de ${unit}`}
+                  className="w-12 h-12 rounded-full bg-background text-2xl active:scale-90 transition-transform duration-100 disabled:opacity-30">+</button>
+              </div>
+            ))}
           </>)}
           {section === 'rpe' && (<>
       <div className="glass-card p-4 mb-6">
@@ -827,23 +770,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           qu'il y a une action à prendre (deload actif ou recommandé) — jamais caché
           derrière un clic quand ça compte ; le badge "Actif" reste visible même repliée. */}
       {!simple && (
-        <div className="glass-card mb-6 overflow-hidden">
-          <button
-            onClick={() => setDeloadOpen(o => !o)}
-            className="w-full flex items-center justify-between p-4"
-            aria-expanded={deloadOpen}
-          >
-            <div className="flex items-center gap-2">
-              <TrendingDown size={16} className="text-warning" />
-              <h3 className="text-sm font-bold text-foreground">Semaine de deload</h3>
-              {activeDeload && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-warning/15 text-warning">Actif</span>
-              )}
-            </div>
-            <ChevronDown size={16} className={`text-muted-foreground transition-transform ${deloadOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {deloadOpen && (
-            <div className="px-4 pb-4">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground mb-1">Semaine de deload</h2>
+          <p className="text-sm text-muted-foreground mb-5">Une semaine plus légère pour récupérer.{activeDeload && <span className="ml-1 font-bold text-warning">Active</span>}</p>
+          {(
+            <div>
               {activeDeload ? (
                 <>
                   <p className="text-[11px] text-muted-foreground mb-3">
@@ -944,31 +875,25 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
           </>)}
           {section === 'backup' && (<>
-      {/* Backup / Restore — repliée par défaut, ses trois actions n'étant consultées
-          qu'occasionnellement (contrairement au deload, rien ici ne réclame d'attention
-          immédiate au chargement). */}
-      <div className="glass-card mb-6 overflow-hidden">
-        <div className="flex items-center gap-2 p-4">
-          <Database size={16} className="text-primary" />
-          <h3 className="text-sm font-bold text-foreground">{onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour'}</h3>
-        </div>
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight text-foreground mb-5">{onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour'}</h2>
         {(
-          <div className="px-4 pb-4">
-            {!onAccount && (<>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Export / import</p>
-            <p className="text-[11px] text-muted-foreground mb-3">
-              Vos données sont stockées uniquement sur cet appareil. Exportez un fichier pour ne rien perdre.
+          <div className="space-y-3">
+            {!onAccount && (<div className="rounded-3xl bg-secondary/50 p-4">
+            <p className="text-sm font-semibold text-foreground mb-1">Export / import</p>
+            <p className="text-xs leading-relaxed text-muted-foreground mb-3">
+              Tes données sont stockées uniquement sur cet appareil. Exporte un fichier pour ne rien perdre.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={handleExport}
-                className="flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
+                className="flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl min-h-[48px] text-sm font-medium active:scale-95 transition-transform"
               >
                 <Download size={14} /> Exporter
               </button>
               <button
                 onClick={handleImportClick}
-                className="flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
+                className="flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl min-h-[48px] text-sm font-medium active:scale-95 transition-transform"
               >
                 <Upload size={14} /> Importer
               </button>
@@ -980,17 +905,15 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
               onChange={handleImportFile}
               className="hidden"
             />
-            <p className="text-[10px] text-muted-foreground mt-2">
+            <p className="text-xs leading-relaxed text-muted-foreground mt-2">
               {(data.sessions?.length || 0)} séances enregistrées sur cet appareil.
             </p>
-
-            <div className="h-px bg-border my-3" />
-            </>)}
+            </div>)}
 
             {/* Avec un compte, le compte fait foi : la copie de secours reste enregistrée mais n’est plus proposée. */}
-            {!onAccount && (<>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Copie de secours automatique</p>
-            <p className="text-[11px] text-muted-foreground mb-3">
+            {!onAccount && (<div className="rounded-3xl bg-secondary/50 p-4">
+            <p className="text-sm font-semibold text-foreground mb-1">Copie de secours automatique</p>
+            <p className="text-xs leading-relaxed text-muted-foreground mb-3">
               {autoBackup
                 ? `Copie du ${new Date(autoBackup.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${autoBackup.data.sessions?.length || 0} séances. Gardée automatiquement en plus de tes exports, pour annuler un pépin sans fichier à portée de main.`
                 : "Pas encore de copie — elle apparaît dès le prochain enregistrement."}
@@ -998,39 +921,38 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             <button
               onClick={handleRestoreAutoBackup}
               disabled={!autoBackup}
-              className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none"
+              className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl min-h-[48px] text-sm font-medium active:scale-95 transition-transform disabled:opacity-40 disabled:pointer-events-none"
             >
               <Undo2 size={14} /> Restaurer la copie de secours
             </button>
+            </div>)}
 
-            <div className="h-px bg-border my-3" />
-            </>)}
-
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-1.5">Mise à jour</p>
+            <div className="rounded-3xl bg-secondary/50 p-4">
+            <p className="text-sm font-semibold text-foreground mb-2">Mise à jour</p>
             <button
               onClick={handleForceUpdate}
-              className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
+              className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl min-h-[48px] text-sm font-medium active:scale-95 transition-transform"
             >
               <RefreshCw size={14} /> Forcer la mise à jour
             </button>
-            <p className="text-[10px] text-muted-foreground mt-2">
+            <p className="text-xs leading-relaxed text-muted-foreground mt-2">
               Si l'app semble bloquée sur une ancienne version.
             </p>
+            </div>
 
-            {!onAccount && (<>
-            <div className="h-px bg-border my-3" />
+            {!onAccount && (<div className="rounded-3xl bg-secondary/50 p-4">
 
-            <p className="text-[10px] uppercase tracking-wider text-destructive/70 font-semibold mb-1.5">Réinitialiser</p>
+            <p className="text-sm font-semibold text-destructive mb-2">Réinitialiser</p>
             <button
               onClick={handleReset}
-              className="w-full flex items-center justify-center gap-1.5 bg-destructive/10 text-destructive rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
+              className="w-full flex items-center justify-center gap-1.5 bg-destructive/10 text-destructive rounded-xl min-h-[48px] text-sm font-medium active:scale-95 transition-transform"
             >
               <AlertTriangle size={14} /> Réinitialiser l'app
             </button>
-            <p className="text-[10px] text-muted-foreground mt-2">
+            <p className="text-xs leading-relaxed text-muted-foreground mt-2">
               Supprime toutes les données locales et relance l'initialisation. Pense à exporter une sauvegarde avant.
             </p>
-            </>)}
+            </div>)}
           </div>
         )}
       </div>

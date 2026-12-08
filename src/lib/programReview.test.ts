@@ -27,8 +27,17 @@ describe('programReview', () => {
     expect(programTrends(program, types, sessions.slice(0, 3)).find(i => i.exercise.name === 'Couché')?.status).toBe('progress');
     expect(programTrends(program, types, sessions.slice(0, 2))).toEqual([]);
   });
-  it('donne la hausse en question', () => {
-    expect(programTrends(program, types, sessions).find(i => i.exercise.name === 'Couché')?.change).toEqual({ from: '44 kg × 8', to: '48 kg × 8', percent: 9 });
+  it('de 3 à 5 séances : dernière face à la moyenne d’avant, provisoire', () => {
+    const couche = programTrends(program, types, sessions).find(i => i.exercise.name === 'Couché')!;
+    expect(couche).toMatchObject({ status: 'progress', detail: 'provisoire, 5 séances', change: { percent: 12 } });
+  });
+  it('dès 6 séances : moyenne des 3 dernières face aux 3 précédentes', () => {
+    const six = [100, 100, 100, 101, 101, 101].map((w, i) => ({ ...sessions[0], id: `n${i}`, date: `2026-06-0${i + 1}`, sets: [set('Couché', w)] })) as unknown as SessionLog[];
+    expect(programTrends(program, types, six).find(i => i.exercise.name === 'Couché')).toMatchObject({ status: 'stalled', change: { percent: 1 } });
+  });
+  it('ne compare pas deux matériels différents', () => {
+    const mixed = sessions.map((s, i) => ({ ...s, sets: s.sets.map(x => ({ ...x, equipment: i < 3 ? 'barre' : 'halteres' })) })) as unknown as SessionLog[];
+    expect(programTrends(program, types, mixed).find(i => i.exercise.name === 'Couché')).toBeUndefined();
   });
   it('un exercice écrit de deux façons n’apparaît qu’une fois', () => {
     const twice = sessions.map((s, i) => (i % 2 ? { ...s, sets: s.sets.map(x => ({ ...x, exerciseName: `${x.exerciseName.toUpperCase()} ` })) } : s));

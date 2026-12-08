@@ -124,7 +124,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     render(<SettingsPanel data={d as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
     pickMode(clickMode);
-    if (!screen.queryByRole('button', { name: /Enregistrer/ })) { row(/^Objectifs/); fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '5' } }); closeSheet(); }
+    if (!screen.queryByRole('button', { name: /Enregistrer/ })) { row(/^Objectifs/); fireEvent.click(screen.getByRole('button', { name: 'Plus de séances' })); closeSheet(); }
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     return onUpdateData.mock.calls.at(-1)[0];
   };
@@ -151,7 +151,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
     row(/^Objectifs/);
-    fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de séances' }));
     closeSheet();
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].method).toEqual(M531);
