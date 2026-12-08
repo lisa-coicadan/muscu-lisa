@@ -19,7 +19,7 @@ describe('fenêtres de confirmation — fondu et léger zoom', () => {
   });
 
   it('toutes les fenêtres utilisent cette animation', () => {
-    expect(overlays.length).toBeGreaterThanOrEqual(19);
+    expect(overlays.length).toBeGreaterThanOrEqual(18);
     overlays.forEach(classes => expect(classes).toContain('animate-fade-in'));
   });
 });

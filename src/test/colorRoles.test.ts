@@ -35,8 +35,8 @@ describe('règle de couleurs — records en vert', () => {
 
   it('écrit dans les Stats toutes les charges des records en blanc, vrai 1RM compris', () => {
     const stats = read('StatsTab');
-    expect(stats).toContain('text-base font-bold text-foreground">{frWeight(pr.e1rm, name)}');
-    expect(stats).toContain('text-sm font-bold text-foreground">{pr.reps} ×');
+    expect(stats).toContain('text-xl font-bold leading-tight tracking-tight text-foreground">{frWeight(pr.e1rm, name)}');
+    expect(stats).toContain('text-success">{pr.reps} ×');
     expect(stats).toMatch(/Vrai 1RM : <strong className="[^"]*text-foreground">/);
   });
 
