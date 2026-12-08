@@ -352,6 +352,7 @@ export interface AppData {
   bodyWeightLogs: BodyWeightLog[];
   programs?: Program[]; // multi-program support; migrated on load if absent
   activeProgramId?: string | null;
+  rpeLevel?: 'none' | 'best' | 'force' | 'all'; // absent : selon le mode (src/lib/rpeLevel.ts)
   // Optional profile used only for the "Record de France" / niveau-percentile comparison
   // (src/lib/strengthStandards.ts) — genuinely optional, no default/migration needed since
   // every reader already guards on their presence.

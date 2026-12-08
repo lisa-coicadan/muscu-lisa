@@ -15,12 +15,17 @@ const data = {
 const renderPanel = () => {
   const onUpdateData = vi.fn();
   render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+  advanced();
   return onUpdateData;
 };
+
+const advanced = () => fireEvent.click(screen.getByRole('tab', { name: 'Paramètres avancés' }));
+const program = () => fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
 
 describe('Réglages — séances repliées', () => {
   it('masque les exercices à l\'ouverture mais garde le nom et la suppression', () => {
     renderPanel();
+    program();
     expect(screen.queryByDisplayValue('Développé couché')).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('Push')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Supprimer Push' })).toBeInTheDocument();
@@ -29,6 +34,7 @@ describe('Réglages — séances repliées', () => {
 
   it('ouvre une seule séance à la fois demandée', () => {
     renderPanel();
+    program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
     expect(screen.getByDisplayValue('Développé couché')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('Tractions')).not.toBeInTheDocument();
@@ -37,6 +43,7 @@ describe('Réglages — séances repliées', () => {
 
   it('replier ne perd pas une modification, qui est bien enregistrée', () => {
     const onUpdateData = renderPanel();
+    program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
     fireEvent.change(screen.getByDisplayValue('Développé couché'), { target: { value: 'Développé incliné' } });
     fireEvent.click(screen.getByRole('button', { name: 'Replier Push' }));
@@ -47,12 +54,14 @@ describe('Réglages — séances repliées', () => {
   it('ouvre d\'office une séance qu\'on vient d\'ajouter', () => {
     Element.prototype.scrollIntoView = vi.fn(); // absent de jsdom
     renderPanel();
+    program();
     fireEvent.click(screen.getByRole('button', { name: /ajouter un type de séance/i }));
     expect(screen.getByRole('button', { name: 'Replier cette séance' })).toBeInTheDocument();
   });
 
   it('enregistre un poids du corps tapé avec une virgule', () => {
     const onUpdateData = renderPanel();
+    program();
     fireEvent.change(screen.getByLabelText('Bodyweight (kg)'), { target: { value: '62,5' } });
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].bodyWeightLogs.at(-1).weight).toBe(62.5);
@@ -66,6 +75,7 @@ describe('Réglages — export de la sauvegarde', () => {
       share: vi.fn(async () => { throw new DOMException('fermé', 'AbortError'); }),
     });
     render(<><SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} /><Toaster /></>);
+    advanced();
     fireEvent.click(screen.getByRole('button', { name: /sauvegarde et mise à jour/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
     expect(await screen.findByText('Export annulé')).toBeInTheDocument();
@@ -106,6 +116,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
   const saveWith = (d: unknown, clickMode: 'Simple' | 'Complet') => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={d as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    advanced();
     fireEvent.click(screen.getByRole('radio', { name: clickMode }));
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     return onUpdateData.mock.calls.at(-1)[0];
@@ -131,6 +142,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
   it('un compte en Complet qui enregistre sans toucher au mode garde ses méthodes', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    advanced();
     fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].method).toEqual(M531);
@@ -140,6 +152,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Jambes' }));
     expect(screen.getAllByText(/5\/3\/1/).length).toBeGreaterThan(0);
+    advanced();
     fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
     expect(screen.queryByText(/5\/3\/1/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
@@ -149,6 +162,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
   it('le clic sur Simple s\u2019applique tout de suite aux données de l\u2019app, sans « Enregistrer »', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    advanced();
     fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
     const applied = onUpdateData.mock.calls[0][0];
     expect(applied.experienceMode).toBe('simple');
@@ -182,10 +196,26 @@ describe('Réglages — « Comment installer l’app »', () => {
 describe('Réglages — exercice au temps', () => {
   it('« Au temps » est dans les options avancées d’un exercice seul, et s’enregistre', () => {
     const onUpdateData = renderPanel();
+    program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
     fireEvent.click(screen.getByRole('button', { name: /Options avancées/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Au temps/ }));
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].timed).toBe(true);
+  });
+});
+
+describe('Réglages — onglets et choix du RPE', () => {
+  it('ouvre sur « Mon programme » ; le RPE est dans les paramètres avancés et s’enregistre', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={DEFAULT_APP_DATA} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    expect(screen.queryByRole('radio', { name: /aucun rpe/i })).toBeNull();
+    advanced();
+    expect(screen.getByRole('radio', { name: /force : chaque série/i })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: /sur tous les exercices/i }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    expect(screen.getByRole('radio', { name: /sur tous les exercices/i })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les réglages' }));
+    expect(onUpdateData).toHaveBeenLastCalledWith(expect.objectContaining({ rpeLevel: 'all' }));
   });
 });

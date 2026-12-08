@@ -9,6 +9,7 @@ import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { withNameDetectedTags, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experienceMode';
+import { RPE_LEVELS, getRpeLevel } from '@/lib/rpeLevel';
 import { ArrowLeft, Plus, Trash2, EyeOff, Scale, Link2, Link2Off, Download, Upload, Database, AlertTriangle, FileText, Zap, Timer, Clock, Layers, Check, Calculator, TrendingDown, TrendingUp, User, Infinity as InfinityIcon, Pencil, X, RefreshCw, ChevronDown, Repeat, Target, Dumbbell, Undo2, Share } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -121,6 +122,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // Simple / Complet (src/lib/experienceMode.ts) — appliqué à l'enregistrement, comme le reste.
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>(data.experienceMode ?? 'complete');
   const simple = experienceMode === 'simple';
+  const [rpeLevel, setRpeLevel] = useState(data.rpeLevel);
+  const shownRpe = getRpeLevel({ rpeLevel, experienceMode });
+  const [tab, setTab] = useState<'program' | 'advanced'>('program');
   // Méthodes mises de côté par le passage en Simple : Simple efface tout de suite les méthodes des
   // exercices affichés, un retour immédiat en Complet les remet (src/lib/experienceMode.ts).
   const [methodsBackup, setMethodsBackup] = useState<Record<string, ExerciseMethod>>(data.methodsBackup ?? {});
@@ -174,11 +178,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // what save() would have produced if nothing changed, so isDirty below is a plain diff
   // against it instead of needing every one of the many mutators (updateExercise,
   // linkExerciseSuperset, toggleHide, ...) to separately flag a "dirty" flag by hand.
-  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode })).current;
+  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel })).current;
   const isDirty = useMemo(() => {
-    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode });
+    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel });
     return current !== initialSnapshot || bodyWeight.trim() !== '';
-  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, bodyWeight, initialSnapshot]);
+  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel, bodyWeight, initialSnapshot]);
   // window.prompt() is silently disabled by iOS Safari in standalone (home-screen) PWAs —
   // it never shows anything and returns null, so "Nouveau"/"Renommer" would do nothing on
   // her phone. This in-app modal replaces it for both flows.
@@ -522,7 +526,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
       : { workoutTypes: restoreMethods(workoutTypes, methodsBackup), backup: undefined };
     const partial: Partial<AppData> = {
       workoutTypes: modeTypes.workoutTypes, weeklyGoal, cardioWeeklyGoal, programs, activeProgramId,
-      gender, forceExercises, experienceMode, methodsBackup: modeTypes.backup,
+      gender, forceExercises, experienceMode, methodsBackup: modeTypes.backup, rpeLevel,
     };
 
     // Add body weight log if entered
@@ -674,6 +678,23 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         <h1 className="text-xl font-bold text-foreground">Réglages</h1>
       </div>
 
+      <div className="flex gap-1 bg-secondary rounded-2xl p-1 mb-6" role="tablist" aria-label="Sections des réglages">
+        {([['program', 'Mon programme'], ['advanced', 'Paramètres avancés']] as const).map(([value, label]) => (
+          <button
+            key={value}
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}
+            className={`flex-1 touch-target rounded-xl text-sm font-bold transition-colors ${
+              tab === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div hidden={tab !== 'advanced'}>
       {/* Mode d'utilisation : Simple masque RPE, ressenti, méthodes, test 1RM, deload et records
           de force. Rien n'est supprimé : repasser en Complet les fait réapparaître. */}
       <div className="glass-card p-4 mb-6">
@@ -808,7 +829,36 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         </button>
       )}
 
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-2 px-1">Séances</p>
+      <div className="glass-card p-4 mb-6">
+        <h3 className="text-sm font-bold text-foreground mb-1">Noter l’effort (RPE)</h3>
+        <p className="text-xs text-muted-foreground mb-3">Préréglé selon ton mode {simple ? 'Simple' : 'Complet'}.</p>
+        <div className="space-y-2" role="radiogroup" aria-label="Noter l’effort (RPE)">
+          {RPE_LEVELS.map((level, i) => (
+            <button
+              key={level.value}
+              role="radio"
+              aria-checked={shownRpe === level.value}
+              onClick={() => setRpeLevel(level.value)}
+              className={`w-full flex items-center gap-3 rounded-xl px-3 py-2 min-h-[52px] text-left border transition-colors ${
+                shownRpe === level.value ? 'bg-accent-blue/15 border-accent-blue' : 'bg-secondary border-transparent'
+              }`}
+            >
+              <span className="flex items-end gap-0.5 h-5 shrink-0" aria-hidden="true">
+                {[8, 12, 16, 20].map((height, bar) => (
+                  <span key={height} style={{ height }} className={`w-1 rounded-sm ${i > 0 && bar <= i ? 'bg-accent-blue' : 'bg-muted-foreground/30'}`} />
+                ))}
+              </span>
+              <span>
+                <span className="block text-sm font-medium text-foreground">{level.label}</span>
+                <span className="block text-xs text-muted-foreground">{level.detail}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      </div>
+
+      <div hidden={tab !== 'program'}>
 
       {/* Programme actif — multi-program grouping. Sessions history is never filtered
           by program (it stays intact across switches); only the list of active
@@ -1768,7 +1818,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         )}
       </div>
 
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 mb-2 px-1">Avancé</p>
+      </div>
+
+      <div hidden={tab !== 'advanced'}>
 
       {/* Deload manuel — voir src/lib/deload.ts pour la logique (indépendant de la
           recommandation automatique de WorkoutTab). Repliable, mais ouvert par défaut dès
@@ -2002,6 +2054,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         )}
       </div>
 
+
+      </div>
 
       <button
         onClick={save}

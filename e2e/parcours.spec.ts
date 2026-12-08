@@ -54,6 +54,7 @@ test('séance validée, exportée, puis retrouvée après réimport sur un appar
   await expect.poll(async () => (await stored(page)).sessions.length).toBe(2);
 
   await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByRole('tab', { name: 'Paramètres avancés' }).click();
   await page.getByRole('button', { name: /sauvegarde et mise à jour/i }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();

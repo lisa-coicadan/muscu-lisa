@@ -26,6 +26,7 @@ import EffortPicker from './EffortPicker';
 import FeelingPicker from './FeelingPicker';
 import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling, isExplainedSession } from '@/lib/feeling';
 import RpeSlider from './RpeSlider';
+import { getRpeLevel, ratesSetsFor } from '@/lib/rpeLevel';
 import { RAMP_STAGES, FALLBACK_SET_NUMBER, generateRampPlan, generateAssistedRampPlan, generateHeavierStage, generateFallbackStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
 import { roundWeightSmart } from '@/lib/weightRounding';
 import { shouldShowBodyweightReminder, buildBodyweightReminderSnoozePatch } from '@/lib/bodyweightReminder';
@@ -226,6 +227,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const resetAutoTimers = () => { setClusterAutoTimer(true); setEmomAutoCheck(true); };
   // Mode Simple : on masque RPE, ressenti, méthodes de séance, test 1RM et deload (données gardées).
   const simple = isSimpleMode(data);
+  const rpeOff = getRpeLevel(data) === 'none';
   const [methodOverrides, setMethodOverrides] = useState<Record<string, MethodOverride>>({})
   // Session-only unilatéral/équipement override, same pattern as methodOverrides above —
   // Réglages now owns the exercise's PLANNED default (see SettingsPanel's "Options
@@ -1773,7 +1775,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   </div>
                 </div>
                 {/* Le palier se note une fois fait, réussi ou non. */}
-                {set.completed && !simple && (
+                {set.completed && !rpeOff && (
                   <RpeSlider
                     value={set.rpe}
                     onChange={rpe => setSetField(globalIdx, { rpe })}
@@ -1782,7 +1784,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   />
                 )}
               </div>
-              {!simple && stage?.key === 'ouverture' && set.completed && set.rpe !== undefined && getOuvertureGuidance(set.rpe) && (
+              {!rpeOff && stage?.key === 'ouverture' && set.completed && set.rpe !== undefined && getOuvertureGuidance(set.rpe) && (
                 <p className="text-[11px] text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mt-1.5">
                   {getOuvertureGuidance(set.rpe)}
                 </p>
@@ -1861,8 +1863,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // exercise-level number becomes a read-only average of those, shown beside « ⋯ », so
   // there's only one place to actually rate effort.
   const forceRpeSummary = (ex: Exercise): { text: string; color: string } | undefined => {
-    if (simple) return undefined;
-    if (!ratesEachSet(ex.name, data.forceExercises)) return undefined;
+    if (!ratesSetsFor(data, ex.name)) return undefined;
     const rated = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && s.completed && s.rpe !== undefined).map(s => s.rpe!);
     if (rated.length === 0) return undefined;
     const average = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
@@ -1880,13 +1881,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Ailleurs, un mouvement Force est noté série par série.
   // `inMenu` : la même question dans « ⋯ », tant qu'il reste des séries à valider.
   const renderEffortPrompt = (exerciseId: string, showName = false, wholeBlock = false, inMenu = false) => {
-    if (simple) return null;
+    if (rpeOff) return null;
     const own = sets
       .map((set, globalIdx) => ({ ...set, globalIdx }))
       .filter(set => set.exerciseId === exerciseId && !set.isWarmup && !set.isTestMax);
     if (own.length === 0) return null;
     const name = own[0].exerciseName;
-    if (!wholeBlock && ratesEachSet(name, data.forceExercises)) return null;
+    if (!wholeBlock && ratesSetsFor(data, name)) return null;
     const value = exerciseDifficulty[exerciseId];
     // Sur la carte une fois tout validé, dans « ⋯ » avant : jamais aux deux endroits.
     if (own.every(set => set.completed) === inMenu) return null;
@@ -1931,7 +1932,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // échec), sans attendre les autres. Seules les séries faites comptent dans la moyenne.
   const renderSetRpeSlider = (exerciseName: string, globalIdx: number, rowLabel: string) => {
     const set = sets[globalIdx];
-    if (simple || !ratesEachSet(exerciseName, data.forceExercises) || set.isWarmup || !set.completed) return null;
+    if (!ratesSetsFor(data, exerciseName) || set.isWarmup || !set.completed) return null;
     return (
       <RpeSlider
         value={sets[globalIdx].rpe}
@@ -1946,7 +1947,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // she's rated this exercise for the current session, since at that point it's no longer
   // "last time" advice but this session's own number.
   const renderLowRpeBanner = (ex: Exercise) => {
-    if (simple) return null;
+    if (rpeOff) return null;
     if (exerciseDifficulty[ex.id] !== undefined) return null;
     const last = getLastExerciseDifficulty(ex.id);
     // A low RPE during a deload is expected (that's the point of a deload), not a sign
@@ -1983,7 +1984,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     new Set(finalSets.map(s => s.exerciseId)).forEach(exerciseId => {
       const exerciseSets = finalSets.filter(s => s.exerciseId === exerciseId);
       const name = exerciseSets[0]?.exerciseName;
-      if (!name || !ratesEachSet(name, data.forceExercises)) return;
+      if (!name || !ratesSetsFor(data, name)) return;
       // Une note posée sur une série finalement non faite ne compte pas.
       const rated = exerciseSets.filter(s => !s.isWarmup && s.completed && s.rpe !== undefined).map(s => s.rpe!);
       if (rated.length === 0) return;
