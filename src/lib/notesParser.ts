@@ -36,6 +36,8 @@ export interface ParsedExercise {
   method?: '531' | 'cluster' | 'emom';
   /** Cluster: number of mini-sets per set ("3 séries de (3 x 3)" → 3). */
   clusterMiniSets?: number;
+  /** Cluster: répétitions de chaque mini-série telles qu'écrites (« 4+4+4 »). */
+  clusterReps?: number[];
   /** EMOM duration in minutes. */
   emomMinutes?: number;
   dropset?: boolean;
@@ -69,7 +71,7 @@ interface Clause {
 }
 
 type Hints = Partial<
-  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'dropStep' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
+  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'clusterReps' | 'emomMinutes' | 'dropset' | 'dropStep' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
 >;
 
 const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?)\b/i;
@@ -223,16 +225,19 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   if (ca) {
     hints.method = 'cluster';
     hints.clusterMiniSets = parseInt(ca[2], 10);
+    hints.clusterReps = Array(hints.clusterMiniSets).fill(parseInt(ca[3], 10));
     text = text.replace(clusterA, `${ca[1]}x${ca[3]}`);
   } else if (cb) {
     const parts = cb[2].split(/[+/]/).map(p => parseInt(p, 10));
     hints.method = 'cluster';
     hints.clusterMiniSets = parts.length;
+    hints.clusterReps = parts;
     text = text.replace(clusterB, `${cb[1]}x${parts[0]}`);
   } else if (cc) {
     const parts = cc[2].split('+').map(p => parseInt(p, 10));
     hints.method = 'cluster';
     hints.clusterMiniSets = parts.length;
+    hints.clusterReps = parts;
     text = text.replace(clusterC, `${cc[1]}x${parts[0]}`);
   } else if (cd && /\bcluster\b/i.test(text)) {
     // "4 reps, 15 s, 4 reps, 15 s, 4 reps" (+ "faire 3 clusters" or a leading "3 × 12")
@@ -244,6 +249,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
     else if (lead) { sets = parseInt(lead[1], 10); text = text.replace(lead[0], ' '); }
     hints.method = 'cluster';
     hints.clusterMiniSets = repsList.length;
+    hints.clusterReps = repsList;
     text = text.replace(cd[1], `${sets}x${repsList[0]}`);
   }
   if (/\bcluster\b/i.test(text)) {
@@ -254,12 +260,14 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   // EMOM
   if (/\bemom\b/i.test(text)) {
     hints.method = 'emom';
-    const m = text.match(/\bemom\b\s*(\d+)\s*(?:min\w*|['′’])?/i) ?? text.match(/(?:pendant|sur)\s*(\d+)\s*min\w*/i);
+    const m = text.match(/\bemom\b\s*(\d+)\s*(?:min\w*|['′’])?/i) ?? text.match(/(?:pendant|sur)\s*(\d+)\s*min\w*/i)
+      ?? text.match(/(?<![\d.,])(\d+)\s*min(?:utes?)?(?![\p{L}\d])/iu); // « emom squat 10 min »
     if (m) hints.emomMinutes = parseInt(m[1], 10);
     text = text
       .replace(/\bemom\b\s*(?:\d+\s*(?:min\w*|['′’])?)?\s*[,:]?/gi, ' ')
       .replace(/(?:chaque|toutes les|à chaque)\s+minute\s*:?/gi, ' ')
-      .replace(/(?:pendant|sur)\s*\d+\s*min\w*/gi, ' ');
+      .replace(/(?:pendant|sur)\s*\d+\s*min\w*/gi, ' ')
+      .replace(/(?<![\d.,])\d+\s*min(?:utes?)?(?![\p{L}\d])/giu, ' ');
   }
 
   // Unilateral

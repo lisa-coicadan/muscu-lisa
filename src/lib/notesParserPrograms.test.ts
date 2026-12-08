@@ -125,3 +125,17 @@ describe('écritures proches du 5/3/1 et des secondes', () => {
     expect(b).toMatchObject({ name: 'planche', reps: 60, timed: true, supersetGroupId: a.supersetGroupId });
   });
 });
+
+describe('détail des méthodes écrites dans les notes', () => {
+  const methode = (line: string) => buildWorkoutTypes(draftsFromNotes(`Haut\n${line}`), 'complete', 'p')[0].exercises[0];
+
+  it.each(['EMOM 10 min squat', 'emom squat 10 min', 'squat emom 10 minutes'])('%s : 10 minutes, le nom reste « squat »', line => {
+    expect(methode(line)).toMatchObject({ name: 'squat', method: { type: 'emom', durationMinutes: 10 } });
+  });
+
+  it.each([['3x(4+4+4) squat', 3, [4, 4, 4]], ['4 séries de 5+3+2 squat', 4, [5, 3, 2]], ['3 séries de (3 x 3) squat', 3, [3, 3, 3]]])('%s : les mini-séries sont reprises', (line, series, reps) => {
+    const m = methode(line as string).method as { numSeries: number; miniSeries: { reps: number }[] };
+    expect(m.numSeries).toBe(series);
+    expect(m.miniSeries.map(x => x.reps)).toEqual(reps);
+  });
+});

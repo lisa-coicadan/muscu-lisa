@@ -159,10 +159,23 @@ export const dropRejectedLine = (session: DraftSession, line: string): DraftSess
   rejected: session.rejected.filter(l => l !== line),
 });
 
+/** « 3x(4+4+4) » : les mini-séries et le nombre de séries écrits sont repris. Les charges (% du TM)
+ *  viennent du format de référence aux mêmes répétitions, sinon du format uniforme. */
+function writtenCluster(ex: DraftExercise) {
+  const reps = ex.clusterReps;
+  if (!reps?.length) return {};
+  const same = CLUSTER_PRESETS.find(p => p.miniSeries.map(m => m.reps).join() === reps.join());
+  const percentage = CLUSTER_PRESETS[1].miniSeries[0].percentage;
+  return {
+    miniSeries: same?.miniSeries ?? reps.map(r => ({ reps: r, percentage })),
+    ...(ex.sets ? { numSeries: ex.sets } : {}),
+  };
+}
+
 export function methodFor(ex: DraftExercise): ExerciseMethod | undefined {
   const s = ex.settings ?? {};
   if (ex.method === '531') return { type: '531', trainingMax: 0, currentCycle: 1, currentWeek: 1, increment: 2.5, ...s } as ExerciseMethod;
-  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: 0, miniSeries: CLUSTER_PRESETS[1].miniSeries, ...s } as ExerciseMethod;
+  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: 0, miniSeries: CLUSTER_PRESETS[1].miniSeries, ...writtenCluster(ex), ...s } as ExerciseMethod;
   if (ex.method === 'emom') {
     return {
       type: 'emom',
