@@ -37,6 +37,8 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(screen.getByText('Pour garder tes séances, même si tu changes de téléphone.')).toBeTruthy();
     typeIn('Mot de passe', 'abc');
     expect(screen.getByText(/il en manque 5/)).toBeTruthy();
+    expect(fireEvent.pointerDown(screen.getByText('Voir'))).toBe(false); // le champ garde le focus (clavier iPhone)
+    expect(screen.getByText('Voir').closest('label')).toBeNull();
     fireEvent.click(screen.getByText('Voir'));
     expect((screen.getByLabelText('Mot de passe') as HTMLInputElement).type).toBe('text');
     expect(screen.getByText('J’ai déjà un compte')).toBeTruthy();

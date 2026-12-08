@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
 import { METHOD_LABELS } from './OnboardingExercise';
 import { methodFor, type DraftExercise, type MethodSettings } from '@/lib/onboardingProgram';
 import { CLUSTER_PRESETS, getClusterConfig } from '@/lib/cluster';
@@ -9,6 +9,8 @@ import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
 const input = 'h-11 min-w-0 rounded-xl bg-background/60 px-2 text-center text-base font-semibold text-foreground outline-none';
 const chip = (on: boolean) => `touch-target rounded-xl px-3 text-sm active:scale-95 ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9] font-semibold' : 'bg-background/60 text-foreground'}`;
+
+const kg = (v: number) => `${String(v).replace('.', ',')} kg`;
 
 /** Champ à virgule : garde « 92, » pendant la frappe. */
 const Decimal = ({ value, onChange, label, className = 'w-24' }: { value: number; onChange: (v: number) => void; label: string; className?: string }) => {
@@ -67,15 +69,20 @@ const MethodCard = ({ exercise, onChange }: { exercise: DraftExercise; onChange:
       <button type="button" aria-expanded={computing} onClick={() => setComputing(c => !c)} className="touch-target text-sm text-accent-blue">Le calculer</button>
       {computing && (
         <div className="mb-2 rounded-xl bg-secondary/40 p-3">
-          <p className="mb-2 text-sm text-foreground">Note ta meilleure série passée. On estime ton 1RM, puis ton Training Max (90 %).</p>
-          <p className="mb-2 text-xs text-muted-foreground">Tu as déjà fait un 1RM ? Mets-le avec 1 répétition.</p>
+          <p className="mb-2 text-sm text-foreground">Ta meilleure série au {exercise.name} ?</p>
           <div className="flex items-center gap-2">
             <Decimal value={weight} onChange={v => compute(v, reps)} label={`Charge de ta meilleure série : ${exercise.name}`} className="w-20" />
             <span className="text-sm text-muted-foreground">kg ×</span>
             <input inputMode="numeric" aria-label={`Répétitions de ta meilleure série : ${exercise.name}`} value={reps || ''} onChange={e => compute(weight, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0)} className={`${input} w-16`} />
             <span className="text-sm text-muted-foreground">rép.</span>
           </div>
-          {oneRM > 0 && <p className="mt-2 text-sm text-muted-foreground" role="status">1RM estimé : {String(oneRM).replace('.', ',')} kg → Training Max : <b className="whitespace-nowrap text-foreground">{String(estimateTrainingMax(oneRM)).replace('.', ',')} kg</b></p>}
+          {oneRM > 0 && (
+            <div className="mt-3" role="status">
+              <p className="text-sm text-foreground">1RM{reps === 1 ? '' : ' estimé'} : {kg(oneRM)}</p>
+              <p className="flex items-center gap-1 py-1 text-xs text-muted-foreground"><ArrowDown size={14} /> −10 %</p>
+              <p className="text-base font-bold text-[#ff1fa9]">TM estimé : {kg(estimateTrainingMax(oneRM))}</p>
+            </div>
+          )}
         </div>
       )}
       <button type="button" aria-expanded={fine} onClick={() => setFine(f => !f)} className="flex touch-target w-full items-center justify-between border-t border-border text-sm text-foreground">

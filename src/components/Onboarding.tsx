@@ -122,6 +122,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const [weight, setWeight] = useState('');
   const [weeklyGoal, setWeeklyGoal] = useState(WEEKLY_GOAL);
   const [cardioGoal, setCardioGoal] = useState(CARDIO_GOAL);
+  const [tmIndex, setTmIndex] = useState(0); // une page de Training Max par exercice
   const [forcePick, setForcePick] = useState<string[] | null>(null); // null : pas touché, on garde la présélection
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -145,7 +146,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name && x.method === e.method) === k);
   const setSettings = (name: string, method: string, patch: MethodSettings) =>
     setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method === method && e.name === name ? { ...e, settings: { ...e.settings, ...patch } } : e)) })));
-  const missingTM = tmExercises.some(e => e.method === '531' && !(e.settings?.trainingMax > 0));
+  const tmCurrent = tmExercises[tmIndex];
+  const missingTM = tmCurrent?.method === '531' && !(tmCurrent.settings?.trainingMax > 0);
   const dots = (s: Step) => ({ index: Math.max(1, flow.indexOf(s) + 1), total: flow.length });
 
   // Présélection : les mouvements de force déjà présents dans le programme.
@@ -561,7 +563,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           })}
         </div>
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras en ajouter d’autres dans Réglages.</p>
-        <button className={primaryBtn} onClick={() => setStep(tmExercises.length ? 'tm' : 'pret')}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} onClick={() => { setTmIndex(0); setStep(tmExercises.length ? 'tm' : 'pret'); }}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -569,16 +571,15 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Training Max
   if (step === 'tm') {
     return (
-      <Frame onBack={() => setStep('force')} backLabel="Retour" dots={dots('tm')}>
+      <Frame onBack={() => (tmIndex > 0 ? setTmIndex(tmIndex - 1) : setStep('force'))} backLabel="Retour" dots={dots('tm')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Ton Training Max</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
-        <div className="space-y-3 mb-4">
-          {tmExercises.map(e => (
-            <MethodCard key={`${e.method}-${e.name}`} exercise={e} onChange={patch => setSettings(e.name, e.method, patch)} />
-          ))}
+        {tmExercises.length > 1 && <p className="text-center text-xs text-muted-foreground mb-2">Exercice {tmIndex + 1} sur {tmExercises.length}</p>}
+        <div className="mb-4">
+          <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} onChange={patch => setSettings(tmCurrent.name, tmCurrent.method, patch)} />
         </div>
         {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Le Training Max est obligatoire pour le 5/3/1.</p>}
-        <button className={primaryBtn} disabled={missingTM} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else setStep('pret'); }}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }

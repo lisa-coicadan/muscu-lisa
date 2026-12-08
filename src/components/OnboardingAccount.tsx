@@ -46,13 +46,16 @@ export const FloatField = ({
   const [shown, setShown] = useState(false);
   return (
     <div className="mb-2.5">
-      <label className="onb-field">
+      <div className="relative">
+      <label className={`onb-field ${secret ? 'secret' : ''}`}>
         <span className="lab">{label}</span>
         <input {...rest} type={secret ? (shown ? 'text' : 'password') : type} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
-        {secret && (
-          <button type="button" className="see" onClick={() => setShown((s) => !s)}>{shown ? 'Masquer' : 'Voir'}</button>
-        )}
       </label>
+        {/* Hors de l'étiquette, et le champ garde le focus : sur iPhone, le clavier qui se refermait avalait le toucher. */}
+        {secret && (
+          <button type="button" className="see" aria-pressed={shown} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => setShown((s) => !s)}>{shown ? 'Masquer' : 'Voir'}</button>
+        )}
+      </div>
       {error && <p role="alert" className="onb-warn">{error}</p>}
     </div>
   );

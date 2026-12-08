@@ -442,4 +442,25 @@ describe('onboarding — vérification épurée', () => {
     fireEvent.click(u.getByText('Démarrer'));
     expect(u.onComplete.mock.calls[0][0].workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 90, increment: 5 });
   });
+
+  it('cluster et EMOM ont aussi leur page, une par exercice, sans être obligatoires', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nDips 3x8 en cluster\nEMOM squat 10 min');
+    fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
+    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('Exercice 1 sur 2')).toBeTruthy();
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('Exercice 2 sur 2')).toBeTruthy();
+    fireEvent.click(u.getByText('Le calculer'));
+    fireEvent.change(u.getByLabelText(/Charge de ta meilleure série/), { target: { value: '45' } });
+    fireEvent.change(u.getByLabelText(/Répétitions de ta meilleure série/), { target: { value: '1' } });
+    expect(u.getByText('1RM : 45 kg')).toBeTruthy();
+    expect(u.getByText('TM estimé : 40,5 kg')).toBeTruthy();
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('Démarrer')).toBeTruthy();
+  });
 });
