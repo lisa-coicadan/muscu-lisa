@@ -6,6 +6,7 @@ import { AppData, DEFAULT_APP_DATA, SessionLog } from '@/lib/types';
 
 const data: AppData = {
   ...DEFAULT_APP_DATA,
+  forceExercises: ['Squat'],
   workoutTypes: [{
     id: 'wt1', name: 'Squat lourd', color: '189 94% 55%', exercises: [
       { id: 'a', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 80, currentWeek: 3, currentCycle: 5 } },

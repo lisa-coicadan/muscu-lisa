@@ -371,19 +371,18 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                 {groupSupersets(d.exercises).map((g, gi) => {
                   const rows = g.items.map(({ e, k }) => (
                     <li key={k} className="text-sm">
-                      <div className="flex items-baseline justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-x-2">
                         <span className="text-foreground">{e.name}</span>
-                        <span className="text-muted-foreground shrink-0">{specLabel(e)}</span>
-                      </div>
-                      {equipmentKind(e.name) !== 'none' && (
-                        <div className="mt-1">
+                        {equipmentKind(e.name) !== 'none' && (
                           <EquipmentSelect
+                            compact
                             exerciseName={e.name}
                             value={draftEquipment(e)}
                             onChange={v => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, equipment: v ?? null } : x)) })}
                           />
-                        </div>
-                      )}
+                        )}
+                        <span className="ml-auto text-muted-foreground shrink-0">{specLabel(e)}</span>
+                      </div>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {e.method && e.method !== '531' && <span className="onb-chip">{e.method === 'cluster' ? 'Cluster' : 'EMOM'}</span>}
                         {e.method === '531' && <span className="onb-chip">5/3/1</span>}
@@ -397,7 +396,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                           <MissingSpec
                             key={key}
                             exercise={e}
-                            onChange={(sets, reps) => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, sets, reps } : x)) })}
+                            onChange={(sets, reps, maxReps) => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, sets, reps, maxReps } : x)) })}
                           />
                         ) : null;
                       })()}
@@ -439,7 +438,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         </div>
         {drafts.some(d => d.exercises.some(e => e.weight)) && (
           <p className="text-sm text-muted-foreground mb-3 px-1" role="note">
-            Tes charges ne sont pas reprises : elles se préremplissent après ta première séance enregistrée.
+            Charges non reprises : elles arrivent après ta 1re séance.
           </p>
         )}
         {cardio.length > 0 && (
@@ -483,15 +482,16 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
               </button>
             ))}
           </div>
-          <label className="onb-field">
-            <span className="lab">Poids (kg)</span>
-            <input type="text" inputMode="decimal" value={weight} onChange={e => setWeight(sanitizeDecimalInput(e.target.value))} />
+          <label className="onb-field !flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">Poids</span>
+            <input type="text" inputMode="decimal" aria-label="Poids (kg)" className="min-w-0 flex-1 text-center" value={weight} onChange={e => setWeight(sanitizeDecimalInput(e.target.value))} />
+            <span className="text-sm text-muted-foreground">kg</span>
           </label>
         </section>
         <section className="glass-card p-4 mb-3" aria-label="Objectifs par semaine">
           <h3 className="text-foreground font-semibold mb-3">Objectifs par semaine</h3>
-          <GoalSlider label="Musculation" name="Objectif hebdomadaire de séances" min={1} value={weeklyGoal} unit="séance" onChange={setWeeklyGoal} />
-          <GoalSlider label="Cardio" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioGoal} unit="activité" onChange={setCardioGoal} />
+          <GoalSlider label="Musculation" tone="text-[#ff1fa9]" accent="accent-[#ff1fa9]" name="Objectif hebdomadaire de séances" min={1} value={weeklyGoal} unit="séance" onChange={setWeeklyGoal} />
+          <GoalSlider label="Cardio" tone="text-[#22d3ee]" accent="accent-[#22d3ee]" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioGoal} unit="activité" onChange={setCardioGoal} />
         </section>
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras tout modifier dans Réglages.</p>
         {!profileDone && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Choisis Femme ou Homme et indique ton poids pour continuer.</p>}
@@ -557,10 +557,13 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'force') {
     return (
       <Frame onBack={() => setStep('mode')} backLabel="Retour" dots={dots('force')}>
-        <h2 className="text-2xl font-bold text-foreground text-center mb-5">Tes exercices en Force</h2>
-        <div className="onb-tip mb-3">
-          Un exercice coché a son suivi dans <b>Stats</b> : ta charge maximale estimée sur une répétition (1RM), et tes vrais 1RM testés.
-        </div>
+        <h2 className="text-2xl font-bold text-foreground text-center mb-5">Les records à suivre</h2>
+        <p className="text-sm text-foreground mb-2 px-1">Pour chaque exercice coché :</p>
+        <ul className="space-y-1.5 mb-4 px-1">
+          {['Suivi détaillé du RPE', 'Accompagnement au test 1RM', 'Statistiques à part'].map(t => (
+            <li key={t} className="flex gap-2 text-sm text-foreground/90"><Check size={14} className="text-success mt-0.5 shrink-0" />{t}</li>
+          ))}
+        </ul>
         <div className="space-y-2 mb-3" role="group" aria-label="Exercices en Force">
           {FORCE_ELIGIBLE_MOVEMENTS.map(m => {
             const on = forceExercises.includes(m);
@@ -608,20 +611,20 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   );
 };
 
-const GoalSlider = ({ label, name, min, value, unit, onChange }: { label: string; name: string; min: number; value: number; unit: string; onChange: (v: number) => void }) => (
+const GoalSlider = ({ label, name, min, value, unit, tone, accent, onChange }: { tone: string; accent: string; label: string; name: string; min: number; value: number; unit: string; onChange: (v: number) => void }) => (
   <div className="mb-2 last:mb-0">
     <div className="flex items-center justify-between text-sm">
       <span className="text-foreground">{label}</span>
-      <span className="font-bold text-primary">{value} {unit}{value > 1 ? 's' : ''}</span>
+      <span className={`font-bold ${tone}`}>{value} {unit}{value > 1 ? 's' : ''}</span>
     </div>
-    <input type="range" aria-label={name} min={min} max={7} value={value} onChange={e => onChange(parseInt(e.target.value, 10))} className="w-full accent-primary h-11" />
+    <input type="range" aria-label={name} min={min} max={7} value={value} onChange={e => onChange(parseInt(e.target.value, 10))} className={`w-full h-11 ${accent}`} />
   </div>
 );
 
 /** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; on les demande sous l'exercice. */
 const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));
 
-const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (sets: number, reps: number) => void }) => {
+const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (sets: number, reps: number, maxReps?: boolean) => void }) => {
   const num = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g, ''), 10) || 0));
   const unit = exercise.timed ? 'secondes' : 'répétitions';
   // Ce qui manquait au départ est figé : les cases restent là pendant la frappe, puis l'encadré se referme doucement.
@@ -641,7 +644,7 @@ const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises
           {askSets && (
             <label>
               <span>Combien de séries ?</span>
-              <input inputMode="numeric" value={exercise.sets || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(num(e.target.value), exercise.reps)} aria-label={`Séries : ${exercise.name}`} />
+              <input inputMode="numeric" value={exercise.sets || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(num(e.target.value), exercise.reps, exercise.maxReps)} aria-label={`Séries : ${exercise.name}`} />
             </label>
           )}
           {askReps && (
@@ -649,6 +652,18 @@ const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises
               <span>Combien de {unit} ?</span>
               <input inputMode="numeric" value={exercise.reps || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(exercise.sets, num(e.target.value))} aria-label={`${exercise.timed ? 'Secondes' : 'Répétitions'} : ${exercise.name}`} />
             </label>
+          )}
+          {askReps && !exercise.timed && (
+            <button
+              type="button"
+              aria-pressed={!!exercise.maxReps}
+              aria-label={`Au maximum : ${exercise.name}`}
+              tabIndex={closed ? -1 : 0}
+              onClick={() => onChange(exercise.sets, 0, !exercise.maxReps)}
+              className={`touch-target rounded-full border px-4 text-sm ${exercise.maxReps ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}
+            >
+              Max
+            </button>
           )}
         </div>
       </div>
@@ -662,7 +677,7 @@ const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange:
   const [errorFor, setErrorFor] = useState<string | null>(null);
   return (
     <div className="mt-3 rounded-lg border border-border/70 p-3" role="note">
-      <p className="text-xs font-semibold text-foreground">Lignes non comprises ({session.rejected.length})</p>
+      <p className="text-xs font-semibold text-foreground">Lignes à corriger ({session.rejected.length})</p>
       <p className="text-[11px] text-muted-foreground mb-2">Corrige la ligne pour l’ajouter, ou écarte-la. Si tu ne fais rien, elle est écartée.</p>
       <ul className="space-y-3">
         {session.rejected.map(line => (
@@ -677,7 +692,7 @@ const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange:
             {errorFor === line && <p role="alert" className="text-[11px] text-destructive mt-1">Toujours pas compris. Essaie par exemple « Squat 3x8 ».</p>}
             <div className="flex gap-2 mt-1">
               <button
-                className="touch-target px-3 text-sm text-primary"
+                className={`touch-target px-3 text-sm ${recoverLine(session, line, edits[line] ?? line) ? 'text-primary font-semibold' : 'text-muted-foreground'}`}
                 onClick={() => {
                   const next = recoverLine(session, line, edits[line] ?? line);
                   if (next) onChange(next); else setErrorFor(line);

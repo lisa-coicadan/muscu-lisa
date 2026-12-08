@@ -4,7 +4,7 @@ import { SessionLog, SetLog, AppData, resolveProgramName, ExerciseEquipment, EQU
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { comparisonKey } from '@/lib/statsPage';
-import { isForceFocusExercise } from '@/lib/strengthStandards';
+import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
 import { brandMarkSvg } from '@/lib/brandMark';
@@ -248,7 +248,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
     new Set(editSets.map(s => s.exerciseId)).forEach(exerciseId => {
       const exerciseSets = editSets.filter(s => s.exerciseId === exerciseId);
       const exName = exerciseSets[0]?.exerciseName;
-      if (!exName || !isForceFocusExercise({ name: exName })) return;
+      if (!exName || !ratesEachSet(exName, data.forceExercises)) return;
       const rated = exerciseSets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
       if (rated.length === 0) return;
       mergedExerciseDifficulty[exerciseId] = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
@@ -845,7 +845,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                     <Trash2 size={14} />
                   </button>
                 </div>
-                {simple ? null : isForceFocusExercise({ name }) ? (
+                {simple ? null : ratesEachSet(name, data.forceExercises) ? (
                   (() => {
                     const rated = sets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
                     if (rated.length === 0) return null;
@@ -941,7 +941,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: Sessi
                             ))}
                           </select>
                         </div>
-                        {!simple && isForceFocusExercise({ name }) && !s.isWarmup && (
+                        {!simple && ratesEachSet(name, data.forceExercises) && !s.isWarmup && (
                           <RpeSlider
                             value={s.rpe}
                             onChange={rpe => updateEditSetTags(gi, { rpe })}

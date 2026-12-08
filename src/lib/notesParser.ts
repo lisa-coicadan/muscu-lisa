@@ -87,8 +87,14 @@ const low = (a: number, _b: number) => a;
 
 // Strips bullet markers and bracketed fragments (checklist copy-paste artifacts like
 // "[ ]" or "[x]") from a raw line, and collapses the resulting whitespace.
+const REST_PARENS_RE = /\(\s*\d+\s*(?:min(?:utes?)?|mn|m|['’′])\s*(?:\d{1,2}\s*(?:s|sec)?)?\s*\)/gi;
+const dropRestParens = (line: string): string => {
+  const without = line.replace(REST_PARENS_RE, ' ');
+  return /\d/.test(without) ? without : line;
+};
+
 function stripArtifacts(rawLine: string): string {
-  return rawLine
+  return dropRestParens(rawLine)
     .replace(/[✖✕]\uFE0F?/g, 'x')
     .replace(SYMBOLS_RE, '')
     .trim()
@@ -141,6 +147,20 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   let tag: string | undefined;
   let rounds: number | undefined;
 
+  // Pyramides « 15-12-10 » et paliers « 8+8-8+10 » : une série par groupe, on garde le premier nombre ;
+  // un « + » collé entre deux nombres est un dropset. « chaise max 1-1-1-1 » : quatre séries au maximum.
+  text = text.replace(/\bmax\b\s+(1(?:\s*-\s*1)+)\s*$/i, (_m, ones) => `${ones.split('-').length}x max`);
+  text = text.replace(/(?<![\d.,/])(?:(\d+)\s*[x×]\s*)?(\d{1,2}(?:\+\d{1,2})*(?:-\d{1,2}(?:\+\d{1,2})*)+)(?![\d/+]|\s*(?:kg|kilos?|s\b|sec|min|reps?))/gi,
+    (m, sets, seq: string) => {
+      const groups = seq.split('-');
+      const drop = seq.includes('+');
+      if (!drop && (sets || groups.length < 3 || /tempo\s*:?\s*$/i.test(text.slice(0, text.indexOf(m))))) return m;
+      if (drop) hints.dropset = true;
+      return `${sets ?? groups.length}x${parseInt(groups[0], 10)}`;
+    });
+  // « 1' élévations » : une série d'une minute
+  text = text.replace(/^(\d+)\s*['’′](?!\s*\d)/, (_m, n) => `x${+n * 60}s`);
+
   // 5/3/1 (before anything digit-based can misread it)
   if (/\b5\s*\/\s*3\s*\/\s*1\b/.test(text)) {
     hints.method = '531';
@@ -166,7 +186,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   }
 
   // Dropset — drop the whole phrase, including a leading "+" so it isn't read as a superset
-  const dropRe = /(?:[+,;]|\bpuis\b|\bet\b)?\s*(?:(?<![x×*/–-]\s*)(?<![\d.,])\d+\s*)?(?:drop[\s-]?sets?|DS)\b(?:\s+(?:sur|à|a|en)\s+(?:la|le|l')\s*[^,.;()]*)?/gi;
+  const dropRe = /(?:[+,;]|\bpuis\b|\bet\b)?\s*(?:(?<![x×*/–-]\s*)(?<![\d.,])\d+\s*)?(?<![\p{L}])(?:drop[\s-]?sets?|DS)(?![\p{L}])(?:\s+(?:sur|à|a|en)\s+(?:la|le|l')\s*[^,.;()]*)?/giu;
   if (dropRe.test(text)) {
     hints.dropset = true;
     text = text.replace(dropRe, ' ');
@@ -634,6 +654,14 @@ function readLines(text: string): { line: string; blankBefore: boolean }[] {
 
 const normalizeLines = (text: string): string[] => readLines(text).map(l => l.line);
 
+// « * handstand » : dans une liste à puces, un nom court sans chiffre est un exercice (séries à compléter).
+const bareBullets = (text: string): Set<string> => new Set(
+  text.split('\n')
+    .filter(raw => /^\s*[-*•]\s+\S/.test(raw))
+    .map(stripArtifacts)
+    .filter(l => /\p{L}{3}/u.test(l) && !/[\d.:;!?>]/.test(l) && l.split(' ').length <= 5 && !SECTION_RE.test(l) && !USUAL_SESSION_RE.test(l)),
+);
+
 // Links "Superset A1 …" with the next "Superset A2 …" into one pair.
 function linkTaggedSupersets(tagged: { ex: ParsedExercise; tag?: string }[]): void {
   for (let i = 0; i < tagged.length; i++) {
@@ -659,7 +687,7 @@ const isExerciseLine = (line: string) =>
   /\d\s*(?:[x×*]|s[ée]ries?|sets?|reps?|kg)|[x×]\s*\d|\bmax\b/i.test(line) &&
   (parseLine(line)?.exercises.every(e => /\p{L}{2}/u.test(e.name)) ?? false);
 
-function parseLines(lines: string[], number = 1): ParseNotesResult {
+function parseLines(lines: string[], number = 1, bare: Set<string> = new Set()): ParseNotesResult {
   if (lines.length === 0) {
     return { sessionName: null, exercises: [], unrecognizedLines: [] };
   }
@@ -677,11 +705,28 @@ function parseLines(lines: string[], number = 1): ParseNotesResult {
       headerAt.push(tagged.length);
       continue;
     }
+    const joined = line.match(/^\+\s*(.+)$/)?.[1];
+    if (joined) {
+      const a = tagged[tagged.length - 1]?.ex;
+      const b = parseLine(joined)?.exercises;
+      if (a && !a.supersetGroupId && b?.length === 1) {
+        const groupId = `notes-${Math.random().toString(36).slice(2, 10)}`;
+        Object.assign(a, { supersetGroupId: groupId, supersetRole: 'A' });
+        tagged.push({ ex: { ...b[0], sets: a.sets || b[0].sets, supersetGroupId: groupId, supersetRole: 'B' } });
+      } else if (b) {
+        b.forEach(ex => tagged.push({ ex }));
+      } else {
+        unrecognizedLines.push(line);
+      }
+      continue;
+    }
     const parsed = parseLine(line);
     if (parsed) {
       parsed.exercises.forEach(ex => tagged.push({ ex, tag: parsed.exercises.length === 1 ? parsed.tag : undefined }));
     } else if (CARDIO_RE.test(line) || DISTANCE_RE.test(line)) {
       cardioLines.push(line);
+    } else if (bare.has(line)) {
+      tagged.push({ ex: { name: line, sets: 0, reps: 0 } });
     } else {
       unrecognizedLines.push(line);
     }
@@ -707,14 +752,14 @@ function parseLines(lines: string[], number = 1): ParseNotesResult {
 }
 
 export function parseSessionNotes(text: string): ParseNotesResult {
-  return parseLines(normalizeLines(text));
+  return parseLines(normalizeLines(text), 1, bareBullets(text));
 }
 
 // Sub-parts of one session, never a new session.
 const SECTION_RE = /^(?:[ée]chauffement|finisher|retour au calme|[ée]tirements?|bonus|notes?\b|remarques?|superset|SS\b|circuit)/i;
 // Names people give their sessions: recognised even without a blank line above.
 const SESSION_WORD = '(?:push|pull|legs?|jambes?|upper|lower|full ?body|haut du corps|bas du corps|pecs?|pectoraux|dos|[ée]paules?|bras|biceps|triceps|abdos?|fessiers?)';
-const USUAL_SESSION_RE = new RegExp(`^${SESSION_WORD}(?:\\s*(?:\\/|&|\\+|-|et)\\s*${SESSION_WORD})*(?:\\s*(?:\\d|[A-D]))?\\s*(?::|\\(.*\\)|[—–-]\\s.*)?\\s*$`, 'i');
+const USUAL_SESSION_RE = new RegExp(`^${SESSION_WORD}(?:\\s*(?:\\/|&|\\+|-|et)\\s*${SESSION_WORD})*(?:\\s*(?:\\d|[A-D]))?\\s*(?::\\s*(?:\\(.*\\))?|\\(.*\\)|(?:->|→)\\s*.*|[—–-]\\s.*)?\\s*$`, 'i');
 
 const isSessionMarker = (line: string) => SESSION_MARKER_RE.test(line);
 
@@ -729,6 +774,7 @@ const isSessionMarker = (line: string) => SESSION_MARKER_RE.test(line);
 export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   const lines = normalizeLines(text);
   if (lines.length === 0) return [];
+  const bare = bareBullets(text);
 
   const markerStarts = lines.reduce<number[]>((acc, line, i) => {
     if (isSessionMarker(line)) acc.push(i);
@@ -738,7 +784,7 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   if (markerStarts.length >= 2) {
     return markerStarts.map((start, i) => {
       const end = i + 1 < markerStarts.length ? markerStarts[i + 1] : lines.length;
-      return parseLines(lines.slice(start, end), i + 1);
+      return parseLines(lines.slice(start, end), i + 1, bare);
     });
   }
 
@@ -750,7 +796,7 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   if (capsStarts.length >= 2) {
     return capsStarts.map((start, i) => {
       const end = i + 1 < capsStarts.length ? capsStarts[i + 1] : lines.length;
-      return parseLines(lines.slice(start, end), i + 1);
+      return parseLines(lines.slice(start, end), i + 1, bare);
     });
   }
 
@@ -759,7 +805,9 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
   const blankBefore = readLines(text).map(l => l.blankBefore);
   const titleStarts = lines.reduce<number[]>((acc, line, i) => {
     const next = lines[i + 1];
-    if (!next || !(parseLine(next) !== null || CARDIO_RE.test(next) || DISTANCE_RE.test(next))) return acc;
+    if (!next || line.startsWith('+')) return acc;
+    if (!(USUAL_SESSION_RE.test(line) || parseLine(next) !== null || CARDIO_RE.test(next) || DISTANCE_RE.test(next))) return acc;
+    if (bare.has(line)) return acc;
     if (line.length > 60 || /[.;]$/.test(line) || /\d\s*[x×]|[x×]\s*\d|\d\s*kg/i.test(line) || SECTION_RE.test(line)) return acc;
     if (parseLine(line) !== null) return acc;
     if (USUAL_SESSION_RE.test(line) || blankBefore[i]) acc.push(i);
@@ -770,11 +818,11 @@ export function parseMultiSessionNotes(text: string): ParseNotesResult[] {
     return titleStarts.map((start, i) => {
       const end = i + 1 < titleStarts.length ? titleStarts[i + 1] : lines.length;
       // Whatever precedes the first title stays with it rather than being lost.
-      return parseLines(i === 0 ? [lines[start], ...lines.slice(0, start), ...lines.slice(start + 1, end)] : lines.slice(start, end), i + 1);
+      return parseLines(i === 0 ? [lines[start], ...lines.slice(0, start), ...lines.slice(start + 1, end)] : lines.slice(start, end), i + 1, bare);
     });
   }
 
-  return [parseLines(lines)];
+  return [parseLines(lines, 1, bare)];
 }
 
 /** What was written but left out of the programme: said only to someone who wrote it. */

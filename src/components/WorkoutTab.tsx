@@ -12,7 +12,7 @@ import { reweightExercise, setToCopy } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { getDropSetConfig, getDropSetStage } from '@/lib/dropset';
 import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
-import { isForceFocusExercise } from '@/lib/strengthStandards';
+import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { estimateTrainingMax, suggestTrainingMaxesAfterSession, failedLastTimeToo, movementKeyOf } from '@/lib/trainingMax';
@@ -1860,7 +1860,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // there's only one place to actually rate effort.
   const forceRpeSummary = (ex: Exercise): { text: string; color: string } | undefined => {
     if (simple) return undefined;
-    if (!isForceFocusExercise(ex)) return undefined;
+    if (!ratesEachSet(ex.name, data.forceExercises)) return undefined;
     const rated = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && s.completed && s.rpe !== undefined).map(s => s.rpe!);
     if (rated.length === 0) return undefined;
     const average = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
@@ -1884,7 +1884,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       .filter(set => set.exerciseId === exerciseId && !set.isWarmup && !set.isTestMax);
     if (own.length === 0) return null;
     const name = own[0].exerciseName;
-    if (!wholeBlock && isForceFocusExercise({ name })) return null;
+    if (!wholeBlock && ratesEachSet(name, data.forceExercises)) return null;
     const value = exerciseDifficulty[exerciseId];
     // Sur la carte une fois tout validé, dans « ⋯ » avant : jamais aux deux endroits.
     if (own.every(set => set.completed) === inMenu) return null;
@@ -1929,7 +1929,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // échec), sans attendre les autres. Seules les séries faites comptent dans la moyenne.
   const renderSetRpeSlider = (exerciseName: string, globalIdx: number, rowLabel: string) => {
     const set = sets[globalIdx];
-    if (simple || !isForceFocusExercise({ name: exerciseName }) || set.isWarmup || !set.completed) return null;
+    if (simple || !ratesEachSet(exerciseName, data.forceExercises) || set.isWarmup || !set.completed) return null;
     return (
       <RpeSlider
         value={sets[globalIdx].rpe}

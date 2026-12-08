@@ -1,0 +1,46 @@
+import { describe, it, expect } from 'vitest';
+import { draftsFromNotes } from './onboardingProgram';
+import { suggestEquipment } from './equipment';
+
+// Deux programmes réels collés au premier démarrage (08/12/2026).
+const LISTE = "haut du corps 1 : \n\n* handstand \n* 4x chest pull ups ou muscle up élastique\n* 3x10 dips \n* 3x10 rowing bucheron \n* 3x10 curl haltères\n\n\nhaut du corps 2 : \n\n* 4x tractions (lestée puis à vide) \n* 3x10 dev militaire \n* 3x12 élévations latérales\n* 3x12 poulie triceps \n* L sit et gainage banane \n\n\nbas du corps 1 : (squat force, barre libre)\n\n* squat en force\n* 3x10 RDL barre \n* 4x10 hip trust barre\n* 3x15 banc lombaire \n\n\nbas du corps 2 : \n\n* 4x10 fentes bulgares smith \n* 3x10 squat smith pieds avancés \n* 3x10 step up \n* 3x10 leg curl\n";
+const PYRAMIDES = "push -> lundi 11h\n\n* 15-12-10-8 dev couché \n\n+ 8-10-12-15 pompes (2 min)\n\n* 15-12-10 dev incline \n\n+ 10-12-15 dips bancs (1min 30)\n\n* 15-12-10 dev Arnold\n\n+ 1’ élévations latérales (1min 30)\n\n* 3x12 pull over haltère \n\n+ 3x12 thruster aux haltères (1min 30)\n\nlegs -> jeudi 8h\n\n* 10-12-15-20 squat \n\n+ chaise max (1min 30) 1-1-1-1\n\n* 15-12-10 fentes smith \n\n+ 10-12-12+12 goblet squat (2min)\n\n* 12-10-10+10-10+10 leg press (2min)\n* 8+8-8+8-8+8+8 leg extension \n\n+ 3x12 sdt jambe tendu (2min)\n\ndos -> samedi 8h\n\n* 4x8 dead lift (2min) \n* 8+8-8+10-8+12 tirage vertical supination (2min)\n* 3x8 rowing bûcheron (lent)\n\n+ 12-12-8+8 tirage horizontal (2min)\n\n* 12-12-8+8 tirage vertical neutre \n\n+ 3x12 tirage menton barre (1min 30)\n\nfesses -> dimanche 13h\n\n* 6x20 hip trust (1m30)\n* 4x12 fentes marches (1m30)\n* 3x12-12+12 press (2min)\n* 3x12 sdt jambe tendu \n\n+ 10-25-30 abducteur (1m30)\n";
+
+const resume = (texte: string) => draftsFromNotes(texte).map(s => ({ nom: s.name, n: s.exercises.length, rejet: s.rejected }));
+
+describe('notes : listes à puces, pyramides et « + » à la ligne', () => {
+  it('4 séances, y compris les exercices écrits sans chiffres', () => {
+    expect(resume(LISTE)).toEqual([
+      { nom: 'haut du corps 1', n: 5, rejet: [] },
+      { nom: 'haut du corps 2', n: 5, rejet: [] },
+      { nom: 'bas du corps 1', n: 4, rejet: [] },
+      { nom: 'bas du corps 2', n: 4, rejet: [] },
+    ]);
+  });
+
+  it('« pieds » n’est pas un dropset', () => {
+    const e = draftsFromNotes(LISTE)[3].exercises[1];
+    expect(e.name).toBe('squat smith pieds avancés');
+    expect(e.dropset).toBeUndefined();
+  });
+
+  it('aucune ligne perdue dans le programme en pyramides', () => {
+    const d = draftsFromNotes(PYRAMIDES);
+    expect(d.map(s => s.exercises.length)).toEqual([8, 7, 6, 5]);
+    expect(d.flatMap(s => s.rejected)).toEqual([]);
+  });
+
+  it('« + » à la ligne lie en superset ; « 8+8 » est un dropset ; « max 1-1-1-1 » = 4 × max', () => {
+    const [push, legs] = draftsFromNotes(PYRAMIDES);
+    const [a, b] = push.exercises;
+    expect([a.sets, a.reps, a.supersetRole, b.sets, b.reps, b.supersetRole]).toEqual([4, 15, 'A', 4, 8, 'B']);
+    expect(b.supersetGroupId).toBe(a.supersetGroupId);
+    expect(legs.exercises[1]).toMatchObject({ name: 'chaise', sets: 4, maxReps: true });
+    expect(legs.exercises[4]).toMatchObject({ name: 'leg press', sets: 4, reps: 12, dropset: true });
+  });
+
+  it('développé militaire proposé aux haltères, overhead press à la barre', () => {
+    expect(suggestEquipment('dev militaire')).toBe('halteres');
+    expect(suggestEquipment('overhead press')).toBe('barre');
+  });
+});

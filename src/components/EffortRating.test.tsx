@@ -2,11 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
 import SessionSummary from './SessionSummary';
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { AppData, DEFAULT_APP_DATA, Exercise, SessionLog, SetLog } from '@/lib/types';
 
 const curl: Exercise = { id: 'a', name: 'Curl pupitre', sets: 2, reps: 10 };
 const start = (exercises: Exercise[], sessions: SessionLog[] = []) => {
-  const data = { ...DEFAULT_APP_DATA, sessions, workoutTypes: [{ id: 'wt1', name: 'Bras', color: '189 94% 55%', exercises }] } as AppData;
+  // Les mouvements Force sont cochés « à suivre » : seuls ceux-là sont notés série par série.
+  const data = { ...DEFAULT_APP_DATA, forceExercises: [...FORCE_ELIGIBLE_MOVEMENTS], sessions, workoutTypes: [{ id: 'wt1', name: 'Bras', color: '189 94% 55%', exercises }] } as AppData;
   const onSaveSession = vi.fn();
   render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
   fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
@@ -340,5 +342,16 @@ describe('récap — rattrapage des oublis', () => {
     render(<SessionSummary session={session} onSave={vi.fn()} onBack={vi.fn()} />);
     expect(screen.getByText('Comment tu t’es senti·e ?')).toBeInTheDocument();
     expect(screen.queryByText(/RPE de la séance/)).not.toBeInTheDocument();
+  });
+});
+
+describe('exercice Force non coché « à suivre »', () => {
+  it('se note une seule fois, comme les autres', () => {
+    const data = { ...DEFAULT_APP_DATA, forceExercises: [], sessions: [], workoutTypes: [{ id: 'wt1', name: 'Jambes', color: '189 94% 55%', exercises: [{ id: 's', name: 'Squat', sets: 1, reps: 5 }] }] } as AppData;
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    click('Valider Série 1');
+    expect(screen.queryByLabelText(/RPE série/i)).not.toBeInTheDocument();
+    expect(question()).toBeInTheDocument();
   });
 });

@@ -36,6 +36,11 @@ export function isForceFocusExercise(ex: Pick<Exercise, 'name' | 'trainingFocus'
   return FORCE_ELIGIBLE_MOVEMENTS.includes(splitEquipmentVariant(ex.name).base as ForceEligibleMovement);
 }
 
+/** RPE noté série par série : seulement pour les exercices cochés « à suivre » (Lisa, 08/12/2026). */
+export function ratesEachSet(name: string, selected: string[] | undefined): boolean {
+  return !!selected?.includes(splitEquipmentVariant(name).base);
+}
+
 export interface FranceRecordRow {
   gender: Gender;
   categoryLabel: string;

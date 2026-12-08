@@ -29,12 +29,12 @@ describe('onboarding — charges des notes', () => {
     const u = setup({ now: AFTER });
     fireEvent.click(u.getByText('Commencer'));
     pasteAndContinue(u, 'Push\nDéveloppé 3x8 60kg');
-    expect(u.getByText(/Tes charges ne sont pas reprises/)).toBeTruthy();
+    expect(u.getByText(/Charges non reprises/)).toBeTruthy();
     u.unmount();
     const v = setup({ now: AFTER });
     fireEvent.click(v.getByText('Commencer'));
     pasteAndContinue(v, 'Push\nDips 3x8');
-    expect(v.queryByText(/Tes charges ne sont pas reprises/)).toBeNull();
+    expect(v.queryByText(/Charges non reprises/)).toBeNull();
   });
 });
 
@@ -157,7 +157,7 @@ describe('onboarding — notes et vérification', () => {
     expect(u.getByText('Une dernière vérification')).toBeTruthy();
     expect(u.getByText('Développé couché')).toBeTruthy();
     expect(u.getAllByText('3 × 6').length).toBeGreaterThan(0); // 6–10 → on arrondit en bas
-    expect(u.getByText('Lignes non comprises (1)')).toBeTruthy();
+    expect(u.getByText('Lignes à corriger (1)')).toBeTruthy();
     expect(u.getByDisplayValue('Une phrase pas comprise')).toBeTruthy();
     expect(u.getByText('Cardio non ajouté')).toBeTruthy();
     expect(u.getByText('Course 30min')).toBeTruthy();
@@ -181,7 +181,7 @@ describe('onboarding — notes et vérification', () => {
     fireEvent.change(u.getByDisplayValue('Une phrase pas comprise'), { target: { value: 'Gainage 3x10' } });
     fireEvent.click(u.getByText('Ajouter'));
     expect(u.getByText('Gainage')).toBeTruthy();
-    expect(u.queryByText(/Lignes non comprises/)).toBeNull();
+    expect(u.queryByText(/Lignes à corriger/)).toBeNull();
   });
 
   it('une correction toujours incomprise affiche une aide', () => {

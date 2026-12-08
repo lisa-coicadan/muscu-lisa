@@ -96,6 +96,8 @@ export function equipmentKind(name: string): EquipmentKind {
 export function suggestEquipment(name: string): ExerciseEquipment | undefined {
   const written = detectEquipmentFromName(name);
   if (written) return written;
+  // « Développé militaire » se fait d'abord aux haltères ; « overhead press » reste à la barre.
+  if (baseOf(name) === 'Développé militaire' && !/overhead|\bohp\b/i.test(name)) return 'halteres';
   return equipmentKind(name) === 'equipment' ? LIKELY[baseOf(name)]?.[0] : undefined;
 }
 
