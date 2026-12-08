@@ -27,7 +27,7 @@ describe('récap — « Nouveau niveau ! » ignore les tentatives ratées', () =
   });
 
   it('célèbre toujours une vraie barre, même après un ancien échec plus lourd', () => {
-    finish([bench(35), bench(80, true)], [bench(45)]);
+    finish([bench(35), bench(80, true)], [bench(50)]);
     expect(screen.getByText('Nouveau niveau !')).toBeInTheDocument();
   });
 });
