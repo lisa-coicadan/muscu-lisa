@@ -363,3 +363,22 @@ describe('onboarding — profil, objectifs et exercices en Force', () => {
     expect(u.onComplete.mock.calls[0][0].forceExercises).toEqual(['Squat', 'Dips lestés', 'Soulevé de terre']);
   });
 });
+
+describe('onboarding — renommer et ajouter à la vérification', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('le stylo renomme, « Ajouter un exercice » ajoute', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nDips 3x8');
+    fireEvent.click(u.getByRole('button', { name: 'Renommer Dips' }));
+    const nom = u.getByLabelText('Nom de l’exercice : Dips');
+    fireEvent.change(nom, { target: { value: 'Dips machine' } });
+    fireEvent.blur(nom);
+    fireEvent.click(u.getByRole('button', { name: 'Ajouter un exercice à Push' }));
+    fireEvent.change(u.getByLabelText('Nouvel exercice de Push'), { target: { value: 'Squat 3x5' } });
+    fireEvent.click(u.getByText('Ajouter'));
+    expect(u.getByText('Dips machine')).toBeTruthy();
+    expect(u.getByText('Squat')).toBeTruthy();
+  });
+});

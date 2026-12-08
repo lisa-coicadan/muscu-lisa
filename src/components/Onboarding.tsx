@@ -2,7 +2,7 @@ import EquipmentSelect from './EquipmentSelect';
 import { equipmentKind } from '@/lib/equipment';
 import { draftEquipment } from '@/lib/onboardingProgram';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
-import { Check, ChevronLeft, ChevronRight, FileText, Upload } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, FileText, Pencil, Plus, Upload } from 'lucide-react';
 import type { AppData, Gender } from '@/lib/types';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { splitEquipmentVariant } from '@/lib/exerciseNormalize';
@@ -11,7 +11,7 @@ import { loadData, migrateData } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import type { ExperienceMode } from '@/lib/experienceMode';
 import {
-  backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
+  addExercise, backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
   recoverLine, type DraftSession,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -372,7 +372,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                   const rows = g.items.map(({ e, k }) => (
                     <li key={k} className="text-sm">
                       <div className="flex flex-wrap items-center gap-x-2">
-                        <span className="text-foreground">{e.name}</span>
+                        <ExerciseName
+                          name={e.name}
+                          onRename={name => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, name, alternatives: undefined, chosen: undefined } : x)) })}
+                        />
                         {equipmentKind(e.name) !== 'none' && (
                           <EquipmentSelect
                             compact
@@ -426,13 +429,14 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                   ));
                   return g.linked ? (
                     <li key={`g${gi}`} className="onb-superset" aria-label="Superset">
-                      <span className="onb-superset-tag">Superset : enchaînés sans pause</span>
+                      <span className="onb-superset-tag">Superset</span>
                       <ul className="space-y-3">{rows}</ul>
                     </li>
                   ) : rows;
                 })}
               </ul>
               {d.rejected.length > 0 && <RejectedLines session={d} onChange={next => updateDraft(i, next)} />}
+              <AddExercise session={d.name} onAdd={text => updateDraft(i, addExercise(d, text))} />
             </section>
           ))}
         </div>
@@ -621,6 +625,62 @@ const GoalSlider = ({ label, name, min, value, unit, tone, accent, onChange }: {
   </div>
 );
 
+/** Nom d'un exercice reconnu, corrigeable avec le stylo. */
+const ExerciseName = ({ name, onRename }: { name: string; onRename: (name: string) => void }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft?.trim() && draft.trim() !== name) onRename(draft.trim());
+    setDraft(null);
+  };
+  if (draft !== null) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={e => e.key === 'Enter' && commit()}
+        aria-label={`Nom de l’exercice : ${name}`}
+        className="min-h-11 w-full rounded-lg px-3 text-base text-foreground outline-none"
+      />
+    );
+  }
+  return (
+    <span className="inline-flex items-center text-foreground">
+      {name}
+      <button type="button" onClick={() => setDraft(name)} aria-label={`Renommer ${name}`} className="-my-2 flex h-11 w-8 items-center justify-center text-muted-foreground">
+        <Pencil size={13} />
+      </button>
+    </span>
+  );
+};
+
+const AddExercise = ({ session, onAdd }: { session: string; onAdd: (text: string) => void }) => {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null) {
+    return (
+      <button type="button" onClick={() => setText('')} aria-label={`Ajouter un exercice à ${session}`} className="mt-2 flex touch-target items-center gap-1 text-sm text-primary">
+        <Plus size={14} /> Ajouter un exercice
+      </button>
+    );
+  }
+  const submit = () => { onAdd(text); setText(null); };
+  return (
+    <div className="mt-2 flex items-center gap-2">
+      <input
+        autoFocus
+        value={text}
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => e.key === 'Enter' && submit()}
+        placeholder="Squat 3x8"
+        aria-label={`Nouvel exercice de ${session}`}
+        className="min-h-11 min-w-0 flex-1 rounded-lg px-3 text-base text-foreground outline-none"
+      />
+      <button type="button" onClick={submit} className={`touch-target px-2 text-sm ${text.trim() ? 'text-primary font-semibold' : 'text-muted-foreground'}`}>Ajouter</button>
+    </div>
+  );
+};
+
 /** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; on les demande sous l'exercice. */
 const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));
 
@@ -634,9 +694,10 @@ const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises
   const complete = !missingSpec(exercise);
   useEffect(() => {
     if (!complete) { setClosed(false); return; }
-    const t = setTimeout(() => setClosed(true), 800);
+    // « max » est un toucher : rien d'autre à taper, on referme plus vite.
+    const t = setTimeout(() => setClosed(true), exercise.maxReps ? 450 : 800);
     return () => clearTimeout(t);
-  }, [complete]);
+  }, [complete, exercise.maxReps]);
   return (
     <div className={`onb-missing-wrap${closed ? ' closed' : ''}`} aria-hidden={closed || undefined}>
       <div className="onb-missing-inner">

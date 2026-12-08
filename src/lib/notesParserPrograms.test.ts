@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draftsFromNotes } from './onboardingProgram';
+import { addExercise, buildWorkoutTypes, draftsFromNotes } from './onboardingProgram';
 import { suggestEquipment } from './equipment';
 
 // Deux programmes réels collés au premier démarrage (08/12/2026).
@@ -42,5 +42,28 @@ describe('notes : listes à puces, pyramides et « + » à la ligne', () => {
   it('développé militaire proposé aux haltères, overhead press à la barre', () => {
     expect(suggestEquipment('dev militaire')).toBe('halteres');
     expect(suggestEquipment('overhead press')).toBe('barre');
+  });
+});
+
+describe('drop set écrit « 3x10+10 » et ajout à la main', () => {
+  it('3 séries de 10, premier palier à 10 répétitions', () => {
+    const drafts = draftsFromNotes('Legs\n3x10+10 leg press');
+    expect(drafts[0].exercises).toHaveLength(1);
+    expect(drafts[0].exercises[0]).toMatchObject({ name: 'leg press', sets: 3, reps: 10, dropset: true, dropStep: 0 });
+    expect(buildWorkoutTypes(drafts, 'complete', 'p')[0].exercises[0].dropSet).toEqual({ stepReps: 0 });
+  });
+
+  it('un exercice ajouté : lu avec ses chiffres, ou à compléter', () => {
+    const [s] = draftsFromNotes('Legs\nsquat 3x8');
+    expect(addExercise(s, 'dips 3x10').exercises[1]).toMatchObject({ name: 'dips', sets: 3, reps: 10 });
+    expect(addExercise(s, 'handstand').exercises[1]).toMatchObject({ name: 'handstand', sets: 0, reps: 0 });
+    expect(addExercise(s, '  ').exercises).toHaveLength(1);
+  });
+});
+
+describe('superset avec le second exercice à la ligne', () => {
+  it('« + pompes 10 » prend les séries du dessus', () => {
+    const [a, b] = draftsFromNotes('Push\ndev couché 3x8\n+ pompes 10')[0].exercises;
+    expect(b).toMatchObject({ name: 'pompes', sets: 3, reps: 10, supersetRole: 'B', supersetGroupId: a.supersetGroupId });
   });
 });

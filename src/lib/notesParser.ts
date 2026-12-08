@@ -39,6 +39,8 @@ export interface ParsedExercise {
   /** EMOM duration in minutes. */
   emomMinutes?: number;
   dropset?: boolean;
+  /** « 3x10+10 » : répétitions perdues à chaque palier du drop (0 = autant que la série). */
+  dropStep?: number;
   unilateral?: boolean;
   amrap?: boolean;
   /** "Pompes max": as many reps as possible, kept even in Simple mode. */
@@ -66,7 +68,7 @@ interface Clause {
 }
 
 type Hints = Partial<
-  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
+  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'emomMinutes' | 'dropset' | 'dropStep' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
 >;
 
 const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?)\b/i;
@@ -155,9 +157,19 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
       const groups = seq.split('-');
       const drop = seq.includes('+');
       if (!drop && (sets || groups.length < 3 || /tempo\s*:?\s*$/i.test(text.slice(0, text.indexOf(m))))) return m;
-      if (drop) hints.dropset = true;
+      if (drop) {
+        const [from, to] = groups.find(g => g.includes('+'))!.split('+');
+        hints.dropset = true;
+        hints.dropStep = +from - +to;
+      }
       return `${sets ?? groups.length}x${parseInt(groups[0], 10)}`;
     });
+  // « 3x10+10 » collé : 3 séries de 10, drop set avec 10 répétitions au premier palier
+  text = text.replace(/(\d+)\s*[x×]\s*(\d{1,2})\+(\d{1,2})(?:\+\d{1,2})*(?![\d]|\s*(?:kg|kilos?))/i, (_m, n, reps, drop) => {
+    hints.dropset = true;
+    hints.dropStep = +reps - +drop;
+    return `${n}x${reps}`;
+  });
   // « 1' élévations » : une série d'une minute
   text = text.replace(/^(\d+)\s*['’′](?!\s*\d)/, (_m, n) => `x${+n * 60}s`);
 
@@ -708,7 +720,10 @@ function parseLines(lines: string[], number = 1, bare: Set<string> = new Set()):
     const joined = line.match(/^\+\s*(.+)$/)?.[1];
     if (joined) {
       const a = tagged[tagged.length - 1]?.ex;
-      const b = parseLine(joined)?.exercises;
+      let b = parseLine(joined)?.exercises;
+      // « + pompes 10 » : un seul nombre = les répétitions, les séries sont celles du dessus.
+      const only = joined.match(/^(\D*?)(?<![\d.,])(\d{1,3})(\D*)$/);
+      if (!b && a?.sets && only) b = parseLine(`${only[1]} ${only[3]} ${a.sets}x${only[2]}`)?.exercises;
       if (a && !a.supersetGroupId && b?.length === 1) {
         const groupId = `notes-${Math.random().toString(36).slice(2, 10)}`;
         Object.assign(a, { supersetGroupId: groupId, supersetRole: 'A' });

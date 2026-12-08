@@ -98,6 +98,15 @@ export function recoverLine(session: DraftSession, oldLine: string, newLine: str
   };
 }
 
+/** Exercice ajouté à la main : « Squat 3x8 » est lu, un simple nom demandera séries et répétitions. */
+export function addExercise(session: DraftSession, text: string): DraftSession {
+  const line = text.trim();
+  if (!line) return session;
+  const parsed = parseSessionNotes(`x\n${line}`).exercises;
+  const added = parsed.length ? parsed : [{ name: line, sets: 0, reps: 0 }];
+  return { ...session, exercises: [...session.exercises, ...added.map(e => ({ ...e }))] };
+}
+
 export const dropRejectedLine = (session: DraftSession, line: string): DraftSession => ({
   ...session,
   rejected: session.rejected.filter(l => l !== line),
@@ -140,7 +149,7 @@ export function buildWorkoutTypes(drafts: DraftSession[], mode: ExperienceMode, 
         ...(e.unilateral ? { unilateral: true } : {}),
         ...(e.timed ? { timed: true } : {}),
         ...(e.maxReps || (complete && e.amrap) ? { amrap: true } : {}),
-        ...(complete && e.dropset ? { dropSet: {} } : {}),
+        ...(complete && e.dropset ? { dropSet: e.dropStep === undefined ? {} : { stepReps: e.dropStep } } : {}),
         ...(method ? { method } : {}),
       };
       const equipment = draftEquipment(e);
