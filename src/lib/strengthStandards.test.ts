@@ -83,9 +83,9 @@ describe('getLevel / getLevelMessage', () => {
   it('classifies a ratio into the highest tier reached', () => {
     expect(getLevel('H', 'Squat', 1.25)).toBe('intermediaire');
     expect(getLevel('H', 'Squat', 1.8)).toBe('avance');
-    expect(getLevel('H', 'Squat', 2.25)).toBe('elite');
-    expect(getLevel('H', 'Squat', 0.74)).toBeNull();
-    expect(getLevel('H', 'Squat', 0.75)).toBe('debutant');
+    expect(getLevel('H', 'Squat', 2.30)).toBe('elite');
+    expect(getLevel('H', 'Squat', 0.64)).toBeNull();
+    expect(getLevel('H', 'Squat', 0.65)).toBe('debutant');
   });
 
   it('assisté = Débutant, poids du corps = Novice, aux tractions, dips et muscle-up', () => {
@@ -97,11 +97,11 @@ describe('getLevel / getLevelMessage', () => {
   });
 
   it('applique les seuils validés', () => {
-    expect(getLevel('F', 'Squat', 1.00)).toBe('intermediaire');
-    expect(getLevel('F', 'Squat', 0.99)).toBe('novice');
-    expect(getLevel('F', 'Développé couché', 1.14)).toBe('avance');
-    expect(getLevel('F', 'Développé couché', 1.15)).toBe('elite');
-    expect(getLevel('F', 'Soulevé de terre', 2.00)).toBe('elite');
+    expect(getLevel('F', 'Squat', 0.95)).toBe('intermediaire');
+    expect(getLevel('F', 'Squat', 0.94)).toBe('novice');
+    expect(getLevel('F', 'Développé couché', 1.19)).toBe('avance');
+    expect(getLevel('F', 'Développé couché', 1.20)).toBe('elite');
+    expect(getLevel('F', 'Soulevé de terre', 2.20)).toBe('elite');
     expect(getLevel('H', 'Dips lestés', 1.20)).toBe('elite');
     expect(getLevel('F', 'Muscle up', 0.22)).toBe('elite');
     expect(getLevel('H', 'Muscle up', 0.35)).toBe('elite');
@@ -150,8 +150,8 @@ describe('isForceFocusExercise', () => {
 
 describe('getLevelTargets', () => {
   it('arrondit au palier de salle (plus large quand c\'est lourd), jamais sous le seuil', () => {
-    expect(getLevelTargets('F', 'Squat', 51).map(t => t.kg)).toEqual([26, 39, 52.5, 72.5, 92.5]);
-    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([90, 115, 135, 180, 225]);
+    expect(getLevelTargets('F', 'Squat', 51).map(t => t.kg)).toEqual([23, 36, 50, 70, 97.5]);
+    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([77.5, 105, 135, 180, 235]);
     for (const t of getLevelTargets('F', 'Squat', 51)) expect(getLevel('F', 'Squat', t.kg! / 51)).toBe(t.level);
   });
 });

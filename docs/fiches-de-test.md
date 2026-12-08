@@ -453,7 +453,7 @@ Fichiers : `src/components/SavedCheckOverlay.tsx`, `src/components/WorkoutTab.ts
 
 ### T12 · Célébration d'un nouveau niveau
 
-1. Avec `01`, démarre « Street lifting », mets **25 kg** à la première série des Dips lestés et valide cette série.
+1. Avec `01`, démarre « Street lifting », mets **35 kg** à la première série des Dips lestés et valide cette série.
 2. Touche « Terminer la séance ».
 
 **Avec les données de test (`01`) :** le récap doit annoncer « Dips lestés — top 15 %, niveau Avancé » et « Plus que 30 kg » pour le record de France. Réimporte `01` ensuite.

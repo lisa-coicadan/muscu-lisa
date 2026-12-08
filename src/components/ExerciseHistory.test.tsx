@@ -112,7 +112,7 @@ describe('Historique — pop-up des niveaux', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux' }));
     const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
     expect(rows.map(r => r.textContent)).toEqual([
-      'Débutant top 80%15 kg', 'Novice top 60%24 kg', 'Intermédiaire top 40%33 kg', 'Avancé top 15%50 kg', 'Élite top 2-5%70 kg',
+      'Débutant top 80%15 kg', 'Novice top 60%24 kg', 'Intermédiaire top 40%33 kg', 'Avancé top 15%50 kg', 'Élite top 2-5%72.5 kg',
     ]);
     expect(rows.filter(r => r.classList.contains('text-success'))).toEqual([rows[2]]);
   });

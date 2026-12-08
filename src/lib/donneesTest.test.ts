@@ -90,11 +90,11 @@ describe('jeux de données de test', () => {
     expect(methodes.map(e => e.method?.type === '531' && e.method.currentWeek)).toEqual([3, 3, 3]);
   });
 
-  it('01 : « Nouveau niveau ! » se déclenche en mettant 25 kg aux dips', () => {
+  it('01 : « Nouveau niveau ! » se déclenche en mettant 35 kg aux dips', () => {
     const data = jeuComplet(NOW);
     const bw = data.bodyWeightLogs.at(-1)!.weight;
     const avant = record(data, 'Dips lestés');
-    const apres = computeBodyweightAdjustedE1RM({ exerciseName: 'Dips lestés', weight: 25, reps: 6 }, bw);
+    const apres = computeBodyweightAdjustedE1RM({ exerciseName: 'Dips lestés', weight: 35, reps: 6 }, bw);
     expect(getLevel('F', 'Dips lestés', avant / bw)).toBe('avance');
     expect(getLevel('F', 'Dips lestés', apres / bw)).toBe('elite');
   });

@@ -189,25 +189,26 @@ export const LEVEL_LABELS: Record<LevelKey, { name: string; percentLabel: string
 type LevelThresholds = Record<LevelKey, number>;
 
 // -999 : pas de plancher, « Débutant » est atteint même assisté (ou sans répétition stricte).
-// Seuils estimés, validés par Lisa le 08/12/2026 (pas des percentiles mesurés).
+// Seuils estimés, validés par Lisa le 08/12/2026 (pas des percentiles mesurés) : paliers bas
+// accessibles (comparaison entre amis), Élite vers 55-65 % du record de France.
 const NO_FLOOR = -999;
 
 export const LEVEL_THRESHOLDS: Record<Gender, Record<StandardMovement, LevelThresholds>> = {
   F: {
-    'Squat': { debutant: 0.50, novice: 0.75, intermediaire: 1.00, avance: 1.40, elite: 1.80 },
-    'Développé couché': { debutant: 0.25, novice: 0.40, intermediaire: 0.55, avance: 0.80, elite: 1.15 },
-    'Soulevé de terre': { debutant: 0.65, novice: 0.90, intermediaire: 1.15, avance: 1.60, elite: 2.00 },
-    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.15, avance: 0.35, elite: 0.60 },
-    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.25, elite: 0.45 },
+    'Squat': { debutant: 0.45, novice: 0.70, intermediaire: 0.95, avance: 1.35, elite: 1.90 },
+    'Développé couché': { debutant: 0.25, novice: 0.40, intermediaire: 0.55, avance: 0.80, elite: 1.20 },
+    'Soulevé de terre': { debutant: 0.60, novice: 0.85, intermediaire: 1.15, avance: 1.60, elite: 2.20 },
+    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.15, avance: 0.35, elite: 0.70 },
+    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.25, elite: 0.50 },
     'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.12, elite: 0.22 },
   },
   H: {
-    'Squat': { debutant: 0.75, novice: 1.00, intermediaire: 1.25, avance: 1.75, elite: 2.25 },
-    'Développé couché': { debutant: 0.50, novice: 0.75, intermediaire: 1.00, avance: 1.40, elite: 1.80 },
-    'Soulevé de terre': { debutant: 1.00, novice: 1.25, intermediaire: 1.50, avance: 2.00, elite: 2.50 },
-    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.35, avance: 0.75, elite: 1.20 },
-    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.25, avance: 0.50, elite: 0.75 },
-    'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.08, avance: 0.20, elite: 0.35 },
+    'Squat': { debutant: 0.65, novice: 0.90, intermediaire: 1.20, avance: 1.70, elite: 2.30 },
+    'Développé couché': { debutant: 0.45, novice: 0.70, intermediaire: 0.95, avance: 1.30, elite: 1.75 },
+    'Soulevé de terre': { debutant: 0.85, novice: 1.15, intermediaire: 1.50, avance: 2.00, elite: 2.60 },
+    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.30, avance: 0.70, elite: 1.20 },
+    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.20, avance: 0.45, elite: 0.75 },
+    'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.08, avance: 0.18, elite: 0.35 },
   },
 };
 
