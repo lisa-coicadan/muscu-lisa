@@ -174,7 +174,7 @@ Dans les fiches, « Muscu TEST » veut dire « Muscu DEV » (`dev.muscu-lisa.fr`
 4. Dans le calendrier, ouvre le jour d'il y a 4 jours, puis celui d'il y a 30 jours.
 5. Dans Stats, ouvre l'historique du Squat, puis des Dips lestés.
 
-**Attendu :** rien ne déborde de l'écran et rien ne plante. 5/3/1 en semaine 4, cycle 12 : Squat 87,5 / 110 / 130 kg, « sdt » 105 / 130 / 155 kg. Il y a 4 jours : quatre séances et trois activités. Il y a 30 jours : « Séance d'un type supprimé » reste consultable. Cardio « 0/0 ». Squat : pas de record de France pour ta catégorie. Dips : record de France dépassé.
+**Attendu :** rien ne déborde de l'écran et rien ne plante. 5/3/1 en semaine 4, cycle 12 : Squat 87,5 / 110 / 130 kg, « sdt » 105 / 130 / 155 kg. Il y a 4 jours : quatre séances et trois activités. Il y a 30 jours : « Séance d'un type supprimé » reste consultable. Cardio « 0/0 ». Squat : meilleure performance française -120 kg (345 kg). Dips : record de France dépassé.
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
@@ -744,7 +744,7 @@ Fichiers : `src/lib/migration.ts`, `src/components/MigrationNotice.tsx`, `src/Ap
 4. Marque seulement « Le PR » comme raté, puis « Terminer la séance » et enregistre.
 5. Dans Stats, ouvre l'historique du « Squat ». Réimporte `01` ensuite.
 
-**Attendu :** développé couché : record 56,8 kg (55 kg × 1), niveau « Intermédiaire », la barre à 57,5 kg porte « Raté ». Après le squat raté : pas d'encart « Nouveau niveau ! », record du squat toujours à 82,2 kg, la ligne 100 kg porte « Raté ».
+**Attendu :** développé couché : record 56,8 kg (55 kg × 1), niveau « Avancé », la barre à 57,5 kg porte « Raté ». Après le squat raté : pas d'encart « Nouveau niveau ! », record du squat toujours à 82,2 kg, la ligne 100 kg porte « Raté ».
 
 - [ ] ✅ Ça marche et ça me convient
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas

@@ -88,7 +88,7 @@ describe('Historique — niveau et record de France', () => {
     expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument(); // plus dans Progression
     tab('Historique');
     const card = screen.getByLabelText('Niveau');
-    expect(card).toHaveTextContent(/Niveau\s*\S+.*Record de France/);
+    expect(card).toHaveTextContent(/Niveau\s*\S+.*Meilleure performance française/);
     // Avant la liste des séances.
     expect(card.compareDocumentPosition(screen.getByRole('list', { name: 'Séances' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -99,9 +99,17 @@ describe('Historique — niveau et record de France', () => {
     const card = screen.getByLabelText('Niveau');
     expect(card.querySelector('.text-success')).toHaveTextContent(/^top /);
     const record = getFranceRecord('F', 60, 'Développé couché')!;
-    expect(card).toHaveTextContent(`Record de France ${record.categoryLabel} : ${record.recordKg} kg`);
+    expect(card).toHaveTextContent(`Meilleure performance française ${record.categoryLabel} : ${record.recordKg} kg`);
     expect(screen.getByText(`${record.holder}, ${record.year}`)).toHaveClass('block');
     expect(card).not.toHaveTextContent(/Plus que|Basé sur|Tu es dans|Catégorie/);
+  });
+});
+
+describe('Historique — niveau au poids du corps', () => {
+  it('affiche Novice pour une traction sans lest, avec le record de France', () => {
+    show('Tractions lestées', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('t', 'Tractions lestées', 0, 1)])] });
+    tab('Historique');
+    expect(screen.getByLabelText('Niveau')).toHaveTextContent(/Novice.*Record de France -63 kg/);
   });
 });
 

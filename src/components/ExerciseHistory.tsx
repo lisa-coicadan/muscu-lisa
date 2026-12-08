@@ -3,7 +3,7 @@ import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
-import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getRecordLabel, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
@@ -152,6 +152,9 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     if (history.length === 0) return 0;
     return Math.max(...history.map(h => h.e1rm));
   }, [defaultVariantGroups]);
+  // Au poids du corps ou assisté, le 1RM « ajouté » vaut 0 ou moins : il compte quand même.
+  const hasLevelPerf = defaultVariantPR > 0 || (isBodyweightOptionalExercise(base)
+    && defaultVariantGroups.some(g => g.history.some(h => !h.isWarmup && !h.failed)));
   const latestBodyweight = useMemo(() => {
     const logs = data.bodyWeightLogs || [];
     if (logs.length === 0) return null;
@@ -221,7 +224,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const openSession = (isoDate: string) => { setFocusDate(isoDate); setTab('history'); };
 
   const level = (() => {
-    if (!isStandardMovement || defaultVariantPR <= 0 || !data.gender || !latestBodyweight) return null;
+    if (!isStandardMovement || !hasLevelPerf || !data.gender || !latestBodyweight) return null;
     return getLevel(data.gender, base as StandardMovement, defaultVariantPR / latestBodyweight);
   })();
   const franceRecord = isStandardMovement && data.gender && latestBodyweight
@@ -360,7 +363,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             </div>
           ) : (
             <div role="tabpanel" aria-label="Historique">
-              {isStandardMovement && defaultVariantPR > 0 && (
+              {isStandardMovement && hasLevelPerf && (
                 <section className="glass-card mb-3 p-4" aria-label="Niveau">
                   <p className="text-xs text-muted-foreground">Niveau</p>
                   {!data.gender || !latestBodyweight ? (
@@ -375,7 +378,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {franceRecord ? (
-                          <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
+                          <>{getRecordLabel(franceRecord)} {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
                         ) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
                       </p>
                     </>
