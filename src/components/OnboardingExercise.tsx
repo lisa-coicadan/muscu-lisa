@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MoreHorizontal, Trash2 } from 'lucide-react';
+import { Check, Infinity as InfinityIcon, MoreHorizontal, Trash2 } from 'lucide-react';
 import EquipmentSelect from './EquipmentSelect';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { equipmentInDoubt } from '@/lib/equipment';
@@ -13,16 +13,16 @@ export const METHOD_LABELS = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' 
 interface Props {
   session: DraftSession;
   exercise: DraftExercise;
-  /** « 3 × 8 » */
-  spec: string;
   onChange: (next: DraftSession) => void;
 }
 
-const field = 'min-h-11 w-full rounded-lg bg-secondary px-3 text-base text-foreground outline-none';
 const chip = (on: boolean) => `touch-target rounded-full border px-3 text-sm ${on ? 'border-accent-blue bg-accent-blue/15 text-accent-blue' : 'border-border text-foreground'}`;
 
-/** Une ligne de la vérification : le nom, ce qui est réglé en petit dessous, et « ⋯ » pour tout modifier. */
-const ExerciseRow = ({ session, exercise: e, spec, onChange }: Props) => {
+// Zone de toucher de 44 px autour d'une case de 36 px.
+const box = (missing: boolean) => `onb-num text-foreground outline-none ${missing ? 'missing' : ''}`;
+
+/** Un exercice = un bloc : son nom, ses séries et répétitions, son matériel. « ⋯ » pour le reste. */
+const ExerciseRow = ({ session, exercise: e, onChange }: Props) => {
   const [open, setOpen] = useState(false);
   const patch = (p: Partial<DraftExercise>) => onChange(patchExercise(session, e.id, p));
 
@@ -39,28 +39,74 @@ const ExerciseRow = ({ session, exercise: e, spec, onChange }: Props) => {
   const partners = session.exercises.filter(x => x.id !== e.id && !x.supersetGroupId && !x.method);
   const number = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g, ''), 10) || 0));
 
+  const label = e.name || 'exercice';
+  const asksEquipment = equipmentInDoubt(e.name) && !gone;
+
   return (
-    <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <span className="text-foreground">{e.name}</span>
-          {equipmentInDoubt(e.name) && !gone && (
-            <span className={`transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
+    <div className="rounded-2xl bg-secondary/40 px-3 py-1">
+      <div className="flex items-start gap-1">
+        {/* Le nom s'écrit directement ; la copie invisible donne sa hauteur au champ (noms sur deux lignes). */}
+        <div className="grid min-w-0 flex-1 self-center text-base font-medium">
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words py-1">{e.name || ' '}</span>
+          <textarea
+            rows={1}
+            value={e.name}
+            onChange={ev => patch({ name: ev.target.value.replace(/\n/g, ''), alternatives: undefined, chosen: undefined })}
+            onKeyDown={ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }}
+            aria-label={`Nom de l’exercice : ${label}`}
+            placeholder="Nom de l’exercice"
+            className="onb-name col-start-1 row-start-1 resize-none overflow-hidden break-words text-foreground outline-none focus:text-accent-blue"
+          />
+        </div>
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Options de ${label}`} className="touch-target -mr-2 flex shrink-0 items-center justify-center text-muted-foreground active:scale-95">
+          <MoreHorizontal size={20} />
+        </button>
+      </div>
+      <div className="flex min-h-11 flex-wrap items-center gap-x-1.5">
+        {e.method ? (
+          <span className="flex min-h-9 items-center text-sm font-semibold text-[#ff1fa9]">{METHOD_LABELS[e.method]}</span>
+        ) : (
+          <>
+            <input inputMode="numeric" value={e.sets || ''} onChange={ev => patch({ sets: number(ev.target.value) })} aria-label={`Séries : ${label}`} className={box(!e.sets)} />
+            <span className="text-muted-foreground">×</span>
+            <input
+              inputMode="numeric"
+              value={e.maxReps ? '' : e.reps || ''}
+              placeholder={e.maxReps ? 'max' : ''}
+              onChange={ev => patch({ reps: number(ev.target.value), maxReps: undefined })}
+              aria-label={`${e.timed ? 'Secondes' : 'Répétitions'} : ${label}`}
+              className={`${box(!e.reps && !e.maxReps)} placeholder:italic placeholder:text-foreground`}
+            />
+            {e.timed ? (
+              <span className="text-xs text-muted-foreground">sec</span>
+            ) : (
+              <button
+                type="button"
+                aria-pressed={!!e.maxReps}
+                aria-label={`Au maximum : ${label}`}
+                onClick={() => patch({ maxReps: !e.maxReps || undefined, reps: 0 })}
+                className={`flex h-11 w-9 items-center justify-center rounded-xl active:scale-95 ${e.maxReps ? 'text-accent-blue' : 'text-muted-foreground'}`}
+              >
+                <InfinityIcon size={18} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {(tags || asksEquipment) && (
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">{tags}</span>
+          {asksEquipment && (
+            <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
               <EquipmentSelect compact exerciseName={e.name} value={draftEquipment(e)} onChange={v => patch({ equipment: v ?? null })} />
+              <button type="button" onClick={() => patch({ equipment: draftEquipment(e) ?? null })} aria-label={`Valider le matériel : ${label}`} className="-mr-2 flex h-11 w-9 items-center justify-center text-success active:scale-95">
+                <Check size={18} />
+              </button>
             </span>
           )}
         </div>
-        {(e.method || tags) && (
-          <p className={`text-xs text-muted-foreground ${equipmentInDoubt(e.name) && !gone ? '-mt-2' : ''}`}>
-            {e.method && <span className="text-[#ff1fa9]">{METHOD_LABELS[e.method]}</span>}
-            {e.method && tags ? ' · ' : ''}{tags}
-          </p>
-        )}
-      </div>
-      <span className="shrink-0 text-muted-foreground">{spec}</span>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Options de ${e.name}`} className="touch-target -mr-2 flex shrink-0 items-center justify-center text-muted-foreground">
-        <MoreHorizontal size={20} />
-      </button>
+      )}
+      {!tags && !asksEquipment && <div className="h-1" />}
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl" onOpenAutoFocus={ev => ev.preventDefault()}>
@@ -69,29 +115,6 @@ const ExerciseRow = ({ session, exercise: e, spec, onChange }: Props) => {
             <SheetDescription className="sr-only">Options de l’exercice</SheetDescription>
           </SheetHeader>
           <div className="mt-3 space-y-4 text-sm">
-            <label className="block">
-              <span className="text-muted-foreground">Nom</span>
-              <input
-                key={e.name}
-                defaultValue={e.name}
-                onBlur={ev => { const name = ev.target.value.trim(); if (name && name !== e.name) patch({ name, alternatives: undefined, chosen: undefined }); }}
-                onKeyDown={ev => ev.key === 'Enter' && ev.currentTarget.blur()}
-                aria-label={`Nom de l’exercice : ${e.name}`}
-                className={field}
-              />
-            </label>
-            {!e.method && (
-              <div className="grid grid-cols-2 gap-2">
-                <label>
-                  <span className="text-muted-foreground">Séries</span>
-                  <input inputMode="numeric" value={e.sets || ''} onChange={ev => patch({ sets: number(ev.target.value) })} aria-label="Nombre de séries" className={field} />
-                </label>
-                <label>
-                  <span className="text-muted-foreground">{e.timed ? 'Secondes' : 'Répétitions'}</span>
-                  <input inputMode="numeric" value={e.reps || ''} onChange={ev => patch({ reps: number(ev.target.value), maxReps: undefined })} aria-label={e.timed ? 'Nombre de secondes' : 'Nombre de répétitions'} className={field} />
-                </label>
-              </div>
-            )}
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Matériel</span>
               <EquipmentSelect compact exerciseName={e.name} value={draftEquipment(e)} onChange={v => patch({ equipment: v ?? null })} />

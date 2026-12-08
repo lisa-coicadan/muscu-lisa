@@ -41,12 +41,12 @@ describe('onboarding — charges des notes', () => {
 describe('onboarding — « max »', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('s’affiche « 3 × max » sans réclamer de répétitions', () => {
+  it('la case des répétitions affiche « max » sans rien réclamer', () => {
     const u = setup({ now: AFTER });
     fireEvent.click(u.getByText('Commencer'));
     pasteAndContinue(u, 'Push\nTractions 3 x max');
-    expect(u.getByText('3 × max')).toBeTruthy();
-    expect(u.queryByText(/Complète les lignes/)).toBeNull();
+    expect(u.getByLabelText('Répétitions : Tractions').getAttribute('placeholder')).toBe('max');
+    expect(u.queryByText(/Remplis les cases/)).toBeNull();
   });
 });
 
@@ -154,9 +154,9 @@ describe('onboarding — notes et vérification', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u);
-    expect(u.getByText('Une dernière vérification')).toBeTruthy();
-    expect(u.getByText('Développé couché')).toBeTruthy();
-    expect(u.getAllByText('3 × 6').length).toBeGreaterThan(0); // 6–10 → on arrondit en bas
+    expect(u.getByText('Tes séances')).toBeTruthy();
+    expect(u.getByDisplayValue('Développé couché')).toBeTruthy();
+    expect(u.getAllByDisplayValue('6').length).toBeGreaterThan(0); // 6–10 → on arrondit en bas
     expect(u.getByText('Lignes à corriger (1)')).toBeTruthy();
     expect(u.getByDisplayValue('Une phrase pas comprise')).toBeTruthy();
     expect(u.getByText('Cardio non ajouté')).toBeTruthy();
@@ -180,7 +180,7 @@ describe('onboarding — notes et vérification', () => {
     pasteAndContinue(u);
     fireEvent.change(u.getByDisplayValue('Une phrase pas comprise'), { target: { value: 'Gainage 3x10' } });
     fireEvent.click(u.getByText('Ajouter'));
-    expect(u.getByText('Gainage')).toBeTruthy();
+    expect(u.getByDisplayValue('Gainage')).toBeTruthy();
     expect(u.queryByText(/Lignes à corriger/)).toBeNull();
   });
 
@@ -263,7 +263,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     expect(leg.method).toMatchObject({ type: 'emom', durationMinutes: 6 });
   });
 
-  it('un 5/3/1 sans Training Max : « C’est prêt » le rappelle en mode Complet, pas en mode Simple', () => {
+  it('5/3/1 : le Training Max est obligatoire en mode Complet, jamais demandé en mode Simple', () => {
     const go = (complete: boolean) => {
       const u = setup();
       toNotes(u);
@@ -272,14 +272,11 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
       remplirProfil(u);
       if (complete) fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
       fireEvent.click(u.getByText('Continuer'));
-      if (complete) {
-        fireEvent.click(u.getByText('Continuer'));
-        fireEvent.click(u.getByText('Continuer')); // Training Max laissé vide
-      }
+      if (complete) fireEvent.click(u.getByText('Continuer'));
       return u;
     };
     const complet = go(true);
-    expect(complet.getByRole('note').textContent).toMatch(/Training Max : renseigne-le dans Réglages/);
+    expect((complet.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
     complet.unmount();
     expect(go(false).queryByText(/Training Max/)).toBeNull();
   });
@@ -302,19 +299,20 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
 describe('onboarding — ligne incomplète', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('« Leg press 3x » : demande les répétitions sous l’exercice et bloque Continuer jusqu’à la réponse', async () => {
+  it('« Leg press 3x » : la case des répétitions est bleue et vide, et bloque Continuer', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'PUSH\nLeg press 3x\nDips 3x8');
-    expect(u.getByText('3 × ?')).toBeTruthy();
-    expect(u.getByText('Combien de répétitions ?')).toBeTruthy();
-    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(u.getByLabelText('Répétitions : Leg press'), { target: { value: '12' } });
-    expect(u.getByText('3 × 12')).toBeTruthy();
-    // la question ne disparaît pas d'un coup : elle se referme doucement après la frappe
-    expect(u.getByText('Combien de répétitions ?').closest('.onb-missing-wrap')!.classList.contains('closed')).toBe(false);
-    await waitFor(() => expect(u.getByText('Combien de répétitions ?').closest('.onb-missing-wrap')!.classList.contains('closed')).toBe(true), { timeout: 2000 });
-    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(false);
+    const reps = u.getByLabelText('Répétitions : Leg press') as HTMLInputElement;
+    expect(reps.value).toBe('');
+    expect(reps.className).toContain('missing');
+    const bloque = () => (u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled;
+    expect(bloque()).toBe(true);
+    fireEvent.click(u.getByRole('button', { name: 'Au maximum : Leg press' }));
+    expect(bloque()).toBe(false);
+    fireEvent.change(reps, { target: { value: '12' } });
+    expect(reps.value).toBe('12');
+    expect(bloque()).toBe(false);
   });
 });
 
@@ -371,20 +369,16 @@ describe('onboarding — profil, objectifs et exercices en Force', () => {
 describe('onboarding — renommer et ajouter à la vérification', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('« ⋯ » renomme, « Ajouter un exercice » ajoute', () => {
+  it('le nom s’écrit sur la carte, « Ajouter un exercice » ajoute', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\nDips 3x8');
-    fireEvent.click(u.getByRole('button', { name: 'Options de Dips' }));
-    const nom = u.getByLabelText('Nom de l’exercice : Dips');
-    fireEvent.change(nom, { target: { value: 'Dips machine' } });
-    fireEvent.blur(nom);
-    fireEvent.click(u.getByRole('button', { name: 'Close' }));
+    fireEvent.change(u.getByLabelText('Nom de l’exercice : Dips'), { target: { value: 'Dips machine' } });
     fireEvent.click(u.getByRole('button', { name: 'Ajouter un exercice à Push' }));
     fireEvent.change(u.getByLabelText('Nouvel exercice de Push'), { target: { value: 'Squat 3x5' } });
     fireEvent.click(u.getByText('Ajouter'));
-    expect(u.getByText('Dips machine')).toBeTruthy();
-    expect(u.getByText('Squat')).toBeTruthy();
+    expect(u.getByDisplayValue('Dips machine')).toBeTruthy();
+    expect(u.getByDisplayValue('Squat')).toBeTruthy();
   });
 });
 
@@ -395,7 +389,7 @@ describe('onboarding — vérification épurée', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\n3x10+10 leg press\nPull\ntractions 4x');
-    expect(u.getByText('tractions')).toBeVisible();
+    expect(u.getByDisplayValue('tractions')).toBeVisible();
     const titre = (nom: string) => u.getByRole('heading', { name: new RegExp(`^${nom}`) });
     expect(titre('Pull').querySelector('[aria-label="à corriger"]')).toBeTruthy();
     expect(titre('Push').querySelector('[aria-label="à corriger"]')).toBeNull();
@@ -404,6 +398,14 @@ describe('onboarding — vérification épurée', () => {
     fireEvent.click(u.getByRole('button', { name: 'Drop set' }));
     fireEvent.click(u.getByRole('button', { name: 'Close' }));
     expect(u.queryByText('Drop set')).toBeNull();
+  });
+
+  it('✓ valide le matériel proposé, qui disparaît', async () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat 3x5');
+    fireEvent.click(u.getByRole('button', { name: 'Valider le matériel : Squat' }));
+    await waitFor(() => expect(u.queryByRole('button', { name: 'Valider le matériel : Squat' })).toBeNull(), { timeout: 2000 });
   });
 
   it('« ⋯ » : superset, méthode de force en rose et suppression', () => {
@@ -419,7 +421,7 @@ describe('onboarding — vérification épurée', () => {
     expect(u.getByText('EMOM').className).toContain('#ff1fa9');
     fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
     fireEvent.click(u.getByRole('button', { name: /Supprimer/ }));
-    expect(u.queryByText('Curl')).toBeNull();
+    expect(u.queryByDisplayValue('Curl')).toBeNull();
   });
 
   it('le Training Max se saisit dans le parcours et part dans le programme', () => {
@@ -431,10 +433,13 @@ describe('onboarding — vérification épurée', () => {
     fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
     fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Continuer'));
-    fireEvent.change(u.getByRole('spinbutton'), { target: { value: '100' } });
+    fireEvent.click(u.getByText('Le calculer'));
+    fireEvent.change(u.getByLabelText('Charge de ta meilleure série : Squat'), { target: { value: '100' } });
+    fireEvent.change(u.getByLabelText('Répétitions de ta meilleure série : Squat'), { target: { value: '1' } });
+    fireEvent.click(u.getByText('Réglages de la méthode'));
+    fireEvent.change(u.getByLabelText('Ajout par cycle (kg)'), { target: { value: '5' } });
     fireEvent.click(u.getByText('Continuer'));
-    expect(u.queryByText(/renseigne-le dans Réglages/)).toBeNull();
     fireEvent.click(u.getByText('Démarrer'));
-    expect(u.onComplete.mock.calls[0][0].workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 100 });
+    expect(u.onComplete.mock.calls[0][0].workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 90, increment: 5 });
   });
 });

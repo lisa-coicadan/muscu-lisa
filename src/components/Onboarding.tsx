@@ -1,8 +1,8 @@
-import ExerciseRow, { METHOD_LABELS } from './OnboardingExercise';
+import ExerciseRow from './OnboardingExercise';
 import { SortableList, DragHandle } from './SortableBlock';
-import { TrainingMaxField } from './SessionList';
+import MethodCard from './OnboardingMethod';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
-import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Plus, Upload } from 'lucide-react';
 import type { AppData, Exercise, Gender } from '@/lib/types';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
@@ -13,7 +13,7 @@ import { parseBackupFile } from '@/lib/backupFile';
 import type { ExperienceMode } from '@/lib/experienceMode';
 import {
   addExercise, patchExercise, backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
-  recoverLine, type DraftSession,
+  recoverLine, type DraftSession, type MethodSettings,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { parseMultiSessionNotes } from '@/lib/notesParser';
@@ -49,13 +49,6 @@ const autoChoose = (d: DraftSession): DraftSession => ({
 const PUNCHLINE = 'Ton programme, tes charges, tes progrès.';
 const WEEKLY_GOAL = 4;
 const CARDIO_GOAL = 2; // même valeur de départ que dans Réglages
-
-/** « 3 × 8 », « 3 × 45 s », ou « 5/3/1 » pour une ligne 5/3/1 sans séries écrites (jamais « ? × ? »). */
-const specLabel = (e: DraftSession['exercises'][number]): string => {
-  if (e.method === '531' && !e.sets && !e.reps) return '5/3/1';
-  const reps = e.maxReps ? 'max' : e.reps ? (e.timed ? `${e.reps} s` : `${e.reps}`) : '?';
-  return `${e.sets || '?'} × ${reps}`;
-};
 
 const primaryBtn = 'w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-40';
 const secondaryBtn = 'w-full glass-card font-semibold py-4 rounded-2xl touch-target text-lg text-foreground transition-transform active:scale-95';
@@ -121,7 +114,6 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const prominent = backupIsProminent(now);
   const [step, setStep] = useState<Step>('accueil');
   const [notesText, setNotesText] = useState('');
-  const askedRef = useRef(new Set<string>()); // lignes pour lesquelles on a posé la question « combien de répétitions ? »
   const [drafts, setDrafts] = useState<DraftSession[]>([]);
   const [imported, setImported] = useState<AppData | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('simple');
@@ -150,9 +142,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     'pret',
   ];
   // Exercices à méthode, une seule fois par nom : leur Training Max se saisit dans le parcours.
-  const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name) === k);
-  const setTrainingMax = (name: string, trainingMax: number) =>
-    setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method && e.name === name ? { ...e, trainingMax } : e)) })));
+  const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name && x.method === e.method) === k);
+  const setSettings = (name: string, method: string, patch: MethodSettings) =>
+    setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method === method && e.name === name ? { ...e, settings: { ...e.settings, ...patch } } : e)) })));
+  const missingTM = tmExercises.some(e => e.method === '531' && !(e.settings?.trainingMax > 0));
   const dots = (s: Step) => ({ index: Math.max(1, flow.indexOf(s) + 1), total: flow.length });
 
   // Présélection : les mouvements de force déjà présents dans le programme.
@@ -353,11 +346,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     const updateDraft = (i: number, next: DraftSession) => setDrafts(prev => prev.map((d, k) => (k === i ? next : d)));
     const cardio = drafts.flatMap(d => d.cardio);
     const total = countExercises(drafts);
-    const incomplete = drafts.some(d => d.exercises.some(missingSpec));
+    const incomplete = drafts.some(d => d.exercises.some(incompleteExercise));
     return (
       <Frame onBack={() => setStep('notes')} backLabel="Retour à mes notes" dots={dots('verif')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Une dernière vérification</h2>
-        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Vérifie, tu pourras tout modifier ensuite.</p>
+        <h2 className="text-2xl font-bold text-foreground text-center">Tes séances</h2>
+        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Touche un nom ou un chiffre pour le modifier.</p>
         <div className="space-y-4 mb-5">
           {drafts.map((d, i) => (
             <section key={i} className="glass-card p-4" aria-label={d.name}>
@@ -374,17 +367,9 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                 {block => {
                   const rows = block.exerciseIds.map(id => {
                     const e = d.exercises.find(x => x.id === id);
-                    if (missingSpec(e)) askedRef.current.add(id);
                     return (
                       <div key={id} className="text-sm">
-                        <ExerciseRow session={d} exercise={e} spec={specLabel(e)} onChange={next => updateDraft(i, next)} />
-                        {askedRef.current.has(id) && !e.method && (
-                          <MissingSpec
-                            key={`${id}-${e.timed ? 's' : 'r'}`}
-                            exercise={e}
-                            onChange={(sets, reps, maxReps) => updateDraft(i, patchExercise(d, id, { sets, reps, maxReps }))}
-                          />
-                        )}
+                        <ExerciseRow session={d} exercise={e} onChange={next => updateDraft(i, next)} />
                         {e.alternatives && (
                           <fieldset className="mt-2">
                             <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
@@ -411,13 +396,13 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                     );
                   });
                   return (
-                    <div className="flex items-start gap-2 py-0.5">
-                      <DragHandle className="mt-3.5" />
+                    <div className="flex items-start gap-2 py-1">
+                      <DragHandle className="mt-4" />
                       <div className="min-w-0 flex-1">
                         {block.isSuperset ? (
                           <div className="onb-superset" role="group" aria-label="Superset">
                             <span className="onb-superset-tag">Superset</span>
-                            {rows}
+                            <div className="space-y-1">{rows}</div>
                           </div>
                         ) : rows}
                       </div>
@@ -442,7 +427,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             <ul className="mt-2 text-xs text-muted-foreground list-disc pl-5">{cardio.map((l, i) => <li key={i}>{l}</li>)}</ul>
           </div>
         )}
-        {incomplete && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Complète les lignes ci-dessus pour continuer.</p>}
+        {incomplete && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Remplis les cases bleues pour continuer.</p>}
         <button className={primaryBtn} disabled={total === 0 || incomplete} onClick={afterVerif}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
@@ -586,25 +571,20 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     return (
       <Frame onBack={() => setStep('force')} backLabel="Retour" dots={dots('tm')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Ton Training Max</h2>
-        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges. « Recalculer » le trouve depuis une série récente.</p>
-        <div className="space-y-3 mb-3">
+        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
+        <div className="space-y-3 mb-4">
           {tmExercises.map(e => (
-            <section key={e.name} className="glass-card p-4" aria-label={e.name}>
-              <h3 className="text-foreground font-semibold mb-2">{e.name} <span className="text-xs font-normal text-[#ff1fa9]">{METHOD_LABELS[e.method]}</span></h3>
-              <TrainingMaxField trainingMax={e.trainingMax ?? 0} onChange={v => setTrainingMax(e.name, v)} />
-            </section>
+            <MethodCard key={`${e.method}-${e.name}`} exercise={e} onChange={patch => setSettings(e.name, e.method, patch)} />
           ))}
         </div>
-        <p className="text-center text-[11px] text-muted-foreground mb-5">Tu peux laisser vide et le remplir plus tard.</p>
-        <button className={primaryBtn} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
+        {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Le Training Max est obligatoire pour le 5/3/1.</p>}
+        <button className={primaryBtn} disabled={missingTM} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
 
   // ============================================================ Prêt
   const types = imported ? imported.workoutTypes ?? [] : buildWorkoutTypes(drafts, mode, programId.current);
-  // Un 5/3/1 sans Training Max ne donne aucune charge : on le rappelle avant de démarrer.
-  const needsTM = types.some(t => t.exercises.some(e => e.method?.type === '531' && !(e.method.trainingMax > 0)));
   return (
     <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : mode === 'complete' ? (tmExercises.length ? 'tm' : 'force') : 'mode')} backLabel="Retour" dots={dots('pret')}>
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
@@ -615,11 +595,6 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         ))}
         {!imported && <div className="flex justify-between"><b>Mode</b><span className="text-muted-foreground">{mode === 'simple' ? 'Simple' : 'Complet'}</span></div>}
       </div>
-      {needsTM && (
-        <p className="text-sm text-primary mb-5 px-1" role="note">
-          Ton 5/3/1 attend ton Training Max : renseigne-le dans Réglages.
-        </p>
-      )}
       <button className={primaryBtn} onClick={() => onComplete(partial(mode))}>Démarrer</button>
     </Frame>
   );
@@ -661,58 +636,9 @@ const AddExercise = ({ session, onAdd }: { session: string; onAdd: (text: string
   );
 };
 
-/** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; on les demande sous l'exercice. */
+/** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; la case reste bleue et vide. */
 const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));
-
-const MissingSpec = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (sets: number, reps: number, maxReps?: boolean) => void }) => {
-  const num = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g, ''), 10) || 0));
-  const unit = exercise.timed ? 'secondes' : 'répétitions';
-  // Ce qui manquait au départ est figé : les cases restent là pendant la frappe, puis l'encadré se referme doucement.
-  const [askSets] = useState(!exercise.sets);
-  const [askReps] = useState(!exercise.reps && !exercise.maxReps);
-  const [closed, setClosed] = useState(false);
-  const complete = !missingSpec(exercise);
-  useEffect(() => {
-    if (!complete) { setClosed(false); return; }
-    // « max » est un toucher : rien d'autre à taper, on referme plus vite.
-    const t = setTimeout(() => setClosed(true), exercise.maxReps ? 450 : 800);
-    return () => clearTimeout(t);
-  }, [complete, exercise.maxReps]);
-  return (
-    <div className={`onb-missing-wrap${closed ? ' closed' : ''}`} aria-hidden={closed || undefined}>
-      <div className="onb-missing-inner">
-        <div className="onb-missing" role="group" aria-label={`À compléter : ${exercise.name}`}>
-          {askSets && (
-            <label>
-              <span>Combien de séries ?</span>
-              <input inputMode="numeric" value={exercise.sets || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(num(e.target.value), exercise.reps, exercise.maxReps)} aria-label={`Séries : ${exercise.name}`} />
-            </label>
-          )}
-          <div className="flex items-center gap-1">
-          {askReps && (
-            <label>
-              <span>Combien de {unit} ?</span>
-              <input inputMode="numeric" value={exercise.reps || ''} tabIndex={closed ? -1 : 0} onChange={e => onChange(exercise.sets, num(e.target.value))} aria-label={`${exercise.timed ? 'Secondes' : 'Répétitions'} : ${exercise.name}`} />
-            </label>
-          )}
-          {askReps && !exercise.timed && (
-            <button
-              type="button"
-              aria-pressed={!!exercise.maxReps}
-              aria-label={`Au maximum : ${exercise.name}`}
-              tabIndex={closed ? -1 : 0}
-              onClick={() => onChange(exercise.sets, 0, !exercise.maxReps)}
-              className={`touch-target px-2 text-xs italic underline-offset-4 ${exercise.maxReps ? 'text-primary font-semibold underline' : 'text-muted-foreground'}`}
-            >
-              max
-            </button>
-          )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+const incompleteExercise = (e: DraftSession['exercises'][number]) => missingSpec(e) || !e.name.trim();
 
 // Lignes que le lecteur n'a pas comprises : on les montre pour décider de les écarter ou de les corriger.
 const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange: (s: DraftSession) => void }) => {

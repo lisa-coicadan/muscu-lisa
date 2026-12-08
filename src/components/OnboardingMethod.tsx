@@ -1,0 +1,143 @@
+import { useState } from 'react';
+import { ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
+import { METHOD_LABELS } from './OnboardingExercise';
+import { methodFor, type DraftExercise, type MethodSettings } from '@/lib/onboardingProgram';
+import { CLUSTER_PRESETS, getClusterConfig } from '@/lib/cluster';
+import { getDefaultEmomPercentage, getEmomConfig } from '@/lib/emom';
+import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
+import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
+
+const input = 'h-11 min-w-0 rounded-xl bg-background/60 px-2 text-center text-base font-semibold text-foreground outline-none';
+const chip = (on: boolean) => `touch-target rounded-xl px-3 text-sm active:scale-95 ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9] font-semibold' : 'bg-background/60 text-foreground'}`;
+
+/** Champ à virgule : garde « 92, » pendant la frappe. */
+const Decimal = ({ value, onChange, label, className = 'w-24' }: { value: number; onChange: (v: number) => void; label: string; className?: string }) => {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      inputMode="decimal"
+      aria-label={label}
+      value={text ?? (value ? String(value).replace('.', ',') : '')}
+      onChange={e => { const t = sanitizeDecimalInput(e.target.value); setText(t); onChange(parseDecimalInput(t) || 0); }}
+      onBlur={() => setText(null)}
+      className={`${input} ${className}`}
+    />
+  );
+};
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="flex min-h-11 items-center justify-between gap-3">
+    <span className="text-sm text-muted-foreground">{label}</span>
+    <div className="flex items-center gap-1">{children}</div>
+  </div>
+);
+
+const Stepper = ({ label, value, min = 1, onChange }: { label: string; value: number; min?: number; onChange: (v: number) => void }) => (
+  <Row label={label}>
+    <button type="button" aria-label={`${label} : moins`} onClick={() => onChange(Math.max(min, value - 1))} className="touch-target flex items-center justify-center rounded-xl bg-background/60 active:scale-95"><Minus size={16} /></button>
+    <span className="w-8 text-center font-semibold text-foreground">{value}</span>
+    <button type="button" aria-label={`${label} : plus`} onClick={() => onChange(value + 1)} className="touch-target flex items-center justify-center rounded-xl bg-background/60 active:scale-95"><Plus size={16} /></button>
+  </Row>
+);
+
+/** Training Max d'un exercice à méthode, calculable, puis ses réglages fins un niveau plus bas. */
+const MethodCard = ({ exercise, onChange }: { exercise: DraftExercise; onChange: (patch: MethodSettings) => void }) => {
+  const [computing, setComputing] = useState(false);
+  const [fine, setFine] = useState(false);
+  const [weight, setWeight] = useState(0);
+  const [reps, setReps] = useState(0);
+  const method = methodFor(exercise);
+  const oneRM = estimateOneRepMax(weight, reps);
+
+  // La saisie de la série passée remplit le Training Max au fur et à mesure.
+  const compute = (w: number, r: number) => {
+    setWeight(w);
+    setReps(r);
+    const rm = estimateOneRepMax(w, r);
+    if (rm > 0) onChange({ trainingMax: estimateTrainingMax(rm) });
+  };
+
+  return (
+    <section className="glass-card p-4" aria-label={exercise.name}>
+      <h3 className="mb-2 font-semibold text-foreground">{exercise.name} <span className="text-xs font-normal text-[#ff1fa9]">{METHOD_LABELS[exercise.method]}</span></h3>
+      <Row label="Training Max">
+        <Decimal value={method.trainingMax} onChange={v => onChange({ trainingMax: v })} label={`Training Max : ${exercise.name}`} />
+        <span className="w-6 text-sm text-muted-foreground">kg</span>
+      </Row>
+      <button type="button" aria-expanded={computing} onClick={() => setComputing(c => !c)} className="touch-target text-sm text-accent-blue">Le calculer</button>
+      {computing && (
+        <div className="mb-2 rounded-xl bg-secondary/40 p-3">
+          <p className="mb-2 text-sm text-foreground">Note ta meilleure série passée. On estime ton 1RM, puis ton Training Max (90 %).</p>
+          <p className="mb-2 text-xs text-muted-foreground">Tu as déjà fait un 1RM ? Mets-le avec 1 répétition.</p>
+          <div className="flex items-center gap-2">
+            <Decimal value={weight} onChange={v => compute(v, reps)} label={`Charge de ta meilleure série : ${exercise.name}`} className="w-20" />
+            <span className="text-sm text-muted-foreground">kg ×</span>
+            <input inputMode="numeric" aria-label={`Répétitions de ta meilleure série : ${exercise.name}`} value={reps || ''} onChange={e => compute(weight, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0)} className={`${input} w-16`} />
+            <span className="text-sm text-muted-foreground">rép.</span>
+          </div>
+          {oneRM > 0 && <p className="mt-2 text-sm text-muted-foreground" role="status">1RM estimé : {String(oneRM).replace('.', ',')} kg → Training Max : <b className="whitespace-nowrap text-foreground">{String(estimateTrainingMax(oneRM)).replace('.', ',')} kg</b></p>}
+        </div>
+      )}
+      <button type="button" aria-expanded={fine} onClick={() => setFine(f => !f)} className="flex touch-target w-full items-center justify-between border-t border-border text-sm text-foreground">
+        Réglages de la méthode <ChevronDown size={16} className={`text-muted-foreground transition-transform ${fine ? 'rotate-180' : ''}`} />
+      </button>
+      {fine && method.type === '531' && (
+        <div className="space-y-2">
+          <Row label="Ajout par cycle">
+            <Decimal value={method.increment} onChange={v => onChange({ increment: v })} label="Ajout par cycle (kg)" />
+            <span className="w-6 text-sm text-muted-foreground">kg</span>
+          </Row>
+          <Stepper label="Cycle actuel" value={method.currentCycle} onChange={v => onChange({ currentCycle: v })} />
+          <Row label="Semaine">
+            {([1, 2, 3, 4] as const).map(w => (
+              <button key={w} type="button" aria-label={w === 4 ? 'Semaine 4, deload' : `Semaine ${w}`} aria-pressed={method.currentWeek === w} onClick={() => onChange({ currentWeek: w })} className={chip(method.currentWeek === w)}>
+                {w === 4 ? 'D' : `S${w}`}
+              </button>
+            ))}
+          </Row>
+        </div>
+      )}
+      {fine && method.type === 'cluster' && (() => {
+        const config = getClusterConfig(method);
+        const rows = (miniSeries: typeof config.miniSeries) => onChange({ miniSeries });
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1">
+              {CLUSTER_PRESETS.map(p => <button key={p.key} type="button" onClick={() => rows(p.miniSeries)} className={chip(false)}>{p.label}</button>)}
+            </div>
+            <Stepper label="Séries" value={config.numSeries} onChange={v => onChange({ numSeries: v })} />
+            {config.miniSeries.map((m, i) => (
+              <div key={i} className="flex items-center gap-1 text-sm text-muted-foreground">
+                <Decimal value={m.reps} onChange={v => rows(config.miniSeries.map((x, k) => (k === i ? { ...x, reps: Math.round(v) } : x)))} label={`Répétitions, mini-série ${i + 1}`} className="w-14" />
+                rép. à
+                <Decimal value={Math.round(m.percentage * 1000) / 10} onChange={v => rows(config.miniSeries.map((x, k) => (k === i ? { ...x, percentage: v / 100 } : x)))} label={`Pourcentage, mini-série ${i + 1}`} className="w-16" />
+                %
+                {config.miniSeries.length > 1 && (
+                  <button type="button" aria-label={`Supprimer la mini-série ${i + 1}`} onClick={() => rows(config.miniSeries.filter((_, k) => k !== i))} className="touch-target ml-auto flex items-center justify-center"><Trash2 size={16} /></button>
+                )}
+              </div>
+            ))}
+            <button type="button" onClick={() => rows([...config.miniSeries, { reps: 2, percentage: 0.85 }])} className="touch-target text-sm text-accent-blue">Ajouter une mini-série</button>
+            <Row label="Repos entre mini-séries (s)"><Decimal value={config.restMiniSeries} onChange={v => onChange({ restMiniSeries: Math.round(v) })} label="Repos entre mini-séries (s)" className="w-20" /></Row>
+            <Row label="Repos entre séries (s)"><Decimal value={config.restSeries} onChange={v => onChange({ restSeries: Math.round(v) })} label="Repos entre séries (s)" className="w-20" /></Row>
+          </div>
+        );
+      })()}
+      {fine && method.type === 'emom' && (() => {
+        const config = getEmomConfig(method);
+        // Comme dans Réglages : changer la durée ou les répétitions repropose le pourcentage.
+        const set = (durationMinutes: number, repsPerMinute: number) =>
+          onChange({ durationMinutes, repsPerMinute, percentage: getDefaultEmomPercentage(durationMinutes, repsPerMinute) });
+        return (
+          <div className="space-y-2">
+            <Stepper label="Durée (min)" value={config.durationMinutes} onChange={v => set(v, config.repsPerMinute)} />
+            <Stepper label="Répétitions par minute" value={config.repsPerMinute} onChange={v => set(config.durationMinutes, v)} />
+            <Row label="% du Training Max"><Decimal value={Math.round(config.percentage * 1000) / 10} onChange={v => onChange({ percentage: v / 100 })} label="% du Training Max" className="w-20" /></Row>
+          </div>
+        );
+      })()}
+    </section>
+  );
+};
+
+export default MethodCard;

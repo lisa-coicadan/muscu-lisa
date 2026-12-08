@@ -26,7 +26,7 @@ const menuItem = 'w-full flex items-center gap-2 text-left text-sm px-3 min-h-[4
 // onboarding wizard (SetupWizard's methodParams step) — lets her recompute a TM from a
 // recent heavy set (weight x reps -> Brzycki 1RM -> 90%) directly in Réglages instead of
 // only at setup time.
-export const TrainingMaxField = ({ trainingMax, onChange }: { trainingMax: number; onChange: (tm: number) => void }) => {
+const TrainingMaxField = ({ trainingMax, onChange }: { trainingMax: number; onChange: (tm: number) => void }) => {
   const [mode, setMode] = useState<'direct' | 'compute'>('direct');
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('');

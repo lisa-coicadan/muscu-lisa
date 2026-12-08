@@ -59,7 +59,7 @@ const LIKELY: Record<string, (ExerciseEquipment | undefined)[]> = {
   'Soulevé de terre jambes tendues': ['barre', 'halteres', 'smith'],
   'Hip thrust': ['barre', 'halteres', 'smith', 'machine'],
   'Glute bridge': [undefined, 'barre', 'halteres', 'smith', 'machine'],
-  'Leg curl': ['machine', 'poulie'],
+  'Leg curl': ['machine'],
   'Extension de jambes': ['machine', 'poulie'],
   'Mollets debout': [undefined, 'machine', 'smith', 'barre', 'halteres'],
   'Développé couché': ['barre', 'smith', 'halteres'],

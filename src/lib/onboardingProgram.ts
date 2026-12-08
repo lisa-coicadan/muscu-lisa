@@ -16,11 +16,13 @@ export function backupIsProminent(now: Date = new Date()): boolean {
   return now.getTime() < new Date(`${BACKUP_PROMINENT_UNTIL}T00:00:00`).getTime();
 }
 
+export type MethodSettings = Partial<Omit<Extract<ExerciseMethod, { type: '531' }>, 'type'> & Omit<Extract<ExerciseMethod, { type: 'cluster' }>, 'type'> & Omit<Extract<ExerciseMethod, { type: 'emom' }>, 'type'>>;
+
 export interface DraftExercise extends ParsedExercise {
   /** Identifiant le temps de la vérification (ordre, menu « ⋯ »). */
   id?: string;
-  /** Training Max saisi pendant le parcours, pour 5/3/1, Cluster et EMOM. */
-  trainingMax?: number;
+  /** Training Max et réglages fins de la méthode, saisis pendant le parcours. */
+  settings?: MethodSettings;
   /** Index of the chosen option when the notes said "A ou B". */
   chosen?: number;
   /** Absent : on suit la suggestion. null : « Je ne sais pas ». */
@@ -117,7 +119,7 @@ export function addExercise(session: DraftSession, text: string): DraftSession {
 /** Change la méthode d'un exercice à la vérification ; « none » la retire. */
 export function setTechnique(ex: DraftExercise, value: 'none' | 'dropset' | 'cluster' | 'emom' | '531'): DraftExercise {
   const method = value === 'none' || value === 'dropset' ? undefined : value;
-  return { ...ex, method, dropset: value === 'dropset' || undefined };
+  return { ...ex, method, dropset: value === 'dropset' || undefined, settings: method === ex.method ? ex.settings : undefined };
 }
 
 /** Applique une modification à un exercice ; les séries restent communes aux deux côtés d'un superset. */
@@ -157,16 +159,18 @@ export const dropRejectedLine = (session: DraftSession, line: string): DraftSess
   rejected: session.rejected.filter(l => l !== line),
 });
 
-function methodFor(ex: DraftExercise): ExerciseMethod | undefined {
-  if (ex.method === '531') return { type: '531', trainingMax: ex.trainingMax ?? 0, currentCycle: 1, currentWeek: 1, increment: 2.5 };
-  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: ex.trainingMax ?? 0, miniSeries: CLUSTER_PRESETS[1].miniSeries };
+export function methodFor(ex: DraftExercise): ExerciseMethod | undefined {
+  const s = ex.settings ?? {};
+  if (ex.method === '531') return { type: '531', trainingMax: 0, currentCycle: 1, currentWeek: 1, increment: 2.5, ...s } as ExerciseMethod;
+  if (ex.method === 'cluster') return { type: 'cluster', trainingMax: 0, miniSeries: CLUSTER_PRESETS[1].miniSeries, ...s } as ExerciseMethod;
   if (ex.method === 'emom') {
     return {
       type: 'emom',
-      trainingMax: ex.trainingMax ?? 0,
+      trainingMax: 0,
       ...(ex.emomMinutes ? { durationMinutes: ex.emomMinutes } : {}),
       ...(ex.reps ? { repsPerMinute: ex.reps } : {}),
-    };
+      ...s,
+    } as ExerciseMethod;
   }
   return undefined;
 }

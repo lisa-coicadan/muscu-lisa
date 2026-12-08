@@ -155,6 +155,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   text = text.replace(/\bmax\b\s+(1(?:\s*-\s*1)+)\s*$/i, (_m, ones) => `${ones.split('-').length}x max`);
   text = text.replace(/(?<![\d.,/])(?:(\d+)\s*[x×]\s*)?(\d{1,2}(?:\+\d{1,2})*(?:-\d{1,2}(?:\+\d{1,2})*)+)(?![\d/+]|\s*(?:kg|kilos?|s\b|sec|min|reps?))/gi,
     (m, sets, seq: string) => {
+      if (seq === '5-3-1') return m; // la méthode, pas une pyramide
       const groups = seq.split('-');
       const drop = seq.includes('+');
       if (!drop && (sets || groups.length < 3 || /tempo\s*:?\s*$/i.test(text.slice(0, text.indexOf(m))))) return m;
@@ -171,13 +172,18 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
     hints.dropStep = +reps - +drop;
     return `${n}x${reps}`;
   });
+  // « 60'' planche » : secondes ; « + 1' planche » : une minute
+  text = text.replace(/(?<![\d.,])(\d+)\s*(?:''|’’|′′|″|"|”)/g, '$1s');
+  text = text.replace(/(\+\s*|\s[-–—]\s+)(\d+)\s*['’′](?!\s*\d)/g, (_m, sep, n) => `${sep}${+n * 60}s`);
   // « 1' élévations » : une série d'une minute
   text = text.replace(/^(\d+)\s*['’′](?!\s*\d)/, (_m, n) => `x${+n * 60}s`);
 
   // 5/3/1 (before anything digit-based can misread it)
-  if (/\b5\s*\/\s*3\s*\/\s*1\b/.test(text)) {
+  // Toutes les écritures proches : « en 5/3/1 », « 5-3-1 », « 5 3 1 », « 531 », « Wendler ».
+  const wendler = /(?:(?<![\p{L}])(?:en|avec|la|m[ée]thode|programme)\s+)*\(?(?<![\p{L}\d.,x×])(?:5\s*[/.\- ]\s*3\s*[/.\- ]\s*1|531|wendler)(?![\p{L}\d])(?!\s*(?:kg|reps?|[x×]|[/.-]\s*\d))\)?/giu;
+  if (text.search(wendler) >= 0) {
     hints.method = '531';
-    text = text.replace(/\b5\s*\/\s*3\s*\/\s*1\b/g, ' ');
+    text = text.replace(wendler, ' ').replace(/\s*:\s*$/, '');
     // "selon cycle (dernière série AMRAP)" is a comment about the cycle, not the exercise
     text = text.replace(/\bselon\s+(?:le\s+)?cycle\b/gi, ' ');
   }
@@ -470,7 +476,7 @@ const MAX_SETS = 20;
 
 // « 3x10 curl - 10 marteau », « 4x8 fentes smith - chaise » : le tiret enchaîne un second exercice.
 // Seulement si la ligne commence par ses séries et que la suite est un exercice connu (« - lourd » n'en est pas un).
-const DASH_PAIR_RE = /^(\s*\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?\s+\p{L}[^+]*?)\s+[-–—]\s+((?:\d+\s+)?(?:chaise|gainage|planche|marteau|pompes?|dips|tractions?|squats?|fentes?|curl|[ée]l[ée]vations?|extensions?|rowing|tirage|d[ée]velopp[ée]|[ée]cart[ée]s?|presse|leg|mollets?|abdos?|crunch|burpees?|oiseau|shrugs?|hip|face pull)(?![\p{L}])[^+]*)$/iu;
+const DASH_PAIR_RE = /^(\s*\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?\s+\p{L}[^+]*?)\s+[-–—]\s+((?:\d+\s*(?:s|sec\w*|''|’’|″|"|['’′])?\s+)?(?:chaise|gainage|planche|marteau|pompes?|dips|tractions?|squats?|fentes?|curl|[ée]l[ée]vations?|extensions?|rowing|tirage|d[ée]velopp[ée]|[ée]cart[ée]s?|presse|leg|mollets?|abdos?|crunch|burpees?|oiseau|shrugs?|hip|face pull)(?![\p{L}])[^+]*)$/iu;
 /** Positions tenues : comptées en secondes, pas en répétitions. */
 export const HOLD_RE = /^(?:la\s+)?(?:chaise|gainage|planche)(?![\p{L}])(?!.*(?:romaine|dips))/iu;
 

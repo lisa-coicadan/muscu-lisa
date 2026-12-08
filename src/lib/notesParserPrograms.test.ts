@@ -70,10 +70,10 @@ describe('superset avec le second exercice à la ligne', () => {
 });
 
 describe('matériel demandé seulement en cas de doute', () => {
-  it.each(['leg press', 'poulie triceps', 'squat smith', 'rowing bucheron', 'dips', 'pompes'])('%s : choisi d’office', name => {
+  it.each(['leg press', 'poulie triceps', 'squat smith', 'rowing bucheron', 'dips', 'pompes', 'leg curl'])('%s : choisi d’office', name => {
     expect(equipmentInDoubt(name)).toBe(false);
   });
-  it.each(['squat', 'dev couché', 'dev militaire', 'leg curl'])('%s : on demande', name => {
+  it.each(['squat', 'dev couché', 'dev militaire'])('%s : on demande', name => {
     expect(equipmentInDoubt(name)).toBe(true);
   });
 });
@@ -110,5 +110,18 @@ describe('chaise et marteau : pas de question sur le matériel', () => {
     expect(equipmentInDoubt('chaise')).toBe(false);
     expect(equipmentInDoubt('marteau')).toBe(false);
     expect(suggestEquipment('marteau')).toBe('halteres');
+  });
+});
+
+describe('écritures proches du 5/3/1 et des secondes', () => {
+  const read = (line: string) => parseSessionNotes(`Haut\n${line}`).exercises;
+
+  it.each(['dips lestés en 5/3/1', 'dips lestés 5-3-1', 'dips lestés méthode 5 3 1', 'dips lestés : 531', 'dips lestés (Wendler)', 'dips lestés avec la méthode 5.3.1', '5/3/1 dips lestés'])('%s', line => {
+    expect(read(line)).toEqual([expect.objectContaining({ name: 'dips lestés', method: '531' })]);
+  });
+
+  it.each(['+ 1’ planche', '+ 60’’ planche', "+ 60'' planche", '- 60’’ planche'])('relevé de jambes %s : superset, 60 s de planche', suite => {
+    const [a, b] = read(`3x10 relevé de jambes ${suite}`);
+    expect(b).toMatchObject({ name: 'planche', reps: 60, timed: true, supersetGroupId: a.supersetGroupId });
   });
 });
