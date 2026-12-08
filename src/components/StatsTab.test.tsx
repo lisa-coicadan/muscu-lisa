@@ -205,12 +205,30 @@ describe('Stats — résumé et onglets', () => {
     demoStats();
     openTab('Volume');
     fireEvent.click(screen.getByRole('button', { name: /^Tonnage total/ }));
-    expect(screen.getByRole('region', { name: 'Sur 1 mois' }).querySelectorAll('button').length).toBeGreaterThan(0);
+    const current = screen.getByRole('region', { name: 'Sur les 30 derniers jours' });
     expect(screen.getByRole('region', { name: 'Le mois d\'avant' })).toBeInTheDocument();
+    // Replié d'office, sans dates.
+    expect(current.querySelector('ul')).not.toBeVisible();
+    fireEvent.click(current.querySelector('button')!);
+    expect(current.querySelector('ul')).toBeVisible();
+    expect(current.textContent).not.toMatch(/déc\.|nov\./);
     fireEvent.click(screen.getByRole('button', { name: /close|fermer/i }));
     pick('Tout');
     expect(screen.queryByRole('button', { name: /^Tonnage total/ })).not.toBeInTheDocument();
   }, 20000);
+
+  it('une seule étoile, sur le record actuel : battu, l\'ancien la perd ; le toucher dit « Record » en vert', () => {
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    const session = (id: string, date: string, weight: number) => ({
+      id, date, workoutTypeId: 'a', workoutTypeName: 'A', startTime: 0,
+      sets: [{ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 2, weight, completed: true }],
+    });
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, forceExercises: ['Squat'], sessions: [session('1', day(20), 60), session('2', day(10), 75), session('3', day(1), 70)] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    expect(screen.getAllByTestId('etoile')).toHaveLength(1);
+    expect(screen.queryByText('★ Record')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /, record$/ }));
+    expect(screen.getByText('★ Record').previousElementSibling!.className).toContain('text-success');
+  });
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
     demoStats();

@@ -1843,3 +1843,4 @@ _Rien en attente : chaque modification a sa fiche._
 15. Force et Allure : points espacés selon les vraies dates. Cardio sur « 3 mois » : une valeur sur chaque barre.
 16. Régularité : « Semaines objectif atteint », nom de séance en rouge, nom du programme.
 17. Volume : toucher « Tonnage total » ouvre le détail des séances (pas sur « Tout »). Sur « Tout », « voir tout ↓ » mène aux records.
+18. Force et Allure : points bleus, une seule étoile sur le record actuel ; le toucher affiche « ★ Record ». Pop-up tonnage : détail replié sur 1 mois et 3 mois.

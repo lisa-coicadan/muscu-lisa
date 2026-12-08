@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AppData, CardioActivityType } from '@/lib/types';
 import { formatCardioDistance, formatPace } from '@/lib/cardio';
-import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, trendTones, Period, shortDate } from '@/lib/statsPage';
+import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, Period, shortDate } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, Picker, Readout, roundTicks, SectionHead, Tile, Tiles } from './StatsUi';
 
 const weekday = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
@@ -42,9 +42,9 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const distances = bucketByDayOrWeek(whole.withDistance, s => s.distanceKm!, period, today);
   const distance = distances.find(b => b.start === pickedDistance) ?? [...distances].reverse().find(b => b.count);
   const pace = stats.paced.find(p => p.session.id === pickedPace) ?? stats.paced[stats.paced.length - 1];
-  // Une allure plus basse est plus rapide : elle est en vert.
-  const paceTones = trendTones(stats.paced.map(p => p.pace), true);
-  const toneOf = (id: string) => paceTones[stats.paced.findIndex(p => p.session.id === id)];
+  // Une seule étoile : la meilleure allure de tout l'historique de cette activité (la plus basse).
+  const everPaced = cardioStats(all, stats.paceType, 'all', today).paced;
+  const record = everPaced.length > 1 ? everPaced.reduce((top, p) => (p.pace < top.pace ? p : top)) : undefined;
   // Moyennes de la période affichée, dans la même unité que le chiffre d'à côté ; une semaine sans sortie ne compte pas.
   const mean = (list: { value: number; count: number }[]) => {
     const used = list.filter(b => b.count);
@@ -52,6 +52,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   };
   const span = period === 'all' ? 'depuis le début' : `sur ${PERIOD_LABELS[period]}`;
   const perBar = `par ${byDay ? 'jour' : 'semaine'} · ${span}`;
+  const outing = pace ? `${formatCardioDistance(pace.session.distanceKm!, pace.session.activityType).replace('.', ',')} en ${formatHours(pace.session.durationMinutes)}` : '';
   const outings = (n: number) => `${n} sortie${n > 1 ? 's' : ''}`;
 
   return (
@@ -101,10 +102,12 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (
           <>
             <Chart kind="line" axis ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
-              data={stats.paced.map(p => ({ tone: toneOf(p.session.id), key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
+              data={stats.paced.map(p => ({ star: p.session.id === record?.session.id, key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
             {stats.paced.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré.</p>}
-            <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone={toneOf(pace.session.id)}
-              source={`${formatCardioDistance(pace.session.distanceKm!, pace.session.activityType).replace('.', ',')} en ${formatHours(pace.session.durationMinutes)}`} />
+            <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone="blue"
+              source={pace.session.id === record?.session.id
+                ? <><span className="font-semibold text-success">{outing}</span> <span className="whitespace-nowrap font-semibold text-warning">★ Record</span></>
+                : outing} />
           </>
         )}
       </ChartCard>

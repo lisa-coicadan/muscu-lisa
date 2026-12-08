@@ -16,6 +16,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const [key, setKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | undefined>();
   const [detail, setDetail] = useState(false);
+  const [opened, setOpened] = useState<string[]>([]);
   const segments = volumeSegments(data);
   const segment = segments.find(s => s.key === key) ?? segments[0];
   const comparison = totalTonnage(segments, period, today);
@@ -34,16 +35,16 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const days = period === 'week' ? 7 : period === 'quarter' ? 90 : 30;
   const trend = !comparison ? 'aucune séance sur la période'
     : period === 'all' ? 'depuis le début'
-    : comparison.deltaPct === null ? `rien à comparer ${span} avant`
-    : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)}\u00a0% vs ${span} d'avant`;
+    : comparison.deltaPct === null ? 'rien à comparer'
+    : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)}\u00a0%`;
   // Part des répétitions prévues réellement faites, et écart avec la période d'avant.
   const share = (p: { repsDone: number; repsPlanned: number }) => (p.repsPlanned ? Math.round((p.repsDone / p.repsPlanned) * 100) : null);
   const reps = share(planned);
   const repsBefore = period === 'all' ? null : share(plannedRows(data.sessions, period, addDays(today, -days), data.workoutTypes));
   const repsDelta = reps === null || repsBefore === null ? null : reps - repsBefore;
   const repsTrend = period === 'all' ? 'depuis le début'
-    : repsDelta === null ? 'rien à comparer avant'
-    : `${repsDelta >= 0 ? '+' : ''}${repsDelta} pts vs ${span} d'avant`;
+    : repsDelta === null ? 'rien à comparer'
+    : `${repsDelta >= 0 ? '+' : ''}${repsDelta} pts`;
   const all = segment?.points ?? [];
   // Évolution de la barre touchée depuis la séance ordinaire d'avant : mêmes flèches que le
   // récap de séance.
@@ -62,9 +63,10 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const inDetail = (end: string) => segments.flatMap(s => s.points.map(p => ({ ...p, name: s.typeName })))
     .filter(p => inPeriod(p.date, period, end)).sort((a, b) => b.date.localeCompare(a.date));
   const groups = period === 'all' ? [] : [
-    { title: `Sur ${span}`, rows: inDetail(today) },
-    { title: `Les ${span} d'avant`.replace('Les 1 sem', 'La semaine').replace('Les 1 mois', 'Le mois'), rows: inDetail(addDays(today, -days)) },
+    { title: { week: 'Sur les 7 derniers jours', month: 'Sur les 30 derniers jours', quarter: 'Sur les 3 derniers mois' }[period], rows: inDetail(today) },
+    { title: { week: "La semaine d'avant", month: "Le mois d'avant", quarter: "Les 3 mois d'avant" }[period], rows: inDetail(addDays(today, -days)) },
   ];
+  const isOpen = (title: string) => period === 'week' || opened.includes(title);
 
   const picker = segment && (
     <Picker label="Séance comparée" value={segment.key}
@@ -90,7 +92,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         </Tiles>
       </div>
 
-      <Dialog open={detail && period !== 'all'} onOpenChange={setDetail}>
+      <Dialog open={detail && period !== 'all'} onOpenChange={open => { setDetail(open); setOpened([]); }}>
         <DialogContent
           onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
           className="outline-none max-h-[80vh] w-[calc(100%-2rem)] max-w-sm gap-2 overflow-y-auto rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
@@ -102,15 +104,19 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
                 <span>{g.title}</span><span className="tabular-nums">{formatLoad(g.rows.reduce((a, p) => a + p.tonnage, 0))} kg</span>
               </h4>
               {!g.rows.length && <p className="py-2 text-xs text-muted-foreground">Aucune séance.</p>}
-              <ul className="divide-y divide-border/40">
+              {period !== 'week' && g.rows.length > 0 && (
+                <button type="button" aria-expanded={isOpen(g.title)}
+                  onClick={() => setOpened(o => (o.includes(g.title) ? o.filter(t => t !== g.title) : [...o, g.title]))}
+                  className="flex min-h-11 w-full items-center text-xs font-semibold text-accent-blue active:brightness-150">
+                  {isOpen(g.title) ? 'Masquer le détail ▴' : 'Voir le détail ▾'}
+                </button>
+              )}
+              <ul className="divide-y divide-border/40" hidden={!isOpen(g.title)}>
                 {g.rows.map(p => (
                   <li key={p.sessionId}>
                     <button type="button" onClick={() => { setDetail(false); openById(p.sessionId); }}
                       className="flex min-h-11 w-full items-center gap-3 py-1.5 text-left active:brightness-125">
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm text-foreground">{p.name}</span>
-                        <span className="block text-[11px] text-muted-foreground">{shortDate(p.date)}</span>
-                      </span>
+                      <span className="min-w-0 flex-1 text-sm text-foreground">{p.name}</span>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{formatLoad(p.tonnage)} kg</span>
                       <span aria-hidden className="shrink-0 text-accent-blue">›</span>
                     </button>

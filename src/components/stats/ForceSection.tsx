@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, trendTones, ForcePoint } from '@/lib/statsPage';
+import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, PeriodTabs, Picker, Readout, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile }: {
@@ -29,10 +29,10 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
     .map((p, i) => ({ ...p, key: `${p.kind}-${p.date}-${i}` }));
   const points = history.filter(p => inPeriod(p.date, span, todayIso()));
   const selected = points.find(p => p.key === picked) ?? points[points.length - 1];
-  // Le vrai 1RM testé (losange) n'entre pas dans la comparaison des estimations.
-  const tones = trendTones(history.map(p => (p.kind === 'tested' ? null : p.value)));
-  const toneOf = (p: { kind: string; key: string }) =>
-    p.kind === 'tested' ? 'success' : tones[history.findIndex(x => x.key === p.key)];
+  // Une seule étoile : le record actuel (à sa première fois). Il faut au moins deux séances pour parler de record.
+  const estimates = history.filter(p => p.kind !== 'tested');
+  const record = estimates.length > 1 ? estimates.reduce((top, p) => (p.value > top.value ? p : top)) : undefined;
+  const toneOf = (p: { kind: string }) => (p.kind === 'tested' ? 'success' as const : 'blue' as const);
 
   return (
     <div className="space-y-3">
@@ -80,17 +80,20 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
                 key: p.key, date: p.date, label: shortDate(p.date), value: p.value,
                 tone: toneOf(p),
                 square: p.kind === 'tested',
-                aria: `${shortDate(p.date)} : ${frWeight(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,
+                star: p.key === record?.key,
+                aria: `${shortDate(p.date)} : ${frWeight(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}${p.key === record?.key ? ', record' : ''}`,
               }))} />
             {tested.length > 0 && <p className="text-[11px] text-success">◆ Vrai 1RM testé</p>}
             {history.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré : la courbe commence au deuxième.</p>}
             <Readout
               date={shortDate(selected.date)}
               value={frWeight(selected.value, current.name)}
-              tone={selected.kind === 'tested' ? 'neutral' : toneOf(selected)}
+              tone={selected.kind === 'tested' ? 'neutral' : 'blue'}
               source={selected.kind === 'tested'
                 ? 'Vrai 1RM testé'
-                : `Estimation d'après ${selected.reps} × ${frWeight(selected.weight!, current.name)}`}
+                : selected.key === record?.key
+                  ? <>Estimation d'après <span className="font-semibold text-success">{selected.reps} × {frWeight(selected.weight!, current.name)}</span> <span className="whitespace-nowrap font-semibold text-warning">★ Record</span></>
+                  : `Estimation d'après ${selected.reps} × ${frWeight(selected.weight!, current.name)}`}
               onOpen={selected.sessionId ? () => {
                 const s = data.sessions.find(x => x.id === selected.sessionId);
                 if (s) onOpenSession(s);

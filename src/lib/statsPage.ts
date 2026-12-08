@@ -447,14 +447,3 @@ export const coverage = (withData: number, total: number) =>
 
 // ---------- Couleur d'une évolution ----------
 
-// Vert = mieux que la valeur d'avant, rouge = moins bien, bleu = premier repère ou égal.
-// `null` = point hors comparaison (deload, test) : ni jugé, ni pris comme référence.
-export function trendTones(values: (number | null)[], lowerIsBetter = false): ('success' | 'danger' | 'blue')[] {
-  let previous: number | null = null;
-  return values.map(v => {
-    if (v === null) return 'blue';
-    const tone = previous === null || v === previous ? 'blue' : (v > previous) !== lowerIsBetter ? 'success' : 'danger';
-    previous = v;
-    return tone;
-  });
-}

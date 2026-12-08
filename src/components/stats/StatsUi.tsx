@@ -108,7 +108,7 @@ export const Empty = ({ children }: { children: ReactNode }) => (
 );
 
 export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
-  date: string; value: ReactNode; source: string; tone: Tone; onOpen?: () => void; note?: ReactNode;
+  date: string; value: ReactNode; source: ReactNode; tone: Tone; onOpen?: () => void; note?: ReactNode;
   average?: { value: ReactNode; source: string };
 }) => (
   <div className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-2.5" aria-live="polite">
@@ -136,7 +136,7 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
   </div>
 );
 
-export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string };
+export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record actuel : une étoile à la place du point. */ star?: boolean };
 
 // Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
 const DENSE = 7;
@@ -227,8 +227,12 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
                     {d.value !== null && kind === 'line' && (
                       // Centré par la boîte, sans décalage en % : sur iPhone, le point partait à droite en grossissant.
                       <span className="absolute inset-x-0 flex h-0 items-center justify-center" style={{ top: `${y(d.value)}%` }}>
+                        {d.star ? (
+                          <span aria-hidden data-testid="etoile" className={`block shrink-0 leading-none text-warning ${active ? 'stats-pulse text-2xl' : 'text-lg'}`}>★</span>
+                        ) : (
                         <span className={`block shrink-0 border-2 ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
                           style={{ width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
+                        )}
                       </span>
                     )}
                   </span>

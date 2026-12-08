@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from './types';
 import {
   averageGain, averageLevel, equipmentChanges, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
-  plannedRows, coverage, programSplit, trendTones, goalWeeks, longestPause, neglectedType, totalTonnage, volumeSegments, weekCounts, inPeriod,
+  plannedRows, coverage, programSplit, goalWeeks, longestPause, neglectedType, totalTonnage, volumeSegments, weekCounts, inPeriod,
 } from './statsPage';
 
 const TODAY = '2026-12-10'; // jeudi
@@ -177,12 +177,6 @@ describe('prévu / réalisé', () => {
   });
 });
 
-describe('couleur d\'une évolution', () => {
-  it('juge chaque point face au précédent comparable, et à l\'envers pour l\'allure', () => {
-    expect(trendTones([10, 12, null, 11, 11])).toEqual(['blue', 'success', 'blue', 'danger', 'blue']);
-    expect(trendTones([6, 5.5, 5.8], true)).toEqual(['blue', 'success', 'danger']);
-  });
-});
 
 describe('Semaines à l\'objectif : meilleure série', () => {
   it('garde la plus longue suite même après une semaine ratée', () => {
