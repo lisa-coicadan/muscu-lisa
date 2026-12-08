@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { addDays, coverage, equipmentChanges, inPeriod, Period, PERIOD_LABELS, plannedRows, setsByWeek, shortDate, tonnageComparison, volumeSegments } from '@/lib/statsPage';
+import { addDays, coverage, equipmentChanges, inPeriod, Period, PERIOD_LABELS, plannedRows, setsByWeek, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
 import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
@@ -16,7 +16,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const [picked, setPicked] = useState<string | undefined>();
   const segments = volumeSegments(data);
   const segment = segments.find(s => s.key === key) ?? segments[0];
-  const comparison = tonnageComparison(segment, period, today);
+  const comparison = totalTonnage(segments, period, today);
   const points = (segment?.points ?? []).filter(p => inPeriod(p.date, period, today));
   const selected = points.find(p => p.sessionId === picked) ?? points[points.length - 1];
   // Prévu / réalisé se compare à soi-même : toutes les séances, quel que soit leur type.
@@ -74,7 +74,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         {period === 'week' && segment && <div className="my-2">{picker}</div>}
         <Tiles columns={3}>
           {recordsTile}
-          <Tile label="Tonnage comparable" value={comparison ? <span>{tons(comparison.total)}</span> : '—'} hint={segment ? `${segment.typeName} · ${trend}` : trend}
+          <Tile label="Tonnage total" value={comparison ? <span>{tons(comparison.total)}</span> : '—'} hint={trend}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
           <Tile label="Répétitions faites / prévues"
             value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}

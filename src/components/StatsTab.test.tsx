@@ -38,9 +38,10 @@ describe('Stats — résumé et onglets', () => {
     expect(glance).toHaveTextContent(/Muscu.*Cardio.*Semaines d'affilée.*meilleure série/);
     expect(screen.getByText('Records Force')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Période' })).not.toBeInTheDocument();
-    // Le « +1RM » est dans la ligne dépliée de chaque mouvement.
-    fireEvent.click(screen.getAllByRole('button', { name: /^Squat/, expanded: false })[0]);
-    expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM pour Squat' })).toBeInTheDocument();
+    // Plus de boutons sur la ligne : la toucher ouvre la fiche, où l'on ajoute un vrai 1RM.
+    expect(screen.queryByRole('button', { name: /Ajouter un vrai 1RM pour|^Historique$/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Squat pas encore de série/ }));
+    expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM' })).toBeInTheDocument();
   });
 
   it('sur 7 jours, les chiffres restent et les graphiques attendent ; les répétitions sont dans Volume', () => {
@@ -56,7 +57,7 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByRole('combobox', { name: 'Séance comparée' })).toBeInTheDocument();
     openTab('Régularité');
     // Régularité n'a pas de vue sur une semaine : elle reste sur 1 mois.
-    expect(screen.getByText('Répartition du programme', { selector: 'h3' })).toBeInTheDocument();
+    expect(screen.getByText(/^Répartition du programme/, { selector: 'h3' })).toBeInTheDocument();
     expect(screen.queryByText(/Répétitions/)).not.toBeInTheDocument();
   });
 
@@ -183,11 +184,21 @@ describe('Stats — résumé et onglets', () => {
     const average = screen.getByText('par séance').parentElement!;
     expect(average).toHaveTextContent('Moyenne');
     expect(average.querySelector('.text-success')).not.toBeNull();
-    expect(screen.getByText('séries faites / prévues').parentElement!.querySelector('.text-success')).not.toBeNull();
+    expect(screen.getByText('séries faites / prévues').parentElement!.parentElement!.querySelector('.text-success')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
     const older = screen.getByRole('list', { name: 'Records plus anciens' });
     expect(older.className).toContain('opacity-60');
     expect(older.querySelector('button')).toHaveTextContent(/avant .*\+[\d,]+ kg/);
+  });
+
+  it('Allure : ordonnées en minutes, points placés à leur vraie date', () => {
+    const run = (id: string, date: string) => ({ id, date, activityType: 'Course à pied' as const, durationMinutes: 30, distanceKm: id === '2' ? 5.5 : 5 });
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, cardioSessions: [run('1', day(20)), run('2', day(18)), run('3', day(0))] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Cardio');
+    expect(screen.getByTestId('ordonnees').textContent).toMatch(/\d:\d\d/);
+    const lefts = screen.getAllByRole('button', { name: /\/km$/ }).map(b => parseFloat(b.style.left));
+    expect(lefts[2] - lefts[1]).toBeGreaterThan((lefts[1] - lefts[0]) * 5);
   });
 
   it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
@@ -195,7 +206,7 @@ describe('Stats — résumé et onglets', () => {
     openTab('Volume');
     pick('Tout');
     fireEvent.click(screen.getAllByRole('button', { name: / : .* kg/ })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Voir' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Voir ›' })[0]);
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   }, 20000);
 
@@ -317,9 +328,9 @@ describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
       onUpdateSession={vi.fn()}
       onUpdateData={vi.fn()}
     />);
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : 87,5 kg')).toBeInTheDocument();
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc +11,2 kg')).toBeInTheDocument();
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Vrai 1RM : 87,5 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Vrai 1RM : pdc +11,2 kg')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Vrai 1RM : pdc -10 kg')).toBeInTheDocument();
     // La charge est en blanc ; le libellé reste gris.
     expect(screen.getByText('87,5 kg', { selector: 'strong' }).className).toContain('text-foreground');
   });

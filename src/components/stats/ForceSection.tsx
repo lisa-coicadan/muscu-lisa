@@ -77,7 +77,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
           <>
             <Chart kind="line" axis selected={selected.key} onSelect={setPicked} format={v => `${Math.round(v)}`}
               data={points.map(p => ({
-                key: p.key, label: shortDate(p.date), value: p.value,
+                key: p.key, date: p.date, label: shortDate(p.date), value: p.value,
                 tone: toneOf(p),
                 square: p.kind === 'tested',
                 aria: `${shortDate(p.date)} : ${frWeight(p.value, current.name)}, ${p.kind === 'tested' ? 'vrai 1RM testé' : '1RM estimé'}`,

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from './types';
 import {
   averageGain, averageLevel, equipmentChanges, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
-  plannedRows, coverage, programSplit, trendTones, goalWeeks, longestPause, neglectedType, tonnageComparison, volumeSegments, weekCounts, inPeriod,
+  plannedRows, coverage, programSplit, trendTones, goalWeeks, longestPause, neglectedType, totalTonnage, volumeSegments, weekCounts, inPeriod,
 } from './statsPage';
 
 const TODAY = '2026-12-10'; // jeudi
@@ -73,29 +73,31 @@ describe('force', () => {
 });
 
 describe('volume', () => {
-  it('sépare les programmes en segments distincts', () => {
-    const d = data({ sessions: [session('1', '2026-11-01', 60), session('2', '2026-12-08', 60, { programId: 'p2' })] });
-    expect(volumeSegments(d).map(s => s.points.length)).toEqual([1, 1]);
+  it('réunit la même séance d\'un programme à l\'autre, mais pas deux séances distinctes d\'un programme', () => {
+    const named = (id: string, date: string, name: string, programId: string, type: string) =>
+      session(id, date, 60, { workoutTypeName: name, programId, workoutTypeId: type });
+    const merged = data({ sessions: [named('1', '2026-11-01', 'Pull A', 'p1', 'x'), named('2', '2026-12-08', 'pull', 'p2', 'y')] });
+    expect(volumeSegments(merged).map(s => s.points.length)).toEqual([2]);
+    const apart = data({ sessions: [named('1', '2026-11-01', 'Pull A', 'p1', 'x'), named('2', '2026-11-03', 'Pull B', 'p1', 'y'), named('3', '2026-12-08', 'Pull A', 'p2', 'z')] });
+    expect(volumeSegments(apart).map(s => s.points.length)).toEqual([2, 1]);
   });
 
-  it('compare le total de la période à celui de la période d\'avant, deload exclu', () => {
+  it('additionne tout le tonnage de la période, face à la période d\'avant', () => {
     const d = data({ sessions: [
       session('0', '2026-11-01', 40),
-      session('1', '2026-11-05', 50),
       session('d', '2026-12-01', 20, { isDeload: true }),
-      session('2', '2026-11-20', 60),
       session('3', '2026-12-08', 60),
     ] });
-    const result = tonnageComparison(volumeSegments(d)[0], 'month', TODAY)!;
-    expect(result).toMatchObject({ total: 600, count: 2 });
-    expect(result.deltaPct).toBeCloseTo((600 - 450) / 450 * 100);
+    const result = totalTonnage(volumeSegments(d), 'month', TODAY)!;
+    expect(result.total).toBe(400);
+    expect(result.deltaPct).toBeCloseTo((400 - 200) / 200 * 100);
   });
 
   it('n\'invente pas d\'évolution sans période d\'avant ni sur « Tout », ni de total sans séance', () => {
     const d = data({ sessions: [session('1', '2026-12-08', 60)] });
-    expect(tonnageComparison(volumeSegments(d)[0], 'week', TODAY)!.deltaPct).toBeNull();
-    expect(tonnageComparison(volumeSegments(d)[0], 'all', TODAY)!.deltaPct).toBeNull();
-    expect(tonnageComparison(volumeSegments(d)[0], 'week', '2026-12-20')).toBeNull();
+    expect(totalTonnage(volumeSegments(d), 'week', TODAY)!.deltaPct).toBeNull();
+    expect(totalTonnage(volumeSegments(d), 'all', TODAY)!.deltaPct).toBeNull();
+    expect(totalTonnage(volumeSegments(d), 'week', '2026-12-20')).toBeNull();
   });
 
   it('garde une seule courbe quand la séance est renommée', () => {

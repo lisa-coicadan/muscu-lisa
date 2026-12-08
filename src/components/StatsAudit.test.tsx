@@ -159,7 +159,7 @@ describe('ajouts après l\'audit', () => {
     }));
     openTab('Régularité');
     const tile = (label: string) => screen.getAllByText(label).at(-1)!.parentElement;
-    expect(tile('Semaines à l\'objectif')).toHaveTextContent('2/2'); // l'ancien objectif (1) vaut pour le passé
+    expect(tile('Semaines objectif atteint')).toHaveTextContent('2/2'); // l'ancien objectif (1) vaut pour le passé
     expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
     expect(tile('Plus longue pause')).toHaveTextContent('8 jours');
     expect(tile('Séance non réalisée depuis')).toHaveTextContent('9 j');

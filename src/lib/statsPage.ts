@@ -217,18 +217,35 @@ export type VolumePoint = {
 };
 export type VolumeSegment = { key: string; typeName: string; programName?: string; points: VolumePoint[] };
 
-// Un segment = un type de séance dans UN programme. Changer de programme ouvre un autre segment.
+// Un segment = une séance, d'un programme à l'autre : « Pull A » d'avant et « pull » d'aujourd'hui se
+// suivent sur la même courbe. Mais deux séances distinctes d'UN programme (Pull A, Pull B) le restent.
+const plainName = (name: string) => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const familyName = (name: string) => plainName(name).replace(/ (?:[a-d]|\d)$/, '').replace(/s$/, '');
+
 export function volumeSegments(data: AppData): VolumeSegment[] {
   const map = new Map<string, VolumeSegment>();
-  [...data.sessions].sort((a, b) => a.date.localeCompare(b.date)).forEach(s => {
+  // Rattaché à la séance elle-même : la renommer ne coupe pas sa courbe.
+  const rows = [...data.sessions].sort((a, b) => a.date.localeCompare(b.date)).map(s => {
     const programName = resolveProgramName(s, data);
-    // Rattaché à la séance elle-même : la renommer ne coupe pas sa courbe.
-    const type = data.workoutTypes.find(t => t.id === s.workoutTypeId);
-    const typeName = type?.name ?? s.workoutTypeName;
-    const key = `${s.programId ?? programName ?? ''}|${s.workoutTypeId || typeName}`;
+    const typeName = data.workoutTypes.find(t => t.id === s.workoutTypeId)?.name ?? s.workoutTypeName;
+    return { s, programName, typeName, program: s.programId ?? programName ?? '' };
+  });
+  const names = new Map<string, Set<string>>();
+  rows.forEach(r => {
+    const id = `${r.program}|${familyName(r.typeName)}`;
+    names.set(id, (names.get(id) ?? new Set()).add(plainName(r.typeName)));
+  });
+  const split = new Set([...names].filter(([, set]) => set.size > 1).map(([id]) => id.slice(id.indexOf('|') + 1)));
+  rows.forEach(({ s, programName, typeName }) => {
+    const family = familyName(typeName);
+    const key = split.has(family) ? plainName(typeName) : family;
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, s.date);
     const tonnage = computeSessionTonnage(s.sets, bw);
     if (!map.has(key)) map.set(key, { key, typeName, programName, points: [] });
+    const segment = map.get(key)!;
+    // Le nom le plus récent ; plusieurs programmes = pas de nom de programme.
+    segment.typeName = typeName;
+    if (segment.programName !== programName) segment.programName = undefined;
     map.get(key)!.points.push({
       sessionId: s.id, date: s.date, tonnage,
       isDeload: !!s.isDeload, isTest: s.sets.some(x => x.isTestMax),
@@ -238,20 +255,15 @@ export function volumeSegments(data: AppData): VolumeSegment[] {
   return [...map.values()].sort((a, b) => b.points[b.points.length - 1].date.localeCompare(a.points[a.points.length - 1].date));
 }
 
-const isComparable = (p: VolumePoint) => !p.isDeload && !p.isTest && p.tonnage > 0;
-
-// Total des séances ordinaires de la période face au total de la période d'avant, de même durée.
-// Rien à comparer si elle est vide, ni sur « Tout ».
-export function tonnageComparison(segment: VolumeSegment | undefined, period: Period, today: string) {
-  const usable = (segment?.points ?? []).filter(p => isComparable(p) && p.date <= today);
-  const current = usable.filter(p => inPeriod(p.date, period, today));
-  if (current.length === 0) return null;
+// Tout ce qui a été soulevé sur la période, face à la période de même durée juste avant (rien sur « Tout »).
+export function totalTonnage(segments: VolumeSegment[], period: Period, today: string) {
+  const points = segments.flatMap(s => s.points).filter(p => p.date <= today);
   const sum = (list: VolumePoint[]) => list.reduce((a, p) => a + p.tonnage, 0);
-  const total = sum(current);
-  const days = period === 'week' ? 7 : period === 'quarter' ? 90 : 30;
-  const previous = period === 'all' ? [] : usable.filter(p => inPeriod(p.date, period, addDays(today, -days)));
-  const deltaPct = previous.length ? ((total - sum(previous)) / sum(previous)) * 100 : null;
-  return { total, count: current.length, deltaPct };
+  const current = points.filter(p => inPeriod(p.date, period, today));
+  if (current.length === 0) return null;
+  const start = periodStart(period, today);
+  const previous = start ? sum(points.filter(p => inPeriod(p.date, period, addDays(start, -1)))) : 0;
+  return { total: sum(current), deltaPct: previous > 0 ? ((sum(current) - previous) / previous) * 100 : null };
 }
 
 // Exercices faits avec un autre matériel qu'à la séance comparée d'avant : la barre de tonnage

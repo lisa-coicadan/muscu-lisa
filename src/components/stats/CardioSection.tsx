@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { AppData, CardioActivityType } from '@/lib/types';
 import { formatCardioDistance, formatPace } from '@/lib/cardio';
 import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, trendTones, Period, shortDate } from '@/lib/statsPage';
-import { Chart, ChartCard, Empty, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
+import { Chart, ChartCard, Empty, Picker, Readout, roundTicks, SectionHead, Tile, Tiles } from './StatsUi';
 
 const weekday = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
 const km = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
@@ -11,6 +11,13 @@ const perUnit = (v: number, type: CardioActivityType | null) => (type === 'Natat
 const paceUnit = (type: CardioActivityType | null) => (type === 'Natation' ? 'min/100 m' : 'min/km');
 const paceShort = (v: number, type: CardioActivityType | null) => formatPace(perUnit(v, type)).replace(/\s*\/\s*km|\s*min\/km/i, '');
 const paceFull = (v: number, type: CardioActivityType | null) => `${paceShort(v, type)}${type === 'Natation' ? '/100 m' : '/km'}`;
+
+// Graduations rondes en minutes:secondes, dans l'unité affichée.
+const paceTicks = (type: CardioActivityType | null) => (min: number, max: number) => {
+  const factor = (type === 'Natation' ? 0.1 : 1) * 60;
+  return roundTicks(min * factor, max * factor, [5, 10, 15, 30, 60, 120, 300])
+    .map(s => ({ at: s / factor, label: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }));
+};
 
 const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   // Une seule période pour les cases et les graphiques : elles parlent des mêmes sorties.
@@ -70,7 +77,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       <ChartCard title={byDay ? 'Durée cardio par jour' : 'Durée cardio par semaine'} subtitle={active ?? undefined}>
         {!stats.list.length || !duration ? <Empty>Pas encore de données sur cette période.</Empty> : (
           <>
-            <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')}
+            <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')} shortFormat={v => formatHours(v).replace(' min', '')}
               data={durations.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.value, aria: `${bucketTitle(b.start)} : ${b.count ? formatHours(b.value) : 'aucune sortie'}` }))} />
             <Readout average={{ value: formatHours(mean(durations)), source: perBar }} date={bucketTitle(duration.start)} value={duration.count ? formatHours(duration.value) : '—'} tone="blue"
               source={duration.count ? outings(duration.count) : 'Aucune sortie'} />
@@ -82,7 +89,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         subtitle={stats.withDistance.length < stats.list.length ? `Distance renseignée pour ${stats.withDistance.length} sortie${stats.withDistance.length > 1 ? 's' : ''} sur ${stats.list.length}` : undefined}>
         {!distance || !stats.withDistance.length ? <Empty>Pas de distance renseignée sur cette période.</Empty> : (
           <>
-            <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')}
+            <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')} shortFormat={v => km(v).replace(' km', '')}
               data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied').replace('.', ',') : 'aucune distance'}` }))} />
             <Readout average={{ value: km(mean(distances)), source: perBar }} date={bucketTitle(distance.start)} value={distance.count ? km(distance.value) : '—'} tone="blue"
               source={distance.count ? outings(distance.count) : 'Aucune distance renseignée'} />
@@ -93,8 +100,8 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       <ChartCard title="Allure par sortie" subtitle={stats.paceType ? `${stats.paceType} · ${paceUnit(stats.paceType)}` : undefined}>
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (
           <>
-            <Chart kind="line" selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
-              data={stats.paced.map(p => ({ tone: toneOf(p.session.id), key: p.session.id, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
+            <Chart kind="line" axis ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
+              data={stats.paced.map(p => ({ tone: toneOf(p.session.id), key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
             {stats.paced.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré.</p>}
             <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone={toneOf(pace.session.id)}
               source={`${formatCardioDistance(pace.session.distanceKm!, pace.session.activityType).replace('.', ',')} en ${formatHours(pace.session.durationMinutes)}`} />

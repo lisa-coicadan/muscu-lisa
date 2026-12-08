@@ -244,6 +244,14 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         <div className="glass-card p-8 text-center">
           <p className="text-foreground font-medium">Pas encore d'historique</p>
           <p className="mt-1 text-xs text-muted-foreground">Cet exercice apparaîtra ici après ta première séance.</p>
+          {!simple && !!data.forceExercises?.includes(base) && (
+            <>
+              {latestTrueOneRM && <p className="mt-3 text-sm text-foreground">Vrai 1RM <strong className="font-semibold text-success">{formatWeightDisplayFor(latestTrueOneRMDisplayWeight, bodyweightOptional)}</strong></p>}
+              <button type="button" aria-label="Ajouter un vrai 1RM"
+                onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setShowAddTrueOneRM(true); }}
+                className="btn-secondary-outline mt-3 min-h-11 rounded-lg px-4 text-xs font-medium">+ Ajouter un vrai 1RM</button>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -318,7 +326,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
               <div className="mt-2">
                 {!simple && programs.map(program => <ProgramCard key={program.key} program={program} base={base} />)}
 
-                {!simple && isForceEligible && (
+                {!simple && (isForceEligible || !!data.forceExercises?.includes(base)) && (
                   <div className={rowClass}>
                     <p className="min-w-0 text-sm text-foreground">
                       Vrai 1RM{' '}
@@ -385,6 +393,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                 sessions={data.sessions}
                 bodyweightOptional={bodyweightOptional}
                 focusDate={focusDate}
+                recordDate={overallPR > 0 ? overallPRSet?.date : undefined}
                 onUpdateSetVariant={updateSetVariant}
               />
             </div>

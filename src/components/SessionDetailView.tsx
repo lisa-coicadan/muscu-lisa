@@ -18,6 +18,8 @@ import LegacyDifficulty from './LegacyDifficulty';
 import { describeFeeling, isWeakSession, FeelingRecord } from '@/lib/feeling';
 
 interface SessionDetailViewProps {
+  /** Pour qu'on ne ferme pas d'un balayage une modification en cours. */
+  onEditingChange?: (editing: boolean) => void;
   session: SessionLog;
   data: AppData;
   onClose: () => void;
@@ -66,12 +68,13 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete }: SessionDetailViewProps) => {
+const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange }: SessionDetailViewProps) => {
   const simple = isSimpleMode(data);
   // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
   const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
   const [showConfirm, setShowConfirm] = useState(false);
   const [editing, setEditing] = useState(false);
+  useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
   // La séance, puis sa modification, s'ouvrent chacune en haut.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);

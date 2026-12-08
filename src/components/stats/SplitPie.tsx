@@ -49,8 +49,8 @@ const SplitPie = ({ rows, total }: { rows: Row[]; total: number }) => {
           const shift = y < CY - R * 0.7 ? -lines.length * 12 : y > CY + R * 0.7 ? 6 : -(lines.length * 12) / 2 + 4;
           return (
             <text key={s.id} y={y + shift} textAnchor={Math.abs(side) < 20 ? 'middle' : side > 0 ? 'start' : 'end'} fontSize="12">
-              {lines.map((line, i) => <tspan key={i} x={x} dy={i ? 12 : 0} fill="hsl(var(--foreground))">{line}</tspan>)}
-              <tspan x={x} dy="13" fontWeight="700" fill={`hsl(${s.color})`}>{s.count} séance{s.count > 1 ? 's' : ''}</tspan>
+              {lines.map((line, i) => <tspan key={i} x={x} dy={i ? 12 : 0} fontWeight="700" fill={`hsl(${s.color})`}>{line}</tspan>)}
+              <tspan x={x} dy="13" fill="hsl(var(--foreground))">{s.count} séance{s.count > 1 ? 's' : ''}</tspan>
             </text>
           );
         })}

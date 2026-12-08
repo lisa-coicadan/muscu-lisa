@@ -116,7 +116,15 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
       <p className="text-[11px] text-muted-foreground">{date}</p>
       <p className="text-lg font-bold leading-tight tabular-nums" style={{ color: color(tone) }}>{value}</p>
       {note}
-      <p className="text-[11px] text-muted-foreground">{source}</p>
+      <div className="flex items-end justify-between gap-2">
+        <p className="text-[11px] text-muted-foreground">{source}</p>
+        {onOpen && (
+          // Petit à l'œil, 44 px au doigt.
+          <button type="button" onClick={onOpen} className="-my-3.5 -mr-1 flex min-h-11 min-w-11 shrink-0 items-center justify-end px-1 text-[11px] font-semibold text-accent-blue active:brightness-150">
+            Voir ›
+          </button>
+        )}
+      </div>
     </div>
     {average && (
       <div className="min-w-0 flex-1 self-stretch border-l border-border pl-3 text-right">
@@ -125,48 +133,57 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
         <p className="text-[11px] text-muted-foreground">{average.source}</p>
       </div>
     )}
-    {onOpen && (
-      <button type="button" onClick={onOpen} className="btn-secondary-outline min-h-11 shrink-0 rounded-xl px-5 text-sm font-semibold active:scale-[0.97] transition-transform">
-        Voir
-      </button>
-    )}
   </div>
 );
 
-export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string };
+export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string };
 
 // Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
 const DENSE = 7;
+// Au-delà, même couchées à la verticale les valeurs se toucheraient.
+const CROWDED = 30;
 
 // Graduations rondes qui encadrent les valeurs : quatre intervalles au plus.
-export function roundTicks(min: number, max: number): number[] {
-  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(s => Math.ceil(max / s) - Math.floor(min / s) <= 4) ?? 1000;
+export function roundTicks(min: number, max: number, steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500]): number[] {
+  const step = steps.find(s => Math.ceil(max / s) - Math.floor(min / s) <= 4) ?? 1000;
   const low = Math.floor(min / step) * step;
   const high = Math.max(Math.ceil(max / step) * step, low + step);
   return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
 }
 
-export const Chart = ({ data, kind, selected, onSelect, format, axis }: {
-  /** Ordonnées et lignes pointillées (courbe de force). */
+export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat }: {
+  /** Ordonnées et lignes pointillées (courbes). */
   axis?: boolean;
+  /** Graduations dans une autre unité que la valeur (allure en minutes:secondes). */
+  ticksOf?: (min: number, max: number) => { at: number; label: string }[];
+  /** Valeur courte, couchée au-dessus des barres quand elles sont nombreuses. */
+  shortFormat?: (v: number) => string;
   data: Datum[]; kind: 'bar' | 'line'; selected?: string; onSelect: (key: string) => void; format: (v: number) => string;
 }) => {
   const values = data.map(d => d.value).filter((v): v is number => v !== null);
-  const ticks = axis && values.length ? roundTicks(Math.min(...values), Math.max(...values)) : [];
+  const marks = axis && values.length
+    ? ticksOf?.(Math.min(...values), Math.max(...values)) ?? roundTicks(Math.min(...values), Math.max(...values)).map(t => ({ at: t, label: String(t) }))
+    : [];
+  const ticks = marks.map(m => m.at);
   const max = ticks.length ? ticks[ticks.length - 1] : Math.max(...values, 0);
   // Les barres partent de zéro ; une courbe se cadre sur ses valeurs pour que la pente se voie.
   const min = ticks.length ? ticks[0] : kind === 'bar' ? 0 : Math.min(...values);
   const span = max - min || 1;
   // Position verticale en % du haut, avec une marge pour que les points ne soient pas rognés.
   const y = (v: number) => (max === min ? 50 : 8 + (1 - (v - min) / span) * 84);
-  const x = (i: number) => ((i + 0.5) / data.length) * 100;
+  // Courbe : l'abscisse suit le calendrier, une pause se voit comme un trou.
+  const times = kind === 'line' && data.every(d => d.date) ? data.map(d => Date.parse(d.date!)) : null;
+  const range = times ? Math.max(...times) - Math.min(...times) : 0;
+  const x = (i: number) => (range ? 3 + ((times![i] - Math.min(...times!)) / range) * 94 : ((i + 0.5) / data.length) * 100);
   // Tout tient dans la largeur, sans défiler : on glisse le doigt pour choisir une colonne.
   const dense = data.length > DENSE;
+  const ends = dense || (range > 0 && data.length > 1);
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (!box.width) return;
-    const i = Math.floor(((e.clientX - box.left) / box.width) * data.length);
-    const found = data[Math.min(Math.max(i, 0), data.length - 1)];
+    const at = ((e.clientX - box.left) / box.width) * 100;
+    const i = data.reduce((best, _, j) => (Math.abs(x(j) - at) < Math.abs(x(best) - at) ? j : best), 0);
+    const found = data[i];
     if (found && found.key !== selected) onSelect(found.key);
   };
   const line = data.flatMap((d, i) => (d.value === null ? [] : [`${x(i)},${y(d.value)}`])).join(' ');
@@ -174,7 +191,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis }: {
     <div className="flex gap-1">
       {ticks.length > 0 && (
         <div aria-hidden data-testid="ordonnees" className="relative h-28 w-6 shrink-0 text-right text-[9px] tabular-nums text-muted-foreground">
-          {ticks.map(t => <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(t)}%` }}>{t}</span>)}
+          {marks.map(m => <span key={m.at} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(m.at)}%` }}>{m.label}</span>)}
         </div>
       )}
       <div className="min-w-0 flex-1 px-2">
@@ -188,22 +205,23 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis }: {
               <polyline points={line} fill="none" stroke={color('blue')} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </svg>
           )}
-          <div className="relative flex">
-            {data.map(d => {
+          <div className={range ? 'relative h-28' : 'relative flex'}>
+            {data.map((d, index) => {
               const active = d.key === selected;
               const own = d.tone ?? 'blue';
               return (
                 <button key={d.key} type="button" onClick={() => onSelect(d.key)} aria-label={d.aria} aria-pressed={active}
-                  className="group flex min-w-0 flex-1 flex-col items-center">
+                  className={`group flex flex-col items-center ${range ? 'absolute top-0 -ml-3 w-6' : 'min-w-0 flex-1'}`}
+                  style={range ? { left: `${x(index)}%`, zIndex: active ? 1 : undefined } : undefined}>
                   <span className="relative block h-28 w-full">
                     {d.value !== null && kind === 'bar' && d.value > 0 && (
                       <>
-                        {(!dense || active) && (
-                          <span className="absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap text-[9px] leading-3 tabular-nums text-foreground"
-                            style={{ bottom: `${Math.max((d.value / (max || 1)) * 82, 4)}%` }}>{format(d.value)}</span>
+                        {(data.length <= CROWDED || active) && (
+                          <span className={`absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap tabular-nums text-foreground ${dense ? 'text-[8px] leading-none [writing-mode:vertical-rl] rotate-180' : 'text-[9px] leading-3'}`}
+                            style={{ bottom: `calc(${Math.max((d.value / (max || 1)) * (dense ? 70 : 82), 4)}% + 2px)` }}>{(dense && shortFormat ? shortFormat : format)(d.value)}</span>
                         )}
                         <span className="absolute bottom-0 left-1/2 w-[70%] max-w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
-                          style={{ height: `${Math.max((d.value / (max || 1)) * 82, 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
+                          style={{ height: `${Math.max((d.value / (max || 1)) * (dense ? 70 : 82), 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
                       </>
                     )}
                     {d.value !== null && kind === 'line' && (
@@ -214,12 +232,12 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis }: {
                       </span>
                     )}
                   </span>
-                  {!dense && <span className={`mt-1 h-4 whitespace-nowrap text-[10px] ${active ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{d.label}</span>}
+                  {!ends && <span className={`mt-1 h-4 whitespace-nowrap text-[10px] ${active ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{d.label}</span>}
                 </button>
               );
             })}
           </div>
-          {dense && (
+          {ends && (
             <p aria-hidden className="mt-1 flex h-4 justify-between text-[10px] text-muted-foreground">
               <span>{data[0].label}</span><span>{data[data.length - 1].label}</span>
             </p>
@@ -253,11 +271,11 @@ export const PairChart = ({ data, onOpen }: {
   const dense = data.length > DENSE;
   const selected = data.find(d => d.key === picked) ?? data[data.length - 1];
   const max = Math.max(...data.flatMap(d => [d.planned, d.done]), 1);
-  const mean = (k: 'planned' | 'done') => data.reduce((sum, d) => sum + d[k], 0) / data.length;
+  const mean = (k: 'planned' | 'done') => Math.round(data.reduce((sum, d) => sum + d[k], 0) / data.length);
   const bar = (value: number, tone: Tone, text: string, alpha = 1) => (
     <span className={`flex h-full flex-col items-center justify-end ${dense ? 'min-w-0 flex-1' : 'w-[21px]'}`}>
-      {!dense && <span className={`text-[9px] leading-3 tabular-nums ${text}`}>{value}</span>}
-      <span className={`w-full rounded-t-md ${dense ? 'max-w-2' : 'max-w-4'}`} style={{ height: `${(value / max) * 82}%`, background: color(tone, alpha) }} />
+      {data.length <= CROWDED && <span className={`tabular-nums ${text} ${dense ? 'mb-0.5 text-[8px] leading-none [writing-mode:vertical-rl] rotate-180' : 'text-[9px] leading-3'}`}>{value}</span>}
+      <span className={`w-full rounded-t-md ${dense ? 'max-w-2' : 'max-w-4'}`} style={{ height: `${(value / max) * (dense ? 70 : 82)}%`, background: color(tone, alpha) }} />
     </span>
   );
   return (

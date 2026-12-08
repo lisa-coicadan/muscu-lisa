@@ -1,16 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppData, SessionLog } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents } from '@/lib/exerciseNormalize';
-import { resolveBodyWeightAtDate, computeEffectiveLoadAtOneRep, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
-import { Trophy, Scale, Crown, ChevronDown, Search, X, Dumbbell } from 'lucide-react';
+import { Trophy, Scale, Crown, Search, X, Dumbbell } from 'lucide-react';
 import ExerciseHistory from './ExerciseHistory';
 import RememberedScreen from './RememberedScreen';
 import { clearRevealed, rememberScreen } from '@/lib/screenMemory';
 import SessionDetailView from './SessionDetailView';
-import { parseDecimalInput } from '@/lib/decimalInput';
-import SignedWeightInput from './SignedWeightInput';
+import SwipeBackScreen from './SwipeBackScreen';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import ForceSection from './stats/ForceSection';
 import VolumeSection from './stats/VolumeSection';
@@ -65,14 +64,16 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   // La case « Nouveaux records » mène au mur : on attend que l'onglet Volume soit affiché.
   useEffect(() => {
     if (!jumpToRecords) return;
-    recordsWall.current?.scrollIntoView?.({ block: 'start' });
+    recordsWall.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    setWallFlash(true);
     setJumpToRecords(false);
   }, [jumpToRecords]);
-  const [openRecord, setOpenRecord] = useState<string | null>(null);
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
+  const [editingSession, setEditingSession] = useState(false);
+  const [wallFlash, setWallFlash] = useState(false);
 
   // Une fiche ouverte recouvre la page sans la détruire : au retour, tout est resté comme
   // on l'a laissé (point choisi, listes dépliées) et on reprend au même endroit.
@@ -158,13 +159,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     return map;
   }, [data.trueOneRepMaxes]);
 
-  // "+ vrai 1RM" shortcut from a Record card — same entry as ExerciseHistory's, just
-  // reachable without drilling into that exercise's history first. Only offered for the 5
-  // standard barbell/bodyweight lifts (see isForceFocusExercise/STANDARD_MOVEMENTS) —
-  // trueOneRepMaxes only has meaning for those.
-  const [addTrueOneRMFor, setAddTrueOneRMFor] = useState<string | null>(null);
-  const [addTrueOneRMDraft, setAddTrueOneRMDraft] = useState({ date: todayIso(), weight: '' });
-
   const latestBodyWeight = (data.bodyWeightLogs || []).sort((a, b) => b.date.localeCompare(a.date))[0];
 
   const noData = data.sessions.length === 0 && !data.cardioSessions?.length;
@@ -197,13 +191,19 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
   };
 
   const sheet = viewingSession ? (
-    <SessionDetailView
-      session={viewingSession}
-      data={data}
-      onClose={() => setViewingSession(null)}
-      onUpdate={(updated) => { onUpdateSession(updated); setViewingSession(null); }}
-      onDelete={(sessionId) => { onDeleteSession?.(sessionId); setViewingSession(null); }}
-    />
+    // Arrive par la droite, se referme en glissant de gauche à droite.
+    <SwipeBackScreen under="stats:main" canClose={() => !editingSession} onClose={() => setViewingSession(null)}>
+      <div className="stats-push">
+        <SessionDetailView
+          session={viewingSession}
+          data={data}
+          onClose={() => setViewingSession(null)}
+          onEditingChange={setEditingSession}
+          onUpdate={(updated) => { onUpdateSession(updated); setViewingSession(null); }}
+          onDelete={(sessionId) => { onDeleteSession?.(sessionId); setViewingSession(null); }}
+        />
+      </div>
+    </SwipeBackScreen>
   ) : historyExercise ? (
     <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" />
   ) : null;
@@ -340,7 +340,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         {view === 'Volume' && (
           <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
             recordsTile={period === 'all' ? undefined : <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
-              hint={records === null ? 'pas encore de repère' : `${recordSpan}\u00a0›`}
+              hint={records === null ? 'pas encore de repère' : `${recordSpan}\u00a0↓`}
               onClick={records === null ? undefined : () => setJumpToRecords(true)} />} />
         )}
         {view === 'Cardio' && <CardioSection data={data} today={today} />}
@@ -383,47 +383,27 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           {trackedMovements.map(name => {
             const pr = prByBaseMovement[name];
             const trueOneRM = latestTrueOneRMByName[name];
-            const open = openRecord === `force-${name}`;
             return (
               <li key={name}>
-                <button type="button" aria-expanded={open} onClick={() => setOpenRecord(open ? null : `force-${name}`)}
-                  className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:brightness-125">
+                <button type="button" onClick={() => openExercise(name)}
+                  className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left transition-transform duration-100 active:scale-[0.98] active:brightness-125">
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground">{name}</span>
+                    <span className="block text-[11px] tabular-nums text-muted-foreground">
+                      {pr ? `${pr.reps} × ${frWeight(pr.weight, name)} · ${ago(pr.date)}` : 'pas encore de série'}
+                    </span>
                     {trueOneRM && (
-                      <p className="text-[11px] text-muted-foreground">Vrai 1RM : <strong className="font-semibold text-foreground">{frWeight(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></p>
+                      <span className="block text-[11px] text-muted-foreground">Vrai 1RM : <strong className="font-semibold text-foreground">{frWeight(trueOneRepMaxDisplayWeight({ ...trueOneRM, exerciseName: name }, data.bodyWeightLogs), name)}</strong></span>
                     )}
                   </span>
-                  <span className="shrink-0 text-right tabular-nums">
-                    {pr ? (
-                      <>
-                        <span className="block text-base font-bold text-foreground">{frWeight(pr.e1rm, name)}</span>
-                        <span className="block text-[11px] text-muted-foreground">estimé</span>
-                      </>
-                    ) : <span className="text-[11px] text-muted-foreground">pas encore de série</span>}
-                  </span>
-                  <ChevronDown size={14} aria-hidden className={`shrink-0 text-accent-blue transition-transform ${open ? 'rotate-180' : ''}`} />
+                  {pr && (
+                    <span className="shrink-0 text-right tabular-nums">
+                      <span className="block text-xl font-bold leading-tight tracking-tight text-foreground">{frWeight(pr.e1rm, name)}</span>
+                      <span className="block text-[11px] text-muted-foreground">estimé</span>
+                    </span>
+                  )}
+                  <span aria-hidden className="shrink-0 text-accent-blue">›</span>
                 </button>
-                {open && (
-                  <div className="pb-3">
-                    {pr && (
-                      <p className="text-xs text-muted-foreground">
-                        Meilleure série : <span className="text-sm font-bold text-foreground">{pr.reps} × {frWeight(pr.weight, name)}</span> · {ago(pr.date)}
-                      </p>
-                    )}
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" onClick={() => openExercise(name)}
-                        className="min-h-11 flex-1 rounded-xl text-xs font-semibold btn-secondary-outline">
-                        Historique
-                      </button>
-                      <button type="button" aria-label={`Ajouter un vrai 1RM pour ${name}`}
-                        onClick={() => { setAddTrueOneRMDraft({ date: todayIso(), weight: '' }); setAddTrueOneRMFor(name); }}
-                        className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold btn-secondary-outline">
-                        <Dumbbell size={12} /> +1RM
-                      </button>
-                    </div>
-                  </div>
-                )}
               </li>
             );
           })}
@@ -434,7 +414,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       {/* Autres exercices : ceux qui suivent une méthode, puis les 5 derniers records. Les
           mouvements Force sont déjà dans la liste ci-dessus. */}
       {view === 'Volume' && (olderPRs.length > 0 || !!recordList?.length) && (
-        <div ref={recordsWall} className="glass-card px-4 pt-4 pb-2 mb-4 scroll-mt-4">
+        <div ref={recordsWall} onAnimationEnd={() => setWallFlash(false)} className={`glass-card px-4 pt-4 pb-2 mb-4 scroll-mt-4 ${wallFlash ? 'stats-flash' : ''}`}>
           <div className="flex items-center gap-2 mb-1">
             <Trophy size={16} className="text-muted-foreground" />
             <h3 className="text-sm font-semibold text-foreground">Records</h3>
@@ -485,69 +465,6 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     </RememberedScreen>
     </div>
 
-    {addTrueOneRMFor && (
-      <div
-        className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-        onClick={() => setAddTrueOneRMFor(null)}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="stats-add-true-1rm-title"
-          className="glass-card p-6 max-w-sm w-full"
-          onClick={e => e.stopPropagation()}
-        >
-          <h3 id="stats-add-true-1rm-title" className="text-sm font-bold text-foreground mb-1">Ajouter un vrai 1RM — {addTrueOneRMFor}</h3>
-          <p className="text-[11px] text-muted-foreground mb-4">
-            {isBodyweightOptionalExercise(addTrueOneRMFor)
-              ? 'Poids ajouté (0 = poids de corps, négatif = assisté), comme en séance — pas le total.'
-              : 'Charge totale soulevée pour cette unique répétition.'}
-          </p>
-          <div className="space-y-3 mb-4">
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1">Date</label>
-              <input
-                type="date"
-                value={addTrueOneRMDraft.date}
-                onChange={e => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, date: e.target.value })}
-                className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-muted-foreground block mb-1">Poids (kg)</label>
-              <SignedWeightInput
-                value={addTrueOneRMDraft.weight}
-                onChange={weight => setAddTrueOneRMDraft({ ...addTrueOneRMDraft, weight })}
-                signed={isBodyweightOptionalExercise(addTrueOneRMFor)}
-              />
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <button
-              onClick={() => setAddTrueOneRMFor(null)}
-              className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-            >
-              Annuler
-            </button>
-            <button
-              disabled={parseDecimalInput(addTrueOneRMDraft.weight, { allowNegative: true }) === null}
-              onClick={() => {
-                const enteredWeight = parseDecimalInput(addTrueOneRMDraft.weight, { allowNegative: true });
-                if (enteredWeight === null) return;
-                const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, addTrueOneRMDraft.date);
-                const effectiveLoad = computeEffectiveLoadAtOneRep({ weight: enteredWeight, exerciseName: addTrueOneRMFor }, bodyWeight);
-                const entry = { id: `true1rm-${Date.now()}`, date: addTrueOneRMDraft.date, exerciseName: addTrueOneRMFor, weight: effectiveLoad };
-                onUpdateData({ trueOneRepMaxes: [...(data.trueOneRepMaxes || []), entry] });
-                setAddTrueOneRMFor(null);
-              }}
-              className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target disabled:opacity-40"
-            >
-              Ajouter
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
     </>
   );
 };

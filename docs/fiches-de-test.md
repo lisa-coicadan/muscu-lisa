@@ -1836,3 +1836,9 @@ _Rien en attente : chaque modification a sa fiche._
 8. Régularité : pas de « 1 sem » ; la case « Séance non réalisée depuis ».
 9. Volume : sous les séries, le choix à gauche et la moyenne à droite, « fait » en vert. Toucher une barre puis « Voir » ouvre la séance.
 10. Volume, records : « 1 sem », « 1 mois », « 3 mois » comparent à la même durée juste avant. « Voir plus » : anciens grisés avec « +X kg ». « Tout » : liste de tous les records, sans case « Nouveaux records ».
+11. Volume : « Voir › » en petit ; la séance arrive par la droite et se referme en glissant de gauche à droite.
+12. Volume : « Nouveaux records ↓ » défile en douceur et le mur s'éclaire. « Tonnage total » compare à la période d'avant.
+13. Volume : « Séance comparée » réunit la même séance de deux programmes (ex. Pull d'avant et Pull d'aujourd'hui).
+14. Force : « Records Force » sans boutons ; toucher une ligne ouvre la fiche (ajout du vrai 1RM dedans). Dans « Historique », la séance du record est sur fond vert.
+15. Force et Allure : points espacés selon les vraies dates. Cardio sur « 3 mois » : une valeur sur chaque barre.
+16. Régularité : « Semaines objectif atteint », nom de séance en rouge, nom du programme.
