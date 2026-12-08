@@ -170,7 +170,7 @@ export function movementLevel(data: AppData, movement: string): LevelKey | null 
   if (!data.gender || !STANDARD_MOVEMENTS.includes(movement as StandardMovement)) return null;
   const latest = [...(data.bodyWeightLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
   if (!latest) return null;
-  let best = 0;
+  let best = -Infinity; // 0 ou négatif = au poids du corps / assisté, ça compte
   data.sessions.forEach(session => {
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
     session.sets.filter(isStrengthSet).forEach(s => {
@@ -179,7 +179,7 @@ export function movementLevel(data: AppData, movement: string): LevelKey | null 
       best = Math.max(best, computeBodyweightAdjustedE1RM(s, bw));
     });
   });
-  return best > 0 ? getLevel(data.gender, movement as StandardMovement, best / latest.weight) : null;
+  return best > -Infinity ? getLevel(data.gender, movement as StandardMovement, best / latest.weight) : null;
 }
 
 export function averageLevel(levels: (LevelKey | null)[]): { label: string; count: number } | null {
