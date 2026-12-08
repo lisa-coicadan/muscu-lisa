@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { currentChannel } from '@/lib/appChannel';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
 import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDistance } from '@/lib/cardio';
@@ -182,10 +181,6 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     return d >= startOfWeek && d < endOfWeek;
   });
   const cardioWeekProgress = cardioWeeklyGoal > 0 ? Math.min(thisWeekCardioSessions.length / cardioWeeklyGoal, 1) : 0;
-
-  // Sur « Muscu DEV », les objectifs de la semaine sont dans Statistiques. La production n'a
-  // pas encore la nouvelle page : elle les garde ici.
-  const goalsInStats = currentChannel() === 'dev';
 
   // Compteur du mois affiché : muscu et cardio ensemble.
   const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
@@ -532,37 +527,6 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     <RememberedScreen id="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade">
       <h1 className="text-2xl font-bold text-foreground mb-4">Calendrier</h1>
 
-        {!goalsInStats && (
-        <div className="glass-card p-3 mb-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-medium text-muted-foreground">Cette semaine</span>
-            <span className="text-xs font-bold text-foreground">
-              {thisWeekSessions.length}/{data.weeklyGoal}
-            </span>
-          </div>
-          <div className="h-2 bg-progress-track rounded-full overflow-hidden">
-            <div
-              className="h-full bg-progress-fill rounded-full transition-all duration-500"
-              style={{ width: `${weekProgress * 100}%` }}
-            />
-          </div>
-          {/* Separate goal/color from strength — cardio isn't counted toward weeklyGoal */}
-          <div className="flex items-center justify-between mb-1.5 mt-2.5">
-            <span className="text-[10px] font-medium text-muted-foreground flex items-center gap-1">
-              <Activity size={10} className="text-accent-blue" /> Cardio
-            </span>
-            <span className="text-xs font-bold text-foreground">
-              {thisWeekCardioSessions.length}/{cardioWeeklyGoal}
-            </span>
-          </div>
-          <div className="h-2 bg-progress-track rounded-full overflow-hidden">
-            <div
-              className="h-full bg-accent-blue rounded-full transition-all duration-500"
-              style={{ width: `${cardioWeekProgress * 100}%` }}
-            />
-          </div>
-        </div>
-        )}
 
       {monthTarget > 0 && (
         <div className="mb-5" role="group" aria-label={`Objectif du mois : ${monthDone} séances sur ${monthTarget}, ${monthPlanned} prévues`}>

@@ -15,9 +15,8 @@ const data: AppData = {
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.scrollTo = () => {};
-  vi.stubEnv('VITE_APP_CHANNEL', 'dev');
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('photo du prévu en séance', () => {
   it('est enregistrée avec la séance, même quand des séries restent à faire', () => {
@@ -36,18 +35,6 @@ describe('photo du prévu en séance', () => {
     if (screen.queryByRole('button', { name: /terminer quand même/i })) click(/terminer quand même/i);
     click(/enregistrer la séance/i);
     expect(onSaveSession.mock.calls[0][0].plan).toEqual(expected);
-  }, 20000);
-
-  it('hors « Muscu DEV », rien n\'est ajouté à la séance (fonction pas terminée)', () => {
-    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
-    const onSaveSession = vi.fn();
-    render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={vi.fn()} selectedDate={null} onClearSelectedDate={vi.fn()} />);
-    click('Démarrer la séance');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Valider Série 1' })[0]);
-    click(/terminer la séance/i);
-    if (screen.queryByRole('button', { name: /terminer quand même/i })) click(/terminer quand même/i);
-    click(/enregistrer la séance/i);
-    expect(onSaveSession.mock.calls[0][0].plan).toBeUndefined();
   }, 20000);
 
   it('reprendre un brouillon d\'avant n\'invente pas de prévu', () => {

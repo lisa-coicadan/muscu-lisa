@@ -217,7 +217,7 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByRole('button', { name: /^Tonnage total/ })).not.toBeInTheDocument();
   }, 20000);
 
-  it('une étoile verte à chaque record battu ; « Record » en vert seulement sur le dernier', () => {
+  it('une étoile jaune à chaque record battu ; « Record » en vert seulement sur le dernier', () => {
     const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
     const session = (id: string, date: string, weight: number) => ({
       id, date, workoutTypeId: 'a', workoutTypeName: 'A', startTime: 0,
@@ -226,7 +226,7 @@ describe('Stats — résumé et onglets', () => {
     render(<StatsTab data={{ ...DEFAULT_APP_DATA, forceExercises: ['Squat'], sessions: [session('1', day(20), 60), session('2', day(10), 75), session('3', day(5), 70), session('4', day(1), 80)] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
     const stars = screen.getAllByTestId('etoile');
     expect(stars).toHaveLength(2);
-    expect(stars[0].className).toContain('text-success');
+    expect(stars[0].className).toContain('text-warning');
     // Le dernier point est choisi d'office : c'est le dernier record.
     expect(screen.getByText('★ Record').previousElementSibling!.className).toContain('text-success');
     fireEvent.click(screen.getAllByRole('button', { name: /, record$/ })[0]);
