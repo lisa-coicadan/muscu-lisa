@@ -3,7 +3,10 @@ import { equipmentKind } from '@/lib/equipment';
 import { draftEquipment } from '@/lib/onboardingProgram';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Upload } from 'lucide-react';
-import type { AppData } from '@/lib/types';
+import type { AppData, Gender } from '@/lib/types';
+import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
+import { splitEquipmentVariant } from '@/lib/exerciseNormalize';
+import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 import { loadData, migrateData } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import type { ExperienceMode } from '@/lib/experienceMode';
@@ -21,10 +24,11 @@ import BrandMark from '@/components/BrandMark';
 import './onboarding.css';
 
 // Premier lancement. Ordre voulu par Lisa : HISTORIQUE D'ABORD (sauvegarde ou notes, puis vérification),
-// COMPTE ENSUITE (l'envoi part juste après le code), puis le choix du mode, puis « Démarrer ».
+// COMPTE ENSUITE (l'envoi part juste après le code), puis profil et objectifs, le mode, les exercices en Force
+// (mode Complet seulement), puis « Démarrer ». Une sauvegarde reprise a déjà tout cela : on ne le redemande pas.
 // Rien n'est écrit dans le téléphone avant « Démarrer » (onComplete) ; abandonner avant le compte ne crée rien en ligne.
 
-type Step = 'accueil' | 'demo' | 'login' | 'sauvegarde' | 'notes' | 'verif' | 'compte' | 'mode' | 'pret';
+type Step = 'accueil' | 'demo' | 'login' | 'sauvegarde' | 'notes' | 'verif' | 'compte' | 'profil' | 'mode' | 'force' | 'pret';
 
 interface Props {
   onComplete: (data: Partial<AppData>) => void;
@@ -43,6 +47,7 @@ const autoChoose = (d: DraftSession): DraftSession => ({
 
 const PUNCHLINE = 'Ton programme, tes charges, tes progrès.';
 const WEEKLY_GOAL = 4;
+const CARDIO_GOAL = 2; // même valeur de départ que dans Réglages
 
 /** « 3 × 8 », « 3 × 45 s », ou « 5/3/1 » pour une ligne 5/3/1 sans séries écrites (jamais « ? × ? »). */
 const specLabel = (e: DraftSession['exercises'][number]): string => {
@@ -131,6 +136,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const [imported, setImported] = useState<AppData | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('simple');
   const [firstName, setFirstName] = useState('');
+  const [gender, setGender] = useState<Gender | undefined>();
+  const [weight, setWeight] = useState('');
+  const [weeklyGoal, setWeeklyGoal] = useState(WEEKLY_GOAL);
+  const [cardioGoal, setCardioGoal] = useState(CARDIO_GOAL);
+  const [forcePick, setForcePick] = useState<string[] | null>(null); // null : pas touché, on garde la présélection
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -144,10 +154,16 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     ...(prominent ? (['sauvegarde'] as Step[]) : []),
     'notes', 'verif',
     ...(cloud ? (['compte'] as Step[]) : []),
-    ...(imported ? [] : (['mode'] as Step[])),
+    ...(imported ? [] : (['profil', 'mode'] as Step[])),
+    ...(!imported && mode === 'complete' ? (['force'] as Step[]) : []),
     'pret',
   ];
   const dots = (s: Step) => ({ index: Math.max(1, flow.indexOf(s) + 1), total: flow.length });
+
+  // Présélection : les mouvements de force déjà présents dans le programme.
+  const inProgram = new Set(drafts.flatMap(d => d.exercises.map(e => splitEquipmentVariant(e.name).base)));
+  const forceExercises = forcePick ?? FORCE_ELIGIBLE_MOVEMENTS.filter(m => inProgram.has(m));
+  const bodyWeight = parseDecimalInput(weight);
 
   // Ce que l'app recevra à « Démarrer ».
   const partial = (m: ExperienceMode): Partial<AppData> => {
@@ -155,7 +171,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     const program = { id: programId.current, name: 'Mon programme' };
     return {
       workoutTypes: buildWorkoutTypes(drafts, m, programId.current),
-      weeklyGoal: WEEKLY_GOAL,
+      weeklyGoal,
+      cardioWeeklyGoal: cardioGoal,
+      ...(gender ? { gender } : {}),
+      ...(bodyWeight && bodyWeight > 0 ? { bodyWeightLogs: [{ date: new Date().toISOString().split('T')[0], weight: bodyWeight }] } : {}),
+      ...(m === 'complete' ? { forceExercises } : {}),
       setupComplete: true,
       programs: [program],
       activeProgramId: program.id,
@@ -186,10 +206,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier de sauvegarde" onChange={handleImportFile} />
   );
 
-  const afterVerif = () => setStep(cloud ? 'compte' : imported ? 'pret' : 'mode');
+  const afterVerif = () => setStep(cloud ? 'compte' : imported ? 'pret' : 'profil');
   const afterAccount = (pseudo?: string) => {
     setFirstName(firstNameOf(pseudo));
-    setStep(imported ? 'pret' : 'mode');
+    setStep(imported ? 'pret' : 'profil');
   };
 
   // ============================================================ Démo
@@ -443,6 +463,42 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     );
   }
 
+  // ============================================================ Profil et objectifs
+  if (step === 'profil') {
+    return (
+      <Frame onBack={() => setStep(cloud ? 'compte' : 'verif')} backLabel="Retour" dots={dots('profil')}>
+        <h2 className="text-2xl font-bold text-foreground text-center">Parle-nous de toi</h2>
+        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Pour te situer et suivre ta régularité.</p>
+        <section className="glass-card p-4 mb-3" aria-label="Profil">
+          <h3 className="text-foreground font-semibold mb-3">Profil</h3>
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            {(['F', 'H'] as const).map(g => (
+              <button
+                key={g}
+                aria-pressed={gender === g}
+                onClick={() => setGender(gender === g ? undefined : g)}
+                className={`touch-target rounded-full text-sm border ${gender === g ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}
+              >
+                {g === 'F' ? 'Femme' : 'Homme'}
+              </button>
+            ))}
+          </div>
+          <label className="onb-field">
+            <span className="lab">Poids (kg)</span>
+            <input type="text" inputMode="decimal" value={weight} onChange={e => setWeight(sanitizeDecimalInput(e.target.value))} />
+          </label>
+        </section>
+        <section className="glass-card p-4 mb-3" aria-label="Objectifs par semaine">
+          <h3 className="text-foreground font-semibold mb-3">Objectifs par semaine</h3>
+          <GoalSlider label="Musculation" name="Objectif hebdomadaire de séances" min={1} value={weeklyGoal} unit="séance" onChange={setWeeklyGoal} />
+          <GoalSlider label="Cardio" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioGoal} unit="activité" onChange={setCardioGoal} />
+        </section>
+        <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras tout modifier dans Réglages.</p>
+        <button className={primaryBtn} onClick={() => setStep('mode')}>Continuer <ChevronRight size={20} /></button>
+      </Frame>
+    );
+  }
+
   // ============================================================ Mode
   if (step === 'mode') {
     const needs = completeOnlyFeatures(drafts);
@@ -455,7 +511,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       },
     ];
     return (
-      <Frame onBack={() => setStep(cloud ? 'compte' : 'verif')} backLabel="Retour" dots={dots('mode')}>
+      <Frame onBack={() => setStep('profil')} backLabel="Retour" dots={dots('mode')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Comment tu t’entraînes ?</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Choisis ta façon d’utiliser l’app.</p>
         <div className="space-y-3 mb-3" role="radiogroup" aria-label="Mode d'utilisation">
@@ -491,6 +547,38 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           </p>
         )}
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras changer à tout moment dans Réglages.</p>
+        <button className={primaryBtn} onClick={() => setStep(mode === 'complete' ? 'force' : 'pret')}>Continuer <ChevronRight size={20} /></button>
+      </Frame>
+    );
+  }
+
+  // ============================================================ Exercices en Force (mode Complet)
+  if (step === 'force') {
+    return (
+      <Frame onBack={() => setStep('mode')} backLabel="Retour" dots={dots('force')}>
+        <h2 className="text-2xl font-bold text-foreground text-center">Tes exercices en Force</h2>
+        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Ceux où tu veux soulever le plus lourd possible.</p>
+        <div className="onb-tip mb-3">
+          Un exercice coché a son suivi dans <b>Stats</b> : ta charge maximale estimée sur une répétition (1RM), et tes vrais 1RM testés.
+        </div>
+        <div className="space-y-2 mb-3" role="group" aria-label="Exercices en Force">
+          {FORCE_ELIGIBLE_MOVEMENTS.map(m => {
+            const on = forceExercises.includes(m);
+            return (
+              <button
+                key={m}
+                role="checkbox"
+                aria-checked={on}
+                onClick={() => setForcePick(on ? forceExercises.filter(x => x !== m) : [...forceExercises, m])}
+                className="w-full glass-card px-4 py-3 touch-target flex items-center justify-between text-left text-foreground"
+              >
+                {m}
+                <span className={`onb-box ${on ? 'on' : ''}`}>{on && <Check size={16} />}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras en ajouter d’autres dans Réglages.</p>
         <button className={primaryBtn} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
@@ -501,7 +589,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // Un 5/3/1 sans Training Max ne donne aucune charge : on le rappelle avant de démarrer.
   const needsTM = types.some(t => t.exercises.some(e => e.method?.type === '531' && !(e.method.trainingMax > 0)));
   return (
-    <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : 'mode')} backLabel="Retour" dots={dots('pret')}>
+    <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : mode === 'complete' ? 'force' : 'mode')} backLabel="Retour" dots={dots('pret')}>
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
       <h2 className="text-2xl font-bold text-foreground text-center mb-5">{firstName ? `C’est prêt, ${firstName}.` : 'C’est prêt.'}</h2>
       <div className="glass-card p-4 mb-6 space-y-2 text-foreground">
@@ -519,6 +607,16 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     </Frame>
   );
 };
+
+const GoalSlider = ({ label, name, min, value, unit, onChange }: { label: string; name: string; min: number; value: number; unit: string; onChange: (v: number) => void }) => (
+  <div className="mb-2 last:mb-0">
+    <div className="flex items-center justify-between text-sm">
+      <span className="text-foreground">{label}</span>
+      <span className="font-bold text-primary">{value} {unit}{value > 1 ? 's' : ''}</span>
+    </div>
+    <input type="range" aria-label={name} min={min} max={7} value={value} onChange={e => onChange(parseInt(e.target.value, 10))} className="w-full accent-primary h-11" />
+  </div>
+);
 
 /** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; on les demande sous l'exercice. */
 const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));

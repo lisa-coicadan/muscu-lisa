@@ -202,6 +202,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u);
     fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
     return u;
   };
 
@@ -225,6 +226,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u, 'PUSH\nDips 3x8\nPULL\nTractions 3x6');
     fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
     expect(u.queryByText('Conseillé')).toBeNull();
   });
 
@@ -246,6 +248,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     const u = toMode();
     fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
     fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Démarrer'));
     const d = u.onComplete.mock.calls[0][0];
     expect(d.experienceMode).toBe('complete');
@@ -259,8 +262,10 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
       toNotes(u);
       pasteAndContinue(u, 'Push\nSquat 5/3/1');
       fireEvent.click(u.getByText('Continuer'));
+      fireEvent.click(u.getByText('Continuer'));
       if (complete) fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
       fireEvent.click(u.getByText('Continuer'));
+      if (complete) fireEvent.click(u.getByText('Continuer'));
       return u;
     };
     const complet = go(true);
@@ -274,6 +279,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u);
     fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
+    fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Démarrer'));
@@ -299,5 +305,55 @@ describe('onboarding — ligne incomplète', () => {
     expect(u.getByText('Combien de répétitions ?').closest('.onb-missing-wrap')!.classList.contains('closed')).toBe(false);
     await waitFor(() => expect(u.getByText('Combien de répétitions ?').closest('.onb-missing-wrap')!.classList.contains('closed')).toBe(true), { timeout: 2000 });
     expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('onboarding — profil, objectifs et exercices en Force', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  const toProfil = () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat 3x8\nDips 3x8');
+    fireEvent.click(u.getByText('Continuer'));
+    return u;
+  };
+
+  it('sexe, poids et objectifs partent avec « Démarrer » ; Simple ne demande pas la Force', () => {
+    const u = toProfil();
+    fireEvent.click(u.getByText('Femme'));
+    fireEvent.change(u.getByLabelText('Poids (kg)'), { target: { value: '61,5' } });
+    fireEvent.change(u.getByLabelText('Objectif hebdomadaire de séances'), { target: { value: '3' } });
+    fireEvent.change(u.getByLabelText('Objectif hebdomadaire d’activités cardio'), { target: { value: '0' } });
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Démarrer'));
+    const d = u.onComplete.mock.calls[0][0];
+    expect(d).toMatchObject({ gender: 'F', weeklyGoal: 3, cardioWeeklyGoal: 0 });
+    expect(d.bodyWeightLogs[0].weight).toBe(61.5);
+    expect(d.forceExercises).toBeUndefined();
+  });
+
+  it('profil laissé vide : rien d’inventé', () => {
+    const u = toProfil();
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Démarrer'));
+    const d = u.onComplete.mock.calls[0][0];
+    expect(d.gender).toBeUndefined();
+    expect(d.bodyWeightLogs).toBeUndefined();
+  });
+
+  it('Complet : les mouvements du programme sont précochés, et le choix est gardé', () => {
+    const u = toProfil();
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByRole('radio', { name: /Complet/ }));
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByRole('checkbox', { name: 'Squat' }).getAttribute('aria-checked')).toBe('true');
+    expect(u.getByRole('checkbox', { name: 'Soulevé de terre' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(u.getByRole('checkbox', { name: 'Soulevé de terre' }));
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Démarrer'));
+    expect(u.onComplete.mock.calls[0][0].forceExercises).toEqual(['Squat', 'Dips lestés', 'Soulevé de terre']);
   });
 });
