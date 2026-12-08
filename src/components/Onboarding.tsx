@@ -1,8 +1,8 @@
 import EquipmentSelect from './EquipmentSelect';
-import { equipmentKind } from '@/lib/equipment';
+import { equipmentInDoubt } from '@/lib/equipment';
 import { draftEquipment } from '@/lib/onboardingProgram';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
-import { Check, ChevronLeft, ChevronRight, FileText, Pencil, Plus, Upload } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Pencil, Plus, Upload } from 'lucide-react';
 import type { AppData, Gender } from '@/lib/types';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { splitEquipmentVariant } from '@/lib/exerciseNormalize';
@@ -11,7 +11,7 @@ import { loadData, migrateData } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import type { ExperienceMode } from '@/lib/experienceMode';
 import {
-  addExercise, backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
+  addExercise, setTechnique, backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
   recoverLine, type DraftSession,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -136,6 +136,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const [imported, setImported] = useState<AppData | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('simple');
   const [firstName, setFirstName] = useState('');
+  const [opened, setOpened] = useState<Record<number, boolean>>({ 0: true }); // vérification : la première séance ouverte
   const [gender, setGender] = useState<Gender | undefined>();
   const [weight, setWeight] = useState('');
   const [weeklyGoal, setWeeklyGoal] = useState(WEEKLY_GOAL);
@@ -366,7 +367,22 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         <div className="space-y-4 mb-5">
           {drafts.map((d, i) => (
             <section key={i} className="glass-card p-4" aria-label={d.name}>
-              <h3 className="text-foreground font-bold mb-2">{d.name}</h3>
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={!!opened[i]}
+                  onClick={() => setOpened(o => ({ ...o, [i]: !o[i] }))}
+                  className="flex w-full touch-target items-center gap-2 text-left text-foreground font-bold"
+                >
+                  {d.name}
+                  {(d.rejected.length > 0 || d.exercises.some(missingSpec)) && (
+                    <span role="img" aria-label="à corriger" className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+                  )}
+                  <span className="ml-auto text-xs font-normal text-muted-foreground">{d.exercises.length} exercice{d.exercises.length > 1 ? 's' : ''}</span>
+                  <ChevronDown size={16} className={`shrink-0 text-muted-foreground transition-transform ${opened[i] ? 'rotate-180' : ''}`} />
+                </button>
+              </h3>
+              <div hidden={!opened[i]} className="mt-2">
               <ul className="space-y-3">
                 {groupSupersets(d.exercises).map((g, gi) => {
                   const rows = g.items.map(({ e, k }) => (
@@ -376,7 +392,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                           name={e.name}
                           onRename={name => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? { ...x, name, alternatives: undefined, chosen: undefined } : x)) })}
                         />
-                        {equipmentKind(e.name) !== 'none' && (
+                        {equipmentInDoubt(e.name) && (
                           <EquipmentSelect
                             compact
                             exerciseName={e.name}
@@ -386,12 +402,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                         )}
                         <span className="ml-auto text-muted-foreground shrink-0">{specLabel(e)}</span>
                       </div>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {e.method && e.method !== '531' && <span className="onb-chip">{e.method === 'cluster' ? 'Cluster' : 'EMOM'}</span>}
-                        {e.method === '531' && <span className="onb-chip">5/3/1</span>}
-                        {e.dropset && <span className="onb-chip">Dropset</span>}
-                        {e.unilateral && <span className="onb-chip">Unilatéral</span>}
-                      </div>
+                      <Technique
+                        exercise={e}
+                        onChange={value => updateDraft(i, { ...d, exercises: d.exercises.map((x, xi) => (xi === k ? setTechnique(x, value) : x)) })}
+                      />
                       {(() => {
                         const key = `${i}-${k}`;
                         if (missingSpec(e)) askedRef.current.add(key);
@@ -437,6 +451,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
               </ul>
               {d.rejected.length > 0 && <RejectedLines session={d} onChange={next => updateDraft(i, next)} />}
               <AddExercise session={d.name} onAdd={text => updateDraft(i, addExercise(d, text))} />
+              </div>
             </section>
           ))}
         </div>
@@ -624,6 +639,29 @@ const GoalSlider = ({ label, name, min, value, unit, tone, accent, onChange }: {
     <input type="range" aria-label={name} min={min} max={7} value={value} onChange={e => onChange(parseInt(e.target.value, 10))} className={`w-full h-11 ${accent}`} />
   </div>
 );
+
+const TECHNIQUES = { none: 'Normal', dropset: 'Drop set', cluster: 'Cluster', emom: 'EMOM', '531': '5/3/1' } as const;
+
+/** Méthode reconnue, en petit gris sous le nom ; la toucher permet de la changer. */
+const Technique = ({ exercise, onChange }: { exercise: DraftSession['exercises'][number]; onChange: (value: keyof typeof TECHNIQUES) => void }) => {
+  const value = exercise.method ?? (exercise.dropset ? 'dropset' : undefined);
+  if (!value && !exercise.unilateral) return null;
+  return (
+    <div className="-mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+      {value && (
+        <select
+          value={value}
+          onChange={e => onChange(e.target.value as keyof typeof TECHNIQUES)}
+          aria-label={`Méthode : ${exercise.name}`}
+          className="min-h-9 appearance-none border-0 bg-transparent text-xs text-muted-foreground outline-none [field-sizing:content]"
+        >
+          {Object.entries(TECHNIQUES).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        </select>
+      )}
+      {exercise.unilateral && <span className="min-h-9 content-center">{value ? '· ' : ''}Unilatéral</span>}
+    </div>
+  );
+};
 
 /** Nom d'un exercice reconnu, corrigeable avec le stylo. */
 const ExerciseName = ({ name, onRename }: { name: string; onRename: (name: string) => void }) => {

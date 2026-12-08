@@ -82,6 +82,7 @@ const LIKELY: Record<string, (ExerciseEquipment | undefined)[]> = {
   'Extension triceps au-dessus de la tête': ['halteres', 'poulie', 'elastique'],
 };
 
+const BUCHERON = /\bb[uû]cheron\b/i;
 const baseOf = (name: string) => splitEquipmentVariant(name).base.replace(/ unilatéral$/, '');
 
 export function equipmentKind(name: string): EquipmentKind {
@@ -96,9 +97,18 @@ export function equipmentKind(name: string): EquipmentKind {
 export function suggestEquipment(name: string): ExerciseEquipment | undefined {
   const written = detectEquipmentFromName(name);
   if (written) return written;
+  if (BUCHERON.test(name)) return 'halteres'; // écrit avec ou sans accent
   // « Développé militaire » se fait d'abord aux haltères ; « overhead press » reste à la barre.
   if (baseOf(name) === 'Développé militaire' && !/overhead|\bohp\b/i.test(name)) return 'halteres';
   return equipmentKind(name) === 'equipment' ? LIKELY[baseOf(name)]?.[0] : undefined;
+}
+
+/** Faut-il demander le matériel ? Non s'il est écrit dans le nom, ou s'il n'y en a qu'un de plausible
+ *  (leg press : machine). Tractions et dips : sans aide d'office. */
+export function equipmentInDoubt(name: string): boolean {
+  if (equipmentKind(name) !== 'equipment' || detectEquipmentFromName(name) || BUCHERON.test(name)) return false;
+  const likely = LIKELY[baseOf(name)];
+  return !(likely?.length === 1 && likely[0]);
 }
 
 export function equipmentOptions(name: string): ExerciseEquipment[] {

@@ -107,6 +107,12 @@ export function addExercise(session: DraftSession, text: string): DraftSession {
   return { ...session, exercises: [...session.exercises, ...added.map(e => ({ ...e }))] };
 }
 
+/** Change la méthode d'un exercice à la vérification ; « none » la retire. */
+export function setTechnique(ex: DraftExercise, value: 'none' | 'dropset' | 'cluster' | 'emom' | '531'): DraftExercise {
+  const method = value === 'none' || value === 'dropset' ? undefined : value;
+  return { ...ex, method, dropset: value === 'dropset' || undefined };
+}
+
 export const dropRejectedLine = (session: DraftSession, line: string): DraftSession => ({
   ...session,
   rejected: session.rejected.filter(l => l !== line),

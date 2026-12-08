@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { addExercise, buildWorkoutTypes, draftsFromNotes } from './onboardingProgram';
-import { suggestEquipment } from './equipment';
+import { equipmentInDoubt, suggestEquipment } from './equipment';
 
 // Deux programmes réels collés au premier démarrage (08/12/2026).
 const LISTE = "haut du corps 1 : \n\n* handstand \n* 4x chest pull ups ou muscle up élastique\n* 3x10 dips \n* 3x10 rowing bucheron \n* 3x10 curl haltères\n\n\nhaut du corps 2 : \n\n* 4x tractions (lestée puis à vide) \n* 3x10 dev militaire \n* 3x12 élévations latérales\n* 3x12 poulie triceps \n* L sit et gainage banane \n\n\nbas du corps 1 : (squat force, barre libre)\n\n* squat en force\n* 3x10 RDL barre \n* 4x10 hip trust barre\n* 3x15 banc lombaire \n\n\nbas du corps 2 : \n\n* 4x10 fentes bulgares smith \n* 3x10 squat smith pieds avancés \n* 3x10 step up \n* 3x10 leg curl\n";
@@ -65,5 +65,14 @@ describe('superset avec le second exercice à la ligne', () => {
   it('« + pompes 10 » prend les séries du dessus', () => {
     const [a, b] = draftsFromNotes('Push\ndev couché 3x8\n+ pompes 10')[0].exercises;
     expect(b).toMatchObject({ name: 'pompes', sets: 3, reps: 10, supersetRole: 'B', supersetGroupId: a.supersetGroupId });
+  });
+});
+
+describe('matériel demandé seulement en cas de doute', () => {
+  it.each(['leg press', 'poulie triceps', 'squat smith', 'rowing bucheron', 'dips', 'pompes'])('%s : choisi d’office', name => {
+    expect(equipmentInDoubt(name)).toBe(false);
+  });
+  it.each(['squat', 'dev couché', 'dev militaire', 'leg curl'])('%s : on demande', name => {
+    expect(equipmentInDoubt(name)).toBe(true);
   });
 });

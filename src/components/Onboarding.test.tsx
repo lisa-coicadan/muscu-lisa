@@ -382,3 +382,23 @@ describe('onboarding — renommer et ajouter à la vérification', () => {
     expect(u.getByText('Squat')).toBeTruthy();
   });
 });
+
+describe('onboarding — vérification épurée', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('première séance ouverte, point bleu sur celle à corriger, méthode modifiable', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\n3x10+10 leg press\nPull\ntractions 4x');
+    const push = u.getByRole('button', { name: /^Push/ });
+    const pull = u.getByRole('button', { name: /^Pull/ });
+    expect(push.getAttribute('aria-expanded')).toBe('true');
+    expect(pull.getAttribute('aria-expanded')).toBe('false');
+    expect(pull.querySelector('[aria-label="à corriger"]')).toBeTruthy();
+    expect(push.querySelector('[aria-label="à corriger"]')).toBeNull();
+    const methode = u.getByLabelText('Méthode : leg press') as HTMLSelectElement;
+    expect(methode.value).toBe('dropset');
+    fireEvent.change(methode, { target: { value: 'none' } });
+    expect(u.queryByLabelText('Méthode : leg press')).toBeNull();
+  });
+});
