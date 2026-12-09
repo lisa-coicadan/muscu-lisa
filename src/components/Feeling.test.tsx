@@ -146,7 +146,7 @@ describe('écran Séance', () => {
   });
 });
 
-describe('Training Max après un échec expliqué', () => {
+describe('Training Max après un échec, avec ou sans raison notée', () => {
   const squat = { id: 'a', name: 'Squat', sets: 3, reps: 5, method: { type: '531' as const, trainingMax: 80, currentWeek: 3, currentCycle: 5 } };
   const previousMiss: SessionLog = {
     ...base, id: 'prev', date: '2020-01-01', workoutTypeId: 'wt1',
@@ -163,12 +163,12 @@ describe('Training Max après un échec expliqué', () => {
     click(/enregistrer la séance/i);
   };
 
-  it('ne dit rien quand une raison explique l’échec, même après deux échecs de suite', () => {
+  it('propose la baisse même quand une raison explique l’échec (règle du 09/12/2026)', () => {
     failAndSave(true);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Mettre à jour le TM ?' })).toHaveTextContent('deux séances de suite');
   });
 
-  it('propose la baisse quand aucune raison n’explique le deuxième échec', () => {
+  it('propose la baisse quand aucune raison n’est notée', () => {
     failAndSave(false);
     expect(screen.getByRole('dialog', { name: 'Mettre à jour le TM ?' })).toHaveTextContent('deux séances de suite');
   });

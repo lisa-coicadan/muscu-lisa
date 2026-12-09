@@ -270,24 +270,24 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-session-title"
-              className="glass-card p-6 max-w-sm w-full"
+              className="popup-card"
               onClick={e => e.stopPropagation()}
             >
-              <h3 id="delete-session-title" className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
-              <p className="text-sm text-muted-foreground mb-6">
+              <h3 id="delete-session-title" className="popup-title">Supprimer la séance ?</h3>
+              <p className="popup-text">
                 Supprimer cette séance ? Cette action est irréversible.
               </p>
-              <div className="flex gap-3">
+              <div className="popup-actions">
                 <button
                   ref={cancelDeleteRef}
                   onClick={() => setConfirmDeleteId(null)}
-                  className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm"
+                  className="popup-main btn-neon"
                 >
                   Annuler
                 </button>
                 <button
                   onClick={() => handleDeleteFromList(confirmDeleteId)}
-                  className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm"
+                  className="popup-quiet danger"
                 >
                   Supprimer
                 </button>

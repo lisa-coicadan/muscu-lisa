@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pop-ups : propositions</title>
+<style>
+:root{--bg:#0a0a0f;--card:#16161e;--card2:#1f1f2a;--bd:#2a2a37;--tx:#f4f4f8;--mu:#a2a2b5;--cy:#22d3ee;--vi:#a78bfa;--mg:#ff4db8;--ok:#3ee07f;--ko:#ff5a64;--warn:#f5b13d;--cta:linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#ff4db8);--spring:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 -apple-system,system-ui,sans-serif;padding:28px 16px 80px}
+h1{font-size:26px;letter-spacing:-.03em;text-align:center}
+.intro{color:var(--mu);text-align:center;max-width:640px;margin:6px auto 0}
+.row{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;margin-top:30px}
+.col{width:340px}
+.col>h3{font-size:15px}
+.col>p{color:var(--mu);font-size:12.5px;min-height:62px;margin:2px 0 8px}
+.col .why{color:#7fd9ea;font-size:12px;margin-top:8px}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:center}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+
+/* faux téléphone */
+.phone{height:640px;border-radius:38px;border:1px solid #2c2c3a;background:var(--bg);overflow:hidden;position:relative}
+.screen{padding:54px 16px 16px;height:100%}
+.fake{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;color:var(--mu);font-size:13px}
+.fake b{display:block;color:var(--tx);font-size:15px;margin-bottom:2px}
+.replay{display:block;margin:10px auto 0;min-height:44px;padding:0 20px;border-radius:22px;background:#ffffff14;font-weight:600}
+
+/* voile + matière */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s ease}
+.open .scrim{opacity:1;pointer-events:auto}
+.open .screen{transform:scale(.965);filter:brightness(.85)}
+.screen{transition:transform .45s var(--spring),filter .3s ease;transform-origin:50% 40%}
+.glass{background:rgba(24,24,34,.78);-webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);border:1px solid #ffffff1c;border-top-color:#ffffff33;box-shadow:0 24px 60px -12px #000}
+
+/* feuille du bas */
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;border-radius:30px;padding:10px 18px 18px;transform:translateY(calc(100% + 24px));transition:transform .45s var(--spring)}
+.open .sheet{transform:translateY(0)}
+.sheet.drag{transition:none}
+.grab{width:38px;height:5px;border-radius:3px;background:#ffffff40;margin:0 auto 14px;touch-action:none;cursor:grab}
+.sheet h4{font-size:21px;letter-spacing:-.025em;line-height:1.15;text-align:center}
+.sheet .sub{color:var(--mu);font-size:14px;text-align:center;margin-top:6px}
+.cta,.ghost,.danger{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:16px;font-weight:700;font-size:16px}
+.cta{background:var(--cta);color:#fff;box-shadow:0 0 24px -8px #ff4db8aa}
+.ghost{background:#ffffff14}
+.danger{background:var(--ko);color:#fff}
+.plain{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;color:var(--mu);font-weight:600}
+.stack>*+*{margin-top:8px}
+.btns{margin-top:18px}
+
+/* TM avant → après */
+.cmp{display:flex;align-items:center;justify-content:center;gap:14px;margin:18px 0 4px}
+.cmp div{text-align:center}
+.cmp small{display:block;color:var(--mu);font-size:12px;margin-bottom:2px}
+.cmp strong{font-size:34px;letter-spacing:-.03em;font-weight:800}
+.cmp .old strong{color:var(--mu)}
+.cmp .new strong{color:var(--cy)}
+.cmp svg{width:22px;height:22px;color:var(--mu)}
+
+/* carte (séance à reprendre, poids) posée sur l'écran */
+.card{position:absolute;left:12px;right:12px;top:54px;border-radius:24px;padding:16px;transform:translateY(-140%) scale(.96);opacity:0;transition:transform .5s var(--spring),opacity .25s ease}
+.open .card{transform:none;opacity:1}
+.card .l1{display:flex;align-items:center;gap:10px}
+.dotlive{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 #3ee07f88;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 9px #3ee07f00}100%{box-shadow:0 0 0 0 #3ee07f00}}
+.card h4{font-size:18px;letter-spacing:-.02em}
+.card .sub{color:var(--mu);font-size:13px;margin-top:2px}
+.two{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}
+.two .plain{width:auto;padding:0 16px;min-height:52px}
+.toast{position:absolute;left:16px;right:16px;bottom:22px;border-radius:18px;padding:0 6px 0 16px;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:8px;transform:translateY(160%);transition:transform .45s var(--spring)}
+.toast.on{transform:none}
+.toast button{color:var(--cy);font-weight:700;min-height:48px;padding:0 14px}
+
+/* poids */
+.wt{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}
+.step{width:48px;height:48px;border-radius:50%;background:#ffffff14;font-size:24px;line-height:1}
+.wt input{width:130px;text-align:center;background:none;border:0;border-bottom:2px solid var(--cy);font-size:40px;font-weight:800;letter-spacing:-.03em;padding:2px 0;color:var(--tx)}
+.wt span{color:var(--mu);font-size:16px}
+.hint{color:var(--mu);font-size:12px;text-align:center;margin-top:6px}
+
+/* enregistré */
+.saved{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .2s ease}
+.saved.on{opacity:1}
+.saved .tile{width:190px;padding:26px 16px 20px;border-radius:30px;text-align:center;transform:scale(.8);transition:transform .5s var(--spring)}
+.saved.on .tile{transform:scale(1)}
+.ring{width:84px;height:84px;margin:0 auto 12px;display:block}
+.ring circle{fill:none;stroke:var(--ok);stroke-width:5;stroke-linecap:round;stroke-dasharray:226;stroke-dashoffset:226}
+.ring path{fill:none;stroke:var(--ok);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60}
+.saved.on .ring circle{animation:draw .55s .05s var(--spring) forwards}
+.saved.on .ring path{animation:draw .35s .38s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.tile b{display:block;font-size:17px;letter-spacing:-.02em}
+.tile small{color:var(--mu);font-size:12.5px}
+
+/* feuille « page » (jour, programme, compte) */
+.page{position:absolute;left:0;right:0;bottom:0;top:70px;border-radius:30px 30px 0 0;padding:10px 16px 16px;transform:translateY(100%);transition:transform .5s var(--spring)}
+.open .page{transform:none}
+.page.drag{transition:none}
+.page .head{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px}
+.page h4{font-size:22px;letter-spacing:-.025em}
+.x{width:44px;height:44px;border-radius:50%;background:#ffffff14;display:grid;place-items:center;color:var(--mu)}
+.li{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 14px;background:#ffffff0d;border-radius:14px;margin-bottom:6px}
+.li .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.li small{display:block;color:var(--mu);font-size:12px}
+.li .n{flex:1}
+.tip{color:var(--mu);font-size:12px;text-align:center;margin-top:10px}
+
+/* poids compact */
+.card.mini{padding:10px 12px 12px;border-radius:20px}
+.mtop{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;min-height:30px}
+.later{color:var(--mu);font-weight:600;font-size:13px;min-height:44px;margin:-8px -8px -8px 0;padding:0 8px}
+.mrow{display:flex;align-items:center;gap:6px;margin-top:2px}
+.step.sm{width:44px;height:44px;font-size:22px;flex:none}
+.mrow input{width:62px;text-align:center;background:none;border:0;border-bottom:2px solid var(--cy);font-size:24px;font-weight:800;letter-spacing:-.02em;padding:0;color:var(--tx)}
+.mrow .u{color:var(--mu);font-size:13px;margin-left:-2px}
+.ok{flex:1;min-height:44px;border-radius:14px;background:var(--cta);color:#fff;font-weight:700;font-size:15px;margin-left:4px}
+/* fenêtre au milieu */
+.dlg{position:absolute;left:50%;top:50%;width:292px;margin-left:-146px;margin-top:-110px;border-radius:26px;padding:22px 18px 12px;opacity:0;transform:scale(.9);transition:transform .45s var(--spring),opacity .22s ease;pointer-events:none}
+.open .dlg{opacity:1;transform:none;pointer-events:auto}
+.dlg h4{font-size:19px;letter-spacing:-.02em;text-align:center;line-height:1.2}
+.dlg .sub{color:var(--mu);font-size:14px;text-align:center;margin-top:6px}
+/* page qui arrive de la droite */
+.big{font-size:30px;font-weight:800;letter-spacing:-.035em;line-height:1.1;margin-bottom:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal i{height:30px;border-radius:9px;background:#ffffff0d}
+.cal i.on{background:var(--cy);opacity:.9}.cal i.d{background:#a78bfa55}
+.rowbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 14px;background:var(--card);border-radius:16px;text-align:left}
+.rowbtn .n{flex:1}.rowbtn small,.li small{display:block;color:var(--mu);font-size:12px}
+.rowbtn svg{width:16px;height:16px;color:var(--mu)}
+.rowbtn .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.hintline{color:var(--mu);font-size:12px;text-align:center;margin-top:10px}
+.pg{position:absolute;inset:0;background:var(--bg);padding:50px 16px 0;transform:translateX(100%);transition:transform .5s var(--spring);box-shadow:-18px 0 40px -18px #000;display:flex;flex-direction:column}
+.pg.drag{transition:none}
+.pushed .pg{transform:none}
+#base6{transition:transform .5s var(--spring),filter .4s ease}
+.pushed #base6{transform:translateX(-28%);filter:brightness(.55)}
+.nav{min-height:44px;display:flex;align-items:center;margin:0 -8px 4px}
+.back{display:flex;align-items:center;gap:2px;color:var(--cy);font-weight:600;font-size:16px;min-height:44px;padding:0 8px}
+.back svg{width:22px;height:22px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px;border-radius:22px;background:linear-gradient(150deg,#12303a,#1c1833 75%);box-shadow:0 10px 24px -14px #000}
+.hero small{display:block;color:#bcd3dc;font-size:12px}
+.hero strong{font-size:24px;font-weight:800;letter-spacing:-.03em}
+.sec{font-size:13px;color:var(--mu);font-weight:600;margin:20px 4px 8px;text-transform:uppercase;letter-spacing:.04em}
+.grp{background:var(--card);border-radius:18px;overflow:hidden}
+.grp .li{background:none;border-radius:0;margin:0;border-top:1px solid var(--bd);min-height:60px}
+.grp .li:first-child{border-top:0}
+.chev{width:16px;height:16px;color:var(--mu)}
+.dock{margin-top:auto;padding:12px 0 22px}
+.edge{position:absolute;left:0;top:0;bottom:0;width:20px}
+@media (prefers-reduced-motion:reduce){.sheet,.card,.page,.toast,.screen,.saved .tile,.pg,#base6,.dlg{transition:opacity .2s ease!important;transform:none!important}.sheet,.page,.card{opacity:0}.open .sheet,.open .page,.open .card{opacity:1}.dotlive{animation:none}}
+@media (prefers-reduced-transparency:reduce){.glass{background:#1b1b26;-webkit-backdrop-filter:none;backdrop-filter:none}}
+</style>
+</head>
+<body>
+<h1>Pop-ups : propositions</h1>
+<p class="intro">Même famille pour tout : même matière en verre, mêmes boutons de 52 px, mêmes mouvements. Touche « Voir » sous chaque téléphone. Sur le 6, touche la ligne « Mardi 9 décembre », puis reviens avec la flèche ou en tirant depuis le bord gauche. Couleurs et néon inchangés.</p>
+
+<div class="row">
+
+<!-- 1. séance à reprendre -->
+<div class="col">
+  <h3>1 · Séance en cours à reprendre</h3>
+  <p>Aujourd'hui un bandeau dans la page. Ici une carte qui descend du haut dès l'ouverture, avec un seul gros bouton.</p>
+  <div class="phone" id="p1">
+    <div class="screen"><div class="fake"><b>Séance</b>Choisis ta séance du jour</div><div class="fake"><b>Push</b>Pectoraux, épaules</div><div class="fake"><b>Pull</b>Dos, biceps</div></div>
+    <div class="card glass">
+      <div class="l1"><span class="dotlive"></span><h4>Push en cours</h4></div>
+      <div class="sub">Commencée il y a 42 min · 3 exercices faits</div>
+      <div class="two"><button class="cta" data-act="resume">Reprendre</button><button class="plain" data-act="drop">Abandonner</button></div>
+    </div>
+    <div class="toast glass" id="t1"><span>Séance abandonnée</span><button data-act="undo">Annuler</button></div>
+  </div>
+  <button class="replay" data-replay="p1">Voir</button>
+  <div class="why">Abandonner ne demande plus « êtes-vous sûre ? » : c'est annulable pendant 6 secondes. Moins de clics, aucun risque.</div>
+</div>
+
+<!-- 2. poids à jour -->
+<div class="col">
+  <h3>2 · Poids à jour ?</h3>
+  <p>Version compacte : une seule ligne d'action, le champ est déjà rempli avec ton dernier poids.</p>
+  <div class="phone" id="p2">
+    <div class="screen"><div class="fake"><b>Séance</b>Choisis ta séance du jour</div><div class="fake"><b>Push</b>Pectoraux, épaules</div></div>
+    <div class="card glass mini">
+      <div class="mtop"><span>Poids à jour ?</span><button class="later" data-act="close">Plus tard</button></div>
+      <div class="mrow">
+        <button class="step sm" data-w="-.1" aria-label="Moins 0,1 kilo">−</button>
+        <input id="w" value="62,4" inputmode="decimal" aria-label="Poids du corps en kilos"><span class="u">kg</span>
+        <button class="step sm" data-w=".1" aria-label="Plus 0,1 kilo">+</button>
+        <button class="ok" data-act="close">OK</button>
+      </div>
+    </div>
+  </div>
+  <button class="replay" data-replay="p2">Voir</button>
+  <div class="why">« Plus tard » : le rappel disparaît 7 jours, puis revient (tant que le dernier poids a plus de 3 semaines).</div>
+</div>
+
+<!-- 3. TM -->
+<div class="col">
+  <h3>3 · Mettre à jour le Training Max ?</h3>
+  <p>Après deux échecs en 5/3/1. L'ancien et le nouveau chiffre côte à côte, les boutons disent ce qui se passe.</p>
+  <div class="phone" id="p3">
+    <div class="screen"><div class="fake"><b>Séance enregistrée</b>Tonnage 8 420 kg</div></div>
+    <div class="scrim"></div>
+    <div class="sheet glass">
+      <div class="grab"></div>
+      <h4>Baisser ton Training Max ?</h4>
+      <div class="sub">Tu as raté une série de Squat deux séances de suite.</div>
+      <div class="cmp"><div class="old"><small>Actuel</small><strong>110</strong></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="new"><small>Proposé</small><strong>105</strong></div></div>
+      <div class="hint">kg · tu pourras le changer plus tard dans Réglages</div>
+      <div class="btns stack"><button class="cta" data-act="close">Baisser à 105 kg</button><button class="ghost" data-act="close">Garder 110 kg</button></div>
+    </div>
+  </div>
+  <button class="replay" data-replay="p3">Voir</button>
+  <div class="why">Feuille du bas, à portée du pouce. Le choix qui change quelque chose est en couleur, le choix prudent reste à un geste.</div>
+</div>
+
+<!-- 4. quitter -->
+<div class="col">
+  <h3>4 · Quitter la séance</h3>
+  <p>Fenêtre au milieu de l'écran : elle apparaît en grossissant doucement depuis le centre, le fond s'assombrit.</p>
+  <div class="phone" id="p4">
+    <div class="screen"><div class="fake"><b>Développé couché</b>3 séries · 80 kg</div><div class="fake"><b>Développé incliné</b>2 séries faites</div></div>
+    <div class="scrim"></div>
+    <div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="q4">
+      <h4 id="q4">Quitter sans enregistrer ?</h4>
+      <div class="sub">5 séries saisies seront perdues.</div>
+      <div class="btns stack"><button class="cta" data-act="close">Continuer la séance</button><button class="plain" data-act="close" style="color:var(--ko)">Quitter sans enregistrer</button></div>
+    </div>
+  </div>
+  <button class="replay" data-replay="p4">Voir</button>
+  <div class="why">Le texte dit ce qui est perdu (« 5 séries »). Le gros bouton est le choix sûr ; la sortie est en rouge, sans bouton plein.</div>
+</div>
+
+<!-- 5. enregistré -->
+<div class="col">
+  <h3>5 · Enregistré</h3>
+  <p>Le cercle se dessine, puis la coche. Un court retour haptique au moment de la coche (iPhone). Disparaît seul en 1,2 s.</p>
+  <div class="phone" id="p5">
+    <div class="screen"><div class="fake"><b>Récap de la séance</b>Push · 52 min</div><div class="fake"><b>Tonnage</b>8 420 kg</div></div>
+    <div class="saved" id="s5"><div class="tile glass"><svg class="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" transform="rotate(-90 42 42)"/><path d="M27 43l11 11 20-22"/></svg><b>Séance enregistrée</b><small>Push · 52 min</small></div></div>
+  </div>
+  <button class="replay" data-replay="s5">Voir</button>
+  <div class="why">Plus petit qu'aujourd'hui (un gros disque couvrait tout l'écran), avec le nom de la séance pour confirmer ce qui est sauvé.</div>
+</div>
+
+<!-- 6. pages -->
+<div class="col">
+  <h3>6 · Pages (jour, programme, compte)</h3>
+  <p>Toucher une ligne ouvre une vraie page : elle arrive de la droite, l'écran d'avant glisse un peu vers la gauche. Retour avec la flèche ou en tirant depuis le bord gauche.</p>
+  <div class="phone" id="p6">
+    <div class="screen" id="base6">
+      <div class="big">Calendrier</div>
+      <div class="fake" style="padding:10px"><div class="cal"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i class="d"></i><i></i><i class="d"></i><i></i></div></div>
+      <button class="rowbtn" data-act="push"><span class="dot" style="background:var(--cy)"></span><div class="n">Mardi 9 décembre<small>Push · Cardio vélo</small></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div class="hintline">Touche la ligne pour ouvrir la page</div>
+    </div>
+    <div class="edge"></div>
+    <div class="pg" id="pg6">
+      <div class="nav"><button class="back" data-act="pop" aria-label="Retour au calendrier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Calendrier</button></div>
+      <div class="big" style="margin-top:2px">Mardi 9 décembre</div>
+      <div class="hero"><div><small>Tonnage du jour</small><strong>8 420 kg</strong></div><div><small>Durée</small><strong>1 h 17</strong></div></div>
+      <div class="sec">Séances</div>
+      <div class="grp">
+        <div class="li"><span class="dot" style="background:var(--cy)"></span><div class="n">Push<small>52 min · 14 séries</small></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></div>
+        <div class="li"><span class="dot" style="background:var(--vi)"></span><div class="n">Cardio vélo<small>25 min · 8,4 km</small></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></div>
+      </div>
+      <div class="dock"><button class="cta" data-act="pop">Ajouter une séance</button></div>
+    </div>
+  </div>
+  <button class="replay" data-replay="p6">Voir</button>
+  <div class="why">Même geste pour toutes les pages (jour, programme, compte) : arrivée par la droite, retour par la droite. Les anciennes feuilles du bas disparaissent.</div>
+</div>
+
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const phones=['p1','p2','p3','p4'];
+function open(id){const p=document.getElementById(id);p.classList.add('open');}
+function close(id){const p=document.getElementById(id);p.classList.remove('open');}
+$$('[data-replay]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.replay;
+  if(id==='s5'){const s=$('#s5');s.classList.remove('on');void s.offsetWidth;s.classList.add('on');if(navigator.vibrate)navigator.vibrate(12);setTimeout(()=>s.classList.remove('on'),1200+(reduce?0:400));return;}
+  if(id==='p6'){const ph=$('#p6');ph.classList.remove('pushed');void ph.offsetWidth;setTimeout(()=>ph.classList.add('pushed'),120);return;}
+  close(id);void document.getElementById(id).offsetWidth;setTimeout(()=>open(id),60);
+  if(id==='p1')$('#t1').classList.remove('on');
+});
+// actions dans les téléphones
+let undoTimer;
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(!a)return;
+  const ph=a.closest('.phone');
+  if(a.dataset.act==='close'||a.dataset.act==='resume')ph.classList.remove('open');
+  if(a.dataset.act==='push')ph.classList.add('pushed');
+  if(a.dataset.act==='pop')ph.classList.remove('pushed');
+  if(a.dataset.act==='drop'){ph.classList.remove('open');const t=$('#t1');t.classList.add('on');clearTimeout(undoTimer);undoTimer=setTimeout(()=>t.classList.remove('on'),6000);}
+  if(a.dataset.act==='undo'){$('#t1').classList.remove('on');ph.classList.add('open');}
+});
+// poids
+$$('.step').forEach(b=>b.onclick=()=>{const i=$('#w');const v=parseFloat(i.value.replace(',','.'))+parseFloat(b.dataset.w);i.value=v.toFixed(1).replace('.',',');});
+// fermeture en tirant la poignée (vitesse projetée, comme iOS)
+function project(v,d=.998){return (v/1000)*d/(1-d)}
+$$('.grab').forEach(g=>{
+  const el=g.parentElement;
+  g.addEventListener('pointerdown',e=>{
+    g.setPointerCapture(e.pointerId);el.classList.add('drag');
+    const y0=e.clientY;let hist=[{y:e.clientY,t:performance.now()}];
+    const move=ev=>{const dy=Math.max(0,ev.clientY-y0);el.style.transform=`translateY(${dy}px)`;hist.push({y:ev.clientY,t:performance.now()});hist=hist.slice(-5)};
+    const up=ev=>{
+      g.removeEventListener('pointermove',move);g.removeEventListener('pointerup',up);
+      el.classList.remove('drag');
+      const a=hist[0],b=hist[hist.length-1];const v=(b.y-a.y)/Math.max(1,(b.t-a.t))*1000;
+      const end=(ev.clientY-y0)+project(v);
+      el.style.transform='';
+      if(end>el.offsetHeight*.35)el.closest('.phone').classList.remove('open');
+    };
+    g.addEventListener('pointermove',move);g.addEventListener('pointerup',up);
+  });
+});
+// retour en tirant depuis le bord gauche (la page suit le doigt, vitesse projetée)
+(function(){const ph=$('#p6'),pg=$('#pg6'),edge=$('.edge',ph);
+  edge.addEventListener('pointerdown',e=>{
+    if(!ph.classList.contains('pushed'))return;
+    edge.setPointerCapture(e.pointerId);pg.classList.add('drag');
+    const x0=e.clientX,W=pg.offsetWidth;let hist=[{x:e.clientX,t:performance.now()}];
+    const move=ev=>{const dx=Math.max(0,ev.clientX-x0);pg.style.transform=`translateX(${dx}px)`;hist.push({x:ev.clientX,t:performance.now()});hist=hist.slice(-5)};
+    const up=ev=>{edge.removeEventListener('pointermove',move);edge.removeEventListener('pointerup',up);pg.classList.remove('drag');
+      const a=hist[0],b=hist[hist.length-1];const v=(b.x-a.x)/Math.max(1,(b.t-a.t))*1000;
+      const end=(ev.clientX-x0)+project(v);pg.style.transform='';
+      if(end>W*.4)ph.classList.remove('pushed');};
+    edge.addEventListener('pointermove',move);edge.addEventListener('pointerup',up);});
+})();
+// ouverture automatique au chargement
+setTimeout(()=>phones.forEach((id,i)=>setTimeout(()=>open(id),i*120)),300);
+</script>
+</body>
+</html>

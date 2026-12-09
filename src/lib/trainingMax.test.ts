@@ -119,8 +119,8 @@ describe('failedLastTimeToo — deux séances de suite en échec', () => {
     expect(failedLastTimeToo([session('a', '2026-12-03', true), other], now, key)).toBe(true);
   });
 
-  it('ne compte pas un échec expliqué par une raison notée', () => {
-    expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2, feelingReasons: ['recuperation'] })], now, key)).toBe(false);
+  it('compte aussi un échec expliqué par une raison notée (fatigue, contretemps…)', () => {
+    expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2, feelingReasons: ['recuperation'] })], now, key)).toBe(true);
     expect(failedLastTimeToo([session('a', '2026-12-03', true, { feeling: 2 })], now, key)).toBe(true);
   });
 

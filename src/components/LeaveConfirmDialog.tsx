@@ -25,31 +25,24 @@ const LeaveConfirmDialog = ({ description, onLeave, onCancel }: LeaveConfirmDial
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={onCancel}>
+    <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="leave-confirm-title"
-        className="glass-card p-6 max-w-sm w-full"
+        className="popup-card"
         onClick={e => e.stopPropagation()}
       >
-        <h3 id="leave-confirm-title" className="text-lg font-bold text-foreground mb-2">
+        <h3 id="leave-confirm-title" className="popup-title">
           Veux-tu vraiment quitter sans enregistrer ?
         </h3>
-        <p className="text-xs text-muted-foreground mb-4">{description}</p>
-        <div className="space-y-2">
-          <button
-            onClick={onLeave}
-            className="w-full bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-          >
-            Oui, quitter sans enregistrer
-          </button>
-          <button
-            ref={cancelRef}
-            onClick={onCancel}
-            className="w-full text-muted-foreground font-medium py-2 rounded-xl text-sm touch-target"
-          >
+        <p className="popup-text">{description}</p>
+        <div className="popup-actions">
+          <button ref={cancelRef} onClick={onCancel} className="popup-main btn-neon">
             Annuler
+          </button>
+          <button onClick={onLeave} className="popup-quiet danger">
+            Oui, quitter sans enregistrer
           </button>
         </div>
       </div>

@@ -1020,25 +1020,25 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       {/* Delete confirmation modal */}
       {showConfirm && (
         <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+          className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
           onClick={() => setShowConfirm(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Supprimer la séance ?"
-            className="glass-card p-6 max-w-sm w-full"
+            className="popup-card"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
-            <p className="text-sm text-muted-foreground mb-6">
+            <h3 className="popup-title">Supprimer la séance ?</h3>
+            <p className="popup-text">
               Supprimer cette séance ? Cette action est irréversible.
             </p>
-            <div className="flex gap-3">
-              <button onClick={() => setShowConfirm(false)} className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm">
+            <div className="popup-actions">
+              <button onClick={() => setShowConfirm(false)} className="popup-main btn-neon">
                 Annuler
               </button>
-              <button onClick={() => { onDelete?.(session.id); onClose(); }} className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm">
+              <button onClick={() => { onDelete?.(session.id); onClose(); }} className="popup-quiet danger">
                 Supprimer
               </button>
             </div>

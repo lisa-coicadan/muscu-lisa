@@ -5,7 +5,6 @@
 
 import { SessionLog, SetLog } from './types';
 import { fiveThreeOneMovementKey } from './531';
-import { isExplainedSession } from './feeling';
 
 export function estimateOneRepMax(weight: number, reps: number): number {
   if (weight <= 0 || reps <= 0) return 0;
@@ -40,9 +39,9 @@ export function suggestTrainingMaxesAfterSession(
 }
 
 // Un échec isolé ne change rien : le Training Max n'est proposé à la baisse que lorsque
-// la séance d'avant, pour le même mouvement, avait déjà une série échouée. Un échec
-// expliqué par une raison notée (voir feeling.ts) ne compte pas, et les séances jusqu'à la
-// dernière réponse (`reviewedAt`, AAAA-MM-JJ) non plus.
+// la séance d'avant, pour le même mouvement, avait déjà une série échouée. Une raison notée
+// (fatigue, contretemps…) n'annule plus la proposition (décision du 09/12/2026) ; en revanche
+// les séances jusqu'à la dernière réponse (`reviewedAt`, AAAA-MM-JJ) ne comptent pas.
 type MovementSet = Pick<SetLog, 'exerciseName' | 'equipment' | 'unilateral' | 'completed' | 'failed' | 'isWarmup' | 'isTestMax'>;
 type MovementSession = Pick<SessionLog, 'id' | 'date' | 'startTime' | 'feeling' | 'feelingReasons'> & { sets: MovementSet[] };
 
@@ -60,7 +59,7 @@ export function failedLastTimeToo(
   const previous = sessions
     .filter(s => before(s) && workSets(s, movementKey).length > 0)
     .sort((a, b) => b.date.localeCompare(a.date) || b.startTime - a.startTime)[0];
-  if (!previous || (reviewedAt && previous.date <= reviewedAt) || isExplainedSession(previous)) return false;
+  if (!previous || (reviewedAt && previous.date <= reviewedAt) ) return false;
   return workSets(previous, movementKey).some(s => s.completed && s.failed);
 }
 
