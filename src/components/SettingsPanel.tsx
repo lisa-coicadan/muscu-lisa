@@ -470,6 +470,14 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     setTimeout(onClose, 450);
   };
 
+  // Les Réglages recouvrent l'écran Séance, resté monté dessous : sans ce verrou, le doigt le fait
+  // défiler (barre de défilement visible) alors que la page affichée tient à l'écran.
+  useEffect(() => {
+    const targets = [document.documentElement, document.body];
+    targets.forEach(el => { el.style.overflow = 'hidden'; });
+    return () => targets.forEach(el => { el.style.overflow = ''; });
+  }, []);
+
   // Shared by the back-arrow button and the swipe gesture below — the back arrow used to
   // call onClose() directly, silently discarding anything not already pushed through the
   // "Enregistrer les réglages" button at the bottom.
@@ -528,7 +536,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   return (
     <>
     <SwipeBackScreen
-      className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-slide-up"
+      className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-24 animate-slide-up"
       onClose={onClose}
       canClose={() => !isDirty}
       onBlocked={() => setShowUnsavedConfirm(true)}

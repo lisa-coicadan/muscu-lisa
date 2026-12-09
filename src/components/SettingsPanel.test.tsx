@@ -249,3 +249,12 @@ describe('Réglages — enregistrement', () => {
     vi.useRealTimers();
   });
 });
+
+describe('Réglages — page derrière', () => {
+  it('ne défile pas tant que les Réglages sont ouverts, et redéfile après', () => {
+    const { unmount } = render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    expect(document.body.style.overflow).toBe('hidden');
+    unmount();
+    expect(document.body.style.overflow).toBe('');
+  });
+});
