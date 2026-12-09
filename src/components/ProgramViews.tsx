@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
 import { programDates, programSummary, programTrends, programCycles, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
-import { parseMultiSessionNotes } from '@/lib/notesParser';
+import { programFromNotes } from '@/lib/onboardingProgram';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
-import { stripMethods } from '@/lib/experienceMode';
 import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
 import SessionList from './SessionList';
 import SwipeBackScreen from './SwipeBackScreen';
@@ -194,21 +193,11 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   };
 
   const readNotes = () => {
-    const results = parseMultiSessionNotes(text).filter(r => r.exercises.length > 0);
-    if (results.length === 0) return setError('Aucun exercice reconnu.');
-    const next = results.map((r, i): WorkoutType => ({
-      id: `wt${stamp}_${i}`,
-      name: r.sessionName || `Séance ${i + 1}`,
-      color: WORKOUT_COLORS[i % WORKOUT_COLORS.length],
-      exercises: r.exercises.map((e, j) => {
-        // Un exercice déjà connu garde son identifiant et ses réglages (méthode, équipement).
-        const known = own.flatMap(t => t.exercises).find(x => x.name.trim().toLowerCase() === e.name.trim().toLowerCase());
-        const read = { name: e.name, sets: e.sets, reps: e.reps, supersetGroupId: e.supersetGroupId, supersetRole: e.supersetRole, timed: e.timed, amrap: e.maxReps || undefined };
-        return known ? { ...known, ...read } : withNameDetectedTags({ id: `e${stamp}-${i}-${j}`, ...read });
-      }),
-    }));
+    const next = programFromNotes(text, simple ? 'simple' : 'complete', own.flatMap(t => t.exercises))
+      .map((t, i) => ({ ...t, id: `wt${stamp}_${i}` }));
+    if (next.length === 0) return setError('Aucun exercice reconnu.');
     setError('');
-    setDraft(simple ? next.map(stripMethods) : next);
+    setDraft(next);
     go('edit');
   };
 
@@ -342,7 +331,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     return (
       <Screen title="Training Max" subtitle="Tes dernières séries à ce poids ?" onBack={back}>
         {withMax.map((e: Exercise) => <TmRow key={e.id} exercise={e} onChange={tm => setTm(e.id, tm)} />)}
-        <button className={cta} onClick={() => go('activate')}>Continuer</button>
+        <button className={cta} disabled={withMax.some(e => e.method!.type === '531' && !e.method!.trainingMax)} onClick={() => go('activate')}>Continuer</button>
       </Screen>
     );
   }

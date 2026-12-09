@@ -227,3 +227,31 @@ export function buildWorkoutTypes(drafts: DraftSession[], mode: ExperienceMode, 
     return mode === 'simple' ? stripMethods(type) : type;
   });
 }
+
+/** « Nouveau programme » depuis des notes : même lecture que le premier démarrage. Un exercice déjà
+ *  connu garde son identifiant (historique), son matériel et les réglages de sa méthode. */
+export function programFromNotes(text: string, mode: ExperienceMode, known: Exercise[]): WorkoutType[] {
+  // « A ou B » : le premier choix est retenu, comme au premier démarrage.
+  const drafts = draftsFromNotes(text).map(d => ({ ...d, exercises: d.exercises.map(e => (e.alternatives ? chooseAlternative(e, 0) : e)) }));
+  const key = (name: string) => name.trim().toLowerCase();
+  return buildWorkoutTypes(drafts, mode, '').map(type => ({
+    ...type,
+    exercises: type.exercises.map(read => {
+      const old = known.find(x => key(x.name) === key(read.name));
+      if (!old) return read;
+      const method = old.method && (!read.method || read.method.type === old.method.type) ? old.method : read.method;
+      const merged: Exercise = {
+        ...old,
+        ...read,
+        id: old.id,
+        equipment: old.equipment ?? read.equipment,
+        supersetGroupId: read.supersetGroupId,
+        supersetRole: read.supersetRole,
+        timed: read.timed,
+        amrap: read.amrap,
+        method,
+      };
+      return mode === 'simple' ? { ...merged, method: undefined } : merged;
+    }),
+  }));
+}
