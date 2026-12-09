@@ -11,7 +11,7 @@ import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experienceMode';
 import { RPE_LEVELS, getRpeLevel } from '@/lib/rpeLevel';
 import { ArrowLeft, Plus, Scale, Download, Upload, Database, AlertTriangle, FileText, TrendingDown, TrendingUp, User, RefreshCw, ChevronDown, Target, Dumbbell, Undo2, Share, Check, X, Pencil, Trash2 } from 'lucide-react';
-import SessionList from './SessionList';
+import SessionList, { hasBlankCells } from './SessionList';
 import { ProgramCard, OldPrograms, NewProgram, ProgramReview } from './ProgramViews';
 import './onboarding.css';
 import { SortableList, DragHandle } from './SortableBlock';
@@ -118,6 +118,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // against it instead of needing every one of the many mutators (updateExercise,
   // linkExerciseSuperset, toggleHide, ...) to separately flag a "dirty" flag by hand.
   const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel })).current;
+  const blank = hasBlankCells(workoutTypes);
   const isDirty = useMemo(() => {
     const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel });
     return current !== initialSnapshot || bodyWeight.trim() !== '';
@@ -672,7 +673,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
       {(isDirty || savedPulse) && (
         <div className="sticky bottom-0 pt-2 pb-2 bg-background">
-          <button onClick={save} className={`w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg ${savedPulse ? 'animate-btn-pulse motion-reduce:animate-none' : ''}`}>
+          {blank && <p className="text-center text-xs text-muted-foreground mb-2" role="status">Remplis les cases bleues pour enregistrer.</p>}
+          <button onClick={save} disabled={blank} className={`w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg disabled:opacity-40 ${savedPulse ? 'animate-btn-pulse motion-reduce:animate-none' : ''}`}>
             Enregistrer les réglages
           </button>
         </div>

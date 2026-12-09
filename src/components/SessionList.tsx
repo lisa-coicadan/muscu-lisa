@@ -9,6 +9,8 @@ import { detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exercis
 import { Plus, Trash2, Link2Off, Zap, Timer, Clock, Check, Calculator, TrendingDown, TrendingUp, Infinity as InfinityIcon, Pencil, X, ChevronDown, Repeat, MoreHorizontal } from 'lucide-react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SortableList, DragHandle } from './SortableBlock';
+import ExerciseCard, { type CardFlag } from './ExerciseCard';
+import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
 // Noms français de WORKOUT_COLORS, même ordre, pour les pastilles de couleur.
@@ -89,6 +91,10 @@ const TrainingMaxField = ({ trainingMax, onChange }: { trainingMax: number; onCh
   );
 };
 
+/** Une carte avec une case bleue vide (séries ou répétitions manquantes) empêche d'enregistrer. */
+export const hasBlankCells = (types: WorkoutType[]) =>
+  types.some(t => !t.hidden && t.exercises.some(e => !e.method && (!e.sets || (!e.reps && !e.amrap))));
+
 export interface SessionListProps {
   types: WorkoutType[];
   onChange: (types: WorkoutType[]) => void;
@@ -162,123 +168,38 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
       openMenu(null);
     };
 
+    const setFlag = (flag: CardFlag, on: boolean) => {
+      if (flag === 'dropset') updateExercise(ti, ei, 'dropSet', (on ? {} : undefined) as never);
+      else if (flag === 'unilateral') updateExercise(ti, ei, 'unilateral', on || undefined);
+      else setExercises(ti, type.exercises.map((e, i) => (i === ei ? { ...e, timed: on || undefined, reps: 0, amrap: undefined } : e)));
+    };
+    const replaceWith = (name: string) => setExercises(ti, type.exercises.map((e, i) => (i === ei ? withNameDetectedTags({ id: `e${Date.now()}`, name, sets: e.sets, reps: e.reps }) : e)));
+    const removeMethod = () => {
+      if (method) setLastKnownTM(prev => ({ ...prev, [ex.id]: method.trainingMax }));
+      updateExerciseMethod(ti, ei, undefined);
+    };
+
     return (
-      <div className="border-t border-border py-1.5">
-        <div className="flex items-center gap-1">
-          {!superset && <DragHandle />}
-          {superset && <span className="text-[11px] font-bold text-accent-blue w-4 shrink-0">{superset}</span>}
-          <div className="flex items-center gap-1 flex-1 min-w-0 flex-wrap">
-            {renaming === ex.id || !ex.name ? (
-              <input
-                autoFocus={renaming === ex.id}
-                value={ex.name}
-                onChange={e => { setRenaming(ex.id); updateExercise(ti, ei, 'name', e.target.value); }}
-                onBlur={() => setRenaming(null)}
-                onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-                className="flex-1 min-w-0 bg-secondary text-foreground rounded-lg px-2 min-h-[36px] text-base outline-none"
-                placeholder="Exercice"
-                aria-label="Nom de l’exercice"
-              />
-            ) : (
-              <>
-                <span className="text-sm text-foreground ml-1">{ex.name}</span>
-                <button onClick={() => setRenaming(ex.id)} className="text-accent-blue p-2" aria-label={`Renommer ${label}`}><Pencil size={12} /></button>
-              </>
-            )}
-            {TAGS.filter(t => ex[t.key]).map(({ key, label: tag, Icon }) => (
-              <button
-                key={key}
-                onClick={() => setConfirm({ title: `Retirer « ${tag} » ?`, message: label, label: 'Retirer', run: () => updateExercise(ti, ei, key, undefined) })}
-                className="flex items-center gap-0.5 rounded-full bg-secondary text-muted-foreground px-1.5 py-1"
-                aria-label={`Retirer ${tag} de ${label}`}
-                title={tag}
-              >
-                <Icon size={12} /><span className="text-[11px] mx-0.5">{tag}</span><X size={10} />
-              </button>
-            ))}
-          </div>
-          <Popover open={menu === ex.id} onOpenChange={o => openMenu(o ? ex.id : null)}>
-            <PopoverTrigger className="touch-target flex items-center justify-center text-muted-foreground shrink-0" aria-label={`Options de ${label}`}>
-              <MoreHorizontal size={18} />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-56 p-1">
-              {submenu === 'method' ? (
-                (['531', 'cluster', 'emom'] as const).map(kind => (
-                  <button key={kind} className={`${menuItem} text-primary`} onClick={() => addMethod(kind)}>{METHOD_LABELS[kind]}</button>
-                ))
-              ) : submenu === 'superset' ? (
-                partners.map(p => (
-                  <button key={p.id} className={menuItem} onClick={() => { setExercises(ti, linkSuperset(type.exercises, ex.id, p.id)); openMenu(null); }}>{p.name || 'Sans nom'}</button>
-                ))
-              ) : (
-                <>
-                  {!simple && !method && !superset && (
-                    <button className={`${menuItem} text-primary font-bold`} onClick={() => setSubmenu('method')}>+ Méthode</button>
-                  )}
-                  {!method && (
-                    <div className="grid grid-cols-2 gap-1 p-1" role="radiogroup" aria-label="Comptage">
-                      {([[false, 'Par répétitions', 'Reps'], [true, 'Au temps', 'Sec']] as const).map(([timed, text, short]) => (
-                        <button
-                          key={text}
-                          role="radio"
-                          aria-checked={!!ex.timed === timed}
-                          aria-label={text}
-                          title={text}
-                          onClick={() => updateExercise(ti, ei, 'timed', timed || undefined)}
-                          className={`min-h-[44px] flex items-center justify-center rounded-lg border ${!!ex.timed === timed ? 'border-primary text-primary' : 'border-transparent bg-secondary text-muted-foreground'}`}
-                        >
-                          <span className="text-sm font-bold">{short}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {TAGS.filter(t => !ex[t.key] && (!method || t.key === 'unilateral')).map(({ key, label: tag, Icon }) => (
-                    <button key={key} className={menuItem} onClick={() => { updateExercise(ti, ei, key, (key === 'dropSet' ? {} : true) as never); openMenu(null); }}>
-                      <Icon size={14} className="text-muted-foreground" /> {tag}
-                    </button>
-                  ))}
-                  {!method && !superset && partners.length > 0 && <button className={menuItem} onClick={() => setSubmenu('superset')}>Superset avec…</button>}
-                  <button className={`${menuItem} text-destructive font-bold`} onClick={() => { removeExercise(ti, ex.id); openMenu(null); }}>Supprimer l’exercice</button>
-                </>
-              )}
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div className="flex items-center gap-1.5 pl-7 flex-wrap">
-          {!method && (
-            <>
-              {!superset && (
-                <>
-                  <input type="number" inputMode="numeric" value={ex.sets || ''} onChange={e => updateExercise(ti, ei, 'sets', numberValue(e.target.value))}
-                    className="w-11 min-h-[40px] bg-background border border-border text-foreground rounded-lg text-base text-center outline-none" aria-label={`Séries, ${label}`} />
-                  <span className="text-muted-foreground text-xs">×</span>
-                </>
-              )}
-              <input type="number" inputMode="numeric" value={ex.reps || ''} onChange={e => updateExercise(ti, ei, 'reps', numberValue(e.target.value))}
-                className="w-12 min-h-[40px] bg-background border border-border text-foreground rounded-lg text-base text-center outline-none" aria-label={`${ex.timed ? 'Secondes' : 'Répétitions'}, ${label}`} />
-              <span className="text-xs text-muted-foreground">{repsUnit(ex)}</span>
-            </>
-          )}
-          {/* Texte fin + menu natif invisible par-dessus : la largeur suit le texte, même sur iPhone. */}
-          <span className="relative flex items-center gap-0.5 text-accent-blue text-xs font-semibold min-h-[40px] ml-1">
-            {ex.equipment ? EQUIPMENT_LABELS[ex.equipment] : 'Équipement'} <ChevronDown size={12} />
-            <select
-              value={ex.equipment ?? ''}
-              onChange={e => updateExercise(ti, ei, 'equipment', (e.target.value || undefined) as ExerciseEquipment | undefined)}
-              className="absolute inset-0 w-full opacity-0 text-base"
-              aria-label={`Équipement par défaut de ${label}`}
-            >
-              <option value="">—</option>
-              {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
-            </select>
-          </span>
-          {method && !simple && (
-            <button onClick={() => setMethodOpen(methodOpen === ex.id ? null : ex.id)} className="flex items-center gap-0.5 text-primary text-xs font-bold min-h-[40px]" aria-expanded={methodOpen === ex.id} aria-label={`Régler ${METHOD_LABELS[method.type]} de ${label}`}>
-              {METHOD_LABELS[method.type]} <ChevronDown size={12} className={methodOpen === ex.id ? 'rotate-180' : ''} />
-            </button>
-          )}
-        </div>
-        {!simple && methodOpen === ex.id && (
+      <ExerciseCard
+        context="settings"
+        value={{ name: ex.name, sets: ex.sets, reps: ex.reps, maxReps: ex.amrap, timed: ex.timed, dropset: !!ex.dropSet, unilateral: ex.unilateral, method: method?.type, inSuperset: !!ex.supersetGroupId, equipment: ex.equipment }}
+        partners={partners.map(p => ({ id: p.id, name: p.name }))}
+        showMethods={!simple}
+        onName={name => updateExercise(ti, ei, 'name', name)}
+        onSets={sets => updateExercise(ti, ei, 'sets', sets)}
+        onReps={reps => setExercises(ti, type.exercises.map((e, i) => (i === ei ? { ...e, reps, amrap: undefined } : e)))}
+        onMaxReps={on => updateExercise(ti, ei, 'amrap', on || undefined)}
+        onEquipment={v => updateExercise(ti, ei, 'equipment', v)}
+        onFlag={setFlag}
+        onMethod={m => (m ? addMethod(m) : removeMethod())}
+        onPair={id => setExercises(ti, linkSuperset(type.exercises, ex.id, id))}
+        onUnpair={() => ex.supersetGroupId && setExercises(ti, unlinkSuperset(type.exercises, ex.supersetGroupId))}
+        onRemove={() => removeExercise(ti, ex.id)}
+        onReplace={replaceWith}
+        onMethodTap={!simple && method ? () => setMethodOpen(methodOpen === ex.id ? null : ex.id) : undefined}
+        methodOpen={methodOpen === ex.id}
+        below={
+        !simple && methodOpen === ex.id && (
           <div className="mt-1.5">
                               {method531 ? (
                                 <div className="rounded-xl p-3 bg-primary/10 border border-primary/30 space-y-2.5">
@@ -597,8 +518,9 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                                 </div>
                               ) : null}
           </div>
-        )}
-      </div>
+        )
+        }
+      />
     );
   };
 
@@ -674,23 +596,18 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                 <SortableList items={blocks} onReorder={(next: ExerciseBlock[]) => setExercises(ti, flattenBlocks(next, type.exercises))}>
                   {block => {
                     const pair = block.exerciseIds.map(id => type.exercises.find(e => e.id === id)).filter(Boolean) as Exercise[];
-                    if (!block.isSuperset) return renderLine(ti, pair[0]);
-                    const [a, b] = pair;
-                    const names = `${a.name}${b ? ' + ' + b.name : ''}`;
+                    const rows = pair.map(x => <div key={x.id}>{renderLine(ti, x)}</div>);
                     return (
-                      <div className="border-l-2 border-accent-blue pl-2 my-1">
-                        <div className="flex items-center gap-2 text-xs">
-                          <DragHandle />
-                          <span className="font-bold text-accent-blue">Superset</span>
-                          <input type="number" inputMode="numeric" value={a.sets || ''} onChange={e => updateExercise(ti, type.exercises.indexOf(a), 'sets', numberValue(e.target.value))}
-                            className="w-11 min-h-[36px] bg-background border border-border rounded-lg text-base text-center outline-none" aria-label={`Nombre de séries, superset ${names}`} />
-                          <span className="text-muted-foreground">séries</span>
-                          <button onClick={() => setExercises(ti, unlinkSuperset(type.exercises, block.key))} className="touch-target ml-auto text-muted-foreground flex items-center justify-center" aria-label={`Dissocier le superset ${names}`}>
-                            <Link2Off size={14} />
-                          </button>
+                      <div className="flex items-start gap-2 py-1">
+                        <DragHandle className="mt-4" />
+                        <div className="min-w-0 flex-1">
+                          {block.isSuperset ? (
+                            <div className="onb-superset" role="group" aria-label="Superset">
+                              <span className="onb-superset-tag">Superset</span>
+                              <div className="space-y-1">{rows}</div>
+                            </div>
+                          ) : rows}
                         </div>
-                        {renderLine(ti, a, 'A')}
-                        {b && renderLine(ti, b, 'B')}
                       </div>
                     );
                   }}

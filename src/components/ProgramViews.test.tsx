@@ -55,14 +55,38 @@ describe('Nouveau programme : même lecture que le premier démarrage', () => {
 });
 
 describe('Options d’un exercice en icône', () => {
-  it('retirer « Drop set » demande confirmation, puis il revient dans le menu', () => {
+  it('« Drop set » s’affiche sur la carte et se retire depuis le menu « ⋯ »', () => {
     render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     click('Ouvrir Push');
-    click('Retirer Drop set de Développé couché');
-    click('Retirer');
-    expect(screen.queryByRole('button', { name: 'Retirer Drop set de Développé couché' })).toBeNull();
+    expect(screen.getByText('Drop set')).toBeInTheDocument();
     click('Options de Développé couché');
-    expect(screen.getByRole('button', { name: 'Drop set' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Drop set' })).toHaveAttribute('aria-pressed', 'true');
+    click('Drop set');
+    expect(screen.getByRole('button', { name: 'Drop set' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('remplacer un exercice crée un exercice neuf, renommer garde le même', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Options de Développé couché');
+    click('Remplacer par un autre exercice');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nouvel exercice' }), { target: { value: 'Pompes' } });
+    click('Remplacer');
+    click('Enregistrer les réglages');
+    const ex = (onUpdateData.mock.calls.at(-1)![0] as AppData).workoutTypes[0].exercises[0];
+    expect(ex).toMatchObject({ name: 'Pompes', sets: 3, reps: 8 });
+    expect(ex.id).not.toBe('ex1');
+    expect(ex.dropSet).toBeUndefined();
+  });
+
+  it('une case vide bloque « Enregistrer les réglages »', () => {
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Répétitions : Développé couché' }), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Enregistrer les réglages' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Répétitions : Développé couché' }), { target: { value: '9' } });
+    expect(screen.getByRole('button', { name: 'Enregistrer les réglages' })).not.toBeDisabled();
   });
 });
 
