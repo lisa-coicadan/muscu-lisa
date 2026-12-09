@@ -182,7 +182,7 @@ export default {
         "saved-pop": "saved-pop 1.1s ease-out both",
         "panel-in": "panel-in 0.25s ease-out both",
         "panel-out": "panel-out 0.2s ease-in both",
-        "level-glow": "level-glow 1.4s ease-out 0.5s 2",
+        "level-glow": "level-glow 1.4s ease-out 0.5s 1",
         "btn-pulse": "btn-pulse 0.4s ease-out both",
         "level-pop": "level-pop 0.6s ease-out",
         spark: "spark 1.1s ease-out 0.15s",
