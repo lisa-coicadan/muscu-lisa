@@ -10,7 +10,7 @@ import { buildExerciseBlocks } from '@/lib/superset';
 import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { getDropSetConfig } from '@/lib/dropset';
-import { compareCardioSession, formatCardioDuration, formatCardioDistance, formatPace } from '@/lib/cardio';
+import { cardioHasPace, cardioAsksDistance } from '@/lib/cardio';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
@@ -39,6 +39,7 @@ import RestTimer, { RestTimerHandle } from './RestTimer';
 import EmomTimer from './EmomTimer';
 import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
+import CardioSummary from './CardioSummary';
 import SettingsPanel from './SettingsPanel';
 import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2 } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
@@ -316,6 +317,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [cardioDurationSec, setCardioDurationSec] = useState('');
   const [cardioDistance, setCardioDistance] = useState('');
   const [cardioMood, setCardioMood] = useState<FeelingRecord>({});
+  const [cardioNotes, setCardioNotes] = useState('');
   const [cardioRecapOpen, setCardioRecapOpen] = useState(false);
   const [confirmLeaveCardio, setConfirmLeaveCardio] = useState(false);
 
@@ -326,12 +328,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setCardioDurationSec('');
     setCardioDistance('');
     setCardioMood({});
+    setCardioNotes('');
     setCardioRecapOpen(false);
   };
 
   // Quelque chose a été saisi ou changé dans le formulaire cardio, et pas encore enregistré.
   const isCardioDirty = cardioActivityType !== 'Course à pied' || cardioMood.feeling !== undefined
-    || [cardioCustomLabel, cardioDurationMin, cardioDurationSec, cardioDistance].some(v => v.trim() !== '');
+    || [cardioCustomLabel, cardioDurationMin, cardioDurationSec, cardioDistance, cardioNotes].some(v => v.trim() !== '');
   const leaveCardio = () => { setConfirmLeaveCardio(false); resetCardioForm(); setMode('select'); };
   const requestLeaveCardio = () => { if (isCardioDirty) setConfirmLeaveCardio(true); else leaveCardio(); };
 
@@ -349,6 +352,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       durationMinutes: cardioDurationMinutes,
       distanceKm: cardioDistanceKm,
       ...cardioMood,
+      notes: cardioNotes.trim() || undefined,
     };
     const donePlan = data.plannedSessions?.find(p => p.date === session.date && p.cardio?.activityType === session.activityType);
     onUpdateData({
@@ -2490,121 +2494,27 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
   if (mode === 'cardio' && cardioRecapOpen) {
     const activityLabel = cardioActivityType === 'Autre' ? (cardioCustomLabel.trim() || 'Autre') : cardioActivityType;
-    const previousSessions = (data.cardioSessions || []).filter(s => s.activityType === cardioActivityType);
-    const comparison = compareCardioSession({ durationMinutes: cardioDurationMinutes, distanceKm: cardioDistanceKm }, previousSessions);
-    const verdictLabel = (metric: 'distance' | 'pace' | 'duration') => metric === 'distance' ? 'la distance' : metric === 'pace' ? "l'allure" : 'la durée';
     return (
-      <SwipeBackScreen key="cardio-recap" under="seance:cardio" className="px-4 pt-screen pb-24 animate-tab-fade" onClose={() => setCardioRecapOpen(false)}>
-        <div className="flex items-center gap-3 mb-6">
-          <button
-            onClick={() => setCardioRecapOpen(false)}
-            className="touch-target p-1 text-muted-foreground"
-            aria-label="Retour au formulaire"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h1 className="text-xl font-bold text-foreground">Récap</h1>
-        </div>
-
-        {comparison.headline ? (
-          <div className={`glass-card p-4 mb-4 border ${comparison.headline.improved ? 'border-success/40 bg-success/5' : 'border-warning/40 bg-warning/5'}`}>
-            <p className={`text-sm font-semibold ${comparison.headline.improved ? 'text-success' : 'text-warning'}`}>
-              {comparison.headline.improved ? '📈 Mieux que la dernière fois' : '📉 En dessous de la dernière fois'}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">D'après {verdictLabel(comparison.headline.metric)}</p>
-          </div>
-        ) : (
-          <div className="glass-card p-4 mb-4">
-            <p className="text-sm text-foreground">Première séance de {activityLabel} enregistrée — rien à comparer pour l'instant.</p>
-          </div>
-        )}
-
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center gap-2 mb-3">
-            {(() => { const Icon = CARDIO_ACTIVITY_TYPES.find(a => a.type === cardioActivityType)?.icon || Activity; return <Icon size={16} className="text-accent-blue" />; })()}
-            <span className="text-sm font-semibold text-foreground">{activityLabel}</span>
-          </div>
-          <div className="space-y-3">
-            {comparison.pace && (
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Allure</span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-sm font-bold text-foreground">{formatPace(comparison.pace.current)}</span>
-                    {comparison.pace.changePercent !== null && (
-                      <span className={`text-[10px] font-semibold ${comparison.pace.changePercent >= 0 ? 'text-success' : 'text-warning'}`}>
-                        {comparison.pace.changePercent >= 0 ? '▲' : '▼'} {Math.abs(Math.round(comparison.pace.changePercent))}%
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <p className="text-[10px] text-muted-foreground">
-                  {comparison.pace.last !== null && `Dernière : ${formatPace(comparison.pace.last)}`}
-                  {comparison.pace.last !== null && comparison.pace.average !== null && ' · '}
-                  {comparison.pace.average !== null && `Moyenne : ${formatPace(comparison.pace.average)}`}
-                </p>
-              </div>
-            )}
-            {comparison.distance && (
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Distance</span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-sm font-bold text-foreground">{formatCardioDistance(comparison.distance.current, cardioActivityType)}</span>
-                    {comparison.distance.changePercent !== null && (
-                      <span className={`text-[10px] font-semibold ${comparison.distance.changePercent >= 0 ? 'text-success' : 'text-warning'}`}>
-                        {comparison.distance.changePercent >= 0 ? '▲' : '▼'} {Math.abs(Math.round(comparison.distance.changePercent))}%
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <p className="text-[10px] text-muted-foreground">
-                  {comparison.distance.last !== null && `Dernière : ${formatCardioDistance(comparison.distance.last, cardioActivityType)}`}
-                  {comparison.distance.last !== null && comparison.distance.average !== null && ' · '}
-                  {comparison.distance.average !== null && `Moyenne : ${formatCardioDistance(comparison.distance.average, cardioActivityType)}`}
-                </p>
-              </div>
-            )}
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Durée</span>
-                <span className="text-sm font-bold text-foreground">{formatCardioDuration(comparison.duration.current)}</span>
-              </div>
-              <p className="text-[10px] text-muted-foreground">
-                {comparison.duration.last !== null && `Dernière : ${formatCardioDuration(comparison.duration.last)}`}
-                {comparison.duration.last !== null && comparison.duration.average !== null && ' · '}
-                {comparison.duration.average !== null && `Moyenne : ${formatCardioDuration(comparison.duration.average)}`}
-              </p>
-            </div>
-            {describeFeeling(cardioMood) && (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">Forme</span>
-                <span className="text-right text-sm font-bold text-foreground">{describeFeeling(cardioMood)}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={() => setCardioRecapOpen(false)}
-            className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-          >
-            Modifier
-          </button>
-          <button
-            onClick={saveCardioSession}
-            className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-1.5 touch-target transition-transform active:scale-95"
-          >
-            <Check size={14} /> Valider
-          </button>
-        </div>
-      </SwipeBackScreen>
+      <CardioSummary
+        activityType={cardioActivityType}
+        label={activityLabel}
+        date={selectedDate || new Date().toISOString().split('T')[0]}
+        durationMinutes={cardioDurationMinutes}
+        distanceKm={cardioDistanceKm}
+        previousSessions={(data.cardioSessions || []).filter(s => s.activityType === cardioActivityType)}
+        mood={cardioMood}
+        onMoodChange={setCardioMood}
+        notes={cardioNotes}
+        onNotesChange={setCardioNotes}
+        onSave={saveCardioSession}
+        onBack={() => setCardioRecapOpen(false)}
+      />
     );
   }
 
   if (mode === 'cardio') {
-    const canSave = cardioDurationMinutes > 0;
+    // Course, vélo, natation : la distance est indispensable pour calculer l'allure.
+    const canSave = cardioDurationMinutes > 0 && (!cardioHasPace(cardioActivityType) || (cardioDistanceKm ?? 0) > 0);
     return (
       <>
       <SwipeBackScreen
@@ -2629,7 +2539,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
         <div className="glass-card p-4 mb-4">
           <label className="text-xs text-muted-foreground mb-2 block">Type d'activité</label>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {CARDIO_ACTIVITY_TYPES.map(({ type, icon: Icon }) => (
               <button
                 key={type}
@@ -2666,9 +2576,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           />
         </div>
 
+        {cardioAsksDistance(cardioActivityType) && (
         <div className="glass-card p-4 mb-4">
           <label className="text-xs text-muted-foreground mb-1.5 block">
-            Distance ({cardioActivityType === 'Natation' ? 'm' : 'km'}) — facultatif
+            Distance ({cardioActivityType === 'Natation' ? 'm' : 'km'}){cardioHasPace(cardioActivityType) ? '' : ' — facultatif'}
           </label>
           <input
             type="number"
@@ -2679,11 +2590,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center text-lg"
           />
         </div>
-
-        {!simple && (
-          <div className="glass-card p-4 mb-6">
-            <FeelingPicker value={cardioMood} onChange={setCardioMood} />
-          </div>
         )}
 
         <button
@@ -2691,7 +2597,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           disabled={!canSave}
           className="w-full btn-neon font-medium py-2.5 rounded-xl text-sm flex items-center justify-center gap-1.5 touch-target transition-transform active:scale-95 disabled:opacity-40"
         >
-          <ChevronRight size={14} /> Voir le récap
+          <ChevronRight size={14} /> Voir le bilan
         </button>
       </SwipeBackScreen>
       {confirmLeaveCardio && (

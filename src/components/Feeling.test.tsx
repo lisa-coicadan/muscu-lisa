@@ -121,12 +121,14 @@ describe('écran Séance', () => {
     const onUpdateData = show({});
     click(/activité cardio/i);
     fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '30' } });
+    fireEvent.change(screen.getByPlaceholderText('5'), { target: { value: '5' } });
+    click(/voir le bilan/i);
     click('Au top');
-    click(/voir le récap/i);
-    expect(screen.getByText('Au top')).toBeInTheDocument();
-    click(/valider/i);
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'canal' } });
+    click(/enregistrer la séance/i);
     const saved = onUpdateData.mock.calls[0][0].cardioSessions[0];
     expect(saved.feeling).toBe(5);
+    expect(saved.notes).toBe('canal');
     expect(saved.difficulty).toBeUndefined();
   });
 

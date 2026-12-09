@@ -167,9 +167,10 @@ describe('Glissement de fermeture', () => {
       render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: /activité cardio/i }));
       fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '30' } });
-      fireEvent.click(screen.getByRole('button', { name: /voir le récap/i }));
+      fireEvent.change(screen.getByPlaceholderText('5'), { target: { value: '5' } });
+      fireEvent.click(screen.getByRole('button', { name: /voir le bilan/i }));
 
-      swipe(screen.getByRole('heading', { name: 'Récap' }));
+      swipe(screen.getByRole('heading', { name: /bravo/i }));
       const heading = screen.getByRole('heading', { name: 'Activité cardio' });
       expect(heading.closest('.px-4')).toHaveProperty('style.transform', '');
 

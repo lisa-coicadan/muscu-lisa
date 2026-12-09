@@ -155,7 +155,8 @@ describe('Page précédente visible pendant le glissement', () => {
       expect(underlay()).toHaveTextContent('Choisis une séance');
       release(arrow('Retour'), 40);
       fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '30' } });
-      fireEvent.click(screen.getByRole('button', { name: /voir le récap/i }));
+      fireEvent.change(screen.getByPlaceholderText('5'), { target: { value: '5' } });
+      fireEvent.click(screen.getByRole('button', { name: /voir le bilan/i }));
       drag(arrow('Retour au formulaire'), 100);
       expect(underlay()).toHaveTextContent('Activité cardio');
     });
