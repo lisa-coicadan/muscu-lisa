@@ -29,6 +29,8 @@ interface ExerciseHistoryProps {
   onClose: () => void;
   /** Page sur laquelle on revient, montrée dessous quand on glisse pour fermer. */
   under?: ScreenId;
+  /** Ouvre directement l'onglet Historique en mettant la carte Niveau en avant. */
+  focusLevel?: boolean;
   // The session currently being logged in WorkoutTab hasn't been saved into data.sessions
   // yet (only happens at end-of-session), so without this, opening a "Historique" mid-
   // session from a live exercise silently hid every set validated earlier in that very
@@ -40,7 +42,7 @@ interface ExerciseHistoryProps {
   sessionWeeks?: Record<string, number>;
 }
 
-const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under }: ExerciseHistoryProps) => {
+const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under, focusLevel }: ExerciseHistoryProps) => {
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
@@ -197,7 +199,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   };
 
   // --- Fiche : haut de page, deux onglets, variante affichée, période du graphique ---
-  const [tab, setTab] = useState<'progress' | 'history'>('progress');
+  const [tab, setTab] = useState<'progress' | 'history'>(focusLevel ? 'history' : 'progress');
   const [levelsOpen, setLevelsOpen] = useState(false);
   const [range, setRange] = useState<RangeFilter>('3m');
   const [variantKey, setVariantKey] = useState<string | null>(null);
@@ -366,7 +368,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           ) : (
             <div role="tabpanel" aria-label="Historique">
               {isStandardMovement && hasLevelPerf && (
-                <section className="glass-card relative mb-3 p-4" aria-label="Niveau">
+                <section className={`glass-card relative mb-3 p-4 ${focusLevel ? 'animate-level-glow motion-reduce:animate-none' : ''}`} aria-label="Niveau">
                   {data.gender && latestBodyweight && (
                     <button type="button" onClick={() => setLevelsOpen(true)} aria-label="Voir tous les niveaux"
                       className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-accent-blue active:brightness-125">

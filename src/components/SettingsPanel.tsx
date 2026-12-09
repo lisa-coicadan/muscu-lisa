@@ -45,6 +45,7 @@ interface SettingsPanelProps {
 }
 
 const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
+  const [savedPulse, setSavedPulse] = useState(false);
   const [workoutTypes, setWorkoutTypes] = useState<WorkoutType[]>([...data.workoutTypes]);
   const [programs, setPrograms] = useState<Program[]>(data.programs && data.programs.length > 0 ? [...data.programs] : []);
   const [activeProgramId, setActiveProgramId] = useState<string | null>(data.activeProgramId ?? (programs[0]?.id ?? null));
@@ -464,7 +465,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     }
 
     onUpdateData(partial);
-    onClose();
+    // Petit pulse du bouton pour confirmer, puis la page se referme.
+    setSavedPulse(true);
+    setTimeout(onClose, 450);
   };
 
   // Les Réglages recouvrent l'écran Séance, resté monté dessous : sans ce verrou, le doigt le fait
@@ -667,9 +670,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
       {showInstallHelp && <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />}
 
-      {isDirty && (
+      {(isDirty || savedPulse) && (
         <div className="sticky bottom-0 pt-2 pb-2 bg-background">
-          <button onClick={save} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">
+          <button onClick={save} className={`w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg ${savedPulse ? 'animate-btn-pulse motion-reduce:animate-none' : ''}`}>
             Enregistrer les réglages
           </button>
         </div>

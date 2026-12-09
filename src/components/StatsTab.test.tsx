@@ -325,6 +325,20 @@ describe('Stats — résumé et onglets', () => {
   }, 20000);
 });
 
+describe('Stats — niveau depuis « Exos en force »', () => {
+  beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('un clic sur le niveau ouvre la fiche sur l\'Historique, carte Niveau animée', () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    demoStats();
+    fireEvent.click(screen.getByRole('button', { name: /Exos en force/ }));
+    expect(screen.getByRole('button', { name: /^Squat.*›$/ }).closest('ul')?.className).toContain('animate-panel-in');
+    fireEvent.click(screen.getByRole('button', { name: /^Squat.*›$/ }));
+    expect(screen.getByRole('tab', { name: /Historique/ })).toHaveAttribute('aria-selected', 'true');
+  }, 20000);
+});
+
 describe('Stats — du record à l\'historique', () => {
   beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
   afterEach(() => vi.unstubAllGlobals());

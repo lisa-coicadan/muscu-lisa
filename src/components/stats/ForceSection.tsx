@@ -6,11 +6,17 @@ import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, tod
 import { Chart, ChartCard, Empty, PeriodTabs, Picker, Readout, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile }: {
-  data: AppData; movements: string[]; onOpenSession: (s: SessionLog) => void; onOpenExercise: (name: string) => void; gainTile?: ReactNode;
+  data: AppData; movements: string[]; onOpenSession: (s: SessionLog) => void; onOpenExercise: (name: string, focusLevel?: boolean) => void; gainTile?: ReactNode;
 }) => {
   const [movement, setMovement] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | undefined>();
   const [detail, setDetail] = useState(false);
+  // Fermeture animée : l'encadré reste affiché le temps de l'animation de sortie.
+  const [closing, setClosing] = useState(false);
+  const toggleDetail = () => {
+    if (detail) { setDetail(false); setClosing(true); setTimeout(() => setClosing(false), 200); }
+    else { setClosing(false); setDetail(true); }
+  };
   const [span, setSpan] = useState<Period>('all');
 
   const histories = movements.map(name => ({ name, points: forceHistory(data, name), level: movementLevel(data, name) }));
@@ -39,20 +45,20 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
       <div>
         <h2 className="sr-only">Force</h2>
         <Tiles columns={3}>
-          <Tile label="Exos en force" value={<span className="text-primary">{movements.length}</span>} hint="voir détail" expanded={detail} onClick={() => setDetail(v => !v)} />
+          <Tile label="Exos en force" value={<span className="text-primary">{movements.length}</span>} hint="voir détail" expanded={detail} onClick={toggleDetail} />
           {gainTile}
           <Tile label="Meilleur e1RM" value={best ? <span>{frWeight(best.value, best.name)}</span> : '—'} hint={best ? best.name : 'pas encore de données'} />
         </Tiles>
       </div>
 
-      {detail && (
-        <ul className="glass-card divide-y divide-border/40 px-3">
+      {(detail || closing) && (
+        <ul className={`glass-card divide-y divide-border/40 px-3 border-[hsl(var(--accent-blue)/0.45)] bg-[hsl(var(--accent-blue)/0.18)] motion-reduce:animate-none ${detail ? 'animate-panel-in' : 'animate-panel-out'}`}>
           {histories.length === 0 && <li className="py-3 text-xs text-muted-foreground">Aucun exercice suivi en Force pour le moment.</li>}
           {histories.map(h => (
             <li key={h.name}>
-              <button type="button" onClick={() => onOpenExercise(h.name)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left">
+              <button type="button" onClick={() => onOpenExercise(h.name, true)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left">
                 <span className="text-sm text-foreground">{h.name}</span>
-                <span className="text-xs text-accent-blue">{h.level ? LEVEL_LABELS[h.level].name : 'niveau non disponible'} ›</span>
+                <span className="text-xs font-semibold text-accent-blue">{h.level ? LEVEL_LABELS[h.level].name : 'niveau non disponible'} ›</span>
               </button>
             </li>
           ))}

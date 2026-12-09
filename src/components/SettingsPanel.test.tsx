@@ -231,6 +231,25 @@ describe('Réglages — onglets et choix du RPE', () => {
   });
 });
 
+describe('Réglages — enregistrement', () => {
+  it('fait pulser le bouton puis referme la page', () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    render(<SettingsPanel data={DEFAULT_APP_DATA} onUpdateData={vi.fn()} onClose={onClose} />);
+    advanced();
+    row(/^Effort/);
+    fireEvent.click(screen.getByRole('radio', { name: /sur tous les exercices/i }));
+    closeSheet();
+    const btn = screen.getByRole('button', { name: 'Enregistrer les réglages' });
+    fireEvent.click(btn);
+    expect(btn.className).toContain('animate-btn-pulse');
+    expect(onClose).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+});
+
 describe('Réglages — page derrière', () => {
   it('ne défile pas tant que les Réglages sont ouverts, et redéfile après', () => {
     const { unmount } = render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);

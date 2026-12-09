@@ -120,6 +120,24 @@ export default {
           "70%": { transform: "scale(0.92)" },
           "100%": { transform: "scale(1)" },
         },
+        "panel-in": {
+          from: { opacity: "0", transform: "translateY(-8px) scaleY(0.96)" },
+          to: { opacity: "1", transform: "translateY(0) scaleY(1)" },
+        },
+        "panel-out": {
+          from: { opacity: "1", transform: "translateY(0) scaleY(1)" },
+          to: { opacity: "0", transform: "translateY(-8px) scaleY(0.96)" },
+        },
+        "level-glow": {
+          "0%": { boxShadow: "0 0 0 0 hsl(var(--accent-blue) / 0)" },
+          "35%": { boxShadow: "0 0 0 3px hsl(var(--accent-blue) / 0.7), 0 0 22px hsl(var(--accent-blue) / 0.5)" },
+          "100%": { boxShadow: "0 0 0 0 hsl(var(--accent-blue) / 0)" },
+        },
+        "btn-pulse": {
+          "0%": { transform: "scale(1)" },
+          "40%": { transform: "scale(1.06)" },
+          "100%": { transform: "scale(1)" },
+        },
         "saved-veil": {
           "0%": { opacity: "0" },
           "15%, 75%": { opacity: "1" },
@@ -162,6 +180,10 @@ export default {
         "set-pulse": "set-pulse 0.4s ease-out",
         "saved-veil": "saved-veil 1.1s ease-out both",
         "saved-pop": "saved-pop 1.1s ease-out both",
+        "panel-in": "panel-in 0.25s ease-out both",
+        "panel-out": "panel-out 0.2s ease-in both",
+        "level-glow": "level-glow 1.4s ease-out 0.5s 2",
+        "btn-pulse": "btn-pulse 0.4s ease-out both",
         "level-pop": "level-pop 0.6s ease-out",
         spark: "spark 1.1s ease-out 0.15s",
         "timer-grow": "timer-grow 0.2s ease-out",

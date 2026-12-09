@@ -105,6 +105,14 @@ describe('Historique — niveau et record de France', () => {
   });
 });
 
+describe('Historique — ouverture depuis « Exos en force »', () => {
+  it('s\'ouvre sur l\'Historique et met la carte Niveau en avant', () => {
+    render(<ExerciseHistory exerciseName="Développé couché" focusLevel data={{ ...DEFAULT_APP_DATA, gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('b', 'Développé couché', 40, 1)])] }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText('Niveau').className).toContain('animate-level-glow');
+  });
+});
+
 describe('Historique — pop-up des niveaux', () => {
   it('donne le 1RM de chaque niveau pour son poids, le sien en vert', () => {
     show('Développé couché', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('b', 'Développé couché', 40, 1)])] });

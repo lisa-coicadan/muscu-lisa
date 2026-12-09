@@ -69,6 +69,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     setJumpToRecords(false);
   }, [jumpToRecords]);
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
+  const [focusLevel, setFocusLevel] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
@@ -88,7 +89,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     const page = pageRef.current?.firstElementChild;
     if (page) rememberScreen('stats:main', page as HTMLElement); // montrée sous la fiche qu'on glisse
   };
-  const openExercise = (name: string) => { leavePage(); setHistoryExercise(name); };
+  const openExercise = (name: string, level = false) => { leavePage(); setFocusLevel(level); setHistoryExercise(name); };
   const openSession = (s: SessionLog) => { leavePage(); setViewingSession(s); };
   useLayoutEffect(() => {
     if (covered || leftAt.current === null) return;
@@ -205,7 +206,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       </div>
     </SwipeBackScreen>
   ) : historyExercise ? (
-    <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" />
+    <ExerciseHistory exerciseName={historyExercise} data={data} onUpdateData={onUpdateData} onClose={() => setHistoryExercise(null)} under="stats:main" focusLevel={focusLevel} />
   ) : null;
 
   // Même ligne pour les records récents et anciens.
