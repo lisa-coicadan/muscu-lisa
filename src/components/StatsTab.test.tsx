@@ -201,6 +201,24 @@ describe('Stats — résumé et onglets', () => {
     expect(lefts[2] - lefts[1]).toBeGreaterThan((lefts[1] - lefts[0]) * 5);
   });
 
+  it('Allure : courbe à l\'envers, l\'allure la plus rapide (chiffre le plus bas) est en haut', () => {
+    const run = (id: string, date: string) => ({ id, date, activityType: 'Course à pied' as const, durationMinutes: 30, distanceKm: id === '2' ? 6 : 5 });
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, cardioSessions: [run('1', day(20)), run('2', day(18)), run('3', day(0))] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Cardio');
+    const tops = [...screen.getByTestId('ordonnees').children].map(c => parseFloat((c as HTMLElement).style.top));
+    expect(tops[0]).toBeLessThan(tops[tops.length - 1]);
+  });
+
+  it('Distance : « sur 3 sorties » quand toutes ont leur distance', () => {
+    const run = (id: string, date: string) => ({ id, date, activityType: 'Course à pied' as const, durationMinutes: 30, distanceKm: 5 });
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, cardioSessions: [run('1', day(3)), run('2', day(2)), run('3', day(0))] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Cardio');
+    expect(screen.getAllByText('sur 3 sorties')).toHaveLength(2); // Durée et Distance
+    expect(screen.queryByText(/sur 3 \/ 3/)).not.toBeInTheDocument();
+  });
+
   it('Tonnage total : le détail liste les séances de la période et de celle d\'avant, sauf sur « Tout »', () => {
     demoStats();
     openTab('Volume');
