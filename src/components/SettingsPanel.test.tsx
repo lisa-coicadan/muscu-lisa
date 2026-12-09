@@ -207,8 +207,8 @@ describe('Réglages — exercice au temps', () => {
     program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Au temps' }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Au temps' }), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Au temps' }));
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Au temps' }), { key: 'Escape' });
     fireEvent.change(screen.getByRole('textbox', { name: 'Secondes : Développé couché' }), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].timed).toBe(true);

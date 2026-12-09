@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Check, Infinity as InfinityIcon, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Check, MoreHorizontal, Trash2 } from 'lucide-react';
 import EquipmentSelect from './EquipmentSelect';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import type { ExerciseEquipment } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { EQUIPMENT_LABELS, type ExerciseEquipment } from '@/lib/types';
 
 export const METHOD_LABELS = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' } as const;
 export type MethodKind = keyof typeof METHOD_LABELS;
@@ -45,8 +45,6 @@ interface Props {
   onPair: (partnerId: string) => void;
   onUnpair: () => void;
   onRemove: () => void;
-  /** Réglages seulement : remplacer par un autre exercice (nouvel historique). */
-  onReplace?: (name: string) => void;
   /** Réglages : toucher la méthode en rose ouvre ses réglages sous la carte. */
   onMethodTap?: () => void;
   methodOpen?: boolean;
@@ -63,10 +61,10 @@ const number = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g
 /** Un exercice = un bloc : son nom, ses séries et répétitions, son matériel. « ⋯ » pour le reste. */
 const ExerciseCard = ({
   context, value: e, partners, askEquipment = false, equipmentAnswered, showMethods = true,
-  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onReplace, onMethodTap, methodOpen, below, children,
+  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children,
 }: Props) => {
   const [open, setOpen] = useState(false);
-  const [replacing, setReplacing] = useState<string | null>(null);
+  const [sub, setSub] = useState<'superset' | null>(null);
   const settings = context === 'settings';
   const label = e.name || 'exercice';
 
@@ -81,11 +79,15 @@ const ExerciseCard = ({
   const asking = !settings && askEquipment && !gone;
 
   const tags = [e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
-  const close = () => { setOpen(false); setReplacing(null); };
+  const close = () => { setOpen(false); setSub(null); };
+
+  const meta = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment], e.maxReps && 'Max de reps', e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
+  const seg = (on: boolean) => `flex-1 min-h-11 rounded-lg text-sm font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
+  const item = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
 
   return (
-    <div className="rounded-2xl bg-secondary/40 px-3 py-1">
-      <div className="flex items-start gap-1">
+    <div className="rounded-2xl bg-secondary/40 pl-3 pr-1">
+      <div className="flex items-center gap-1">
         {/* Le nom s'écrit directement ; la copie invisible donne sa hauteur au champ (noms sur deux lignes). */}
         <div className="grid min-w-0 flex-1 self-center text-base font-medium">
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words py-1">{e.name || ' '}</span>
@@ -99,11 +101,6 @@ const ExerciseCard = ({
             className="onb-name col-start-1 row-start-1 resize-none overflow-hidden break-words text-foreground outline-none focus:text-accent-blue"
           />
         </div>
-        <button type="button" onClick={() => setOpen(true)} aria-label={`Options de ${label}`} className="touch-target -mr-2 flex shrink-0 items-center justify-center text-muted-foreground active:scale-95">
-          <MoreHorizontal size={20} />
-        </button>
-      </div>
-      <div className="flex min-h-11 flex-wrap items-center gap-x-1.5">
         {e.method ? (
           onMethodTap ? (
             <button type="button" onClick={onMethodTap} aria-expanded={!!methodOpen} aria-label={`Régler ${METHOD_LABELS[e.method]} de ${label}`} className="touch-target flex items-center text-sm font-semibold text-[#ff1fa9] active:scale-95">
@@ -113,7 +110,7 @@ const ExerciseCard = ({
             <span className="flex min-h-9 items-center text-sm font-semibold text-[#ff1fa9]">{METHOD_LABELS[e.method]}</span>
           )
         ) : (
-          <>
+          <div className="flex shrink-0 items-center gap-1">
             <input inputMode="numeric" value={e.sets || ''} onChange={ev => onSets(number(ev.target.value))} aria-label={`Séries : ${label}`} className={box(!e.sets)} />
             <span className="text-muted-foreground">×</span>
             <input
@@ -124,112 +121,81 @@ const ExerciseCard = ({
               aria-label={`${e.timed ? 'Secondes' : 'Répétitions'} : ${label}`}
               className={`${box(!e.reps && !e.maxReps)} placeholder:italic placeholder:text-foreground`}
             />
-            {e.timed ? (
-              <span className="text-xs text-muted-foreground">sec</span>
+            {e.timed && <span className="text-xs text-muted-foreground">sec</span>}
+          </div>
+        )}
+        <Popover open={open} onOpenChange={o => (o ? setOpen(true) : close())}>
+          <PopoverTrigger className="touch-target flex shrink-0 items-center justify-center text-muted-foreground active:scale-95" aria-label={`Options de ${label}`}>
+            <MoreHorizontal size={20} />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-64 space-y-1 p-1.5" onOpenAutoFocus={ev => ev.preventDefault()}>
+            {sub === 'superset' ? (
+              <>
+                <p className="px-2 pt-1 text-xs text-muted-foreground">Superset avec…</p>
+                {partners.map(p => (
+                  <button key={p.id} type="button" className={item} onClick={() => { close(); onPair(p.id); }}>{p.name || 'Sans nom'}</button>
+                ))}
+              </>
             ) : (
-              <button
-                type="button"
-                aria-pressed={!!e.maxReps}
-                aria-label={`Au maximum : ${label}`}
-                onClick={() => onMaxReps(!e.maxReps)}
-                className={`flex h-11 w-9 items-center justify-center rounded-xl active:scale-95 ${e.maxReps ? 'text-accent-blue' : 'text-muted-foreground'}`}
-              >
-                <InfinityIcon size={18} />
-              </button>
+              <>
+                {!e.method && (
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Comptage">
+                    <button type="button" role="radio" aria-checked={!e.timed} onClick={() => onFlag('timed', false)} className={seg(!e.timed)}>Reps</button>
+                    <button type="button" role="radio" aria-checked={!!e.timed} onClick={() => onFlag('timed', true)} className={seg(!!e.timed)}>Au temps</button>
+                  </div>
+                )}
+                <div className="flex min-h-11 items-center justify-between px-2 text-sm">
+                  <span className="text-muted-foreground">Matériel</span>
+                  <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
+                </div>
+                {!e.method && !e.timed && (
+                  <button type="button" aria-pressed={!!e.maxReps} onClick={() => onMaxReps(!e.maxReps)} className={`${item} ${e.maxReps ? 'text-accent-blue' : ''}`}>Max de reps {e.maxReps && <Check size={16} />}</button>
+                )}
+                <button type="button" aria-pressed={!!e.unilateral} onClick={() => onFlag('unilateral', !e.unilateral)} className={`${item} ${e.unilateral ? 'text-accent-blue' : ''}`}>Unilatéral {e.unilateral && <Check size={16} />}</button>
+                <button type="button" aria-pressed={!!e.dropset} onClick={() => onFlag('dropset', !e.dropset)} className={`${item} ${e.dropset ? 'text-accent-blue' : ''}`}>Drop set {e.dropset && <Check size={16} />}</button>
+                {showMethods && !e.inSuperset && (
+                  <div className="flex flex-wrap gap-1 px-1 pt-1">
+                    {(Object.keys(METHOD_LABELS) as MethodKind[]).map(m => (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={e.method === m}
+                        onClick={() => onMethod(e.method === m ? undefined : m)}
+                        className={`min-h-11 rounded-full border px-3 text-sm ${e.method === m ? 'border-[#ff1fa9] bg-[#ff1fa9]/10 text-[#ff1fa9]' : 'border-border text-foreground'}`}
+                      >
+                        {METHOD_LABELS[m]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {e.inSuperset ? (
+                  <button type="button" className={`${item} text-primary`} onClick={() => { close(); onUnpair(); }}>Dissocier le superset</button>
+                ) : !e.method && partners.length > 0 && (
+                  <button type="button" className={item} onClick={() => setSub('superset')}>Superset avec… <span aria-hidden className="text-muted-foreground">›</span></button>
+                )}
+                <button type="button" onClick={() => { close(); onRemove(); }} className={`${item} font-bold text-destructive`}>
+                  <span className="flex items-center gap-2"><Trash2 size={16} /> Supprimer l’exercice</span>
+                </button>
+              </>
             )}
-          </>
-        )}
-        {/* Réglages : le matériel est toujours là, discret. */}
-        {settings && (
-          <span className="ml-auto flex items-center [&_select]:text-muted-foreground [&_svg]:text-muted-foreground">
-            <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
-          </span>
-        )}
+          </PopoverContent>
+        </Popover>
       </div>
-      {(tags || asking) && (
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">{tags}</span>
+      {(meta || tags || asking) && (
+        <div className="flex min-h-6 items-center gap-2 pb-1">
+          <span className="text-xs text-muted-foreground">{settings ? meta : tags}</span>
           {asking && (
             <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
               <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
-              <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-2 flex h-11 w-9 items-center justify-center text-success active:scale-95">
+              <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-1 flex h-11 w-9 items-center justify-center text-success active:scale-95">
                 <Check size={18} />
               </button>
             </span>
           )}
         </div>
       )}
-      {!tags && !asking && <div className="h-1" />}
       {below}
       {children}
-
-      <Sheet open={open} onOpenChange={o => (o ? setOpen(true) : close())}>
-        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl" onOpenAutoFocus={ev => ev.preventDefault()}>
-          <SheetHeader>
-            <SheetTitle>{e.name}</SheetTitle>
-            <SheetDescription className="sr-only">Options de l’exercice</SheetDescription>
-          </SheetHeader>
-          <div className="mt-3 space-y-4 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Matériel</span>
-              <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" aria-pressed={!!e.unilateral} onClick={() => onFlag('unilateral', !e.unilateral)} className={chip(!!e.unilateral)}>Unilatéral</button>
-              <button type="button" aria-pressed={!!e.timed} onClick={() => onFlag('timed', !e.timed)} className={chip(!!e.timed)}>Au temps</button>
-              <button type="button" aria-pressed={!!e.maxReps} onClick={() => onMaxReps(!e.maxReps)} className={chip(!!e.maxReps)}>Max de reps</button>
-              <button type="button" aria-pressed={!!e.dropset} onClick={() => onFlag('dropset', !e.dropset)} className={chip(!!e.dropset)}>Drop set</button>
-            </div>
-            {showMethods && !e.inSuperset && (
-              <div>
-                <p className="mb-1 text-muted-foreground">Méthode de force</p>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(METHOD_LABELS) as MethodKind[]).map(m => (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={e.method === m}
-                      onClick={() => onMethod(e.method === m ? undefined : m)}
-                      className={`touch-target rounded-full border px-3 text-sm ${e.method === m ? 'border-[#ff1fa9] bg-[#ff1fa9]/10 text-[#ff1fa9]' : 'border-border text-foreground'}`}
-                    >
-                      {METHOD_LABELS[m]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {e.inSuperset ? (
-              <button type="button" onClick={() => { close(); onUnpair(); }} className="touch-target text-primary">Dissocier le superset</button>
-            ) : !e.method && partners.length > 0 && (
-              <div>
-                <p className="mb-1 text-muted-foreground">Superset avec</p>
-                <div className="flex flex-wrap gap-2">
-                  {partners.map(p => (
-                    <button key={p.id} type="button" onClick={() => { close(); onPair(p.id); }} className={chip(false)}>{p.name || 'Sans nom'}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {settings && onReplace && (
-              replacing === null ? (
-                <button type="button" onClick={() => setReplacing('')} className="touch-target block text-primary">Remplacer par un autre exercice</button>
-              ) : (
-                <div>
-                  <p className="mb-1 text-muted-foreground">Le nouvel exercice repart sans historique.</p>
-                  <div className="flex items-center gap-2">
-                    <input value={replacing} onChange={ev => setReplacing(ev.target.value)} autoFocus placeholder="Nouvel exercice" aria-label="Nouvel exercice"
-                      className="min-h-11 min-w-0 flex-1 rounded-xl bg-secondary px-3 text-base outline-none" />
-                    <button type="button" disabled={!replacing.trim()} onClick={() => { const n = replacing.trim(); close(); onReplace(n); }} className="touch-target rounded-xl bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-40">Remplacer</button>
-                  </div>
-                </div>
-              )
-            )}
-            <button type="button" onClick={() => { close(); onRemove(); }} className="touch-target flex items-center gap-2 text-destructive">
-              <Trash2 size={16} /> Supprimer l’exercice
-            </button>
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 };

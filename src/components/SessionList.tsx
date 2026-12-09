@@ -173,7 +173,6 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
       else if (flag === 'unilateral') updateExercise(ti, ei, 'unilateral', on || undefined);
       else setExercises(ti, type.exercises.map((e, i) => (i === ei ? { ...e, timed: on || undefined, reps: 0, amrap: undefined } : e)));
     };
-    const replaceWith = (name: string) => setExercises(ti, type.exercises.map((e, i) => (i === ei ? withNameDetectedTags({ id: `e${Date.now()}`, name, sets: e.sets, reps: e.reps }) : e)));
     const removeMethod = () => {
       if (method) setLastKnownTM(prev => ({ ...prev, [ex.id]: method.trainingMax }));
       updateExerciseMethod(ti, ei, undefined);
@@ -195,7 +194,6 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
         onPair={id => setExercises(ti, linkSuperset(type.exercises, ex.id, id))}
         onUnpair={() => ex.supersetGroupId && setExercises(ti, unlinkSuperset(type.exercises, ex.supersetGroupId))}
         onRemove={() => removeExercise(ti, ex.id)}
-        onReplace={replaceWith}
         onMethodTap={!simple && method ? () => setMethodOpen(methodOpen === ex.id ? null : ex.id) : undefined}
         methodOpen={methodOpen === ex.id}
         below={
@@ -570,14 +568,6 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                       </button>
                     ))}
                   </div>
-                  {programs.length > 1 && (
-                    <label className={menuItem}>
-                      Programme
-                      <select value={type.programId ?? ''} onChange={e => patchType(ti, { programId: e.target.value })} className="ml-auto bg-secondary rounded-md text-xs py-1 max-w-[120px]" aria-label={`Programme de ${name}`}>
-                        {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                      </select>
-                    </label>
-                  )}
                   {activeProgramId && type.programId && type.programId !== activeProgramId && (
                     <button className={menuItem} onClick={() => { patchType(ti, { hidden: true }); openMenu(null); }}>Masquer</button>
                   )}
