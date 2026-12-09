@@ -70,7 +70,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
           <Tile label="Durée" value={kpi.minutes === null ? '—' : formatHours(kpi.minutes)}
             hint={kpi.list.length ? `sur ${outings(kpi.list.length)}` : 'pas encore de données'} />
           <Tile label="Distance" value={kpi.distanceKm === null ? '—' : km(kpi.distanceKm)}
-            hint={kpi.distanceKm === null ? 'non renseignée' : `sur ${kpi.withDistance.length} / ${outings(kpi.list.length)}`} />
+            hint={kpi.distanceKm === null ? 'non renseignée' : kpi.withDistance.length === kpi.list.length ? `sur ${outings(kpi.list.length)}` : `sur ${kpi.withDistance.length} / ${outings(kpi.list.length)}`} />
           <Tile label="Allure" value={kpi.pace === null ? '—' : paceShort(kpi.pace, kpi.paceType)}
             hint={kpi.paceType ? `${paceUnit(kpi.paceType)} · ${kpi.paceType}` : 'non comparable'} />
         </Tiles>
@@ -102,7 +102,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       <ChartCard title="Allure par sortie" subtitle={stats.paceType ? `${stats.paceType} · ${paceUnit(stats.paceType)}` : undefined}>
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (
           <>
-            <Chart kind="line" axis ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
+            <Chart kind="line" axis inverted ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
               data={stats.paced.map(p => ({ star: starred.has(p.session.id), key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
             {stats.paced.length === 1 && <p className="text-[11px] text-muted-foreground">Premier repère enregistré.</p>}
             <Readout average={stats.pace === null ? undefined : { value: paceFull(stats.pace, stats.paceType), source: `${outings(stats.paced.length)} · ${span}` }} date={shortDate(pace.session.date)} value={paceFull(pace.pace, stats.paceType)} tone="blue"
