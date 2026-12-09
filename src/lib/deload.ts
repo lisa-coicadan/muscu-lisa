@@ -201,6 +201,7 @@ export function evaluateDeloadCriteria(data: AppData, now: Date = new Date()): D
 // held back indefinitely: past 5 weeks since the last deload it fires regardless.
 export function shouldShowDeloadRecommendation(data: AppData, now: Date = new Date()): { show: boolean; criteria: DeloadCriteria } {
   const criteria = evaluateDeloadCriteria(data, now);
+  if (!isDeloadAvailable()) return { show: false, criteria };
   if (getActiveDeload(data, now)) return { show: false, criteria };
   if (data.deload?.dismissedUntil && toISODate(now) < data.deload.dismissedUntil) return { show: false, criteria };
   if (!criteria.anyTrue) return { show: false, criteria };
@@ -357,7 +358,12 @@ export function buildDeloadDeactivatePatch(data: AppData): DeloadState {
 // instead of data.deload?.active directly, so an expired manual deload silently stops
 // applying/showing badges without needing a session save to notice (consumeDeloadOnSessionSave
 // only runs when a session is actually logged).
+// Le deload est en pause sur la version de tout le monde (« Muscu Lisa ») : il reste actif sur
+// « Muscu DEV » le temps d'être retravaillé. Sans valeur de canal (tests), il est disponible.
+export const isDeloadAvailable = (): boolean => import.meta.env.VITE_APP_CHANNEL !== 'prod';
+
 export function getActiveDeload(data: AppData, now: Date = new Date()): DeloadState['active'] | undefined {
+  if (!isDeloadAvailable()) return undefined;
   const active = data.deload?.active;
   if (!active) return undefined;
   if (active.expiresAt && toISODate(now) > active.expiresAt) return undefined;

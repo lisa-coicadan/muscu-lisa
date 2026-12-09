@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   getConsecutiveTrainingWeeks,
   getFatigueCriterion,
@@ -6,6 +6,7 @@ import {
   isFiveThreeOneDeloadAhead,
   evaluateDeloadCriteria,
   shouldShowDeloadRecommendation,
+  isDeloadAvailable,
   applyDeloadToWeight,
   applyDeloadToTrainingMax,
   getDeloadSetCount,
@@ -662,5 +663,22 @@ describe('getActiveDeload', () => {
 
   it('returns undefined when there is no active deload', () => {
     expect(getActiveDeload(data({}), new Date('2026-06-27'))).toBeUndefined();
+  });
+});
+
+describe('deload en pause en production', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const active = { ...DEFAULT_APP_DATA, deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['a'] } } } as AppData;
+
+  it('en production : aucun deload actif et aucune recommandation', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
+    expect(isDeloadAvailable()).toBe(false);
+    expect(getActiveDeload(active)).toBeUndefined();
+    expect(shouldShowDeloadRecommendation(active).show).toBe(false);
+  });
+  it('en version d’essai : le deload actif est lu normalement', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
+    expect(isDeloadAvailable()).toBe(true);
+    expect(getActiveDeload(active)).toBeDefined();
   });
 });

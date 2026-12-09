@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { Toaster } from '@/components/ui/toaster';
@@ -256,5 +256,26 @@ describe('Réglages — page derrière', () => {
     expect(document.body.style.overflow).toBe('hidden');
     unmount();
     expect(document.body.style.overflow).toBe('');
+  });
+});
+
+describe('Réglages — deload en pause sur la version de tout le monde', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('en production, la ligne affiche « À venir » et ouvre un écran « à venir »', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
+    renderPanel();
+    expect(screen.getByRole('button', { name: /Semaine de deload.*À venir/ })).toBeInTheDocument();
+    row(/^Semaine de deload/);
+    expect(screen.getByTestId('deload-coming-soon')).toBeInTheDocument();
+    expect(screen.queryByText(/Pas besoin de deload/)).not.toBeInTheDocument();
+  });
+
+  it('en version d’essai, le deload reste disponible', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
+    renderPanel();
+    row(/^Semaine de deload/);
+    expect(screen.queryByTestId('deload-coming-soon')).not.toBeInTheDocument();
+    expect(screen.getByText(/Pas besoin de deload/)).toBeInTheDocument();
   });
 });
