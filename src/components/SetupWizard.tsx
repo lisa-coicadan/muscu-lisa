@@ -19,6 +19,9 @@ import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 type WizStep = 'welcome' | 'mode' | 'demoIntro' | 'programName' | 'list' | 'build' | 'notes' | 'goal' | 'methodParams' | 'recap';
 type MethodType = '531' | 'cluster' | 'emom';
 
+// Bouton « Voir une démo » suspendu (app partagée aux amis) : remettre à true pour le réactiver.
+const DEMO_BUTTON_ENABLED = false;
+
 const METHOD_LABELS: Record<MethodType, string> = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' };
 const METHOD_DESCRIPTIONS: Record<MethodType, string> = {
   '531': 'Cycle de force sur 4 semaines, la charge grimpe automatiquement à partir de ton Training Max.',
@@ -377,7 +380,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
           >
             Reprendre une sauvegarde
           </button>
-          {onDemoRequest && (
+          {DEMO_BUTTON_ENABLED && onDemoRequest && (
             <>
               <span aria-hidden="true">·</span>
               <button

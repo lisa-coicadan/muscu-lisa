@@ -104,7 +104,7 @@ describe('onboarding — accueil', () => {
     const b = setup({ cloudAvailable: true });
     expect(b.getByText('Créer un compte')).toBeTruthy();
     expect(b.getByText('Se connecter')).toBeTruthy();
-    expect(b.getByText('Voir une démo')).toBeTruthy();
+    expect(b.queryByText('Voir une démo')).toBeNull();
   });
 });
 

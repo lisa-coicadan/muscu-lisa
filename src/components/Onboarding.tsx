@@ -34,6 +34,9 @@ import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 // Une sauvegarde reprise a déjà tout cela : on ne le redemande pas.
 // Rien n'est écrit dans le téléphone avant « Démarrer » (onComplete) ; abandonner avant ne laisse en ligne qu'un compte vide.
 
+// Bouton « Voir une démo » suspendu (app partagée aux amis) : remettre à true pour le réactiver.
+const DEMO_BUTTON_ENABLED = false;
+
 type Step = 'accueil' | 'demo' | 'login' | 'sauvegarde' | 'notes' | 'verif' | 'compte' | 'profil' | 'mode' | 'force' | 'tm' | 'pret' | 'envoi';
 
 interface Props {
@@ -258,7 +261,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             {cloud ? 'Créer un compte' : 'Commencer'}
           </button>
           {cloud && <button className={secondaryBtn} onClick={() => setStep('login')}>Se connecter</button>}
-          {onDemoRequest && (
+          {DEMO_BUTTON_ENABLED && onDemoRequest && (
             <div className="text-center">
               <button className={smallLink} onClick={() => setStep('demo')}>Voir une démo</button>
             </div>

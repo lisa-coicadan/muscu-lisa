@@ -25,10 +25,10 @@ describe('premier écran — import d’une sauvegarde', () => {
 describe('premier écran — choix Simple / Complet', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('affiche les liens rares en français et discrets', () => {
+  it('affiche le lien de sauvegarde, et plus le bouton démo (suspendu)', () => {
     const { getByText, queryByText } = render(<SetupWizard onComplete={vi.fn()} onDemoRequest={vi.fn()} />);
     expect(getByText('Reprendre une sauvegarde')).toBeTruthy();
-    expect(getByText('Voir une démo')).toBeTruthy();
+    expect(queryByText('Voir une démo')).toBeNull();
     expect(queryByText(/recruiter/i)).toBeNull();
   });
 

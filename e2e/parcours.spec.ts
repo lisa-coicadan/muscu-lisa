@@ -30,7 +30,8 @@ test.afterEach(async ({ page }) => {
   expect((page as Page & { errors?: string[] }).errors).toEqual([]);
 });
 
-test('la démo permet de démarrer une séance sans rien enregistrer', async ({ page }) => {
+// Bouton « Voir une démo » suspendu : remettre `test` à la place de `test.skip` en le réactivant.
+test.skip('la démo permet de démarrer une séance sans rien enregistrer', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /voir une démo/i }).click();
   await page.getByRole('button', { name: /see the demo/i }).click();
