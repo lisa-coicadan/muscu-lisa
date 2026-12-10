@@ -1812,6 +1812,25 @@ Fichiers : `src/components/StatsTab.tsx`, `src/components/stats/`, `src/componen
 
 Fichiers : `src/components/stats/`, `src/index.css`
 
+### T91 · Nouvelle image de séance à partager (format story)
+
+L'image créée par le bouton Partager d'une séance passée est refaite, au format story 1080 × 1920. En haut : ton logo, le nom de la séance en très gros (il rétrécit s'il est long) et la date. Au centre : le tonnage total en énorme, en dégradé cyan, violet et magenta. Une pastille verte « +x % vs séance précédente » apparaît seulement si le tonnage a progressé d'au moins 1 %. Dessous : trois cases (minutes, séries, répétitions ; échauffements et séries échouées exclus). En bas : « Les temps forts », les 3 exercices au meilleur 1RM estimé, avec leur meilleure série. Un 🏆 s'affiche à côté d'un exercice seulement s'il bat tout l'historique, jamais en mode Simple. Le badge du programme n'est plus sur l'image.
+Vu à l'écran dans le navigateur d'ordinateur, sur une séance de la démo sans progression ni record : le 🏆 et la pastille verte n'ont donc pas été observés, seuls les tests automatiques les couvrent. Pas encore essayé sur iPhone ni dans la feuille de partage.
+
+À faire sur le téléphone, une fois envoyé sur « Muscu DEV » :
+1. Ouvre une séance passée de musculation et touche Partager : la feuille de partage s'ouvre, l'image a le nom de la séance en gros et le tonnage en dégradé.
+2. Compare avec la séance précédente du même type : la pastille verte doit n'apparaître que si le tonnage a augmenté.
+3. Partage une séance où tu as battu un record : le 🏆 doit être à côté du bon exercice. Dans une séance sans record, aucun 🏆.
+4. Passe en mode Simple : plus aucun 🏆 sur l'image.
+5. Essaie une séance avec un nom long ou un exercice au nom long : rien ne doit être coupé ni déborder.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/shareCard.ts`, `src/lib/shareCard.test.ts`, `src/components/SessionDetailView.tsx`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
