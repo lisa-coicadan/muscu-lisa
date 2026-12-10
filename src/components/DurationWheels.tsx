@@ -11,6 +11,7 @@ const PAD = ((VISIBLE - 1) / 2) * ROW;
 const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: string; max: number; value: number; onChange: (v: number) => void }) => {
   const box = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const wheelTimer = useRef(0);
   const pos = useRef(value * ROW); // position en pixels, de 0 (tout en haut) à max × ROW
   const anim = useRef<number>();
   const drag = useRef<{ y: number; moved: number; samples: { t: number; y: number }[] } | null>(null);
@@ -98,8 +99,8 @@ const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: str
   const onWheel = (e: React.WheelEvent) => {
     stop();
     moveTo(pos.current + e.deltaY);
-    window.clearTimeout((onWheel as any).t);
-    (onWheel as any).t = window.setTimeout(() => glideTo(Math.round(pos.current / ROW) * ROW), 120);
+    window.clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(() => glideTo(Math.round(pos.current / ROW) * ROW), 120);
   };
 
   return (

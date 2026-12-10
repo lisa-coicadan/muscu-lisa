@@ -12,6 +12,7 @@ const jusquAPret = () => {
   fireEvent.click(screen.getByText('Créer un compte'));
   fireEvent.change(screen.getByLabelText('Tes notes'), { target: { value: 'PUSH\nDéveloppé couché 3x8' } });
   fireEvent.click(screen.getByText('Voir mes séances'));
+  screen.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b)); // matériel confirmé
   fireEvent.click(screen.getByText('Continuer'));
   fireEvent.click(screen.getByText('Compte créé'));
   fireEvent.click(screen.getByText('Homme'));

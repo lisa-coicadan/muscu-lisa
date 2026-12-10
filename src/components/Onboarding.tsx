@@ -43,11 +43,10 @@ interface Props {
   cloudAvailable?: boolean;
 }
 
-// "A ou B" : le premier choix est retenu d'office, la personne peut changer à la vérification.
-const autoChoose = (d: DraftSession): DraftSession => ({
-  ...d,
-  exercises: d.exercises.map(e => (e.alternatives && e.chosen === undefined ? chooseAlternative(e, 0) : e)),
-});
+// Un exercice est « réglé » quand rien n'y manque : séries et reps, choix « A ou B » fait, matériel confirmé en cas de doute.
+const exerciseDone = (e: DraftSession['exercises'][number]): boolean =>
+  !incompleteExercise(e) && !(e.alternatives && e.chosen === undefined) && !(e.equipment === undefined && equipmentInDoubt(e.name));
+const sessionDone = (d: DraftSession): boolean => d.rejected.length === 0 && d.exercises.every(exerciseDone);
 
 const PUNCHLINE = 'Ton programme, tes charges, tes progrès.';
 const WEEKLY_GOAL = 4;
@@ -312,7 +311,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
               {notesText.trim() === '' ? 'Colle ou écris tes notes pour continuer.' : onlyCardio ? 'Le programme ne contient que de la musculation : ton cardio se note au fil de tes séances.' : 'Aucun exercice reconnu pour l’instant : vérifie le format (voir l’aide).'}
             </p>
           )}
-          <button className={primaryBtn} disabled={liveCount === 0} onClick={() => { setDrafts(liveDrafts.map(autoChoose)); setStep('verif'); }}>
+          <button className={primaryBtn} disabled={liveCount === 0} onClick={() => { setDrafts(liveDrafts); setStep('verif'); }}>
             Voir mes séances <ChevronRight size={20} />
           </button>
           <div className="text-center mt-3 space-y-1">
@@ -360,21 +359,18 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     const updateDraft = (i: number, next: DraftSession) => setDrafts(prev => prev.map((d, k) => (k === i ? next : d)));
     const cardio = drafts.flatMap(d => d.cardio);
     const total = countExercises(drafts);
-    const incomplete = drafts.some(d => d.exercises.some(incompleteExercise));
+    const incomplete = !drafts.every(sessionDone);
     return (
       <Frame onBack={() => setStep('notes')} backLabel="Retour à mes notes" dots={dots('verif')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Tes séances</h2>
-        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Touche un nom ou un chiffre pour le modifier.</p>
-        {drafts.some(d => d.exercises.some(e => e.equipment === undefined && equipmentInDoubt(e.name))) && (
-          <p className="-mt-3 mb-4 text-center text-xs text-accent-blue" role="note">Un doute sur le matériel ? Choisis-le puis touche le ✓ vert. Sinon, on garde le plus courant.</p>
-        )}
+        <h2 className="text-2xl font-bold text-foreground text-center">Vérifions ensemble</h2>
+        <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Ce programme est indicatif, tu pourras toujours le changer en séance.</p>
         <div className="space-y-4 mb-5">
           {drafts.map((d, i) => (
-            <section key={i} className="glass-card p-4" aria-label={d.name}>
+            <section key={i} className="glass-card p-4 transition-colors duration-500" style={sessionDone(d) ? { background: 'hsl(var(--success) / 0.13)', borderColor: 'hsl(var(--success) / 0.55)' } : undefined} aria-label={d.name} data-done={sessionDone(d)}>
               <h3 className="flex items-center gap-2 text-foreground font-bold mb-2">
                 {d.name}
-                {(d.rejected.length > 0 || d.exercises.some(missingSpec)) && (
-                  <span role="img" aria-label="à corriger" className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+                {!sessionDone(d) && (
+                  <span role="img" aria-label="à corriger" className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
                 )}
               </h3>
               <SortableList
@@ -389,7 +385,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                         <ExerciseRow session={d} exercise={e} bare={block.isSuperset} onChange={next => updateDraft(i, next)} />
                         {e.alternatives && (
                           <fieldset className="mt-2">
-                            <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
+                            <legend className={`text-xs mb-1 ${e.chosen === undefined ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>Lequel veux-tu garder dans ton programme ?</legend>
                             <div className="flex flex-wrap gap-2" role="radiogroup">
                               {e.alternatives.map((alt, ai) => {
                                 const selected = e.chosen === ai;
@@ -406,7 +402,6 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                                 );
                               })}
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-1">Tu pourras toujours changer en séance.</p>
                           </fieldset>
                         )}
                       </div>
@@ -441,7 +436,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             <ul className="mt-2 text-xs text-muted-foreground list-disc pl-5">{cardio.map((l, i) => <li key={i}>{l}</li>)}</ul>
           </div>
         )}
-        {incomplete && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Remplis les cases bleues pour continuer.</p>}
+        {incomplete && <p className="text-center text-xs font-semibold text-destructive mb-3" role="status">Remplis les champs manquants pour continuer.</p>}
         <button className={primaryBtn} disabled={total === 0 || incomplete} onClick={afterVerif}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
@@ -615,9 +610,8 @@ const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange:
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [errorFor, setErrorFor] = useState<string | null>(null);
   return (
-    <div className="mt-3 rounded-lg border border-border/70 p-3" role="note">
-      <p className="text-xs font-semibold text-foreground">Lignes à corriger ({session.rejected.length})</p>
-      <p className="text-[11px] text-muted-foreground mb-2">Corrige la ligne pour l’ajouter, ou écarte-la. Si tu ne fais rien, elle est écartée.</p>
+    <div className="mt-3 rounded-lg border border-destructive/70 bg-destructive/10 p-3" role="note">
+      <p className="mb-2 text-xs font-semibold text-destructive">Lignes à corriger</p>
       <ul className="space-y-3">
         {session.rejected.map(line => (
           <li key={line}>
@@ -640,7 +634,7 @@ const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange:
               >
                 Ajouter
               </button>
-              <button className="touch-target px-3 text-sm text-muted-foreground" onClick={() => onChange(dropRejectedLine(session, line))}>Écarter</button>
+              <button className="touch-target px-3 text-sm text-muted-foreground" onClick={() => onChange(dropRejectedLine(session, line))}>Supprimer</button>
             </div>
           </li>
         ))}

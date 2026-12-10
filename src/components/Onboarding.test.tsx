@@ -17,9 +17,17 @@ const toNotes = (u: ReturnType<typeof setup>) => {
   fireEvent.click(u.getByText('Commencer'));
   fireEvent.click(u.getByText('Partir de mes notes'));
 };
-const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES) => {
+/** Colle les notes puis règle tout ce que la vérification impose : lignes supprimées, « A ou B » choisi, matériel confirmé. */
+const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES, resolve = true) => {
   fireEvent.change(u.getByLabelText('Tes notes'), { target: { value: text } });
   fireEvent.click(u.getByText('Voir mes séances'));
+  if (!resolve) return;
+  u.queryAllByText('Supprimer').forEach(b => fireEvent.click(b));
+  u.queryAllByRole('radiogroup').forEach(g => {
+    const radios = within(g).queryAllByRole('radio');
+    if (radios.length && radios.every(r => r.getAttribute('aria-checked') === 'false')) fireEvent.click(radios[0]);
+  });
+  u.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
 };
 
 describe('onboarding — charges des notes', () => {
@@ -153,31 +161,31 @@ describe('onboarding — notes et vérification', () => {
   it('montre ce qui a été compris, les lignes non comprises, le cardio non ajouté', () => {
     const u = setup();
     toNotes(u);
-    pasteAndContinue(u);
-    expect(u.getByText('Tes séances')).toBeTruthy();
+    pasteAndContinue(u, NOTES, false);
+    expect(u.getByText('Vérifions ensemble')).toBeTruthy();
     expect(u.getByDisplayValue('Développé couché')).toBeTruthy();
     expect(u.getAllByDisplayValue('6').length).toBeGreaterThan(0); // 6–10 → on arrondit en bas
-    expect(u.getByText('Lignes à corriger (1)')).toBeTruthy();
+    expect(u.getByText('Lignes à corriger')).toBeTruthy();
     expect(u.getByDisplayValue('Une phrase pas comprise')).toBeTruthy();
     expect(u.getByText('Cardio non ajouté')).toBeTruthy();
     expect(u.getByText('Course 30min')).toBeTruthy();
   });
 
-  it('« A ou B » : le premier est retenu, on peut choisir l’autre', () => {
+  it('« A ou B » : la question reste en suspens, rien n’est retenu d’office, on choisit', () => {
     const u = setup();
     toNotes(u);
-    pasteAndContinue(u);
-    expect(u.getAllByText('Tractions').length).toBeGreaterThan(0);
-    expect(u.getByRole('radio', { name: 'Tractions' }).getAttribute('aria-checked')).toBe('true');
+    pasteAndContinue(u, NOTES, false);
+    expect(u.getByRole('radio', { name: 'Tractions' }).getAttribute('aria-checked')).toBe('false');
+    expect(u.getByRole('radio', { name: 'Tirage vertical' }).getAttribute('aria-checked')).toBe('false');
     fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
     expect(u.getByRole('radio', { name: 'Tirage vertical' }).getAttribute('aria-checked')).toBe('true');
     expect(u.getAllByText('Tirage vertical').length).toBeGreaterThan(1); // le nom de l'exercice a changé
   });
 
-  it('une ligne non comprise peut être corrigée puis ajoutée, ou écartée', () => {
+  it('une ligne non comprise peut être corrigée puis ajoutée, ou supprimée', () => {
     const u = setup();
     toNotes(u);
-    pasteAndContinue(u);
+    pasteAndContinue(u, NOTES, false);
     fireEvent.change(u.getByDisplayValue('Une phrase pas comprise'), { target: { value: 'Gainage 3x10' } });
     fireEvent.click(u.getByText('Ajouter'));
     expect(u.getByDisplayValue('Gainage')).toBeTruthy();
@@ -187,7 +195,7 @@ describe('onboarding — notes et vérification', () => {
   it('une correction toujours incomprise affiche une aide', () => {
     const u = setup();
     toNotes(u);
-    pasteAndContinue(u);
+    pasteAndContinue(u, NOTES, false);
     fireEvent.change(u.getByDisplayValue('Une phrase pas comprise'), { target: { value: 'toujours rien' } });
     fireEvent.click(u.getByText('Ajouter'));
     expect(u.getByRole('alert').textContent).toMatch(/Toujours pas compris/);
@@ -285,6 +293,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u);
     fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
+    u.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer')); // exercices en Force
@@ -299,12 +308,21 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
 
 describe('onboarding — matériel et lignes à corriger', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
-  it('un doute sur le matériel affiche une phrase qui invite à toucher le ✓, sans bloquer', () => {
+  it('« Continuer » reste bloqué tant que le matériel, les « A ou B » et les lignes à corriger ne sont pas réglés ; la séance passe au vert ensuite', () => {
     const u = setup();
     toNotes(u);
-    pasteAndContinue(u, 'Push\nDéveloppé couché 4x8');
-    expect(u.getByText(/Un doute sur le matériel/)).toBeTruthy();
-    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(false);
+    pasteAndContinue(u, 'Push\nDéveloppé couché 4x8\nHack squat ou squat barre 3x10\nUne phrase pas comprise', false);
+    const continuer = () => u.getByText('Continuer').closest('button') as HTMLButtonElement;
+    expect(continuer().disabled).toBe(true);
+    expect(u.getByText('Remplis les champs manquants pour continuer.')).toBeTruthy();
+    expect(u.getByLabelText('Push').getAttribute('data-done')).toBe('false');
+    u.getAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
+    expect(continuer().disabled).toBe(true);
+    fireEvent.click(u.getByRole('radio', { name: 'Squat barre' }));
+    fireEvent.click(u.getByText('Supprimer'));
+    u.getAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
+    expect(continuer().disabled).toBe(false);
+    expect(u.getByLabelText('Push').getAttribute('data-done')).toBe('true');
   });
 });
 

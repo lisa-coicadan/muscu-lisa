@@ -616,7 +616,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
       {(isDirty || savedPulse) && !typing && (
         <div className="sticky bottom-0 pt-2 pb-2 bg-background">
-          {blank && <p className="text-center text-xs text-muted-foreground mb-2" role="status">Remplis les cases bleues pour enregistrer.</p>}
+          {blank && <p className="text-center text-xs text-muted-foreground mb-2" role="status">Remplis les cases rouges pour enregistrer.</p>}
           <button onClick={save} disabled={blank} className={`w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg disabled:opacity-40 ${savedPulse ? 'animate-btn-pulse motion-reduce:animate-none' : ''}`}>
             Enregistrer les réglages
           </button>

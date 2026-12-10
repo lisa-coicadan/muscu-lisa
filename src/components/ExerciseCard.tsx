@@ -188,7 +188,7 @@ const ExerciseCard = ({
             <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
               <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
               <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-1 flex h-11 w-11 items-center justify-center active:scale-95">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full border border-success/60 bg-success/10 text-success"><Check size={16} /></span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-success bg-success/20 text-success"><Check size={18} /></span>
               </button>
             </span>
           )}
