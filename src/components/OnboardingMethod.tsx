@@ -51,23 +51,31 @@ const NextSession = ({ method }: { method: ReturnType<typeof methodFor> }) => {
   if (!method || !method.trainingMax) return null;
   const tm = method.trainingMax;
   let sub = '';
-  let lines: string[] = [];
+  let lines: { left: string; right: string }[] = [];
+  const num = (v: number) => String(v).replace('.', ',');
   if (method.type === '531') {
     sub = getWeekLabel(method.currentWeek);
-    lines = sets531(tm, method.currentWeek).map(x => `${x.reps} × ${kg(x.weight)}`);
+    lines = sets531(tm, method.currentWeek).map(x => ({ left: x.reps, right: kg(x.weight) }));
   } else if (method.type === 'cluster') {
     const c = getClusterConfig(method);
-    const line = c.miniSeries.map(m => `${m.reps} × ${kg(getMiniSeriesWeight(tm, m.percentage))}`).join(' · ');
-    lines = Array.from({ length: c.numSeries }, () => line);
+    const weights = c.miniSeries.map(m => getMiniSeriesWeight(tm, m.percentage));
+    // Une seule charge si toutes les mini-séries sont au même poids, sinon chacune dans l'ordre.
+    const right = weights.every(w => w === weights[0]) ? kg(weights[0]) : `${weights.map(num).join(' · ')} kg`;
+    lines = Array.from({ length: c.numSeries }, () => ({ left: c.miniSeries.map(m => m.reps).join('-'), right }));
   } else {
     const c = getEmomConfig(method);
-    lines = [`${c.durationMinutes} min × ${c.repsPerMinute} à ${kg(getEmomWeight(tm, c.percentage))}`];
+    lines = [{ left: `${c.durationMinutes} min × ${c.repsPerMinute}`, right: kg(getEmomWeight(tm, c.percentage)) }];
   }
   return (
     <div className="mt-3 border-t border-border pt-3" role="group" aria-label="Prochaine séance">
-      <p className="text-sm font-semibold text-foreground">Prochaine séance{sub && <span className="ml-2 text-xs font-normal text-muted-foreground">{sub}</span>}</p>
-      <ul className="mt-1 space-y-1">
-        {lines.map((l, i) => <li key={i} className="rounded-lg bg-background/60 px-3 py-2 text-sm text-foreground">{l}</li>)}
+      <p className="mb-2 text-sm font-semibold text-foreground">Prochaine séance{sub && <span className="ml-2 text-xs font-normal text-muted-foreground">{sub}</span>}</p>
+      <ul className="divide-y divide-foreground/10 rounded-xl bg-foreground/10 px-3">
+        {lines.map((l, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-3 py-2.5">
+            <span className="text-xl font-bold text-foreground">{l.left}</span>
+            <span className="text-lg font-bold text-[#ff1fa9]">{l.right}</span>
+          </li>
+        ))}
       </ul>
     </div>
   );
