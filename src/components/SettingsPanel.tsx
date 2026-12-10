@@ -12,6 +12,8 @@ import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experience
 import { RPE_LEVELS, getRpeLevel } from '@/lib/rpeLevel';
 import { ArrowLeft, Plus, Scale, Download, Upload, Database, AlertTriangle, FileText, TrendingDown, TrendingUp, User, RefreshCw, ChevronDown, Target, Dumbbell, Undo2, Share, Check, X, Pencil, Trash2 } from 'lucide-react';
 import SessionList, { hasBlankCells } from './SessionList';
+import { buildWorkoutTypes, draftsFromNotes } from '@/lib/onboardingProgram';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ProgramCard, OldPrograms, NewProgram, ProgramReview } from './ProgramViews';
 import './onboarding.css';
 import { SortableList, DragHandle } from './SortableBlock';
@@ -119,6 +121,15 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // linkExerciseSuperset, toggleHide, ...) to separately flag a "dirty" flag by hand.
   const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel })).current;
   const blank = hasBlankCells(workoutTypes);
+  // Clavier ouvert : la barre « Enregistrer » se cache (sinon elle flotte au milieu de la page).
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const on = (e: FocusEvent) => setTyping(e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(e.target.type)));
+    const off = () => setTyping(false);
+    document.addEventListener('focusin', on);
+    document.addEventListener('focusout', off);
+    return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
+  }, []);
   const isDirty = useMemo(() => {
     const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel });
     return current !== initialSnapshot || bodyWeight.trim() !== '';
@@ -243,100 +254,26 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   };
 
 
+  // Notes d'UNE séance : même lecture que le premier démarrage (méthodes, drop sets, superset…).
   const handleParseNotes = () => {
-    if (notesTargetId) {
-      // Filling in an existing empty session shell (e.g. one auto-duplicated when
-      // creating a new program) — always a single session, updated in place instead of
-      // creating a second session with the same name. parseSessionNotes always treats
-      // line 1 as the title, so prepend the target's own name as a throwaway title line
-      // so every line she typed is parsed as an exercise instead of being swallowed.
-      const targetName = workoutTypes.find(t => t.id === notesTargetId)?.name;
-      const result = parseSessionNotes(targetName ? `${targetName}\n${notesText}` : notesText);
-      if (result.exercises.length === 0) {
-        toast({
-          title: 'Aucun exercice reconnu',
-          description: 'Vérifie le format (voir l\'aide juste au-dessus) et réessaie.',
-          variant: 'destructive',
-        });
-        return;
-      }
-      const parsedExercises: Exercise[] = result.exercises.map((e, i) => withNameDetectedTags({
-        id: `e${Date.now()}-${i}`,
-        name: e.name,
-        sets: e.sets,
-        reps: e.reps,
-        supersetGroupId: e.supersetGroupId,
-        supersetRole: e.supersetRole,
-        timed: e.timed,
-        amrap: e.maxReps || undefined,
-      }));
-      setWorkoutTypes(prev => prev.map(t => t.id === notesTargetId ? { ...t, exercises: parsedExercises } : t));
-      setNotesTargetId(null);
-      setNotesText('');
-      setNotesOpen(false);
-      if (result.unrecognizedLines.length > 0) {
-        toast({
-          title: `Séance complétée (${result.exercises.length} exercice${result.exercises.length > 1 ? 's' : ''})`,
-          description: `${result.unrecognizedLines.length} ligne(s) non reconnue(s), à ajouter à la main : ${result.unrecognizedLines.join(' / ')} ${notesNotice([result])}`,
-        });
-      } else {
-        toast({
-          title: 'Séance complétée',
-          description: `${result.exercises.length} exercice${result.exercises.length > 1 ? 's' : ''} ajouté${result.exercises.length > 1 ? 's' : ''} depuis tes notes. ${notesNotice([result])}`,
-        });
-      }
+    if (!notesTargetId) return;
+    const targetName = workoutTypes.find(t => t.id === notesTargetId)?.name;
+    // La première ligne d'un texte est lue comme un titre : on met celui de la séance.
+    const drafts = draftsFromNotes(`${targetName || 'Séance'}\n${notesText}`);
+    const exercises = buildWorkoutTypes(drafts, simple ? 'simple' : 'complete', '').flatMap(t => t.exercises);
+    if (exercises.length === 0) {
+      toast({ title: 'Aucun exercice reconnu', description: 'Écris une ligne par exercice, par exemple « Développé couché 4x8 ».', variant: 'destructive' });
       return;
     }
-
-    // Creating new session(s) — a single paste can contain several sessions back-to-back,
-    // each starting with a "Séance : Nom" line; an ordinary single-session paste still
-    // comes back as a 1-element array.
-    const results = parseMultiSessionNotes(notesText);
-    const totalExercises = results.reduce((sum, r) => sum + r.exercises.length, 0);
-    if (totalExercises === 0) {
-      toast({
-        title: 'Aucun exercice reconnu',
-        description: 'Vérifie le format (voir l\'aide juste au-dessus) et réessaie.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    const baseIndex = workoutTypes.length;
-    const newTypes: WorkoutType[] = results
-      .filter(r => r.exercises.length > 0)
-      .map((r, i) => ({
-        id: `wt${Date.now()}_${i}`,
-        name: r.sessionName || 'Nouvelle séance',
-        color: WORKOUT_COLORS[(baseIndex + i) % WORKOUT_COLORS.length],
-        exercises: r.exercises.map((e, ei) => withNameDetectedTags({
-          id: `e${Date.now()}-${i}-${ei}`,
-          name: e.name,
-          sets: e.sets,
-          reps: e.reps,
-          supersetGroupId: e.supersetGroupId,
-          supersetRole: e.supersetRole,
-          timed: e.timed,
-          amrap: e.maxReps || undefined,
-        })),
-        programId: activeProgramId ?? undefined,
-      }));
-    setWorkoutTypes([...newTypes, ...workoutTypes]);
+    const rejected = drafts.flatMap(d => d.rejected);
+    setWorkoutTypes(prev => prev.map(t => (t.id === notesTargetId ? { ...t, exercises } : t)));
+    setNotesTargetId(null);
     setNotesText('');
     setNotesOpen(false);
-    const unrecognizedLines = results.flatMap(r => r.unrecognizedLines);
-    if (unrecognizedLines.length > 0) {
-      toast({
-        title: newTypes.length > 1 ? `${newTypes.length} séances créées` : 'Séance créée',
-        description: `${unrecognizedLines.length} ligne(s) non reconnue(s), à ajouter à la main : ${unrecognizedLines.join(' / ')} ${notesNotice(results)}`,
-      });
-    } else {
-      toast({
-        title: newTypes.length > 1 ? `${newTypes.length} séances créées` : 'Séance créée',
-        description: newTypes.length === 1
-          ? `${newTypes[0].exercises.length} exercice${newTypes[0].exercises.length > 1 ? 's' : ''} ajouté${newTypes[0].exercises.length > 1 ? 's' : ''} depuis tes notes. ${notesNotice(results)}`
-          : notesNotice(results) || undefined,
-      });
-    }
+    toast({
+      title: `${exercises.length} exercice${exercises.length > 1 ? 's' : ''} ajouté${exercises.length > 1 ? 's' : ''}`,
+      description: rejected.length ? `${rejected.length} ligne(s) non comprise(s), à ajouter à la main : ${rejected.join(' / ')}` : 'Vérifie les cartes ci-dessous.',
+    });
   };
 
   const handleExport = async () => {
@@ -509,22 +446,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     setNewlyAddedTypeId(newId);
   };
 
-  const renderEmptySession = (type: WorkoutType) => (notesOpen && notesTargetId === type.id ? (
-    <div className="mb-2">
-      <pre className="text-[10px] text-muted-foreground whitespace-pre-wrap bg-secondary rounded-lg p-2.5 mb-2">{NOTES_SYNTAX_HELP_FILL}</pre>
-      <textarea autoFocus value={notesText} onChange={e => setNotesText(e.target.value)} rows={6}
-        placeholder={'Développé couché : 3x8\nDéveloppé militaire 4x12 à 10kg'}
-        className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono mb-2" />
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => { setNotesOpen(false); setNotesText(''); setNotesTargetId(null); }} className="bg-secondary rounded-xl py-2.5 text-sm font-medium">Annuler</button>
-        <button onClick={handleParseNotes} className="bg-primary text-primary-foreground rounded-xl py-2.5 text-sm font-medium">Remplir la séance</button>
-      </div>
-    </div>
-  ) : (
+  const renderEmptySession = (type: WorkoutType) => (
     <button onClick={() => { setNotesTargetId(type.id); setNotesOpen(true); }} className="w-full flex items-center justify-center gap-1.5 bg-primary/10 text-primary rounded-lg py-2 text-xs font-medium mb-2">
       <FileText size={12} /> Remplir depuis mes notes
     </button>
-  ));
+  );
 
   const activateProgram = (program: Program, types: WorkoutType[]) => {
     setPrograms(prev => [...prev.map(p => (p.id === activeProgramId ? { ...p, endedAt: program.startedAt } : p)), program]);
@@ -625,9 +551,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         openIds={workoutTypes.filter(t => !initialTypeIds.current.has(t.id)).map(t => t.id)}
         renderEmpty={renderEmptySession}
       />
-      <div className="grid grid-cols-2 gap-2 my-3">
-        <button onClick={addWorkoutType} className="touch-target rounded-xl bg-secondary text-sm font-bold">+ Séance</button>
-        <button onClick={() => { setNotesTargetId(null); setNotesOpen(o => !o); }} className="touch-target rounded-xl bg-secondary text-sm font-bold">Depuis des notes</button>
+      <div className="my-3">
+        <button onClick={addWorkoutType} className="w-full touch-target rounded-xl bg-secondary text-sm font-bold">+ Séance</button>
       </div>
       {programs.length > 0 && (
         <button onClick={() => setView('old')} className="w-full glass-card px-4 min-h-[52px] mb-4 flex items-center justify-between text-sm">
@@ -637,41 +562,24 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
       )}
 
       <div>
-        {notesOpen && !notesTargetId && (
-          <div className="mt-3">
-            <pre className="text-[10px] text-muted-foreground whitespace-pre-wrap bg-secondary rounded-lg p-2.5 mb-2">
-              {NOTES_SYNTAX_HELP}
-            </pre>
-            <textarea
-              value={notesText}
-              onChange={e => setNotesText(e.target.value)}
-              placeholder={'Push\nDéveloppé couché : 3x8\nDéveloppé militaire 4x12 à 10kg'}
-              rows={6}
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono mb-2"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => { setNotesOpen(false); setNotesText(''); }}
-                className="bg-secondary text-secondary-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleParseNotes}
-                className="bg-primary text-primary-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
-              >
-                Créer la séance
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       </div>
+
+      <Dialog open={notesOpen && !!notesTargetId} onOpenChange={o => { if (!o) { setNotesOpen(false); setNotesText(''); setNotesTargetId(null); } }}>
+        <DialogContent className="w-[calc(100%-24px)] rounded-3xl" onOpenAutoFocus={e => e.preventDefault()}>
+          <DialogTitle className="text-center text-xl font-bold">Colle tes notes</DialogTitle>
+          <DialogDescription className="text-center">Une ligne par exercice. Tu vérifies ensuite les cartes.</DialogDescription>
+          <textarea value={notesText} onChange={e => setNotesText(e.target.value)} rows={8} aria-label="Tes notes"
+            placeholder={'Développé couché 4x8\nDéveloppé militaire 3x10\nÉlévations latérales 3x12 dropset'}
+            className="w-full rounded-2xl bg-secondary p-3 font-mono text-base outline-none" />
+          <button onClick={handleParseNotes} disabled={!notesText.trim()} className="btn-neon touch-target w-full rounded-2xl py-3 font-semibold disabled:opacity-40">Lire mes notes</button>
+        </DialogContent>
+      </Dialog>
 
       {showInstallHelp && <InstallDialog open={installOpen} onOpenChange={setInstallOpen} />}
 
-      {(isDirty || savedPulse) && (
+      {(isDirty || savedPulse) && !typing && (
         <div className="sticky bottom-0 pt-2 pb-2 bg-background">
           {blank && <p className="text-center text-xs text-muted-foreground mb-2" role="status">Remplis les cases bleues pour enregistrer.</p>}
           <button onClick={save} disabled={blank} className={`w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg disabled:opacity-40 ${savedPulse ? 'animate-btn-pulse motion-reduce:animate-none' : ''}`}>

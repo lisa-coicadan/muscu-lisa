@@ -1,4 +1,5 @@
 import ExerciseRow from './OnboardingExercise';
+import { SupersetBlock } from './ExerciseCard';
 import { SortableList, DragHandle } from './SortableBlock';
 import MethodCard from './OnboardingMethod';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
@@ -377,7 +378,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                     const e = d.exercises.find(x => x.id === id);
                     return (
                       <div key={id} className="text-sm">
-                        <ExerciseRow session={d} exercise={e} onChange={next => updateDraft(i, next)} />
+                        <ExerciseRow session={d} exercise={e} bare={block.isSuperset} onChange={next => updateDraft(i, next)} />
                         {e.alternatives && (
                           <fieldset className="mt-2">
                             <legend className="text-xs text-muted-foreground mb-1">Lequel veux-tu garder dans ton programme ?</legend>
@@ -408,10 +409,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                       <DragHandle className="mt-4" />
                       <div className="min-w-0 flex-1">
                         {block.isSuperset ? (
-                          <div className="onb-superset" role="group" aria-label="Superset">
-                            <span className="onb-superset-tag">Superset</span>
-                            <div className="space-y-1">{rows}</div>
-                          </div>
+                          <SupersetBlock>{rows}</SupersetBlock>
                         ) : rows}
                       </div>
                     </div>
