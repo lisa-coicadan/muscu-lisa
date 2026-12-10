@@ -48,6 +48,31 @@ describe('Poids à jour ? — carte compacte', () => {
   });
 });
 
+describe('Poids enregistré : 6 secondes pour annuler', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const withOldWeight = { ...base, bodyWeightLogs: [{ date: '2020-01-01', weight: 62.4 }] } as AppData;
+
+  it('après « OK », un bandeau propose d’annuler ; « Annuler » remet les anciens poids', () => {
+    const onUpdate = vi.fn();
+    render(<WorkoutTab data={withOldWeight} onSaveSession={vi.fn()} onUpdateData={onUpdate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le poids' }));
+    expect(screen.getByText('Poids enregistré : 62,4 kg')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(onUpdate.mock.calls.at(-1)![0].bodyWeightLogs).toEqual([{ date: '2020-01-01', weight: 62.4 }]);
+    expect(screen.queryByText(/Poids enregistré/)).not.toBeInTheDocument();
+  });
+
+  it('le bandeau disparaît seul au bout de 6 secondes', () => {
+    render(<WorkoutTab data={withOldWeight} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le poids' }));
+    act(() => { vi.advanceTimersByTime(5900); });
+    expect(screen.getByText(/Poids enregistré/)).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.queryByText(/Poids enregistré/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Séance en cours à reprendre — abandon annulable', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

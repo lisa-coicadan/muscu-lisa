@@ -214,6 +214,8 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
       <SessionDetailView
         session={viewingSession}
         data={data}
+        backLabel="Retour"
+        onAddAnother={selectedDate ? () => { setViewingSession(null); setAdding(true); } : undefined}
         onClose={() => setViewingSession(null)}
         onUpdate={(updated) => {
           onUpdateSession(updated);
@@ -226,30 +228,6 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
         }}
       />
     );
-  }
-
-  // Une seule séance de muscu ce jour-là (et aucune activité cardio) : on ouvre directement
-  // son récap, avec la possibilité de la modifier.
-  if (selectedDate && !viewingSession) {
-    const only = sessionsByDate[selectedDate] || [];
-    if (only.length === 1 && !(cardioByDate[selectedDate]?.length)) {
-      return (
-        <SessionDetailView
-          key={only[0].id}
-          session={only[0]}
-          data={data}
-          onClose={() => setSelectedDate(null)}
-          onUpdate={(updated) => {
-            onUpdateSession(updated);
-            if (updated.date !== selectedDate) setSelectedDate(updated.date);
-          }}
-          onDelete={(sessionId) => {
-            onDeleteSession?.(sessionId);
-            setSelectedDate(null);
-          }}
-        />
-      );
-    }
   }
 
   const daySheet = (date: string, close: () => void) => {
@@ -275,6 +253,35 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     );
   };
 
+  // Une seule séance de muscu ce jour-là (et aucune activité cardio) : on ouvre directement
+  // son récap, avec la possibilité de la modifier.
+  if (selectedDate && !viewingSession) {
+    const only = sessionsByDate[selectedDate] || [];
+    if (only.length === 1 && !(cardioByDate[selectedDate]?.length)) {
+      return (
+        <>
+        <SessionDetailView
+          key={only[0].id}
+          session={only[0]}
+          data={data}
+          backLabel="Calendrier"
+          onAddAnother={() => setAdding(true)}
+          onClose={() => setSelectedDate(null)}
+          onUpdate={(updated) => {
+            onUpdateSession(updated);
+            if (updated.date !== selectedDate) setSelectedDate(updated.date);
+          }}
+          onDelete={(sessionId) => {
+            onDeleteSession?.(sessionId);
+            setSelectedDate(null);
+          }}
+        />
+        {adding && daySheet(selectedDate, () => setAdding(false))}
+        </>
+      );
+    }
+  }
+
   // Day page
   const hasLogs = !!selectedDate && !!(sessionsByDate[selectedDate]?.length || cardioByDate[selectedDate]?.length);
 
@@ -285,7 +292,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
 
     return (
       <>
-      <SwipeBackScreen under="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade" onClose={() => setSelectedDate(null)}>
+      <SwipeBackScreen under="calendar:month" className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" onClose={() => setSelectedDate(null)}>
         {/* Delete confirmation modal */}
         {confirmDeleteId && (
           <div
@@ -457,45 +464,12 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
           </div>
         )}
 
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setSelectedDate(null)} aria-label="Retour au calendrier" className="text-muted-foreground touch-target p-1">
-              <ChevronLeft size={20} />
-            </button>
-            <h1 className="text-xl font-bold text-foreground">{dateLabel}</h1>
-          </div>
+        <div className="pj-nav">
+          <button onClick={() => setSelectedDate(null)} aria-label="Retour au calendrier" className="pj-back">
+            <ChevronLeft size={22} strokeWidth={2.6} />Calendrier
+          </button>
         </div>
-
-        {dayCardioSessions.length > 0 && (
-          <div className="space-y-3 mb-6">
-            {dayCardioSessions.map(cardio => (
-              <div key={cardio.id} className="glass-card p-4 flex items-center gap-3 border-accent-blue/30">
-                <Activity size={16} className="text-accent-blue shrink-0" />
-                <button onClick={() => openCardioEdit(cardio)} className="flex-1 text-left">
-                  <span className="text-foreground font-semibold text-sm">
-                    {cardio.activityType === 'Autre' ? (cardio.customActivityLabel || 'Autre') : cardio.activityType}
-                  </span>
-                  <div className="flex gap-4 text-xs text-muted-foreground mt-1">
-                    <span>{formatCardioDuration(cardio.durationMinutes)}</span>
-                    {cardio.distanceKm !== undefined && <span>{formatCardioDistance(cardio.distanceKm, cardio.activityType)}</span>}
-                    {(() => {
-                      const pace = calculatePaceMinPerKm(cardio.durationMinutes, cardio.distanceKm);
-                      return pace !== null && <span>{formatPace(pace)}</span>;
-                    })()}
-                  </div>
-                  <FeelingLine record={cardio} className="mt-1" />
-                </button>
-                <button
-                  onClick={() => setConfirmDeleteCardioId(cardio.id)}
-                  aria-label={`Supprimer l'activité ${cardio.activityType}`}
-                  className="p-2 text-muted-foreground hover:text-destructive transition-colors rounded-xl"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+        <h1 className="pj-big first-letter:uppercase">{dateLabel}</h1>
 
         {(() => {
           const totalMin = Math.round(
@@ -507,63 +481,74 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             0,
           );
           return (
-            <div className="grid grid-cols-2 gap-3 mb-6">
-              <div className="glass-card p-3 text-center">
-                <p className="text-2xl font-bold text-foreground">{totalMin > 0 ? totalMin : '—'}</p>
-                <p className="text-[10px] text-muted-foreground">Durée totale (min)</p>
-              </div>
-              <div className="glass-card p-3 text-center">
-                <p className="text-2xl font-bold text-foreground">{formatLoad(tonnage)}</p>
-                <p className="text-[10px] text-muted-foreground">Tonnage musculation (kg)</p>
+            <div className="pj-hero">
+              <div className="pj-hero-g">
+                <div><small>Tonnage musculation</small><strong>{formatLoad(tonnage)} kg</strong></div>
+                <div><small>Durée totale</small><strong>{totalMin >= 60 ? `${Math.floor(totalMin / 60)} h ${String(totalMin % 60).padStart(2, '0')}` : totalMin > 0 ? `${totalMin} min` : '—'}</strong></div>
+                <div><small>Séances</small><strong>{daySessions.length + dayCardioSessions.length}</strong></div>
               </div>
             </div>
           );
         })()}
 
-        <div className="space-y-3 mb-6">
-          {daySessions.map(session => (
-            <div
-              key={session.id}
-              className="glass-card p-4 flex items-center gap-3 transition-transform active:scale-[0.98]"
-            >
-              <button
-                onClick={() => setViewingSession(session)}
-                className="flex-1 text-left"
-              >
-                <div className="flex items-center gap-3 mb-1">
-                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: `hsl(${getColorForType(session.workoutTypeId)})` }} />
-                  <span className="text-foreground font-semibold text-sm">{session.workoutTypeName}</span>
-                  {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) && (
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
-                      {resolveProgramName(session, data)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex gap-4 text-xs text-muted-foreground ml-6">
-                  {session.duration && <span>{session.duration} min</span>}
-                  <span>{session.sets.filter(s => s.completed).length}/{session.sets.length} séries</span>
-                </div>
-                <FeelingLine record={session} className="ml-6 mt-1" />
-              </button>
-              <button
-                onClick={() => setConfirmDeleteId(session.id)}
-                aria-label={`Supprimer la séance ${session.workoutTypeName}`}
-                className="p-2 text-muted-foreground hover:text-destructive transition-colors rounded-xl"
-              >
-                <Trash2 size={16} />
-              </button>
-              <ChevronRight size={16} className="text-muted-foreground shrink-0" aria-hidden="true" />
+        {daySessions.length > 0 && (
+          <>
+            <div className="pj-sec">Musculation</div>
+            <div className="pj-grp">
+              {daySessions.map(session => (
+                <button key={session.id} onClick={() => setViewingSession(session)} className="pj-row">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: `hsl(${getColorForType(session.workoutTypeId)})` }} />
+                  <div className="n">
+                    {session.workoutTypeName}
+                    <small>
+                      {session.duration ? `${session.duration} min · ` : ''}{session.sets.filter(s => s.completed).length}/{session.sets.length} séries
+                      {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) ? ` · ${resolveProgramName(session, data)}` : ''}
+                    </small>
+                    <FeelingLine record={session} className="mt-0.5" />
+                  </div>
+                  <div className="v">{formatLoad(computeSessionTonnage(session.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, session.date)))} kg</div>
+                  <ChevronRight size={16} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
 
-        <button
-          onClick={() => setAdding(true)}
-          className="w-full btn-neon font-semibold py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-transform active:scale-95"
-        >
-          <Plus size={18} /> Ajouter une séance
-        </button>
+        {dayCardioSessions.length > 0 && (
+          <>
+            <div className="pj-sec">Cardio</div>
+            <div className="pj-grp">
+              {dayCardioSessions.map(cardio => {
+                const pace = calculatePaceMinPerKm(cardio.durationMinutes, cardio.distanceKm);
+                return (
+                  <div key={cardio.id} className="pj-row">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-accent-blue" />
+                    <button onClick={() => openCardioEdit(cardio)} className="n text-left">
+                      {cardio.activityType === 'Autre' ? (cardio.customActivityLabel || 'Autre') : cardio.activityType}
+                      <small>
+                        {formatCardioDuration(cardio.durationMinutes)}
+                        {cardio.distanceKm !== undefined ? ` · ${formatCardioDistance(cardio.distanceKm, cardio.activityType)}` : ''}
+                      </small>
+                      <FeelingLine record={cardio} className="mt-0.5" />
+                    </button>
+                    {pace !== null && <div className="v">{formatPace(pace)}</div>}
+                    <button
+                      onClick={() => setConfirmDeleteCardioId(cardio.id)}
+                      aria-label={`Supprimer l'activité ${cardio.activityType}`}
+                      className="p-2.5 text-muted-foreground hover:text-destructive transition-colors rounded-xl"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </SwipeBackScreen>
+      <div className="pj-dock">
+        <button onClick={() => setAdding(true)} className="btn-neon">Ajouter une séance</button>
+      </div>
       {adding && daySheet(selectedDate, () => setAdding(false))}
       </>
     );

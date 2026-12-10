@@ -20,8 +20,14 @@ describe('Page du jour', () => {
   it('une seule séance : ouvre directement son récap', () => {
     showCal({ sessions: [push('a')] });
     expect(screen.getByRole('heading', { name: 'Push' })).toBeInTheDocument();
-    expect(screen.getByText('Total kg')).toBeInTheDocument();
-    expect(screen.getByText(/Modifier la séance/)).toBeInTheDocument();
+    expect(screen.getByText('Tonnage')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifier la séance' })).toBeInTheDocument();
+  });
+
+  it('une seule séance : « Ajouter une séance ce jour » reste possible', () => {
+    showCal({ sessions: [push('a')] });
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une autre séance ce jour' }));
+    expect(screen.getByRole('button', { name: /Cardio/ })).toBeInTheDocument();
   });
 
   it('plusieurs séances : liste, avec durée totale muscu + cardio et tonnage muscu seul', () => {
@@ -29,9 +35,9 @@ describe('Page du jour', () => {
       sessions: [push('a', 40), push('b', 50)],
       cardioSessions: [{ id: 'c', date: today, activityType: 'Vélo', durationMinutes: 30 }],
     });
-    expect(screen.getByText('Durée totale (min)').previousSibling).toHaveTextContent('150');
+    expect(screen.getByText('Durée totale').nextSibling).toHaveTextContent('2 h 30');
     // 8 × 40 + 8 × 50 = 720 kg, le cardio n'y compte pas
-    expect(screen.getByText('Tonnage musculation (kg)').previousSibling).toHaveTextContent('720');
+    expect(screen.getByText('Tonnage musculation').nextSibling).toHaveTextContent('720');
   });
 });
 
@@ -39,21 +45,18 @@ describe('Modifier une séance passée', () => {
   const open = (session = push('a'), data: Partial<AppData> = {}) => {
     const onUpdate = vi.fn();
     render(<SessionDetailView session={session} data={{ ...DEFAULT_APP_DATA, sessions: [session], ...data }} onClose={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />);
-    fireEvent.click(screen.getByText(/Modifier la séance/));
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier la séance' }));
     return onUpdate;
   };
 
   it('met le nom de la séance en grand', () => {
     open();
-    expect(screen.getByRole('heading', { name: 'Push' })).toHaveClass('text-3xl');
+    expect(screen.getByRole('heading', { name: 'Push' })).toHaveClass('pj-big');
   });
 
-  it('la date se choisit dans un calendrier', () => {
+  it('la date se choisit avec le calendrier de base du téléphone', () => {
     const onUpdate = open(push('a', 40, '2026-03-10'));
-    fireEvent.click(screen.getByRole('button', { name: /mardi 10 mars 2026/i }));
-    expect(screen.getByRole('dialog', { name: 'Choisir la date' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('gridcell', { name: '12' }));
-    expect(screen.queryByRole('dialog', { name: 'Choisir la date' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-03-12' } });
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(onUpdate.mock.calls[0][0].date).toBe('2026-03-12');
   });

@@ -775,6 +775,17 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setDraftDiscardPending(false);
   };
 
+  // Poids enregistré depuis le rappel : 6 secondes pour annuler si c'était un faux geste.
+  const [weightUndo, setWeightUndo] = useState<{ previous: AppData['bodyWeightLogs']; weight: number } | null>(null);
+  const weightUndoTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(weightUndoTimer.current), []);
+  const undoSavedWeight = () => {
+    if (!weightUndo) return;
+    clearTimeout(weightUndoTimer.current);
+    onUpdateData({ bodyWeightLogs: weightUndo.previous });
+    setWeightUndo(null);
+  };
+
   // Functional update (not a stale `sets` snapshot + direct setSets) so this composes
   // safely with another setSets call in the same handler — e.g. setSetField(...); then
   // toggleSet(...) to mark a fresh set failed — without one clobbering the other's change.
@@ -2248,6 +2259,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </div>
           );
         })()}
+        {weightUndo && (
+          <div role="status" className="popup-card popup-wide popup-toast mb-4">
+            <span className="text-sm text-foreground">Poids enregistré : {String(weightUndo.weight).replace('.', ',')} kg</span>
+            <button onClick={undoSavedWeight} className="min-h-[3rem] px-4 font-bold text-accent-blue">Annuler</button>
+          </div>
+        )}
         {data.draftSession && draftDiscardPending && (
           <div role="status" className="popup-card popup-wide popup-toast mb-4">
             <span className="text-sm text-foreground">Séance abandonnée</span>
@@ -2317,6 +2334,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             if (!weight || weight <= 0) return;
             const newLog = { date: new Date().toISOString().split('T')[0], weight };
             onUpdateData({ bodyWeightLogs: [...(data.bodyWeightLogs || []), newLog] });
+            setWeightUndo({ previous: data.bodyWeightLogs, weight });
+            clearTimeout(weightUndoTimer.current);
+            weightUndoTimer.current = setTimeout(() => setWeightUndo(null), 6000);
             setBodyweightDraft('');
             setBodyweightEdited(false);
           };

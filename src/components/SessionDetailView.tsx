@@ -2,14 +2,12 @@ import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
 import { buildSetMethodResolver } from '@/lib/setMethod';
-import { Calendar } from '@/components/ui/calendar';
-import { fr } from 'date-fns/locale';
-import { format as formatDateFns, parse as parseDateFns } from 'date-fns';
+import SwipeBackScreen from './SwipeBackScreen';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { comparisonKey } from '@/lib/statsPage';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
-import { Trash2, Pencil, Share2, Plus, X, TrendingUp, TrendingDown, Minus, Check } from 'lucide-react';
+import { Trash2, Share2, Plus, X, TrendingUp, TrendingDown, Minus, ChevronLeft } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
 import { brandMarkSvg } from '@/lib/brandMark';
 import { sessionsBefore } from '@/lib/sessionOrder';
@@ -29,6 +27,10 @@ interface SessionDetailViewProps {
   onClose: () => void;
   onUpdate: (updated: SessionLog) => void;
   onDelete?: (sessionId: string) => void;
+  /** Nom de la page d'où l'on vient, affiché sur la flèche retour. */
+  backLabel?: string;
+  /** Si présent : bouton « Ajouter une autre séance ce jour » en bas du récap. */
+  onAddAnother?: () => void;
 }
 
 // Logo dessiné sur l'image partagée : même source que l'écran d'accueil (brandMark.ts).
@@ -72,7 +74,7 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange }: SessionDetailViewProps) => {
+const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange, backLabel = 'Retour', onAddAnother }: SessionDetailViewProps) => {
   const simple = isSimpleMode(data);
   // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
   const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
@@ -116,7 +118,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   const [editDifficulty, setEditDifficulty] = useState<number | undefined>(undefined);
   const [editNotes, setEditNotes] = useState('');
   const [editDate, setEditDate] = useState('');
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState<Record<string, boolean>>({});
+  const [confirmLeaveEdit, setConfirmLeaveEdit] = useState(false);
+  const editInitial = useRef('');
   // Méthode choisie à la main par exercice (clé = exerciseId). Absent = on ne touche à rien.
   const [editMethods, setEditMethods] = useState<Record<string, 'none' | '531' | 'cluster' | 'emom'>>({});
   const [editExerciseDifficulty, setEditExerciseDifficulty] = useState<Record<string, number>>({});
@@ -247,7 +251,14 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     setEditDate(session.date);
     setEditExerciseDifficulty(session.exerciseDifficulty || {});
     setEditMethods({});
-    setDatePickerOpen(false);
+    setDetailsOpen({});
+    setConfirmLeaveEdit(false);
+    editInitial.current = JSON.stringify({
+      editSets: completedSets.map(s => ({ ...s })), editDuration: session.duration || 0,
+      editMood: { feeling: session.feeling, feelingReasons: session.feelingReasons },
+      editDifficulty: session.difficulty, editNotes: session.notes || '', editDate: session.date,
+      editExerciseDifficulty: session.exerciseDifficulty || {}, editMethods: {},
+    });
     setEditing(true);
   };
 
@@ -814,362 +825,269 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // =========== EDIT MODE ===========
   if (editing) {
     const editGrouped = groupSets(editSets);
+    const currentSnapshot = JSON.stringify({ editSets, editDuration, editMood, editDifficulty, editNotes, editDate, editExerciseDifficulty, editMethods });
+    const dirty = currentSnapshot !== editInitial.current;
+    const requestCancel = () => { if (dirty) setConfirmLeaveEdit(true); else cancelEdit(); };
     return (
-      <div className="px-4 pt-screen pb-24 animate-tab-fade">
-        <div className="flex items-center gap-3 mb-6">
-          <button onClick={cancelEdit} className="text-muted-foreground touch-target p-1">
-            <X size={20} />
+      <>
+      <SwipeBackScreen
+        className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none"
+        under="calendar:month"
+        onClose={cancelEdit}
+        canClose={() => !dirty}
+        onBlocked={() => setConfirmLeaveEdit(true)}
+      >
+        <div className="pj-nav">
+          <button onClick={requestCancel} className="pj-back" aria-label="Annuler">
+            <ChevronLeft size={22} strokeWidth={2.6} />Annuler
           </button>
-          <div className="flex-1 min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Modifier la séance</p>
-            <h1 className="text-3xl font-extrabold text-foreground leading-tight truncate">{session.workoutTypeName}</h1>
+        </div>
+        <p className="pj-sub" style={{ marginTop: 0 }}>Modifier la séance</p>
+        <h1 className="pj-big truncate">{session.workoutTypeName}</h1>
+        <p className="pj-sub">Pas de chrono : tu corriges directement.</p>
+
+        <div className="pj-sec" style={{ marginTop: 18 }}>Quand</div>
+        <label className="pj-field">
+          <span>Date</span>
+          <input
+            type="date"
+            aria-label="Date"
+            value={editDate}
+            max={new Date().toISOString().split('T')[0]}
+            onChange={e => e.target.value && setEditDate(e.target.value)}
+            className="pj-datein"
+          />
+        </label>
+        <div className="pj-field">
+          <span>Durée</span>
+          <div className="pj-stepper">
+            <button onClick={() => setEditDuration(Math.max(5, (editDuration || 60) - 5))} aria-label="Moins 5 minutes">−</button>
+            <b aria-live="polite">{editDuration || 60} min</b>
+            <button onClick={() => setEditDuration((editDuration || 60) + 5)} aria-label="Plus 5 minutes">+</button>
           </div>
         </div>
 
-        {/* Date */}
-        <div className="glass-card p-4 mb-4">
-          <label className="text-xs text-muted-foreground mb-1.5 block">Date</label>
-          <button
-            type="button"
-            onClick={() => setDatePickerOpen(true)}
-            aria-haspopup="dialog"
-            className="w-full bg-secondary text-foreground rounded-xl px-3 py-3 text-sm text-left min-h-[44px] first-letter:uppercase"
-          >
-            {parseDateFns(editDate, 'yyyy-MM-dd', new Date()).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </button>
-        </div>
-        {datePickerOpen && (
-          <div
-            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-            onClick={() => setDatePickerOpen(false)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Choisir la date"
-              className="popup-card"
-              onClick={e => e.stopPropagation()}
-            >
-              <Calendar
-                mode="single"
-                locale={fr}
-                weekStartsOn={1}
-                defaultMonth={parseDateFns(editDate, 'yyyy-MM-dd', new Date())}
-                selected={parseDateFns(editDate, 'yyyy-MM-dd', new Date())}
-                disabled={{ after: new Date() }}
-                onSelect={d => { if (d) { setEditDate(formatDateFns(d, 'yyyy-MM-dd')); setDatePickerOpen(false); } }}
-                className="p-0 mx-auto w-fit"
-              />
-              <div className="popup-actions">
-                <button onClick={() => setDatePickerOpen(false)} className="popup-soft">Fermer</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Exercises */}
-        <div className="space-y-4 mb-4">
-          {editGrouped.map(([name, sets]) => {
-            const exerciseId = sets[0].exerciseId;
-            const isTemp = exerciseId.startsWith('edit-');
-            const globalIndices = sets.map(s => editSets.indexOf(s));
-
-            return (
-              <div key={exerciseId} className="glass-card p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  {isTemp ? (
-                    <input
-                      value={name}
-                      onChange={e => updateEditExerciseName(exerciseId, e.target.value)}
-                      className="bg-transparent text-foreground font-semibold outline-none flex-1 text-sm"
-                      placeholder="Nom de l'exercice"
-                    />
-                  ) : (
-                    <h3 className="text-sm font-semibold text-foreground flex-1">{name}</h3>
-                  )}
-                  <button onClick={() => removeExercise(exerciseId)} className="text-destructive p-1">
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-                {simple ? null : ratesEachSet(name, data.forceExercises) ? (
-                  (() => {
-                    const rated = sets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
-                    if (rated.length === 0) return null;
-                    const avg = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
-                    return (
-                      <p className="text-[10px] text-accent-blue font-medium mb-3">
-                        RPE moyen des séries : {formatRpe(avg)}/10
-                      </p>
-                    );
-                  })()
-                ) : (
-                  <RpeSlider
-                    value={editExerciseDifficulty[exerciseId]}
-                    onChange={rpe => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: rpe }))}
-                    label={`RPE, ${name}`}
-                    className="mb-3 py-1"
+        <div className="pj-sec">Exercices</div>
+        {editGrouped.map(([name, sets]) => {
+          const exerciseId = sets[0].exerciseId;
+          const isTemp = exerciseId.startsWith('edit-');
+          const globalIndices = sets.map(s => editSets.indexOf(s));
+          const detailsShown = !!detailsOpen[exerciseId];
+          return (
+            <div key={exerciseId} className="pj-exo">
+              <div className="flex items-center justify-between gap-2">
+                {isTemp ? (
+                  <input
+                    value={name}
+                    onChange={e => updateEditExerciseName(exerciseId, e.target.value)}
+                    className="bg-transparent text-foreground font-bold outline-none flex-1 text-base min-h-[44px]"
+                    placeholder="Nom de l'exercice"
                   />
+                ) : (
+                  <h4>{name}</h4>
                 )}
-                {!simple && !isTemp && (
-                  <label className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
-                    Méthode
-                    <select
-                      value={editMethods[exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none')}
-                      onChange={e => setEditMethods(prev => ({ ...prev, [exerciseId]: e.target.value as 'none' | '531' | 'cluster' | 'emom' }))}
-                      aria-label={`Méthode, ${name}`}
-                      className="bg-secondary text-foreground text-xs rounded-lg px-2 py-1.5 outline-none min-h-[32px]"
-                    >
-                      <option value="none">Normal</option>
-                      <option value="531">5/3/1</option>
-                      <option value="cluster">Cluster</option>
-                      <option value="emom">EMOM</option>
-                    </select>
-                  </label>
-                )}
-                <div className="space-y-2">
-                  {sets.map((s, localIdx) => {
-                    const gi = globalIndices[localIdx];
-                    return (
-                      <div key={gi} className="bg-secondary/50 rounded-xl px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground w-8">S{localIdx + 1}</span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={editWeightDraft[gi] ?? s.weight}
-                            onChange={e => updateEditSet(gi, 'weight', e.target.value)}
-                            onFocus={e => e.target.select()}
-                            onBlur={e => finalizeEditWeightOnBlur(gi, e.target.value)}
-                            className="w-16 bg-transparent text-foreground text-sm text-center outline-none font-mono"
-                            placeholder="kg"
-                          />
-                          <span className="text-muted-foreground text-xs">kg ×</span>
-                          <input
-                            type="number"
-                            value={editRepsDraft[gi] ?? (s.failed ? s.reps : (s.reps || ''))}
-                            aria-label={`Répétitions série ${localIdx + 1}, ${name}`}
-                            onChange={e => updateEditSet(gi, 'reps', e.target.value)}
-                            onFocus={e => e.target.select()}
-                            onBlur={e => finalizeEditRepsOnBlur(gi, e.target.value)}
-                            className="w-12 bg-transparent text-foreground text-sm text-center outline-none font-mono"
-                            placeholder="reps"
-                          />
-                          <button onClick={() => removeEditSet(gi)} className="text-muted-foreground p-1 active:text-destructive ml-auto">
-                            <X size={14} />
-                          </button>
-                        </div>
-                        {s.failed && (
-                          <p className="text-[10px] text-destructive mt-1 pl-10">
-                            Échec{getPlannedReps(s) !== undefined ? ` · moins de ${getPlannedReps(s)} rep${getPlannedReps(s)! > 1 ? 's' : ''}` : ''}
-                          </p>
-                        )}
-                        <div className="flex items-center gap-3 flex-wrap mt-1.5 pl-10">
-                          <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              checked={!!s.isWarmup}
-                              onChange={e => updateEditSetTags(gi, { isWarmup: e.target.checked ? true : undefined })}
-                              className="w-3.5 h-3.5 accent-muted-foreground"
-                            />
-                            Échauffement
-                          </label>
-                          <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              checked={!!s.dropSetStage}
-                              onChange={e => updateEditSetTags(gi, { dropSetStage: e.target.checked ? 1 : undefined })}
-                              className="w-3.5 h-3.5 accent-accent-blue"
-                            />
-                            Drop set
-                          </label>
-                          <label className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              checked={!!s.unilateral}
-                              onChange={e => updateEditSetTags(gi, { unilateral: e.target.checked ? true : undefined })}
-                              className="w-3.5 h-3.5 accent-accent-blue"
-                            />
-                            Unilatéral
-                          </label>
-                          <select
-                            value={s.equipment ?? ''}
-                            onChange={e => updateEditSetTags(gi, { equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
-                            className="bg-secondary/60 text-foreground text-[10px] rounded-md px-1.5 py-1 outline-none"
-                            aria-label={`Équipement série ${localIdx + 1}, ${name}`}
-                          >
-                            <option value="">Équipement —</option>
-                            {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
-                              <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-                            ))}
-                          </select>
-                        </div>
+                <button onClick={() => removeExercise(exerciseId)} className="pj-ico" style={{ color: 'hsl(var(--muted-foreground))' }} aria-label={`Retirer l'exercice ${name}`}>
+                  <Trash2 size={18} />
+                </button>
+              </div>
+              {!simple && !isTemp && (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                  Méthode
+                  <select
+                    value={editMethods[exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none')}
+                    onChange={e => setEditMethods(prev => ({ ...prev, [exerciseId]: e.target.value as 'none' | '531' | 'cluster' | 'emom' }))}
+                    aria-label={`Méthode, ${name}`}
+                    className="pj-select text-sm"
+                  >
+                    <option value="none">Normal</option>
+                    <option value="531">5/3/1</option>
+                    <option value="cluster">Cluster</option>
+                    <option value="emom">EMOM</option>
+                  </select>
+                </label>
+              )}
+              {simple ? null : ratesEachSet(name, data.forceExercises) ? (
+                (() => {
+                  const rated = sets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
+                  if (rated.length === 0) return null;
+                  const avg = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
+                  return <p className="text-[11px] text-accent-blue font-medium mt-2">RPE moyen des séries : {formatRpe(avg)}/10</p>;
+                })()
+              ) : (
+                <RpeSlider
+                  value={editExerciseDifficulty[exerciseId]}
+                  onChange={rpe => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: rpe }))}
+                  label={`RPE, ${name}`}
+                  className="mt-2 py-1"
+                />
+              )}
+              {sets.map((s, localIdx) => {
+                const gi = globalIndices[localIdx];
+                return (
+                  <div key={gi}>
+                    <div className="pj-eset">
+                      <span className="s">S{localIdx + 1}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={editWeightDraft[gi] ?? s.weight}
+                        aria-label={`Poids série ${localIdx + 1}, ${name}`}
+                        onChange={e => updateEditSet(gi, 'weight', e.target.value)}
+                        onFocus={e => e.target.select()}
+                        onBlur={e => finalizeEditWeightOnBlur(gi, e.target.value)}
+                        placeholder="kg"
+                      />
+                      <small>kg ×</small>
+                      <input
+                        type="number"
+                        style={{ width: 52 }}
+                        value={editRepsDraft[gi] ?? (s.failed ? s.reps : (s.reps || ''))}
+                        aria-label={`Répétitions série ${localIdx + 1}, ${name}`}
+                        onChange={e => updateEditSet(gi, 'reps', e.target.value)}
+                        onFocus={e => e.target.select()}
+                        onBlur={e => finalizeEditRepsOnBlur(gi, e.target.value)}
+                        placeholder="reps"
+                      />
+                      <button onClick={() => removeEditSet(gi)} className="x" aria-label={`Retirer la série ${localIdx + 1}, ${name}`}>
+                        <X size={16} />
+                      </button>
+                    </div>
+                    {s.failed && (
+                      <p className="text-[11px] text-destructive mt-1 pl-10">
+                        Échec{getPlannedReps(s) !== undefined ? ` · moins de ${getPlannedReps(s)} rep${getPlannedReps(s)! > 1 ? 's' : ''}` : ''}
+                      </p>
+                    )}
+                    {detailsShown && (
+                      <div className="flex items-center gap-3 flex-wrap mt-1.5 pl-10 pb-1">
+                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground min-h-[32px]">
+                          <input type="checkbox" checked={!!s.isWarmup} onChange={e => updateEditSetTags(gi, { isWarmup: e.target.checked ? true : undefined })} className="w-4 h-4 accent-muted-foreground" />
+                          Échauffement
+                        </label>
+                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground min-h-[32px]">
+                          <input type="checkbox" checked={!!s.dropSetStage} onChange={e => updateEditSetTags(gi, { dropSetStage: e.target.checked ? 1 : undefined })} className="w-4 h-4 accent-accent-blue" />
+                          Drop set
+                        </label>
+                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground min-h-[32px]">
+                          <input type="checkbox" checked={!!s.unilateral} onChange={e => updateEditSetTags(gi, { unilateral: e.target.checked ? true : undefined })} className="w-4 h-4 accent-accent-blue" />
+                          Unilatéral
+                        </label>
+                        <select
+                          value={s.equipment ?? ''}
+                          onChange={e => updateEditSetTags(gi, { equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
+                          className="pj-select text-xs"
+                          aria-label={`Équipement série ${localIdx + 1}, ${name}`}
+                        >
+                          <option value="">Équipement —</option>
+                          {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
+                            <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
+                          ))}
+                        </select>
                         {!simple && ratesEachSet(name, data.forceExercises) && !s.isWarmup && (
                           <RpeSlider
                             value={s.rpe}
                             onChange={rpe => updateEditSetTags(gi, { rpe })}
                             label={`RPE série ${localIdx + 1}, ${name}`}
-                            className="mt-1.5 py-1 pl-10"
+                            className="mt-1.5 py-1 w-full"
                           />
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-                <button
-                  onClick={() => addEditSet(exerciseId, name)}
-                  className="flex items-center gap-1 text-primary text-xs font-medium py-1.5 mt-2"
-                >
-                  <Plus size={12} /> Ajouter une série
-                </button>
-              </div>
-            );
-          })}
-        </div>
+                    )}
+                  </div>
+                );
+              })}
+              <button onClick={() => addEditSet(exerciseId, name)} className="pj-more">
+                <Plus size={14} /> Ajouter une série
+              </button>
+              <button onClick={() => setDetailsOpen(prev => ({ ...prev, [exerciseId]: !prev[exerciseId] }))} className="pj-more" style={{ color: 'hsl(var(--muted-foreground))' }} aria-expanded={detailsShown}>
+                Détails des séries : échauffement, drop set, matériel
+              </button>
+            </div>
+          );
+        })}
+        <button onClick={addNewExercise} className="pj-add"><Plus size={16} /> Ajouter un exercice</button>
 
-        <button
-          onClick={addNewExercise}
-          className="w-full glass-card p-3 flex items-center justify-center gap-2 text-primary text-sm font-medium mb-4 transition-transform active:scale-95"
-        >
-          <Plus size={16} /> Ajouter un exercice
-        </button>
-
-        {/* Duration */}
-        <div className="glass-card p-4 mb-4">
-          <label className="text-xs text-muted-foreground mb-1.5 block">Durée (minutes)</label>
-          <input
-            type="number"
-            value={editDuration || ''}
-            onChange={e => setEditDuration(e.target.value === '' ? 0 : parseInt(e.target.value))}
-            className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none font-mono text-center text-lg"
-          />
-        </div>
-
-        {/* Forme */}
-        <div className="glass-card p-4 mb-4">
+        <div className="pj-sec">Pour finir</div>
+        <div className="pj-info" style={{ display: 'block' }}>
           <FeelingPicker value={editMood} onChange={setEditMood} />
           {!simple && <LegacyDifficulty value={editDifficulty} onChange={setEditDifficulty} />}
         </div>
-
-        {/* Notes */}
-        <div className="glass-card p-4 mb-6">
-          <label className="text-xs text-muted-foreground mb-1.5 block">Notes</label>
-          <textarea
-            value={editNotes}
-            onChange={e => setEditNotes(e.target.value)}
-            placeholder="Comment s'est passée la séance ?"
-            className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
-          />
-        </div>
-
-        <div className="flex gap-3">
-          <button onClick={cancelEdit} className="flex-1 bg-secondary text-secondary-foreground font-semibold py-4 rounded-2xl text-sm transition-transform active:scale-95">
-            Annuler
-          </button>
-          <button onClick={saveEdit} className="flex-1 btn-neon font-semibold py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-transform active:scale-95">
-            Enregistrer <Check size={18} />
-          </button>
-        </div>
+        <textarea
+          aria-label="Notes"
+          value={editNotes}
+          onChange={e => setEditNotes(e.target.value)}
+          placeholder="Comment s'est passée la séance ?"
+          className="pj-ta"
+        />
+      </SwipeBackScreen>
+      <div className="pj-dock">
+        <button onClick={saveEdit} className="btn-neon">Enregistrer</button>
       </div>
+      {confirmLeaveEdit && (
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setConfirmLeaveEdit(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Quitter sans enregistrer ?" className="popup-card" onClick={e => e.stopPropagation()}>
+            <h3 className="popup-title">Quitter sans enregistrer ?</h3>
+            <p className="popup-text">Tes changements sur cette séance seront perdus.</p>
+            <div className="popup-actions">
+              <button onClick={() => setConfirmLeaveEdit(false)} className="popup-main btn-neon">Continuer à modifier</button>
+              <button onClick={() => { setConfirmLeaveEdit(false); cancelEdit(); }} className="popup-quiet danger">Quitter sans enregistrer</button>
+            </div>
+          </div>
+        </div>
+      )}
+      </>
     );
   }
 
   // =========== READ-ONLY MODE ===========
+  const feelingText = describeFeeling(sessionFeeling);
+  const programName = (data.programs?.length ?? 0) > 1 ? resolveProgramName(session, data) : undefined;
   return (
-    <div className="px-4 pt-screen pb-24 animate-tab-fade">
-      {/* Delete confirmation modal */}
+    <>
+    <SwipeBackScreen className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" under="calendar:month" onClose={onClose}>
       {showConfirm && (
-        <div
-          className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
-          onClick={() => setShowConfirm(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Supprimer la séance ?"
-            className="popup-card"
-            onClick={e => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setShowConfirm(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Supprimer la séance ?" className="popup-card" onClick={e => e.stopPropagation()}>
             <h3 className="popup-title">Supprimer la séance ?</h3>
-            <p className="popup-text">
-              Supprimer cette séance ? Cette action est irréversible.
-            </p>
+            <p className="popup-text">Supprimer cette séance ? Cette action est irréversible.</p>
             <div className="popup-actions">
-              <button onClick={() => setShowConfirm(false)} className="popup-main btn-neon">
-                Annuler
-              </button>
-              <button onClick={() => { onDelete?.(session.id); onClose(); }} className="popup-quiet danger">
-                Supprimer
-              </button>
+              <button onClick={() => setShowConfirm(false)} className="popup-main btn-neon">Annuler</button>
+              <button onClick={() => { onDelete?.(session.id); onClose(); }} className="popup-quiet danger">Supprimer</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Top bar: Share (left) — Delete (center-left) — Close (right) */}
-      <div className="flex items-center gap-3 mb-1">
-        <button
-          onClick={handleShare}
-          className="p-2 text-muted-foreground hover:text-primary rounded-xl transition-colors touch-target"
-          title="Partager le récap"
-        >
-          <Share2 size={20} />
+      <div className="pj-nav">
+        <button onClick={onClose} className="pj-back" aria-label={`Retour, ${backLabel}`}>
+          <ChevronLeft size={22} strokeWidth={2.6} />{backLabel}
         </button>
-        {onDelete && (
-          <button
-            onClick={() => setShowConfirm(true)}
-            className="p-2 text-muted-foreground hover:text-destructive rounded-xl transition-colors touch-target"
-            title="Supprimer la séance"
+        <div className="flex items-center">
+          <button onClick={handleShare} className="pj-ico" title="Partager le récap" aria-label="Partager le récap"><Share2 size={20} /></button>
+          <button onClick={enterEditMode} className="pj-txtb" aria-label="Modifier la séance">Modifier</button>
+        </div>
+      </div>
+
+      <h1 className="pj-big">{session.workoutTypeName}</h1>
+      <p className="pj-sub">{sessionDate}{programName ? ` · ${programName}` : ''}</p>
+
+      <div className="pj-hero">
+        <div className="pj-hero-g">
+          <div><small>Tonnage</small><strong>{formatLoad(totalVolume)} kg</strong></div>
+          <div><small>Séries</small><strong>{completedSets.length}</strong></div>
+          <div><small>Durée</small><strong>{session.duration ? `${session.duration} min` : '—'}</strong></div>
+        </div>
+        {overallComparison && (
+          <div
+            className="pj-cmp"
+            style={{ color: overallComparison.verdict === 'better' ? 'hsl(var(--success))' : overallComparison.verdict === 'below' ? 'hsl(var(--destructive))' : 'hsl(var(--muted-foreground))' }}
           >
-            <Trash2 size={20} />
-          </button>
+            {overallComparison.verdict === 'better' ? '↗ Meilleure que la précédente' : overallComparison.verdict === 'below' ? '↘ En dessous de la précédente' : '= Similaire à la précédente'}
+            {' · '}Volume {overallComparison.volDiff > 0 ? '+' : ''}{overallComparison.volDiff} % · 1RM moy. {overallComparison.avg1RMDiff > 0 ? '+' : ''}{overallComparison.avg1RMDiff} %
+          </div>
         )}
-        <div className="flex-1" />
-        <button onClick={onClose} className="p-2 text-muted-foreground hover:text-foreground rounded-xl transition-colors touch-target">
-          <X size={20} />
-        </button>
       </div>
 
-      {/* Session header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground mb-1">{session.workoutTypeName}</h1>
-        <div className="flex items-center gap-2">
-          <p className="text-xs text-muted-foreground">{sessionDate}</p>
-          <span
-            className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-            style={{
-              backgroundColor: `hsl(${getColorForType()} / 0.15)`,
-              color: `hsl(${getColorForType()})`,
-            }}
-          >
-            {session.workoutTypeName}
-          </span>
-          {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) && (
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
-              {resolveProgramName(session, data)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Stats summary */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-primary">{completedSets.length}</p>
-          <p className="text-[10px] text-muted-foreground">Séries</p>
-        </div>
-        <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-foreground">{formatLoad(totalVolume)}</p>
-          <p className="text-[10px] text-muted-foreground">Total kg</p>
-        </div>
-        <div className="glass-card p-3 text-center">
-          <p className="text-2xl font-bold text-foreground">{session.duration || '—'}</p>
-          <p className="text-[10px] text-muted-foreground">Minutes</p>
-        </div>
-      </div>
-
-      {/* Exercises — grouped via renderBlocks so a superset pair shows the same "SUPERSET"
-          grouping on screen as it already does on the shared PNG (they used to disagree:
-          two unrelated solo cards here vs a single paired panel on the canvas). */}
+      <div className="pj-sec">Exercices</div>
       {(() => {
         const renderExerciseCard = ([name, sets]: [string, SetLog[]]) => {
           const best = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
@@ -1179,45 +1097,33 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           const rpe = simple ? undefined : session.exerciseDifficulty?.[sets[0].exerciseId];
           return (
             <div key={name}>
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="text-sm font-semibold text-foreground">{name}</h3>
+              <div className="flex items-baseline justify-between gap-2">
+                <h4>{name}</h4>
                 <div className="flex items-center gap-2 shrink-0">
-                  {rpe !== undefined && (
-                    <span className="text-[10px] text-accent-blue font-medium">RPE {formatRpe(rpe)}/10</span>
-                  )}
-                  {e1rm > 0 && (
-                    <span className="text-xs text-foreground font-medium">1RM: {e1rm} kg</span>
-                  )}
+                  {rpe !== undefined && <span className="text-[11px] text-accent-blue font-medium">RPE {formatRpe(rpe)}/10</span>}
+                  {e1rm > 0 && <span className="text-xs text-muted-foreground">1RM: {e1rm} kg</span>}
                 </div>
               </div>
               {lastPerf && (
-                <p className="text-[10px] text-muted-foreground mb-2">
-                  Dernière fois : {formatWeightDisplay(lastPerf.weight, name)} × {lastPerf.reps}<span className="text-[10px] text-muted-foreground ml-0.5">{repsUnit(lastPerf)}</span> — {new Date(lastPerf.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
+                <p className="text-xs text-muted-foreground mt-0.5 mb-2">
+                  Dernière fois : {formatWeightDisplay(lastPerf.weight, name)} × {lastPerf.reps}<span className="ml-0.5">{repsUnit(lastPerf)}</span> — {new Date(lastPerf.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
                 </p>
               )}
-              <div className="space-y-1.5 mb-2">
-                {sets.map((s, i) => (
-                  <div key={i} className="flex items-center justify-between bg-secondary rounded-lg px-3 py-2">
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">Série {i + 1}</span>
-                      {s.failed && <span className="text-[9px] text-destructive bg-destructive/10 px-1.5 py-0.5 rounded-full">Raté</span>}
-                    </span>
-                    <span className={`text-sm font-mono ${s.failed ? 'text-muted-foreground' : 'text-foreground'}`}>{formatWeightDisplay(s.weight, name)} × {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5">{repsUnit(s)}</span></span>
-                  </div>
-                ))}
-              </div>
+              {sets.map((s, i) => (
+                <div key={i} className="pj-set">
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">Série {i + 1}</span>
+                    {s.failed && <span className="text-[10px] font-bold text-destructive bg-destructive/15 px-1.5 py-0.5 rounded-full">Raté</span>}
+                  </span>
+                  <b className={s.failed ? 'text-muted-foreground' : 'text-foreground'} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {formatWeightDisplay(s.weight, name)} × {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5 font-normal">{repsUnit(s)}</span>
+                  </b>
+                </div>
+              ))}
               {prog && (
-                <div className="flex items-center gap-2 mt-2">
-                  {prog.e1rmDiff > 0 ? (
-                    <TrendingUp size={12} className="text-success" />
-                  ) : prog.e1rmDiff < 0 ? (
-                    <TrendingDown size={12} className="text-destructive" />
-                  ) : (
-                    <Minus size={12} className="text-muted-foreground" />
-                  )}
-                  <span className={`text-xs font-medium ${
-                    prog.e1rmPct > 0 ? 'text-success' : prog.e1rmPct < 0 ? 'text-destructive' : 'text-muted-foreground'
-                  }`}>
+                <div className="flex items-center gap-1.5 mt-2.5">
+                  {prog.e1rmDiff > 0 ? <TrendingUp size={13} className="text-success" /> : prog.e1rmDiff < 0 ? <TrendingDown size={13} className="text-destructive" /> : <Minus size={13} className="text-muted-foreground" />}
+                  <span className={`text-xs font-semibold ${prog.e1rmPct > 0 ? 'text-success' : prog.e1rmPct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
                     {prog.e1rmPct !== 0 ? `${prog.e1rmPct > 0 ? '+' : ''}${prog.e1rmPct}% vs séance précédente` : 'Identique à la séance précédente'}
                   </span>
                 </div>
@@ -1226,76 +1132,38 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           );
         };
 
-        return renderBlocks.length > 0 && (
-          <div className="space-y-3 mb-6">
-            {renderBlocks.map(block => {
-              if (block.kind === 'solo') {
-                return (
-                  <div key={block.entry[0]} className="glass-card p-4">
-                    {renderExerciseCard(block.entry)}
-                  </div>
-                );
-              }
-              return (
-                <div key={`${block.a[0]}+${block.b[0]}`} className="glass-card p-4 border border-primary/40 bg-primary/5 space-y-3">
-                  <span className="text-[10px] font-bold text-primary tracking-wider">SUPERSET</span>
-                  {renderExerciseCard(block.a)}
-                  <div className="h-px bg-primary/20" />
-                  {renderExerciseCard(block.b)}
-                </div>
-              );
-            })}
-          </div>
-        );
+        return renderBlocks.map(block => {
+          if (block.kind === 'solo') {
+            return <div key={block.entry[0]} className="pj-exo">{renderExerciseCard(block.entry)}</div>;
+          }
+          return (
+            <div key={`${block.a[0]}+${block.b[0]}`} className="pj-exo space-y-3" style={{ border: '1px solid hsl(var(--primary) / 0.4)' }}>
+              <span className="text-[10px] font-bold text-primary tracking-wider">SUPERSET</span>
+              {renderExerciseCard(block.a)}
+              <div className="h-px bg-primary/20" />
+              {renderExerciseCard(block.b)}
+            </div>
+          );
+        });
       })()}
 
-      {/* Forme & Notes */}
-      {describeFeeling(sessionFeeling) && (
-        <div className="glass-card p-4 mb-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">Forme</span>
-            <span className={`text-right text-sm font-bold ${isWeakSession(session) ? 'text-warning' : 'text-foreground'}`}>{describeFeeling(sessionFeeling)}</span>
-          </div>
+      {(feelingText || session.notes) && <div className="pj-sec">Pour finir</div>}
+      {feelingText && (
+        <div className="pj-info">
+          <span className="text-muted-foreground">Forme</span>
+          <b className={isWeakSession(session) ? 'text-warning' : 'text-foreground'}>{feelingText}</b>
         </div>
       )}
-      {session.notes && (
-        <div className="glass-card p-4 mb-6">
-          <p className="text-xs text-muted-foreground mb-1">Notes</p>
-          <p className="text-sm text-foreground">{session.notes}</p>
-        </div>
-      )}
+      {session.notes && <div className="pj-note"><p className="text-xs text-muted-foreground mb-1">Notes</p>{session.notes}</div>}
 
-      {/* Overall comparison */}
-      {overallComparison && (
-        <div className="glass-card p-4 mb-6">
-          <div className="flex items-center gap-2">
-            {overallComparison.verdict === 'better' ? (
-              <TrendingUp size={16} className="text-success" />
-            ) : overallComparison.verdict === 'below' ? (
-              <TrendingDown size={16} className="text-destructive" />
-            ) : (
-              <Minus size={16} className="text-muted-foreground" />
-            )}
-            <span className={`text-sm font-semibold ${
-              overallComparison.verdict === 'better' ? 'text-success' : overallComparison.verdict === 'below' ? 'text-destructive' : 'text-muted-foreground'
-            }`}>
-              {overallComparison.verdict === 'better' ? 'Meilleure que la précédente' : overallComparison.verdict === 'below' ? 'En dessous de la précédente' : 'Similaire à la précédente'}
-            </span>
-          </div>
-          <p className="text-[10px] text-muted-foreground mt-1">
-            Volume : {overallComparison.volDiff > 0 ? '+' : ''}{overallComparison.volDiff}% • 1RM moy. : {overallComparison.avg1RMDiff > 0 ? '+' : ''}{overallComparison.avg1RMDiff}%
-          </p>
-        </div>
+      {onAddAnother && (
+        <button onClick={onAddAnother} className="pj-ghost">Ajouter une autre séance ce jour</button>
       )}
-
-      {/* Bottom: Edit button */}
-      <button
-        onClick={enterEditMode}
-        className="w-full btn-neon font-semibold py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-transform active:scale-95"
-      >
-        <Pencil size={16} /> Modifier la séance
-      </button>
-    </div>
+      {onDelete && (
+        <button onClick={() => setShowConfirm(true)} className="pj-danger" title="Supprimer la séance">Supprimer la séance</button>
+      )}
+    </SwipeBackScreen>
+    </>
   );
 };
 
