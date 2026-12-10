@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { assignEquipment, equipmentKind, equipmentOptions, suggestEquipment, tonnageFactor, unspecifiedSessions } from './equipment';
+import { assignEquipment, equipmentKind, equipmentOptions, suggestEquipment, equipmentInDoubt, tonnageFactor, unspecifiedSessions } from './equipment';
 import { computeSetTonnage } from './tonnage';
 import type { SessionLog } from './types';
 
@@ -7,6 +7,8 @@ describe('matériel', () => {
   it('suggère selon le nom, jamais pour le poids du corps ni un exercice inconnu', () => {
     expect(suggestEquipment('dev couché')).toBe('barre');
     expect(suggestEquipment('curl')).toBe('halteres');
+    expect(suggestEquipment('fentes bulgares')).toBe('halteres'); // haltères d'office, barre et smith restent proposés
+    expect(equipmentInDoubt('fentes bulgares')).toBe(true);
     expect(suggestEquipment('curl élastique')).toBe('elastique');
     expect(suggestEquipment('planche')).toBeUndefined();
     expect(suggestEquipment('tirage maison')).toBeUndefined();

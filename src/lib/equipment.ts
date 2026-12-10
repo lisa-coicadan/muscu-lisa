@@ -33,7 +33,7 @@ const LIKELY: Record<string, (ExerciseEquipment | undefined)[]> = {
   'Squat': ['barre', 'smith', 'machine'],
   'Front Squat': ['barre', 'smith', 'machine', 'halteres'],
   'Hack Squat': ['machine', 'smith'],
-  'Fentes bulgares': [undefined, 'halteres', 'barre', 'smith'],
+  'Fentes bulgares': ['halteres', 'barre', 'smith'],
   'Step-up': [undefined, 'halteres', 'barre', 'smith'],
   'Soulevé de terre sumo': ['barre', 'halteres'],
   'Pull-through': ['poulie', 'elastique'],

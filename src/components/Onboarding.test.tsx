@@ -265,11 +265,11 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u);
-    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer')); // vérification
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } }); // rempli (0 permis)
+    fireEvent.click(u.getByText('Continuer')); // Training Max, avant le profil
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer')); // exercices en Force
-    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } }); // rempli (0 permis)
-    fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const d = u.onComplete.mock.calls[0][0];
     expect(d.experienceMode).toBe('complete');
@@ -282,11 +282,13 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     toNotes(u);
     pasteAndContinue(u, 'Push\nSquat 5/3/1');
     fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('Ton Training Max')).toBeTruthy(); // tout de suite après la vérification
+    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '80' } });
+    fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
     expect(u.queryByRole('radiogroup', { name: "Mode d'utilisation" })).toBeNull();
     expect(u.getByText('Les records à suivre')).toBeTruthy();
-    fireEvent.click(u.getByText('Continuer'));
-    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('l’exercice choisi à « A ou B » part dans le programme', () => {
@@ -295,11 +297,11 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     pasteAndContinue(u);
     fireEvent.click(u.getByRole('radio', { name: 'Tirage vertical' }));
     u.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
-    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.click(u.getByText('Continuer')); // vérification
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } }); // rempli (0 permis)
+    fireEvent.click(u.getByText('Continuer')); // Training Max, avant le profil
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer')); // exercices en Force
-    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } }); // rempli (0 permis)
-    fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const names = u.onComplete.mock.calls[0][0].workoutTypes[0].exercises.map((e: { name: string }) => e.name);
     expect(names).toContain('Tirage vertical');
@@ -509,14 +511,14 @@ describe('onboarding — vérification épurée', () => {
     toNotes(u);
     pasteAndContinue(u, 'Push\nSquat 5/3/1');
     fireEvent.click(u.getByText('Continuer'));
-    remplirProfil(u);
-    fireEvent.click(u.getByText('Continuer'));
     fireEvent.click(u.getByText('Le calculer'));
     fireEvent.change(u.getByLabelText('Charge de ta meilleure série : Squat'), { target: { value: '100' } });
     fireEvent.change(u.getByLabelText('Répétitions de ta meilleure série : Squat'), { target: { value: '1' } });
     fireEvent.click(u.getByText('Réglages de la méthode'));
     fireEvent.change(u.getByLabelText('Ajout par cycle (kg)'), { target: { value: '5' } });
     fireEvent.click(u.getByText('Continuer'));
+    remplirProfil(u);
+    fireEvent.click(u.getByText('Continuer')); // exercices en Force
     fireEvent.click(u.getByText('Démarrer'));
     expect(u.onComplete.mock.calls[0][0].workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 90, increment: 5 });
   });
@@ -525,8 +527,6 @@ describe('onboarding — vérification épurée', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\nDips 3x8 en cluster\nEMOM squat 10 min');
-    fireEvent.click(u.getByText('Continuer'));
-    remplirProfil(u);
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByText('Exercice 1 sur 2')).toBeTruthy();
     expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
@@ -539,7 +539,7 @@ describe('onboarding — vérification épurée', () => {
     expect(u.getByText('1RM : 45 kg')).toBeTruthy();
     expect(u.getByText('TM estimé : 40,5 kg')).toBeTruthy();
     fireEvent.click(u.getByText('Continuer'));
-    expect(u.getByText('Démarrer')).toBeTruthy();
+    expect(u.getByText('Parle-nous de toi')).toBeTruthy(); // le profil vient après les pages de Training Max
   });
 });
 

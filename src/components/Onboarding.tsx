@@ -151,19 +151,19 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     });
   }, [step, imported, notesText, drafts, chosenMode, firstName, gender, weight, weeklyGoal, cardioGoal, forcePick, tmIndex, tmTouched]);
 
+  // Exercices à méthode, une seule fois par nom : leur Training Max se saisit dans le parcours.
+  const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name && x.method === e.method) === k);
   // Étapes affichées (pour les points de progression) : l'écran « sauvegarde » disparaît après la date, le compte sans cloud.
   const flow: Step[] = [
     ...(prominent ? (['sauvegarde'] as Step[]) : []),
     ...(imported ? [] : (['notes'] as Step[])), 'verif',
+    ...(!imported && tmExercises.length ? (['tm'] as Step[]) : []),
     ...(cloud ? (['compte'] as Step[]) : []),
     ...(imported ? [] : (['profil'] as Step[])),
     ...(imported || hasMethods ? [] : (['mode'] as Step[])),
     ...(!imported && mode === 'complete' ? (['force'] as Step[]) : []),
-    ...(!imported && mode === 'complete' && drafts.some(d => d.exercises.some(e => e.method)) ? (['tm'] as Step[]) : []),
     'pret',
   ];
-  // Exercices à méthode, une seule fois par nom : leur Training Max se saisit dans le parcours.
-  const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name && x.method === e.method) === k);
   const setSettings = (name: string, method: string, patch: MethodSettings) =>
     setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method === method && e.name === name ? { ...e, settings: { ...e.settings, ...patch } } : e)) })));
   const tmCurrent = tmExercises[tmIndex];
@@ -219,7 +219,12 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier de sauvegarde" onChange={handleImportFile} />
   );
 
-  const afterVerif = () => setStep(cloud ? 'compte' : imported ? 'pret' : 'profil');
+  const afterTm = () => setStep(cloud ? 'compte' : 'profil');
+  // Les pages de Training Max (5/3/1, Cluster, EMOM) viennent tout de suite après la vérification, avant le compte.
+  const afterVerif = () => {
+    if (!imported && tmExercises.length) { setTmIndex(0); setStep('tm'); return; }
+    setStep(cloud ? 'compte' : imported ? 'pret' : 'profil');
+  };
   const [sent, setSent] = useState<Partial<AppData> | null>(null); // ce qui part au compte à « Démarrer », figé pour partir et arriver à l'identique
   const finish = (p: Partial<AppData>) => { clearOnboardingDraft(); onComplete(p); };
   const afterAccount = (pseudo?: string) => {
@@ -266,7 +271,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'login') {
     return (
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil">
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="login" restoreOnLogin variant="onboarding" /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="login" restoreOnLogin variant="onboarding" onNoAccount={() => setStep(prominent ? 'sauvegarde' : 'notes')} /></div>
       </Frame>
     );
   }
@@ -401,7 +406,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Compte
   if (step === 'compte') {
     return (
-      <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
+      <Frame onBack={() => (!imported && tmExercises.length ? (setTmIndex(tmExercises.length - 1), setStep('tm')) : setStep('verif'))} backLabel="Retour" dots={dots('compte')}>
         <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} variant="onboarding" /></div>
       </Frame>
     );
@@ -410,7 +415,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Profil et objectifs
   if (step === 'profil') {
     return (
-      <Frame onBack={() => setStep(cloud ? 'compte' : 'verif')} backLabel="Retour" dots={dots('profil')}>
+      <Frame onBack={() => (cloud ? setStep('compte') : !imported && tmExercises.length ? (setTmIndex(tmExercises.length - 1), setStep('tm')) : setStep('verif'))} backLabel="Retour" dots={dots('profil')}>
         <h2 className="text-2xl font-bold text-foreground text-center mb-5">Parle-nous de toi</h2>
         <section className="glass-card p-4 mb-3" aria-label="Profil">
           <h3 className="text-foreground font-semibold mb-3">Profil</h3>
@@ -493,7 +498,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           })}
         </div>
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras en ajouter d’autres dans Réglages.</p>
-        <button className={primaryBtn} onClick={() => { setTmIndex(0); setStep(tmExercises.length ? 'tm' : 'pret'); }}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -501,7 +506,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Training Max
   if (step === 'tm') {
     return (
-      <Frame onBack={() => (tmIndex > 0 ? setTmIndex(tmIndex - 1) : setStep('force'))} backLabel="Retour" dots={dots('tm')}>
+      <Frame onBack={() => (tmIndex > 0 ? setTmIndex(tmIndex - 1) : setStep('verif'))} backLabel="Retour" dots={dots('tm')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Ton Training Max</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
         {tmExercises.length > 1 && <p className="text-center text-xs text-muted-foreground mb-2">Exercice {tmIndex + 1} sur {tmExercises.length}</p>}
@@ -509,7 +514,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} simple={mode === 'simple'} tmFilled={tmFilled} onChange={patch => { if ('trainingMax' in patch) setTmTouched(t => (t.includes(tmKey) ? t : [...t, tmKey])); setSettings(tmCurrent.name, tmCurrent.method, patch); }} />
         </div>
         {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Remplis le Training Max pour valider.</p>}
-        <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else setStep('pret'); }}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else afterTm(); }}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -526,7 +531,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Prêt
   const types = imported ? imported.workoutTypes ?? [] : buildWorkoutTypes(drafts, mode, programId.current);
   return (
-    <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : mode === 'complete' ? (tmExercises.length ? 'tm' : 'force') : 'mode')} backLabel="Retour" dots={dots('pret')}>
+    <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : mode === 'complete' ? 'force' : 'mode')} backLabel="Retour" dots={dots('pret')}>
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
       <h2 className="text-2xl font-bold text-foreground text-center mb-5">{firstName ? `C’est prêt, ${firstName}.` : 'C’est prêt.'}</h2>
       <div className="glass-card p-4 mb-6 space-y-2 text-foreground">
