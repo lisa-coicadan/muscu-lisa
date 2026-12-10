@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
 import { programDates, programSummary, programTrends, programCycles, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
-import { programFromNotes } from '@/lib/onboardingProgram';
+import { programFromNotes, draftsFromNotes, chooseAlternative, type DraftSession } from '@/lib/onboardingProgram';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
 import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
@@ -86,7 +86,7 @@ export const OldPrograms = ({ data, programs, types, activeProgramId, onResume, 
         <div className="flex justify-between"><span>Séances faites</span><b>{summary.count}</b></div>
         {summary.lifts.length > 0 && <p className="text-xs font-bold text-muted-foreground pt-1">Exercices les plus fréquents</p>}
         {summary.lifts.map(l => (
-          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}</span><b className="whitespace-nowrap text-success">{l.weight} kg × {l.reps}</b></div>
+          <div key={l.name} className="flex justify-between gap-2"><span>{l.name}</span><b className="whitespace-nowrap text-success">{l.reps} × {l.weight} kg</b></div>
         ))}
       </div>
       {types.filter(t => t.programId === program.id).map(t => (
@@ -164,7 +164,7 @@ interface NewProps {
   onBack: () => void;
 }
 
-type Step = 'structure' | 'notes' | 'review' | 'edit' | 'tm' | 'activate';
+type Step = 'structure' | 'notes' | 'pick' | 'review' | 'edit' | 'tm' | 'activate';
 const METHODS = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' } as const;
 const STATUS = { progress: ['Progresse', 'text-success'], stalled: ['Stagne', 'text-warning'], down: ['En baisse', 'text-destructive'], skipped: ['Souvent sauté', 'text-accent-purple'] } as const;
 
@@ -179,6 +179,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   const [name, setName] = useState(`${program.name} 2`);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [picks, setPicks] = useState<DraftSession[] | null>(null);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [reps, setReps] = useState<Record<string, number>>({});
   const [replacement, setReplacement] = useState<Record<string, string>>({});
@@ -193,10 +194,15 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   };
 
   const readNotes = () => {
-    const next = programFromNotes(text, simple ? 'simple' : 'complete', own.flatMap(t => t.exercises))
-      .map((t, i) => ({ ...t, id: `wt${stamp}_${i}` }));
-    if (next.length === 0) return setError('Aucun exercice reconnu.');
+    const drafts = draftsFromNotes(text);
+    if (drafts.every(d => d.exercises.length === 0)) return setError('Aucun exercice reconnu.');
     setError('');
+    if (drafts.some(d => d.exercises.some(e => e.alternatives))) { setPicks(drafts); return go('pick'); }
+    finishNotes(drafts);
+  };
+  const finishNotes = (drafts: DraftSession[]) => {
+    const next = programFromNotes(drafts, simple ? 'simple' : 'complete', own.flatMap(t => t.exercises))
+      .map((t, i) => ({ ...t, id: `wt${stamp}_${i}` }));
     setDraft(next);
     go('edit');
   };
@@ -258,6 +264,26 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     );
   }
 
+  if (step === 'pick' && picks) {
+    const open = picks.flatMap(d => d.exercises).filter(e => e.alternatives);
+    return (
+      <Screen title="Lequel garder ?" subtitle="Tes notes proposent deux exercices pour la même ligne." onBack={back}>
+        {open.map(e => (
+          <div key={e.id} className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Choix : ${e.alternatives.join(' ou ')}`}>
+            {e.alternatives.map((alt, ai) => (
+              <button key={ai} type="button" role="radio" aria-checked={e.chosen === ai}
+                onClick={() => setPicks(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(x => (x.id === e.id ? chooseAlternative(x, ai) : x)) })))}
+                className={`touch-target rounded-full border px-3 text-sm ${e.chosen === ai ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground'}`}>
+                {alt[0].toUpperCase() + alt.slice(1)}
+              </button>
+            ))}
+          </div>
+        ))}
+        <button className={cta} onClick={() => finishNotes(picks)} disabled={open.some(e => e.chosen === undefined)}>Valider</button>
+      </Screen>
+    );
+  }
+
   if (step === 'review') {
     const summary = programSummary(program, types, data.sessions);
     const total = own.reduce((n, t) => n + t.exercises.length, 0);
@@ -271,6 +297,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
               <span>À décider</span>
               <span className="text-muted-foreground">{items.filter(i => choices[choiceKey(i)]).length} sur {items.length}</span>
             </div>
+            <p className="text-xs text-muted-foreground">Le pourcentage est l’évolution de ta force estimée (1RM calculé avec la charge et les répétitions), comparée aux séances précédentes. Sans charge, ce sont les répétitions.</p>
             <div className="glass-card divide-y divide-border">
               {items.map(item => {
                 const key = choiceKey(item);

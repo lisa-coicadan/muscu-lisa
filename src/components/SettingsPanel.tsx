@@ -275,7 +275,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
     // La première ligne d'un texte est lue comme un titre : on met celui de la séance.
     const drafts = draftsFromNotes(`${targetName || 'Séance'}\n${notesText}`);
     if (drafts.every(d => d.exercises.length === 0)) {
-      setNotesError('Aucun exercice reconnu. Écris une ligne par exercice, par exemple « Développé couché 4x8 ». Une ligne qui commence par un chiffre seul (« 10 squat ») n’est pas comprise : écris plutôt « Squat 3x10 ».');
+      setNotesError('Aucun exercice reconnu.');
       return;
     }
     setNotesError('');
@@ -559,7 +559,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         renderEmpty={renderEmptySession}
       />
       <div className="my-3">
-        <button onClick={addWorkoutType} className="w-full touch-target rounded-xl bg-secondary text-sm font-bold">Ajouter une séance</button>
+        <button onClick={addWorkoutType} className="w-full touch-target rounded-xl bg-secondary text-sm font-bold text-accent-blue">Ajouter une séance</button>
       </div>
       {programs.length > 0 && (
         <button onClick={() => setView('old')} className="w-full glass-card px-4 min-h-[52px] mb-4 flex items-center justify-between text-sm">

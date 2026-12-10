@@ -75,6 +75,20 @@ describe('Options d’un exercice en icône', () => {
   });
 });
 
+describe('Nouveau programme : A ou B', () => {
+  it('demande lequel garder avant de continuer', () => {
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Nouveau programme');
+    click(/je l’importe de mes notes/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Push\nHack squat ou squat barre 3x10' } });
+    click('Lire mes notes');
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'Squat barre' }));
+    click('Valider');
+    expect(screen.getByDisplayValue('Squat barre')).toBeInTheDocument();
+  });
+});
+
 describe('Réglages — carte commune', () => {
   const saved = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)![0] as AppData;
 

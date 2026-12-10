@@ -29,7 +29,7 @@ describe('programReview', () => {
   });
   it('de 3 à 5 séances : dernière face à la moyenne d’avant', () => {
     const couche = programTrends(program, types, sessions).find(i => i.exercise.name === 'Couché')!;
-    expect(couche).toMatchObject({ status: 'progress', detail: '5 séances', change: { from: '42,5 kg × 8', to: '48 kg × 8', percent: 12 } });
+    expect(couche).toMatchObject({ status: 'progress', detail: '5 séances', change: { from: '8 × 42,5 kg', to: '8 × 48 kg', percent: 12 } });
   });
   it('dès 6 séances : moyenne des 3 dernières face aux 3 précédentes', () => {
     const six = [100, 100, 100, 101, 101, 101].map((w, i) => ({ ...sessions[0], id: `n${i}`, date: `2026-06-0${i + 1}`, sets: [set('Couché', w)] })) as unknown as SessionLog[];

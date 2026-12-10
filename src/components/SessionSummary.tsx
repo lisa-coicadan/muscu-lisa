@@ -273,7 +273,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       groupedExercises.map(([name, sets]) => {
         const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
         if (!best) return `${name}: ${sets.every(s => s.isWarmup) ? 'échauffement' : 'raté'}`;
-        return `${name}: ${formatWeightDisplay(best.weight, name)} × ${best.reps} (1RM: ${computeBodyweightAdjustedE1RM(best, sessionBodyWeight)}kg)`;
+        return `${name}: ${best.reps} × ${formatWeightDisplay(best.weight, name)} (1RM: ${computeBodyweightAdjustedE1RM(best, sessionBodyWeight)}kg)`;
       }).join('\n') +
       `\n\nDurée : ${duration || session.duration || 60} min` +
       (form ? ` | ${mood.feeling ? `Forme : ${form}` : form}` : '') +
@@ -381,7 +381,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground">{name}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {best ? `${formatWeightDisplay(best.weight, name)} × ${best.reps} · ` : ''}{sets.length} série{sets.length > 1 ? 's' : ''}
+                      {best ? `${best.reps} × ${formatWeightDisplay(best.weight, name)} · ` : ''}{sets.length} série{sets.length > 1 ? 's' : ''}
                     </span>
                     {method && (
                       <span className={`block text-[11px] font-medium ${methodColorClass}`}>

@@ -129,7 +129,7 @@ export const programTrends = (program: Program, types: WorkoutType[], sessions: 
           const reps = Math.round(mean(list.map(p => p.reps)));
           if (!weighted) return `${reps} ${reps === 1 ? 'rep' : 'reps'}`;
           const weight = list.length === 1 ? list[0].weight : roundWeightSmart(mean(list.map(p => p.weight)));
-          return `${String(weight).replace('.', ',')} kg × ${reps}`;
+          return `${reps} × ${String(weight).replace('.', ',')} kg`;
         };
         const detail = `${points.length} séances`;
         const change = { from: show(previous), to: show(last), percent };
