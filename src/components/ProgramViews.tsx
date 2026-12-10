@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
 import { programDates, programSummary, programTrends, programCycles, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
-import { programFromNotes, draftsFromNotes, chooseAlternative, type DraftSession } from '@/lib/onboardingProgram';
+import { programFromNotes, draftsFromNotes, draftsDone, type DraftExercise, type DraftSession } from '@/lib/onboardingProgram';
+import DraftsReview from './DraftsReview';
+import MethodCard from './OnboardingMethod';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
 import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
@@ -180,6 +182,8 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [picks, setPicks] = useState<DraftSession[] | null>(null);
+  const [tmIdx, setTmIdx] = useState(0);
+  const [tmTouched, setTmTouched] = useState<string[]>([]);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [reps, setReps] = useState<Record<string, number>>({});
   const [replacement, setReplacement] = useState<Record<string, string>>({});
@@ -197,7 +201,8 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     const drafts = draftsFromNotes(text);
     if (drafts.every(d => d.exercises.length === 0)) return setError('Aucun exercice reconnu.');
     setError('');
-    if (drafts.some(d => d.exercises.some(e => e.alternatives))) { setPicks(drafts); return go('pick'); }
+    // Lignes non comprises, « A ou B », matériel en doute : on les règle d'abord, comme au premier démarrage.
+    if (!draftsDone(drafts)) { setPicks(drafts); return go('pick'); }
     finishNotes(drafts);
   };
   const finishNotes = (drafts: DraftSession[]) => {
@@ -265,21 +270,12 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   }
 
   if (step === 'pick' && picks) {
-    const open = picks.flatMap(d => d.exercises).filter(e => e.alternatives);
+    const done = draftsDone(picks);
     return (
-      <Screen title="Lequel garder ?" subtitle="Tes notes proposent deux exercices pour la même ligne." onBack={back}>
-        {open.map(e => (
-          <div key={e.id} className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Choix : ${e.alternatives.join(' ou ')}`}>
-            {e.alternatives.map((alt, ai) => (
-              <button key={ai} type="button" role="radio" aria-checked={e.chosen === ai}
-                onClick={() => setPicks(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(x => (x.id === e.id ? chooseAlternative(x, ai) : x)) })))}
-                className={`touch-target rounded-full border px-3 text-sm ${e.chosen === ai ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground'}`}>
-                {alt[0].toUpperCase() + alt.slice(1)}
-              </button>
-            ))}
-          </div>
-        ))}
-        <button className={cta} onClick={() => finishNotes(picks)} disabled={open.some(e => e.chosen === undefined)}>Valider</button>
+      <Screen title="Vérifions ensemble" subtitle="Ce programme est indicatif, tu pourras toujours le changer en séance." onBack={back}>
+        <DraftsReview drafts={picks} onChange={setPicks} />
+        {!done && <p className="text-center text-xs font-semibold text-destructive" role="status">Remplis les champs manquants pour continuer.</p>}
+        <button className={cta} onClick={() => finishNotes(picks)} disabled={!done}>Continuer</button>
       </Screen>
     );
   }
@@ -354,10 +350,29 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   }
 
   if (step === 'tm') {
+    // Une page par exercice à méthode, comme au premier démarrage (ici le programme se construit en pages).
+    const current = withMax[Math.min(tmIdx, withMax.length - 1)];
+    if (!current) return null;
+    const method = current.method!;
+    const filled = tmTouched.includes(current.id) || method.trainingMax > 0;
+    const { type: _kind, ...settings } = method;
+    const asDraft = { name: current.name, sets: current.sets, reps: current.reps, method: method.type, settings } as unknown as DraftExercise;
+    const last = tmIdx + 1 >= withMax.length;
     return (
-      <Screen title="Training Max" subtitle="Tes dernières séries à ce poids ?" onBack={back}>
-        {withMax.map((e: Exercise) => <TmRow key={e.id} exercise={e} onChange={tm => setTm(e.id, tm)} />)}
-        <button className={cta} disabled={withMax.some(e => e.method!.type === '531' && !e.method!.trainingMax)} onClick={() => go('activate')}>Continuer</button>
+      <Screen title="Ton Training Max" subtitle="Il sert à calculer tes charges." onBack={() => (tmIdx > 0 ? setTmIdx(tmIdx - 1) : back())}>
+        {withMax.length > 1 && <p className="text-center text-xs text-muted-foreground">Exercice {tmIdx + 1} sur {withMax.length}</p>}
+        <MethodCard
+          key={current.id}
+          exercise={asDraft}
+          simple={false}
+          tmFilled={filled}
+          onChange={p => {
+            if ('trainingMax' in p) setTmTouched(t => (t.includes(current.id) ? t : [...t, current.id]));
+            setDraft(d => d.map(t => ({ ...t, exercises: t.exercises.map(e => (e.id === current.id ? { ...e, method: { ...e.method!, ...p } as Exercise['method'] } : e)) })));
+          }}
+        />
+        {!filled && <p className="text-center text-xs text-muted-foreground" role="status">Remplis le Training Max pour valider.</p>}
+        <button className={cta} disabled={!filled} onClick={() => { if (last) go('activate'); else setTmIdx(tmIdx + 1); }}>Continuer</button>
       </Screen>
     );
   }
@@ -378,26 +393,3 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   );
 };
 
-const TmRow = ({ exercise, onChange }: { exercise: Exercise; onChange: (tm: number) => void }) => {
-  const [initial] = useState(exercise.method!.trainingMax);
-  const [answer, setAnswer] = useState<'ok' | 'hard' | 'unsure'>('ok');
-  return (
-    <div className="glass-card p-3">
-      <p className="text-sm font-bold">{exercise.name}</p>
-      <div className="flex gap-2 my-2">
-        {([['ok', 'Ça passe'], ['hard', 'Trop dures'], ['unsure', 'Pas sûre']] as const).map(([value, label]) => (
-          <button key={value} aria-pressed={answer === value} className={`flex-1 touch-target rounded-xl text-sm ${answer === value ? 'border border-accent-blue bg-accent-blue/15' : 'bg-secondary text-muted-foreground'}`}
-            onClick={() => { setAnswer(value); onChange(value === 'hard' ? Math.round((initial * 0.9) / 2.5) * 2.5 : initial); }}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        Training Max
-        <input type="number" inputMode="decimal" value={exercise.method!.trainingMax || ''} onChange={e => onChange(parseFloat(e.target.value) || 0)}
-          className="w-24 ml-auto bg-secondary rounded-lg min-h-[44px] text-center text-base font-bold" aria-label={`Training Max de ${exercise.name}`} />
-        kg
-      </label>
-    </div>
-  );
-};
