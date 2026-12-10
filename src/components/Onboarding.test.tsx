@@ -326,6 +326,35 @@ describe('onboarding — matériel et lignes à corriger', () => {
   });
 });
 
+describe('onboarding — questions rouges', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+  it('clavier ouvert, le champ de notes se raccourcit pour garder le titre visible', () => {
+    const u = setup();
+    toNotes(u);
+    const champ = u.getByLabelText('Tes notes');
+    fireEvent.focus(champ);
+    expect(champ.className).toContain('h-[26dvh]');
+    fireEvent.blur(champ);
+    expect(champ.className).not.toContain('h-[26dvh]');
+  });
+  it('le matériel en doute pose la question « Que vas-tu utiliser ? » ; la réponse la fait disparaître', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nDéveloppé couché 4x8', false);
+    expect(u.getByText('Que vas-tu utiliser ?')).toBeTruthy();
+    fireEvent.click(u.getByRole('button', { name: /^Valider le matériel/ }));
+    expect(u.queryByText('Que vas-tu utiliser ?')).toBeNull();
+  });
+  it('« A ou B » : une fois choisi, la question se replie', async () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nHack squat ou squat barre 3x10', false);
+    expect(u.getByText('Lequel veux-tu garder dans ton programme ?')).toBeTruthy();
+    fireEvent.click(u.getByRole('radio', { name: 'Squat barre' }));
+    await waitFor(() => expect(u.queryByText('Lequel veux-tu garder dans ton programme ?')).toBeNull());
+  });
+});
+
 describe('onboarding — ligne incomplète', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
@@ -417,14 +446,15 @@ describe('onboarding — renommer et ajouter à la vérification', () => {
 describe('onboarding — vérification épurée', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('tout est ouvert, point bleu sur la séance à corriger, drop set retiré depuis « ⋯ »', () => {
+  it('tout est ouvert, point rouge devant l’exercice à corriger (jamais sur le titre), drop set retiré depuis « ⋯ »', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\n3x10+10 leg press\nPull\ntractions 4x');
     expect(u.getByDisplayValue('tractions')).toBeVisible();
     const titre = (nom: string) => u.getByRole('heading', { name: new RegExp(`^${nom}`) });
-    expect(titre('Pull').querySelector('[aria-label="à corriger"]')).toBeTruthy();
-    expect(titre('Push').querySelector('[aria-label="à corriger"]')).toBeNull();
+    expect(titre('Pull').querySelector('[aria-label="à corriger"]')).toBeNull();
+    expect(u.getByLabelText('Pull').querySelectorAll('[aria-label="à régler"]')).toHaveLength(1);
+    expect(u.getByLabelText('Push').querySelectorAll('[aria-label="à régler"]')).toHaveLength(0);
     expect(u.getByText('Drop set')).toBeTruthy();
     fireEvent.click(u.getByRole('button', { name: 'Options de leg press' }));
     fireEvent.click(u.getByRole('button', { name: 'Drop set' }));

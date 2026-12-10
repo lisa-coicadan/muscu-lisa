@@ -52,6 +52,8 @@ interface Props {
   below?: React.ReactNode;
   /** Sans fond ni coins : la carte est dans un bloc superset. */
   bare?: boolean;
+  /** Il reste quelque chose à régler sur cet exercice : petit point rouge devant le nom (premier démarrage). */
+  todo?: boolean;
   /** Lignes ajoutées sous le nom (choix « A ou B » du premier démarrage). */
   children?: React.ReactNode;
 }
@@ -63,7 +65,7 @@ const number = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g
 /** Un exercice = un bloc : son nom, ses séries et répétitions, son matériel. « ⋯ » pour le reste. */
 const ExerciseCard = ({
   context, value: e, partners, askEquipment = false, equipmentAnswered, showMethods = true,
-  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children, bare,
+  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children, bare, todo,
 }: Props) => {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<'superset' | null>(null);
@@ -91,6 +93,7 @@ const ExerciseCard = ({
   return (
     <div className={bare ? 'pl-3 pr-1' : 'rounded-2xl bg-secondary/40 pl-3 pr-1'}>
       <div className="flex items-center gap-1">
+        {todo && <span role="img" aria-label="à régler" className="h-2 w-2 shrink-0 rounded-full bg-destructive" />}
         {/* Le nom s'écrit directement ; la copie invisible donne sa hauteur au champ (noms sur deux lignes). */}
         <div className="grid min-w-0 flex-1 self-center text-base font-medium">
           <span aria-hidden="true" className="invisible col-start-1 row-start-1 whitespace-pre-wrap break-words py-1">{e.name || ' '}</span>
@@ -134,7 +137,7 @@ const ExerciseCard = ({
           <PopoverContent align="end" className="w-64 space-y-1 p-1.5" onOpenAutoFocus={ev => ev.preventDefault()}>
                 <div className="flex min-h-11 items-center justify-between px-2 text-sm">
                   <span className="text-muted-foreground">Matériel</span>
-                  <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
+              <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
                 </div>
                 <button type="button" aria-pressed={!!e.unilateral} onClick={() => onFlag('unilateral', !e.unilateral)} className={`${item} ${e.unilateral ? 'text-accent-blue' : ''}`}>Unilatéral {e.unilateral && <Check size={16} />}</button>
                 <button type="button" aria-pressed={!!e.dropset} onClick={() => onFlag('dropset', !e.dropset)} className={`${item} ${e.dropset ? 'text-accent-blue' : ''}`}>Drop set {e.dropset && <Check size={16} />}</button>
@@ -186,6 +189,7 @@ const ExerciseCard = ({
           <span className="text-xs"><span className="text-muted-foreground">{grey}</span>{grey && blue && <span className="text-muted-foreground"> · </span>}<span className="text-accent-blue">{blue}</span></span>
           {asking && (
             <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
+              {!answered && <span className="mr-2 text-xs font-semibold text-destructive">Que vas-tu utiliser ?</span>}
               <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
               <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-1 flex h-11 w-11 items-center justify-center active:scale-95">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-success bg-success/20 text-success"><Check size={18} /></span>

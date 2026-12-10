@@ -2,6 +2,7 @@ import ExerciseRow from './OnboardingExercise';
 import { SupersetBlock } from './ExerciseCard';
 import { SortableList, DragHandle } from './SortableBlock';
 import MethodCard from './OnboardingMethod';
+import Collapse from './Collapse';
 import { equipmentInDoubt } from '@/lib/equipment';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { useMemo, useRef, useState, useLayoutEffect } from 'react';
@@ -124,6 +125,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const [weight, setWeight] = useState('');
   const [weeklyGoal, setWeeklyGoal] = useState(WEEKLY_GOAL);
   const [cardioGoal, setCardioGoal] = useState(CARDIO_GOAL);
+  // Clavier ouvert : le champ de notes se raccourcit pour que le titre reste visible (la page ne défile plus).
+  const [notesFocus, setNotesFocus] = useState(false);
   const [tmIndex, setTmIndex] = useState(0); // une page de Training Max par exercice
   const [forcePick, setForcePick] = useState<string[] | null>(null); // null : pas touché, on garde la présélection
   const [exportOpen, setExportOpen] = useState(false);
@@ -295,11 +298,13 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         <p className="text-muted-foreground text-sm text-center mt-1 mb-4">Telles qu’elles sont, tu corrigeras ensuite.</p>
         <textarea
           value={notesText}
+          onFocus={() => setNotesFocus(true)}
+          onBlur={() => setNotesFocus(false)}
           onChange={e => setNotesText(e.target.value)}
           placeholder={'Push\nDéveloppé couché : 3x8\nDéveloppé militaire 4x12\n\nPull\nTractions 4x6\nRowing 3x10'}
           rows={9}
           aria-label="Tes notes"
-          className="w-full flex-1 text-foreground px-3 py-3 text-sm outline-none resize-none min-h-[220px] mb-3 font-mono"
+          className={`w-full text-foreground px-3 py-3 text-sm outline-none resize-none mb-3 font-mono ${notesFocus ? 'h-[26dvh] flex-none' : 'flex-1 min-h-[220px]'}`}
         />
         <div className="mt-auto pt-2 pb-4">
           {liveCount > 0 ? (
@@ -367,12 +372,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         <div className="space-y-4 mb-5">
           {drafts.map((d, i) => (
             <section key={i} className="glass-card p-4 transition-colors duration-500" style={sessionDone(d) ? { background: 'hsl(var(--success) / 0.13)', borderColor: 'hsl(var(--success) / 0.55)' } : undefined} aria-label={d.name} data-done={sessionDone(d)}>
-              <h3 className="flex items-center gap-2 text-foreground font-bold mb-2">
-                {d.name}
-                {!sessionDone(d) && (
-                  <span role="img" aria-label="à corriger" className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                )}
-              </h3>
+              <h3 className="text-foreground font-bold mb-2">{d.name}</h3>
               <SortableList
                 items={buildExerciseBlocks(d.exercises as unknown as Exercise[])}
                 onReorder={blocks => updateDraft(i, { ...d, exercises: flattenBlocks(blocks, d.exercises as unknown as Exercise[]) as unknown as DraftSession['exercises'] })}
@@ -382,8 +382,9 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                     const e = d.exercises.find(x => x.id === id);
                     return (
                       <div key={id} className="text-sm">
-                        <ExerciseRow session={d} exercise={e} bare={block.isSuperset} onChange={next => updateDraft(i, next)} />
+                        <ExerciseRow session={d} exercise={e} bare={block.isSuperset} todo={!exerciseDone(e)} onChange={next => updateDraft(i, next)} />
                         {e.alternatives && (
+                          <Collapse open={e.chosen === undefined}>
                           <fieldset className="mt-2">
                             <legend className={`text-xs mb-1 ${e.chosen === undefined ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>Lequel veux-tu garder dans ton programme ?</legend>
                             <div className="flex flex-wrap gap-2" role="radiogroup">
@@ -403,6 +404,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
                               })}
                             </div>
                           </fieldset>
+                          </Collapse>
                         )}
                       </div>
                     );

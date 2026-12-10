@@ -13,10 +13,11 @@ interface Props {
   onChange: (next: DraftSession) => void;
   children?: React.ReactNode;
   bare?: boolean;
+  todo?: boolean;
 }
 
 /** Premier démarrage : la carte commune branchée sur le brouillon lu dans les notes. */
-const ExerciseRow = ({ session, exercise: e, onChange, children, bare }: Props) => {
+const ExerciseRow = ({ session, exercise: e, onChange, children, bare, todo }: Props) => {
   const patch = (p: Partial<DraftExercise>) => onChange(patchExercise(session, e.id, p));
   const flag = (f: CardFlag, on: boolean) => {
     if (f === 'unilateral') patch({ unilateral: on || undefined });
@@ -27,6 +28,7 @@ const ExerciseRow = ({ session, exercise: e, onChange, children, bare }: Props) 
     <ExerciseCard
       context="onboarding"
       bare={bare}
+      todo={todo}
       value={{ name: e.name, sets: e.sets, reps: e.reps, maxReps: e.maxReps, timed: e.timed, dropset: e.dropset, unilateral: e.unilateral, method: e.method, inSuperset: !!e.supersetGroupId, equipment: draftEquipment(e) }}
       partners={session.exercises.filter(x => x.id !== e.id && !x.supersetGroupId && !x.method).map(x => ({ id: x.id, name: x.name }))}
       askEquipment={equipmentInDoubt(e.name)}
