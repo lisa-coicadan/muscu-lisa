@@ -530,7 +530,7 @@ describe('onboarding — vérification épurée', () => {
     expect(u.getByText('5/3/1', { selector: 'h2 span' })).toBeTruthy(); // la méthode est précisée dans le titre
     // Prochaine séance : semaine 1 du 5/3/1 avec un TM de 90 kg (65 %, 75 %, 85 %)
     const next = within(u.getByRole('group', { name: 'Prochaine séance' }));
-    expect(next.getAllByRole('listitem').map(l => l.textContent)).toEqual(['557,5 kg', '567,5 kg', '5+77,5 kg']);
+    expect(next.getAllByRole('listitem').map(l => l.textContent)).toEqual(['5 repsà 57,5 kg', '5 repsà 67,5 kg', '5 AMRAPà 77,5 kg']);
     fireEvent.change(u.getByLabelText('Ajout par cycle (kg)'), { target: { value: '5' } }); // réglages toujours affichés
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);

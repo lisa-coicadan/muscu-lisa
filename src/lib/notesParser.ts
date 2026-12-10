@@ -257,7 +257,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
   }
   if (/\bcluster\b/i.test(text)) {
     hints.method = hints.method ?? 'cluster';
-    text = text.replace(/\bcluster\b/gi, ' ');
+    text = text.replace(/(?:\b(?:en|au|en mode|avec)\s+)?\bcluster\b/gi, ' '); // « dips en cluster » → « dips »
   }
 
   // EMOM
@@ -267,7 +267,7 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
       ?? text.match(/(?<![\d.,])(\d+)\s*min(?:utes?)?(?![\p{L}\d])/iu); // « emom squat 10 min »
     if (m) hints.emomMinutes = parseInt(m[1], 10);
     text = text
-      .replace(/\bemom\b\s*(?:\d+\s*(?:min\w*|['′’])?)?\s*[,:]?/gi, ' ')
+      .replace(/(?:\b(?:en|au|en mode)\s+)?\bemom\b\s*(?:\d+\s*(?:min\w*|['′’])?)?\s*[,:]?/gi, ' ')
       .replace(/(?:chaque|toutes les|à chaque)\s+minute\s*:?/gi, ' ')
       .replace(/(?:pendant|sur)\s*\d+\s*min\w*/gi, ' ')
       .replace(/(?<![\d.,])\d+\s*min(?:utes?)?(?![\p{L}\d])/giu, ' ');

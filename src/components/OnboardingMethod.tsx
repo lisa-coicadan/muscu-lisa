@@ -55,16 +55,16 @@ const NextSession = ({ method }: { method: ReturnType<typeof methodFor> }) => {
   const num = (v: number) => String(v).replace('.', ',');
   if (method.type === '531') {
     sub = getWeekLabel(method.currentWeek);
-    lines = sets531(tm, method.currentWeek).map(x => ({ left: x.reps, right: kg(x.weight) }));
+    lines = sets531(tm, method.currentWeek).map(x => ({ left: x.reps.endsWith('+') ? `${x.reps.slice(0, -1)} AMRAP` : `${x.reps} reps`, right: `à ${kg(x.weight)}` }));
   } else if (method.type === 'cluster') {
     const c = getClusterConfig(method);
     const weights = c.miniSeries.map(m => getMiniSeriesWeight(tm, m.percentage));
     // Une seule charge si toutes les mini-séries sont au même poids, sinon chacune dans l'ordre.
-    const right = weights.every(w => w === weights[0]) ? kg(weights[0]) : `${weights.map(num).join(' · ')} kg`;
-    lines = Array.from({ length: c.numSeries }, () => ({ left: c.miniSeries.map(m => m.reps).join('-'), right }));
+    const right = `à ${weights.every(w => w === weights[0]) ? kg(weights[0]) : `${weights.map(num).join(' · ')} kg`}`;
+    lines = Array.from({ length: c.numSeries }, () => ({ left: c.miniSeries.map(m => m.reps).join(' - '), right }));
   } else {
     const c = getEmomConfig(method);
-    lines = [{ left: `${c.durationMinutes} min × ${c.repsPerMinute}`, right: kg(getEmomWeight(tm, c.percentage)) }];
+    lines = [{ left: `${c.durationMinutes} min × ${c.repsPerMinute} reps`, right: `à ${kg(getEmomWeight(tm, c.percentage))}` }];
   }
   return (
     <div className="mt-3 border-t border-border pt-3" role="group" aria-label="Prochaine séance">

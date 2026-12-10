@@ -294,3 +294,13 @@ describe('fourchettes de répétitions, durées et cas limites relevés à l’e
     expect(parseSessionNotes('Push 2\nDips 3x10').sessionName).toBe('Push 2');
   });
 });
+
+describe('« en cluster » / « en EMOM » ne restent pas dans le nom', () => {
+  const first = (text: string) => parseSessionNotes(`Séance\n${text}`).exercises[0];
+  it('« Dips en cluster » donne « Dips »', () => {
+    expect(first('Dips en cluster')).toMatchObject({ name: 'Dips', method: 'cluster' });
+  });
+  it('« Squat en EMOM 10 min » donne « Squat »', () => {
+    expect(first('Squat en EMOM 10 min')).toMatchObject({ name: 'Squat', method: 'emom' });
+  });
+});
