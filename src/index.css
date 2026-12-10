@@ -386,7 +386,9 @@
 .pj-eset .s { color: hsl(var(--muted-foreground)); font-size: 12px; width: 22px; }
 .pj-eset input { width: 64px; height: 40px; text-align: center; background: hsl(0 0% 100% / 0.06); border: 0; border-radius: 10px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; outline: none; color: hsl(var(--foreground)); }
 .pj-eset .x { margin-left: 0; width: 44px; height: 44px; display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
-.pj-eset small { color: hsl(var(--muted-foreground)); }
+.pj-eset small { color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.pj-eset { gap: 6px; }
+.pj-eset input { width: 58px; }
 .pj-more { display: flex; align-items: center; gap: 6px; color: hsl(var(--accent-blue)); font-weight: 600; font-size: 14px; min-height: 44px; padding: 0 4px; }
 .pj-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 52px; border: 1.5px dashed hsl(var(--border)); border-radius: 16px; color: hsl(var(--accent-blue)); font-weight: 700; margin-top: 4px; }
 .pj-chips { display: flex; flex-wrap: wrap; gap: 8px; background: hsl(var(--card)); border-radius: 18px; padding: 12px; }

@@ -118,9 +118,10 @@ describe('Modifier une séance passée', () => {
   it('le menu ⋯ est celui des Réglages : matériel, unilatéral, drop set, méthodes, reps / au temps, supprimer', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
-    ['Unilatéral', 'Drop set', '5/3/1', 'Cluster', 'EMOM', 'Reps', 'Sec', 'Max de reps', 'Supprimer l’exercice']
+    ['Unilatéral', 'Drop set', '5/3/1', 'Cluster', 'EMOM', 'Reps', 'Sec', 'Supprimer l’exercice']
       .forEach(t => expect(screen.getByRole(t === 'Reps' || t === 'Sec' ? 'radio' : 'button', { name: new RegExp(t) })).toBeInTheDocument());
     expect(screen.queryByText(/Détails des séries/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Max de reps/ })).not.toBeInTheDocument();
   });
 
   it('« Au temps » change l’unité de la série en « sec »', () => {
