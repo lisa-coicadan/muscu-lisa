@@ -117,6 +117,8 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
   const [submenu, setSubmenu] = useState<'method' | 'superset' | null>(null);
   const [methodOpen, setMethodOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; message: string; label: string; run: () => void } | null>(null);
+  // Méthode qu'on vient d'ajouter et pas encore validée : fermer sans valider l'annule.
+  const [freshMethod, setFreshMethod] = useState<string | null>(null);
   const [lastKnownTM, setLastKnownTM] = useState<Record<string, number>>({});
 
   const patchType = (ti: number, patch: Partial<WorkoutType>) => onChange(workoutTypes.map((t, i) => (i === ti ? { ...t, ...patch } : t)));
@@ -165,7 +167,8 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
     const partners = type.exercises.filter(e => e.id !== ex.id && !e.supersetGroupId && !e.method);
     const addMethod = (kind: ExerciseMethod['type']) => {
       const trainingMax = lastKnownTM[ex.id] ?? 0;
-      updateExerciseMethod(ti, ei, kind === '531' ? { type: '531', trainingMax, currentCycle: 1, currentWeek: 1, increment: 2.5 } : { type: kind, trainingMax });
+      updateExerciseMethod(ti, ei, kind === '531' ? { type: '531', trainingMax, currentCycle: 1, currentWeek: 1, increment: 2.5 } : kind === 'emom' ? { type: 'emom', trainingMax, durationMinutes: 10, repsPerMinute: 3 } : { type: kind, trainingMax });
+      setFreshMethod(ex.id);
       setMethodOpen(ex.id);
       openMenu(null);
     };
@@ -203,10 +206,11 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
           <MethodDialog
             open={methodOpen === ex.id}
             exercise={ex}
+            filledInitially={false}
             onChange={next => updateExerciseMethod(ti, ei, next)}
             onWeekCycle={(week, cycle) => correctFiveThreeOneWeek(ex, week, cycle)}
-            onValidate={() => setMethodOpen(null)}
-            onDismiss={() => { setMethodOpen(null); if (method.type === '531' && !method.trainingMax) removeMethod(); }}
+            onValidate={() => { setMethodOpen(null); setFreshMethod(null); }}
+            onDismiss={() => { setMethodOpen(null); if (freshMethod === ex.id) { setFreshMethod(null); removeMethod(); } }}
           />
         )}
       />
@@ -262,12 +266,12 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                   aria-label="Nom de la séance"
                 />
               ) : (
-                <button type="button" onClick={() => setRenaming(type.id)} className="touch-target min-w-0 flex-1 truncate text-left text-sm font-bold text-foreground" aria-label={`Renommer la séance ${name}`}>{type.name}</button>
+                <button type="button" onClick={() => setRenaming(type.id)} className="touch-target min-w-0 max-w-[60%] truncate text-left text-sm font-bold text-foreground" aria-label={`Renommer la séance ${name}`}>{type.name}</button>
               )}
               <button
                 type="button"
                 onClick={() => setOpenTypes(prev => ({ ...prev, [type.id]: !isOpen }))}
-                className="touch-target ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+                className="touch-target flex min-w-[56px] flex-1 items-center justify-end gap-1 text-xs text-muted-foreground"
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? 'Replier' : 'Ouvrir'} ${name}`}
               >

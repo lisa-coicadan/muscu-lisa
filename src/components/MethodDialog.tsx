@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import MethodCard from './OnboardingMethod';
 import type { Exercise, ExerciseMethod } from '@/lib/types';
@@ -6,23 +7,28 @@ import type { DraftExercise, MethodSettings } from '@/lib/onboardingProgram';
 interface Props {
   open: boolean;
   exercise: Exercise;
-  /** Le Training Max du 5/3/1 est obligatoire : sans lui, « Valider » reste grisé. */
+  /** Méthode qui existait déjà : son Training Max est considéré comme rempli, même à 0. */
+  filledInitially: boolean;
   onChange: (method: ExerciseMethod) => void;
   /** Cycle et semaine du 5/3/1 : corrigés par la logique 5/3/1 de l'app, pas seulement ce mouvement. */
   onWeekCycle: (week: number, cycle: number) => void;
   /** Fermeture avec « Valider ». */
   onValidate: () => void;
-  /** Fermeture autrement (croix, hors de la fenêtre) : un 5/3/1 sans Training Max est retiré. */
+  /** Fermeture autrement (croix, hors de la fenêtre). */
   onDismiss: () => void;
 }
 
 /** Réglage d'une méthode en pop-up, comme au premier démarrage : Training Max, puis ses réglages. */
-const MethodDialog = ({ open, exercise: ex, onChange, onWeekCycle, onValidate, onDismiss }: Props) => {
+const MethodDialog = ({ open, exercise: ex, filledInitially, onChange, onWeekCycle, onValidate, onDismiss }: Props) => {
   const method = ex.method;
+  // Le Training Max doit être rempli (0 est permis) : sans lui, « Valider » reste grisé.
+  const [touched, setTouched] = useState(filledInitially);
+  useEffect(() => { if (open) setTouched(filledInitially); }, [open, filledInitially]);
   if (!method) return null;
   const { type: _kind, ...settings } = method;
   const draft = { name: ex.name, sets: ex.sets, reps: ex.reps, method: method.type, settings } as unknown as DraftExercise;
   const patch = (p: MethodSettings) => {
+    if ('trainingMax' in p) setTouched(true);
     const week = (p as { currentWeek?: number }).currentWeek;
     const cycle = (p as { currentCycle?: number }).currentCycle;
     if (method.type === '531' && (week !== undefined || cycle !== undefined)) {
@@ -31,14 +37,14 @@ const MethodDialog = ({ open, exercise: ex, onChange, onWeekCycle, onValidate, o
     }
     onChange({ ...method, ...p } as ExerciseMethod);
   };
-  const missing = method.type === '531' && !method.trainingMax;
+  const missing = !touched && !method.trainingMax;
   return (
     <Dialog open={open} onOpenChange={o => { if (!o) onDismiss(); }}>
       <DialogContent className="max-h-[88dvh] w-[calc(100%-24px)] overflow-y-auto rounded-3xl p-3" onOpenAutoFocus={e => e.preventDefault()}>
         <DialogTitle className="sr-only">Méthode de {ex.name}</DialogTitle>
         <DialogDescription className="sr-only">Training Max et réglages de la méthode</DialogDescription>
-        <MethodCard exercise={draft} simple={false} onChange={patch} defaultFine />
-        {missing && <p className="text-center text-xs text-muted-foreground" role="status">Le Training Max est obligatoire pour le 5/3/1.</p>}
+        <MethodCard exercise={draft} simple={false} onChange={patch} defaultFine={method.type !== 'cluster'} tmFilled={touched} />
+        {missing && <p className="text-center text-xs text-muted-foreground" role="status">Remplis le Training Max pour valider (0 est permis).</p>}
         <button type="button" disabled={missing} onClick={onValidate} className="btn-neon touch-target w-full rounded-2xl py-3 font-semibold disabled:opacity-40">Valider</button>
       </DialogContent>
     </Dialog>
