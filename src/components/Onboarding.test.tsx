@@ -328,6 +328,22 @@ describe('onboarding — matériel et lignes à corriger', () => {
 
 describe('onboarding — questions rouges', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+  it('sans répétitions, « Max de reps ? » est proposé à côté de l’exercice et un toucher suffit', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nTractions libres 4x', false);
+    fireEvent.click(u.getByRole('button', { name: /^Max de reps : / }));
+    expect(u.queryByRole('button', { name: /^Max de reps : / })).toBeNull();
+    expect(u.getByPlaceholderText('max')).toBeTruthy();
+  });
+  it('le matériel n’est demandé qu’après le choix « A ou B »', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat ou leg curl 4x8', false);
+    expect(u.queryByText('Que vas-tu utiliser ?')).toBeNull();
+    fireEvent.click(u.getByRole('radio', { name: 'Squat' }));
+    expect(u.getByText('Que vas-tu utiliser ?')).toBeTruthy();
+  });
   it('clavier ouvert, le champ de notes se raccourcit pour garder le titre visible', () => {
     const u = setup();
     toNotes(u);

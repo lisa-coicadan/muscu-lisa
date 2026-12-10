@@ -52,6 +52,8 @@ interface Props {
   below?: React.ReactNode;
   /** Sans fond ni coins : la carte est dans un bloc superset. */
   bare?: boolean;
+  /** « A ou B » pas encore tranché : on ne demande pas le matériel avant le choix de l'exercice. */
+  holdEquipment?: boolean;
   /** Il reste quelque chose à régler sur cet exercice : petit point rouge devant le nom (premier démarrage). */
   todo?: boolean;
   /** Lignes ajoutées sous le nom (choix « A ou B » du premier démarrage). */
@@ -65,7 +67,7 @@ const number = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g
 /** Un exercice = un bloc : son nom, ses séries et répétitions, son matériel. « ⋯ » pour le reste. */
 const ExerciseCard = ({
   context, value: e, partners, askEquipment = false, equipmentAnswered, showMethods = true,
-  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children, bare, todo,
+  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children, bare, todo, holdEquipment,
 }: Props) => {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<'superset' | null>(null);
@@ -80,13 +82,15 @@ const ExerciseCard = ({
     const t = setTimeout(() => setGone(true), 600);
     return () => clearTimeout(t);
   }, [answered]);
-  const asking = !settings && askEquipment && !gone;
+  const asking = !settings && askEquipment && !holdEquipment && !gone;
+  // Pas de répétitions notées : on propose « Max de reps ? » juste à côté (un seul toucher).
+  const needsReps = !e.method && !e.timed && !e.maxReps && !e.reps;
 
   const tags = [e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
   const close = () => { setOpen(false); setSub(null); };
 
   const grey = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment]].filter(Boolean).join(' · ');
-  const blue = [e.maxReps && 'Max de reps', e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
+  const blue = [e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
   const seg = (on: boolean) => `flex-1 min-h-9 rounded-lg text-xs font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
   const item = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
 
@@ -184,17 +188,26 @@ const ExerciseCard = ({
                         </PopoverContent>
         </Popover>
       </div>
-      {(grey || blue || asking) && (
-        <div className="flex min-h-6 items-center gap-2 pb-1">
-          <span className="text-xs"><span className="text-muted-foreground">{grey}</span>{grey && blue && <span className="text-muted-foreground"> · </span>}<span className="text-accent-blue">{blue}</span></span>
+      {(grey || blue || needsReps || asking) && (
+        <div className="pb-1">
+          {(grey || blue || needsReps) && (
+            <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-xs">
+              {(grey || blue) && (
+                <span><span className="text-muted-foreground">{grey}</span>{grey && blue && <span className="text-muted-foreground"> · </span>}<span className="text-accent-blue">{blue}</span></span>
+              )}
+              {needsReps && (
+                <button type="button" onClick={() => onMaxReps(true)} aria-label={`Max de reps : ${label}`} className="flex min-h-6 items-center text-accent-blue active:scale-95">Max de reps ?</button>
+              )}
+            </div>
+          )}
           {asking && (
-            <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
+            <div className={`flex items-center justify-end whitespace-nowrap transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
               {!answered && <span className="mr-2 text-xs font-semibold text-destructive">Que vas-tu utiliser ?</span>}
               <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
               <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-1 flex h-11 w-11 items-center justify-center active:scale-95">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-success bg-success/20 text-success"><Check size={18} /></span>
               </button>
-            </span>
+            </div>
           )}
         </div>
       )}
