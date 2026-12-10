@@ -7,7 +7,8 @@ const screens = ['CalendarTab', 'StatsTab', 'WorkoutTab', 'SessionSummary', 'Ses
 describe("changement d'onglet — fondu rapide", () => {
   it.each(screens)("%s apparaît en fondu, sans glissement", name => {
     const source = readFileSync(`src/components/${name}.tsx`, 'utf-8');
-    expect(source).toContain('animate-tab-fade');
+    // La page d'une séance passée a sa propre entrée (animate-page-in), voulue par la refonte.
+    expect(source).toContain(name === 'SessionDetailView' ? 'animate-page-in' : 'animate-tab-fade');
     expect(source).not.toContain('animate-slide-up');
   });
 

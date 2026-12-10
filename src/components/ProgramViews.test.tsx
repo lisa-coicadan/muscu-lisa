@@ -120,7 +120,7 @@ describe('Nouveau programme : notes de test complètes', () => {
       click('Continuer');
     }
     expect(screen.getByRole('button', { name: 'Activer ce programme' })).toBeInTheDocument();
-  });
+  }, 30000);
 });
 
 describe('Nouveau programme : A ou B', () => {

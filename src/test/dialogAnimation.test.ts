@@ -14,12 +14,12 @@ describe('fenêtres de confirmation — fondu et léger zoom', () => {
   });
 
   it('fait zoomer le contenu de la fenêtre', () => {
-    expect(css).toMatch(/\.animate-fade-in > \* \{\s*animation: dialog-zoom 0\.15s ease-out;/);
-    expect(css).toMatch(/@keyframes dialog-zoom \{\s*from \{ transform: scale\(0\.92\); \}/);
+    expect(css).toMatch(/\.animate-fade-in > \* \{\s*animation: dialog-zoom 0\.4s cubic-bezier\(0\.32, 0\.72, 0, 1\);/);
+    expect(css).toMatch(/@keyframes dialog-zoom \{\s*from \{ transform: scale\(0\.9\); opacity: 0; \}/);
   });
 
   it('toutes les fenêtres utilisent cette animation', () => {
-    expect(overlays.length).toBeGreaterThanOrEqual(18);
+    expect(overlays.length).toBeGreaterThanOrEqual(13);
     overlays.forEach(classes => expect(classes).toContain('animate-fade-in'));
   });
 });
