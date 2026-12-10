@@ -92,7 +92,7 @@ describe('Réglages — carte commune', () => {
     expect(saved(onUpdateData).workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 80 });
   });
 
-  it('le Training Max doit être rempli pour les trois méthodes, mais 0 est permis', () => {
+  it('le Training Max doit être rempli pour les trois méthodes, mais 0 permis', () => {
     render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     click('Ouvrir Push');
     click('Options de Développé couché');
@@ -115,6 +115,21 @@ describe('Réglages — carte commune', () => {
     expect(screen.getByRole('textbox', { name: /Répétitions, mini-série 1/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /Pyramide ascendante/ }));
     expect(screen.getByRole('radio', { name: /Pyramide ascendante/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('des notes « A ou B » demandent lequel garder ; une ligne illisible affiche l’erreur dans la fenêtre', () => {
+    render(<SettingsPanel data={{ ...data, workoutTypes: [{ ...data.workoutTypes[0], exercises: [] }] }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Remplir depuis mes notes');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: '10 hack squat ou squat barre' } });
+    click('Lire mes notes');
+    expect(screen.getByRole('alert')).toHaveTextContent('Aucun exercice reconnu');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Hack squat ou squat barre 3x10' } });
+    click('Lire mes notes');
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: 'Squat barre' }));
+    click('Valider');
+    expect(screen.getByDisplayValue('Squat barre')).toBeInTheDocument();
   });
 
   it('fermer le pop-up d’un 5/3/1 sans Training Max retire la méthode', () => {

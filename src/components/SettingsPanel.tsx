@@ -12,7 +12,7 @@ import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experience
 import { RPE_LEVELS, getRpeLevel } from '@/lib/rpeLevel';
 import { ArrowLeft, Plus, Scale, Download, Upload, Database, AlertTriangle, FileText, TrendingDown, TrendingUp, User, RefreshCw, ChevronDown, Target, Dumbbell, Undo2, Share, Check, X, Pencil, Trash2 } from 'lucide-react';
 import SessionList, { hasBlankCells } from './SessionList';
-import { buildWorkoutTypes, draftsFromNotes } from '@/lib/onboardingProgram';
+import { buildWorkoutTypes, chooseAlternative, draftsFromNotes, type DraftSession } from '@/lib/onboardingProgram';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { ProgramCard, OldPrograms, NewProgram, ProgramReview } from './ProgramViews';
 import './onboarding.css';
@@ -255,25 +255,32 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
 
   // Notes d'UNE séance : même lecture que le premier démarrage (méthodes, drop sets, superset…).
+  // « A ou B » : on demande lequel garder avant d'ajouter (comme au premier démarrage).
+  const [noteDrafts, setNoteDrafts] = useState<DraftSession[] | null>(null);
+  const [notesError, setNotesError] = useState('');
+  const closeNotes = () => { setNotesOpen(false); setNotesText(''); setNotesTargetId(null); setNoteDrafts(null); setNotesError(''); };
+  const finishNotes = (drafts: DraftSession[]) => {
+    const exercises = buildWorkoutTypes(drafts, simple ? 'simple' : 'complete', '').flatMap(t => t.exercises);
+    const rejected = drafts.flatMap(d => d.rejected);
+    setWorkoutTypes(prev => prev.map(t => (t.id === notesTargetId ? { ...t, exercises } : t)));
+    closeNotes();
+    toast({
+      title: `${exercises.length} exercice${exercises.length > 1 ? 's' : ''} ajouté${exercises.length > 1 ? 's' : ''}`,
+      description: rejected.length ? `${rejected.length} ligne(s) non comprise(s), à ajouter à la main : ${rejected.join(' / ')}` : 'Vérifie les cartes ci-dessous.',
+    });
+  };
   const handleParseNotes = () => {
     if (!notesTargetId) return;
     const targetName = workoutTypes.find(t => t.id === notesTargetId)?.name;
     // La première ligne d'un texte est lue comme un titre : on met celui de la séance.
     const drafts = draftsFromNotes(`${targetName || 'Séance'}\n${notesText}`);
-    const exercises = buildWorkoutTypes(drafts, simple ? 'simple' : 'complete', '').flatMap(t => t.exercises);
-    if (exercises.length === 0) {
-      toast({ title: 'Aucun exercice reconnu', description: 'Écris une ligne par exercice, par exemple « Développé couché 4x8 ».', variant: 'destructive' });
+    if (drafts.every(d => d.exercises.length === 0)) {
+      setNotesError('Aucun exercice reconnu. Écris une ligne par exercice, par exemple « Développé couché 4x8 ». Une ligne qui commence par un chiffre seul (« 10 squat ») n’est pas comprise : écris plutôt « Squat 3x10 ».');
       return;
     }
-    const rejected = drafts.flatMap(d => d.rejected);
-    setWorkoutTypes(prev => prev.map(t => (t.id === notesTargetId ? { ...t, exercises } : t)));
-    setNotesTargetId(null);
-    setNotesText('');
-    setNotesOpen(false);
-    toast({
-      title: `${exercises.length} exercice${exercises.length > 1 ? 's' : ''} ajouté${exercises.length > 1 ? 's' : ''}`,
-      description: rejected.length ? `${rejected.length} ligne(s) non comprise(s), à ajouter à la main : ${rejected.join(' / ')}` : 'Vérifie les cartes ci-dessous.',
-    });
+    setNotesError('');
+    if (drafts.some(d => d.exercises.some(e => e.alternatives))) { setNoteDrafts(drafts); return; }
+    finishNotes(drafts);
   };
 
   const handleExport = async () => {
@@ -552,7 +559,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         renderEmpty={renderEmptySession}
       />
       <div className="my-3">
-        <button onClick={addWorkoutType} className="w-full touch-target rounded-xl bg-secondary text-sm font-bold">+ Séance</button>
+        <button onClick={addWorkoutType} className="w-full touch-target rounded-xl bg-secondary text-sm font-bold">Ajouter une séance</button>
       </div>
       {programs.length > 0 && (
         <button onClick={() => setView('old')} className="w-full glass-card px-4 min-h-[52px] mb-4 flex items-center justify-between text-sm">
@@ -566,14 +573,42 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
       </div>
 
-      <Dialog open={notesOpen && !!notesTargetId} onOpenChange={o => { if (!o) { setNotesOpen(false); setNotesText(''); setNotesTargetId(null); } }}>
+      <Dialog open={notesOpen && !!notesTargetId} onOpenChange={o => { if (!o) closeNotes(); }}>
         <DialogContent className="w-[calc(100%-24px)] rounded-3xl" onOpenAutoFocus={e => e.preventDefault()}>
-          <DialogTitle className="text-center text-xl font-bold">Colle tes notes</DialogTitle>
-          <DialogDescription className="text-center">Une ligne par exercice. Tu vérifies ensuite les cartes.</DialogDescription>
-          <textarea value={notesText} onChange={e => setNotesText(e.target.value)} rows={8} aria-label="Tes notes"
-            placeholder={'Développé couché 4x8\nDéveloppé militaire 3x10\nÉlévations latérales 3x12 dropset'}
-            className="w-full rounded-2xl bg-secondary p-3 font-mono text-base outline-none" />
-          <button onClick={handleParseNotes} disabled={!notesText.trim()} className="btn-neon touch-target w-full rounded-2xl py-3 font-semibold disabled:opacity-40">Lire mes notes</button>
+          {noteDrafts ? (
+            <>
+              <DialogTitle className="text-center text-xl font-bold">Lequel garder ?</DialogTitle>
+              <DialogDescription className="text-center">Tes notes proposent deux exercices pour la même ligne.</DialogDescription>
+              <div className="space-y-3">
+                {noteDrafts.flatMap(d => d.exercises).filter(e => e.alternatives).map(e => (
+                  <fieldset key={e.id}>
+                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Choix : ${e.alternatives.join(' ou ')}`}>
+                      {e.alternatives.map((alt, ai) => (
+                        <button key={ai} type="button" role="radio" aria-checked={e.chosen === ai}
+                          onClick={() => setNoteDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(x => (x.id === e.id ? chooseAlternative(x, ai) : x)) })))}
+                          className={`touch-target rounded-full border px-3 text-sm ${e.chosen === ai ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground'}`}>
+                          {alt[0].toUpperCase() + alt.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+              <button onClick={() => finishNotes(noteDrafts)}
+                disabled={noteDrafts.some(d => d.exercises.some(e => e.alternatives && e.chosen === undefined))}
+                className="btn-neon touch-target w-full rounded-2xl py-3 font-semibold disabled:opacity-40">Valider</button>
+            </>
+          ) : (
+            <>
+              <DialogTitle className="text-center text-xl font-bold">Colle tes notes</DialogTitle>
+              <DialogDescription className="text-center">Une ligne par exercice. Tu vérifies ensuite les cartes.</DialogDescription>
+              <textarea value={notesText} onChange={e => { setNotesText(e.target.value); setNotesError(''); }} rows={8} aria-label="Tes notes"
+                placeholder={'Développé couché 4x8\nDéveloppé militaire 3x10\nÉlévations latérales 3x12 dropset'}
+                className="w-full rounded-2xl bg-secondary p-3 font-mono text-base outline-none" />
+              {notesError && <p role="alert" className="text-sm text-destructive">{notesError}</p>}
+              <button onClick={handleParseNotes} disabled={!notesText.trim()} className="btn-neon touch-target w-full rounded-2xl py-3 font-semibold disabled:opacity-40">Lire mes notes</button>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
