@@ -53,7 +53,7 @@ export const FloatField = ({
       </label>
         {/* Hors de l'étiquette, et le champ garde le focus : sur iPhone, le clavier qui se refermait avalait le toucher. */}
         {secret && (
-          <button type="button" className="see" aria-pressed={shown} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => setShown((s) => !s)}>{shown ? 'Masquer' : 'Voir'}</button>
+          <button type="button" className="see" aria-pressed={shown} onMouseDown={(e) => e.preventDefault()} onTouchEnd={(e) => { e.preventDefault(); setShown((s) => !s); }} onClick={() => setShown((s) => !s)}>{shown ? 'Masquer' : 'Voir'}</button>
         )}
       </div>
       {error && <p role="alert" className="onb-warn">{error}</p>}
@@ -122,6 +122,8 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 export interface OnbAccountProps {
   view: OnbView;
   email: string; setEmail: (v: string) => void;
+  /** « Pas de compte ? » sur l'écran de connexion : à l'onboarding, on repart d'abord créer ses séances. */
+  onNoAccount?: () => void;
   password: string; setPassword: (v: string) => void;
   pseudo: string; setPseudo: (v: string) => void;
   consent: boolean; setConsent: (v: boolean) => void;
@@ -248,7 +250,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           <button type="submit" className="btn-neon touch-target w-full px-4" disabled={p.busy}>{p.busy ? 'Connexion…' : 'Se connecter'}</button>
         </form>
         {p.allowSignup && (
-          <p className="onb-foot">Pas de compte ? <button type="button" className="onb-link" onClick={() => p.actions.go('signup')}>Créer un compte</button></p>
+          <p className="onb-foot">Pas de compte ? <button type="button" className="onb-link" onClick={() => (p.onNoAccount ? p.onNoAccount() : p.actions.go('signup'))}>Créer un compte</button></p>
         )}
       </Screen>
     );

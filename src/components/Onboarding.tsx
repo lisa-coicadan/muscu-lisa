@@ -1,6 +1,4 @@
-import ExerciseRow from './OnboardingExercise';
-import { SupersetBlock } from './ExerciseCard';
-import { SortableList, DragHandle } from './SortableBlock';
+import DraftsReview from './DraftsReview';
 import MethodCard from './OnboardingMethod';
 import Collapse from './Collapse';
 import { equipmentInDoubt } from '@/lib/equipment';
@@ -15,7 +13,7 @@ import { loadData, migrateData } from '@/lib/storage';
 import { parseBackupFile } from '@/lib/backupFile';
 import type { ExperienceMode } from '@/lib/experienceMode';
 import {
-  addExercise, patchExercise, backupIsProminent, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
+  addExercise, patchExercise, backupIsProminent, draftsDone, buildWorkoutTypes, chooseAlternative, completeOnlyFeatures, countExercises, draftsFromNotes, dropRejectedLine,
   recoverLine, type DraftSession, type MethodSettings,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -46,10 +44,6 @@ interface Props {
   cloudAvailable?: boolean;
 }
 
-// Un exercice est « réglé » quand rien n'y manque : séries et reps, choix « A ou B » fait, matériel confirmé en cas de doute.
-const exerciseDone = (e: DraftSession['exercises'][number]): boolean =>
-  !incompleteExercise(e) && !(e.alternatives && e.chosen === undefined) && !(e.equipment === undefined && equipmentInDoubt(e.name));
-const sessionDone = (d: DraftSession): boolean => d.rejected.length === 0 && d.exercises.every(exerciseDone);
 
 const PUNCHLINE = 'Ton programme, tes charges, tes progrès.';
 const WEEKLY_GOAL = 4;
@@ -157,19 +151,19 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     });
   }, [step, imported, notesText, drafts, chosenMode, firstName, gender, weight, weeklyGoal, cardioGoal, forcePick, tmIndex, tmTouched]);
 
+  // Exercices à méthode, une seule fois par nom : leur Training Max se saisit dans le parcours.
+  const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name && x.method === e.method) === k);
   // Étapes affichées (pour les points de progression) : l'écran « sauvegarde » disparaît après la date, le compte sans cloud.
   const flow: Step[] = [
     ...(prominent ? (['sauvegarde'] as Step[]) : []),
     ...(imported ? [] : (['notes'] as Step[])), 'verif',
+    ...(!imported && tmExercises.length ? (['tm'] as Step[]) : []),
     ...(cloud ? (['compte'] as Step[]) : []),
     ...(imported ? [] : (['profil'] as Step[])),
     ...(imported || hasMethods ? [] : (['mode'] as Step[])),
     ...(!imported && mode === 'complete' ? (['force'] as Step[]) : []),
-    ...(!imported && mode === 'complete' && drafts.some(d => d.exercises.some(e => e.method)) ? (['tm'] as Step[]) : []),
     'pret',
   ];
-  // Exercices à méthode, une seule fois par nom : leur Training Max se saisit dans le parcours.
-  const tmExercises = drafts.flatMap(d => d.exercises.filter(e => e.method)).filter((e, k, all) => all.findIndex(x => x.name === e.name && x.method === e.method) === k);
   const setSettings = (name: string, method: string, patch: MethodSettings) =>
     setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method === method && e.name === name ? { ...e, settings: { ...e.settings, ...patch } } : e)) })));
   const tmCurrent = tmExercises[tmIndex];
@@ -225,7 +219,12 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier de sauvegarde" onChange={handleImportFile} />
   );
 
-  const afterVerif = () => setStep(cloud ? 'compte' : imported ? 'pret' : 'profil');
+  const afterTm = () => setStep(cloud ? 'compte' : 'profil');
+  // Les pages de Training Max (5/3/1, Cluster, EMOM) viennent tout de suite après la vérification, avant le compte.
+  const afterVerif = () => {
+    if (!imported && tmExercises.length) { setTmIndex(0); setStep('tm'); return; }
+    setStep(cloud ? 'compte' : imported ? 'pret' : 'profil');
+  };
   const [sent, setSent] = useState<Partial<AppData> | null>(null); // ce qui part au compte à « Démarrer », figé pour partir et arriver à l'identique
   const finish = (p: Partial<AppData>) => { clearOnboardingDraft(); onComplete(p); };
   const afterAccount = (pseudo?: string) => {
@@ -272,7 +271,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'login') {
     return (
       <Frame onBack={() => setStep('accueil')} backLabel="Retour à l'accueil">
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="login" restoreOnLogin variant="onboarding" /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="login" restoreOnLogin variant="onboarding" onNoAccount={() => setStep(prominent ? 'sauvegarde' : 'notes')} /></div>
       </Frame>
     );
   }
@@ -380,68 +379,12 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     const updateDraft = (i: number, next: DraftSession) => setDrafts(prev => prev.map((d, k) => (k === i ? next : d)));
     const cardio = drafts.flatMap(d => d.cardio);
     const total = countExercises(drafts);
-    const incomplete = !drafts.every(sessionDone);
+    const incomplete = !draftsDone(drafts);
     return (
       <Frame onBack={() => setStep('notes')} backLabel="Retour à mes notes" dots={dots('verif')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Vérifions ensemble</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Ce programme est indicatif, tu pourras toujours le changer en séance.</p>
-        <div className="space-y-4 mb-5">
-          {drafts.map((d, i) => (
-            <section key={i} className="glass-card p-4 transition-colors duration-500" style={sessionDone(d) ? { background: 'hsl(var(--success) / 0.13)', borderColor: 'hsl(var(--success) / 0.55)' } : undefined} aria-label={d.name} data-done={sessionDone(d)}>
-              <h3 className="text-foreground font-bold mb-2">{d.name}</h3>
-              <SortableList
-                items={buildExerciseBlocks(d.exercises as unknown as Exercise[])}
-                onReorder={blocks => updateDraft(i, { ...d, exercises: flattenBlocks(blocks, d.exercises as unknown as Exercise[]) as unknown as DraftSession['exercises'] })}
-              >
-                {block => {
-                  const rows = block.exerciseIds.map(id => {
-                    const e = d.exercises.find(x => x.id === id);
-                    return (
-                      <div key={id} className="text-sm">
-                        <ExerciseRow session={d} exercise={e} bare={block.isSuperset} todo={!exerciseDone(e)} onChange={next => updateDraft(i, next)} />
-                        {e.alternatives && (
-                          <Collapse open={e.chosen === undefined}>
-                          <fieldset className="mt-2">
-                            <legend className={`text-xs mb-1 ${e.chosen === undefined ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>Lequel veux-tu garder dans ton programme ?</legend>
-                            <div className="flex flex-wrap gap-2" role="radiogroup">
-                              {e.alternatives.map((alt, ai) => {
-                                const selected = e.chosen === ai;
-                                return (
-                                  <button
-                                    key={ai}
-                                    role="radio"
-                                    aria-checked={selected}
-                                    onClick={() => updateDraft(i, { ...d, exercises: d.exercises.map(x => (x.id === id ? chooseAlternative(x, ai) : x)) })}
-                                    className={`touch-target rounded-full px-3 text-sm border ${selected ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}
-                                  >
-                                    {alt[0].toUpperCase() + alt.slice(1)}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </fieldset>
-                          </Collapse>
-                        )}
-                      </div>
-                    );
-                  });
-                  return (
-                    <div className="flex items-start gap-2 py-1">
-                      <DragHandle className="mt-4" />
-                      <div className="min-w-0 flex-1">
-                        {block.isSuperset ? (
-                          <SupersetBlock>{rows}</SupersetBlock>
-                        ) : rows}
-                      </div>
-                    </div>
-                  );
-                }}
-              </SortableList>
-              {d.rejected.length > 0 && <RejectedLines session={d} onChange={next => updateDraft(i, next)} />}
-              <AddExercise session={d.name} onAdd={text => updateDraft(i, addExercise(d, text))} />
-            </section>
-          ))}
-        </div>
+        <DraftsReview drafts={drafts} onChange={setDrafts} />
         {drafts.some(d => d.exercises.some(e => e.weight)) && (
           <p className="text-sm text-muted-foreground mb-3 px-1" role="note">
             Charges non reprises : elles arrivent après ta 1re séance.
@@ -463,7 +406,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Compte
   if (step === 'compte') {
     return (
-      <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
+      <Frame onBack={() => (!imported && tmExercises.length ? (setTmIndex(tmExercises.length - 1), setStep('tm')) : setStep('verif'))} backLabel="Retour" dots={dots('compte')}>
         <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} variant="onboarding" /></div>
       </Frame>
     );
@@ -472,7 +415,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Profil et objectifs
   if (step === 'profil') {
     return (
-      <Frame onBack={() => setStep(cloud ? 'compte' : 'verif')} backLabel="Retour" dots={dots('profil')}>
+      <Frame onBack={() => (cloud ? setStep('compte') : !imported && tmExercises.length ? (setTmIndex(tmExercises.length - 1), setStep('tm')) : setStep('verif'))} backLabel="Retour" dots={dots('profil')}>
         <h2 className="text-2xl font-bold text-foreground text-center mb-5">Parle-nous de toi</h2>
         <section className="glass-card p-4 mb-3" aria-label="Profil">
           <h3 className="text-foreground font-semibold mb-3">Profil</h3>
@@ -555,7 +498,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           })}
         </div>
         <p className="text-center text-[11px] text-muted-foreground mb-5">Tu pourras en ajouter d’autres dans Réglages.</p>
-        <button className={primaryBtn} onClick={() => { setTmIndex(0); setStep(tmExercises.length ? 'tm' : 'pret'); }}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} onClick={() => setStep('pret')}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -563,7 +506,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Training Max
   if (step === 'tm') {
     return (
-      <Frame onBack={() => (tmIndex > 0 ? setTmIndex(tmIndex - 1) : setStep('force'))} backLabel="Retour" dots={dots('tm')}>
+      <Frame onBack={() => (tmIndex > 0 ? setTmIndex(tmIndex - 1) : setStep('verif'))} backLabel="Retour" dots={dots('tm')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Ton Training Max</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
         {tmExercises.length > 1 && <p className="text-center text-xs text-muted-foreground mb-2">Exercice {tmIndex + 1} sur {tmExercises.length}</p>}
@@ -571,7 +514,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} simple={mode === 'simple'} tmFilled={tmFilled} onChange={patch => { if ('trainingMax' in patch) setTmTouched(t => (t.includes(tmKey) ? t : [...t, tmKey])); setSettings(tmCurrent.name, tmCurrent.method, patch); }} />
         </div>
         {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Remplis le Training Max pour valider.</p>}
-        <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else setStep('pret'); }}>Continuer <ChevronRight size={20} /></button>
+        <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else afterTm(); }}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );
   }
@@ -588,7 +531,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   // ============================================================ Prêt
   const types = imported ? imported.workoutTypes ?? [] : buildWorkoutTypes(drafts, mode, programId.current);
   return (
-    <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : mode === 'complete' ? (tmExercises.length ? 'tm' : 'force') : 'mode')} backLabel="Retour" dots={dots('pret')}>
+    <Frame onBack={() => setStep(imported ? (cloud ? 'compte' : 'verif') : mode === 'complete' ? 'force' : 'mode')} backLabel="Retour" dots={dots('pret')}>
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
       <h2 className="text-2xl font-bold text-foreground text-center mb-5">{firstName ? `C’est prêt, ${firstName}.` : 'C’est prêt.'}</h2>
       <div className="glass-card p-4 mb-6 space-y-2 text-foreground">
@@ -602,73 +545,5 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   );
 };
 
-
-const AddExercise = ({ session, onAdd }: { session: string; onAdd: (text: string) => void }) => {
-  const [text, setText] = useState<string | null>(null);
-  if (text === null) {
-    return (
-      <button type="button" onClick={() => setText('')} aria-label={`Ajouter un exercice à ${session}`} className="mt-2 flex touch-target items-center gap-1 text-sm text-primary">
-        <Plus size={14} /> Ajouter un exercice
-      </button>
-    );
-  }
-  const submit = () => { onAdd(text); setText(null); };
-  return (
-    <div className="mt-2 flex items-center gap-2">
-      <input
-        autoFocus
-        value={text}
-        onChange={e => setText(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
-        placeholder="Squat 3x8"
-        aria-label={`Nouvel exercice de ${session}`}
-        className="min-h-11 min-w-0 flex-1 rounded-lg px-3 text-base text-foreground outline-none"
-      />
-      <button type="button" onClick={submit} className={`touch-target px-2 text-sm ${text.trim() ? 'text-primary font-semibold' : 'text-muted-foreground'}`}>Ajouter</button>
-    </div>
-  );
-};
-
-/** Une ligne comme « Leg press 3x » : il manque les répétitions (ou les séries) ; la case reste bleue et vide. */
-const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));
-const incompleteExercise = (e: DraftSession['exercises'][number]) => missingSpec(e) || !e.name.trim();
-
-// Lignes que le lecteur n'a pas comprises : on les montre pour décider de les écarter ou de les corriger.
-const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange: (s: DraftSession) => void }) => {
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [errorFor, setErrorFor] = useState<string | null>(null);
-  return (
-    <div className="mt-3 rounded-lg border border-destructive/70 bg-destructive/10 p-3" role="note">
-      <p className="mb-2 text-xs font-semibold text-destructive">Lignes à corriger</p>
-      <ul className="space-y-3">
-        {session.rejected.map(line => (
-          <li key={line}>
-            <label className="sr-only" htmlFor={`rej-${line}`}>Corriger : {line}</label>
-            <textarea
-              id={`rej-${line}`}
-              rows={Math.max(2, Math.ceil((edits[line] ?? line).length / 30))}
-              value={edits[line] ?? line}
-              onChange={e => { setEdits(p => ({ ...p, [line]: e.target.value.replace(/\n/g, ' ') })); setErrorFor(null); }}
-              className="w-full resize-none bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none min-h-[44px]"
-            />
-            {errorFor === line && <p role="alert" className="text-[11px] text-destructive mt-1">Toujours pas compris. Essaie par exemple « Squat 3x8 ».</p>}
-            <div className="flex gap-2 mt-1">
-              <button
-                className={`touch-target px-3 text-sm ${recoverLine(session, line, edits[line] ?? line) ? 'text-primary font-semibold' : 'text-muted-foreground'}`}
-                onClick={() => {
-                  const next = recoverLine(session, line, edits[line] ?? line);
-                  if (next) onChange(next); else setErrorFor(line);
-                }}
-              >
-                Ajouter
-              </button>
-              <button className="touch-target px-3 text-sm text-muted-foreground" onClick={() => onChange(dropRejectedLine(session, line))}>Supprimer</button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-};
 
 export default Onboarding;

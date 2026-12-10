@@ -10,6 +10,12 @@ const data: AppData = {
   workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', programId: 'p1', exercises: [{ id: 'ex1', name: 'Développé couché', sets: 3, reps: 8, dropSet: {} }] }],
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+/** Écran « Vérifions ensemble » de Nouveau programme : matériel confirmé, puis « Continuer ». */
+const passerRevue = () => {
+  if (!screen.queryByText('Vérifions ensemble')) return;
+  screen.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
+  click('Continuer');
+};
 
 describe('Nouveau programme depuis des notes', () => {
   it('crée un programme à part et garde l’ancien intact', () => {
@@ -19,6 +25,7 @@ describe('Nouveau programme depuis des notes', () => {
     click(/je l’importe de mes notes/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Push\nDéveloppé couché 4x6' } });
     click('Lire mes notes');
+    passerRevue();
     click('Continuer');
     click('Activer ce programme');
     click('Enregistrer les réglages');
@@ -41,9 +48,10 @@ describe('Nouveau programme : même lecture que le premier démarrage', () => {
     click(/je change de découpage/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Jambes\nSquat 5/3/1\nCurl biceps 3x10 dropset' } });
     click('Lire mes notes');
+    passerRevue();
     click('Continuer');
     expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Training Max de Squat' }), { target: { value: '100' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Training Max : Squat' }), { target: { value: '100' } });
     click('Continuer');
     click('Activer ce programme');
     click('Enregistrer les réglages');
@@ -76,15 +84,20 @@ describe('Options d’un exercice en icône', () => {
 });
 
 describe('Nouveau programme : A ou B', () => {
-  it('demande lequel garder avant de continuer', () => {
+  it('demande lequel garder, le matériel et les lignes non comprises avant de continuer', () => {
     render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     click('Nouveau programme');
     click(/je l’importe de mes notes/);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Push\nHack squat ou squat barre 3x10' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Push\nHack squat ou squat barre 3x10\nUne phrase pas comprise' } });
     click('Lire mes notes');
-    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    expect(screen.getByText('Vérifions ensemble')).toBeInTheDocument();
+    expect(screen.getByText('Lignes à corriger')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Squat barre' }));
-    click('Valider');
+    click('Supprimer');
+    screen.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
+    expect(screen.getByRole('button', { name: 'Continuer' })).not.toBeDisabled();
+    click('Continuer');
     expect(screen.getByDisplayValue('Squat barre')).toBeInTheDocument();
   });
 });

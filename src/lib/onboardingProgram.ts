@@ -1,7 +1,7 @@
 import { WORKOUT_COLORS, type Exercise, type ExerciseEquipment, type ExerciseMethod, type WorkoutType } from './types';
 import { CLUSTER_PRESETS } from './cluster';
 import { withNameDetectedTags } from './exerciseNormalize';
-import { suggestEquipment } from './equipment';
+import { equipmentInDoubt, suggestEquipment } from './equipment';
 import { linkSuperset, unlinkSuperset } from './superset';
 import { stripMethods, type ExperienceMode } from './experienceMode';
 import { HOLD_RE, parseMultiSessionNotes, parseSessionNotes, type ParsedExercise } from './notesParser';
@@ -256,3 +256,15 @@ export function programFromNotes(source: string | DraftSession[], mode: Experien
     }),
   }));
 }
+
+/** Il manque les séries ou les répétitions (hors méthode, qui a ses propres réglages). */
+const missingSpec = (e: DraftSession['exercises'][number]): boolean => !e.method && (!e.sets || (!e.reps && !e.maxReps));
+
+/** Un exercice est « réglé » quand rien n'y manque : séries et reps, choix « A ou B » fait, matériel confirmé en cas de doute. */
+export const exerciseDone = (e: DraftSession['exercises'][number]): boolean =>
+  !missingSpec(e) && !!e.name.trim() && !(e.alternatives && e.chosen === undefined) && !(e.equipment === undefined && equipmentInDoubt(e.name));
+
+export const sessionDone = (d: DraftSession): boolean => d.rejected.length === 0 && d.exercises.every(exerciseDone);
+
+/** Tout est réglé : plus de ligne à corriger, reps et séries remplies, « A ou B » tranché, matériel confirmé. */
+export const draftsDone = (drafts: DraftSession[]): boolean => drafts.every(sessionDone);

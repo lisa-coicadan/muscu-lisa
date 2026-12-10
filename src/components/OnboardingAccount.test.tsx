@@ -26,6 +26,14 @@ const mount = (svc: CloudAccountService, props: Record<string, unknown> = {}) =>
 const typeIn = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
 
 describe('écrans de compte du premier démarrage (maquette)', () => {
+  it('connexion : « Pas de compte ? » appelle onNoAccount au lieu d’ouvrir la création de compte', async () => {
+    const onNoAccount = vi.fn();
+    mount(fake(), { initialView: 'login', onNoAccount });
+    fireEvent.click(await screen.findByText('Créer un compte'));
+    expect(onNoAccount).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Recevoir mon code')).toBeNull();
+  });
+
   it('splitMessage coupe en titre + sous-ligne', () => {
     expect(splitMessage('Pas de connexion. Réessaie dès que tu as du réseau.')).toEqual({ title: 'Pas de connexion.', detail: 'Réessaie dès que tu as du réseau.' });
     expect(splitMessage('Un seul message')).toEqual({ title: 'Un seul message', detail: '' });
@@ -37,7 +45,9 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(screen.getByText('Pour garder tes séances, même si tu changes de téléphone.')).toBeTruthy();
     typeIn('Mot de passe', 'abc');
     expect(screen.getByText(/il en manque 5/)).toBeTruthy();
-    expect(fireEvent.pointerDown(screen.getByText('Voir'))).toBe(false); // le champ garde le focus (clavier iPhone)
+    expect(fireEvent.mouseDown(screen.getByText('Voir'))).toBe(false); // le champ garde le focus (clavier iPhone)
+    expect(fireEvent.touchEnd(screen.getByText('Voir'))).toBe(false); // un toucher bascule sans passer par le clic (iPhone)
+    fireEvent.touchEnd(screen.getByText('Masquer'));
     expect(screen.getByText('Voir').closest('label')).toBeNull();
     fireEvent.click(screen.getByText('Voir'));
     expect((screen.getByLabelText('Mot de passe') as HTMLInputElement).type).toBe('text');

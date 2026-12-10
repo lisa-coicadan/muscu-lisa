@@ -182,6 +182,8 @@ interface Props {
   restoreOnLogin?: boolean;
   /** Habillage du premier démarrage (maquette). Même logique, autre présentation. */
   variant?: 'onboarding';
+  /** Écran de connexion de l'onboarding : « Pas de compte ? » renvoie au début du parcours au lieu de la création de compte. */
+  onNoAccount?: () => void;
   /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
   embedded?: boolean;
   onRestore?: (cloud: AppData) => void;
@@ -203,7 +205,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -586,7 +588,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         email={email} setEmail={(v) => { setEmail(v); if (!pseudoTouched) setSignupPseudo(suggestPseudo(v)); }} password={password} setPassword={setPassword}
         pseudo={signupPseudo} setPseudo={(v) => { setPseudoTouched(true); setSignupPseudo(v); }}
         consent={consent} setConsent={setConsent} errors={errors} message={message} info={info} busy={busy}
-        code={code} setCode={setCode} allowSignup={allowSignup}
+        code={code} setCode={setCode} allowSignup={allowSignup} onNoAccount={onNoAccount}
         actions={{
           signup: doSignup, verifySignup: doVerifySignup, resend: doResend, login: doLogin, forgot: doForgot,
           verifyReset: doVerifyReset, newPassword: doNewPassword, finishProfile: doFinishProfile, go: (v) => reset(v as View),
