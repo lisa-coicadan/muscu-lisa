@@ -20,7 +20,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
   if (props.isDemoMode || (!props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
-    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4">
+    <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade">
       <div className="relative z-10 flex justify-end">
         <button type="button" onClick={() => setOpen(true)}
           className="touch-target h-11 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center gap-2 pl-3 pr-4 text-sm font-semibold text-accent-blue">
@@ -40,7 +40,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
       </div>
       {open && (
         <SwipeBackScreen
-          className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-slide-up"
+          className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
           onClose={goBack}
           under={onSub ? 'compte:main' : undefined}
           fixed

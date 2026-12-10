@@ -376,7 +376,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         <div className="glass-card record-card px-4 pt-4 pb-1 mb-4">
           <div className="flex items-center gap-2 mb-1">
             <span className="relative inline-flex w-4 h-4 items-center justify-center shrink-0">
-              <span className="absolute inset-0 bg-primary/50 rounded-full blur-sm animate-pulse-glow" />
+              <span className="absolute inset-0 bg-primary/50 rounded-full blur-sm" />
               <Crown size={16} className="relative text-primary" />
             </span>
             <h3 className="text-sm font-semibold text-foreground">Records Force</h3>

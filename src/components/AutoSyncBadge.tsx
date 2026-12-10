@@ -31,7 +31,7 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { 
 
   if (state === 'signed-out') {
     return (
-      <div className="fixed left-0 right-0 z-40 flex justify-center px-4" style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom) + 8px)' }}>
+      <div className="fixed left-0 right-0 z-40 flex justify-center px-4 animate-tab-fade" style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom) + 8px)' }}>
         <button type="button" onClick={onReconnect} data-testid="auto-sync-badge"
           className="touch-target flex min-h-[44px] max-w-sm items-center gap-2 rounded-full border border-destructive/60 bg-card/95 px-4 py-2 text-xs font-semibold text-foreground shadow-lg backdrop-blur">
           <CloudOff size={14} className="shrink-0 text-destructive" />
@@ -54,7 +54,7 @@ const AutoSyncBadge = ({ state, pulled = false, hideMs = 3500, onReconnect }: { 
       role="status"
       aria-live="polite"
       data-testid="auto-sync-badge"
-      className="pointer-events-none fixed left-0 right-0 z-40 flex justify-center px-4"
+      className="pointer-events-none fixed left-0 right-0 z-40 flex justify-center px-4 animate-tab-fade"
       style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom) + 8px)' }}
     >
       <div className={`flex max-w-sm items-start gap-2 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs shadow-lg backdrop-blur ${content.tone}`}>

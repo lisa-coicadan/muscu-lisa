@@ -366,7 +366,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             const prog = progressions[name];
             const method = methodOfSet(sets[0]);
             const hasMethod = !!method;
-            const methodColorClass = method?.type === 'cluster' ? 'text-accent-purple' : method?.type === 'emom' ? 'text-accent-blue' : 'text-primary';
+            const methodColorClass = 'text-primary';
 
             const open = openExercises.includes(name);
 

@@ -247,7 +247,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       <div className="onb onb-welcome min-h-screen flex flex-col items-center justify-center px-6 animate-slide-up">
         <div className="relative text-center mb-10">
           <div className="relative w-24 h-24 mx-auto mb-6">
-            <div className="absolute inset-0 bg-primary/25 rounded-full blur-2xl animate-pulse-glow" />
+            <div className="absolute inset-0 bg-primary/25 rounded-full blur-2xl" />
             <BrandMark size={96} className="relative" />
           </div>
           <div className="mb-4 leading-none onb-lock">

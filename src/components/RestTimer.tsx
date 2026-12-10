@@ -402,7 +402,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
         style={{ ...cornerStyle(corner), ...(dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}) }}
         className="z-40"
       >
-        {isRunning && <div className="absolute inset-0 bg-primary/40 rounded-full blur-xl animate-pulse-glow" />}
+        {isRunning && <div className="absolute inset-0 bg-primary/40 rounded-full blur-xl" />}
         <button
           onClick={onCollapsedClick}
           aria-label={isRunning ? undefined : 'Ouvrir le minuteur de repos'}

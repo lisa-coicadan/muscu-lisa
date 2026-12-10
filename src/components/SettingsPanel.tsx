@@ -479,7 +479,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   return (
     <>
     <SwipeBackScreen
-      className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-24 animate-slide-up"
+      className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
       onClose={onClose}
       canClose={() => !isDirty}
       onBlocked={() => setShowUnsavedConfirm(true)}

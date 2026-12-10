@@ -71,7 +71,7 @@ function Shell({ title, plain = false, children }: { title: string; plain?: bool
     for (let el = topRef.current?.parentElement; el; el = el.parentElement) el.scrollTop = 0;
   }, [title]);
   return (
-    <div ref={topRef} className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4'}>
+    <div ref={topRef} className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade'}>
       <div className="flex items-center gap-3">
         {!plain && (
           <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
@@ -124,7 +124,7 @@ function Row({ tone, icon, label, onClick, disabled }: { tone: Tone; icon: typeo
 // Feuille de confirmation qui monte du bas, près du pouce.
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 animate-tab-fade" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         className="w-full max-w-lg max-h-[85dvh] overflow-y-auto rounded-t-3xl border-t border-accent-purple/40 bg-card px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-3 animate-slide-up">
@@ -357,7 +357,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   }
   if (!svc) {
     return (
-      <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col items-center justify-center text-center gap-4">
+      <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col items-center justify-center text-center gap-4 animate-tab-fade">
         <div className="w-16 h-16 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
           <Users size={28} className="text-accent-blue drop-shadow-[0_0_8px_hsl(var(--accent-blue)/0.7)]" />
         </div>

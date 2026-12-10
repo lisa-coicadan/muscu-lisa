@@ -62,6 +62,25 @@
   .animate-fade-in > * { animation: none; }
 }
 
+/* Réglage « Réduire les animations » du téléphone : toute l'app obéit (glissements, fondus,
+   zooms, pulsations, transitions). Les durées tombent à presque zéro : l'état final s'affiche
+   tout de suite. Hors @layer pour passer avant les classes Tailwind. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* La coche « Séance enregistrée » finit transparente (animation « both ») : sans animation
+     elle doit rester visible pendant sa minuterie, sinon la confirmation disparaît. */
+  .animate-saved-veil, .animate-saved-pop {
+    animation: none !important;
+  }
+}
+
 /* Pop-ups (maquette « pop-ups-propositions ») : même matière en verre et mêmes boutons de 52 px
    pour toutes les fenêtres de confirmation. Hors @layer, comme les règles ci-dessus. */
 .popup-card {

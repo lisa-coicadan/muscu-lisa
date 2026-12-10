@@ -317,7 +317,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
         onUndo={() => { if (removed) onChange(removed.previous); clearTimeout(removedTimer.current); setRemoved(null); }}
       />
       {confirm && (
-        <div className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-6" role="alertdialog" aria-label={confirm.title}>
+        <div className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-6 animate-fade-in" role="alertdialog" aria-label={confirm.title}>
           <div className="glass-card bg-card p-4 w-full max-w-xs">
             <h3 className="font-bold text-foreground mb-1">{confirm.title}</h3>
             <p className="text-sm text-muted-foreground mb-4">{confirm.message}</p>

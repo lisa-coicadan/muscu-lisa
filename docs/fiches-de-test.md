@@ -1848,6 +1848,31 @@ Nouvelle numérotation, qui repart à 2.0. Sur « Muscu DEV » : `v2.1`, `v2.2`�
 
 Fichiers : `src/lib/appVersion.ts`, `src/components/SettingsPanel.tsx`, `src/components/WorkoutTab.tsx`, `vite.config.ts`, `release.json`, `.claude/hooks/dev-gate/guard-push-post.mjs`
 
+### T92 · Animations : réduire, Réglages par la droite, plus de pulsation, Cluster et EMOM en rose, pop-ups sans apparition brutale
+
+Ce qui change :
+- Si ton iPhone a « Réduire les animations » activé, toute l'app s'affiche sans mouvement. La grande coche « Séance enregistrée » reste visible, sans effet.
+- L'écran Réglages arrive maintenant par la droite (comme il se referme en glissant vers la droite) au lieu de monter par le bas.
+- Le Cluster et l'EMOM sont en rose, comme le 5/3/1, dans le récap de séance (nom de la méthode) et dans le choix de méthode du démarrage.
+- Le halo qui battait en boucle (minuteur de repos, logo de l'accueil, couronne des records) ne bat plus : il reste fixe.
+- Apparitions adoucies : la confirmation de la liste de séances, la feuille du compte, la page de l'onglet Amis, sa sous-page (qui arrive de la droite) et le petit badge de sauvegarde en ligne.
+
+Vérifié par des tests automatiques qui lisent le code. Pas vu à l'écran : ni le glissement de Réglages, ni le rose du Cluster, ni le réglage « Réduire les animations » (impossible à simuler sur l'ordinateur).
+
+À faire sur le téléphone, une fois envoyé sur « Muscu DEV » :
+1. Ouvre Réglages depuis l'onglet Séance : l'écran doit entrer par la droite. Ferme-le en glissant : il repart vers la droite.
+2. Termine une séance faite en Cluster, puis une en EMOM : le nom de la méthode dans le récap est rose, comme pour un exercice en 5/3/1.
+2bis. Lance un minuteur de repos : le halo derrière la bulle ne bat plus. Même chose sur le logo de l'accueil.
+2ter. Ouvre l'onglet Amis, « Mon compte » et une de ses sous-pages : rien n'apparaît d'un coup (fondu, ou glissement par la droite pour la sous-page).
+3. Sur l'iPhone, Réglages > Accessibilité > Mouvement > Réduire les animations : activé. Rouvre l'app : changer d'onglet, ouvrir Réglages et une fenêtre de confirmation se fait sans mouvement. Enregistre une séance : la coche verte reste visible environ une seconde. Remets le réglage ensuite.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/index.css`, `src/components/SettingsPanel.tsx`, `src/components/SessionSummary.tsx`, `src/components/SetupWizard.tsx`, `src/components/RestTimer.tsx`, `src/components/Onboarding.tsx`, `src/components/StatsTab.tsx`, `src/components/FriendsTab.tsx`, `src/components/AccountFlow.tsx`, `src/components/SessionList.tsx`, `src/components/AutoSyncBadge.tsx`, `src/test/reducedMotion.test.ts`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.

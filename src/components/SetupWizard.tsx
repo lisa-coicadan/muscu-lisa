@@ -32,7 +32,7 @@ const METHOD_ICONS: Record<MethodType, typeof Zap> = { '531': Zap, cluster: Time
 // Cluster's text sits at a lighter lightness than --accent-purple itself (262 83% 72%
 // vs 66%) — on its own 10%-tint chip background the brand shade alone lands at 4.49:1,
 // just under the 4.5:1 floor for normal text; this keeps the same hue/identity at ~5.9:1.
-const METHOD_HUES: Record<MethodType, string> = { '531': 'text-primary bg-primary/10 border-primary/20', cluster: 'text-[hsl(262_83%_72%)] bg-accent-purple/10 border-accent-purple/20', emom: 'text-accent-blue bg-accent-blue/10 border-accent-blue/20' };
+const METHOD_HUES: Record<MethodType, string> = { '531': 'text-primary bg-primary/10 border-primary/20', cluster: 'text-primary bg-primary/10 border-primary/20', emom: 'text-primary bg-primary/10 border-primary/20' };
 
 const defaultMethodFor = (type: MethodType): ExerciseMethod => {
   if (type === '531') return { type: '531', trainingMax: 0, currentCycle: 1, currentWeek: 1, increment: 2.5 };
@@ -349,7 +349,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
 
         <div className="relative text-center mb-10">
           <div className="tech-frame relative w-28 h-28 mx-auto mb-7">
-            <div className="absolute inset-0 bg-primary/25 rounded-full blur-2xl animate-pulse-glow" />
+            <div className="absolute inset-0 bg-primary/25 rounded-full blur-2xl" />
             <BrandMark size={112} className="relative" />
           </div>
 
