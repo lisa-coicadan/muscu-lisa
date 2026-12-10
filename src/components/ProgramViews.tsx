@@ -321,7 +321,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
       <Screen title="Ton nouveau programme" subtitle="Vérifie chaque séance." onBack={back}>
         <input value={name} onChange={e => setName(e.target.value)} aria-label="Nom du programme" className="w-full bg-secondary rounded-xl min-h-[44px] px-3 text-base font-bold" />
         <SessionList types={draft} onChange={setDraft} simple={simple} openIds={draft.slice(0, 1).map(t => t.id)} />
-        <button className={ghost} onClick={() => setDraft(d => [...d, { id: `wt${Date.now()}`, name: '', color: WORKOUT_COLORS[d.length % WORKOUT_COLORS.length], exercises: [] }])}>+ Séance</button>
+        <button className={ghost} onClick={() => setDraft(d => [...d, { id: `wt${Date.now()}`, name: '', color: WORKOUT_COLORS[d.length % WORKOUT_COLORS.length], exercises: [] }])}>Ajouter une séance</button>
         <button className={cta} disabled={!name.trim() || draft.length === 0 || hasBlankCells(draft)} onClick={() => go(!simple && withMax.length > 0 ? 'tm' : 'activate')}>Continuer</button>
       </Screen>
     );

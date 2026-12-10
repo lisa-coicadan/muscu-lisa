@@ -58,7 +58,7 @@ describe('Réglages — séances repliées', () => {
     Element.prototype.scrollIntoView = vi.fn(); // absent de jsdom
     renderPanel();
     program();
-    fireEvent.click(screen.getByRole('button', { name: '+ Séance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une séance' }));
     expect(screen.getByRole('button', { name: 'Replier cette séance' })).toBeInTheDocument();
   });
 

@@ -21,7 +21,7 @@ interface Props {
 /** Réglage d'une méthode en pop-up, comme au premier démarrage : Training Max, puis ses réglages. */
 const MethodDialog = ({ open, exercise: ex, filledInitially, onChange, onWeekCycle, onValidate, onDismiss }: Props) => {
   const method = ex.method;
-  // Le Training Max doit être rempli (0 est permis) : sans lui, « Valider » reste grisé.
+  // Le Training Max doit être rempli (0 permis) : sans lui, « Valider » reste grisé.
   const [touched, setTouched] = useState(filledInitially);
   useEffect(() => { if (open) setTouched(filledInitially); }, [open, filledInitially]);
   if (!method) return null;
@@ -44,7 +44,7 @@ const MethodDialog = ({ open, exercise: ex, filledInitially, onChange, onWeekCyc
         <DialogTitle className="sr-only">Méthode de {ex.name}</DialogTitle>
         <DialogDescription className="sr-only">Training Max et réglages de la méthode</DialogDescription>
         <MethodCard exercise={draft} simple={false} onChange={patch} defaultFine={method.type !== 'cluster'} tmFilled={touched} />
-        {missing && <p className="text-center text-xs text-muted-foreground" role="status">Remplis le Training Max pour valider (0 est permis).</p>}
+        {missing && <p className="text-center text-xs text-muted-foreground" role="status">Remplis le Training Max pour valider.</p>}
         <button type="button" disabled={missing} onClick={onValidate} className="btn-neon touch-target w-full rounded-2xl py-3 font-semibold disabled:opacity-40">Valider</button>
       </DialogContent>
     </Dialog>

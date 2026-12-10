@@ -146,7 +146,7 @@ describe('Glissement de fermeture', () => {
     it('réglages modifiés : demande confirmation au lieu de fermer, même sur un coup sec', () => {
       const onClose = vi.fn();
       render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={onClose} />);
-      fireEvent.click(screen.getByRole('button', { name: '+ Séance' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ajouter une séance' }));
       swipe(screen.getByRole('heading', { name: 'Réglages' }), { to: 45, ms: 50 });
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getAllByRole('dialog').length).toBeGreaterThan(0);

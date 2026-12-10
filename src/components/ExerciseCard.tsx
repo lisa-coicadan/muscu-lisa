@@ -83,8 +83,8 @@ const ExerciseCard = ({
   const tags = [e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
   const close = () => { setOpen(false); setSub(null); };
 
-  const grey = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment], e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
-  const blue = [e.maxReps && 'Max de reps', e.dropset && 'Drop set'].filter(Boolean).join(' · ');
+  const grey = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment]].filter(Boolean).join(' · ');
+  const blue = [e.maxReps && 'Max de reps', e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
   const seg = (on: boolean) => `flex-1 min-h-11 rounded-lg text-sm font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
   const item = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
 
