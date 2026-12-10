@@ -7,7 +7,10 @@ import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exercis
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { comparisonKey } from '@/lib/statsPage';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
-import { Trash2, Share2, Plus, X, TrendingUp, TrendingDown, Minus, ChevronLeft } from 'lucide-react';
+import { Trash2, Share2, Plus, X, TrendingUp, TrendingDown, Minus, ChevronLeft, ChevronDown, Check, MoreHorizontal, Pencil } from 'lucide-react';
+import Collapse from './Collapse';
+import EquipmentSelect from './EquipmentSelect';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatLoad } from '@/lib/formatLoad';
 import { brandMarkSvg } from '@/lib/brandMark';
 import { sessionsBefore } from '@/lib/sessionOrder';
@@ -221,9 +224,12 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       ? progValues.reduce((sum, p) => sum + p.e1rmPct, 0) / progValues.length
       : 0;
 
+    // Règle de Lisa : le 1RM estimé pèse plus que le tonnage (+3 % de 1RM compense −10 % de
+    // tonnage). Score ≥ 1 : progression ; ≤ −1 : retrait ; entre les deux : stable.
+    const score = avg1RMDiff / 3 + volDiff / 10;
     let verdict: 'better' | 'similar' | 'below' = 'similar';
-    if (volDiff > 2 || avg1RMDiff > 1) verdict = 'better';
-    else if (volDiff < -2 || avg1RMDiff < -1) verdict = 'below';
+    if (score >= 1) verdict = 'better';
+    else if (score <= -1) verdict = 'below';
 
     return { volDiff: Math.round(volDiff * 10) / 10, avg1RMDiff: Math.round(avg1RMDiff * 10) / 10, verdict };
   }, [earlierSessions, data.bodyWeightLogs, session, totalVolume, progressions]);
@@ -822,17 +828,32 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     }
   };
 
-  // =========== EDIT MODE ===========
-  if (editing) {
+  // =========== EDIT LAYER (page qui arrive par-dessus le récap) ===========
+  const editLayer = editing ? (() => {
     const editGrouped = groupSets(editSets);
     const currentSnapshot = JSON.stringify({ editSets, editDuration, editMood, editDifficulty, editNotes, editDate, editExerciseDifficulty, editMethods });
     const dirty = currentSnapshot !== editInitial.current;
     const requestCancel = () => { if (dirty) setConfirmLeaveEdit(true); else cancelEdit(); };
+    const setForExercise = (exerciseId: string, patch: Partial<SetLog>) =>
+      setEditSets(prev => prev.map(st => st.exerciseId === exerciseId ? { ...st, ...patch } : st));
+    const addWarmupSet = (exerciseId: string, exerciseName: string) => {
+      const working = editSets.filter(s => s.exerciseId === exerciseId && !s.isWarmup);
+      const first = working[0];
+      const at = editSets.findIndex(s => s.exerciseId === exerciseId);
+      const next = [...editSets];
+      next.splice(at < 0 ? next.length : at, 0, {
+        exerciseId, exerciseName, setNumber: 1, reps: 5, weight: Math.round(((first?.weight || 0) * 0.5) / 2.5) * 2.5,
+        completed: true, isWarmup: true,
+      });
+      setEditSets(next);
+    };
+    const chip = (on: boolean) => `min-h-[44px] rounded-full px-3 text-sm font-semibold ${on ? 'bg-accent-blue/20 text-accent-blue' : 'bg-white/5 text-foreground'}`;
+    const itemCls = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
     return (
       <>
       <SwipeBackScreen
-        className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none"
-        under="calendar:month"
+        fixed
+        className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-0 animate-page-in motion-reduce:animate-none"
         onClose={cancelEdit}
         canClose={() => !dirty}
         onBlocked={() => setConfirmLeaveEdit(true)}
@@ -844,7 +865,6 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
         <p className="pj-sub" style={{ marginTop: 0 }}>Modifier la séance</p>
         <h1 className="pj-big truncate">{session.workoutTypeName}</h1>
-        <p className="pj-sub">Pas de chrono : tu corriges directement.</p>
 
         <div className="pj-sec" style={{ marginTop: 18 }}>Quand</div>
         <label className="pj-field">
@@ -873,52 +893,70 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           const isTemp = exerciseId.startsWith('edit-');
           const globalIndices = sets.map(s => editSets.indexOf(s));
           const detailsShown = !!detailsOpen[exerciseId];
+          const methodNow = editMethods[exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none');
+          const hasMethod = methodNow !== 'none';
+          const methodLabel = methodNow === '531' ? '5/3/1' : methodNow === 'cluster' ? 'Cluster' : methodNow === 'emom' ? 'EMOM' : '';
+          const allUnilateral = sets.every(s => s.unilateral);
           return (
             <div key={exerciseId} className="pj-exo">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
                 {isTemp ? (
                   <input
                     value={name}
                     onChange={e => updateEditExerciseName(exerciseId, e.target.value)}
-                    className="bg-transparent text-foreground font-bold outline-none flex-1 text-base min-h-[44px]"
+                    className="bg-transparent text-foreground font-bold outline-none flex-1 text-base min-h-[44px] min-w-0"
                     placeholder="Nom de l'exercice"
                   />
                 ) : (
-                  <h4>{name}</h4>
+                  <h4 className="flex-1 min-w-0">{name}</h4>
                 )}
-                <button onClick={() => removeExercise(exerciseId)} className="pj-ico" style={{ color: 'hsl(var(--muted-foreground))' }} aria-label={`Retirer l'exercice ${name}`}>
-                  <Trash2 size={18} />
-                </button>
+                {hasMethod && <span className="text-sm font-semibold text-[#ff1fa9]">{methodLabel}</span>}
+                <Popover>
+                  <PopoverTrigger className="touch-target flex shrink-0 items-center justify-center text-muted-foreground active:scale-95" aria-label={`Options de ${name}`}>
+                    <MoreHorizontal size={20} />
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-64 space-y-1 p-1.5" onOpenAutoFocus={ev => ev.preventDefault()}>
+                    <div className="flex min-h-11 items-center justify-between px-2 text-sm">
+                      <span className="text-muted-foreground">Matériel</span>
+                      <EquipmentSelect compact exerciseName={name} value={sets[0].equipment} onChange={v => setForExercise(exerciseId, { equipment: v })} />
+                    </div>
+                    <button type="button" aria-pressed={allUnilateral} onClick={() => setForExercise(exerciseId, { unilateral: allUnilateral ? undefined : true })} className={`${itemCls} ${allUnilateral ? 'text-accent-blue' : ''}`}>
+                      Unilatéral {allUnilateral && <Check size={16} />}
+                    </button>
+                    {!simple && !isTemp && (
+                      <div className="flex flex-wrap gap-1 px-1 pt-1" role="group" aria-label={`Méthode, ${name}`}>
+                        {([['531', '5/3/1'], ['cluster', 'Cluster'], ['emom', 'EMOM']] as const).map(([m, label]) => (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={methodNow === m}
+                            onClick={() => setEditMethods(prev => ({ ...prev, [exerciseId]: methodNow === m ? 'none' : m }))}
+                            className={`min-h-11 rounded-full border px-3 text-sm ${methodNow === m ? 'border-[#ff1fa9] bg-[#ff1fa9]/10 text-[#ff1fa9]' : 'border-border text-foreground'}`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button type="button" onClick={() => removeExercise(exerciseId)} className={`${itemCls} font-bold text-destructive`}>
+                      <span className="flex items-center gap-2"><Trash2 size={16} /> Supprimer l’exercice</span>
+                    </button>
+                  </PopoverContent>
+                </Popover>
               </div>
-              {!simple && !isTemp && (
-                <label className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                  Méthode
-                  <select
-                    value={editMethods[exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none')}
-                    onChange={e => setEditMethods(prev => ({ ...prev, [exerciseId]: e.target.value as 'none' | '531' | 'cluster' | 'emom' }))}
-                    aria-label={`Méthode, ${name}`}
-                    className="pj-select text-sm"
-                  >
-                    <option value="none">Normal</option>
-                    <option value="531">5/3/1</option>
-                    <option value="cluster">Cluster</option>
-                    <option value="emom">EMOM</option>
-                  </select>
-                </label>
-              )}
               {simple ? null : ratesEachSet(name, data.forceExercises) ? (
                 (() => {
                   const rated = sets.filter(s => !s.isWarmup && s.rpe !== undefined).map(s => s.rpe!);
                   if (rated.length === 0) return null;
                   const avg = Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10;
-                  return <p className="text-[11px] text-accent-blue font-medium mt-2">RPE moyen des séries : {formatRpe(avg)}/10</p>;
+                  return <p className="text-[11px] text-accent-blue font-medium mt-1">RPE moyen des séries : {formatRpe(avg)}/10</p>;
                 })()
               ) : (
                 <RpeSlider
                   value={editExerciseDifficulty[exerciseId]}
                   onChange={rpe => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: rpe }))}
                   label={`RPE, ${name}`}
-                  className="mt-2 py-1"
+                  className="mt-1 py-1"
                 />
               )}
               {sets.map((s, localIdx) => {
@@ -926,7 +964,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                 return (
                   <div key={gi}>
                     <div className="pj-eset">
-                      <span className="s">S{localIdx + 1}</span>
+                      <span className="s">{s.isWarmup ? 'É' : `S${localIdx + 1}`}</span>
                       <input
                         type="text"
                         inputMode="decimal"
@@ -957,50 +995,52 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                         Échec{getPlannedReps(s) !== undefined ? ` · moins de ${getPlannedReps(s)} rep${getPlannedReps(s)! > 1 ? 's' : ''}` : ''}
                       </p>
                     )}
-                    {detailsShown && (
-                      <div className="flex items-center gap-3 flex-wrap mt-1.5 pl-10 pb-1">
-                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground min-h-[32px]">
-                          <input type="checkbox" checked={!!s.isWarmup} onChange={e => updateEditSetTags(gi, { isWarmup: e.target.checked ? true : undefined })} className="w-4 h-4 accent-muted-foreground" />
-                          Échauffement
-                        </label>
-                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground min-h-[32px]">
-                          <input type="checkbox" checked={!!s.dropSetStage} onChange={e => updateEditSetTags(gi, { dropSetStage: e.target.checked ? 1 : undefined })} className="w-4 h-4 accent-accent-blue" />
-                          Drop set
-                        </label>
-                        <label className="flex items-center gap-1.5 text-xs text-muted-foreground min-h-[32px]">
-                          <input type="checkbox" checked={!!s.unilateral} onChange={e => updateEditSetTags(gi, { unilateral: e.target.checked ? true : undefined })} className="w-4 h-4 accent-accent-blue" />
-                          Unilatéral
-                        </label>
-                        <select
-                          value={s.equipment ?? ''}
-                          onChange={e => updateEditSetTags(gi, { equipment: e.target.value === '' ? undefined : e.target.value as ExerciseEquipment })}
-                          className="pj-select text-xs"
-                          aria-label={`Équipement série ${localIdx + 1}, ${name}`}
-                        >
-                          <option value="">Équipement —</option>
-                          {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
-                            <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-                          ))}
-                        </select>
-                        {!simple && ratesEachSet(name, data.forceExercises) && !s.isWarmup && (
-                          <RpeSlider
-                            value={s.rpe}
-                            onChange={rpe => updateEditSetTags(gi, { rpe })}
-                            label={`RPE série ${localIdx + 1}, ${name}`}
-                            className="mt-1.5 py-1 w-full"
-                          />
-                        )}
-                      </div>
-                    )}
                   </div>
                 );
               })}
               <button onClick={() => addEditSet(exerciseId, name)} className="pj-more">
                 <Plus size={14} /> Ajouter une série
               </button>
-              <button onClick={() => setDetailsOpen(prev => ({ ...prev, [exerciseId]: !prev[exerciseId] }))} className="pj-more" style={{ color: 'hsl(var(--muted-foreground))' }} aria-expanded={detailsShown}>
-                Détails des séries : échauffement, drop set, matériel
+              <button
+                onClick={() => setDetailsOpen(prev => ({ ...prev, [exerciseId]: !prev[exerciseId] }))}
+                className="pj-more"
+                aria-expanded={detailsShown}
+              >
+                Détails des séries
+                <ChevronDown size={16} className={`transition-transform duration-300 motion-reduce:transition-none ${detailsShown ? 'rotate-180' : ''}`} />
               </button>
+              <Collapse open={detailsShown}>
+                <div className="pt-1 pb-1">
+                  {hasMethod && (
+                    <button onClick={() => addWarmupSet(exerciseId, name)} className="pj-more">
+                      <Plus size={14} /> Ajouter une série d’échauffement
+                    </button>
+                  )}
+                  {sets.map((s, localIdx) => {
+                    const gi = globalIndices[localIdx];
+                    return (
+                      <div key={gi} className="mt-2">
+                        <p className="text-xs text-muted-foreground mb-1">{s.isWarmup ? 'Échauffement' : `Série ${localIdx + 1}`}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {!hasMethod && (
+                            <button aria-pressed={!!s.isWarmup} onClick={() => updateEditSetTags(gi, { isWarmup: s.isWarmup ? undefined : true })} className={chip(!!s.isWarmup)}>Échauffement</button>
+                          )}
+                          <button aria-pressed={!!s.dropSetStage} onClick={() => updateEditSetTags(gi, { dropSetStage: s.dropSetStage ? undefined : 1 })} className={chip(!!s.dropSetStage)}>Drop set</button>
+                          <button aria-pressed={!!s.unilateral} onClick={() => updateEditSetTags(gi, { unilateral: s.unilateral ? undefined : true })} className={chip(!!s.unilateral)}>Unilatéral</button>
+                        </div>
+                        {!simple && ratesEachSet(name, data.forceExercises) && !s.isWarmup && (
+                          <RpeSlider
+                            value={s.rpe}
+                            onChange={rpe => updateEditSetTags(gi, { rpe })}
+                            label={`RPE série ${localIdx + 1}, ${name}`}
+                            className="mt-1 py-1"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </Collapse>
             </div>
           );
         })}
@@ -1018,10 +1058,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           placeholder="Comment s'est passée la séance ?"
           className="pj-ta"
         />
+        <div className="pj-dock-in">
+          <button onClick={saveEdit} className="btn-neon">Enregistrer</button>
+        </div>
       </SwipeBackScreen>
-      <div className="pj-dock">
-        <button onClick={saveEdit} className="btn-neon">Enregistrer</button>
-      </div>
       {confirmLeaveEdit && (
         <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setConfirmLeaveEdit(false)}>
           <div role="dialog" aria-modal="true" aria-label="Quitter sans enregistrer ?" className="popup-card" onClick={e => e.stopPropagation()}>
@@ -1036,7 +1076,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       )}
       </>
     );
-  }
+  })() : null;
 
   // =========== READ-ONLY MODE ===========
   const feelingText = describeFeeling(sessionFeeling);
@@ -1063,7 +1103,6 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </button>
         <div className="flex items-center">
           <button onClick={handleShare} className="pj-ico" title="Partager le récap" aria-label="Partager le récap"><Share2 size={20} /></button>
-          <button onClick={enterEditMode} className="pj-txtb" aria-label="Modifier la séance">Modifier</button>
         </div>
       </div>
 
@@ -1076,15 +1115,21 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <div><small>Séries</small><strong>{completedSets.length}</strong></div>
           <div><small>Durée</small><strong>{session.duration ? `${session.duration} min` : '—'}</strong></div>
         </div>
-        {overallComparison && (
-          <div
-            className="pj-cmp"
-            style={{ color: overallComparison.verdict === 'better' ? 'hsl(var(--success))' : overallComparison.verdict === 'below' ? 'hsl(var(--destructive))' : 'hsl(var(--muted-foreground))' }}
-          >
-            {overallComparison.verdict === 'better' ? '↗ Meilleure que la précédente' : overallComparison.verdict === 'below' ? '↘ En dessous de la précédente' : '= Similaire à la précédente'}
-            {' · '}Volume {overallComparison.volDiff > 0 ? '+' : ''}{overallComparison.volDiff} % · 1RM moy. {overallComparison.avg1RMDiff > 0 ? '+' : ''}{overallComparison.avg1RMDiff} %
-          </div>
-        )}
+        {overallComparison && (() => {
+          const tone = (n: number) => n > 0 ? 'hsl(var(--success))' : n < 0 ? 'hsl(var(--destructive))' : 'hsl(var(--muted-foreground))';
+          const sign = (n: number) => `${n > 0 ? '+' : ''}${n} %`;
+          return (
+            <div className="pj-cmp">
+              <div style={{ color: overallComparison.verdict === 'better' ? 'hsl(var(--success))' : overallComparison.verdict === 'below' ? 'hsl(var(--destructive))' : 'hsl(var(--muted-foreground))' }}>
+                {overallComparison.verdict === 'better' ? '↗ Meilleure que la précédente' : overallComparison.verdict === 'below' ? '↘ En dessous de la précédente' : '= Similaire à la précédente'}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-4">
+                <span style={{ color: tone(overallComparison.volDiff) }}>Volume {sign(overallComparison.volDiff)}</span>
+                <span style={{ color: tone(overallComparison.avg1RMDiff) }}>1RM moy. {sign(overallComparison.avg1RMDiff)}</span>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       <div className="pj-sec">Exercices</div>
@@ -1151,18 +1196,23 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       {feelingText && (
         <div className="pj-info">
           <span className="text-muted-foreground">Forme</span>
-          <b className={isWeakSession(session) ? 'text-warning' : 'text-foreground'}>{feelingText}</b>
+          <div className="text-right">
+            <b className={isWeakSession(session) ? 'text-warning' : 'text-foreground'}>{feelingText.split(' · ')[0]}</b>
+            {feelingText.includes(' · ') && <div className="text-xs text-muted-foreground mt-0.5">{feelingText.split(' · ').slice(1).join(' · ')}</div>}
+          </div>
         </div>
       )}
       {session.notes && <div className="pj-note"><p className="text-xs text-muted-foreground mb-1">Notes</p>{session.notes}</div>}
 
       {onAddAnother && (
-        <button onClick={onAddAnother} className="pj-ghost">Ajouter une autre séance ce jour</button>
+        <button onClick={onAddAnother} className="pj-btn btn-neon">Ajouter une autre séance ce jour</button>
       )}
+      <button onClick={enterEditMode} className="pj-btn pj-blue" aria-label="Modifier la séance"><Pencil size={18} /> Modifier</button>
       {onDelete && (
         <button onClick={() => setShowConfirm(true)} className="pj-danger" title="Supprimer la séance">Supprimer la séance</button>
       )}
     </SwipeBackScreen>
+    {editLayer}
     </>
   );
 };
