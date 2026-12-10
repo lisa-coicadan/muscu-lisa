@@ -114,7 +114,8 @@ const MethodCard = ({ exercise, simple, onChange, defaultFine = false, tmFilled 
 
   return (
     <section className="glass-card p-4" aria-label={exercise.name}>
-      <h3 className="mb-2 font-semibold text-foreground">{exercise.name} <span className="text-xs font-normal text-[#ff1fa9]">{METHOD_LABELS[exercise.method]}</span></h3>
+      <p className="text-2xl font-extrabold leading-tight text-[#ff1fa9]">{METHOD_LABELS[exercise.method]}</p>
+      <h3 className="mb-2 font-semibold text-foreground">{exercise.name}</h3>
       <Row label="Training Max">
         <Decimal value={method.trainingMax} showZero={tmFilled} onChange={v => onChange({ trainingMax: v })} label={`Training Max : ${exercise.name}`} />
         <span className="w-6 text-sm text-muted-foreground">kg</span>
