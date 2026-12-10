@@ -33,7 +33,7 @@ const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES, resolve = t
 describe('onboarding — Prochaine séance en Cluster', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
-  it('uniforme : reps à gauche, charge à droite ; Wave Loading : « 2 à … kg - 2 à … kg - 1 à … kg - 1 à … kg »', () => {
+  it('uniforme : reps à gauche, charge à droite ; Wave Loading : « 2 85 kg - 2 87,5 kg - 1 90 kg - 1 92,5 kg » (sans « à »)', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\nDips en cluster');
@@ -42,7 +42,7 @@ describe('onboarding — Prochaine séance en Cluster', () => {
     const first = () => within(u.getByRole('group', { name: 'Prochaine séance' })).getAllByRole('listitem')[0].textContent;
     expect(first()).toMatch(/^2 - 2 - 2à \d/);
     fireEvent.click(u.getByRole('radio', { name: /Wave Loading/ }));
-    expect(first()).toMatch(/^2 à [\d,]+ kg-2 à [\d,]+ kg-1 à [\d,]+ kg-1 à [\d,]+ kg$/);
+    expect(first()).toMatch(/^2 [\d,]+ kg-2 [\d,]+ kg-1 [\d,]+ kg-1 [\d,]+ kg$/);
   });
 });
 

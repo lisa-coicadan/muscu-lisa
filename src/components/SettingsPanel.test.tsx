@@ -22,7 +22,13 @@ const renderPanel = () => {
 const advanced = () => fireEvent.click(screen.getByRole('tab', { name: 'Paramètres avancés' }));
 const row = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const closeSheet = () => fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
-const pickMode = (name: string) => { row(/^Mode d’utilisation/); fireEvent.click(screen.getByRole('radio', { name })); closeSheet(); };
+// Passer en Simple demande d'abord confirmation : on la valide ici (le pop-up a son propre test plus bas).
+const pickMode = (name: string) => {
+  row(/^Mode d’utilisation/);
+  fireEvent.click(screen.getByRole('radio', { name }));
+  if (name === 'Simple') fireEvent.click(screen.getByRole('button', { name: 'Passer en Simple' }));
+  closeSheet();
+};
 const program = () => fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
 
 describe('Réglages — séances repliées', () => {
@@ -87,6 +93,24 @@ describe('Réglages — export de la sauvegarde', () => {
     expect(navigator.share).toHaveBeenCalledTimes(1);
     Reflect.deleteProperty(navigator, 'share');
     Reflect.deleteProperty(navigator, 'canShare');
+  });
+});
+
+describe('Réglages — confirmation avant le mode Simple', () => {
+  it('demande confirmation et dit ce qui disparaît ; « Rester en Complet » ne change rien', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={{ ...data, workoutTypes: [{ id: 'wt1', name: 'Push', color: 'x', exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1, increment: 2.5 } }] }] } as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    advanced();
+    row(/^Mode d’utilisation/);
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    expect(screen.getByText('Passer en mode Simple ?')).toBeInTheDocument();
+    expect(screen.getByText(/1 exercice en méthode/)).toBeInTheDocument();
+    expect(screen.getByText(/Squat \(5\/3\/1\)/)).toBeInTheDocument();
+    expect(screen.getByText('Le suivi du RPE série par série et le ressenti')).toBeInTheDocument();
+    expect(onUpdateData).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Rester en Complet' }));
+    expect(onUpdateData).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: 'Complet' })).toHaveAttribute('aria-checked', 'true');
   });
 });
 

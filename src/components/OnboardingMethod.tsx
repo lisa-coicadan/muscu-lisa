@@ -77,7 +77,7 @@ const NextSession = ({ method }: { method: ReturnType<typeof methodFor> }) => {
               {l.steps.map((st, k) => (
                 <span key={k} className="whitespace-nowrap">
                   {k > 0 && <span className="mr-2 text-foreground">-</span>}
-                  <span className="text-xl text-foreground">{st.reps}</span> <span className="text-[#ff1fa9]">à {st.weight}</span>
+                  <span className="text-xl text-foreground">{st.reps}</span> <span className="text-[#ff1fa9]">{st.weight}</span>
                 </span>
               ))}
             </li>

@@ -25,6 +25,7 @@ import { toast } from '@/hooks/use-toast';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 import './onboarding.css';
 import SwipeBackScreen from './SwipeBackScreen';
+import SimpleModeDialog from './SimpleModeDialog';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
 import { isDeloadAvailable, getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
@@ -71,8 +72,14 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   // Méthodes mises de côté par le passage en Simple : Simple efface tout de suite les méthodes des
   // exercices affichés, un retour immédiat en Complet les remet (src/lib/experienceMode.ts).
   const [methodsBackup, setMethodsBackup] = useState<Record<string, ExerciseMethod>>(data.methodsBackup ?? {});
+  const [askSimple, setAskSimple] = useState(false);
   const chooseMode = (mode: ExperienceMode) => {
     if (mode === experienceMode) return;
+    if (mode === 'simple') { setAskSimple(true); return; } // on prévient de ce qui disparaît avant de basculer
+    applyMode(mode);
+  };
+  const applyMode = (mode: ExperienceMode) => {
+    setAskSimple(false);
     // Le choix s'applique tout de suite dans toute l'app (écran Séance compris), sans attendre
     // « Enregistrer » : on transforme à la fois ce qui est déjà enregistré et ce qui est en cours
     // de modification ici.
@@ -632,6 +639,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           {section === 'mode' && (<>
             <h2 className="text-2xl font-bold text-foreground text-center mb-5">Mode d’utilisation</h2>
             <ModeCards value={experienceMode} onChange={chooseMode} />
+            <SimpleModeDialog open={askSimple} workoutTypes={workoutTypes} onConfirm={() => applyMode('simple')} onCancel={() => setAskSimple(false)} />
           </>)}
           {section === 'profile' && (<>
             <h2 className="text-2xl font-bold text-foreground text-center mb-5">Profil</h2>

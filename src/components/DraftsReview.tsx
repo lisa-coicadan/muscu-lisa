@@ -65,7 +65,7 @@ const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange:
               >
                 Ajouter
               </button>
-              <button className="touch-target px-3 text-sm text-muted-foreground" onClick={() => onChange(dropRejectedLine(session, line))}>Supprimer</button>
+              <button className="touch-target px-3 text-sm font-semibold text-destructive" onClick={() => onChange(dropRejectedLine(session, line))}>Supprimer</button>
             </div>
           </li>
         ))}
