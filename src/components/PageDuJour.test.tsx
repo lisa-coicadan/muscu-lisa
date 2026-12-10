@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import CalendarTab from './CalendarTab';
 import SessionDetailView from './SessionDetailView';
 import { DEFAULT_APP_DATA, SessionLog, AppData } from '@/lib/types';
@@ -65,6 +65,8 @@ describe('Récap : bandeau de comparaison et boutons', () => {
     expect(screen.getByRole('button', { name: 'Partager le récap' })).toBeInTheDocument();
     const edit = screen.getByRole('button', { name: 'Modifier la séance' });
     expect(edit).toHaveClass('pj-btn');
+    // « Modifier » est au-dessus de « Ajouter une autre séance ce jour »
+    expect(edit.compareDocumentPosition(screen.getByRole('button', { name: 'Ajouter une autre séance ce jour' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ajouter une autre séance ce jour' })).toHaveClass('pj-btn', 'btn-neon');
   });
 
@@ -100,34 +102,47 @@ describe('Modifier une séance passée', () => {
     expect(onUpdate.mock.calls[0][0].date).toBe('2026-03-12');
   });
 
-  it('on peut ajouter une méthode après coup', () => {
+  it('choisir une méthode ouvre le pop-up du Training Max, comme dans les Réglages', () => {
     const onUpdate = open();
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cluster' }));
+    expect(screen.getByRole('dialog', { name: /Méthode de Développé couché/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Training Max : Développé couché'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }));
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
-    expect(onUpdate.mock.calls[0][0].sets[0].methodUsed).toBe('cluster');
+    const saved = onUpdate.mock.calls[0][0];
+    expect(saved.sets[0].methodUsed).toBe('cluster');
+    expect(saved.methodSettings.ex1).toMatchObject({ type: 'cluster', trainingMax: 100 });
   });
 
-  it('« Détails des séries » se déplie et se replie', async () => {
+  it('le menu ⋯ est celui des Réglages : matériel, unilatéral, drop set, méthodes, reps / au temps, supprimer', () => {
     open();
-    const toggle = screen.getByRole('button', { name: /Détails des séries/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'Drop set' })).not.toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('button', { name: 'Drop set' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
+    ['Unilatéral', 'Drop set', '5/3/1', 'Cluster', 'EMOM', 'Reps', 'Au temps', 'Max de reps', 'Supprimer l’exercice']
+      .forEach(t => expect(screen.getByRole(t === 'Reps' || t === 'Au temps' ? 'radio' : 'button', { name: new RegExp(t) })).toBeInTheDocument());
+    expect(screen.queryByText(/Détails des séries/)).not.toBeInTheDocument();
   });
 
-  it('un exercice en méthode propose une série d’échauffement dédiée, pas une case', async () => {
-    const onUpdate = open();
+  it('« Au temps » change l’unité de la série en « sec »', () => {
+    open();
+    expect(screen.getByLabelText(/Répétitions série 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cluster' }));
-    fireEvent.click(screen.getByRole('button', { name: /Détails des séries/ }));
-    expect(screen.queryByRole('button', { name: 'Échauffement' })).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: /série d’échauffement/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
-    const sets = onUpdate.mock.calls[0][0].sets;
-    expect(sets[0]).toMatchObject({ isWarmup: true, weight: 20 });
+    fireEvent.click(screen.getByRole('radio', { name: 'Au temps' }));
+    expect(screen.getByLabelText(/Secondes série 1/)).toBeInTheDocument();
+  });
+
+  it('la corbeille rouge retire la série avec une petite animation', () => {
+    vi.useFakeTimers();
+    try {
+      const onUpdate = open();
+      fireEvent.click(screen.getByRole('button', { name: 'Ajouter une série' }));
+      fireEvent.click(screen.getAllByRole('button', { name: /Supprimer la série 2/ })[0]);
+      expect(screen.getByLabelText(/Poids série 2/).closest('.row-leaving')).not.toBeNull();
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(screen.queryByLabelText(/Poids série 2/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+      expect(onUpdate.mock.calls[0][0].sets).toHaveLength(1);
+    } finally { vi.useRealTimers(); }
   });
 
   it('sans toucher à la méthode, rien n’est ajouté', () => {

@@ -50,6 +50,7 @@ import CheckPulse, { Pulse } from './CheckPulse';
 import SavedCheckOverlay from './SavedCheckOverlay';
 import SessionHomeList from './SessionHomeList';
 import SwipeBackScreen from './SwipeBackScreen';
+import UndoToast from './UndoToast';
 import LeaveConfirmDialog from './LeaveConfirmDialog';
 import RememberedScreen from './RememberedScreen';
 import ExerciseMenu, { ExerciseMenuAction } from './ExerciseMenu';
@@ -777,6 +778,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
   // Poids enregistré depuis le rappel : 6 secondes pour annuler si c'était un faux geste.
   const [weightUndo, setWeightUndo] = useState<{ previous: AppData['bodyWeightLogs']; weight: number } | null>(null);
+  const [weightLeaving, setWeightLeaving] = useState(false);
   const weightUndoTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(weightUndoTimer.current), []);
   const undoSavedWeight = () => {
@@ -2259,18 +2261,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </div>
           );
         })()}
-        {weightUndo && (
-          <div role="status" className="popup-card popup-wide popup-toast mb-4">
-            <span className="text-sm text-foreground">Poids enregistré : {String(weightUndo.weight).replace('.', ',')} kg</span>
-            <button onClick={undoSavedWeight} className="min-h-[3rem] px-4 font-bold text-accent-blue">Annuler</button>
-          </div>
-        )}
-        {data.draftSession && draftDiscardPending && (
-          <div role="status" className="popup-card popup-wide popup-toast mb-4">
-            <span className="text-sm text-foreground">Séance abandonnée</span>
-            <button onClick={undoDiscardDraftSession} className="min-h-[3rem] px-4 font-bold text-accent-blue">Annuler</button>
-          </div>
-        )}
+        <UndoToast
+          open={!!weightUndo || (!!data.draftSession && draftDiscardPending)}
+          message={weightUndo ? `Poids enregistré : ${String(weightUndo.weight).replace('.', ',')} kg` : 'Séance abandonnée'}
+          onUndo={weightUndo ? undoSavedWeight : undoDiscardDraftSession}
+        />
 
         {/* Logging retroactively from a specific Calendar day — without this banner, this
             screen looks identical to the normal "start a session" picker, so there's no
@@ -2318,7 +2313,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         {/* Bodyweight-update reminder — ~monthly, non-blocking, only ever shown here (never
             mid-set) since this screen is the one moment where she isn't already mid-session.
             See src/lib/bodyweightReminder.ts for the trigger/snooze logic. */}
-        {showBodyweightReminder && (() => {
+        {(showBodyweightReminder || weightLeaving) && (() => {
           const latest = data.bodyWeightLogs?.length
             ? [...data.bodyWeightLogs].sort((a, b) => b.date.localeCompare(a.date))[0].weight
             : undefined;
@@ -2335,13 +2330,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             const newLog = { date: new Date().toISOString().split('T')[0], weight };
             onUpdateData({ bodyWeightLogs: [...(data.bodyWeightLogs || []), newLog] });
             setWeightUndo({ previous: data.bodyWeightLogs, weight });
+            setWeightLeaving(true);
+            setTimeout(() => setWeightLeaving(false), 380);
             clearTimeout(weightUndoTimer.current);
             weightUndoTimer.current = setTimeout(() => setWeightUndo(null), 6000);
             setBodyweightDraft('');
             setBodyweightEdited(false);
           };
           return (
-            <div className="popup-card popup-wide popup-mini mb-4">
+            <div className={`popup-card popup-wide popup-mini mb-4 ${weightLeaving ? 'popup-leaving' : ''}`}>
               <div className="flex items-center justify-between">
                 <p className="text-[0.9375rem] font-bold text-foreground">Poids à jour ?</p>
                 <button

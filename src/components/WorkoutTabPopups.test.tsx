@@ -60,6 +60,7 @@ describe('Poids enregistré : 6 secondes pour annuler', () => {
     expect(screen.getByText('Poids enregistré : 62,4 kg')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(onUpdate.mock.calls.at(-1)![0].bodyWeightLogs).toEqual([{ date: '2020-01-01', weight: 62.4 }]);
+    act(() => { vi.advanceTimersByTime(600); });
     expect(screen.queryByText(/Poids enregistré/)).not.toBeInTheDocument();
   });
 
@@ -69,6 +70,7 @@ describe('Poids enregistré : 6 secondes pour annuler', () => {
     act(() => { vi.advanceTimersByTime(5900); });
     expect(screen.getByText(/Poids enregistré/)).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(200); });
+    act(() => { vi.advanceTimersByTime(500); });
     expect(screen.queryByText(/Poids enregistré/)).not.toBeInTheDocument();
   });
 });

@@ -238,6 +238,9 @@ export interface SessionLog {
   isDeload?: boolean;
   // Photo du prévu au démarrage. Absente des séances d'avant : jamais reconstituée.
   plan?: PlannedExercise[];
+  // Réglages d'une méthode (Training Max, cycle, semaine…) saisis en corrigeant cette séance
+  // après coup, par exercice. Purement informatif : ne touche jamais au programme actuel.
+  methodSettings?: Record<string, ExerciseMethod>;
 }
 
 // Snapshot of an in-progress (not yet saved) session, written continuously while she's
