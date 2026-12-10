@@ -29,6 +29,8 @@ import SimpleModeDialog from './SimpleModeDialog';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
 import { isDeloadAvailable, getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
+import { currentChannel } from '@/lib/appChannel';
+import { readAppVersion } from '@/lib/appVersion';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
@@ -868,6 +870,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
 
             <div className="rounded-3xl bg-secondary/50 p-4">
             <p className="text-sm font-semibold text-foreground mb-2">Mise à jour</p>
+            <p className="text-sm text-foreground mb-2">
+              Numéro de version : <span className="font-semibold" data-testid="app-version">v{readAppVersion(currentChannel()) || '?'}</span>
+            </p>
             <button
               onClick={handleForceUpdate}
               className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl min-h-[48px] text-sm font-medium active:scale-95 transition-transform"

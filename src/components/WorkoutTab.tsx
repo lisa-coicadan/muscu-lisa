@@ -1,4 +1,6 @@
 import DurationWheels from './DurationWheels';
+import { currentChannel } from '@/lib/appChannel';
+import { readAppVersion } from '@/lib/appVersion';
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
 import { comparisonKey } from '@/lib/statsPage';
 import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise } from '@/lib/types';
@@ -72,15 +74,8 @@ interface WorkoutTabProps {
 
 type Mode = 'select' | 'recap' | 'summary' | 'settings' | 'history' | 'cardio' | 'testMaxSetup';
 
-// "1.0.0" -> "1.0" (patch caché, voir vite.config.ts pour l'injection du meta tag et
-// .claude/hooks/version-bump/ pour l'incrémentation auto à chaque commit) — sert à
-// vérifier à distance quelle version un appareil fait vraiment tourner.
-const APP_VERSION = document
-  .querySelector('meta[name="app-version"]')
-  ?.getAttribute('content')
-  ?.split('.')
-  .slice(0, 2)
-  .join('.');
+// Version affichée : voir src/lib/appVersion.ts. En production elle est dans Réglages > Avancé > Mise à jour.
+const APP_VERSION = currentChannel() === 'dev' ? readAppVersion('dev') : '';
 
 export const CARDIO_ACTIVITY_TYPES: { type: CardioActivityType; icon: typeof Footprints }[] = [
   { type: 'Course à pied', icon: Footprints },

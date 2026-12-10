@@ -20,6 +20,7 @@ const appVersion = JSON.parse(
 // APP_CHANNEL permet d'essayer la version « Muscu DEV » en local.
 const channel: AppChannel = process.env.APP_CHANNEL === "dev" ? "dev" : channelFromVercel(process.env.VERCEL_ENV);
 const identity = appIdentity(channel);
+const prodRelease = (JSON.parse(fs.readFileSync(path.resolve(__dirname, "release.json"), "utf-8")).lastProd as number) + 1; // numéro de la mise en production en cours (voir dev-gate/guard-push-post.mjs)
 let outDir = "dist";
 
 export default defineConfig(() => ({
@@ -48,7 +49,7 @@ export default defineConfig(() => ({
       transformIndexHtml(html: string) {
         return applyIdentityToHtml(html, channel).replace(
           "<head>",
-          `<head>\n    <meta name="app-build-id" content="${buildId}" />\n    <meta name="app-version" content="${appVersion}" />`
+          `<head>\n    <meta name="app-build-id" content="${buildId}" />\n    <meta name="app-version" content="${appVersion}" />\n    <meta name="app-release" content="${prodRelease}" />`
         );
       },
     },

@@ -1831,6 +1831,23 @@ Vu à l'écran dans le navigateur d'ordinateur, sur une séance de la démo sans
 
 Fichiers : `src/lib/shareCard.ts`, `src/lib/shareCard.test.ts`, `src/components/SessionDetailView.tsx`
 
+### T89 · Numéro de version : 2.6 sur dev, 2.1.6 en production, déplacé dans les réglages
+
+Nouvelle numérotation, qui repart à 2.0. Sur « Muscu DEV » : `v2.1`, `v2.2`… (+1 à chaque commit), toujours affiché en haut de l'onglet Séance. En production : `v2.<n° de mise en prod>.<n° de version d'essai>` (ex. 1re mise en prod envoyée à la 6e version d'essai : `v2.1.6`). En production il n'est plus en haut de Séance : il se lit dans Réglages > Avancé > Sauvegarde et mise à jour > Mise à jour, au-dessus de « Forcer la mise à jour ». Le compteur de mises en prod (`release.json`) avance tout seul après chaque envoi réussi en production. Vérifié seulement par les tests automatiques, pas vu à l'écran.
+
+À faire sur le téléphone, une fois envoyé sur « Muscu DEV » :
+1. Onglet Séance : le numéro (ex. v2.1) est à côté du titre.
+2. Réglages > Avancé > Sauvegarde et mise à jour : « Numéro de version : v2.1 » au-dessus de « Forcer la mise à jour ».
+3. Le bouton « Forcer la mise à jour » marche toujours.
+4. (Après l'envoi en production) le numéro a trois parties, ex. v2.1.6, et n'est plus en haut de Séance.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
+Fichiers : `src/lib/appVersion.ts`, `src/components/SettingsPanel.tsx`, `src/components/WorkoutTab.tsx`, `vite.config.ts`, `release.json`, `.claude/hooks/dev-gate/guard-push-post.mjs`
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
