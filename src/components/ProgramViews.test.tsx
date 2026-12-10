@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, within, render, screen } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { DEFAULT_APP_DATA, AppData } from '@/lib/types';
 
@@ -83,6 +84,45 @@ describe('Options d’un exercice en icône', () => {
   });
 });
 
+describe('Nouveau programme : notes de test complètes', () => {
+  it('lit tous les cas (méthodes, « ou », manquants, non reconnu) et mène jusqu’à « Activer »', () => {
+    const notes = readFileSync('donnees-test/notes-test-onboarding.txt', 'utf8');
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Nouveau programme');
+    click(/je l’importe de mes notes/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: notes } });
+    click('Lire mes notes');
+    expect(screen.getByText('Vérifions ensemble')).toBeInTheDocument();
+    expect(screen.getByText('Lignes à corriger')).toBeInTheDocument();
+    expect(screen.getAllByText('Configuré à la page suivante').length).toBe(4);
+    expect(screen.getByText('Tu avais écrit 8-10 reps')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+    // Tout régler : lignes à corriger supprimées, un choix pour chaque « ou », matériel confirmé, reps manquantes remplies.
+    screen.queryAllByText('Supprimer').forEach(b => fireEvent.click(b));
+    for (let tour = 0; tour < 3; tour++) { // le matériel n'est demandé qu'après le choix « A ou B » : plusieurs tours
+    screen.queryAllByRole('radiogroup').forEach(g => {
+      const radios = within(g).queryAllByRole('radio');
+      if (radios.length && radios.every(r => r.getAttribute('aria-checked') === 'false')) fireEvent.click(radios[0]);
+    });
+    screen.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
+    screen.queryAllByRole('button', { name: /^Max de reps : / }).forEach(b => fireEvent.click(b));
+    }
+    // « Max dips ou max tractions » n'a pas de séries : on en met 3 (le « max de reps » est déjà compris).
+    screen.queryAllByLabelText(/^Séries : /).forEach(i => { if (!(i as HTMLInputElement).value) fireEvent.change(i, { target: { value: '3' } }); });
+    expect(screen.getByRole('button', { name: 'Continuer' })).not.toBeDisabled();
+    click('Continuer');
+    expect(screen.getByText('Ton nouveau programme')).toBeInTheDocument(); // écran de relecture des séances
+    click('Continuer');
+    for (let i = 1; i <= 4; i++) {
+      expect(screen.getByText(`Exercice ${i} sur 4`)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/Training Max :/), { target: { value: '100' } });
+      click('Continuer');
+    }
+    expect(screen.getByRole('button', { name: 'Activer ce programme' })).toBeInTheDocument();
+  });
+});
+
 describe('Nouveau programme : A ou B', () => {
   it('demande lequel garder, le matériel et les lignes non comprises avant de continuer', () => {
     render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
@@ -157,6 +197,24 @@ describe('Réglages — carte commune', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Squat barre' }));
     click('Valider');
     expect(screen.getByDisplayValue('Squat barre')).toBeInTheDocument();
+  });
+
+  it('les notes de test complètes (séance Push) se lisent dans Réglages : choix « ou », puis les exercices arrivent', () => {
+    const push = readFileSync('donnees-test/notes-test-onboarding.txt', 'utf8').split('\n\n')[0];
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={{ ...data, workoutTypes: [{ ...data.workoutTypes[0], exercises: [] }] }} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Remplir depuis mes notes');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: push } });
+    click('Lire mes notes');
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    screen.queryAllByRole('radiogroup').forEach(g => {
+      const radios = within(g).queryAllByRole('radio');
+      if (radios.length && radios.every(r => r.getAttribute('aria-checked') === 'false')) fireEvent.click(radios[0]);
+    });
+    click('Valider');
+    expect(screen.getByDisplayValue('Fentes bulgares')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Gainage')).toBeInTheDocument();
   });
 
   it('fermer le pop-up d’un 5/3/1 sans Training Max retire la méthode', () => {

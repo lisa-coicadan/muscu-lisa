@@ -30,6 +30,22 @@ const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES, resolve = t
   u.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
 };
 
+describe('onboarding — Prochaine séance en Cluster', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('uniforme : reps à gauche, charge à droite ; Wave Loading : « 2 à … kg - 2 à … kg - 1 à … kg - 1 à … kg »', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nDips en cluster');
+    fireEvent.click(u.getByText('Continuer'));
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '100' } });
+    const first = () => within(u.getByRole('group', { name: 'Prochaine séance' })).getAllByRole('listitem')[0].textContent;
+    expect(first()).toMatch(/^2 - 2 - 2à \d/);
+    fireEvent.click(u.getByRole('radio', { name: /Wave Loading/ }));
+    expect(first()).toMatch(/^2 à [\d,]+ kg-2 à [\d,]+ kg-1 à [\d,]+ kg-1 à [\d,]+ kg$/);
+  });
+});
+
 describe('onboarding — carte d’un exercice', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 

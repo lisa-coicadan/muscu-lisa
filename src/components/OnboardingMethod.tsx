@@ -51,17 +51,18 @@ const NextSession = ({ method }: { method: ReturnType<typeof methodFor> }) => {
   if (!method || !method.trainingMax) return null;
   const tm = method.trainingMax;
   let sub = '';
-  let lines: { left: string; right: string }[] = [];
-  const num = (v: number) => String(v).replace('.', ',');
+  let lines: { left: string; right: string; steps?: { reps: number; weight: string }[] }[] = [];
   if (method.type === '531') {
     sub = getWeekLabel(method.currentWeek);
     lines = sets531(tm, method.currentWeek).map(x => ({ left: x.reps.endsWith('+') ? `${x.reps.slice(0, -1)} AMRAP` : `${x.reps} reps`, right: `à ${kg(x.weight)}` }));
   } else if (method.type === 'cluster') {
     const c = getClusterConfig(method);
     const weights = c.miniSeries.map(m => getMiniSeriesWeight(tm, m.percentage));
-    // Une seule charge si toutes les mini-séries sont au même poids, sinon chacune dans l'ordre.
-    const right = `à ${weights.every(w => w === weights[0]) ? kg(weights[0]) : `${weights.map(num).join(' · ')} kg`}`;
-    lines = Array.from({ length: c.numSeries }, () => ({ left: c.miniSeries.map(m => m.reps).join(' - '), right }));
+    const uniform = weights.every(w => w === weights[0]);
+    // Charges toutes pareilles : reps à gauche, charge à droite. Sinon « 1 à 55 kg - 2 à 62,5 kg - 3 à 50 kg ».
+    lines = Array.from({ length: c.numSeries }, () => uniform
+      ? { left: c.miniSeries.map(m => m.reps).join(' - '), right: `à ${kg(weights[0])}` }
+      : { left: '', right: '', steps: c.miniSeries.map((m, i) => ({ reps: m.reps, weight: kg(weights[i]) })) });
   } else {
     const c = getEmomConfig(method);
     lines = [{ left: `${c.durationMinutes} min × ${c.repsPerMinute} reps`, right: `à ${kg(getEmomWeight(tm, c.percentage))}` }];
@@ -71,10 +72,21 @@ const NextSession = ({ method }: { method: ReturnType<typeof methodFor> }) => {
       <p className="mb-2 text-sm font-semibold text-foreground">Prochaine séance{sub && <span className="ml-2 text-xs font-normal text-muted-foreground">{sub}</span>}</p>
       <ul className="divide-y divide-foreground/10 rounded-xl bg-foreground/10 px-3">
         {lines.map((l, i) => (
-          <li key={i} className="flex items-baseline justify-between gap-3 py-2.5">
-            <span className="text-xl font-bold text-foreground">{l.left}</span>
-            <span className="text-lg font-bold text-[#ff1fa9]">{l.right}</span>
-          </li>
+          l.steps ? (
+            <li key={i} className="flex flex-wrap items-baseline gap-x-2 py-2.5 text-lg font-bold">
+              {l.steps.map((st, k) => (
+                <span key={k} className="whitespace-nowrap">
+                  {k > 0 && <span className="mr-2 text-foreground">-</span>}
+                  <span className="text-xl text-foreground">{st.reps}</span> <span className="text-[#ff1fa9]">à {st.weight}</span>
+                </span>
+              ))}
+            </li>
+          ) : (
+            <li key={i} className="flex items-baseline justify-between gap-3 py-2.5">
+              <span className="text-xl font-bold text-foreground">{l.left}</span>
+              <span className="text-lg font-bold text-[#ff1fa9]">{l.right}</span>
+            </li>
+          )
         ))}
       </ul>
     </div>
