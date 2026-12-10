@@ -27,7 +27,7 @@ import './onboarding.css';
 import SwipeBackScreen from './SwipeBackScreen';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
-import { getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
+import { isDeloadAvailable, getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
@@ -501,7 +501,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         ]],
         ...(simple ? [] : [['Entraînement', [
           ['force', 'Exercices en Force', String(forceExercises.length)],
-          ['deload', 'Semaine de deload', activeDeload ? 'Actif' : recCriteria.anyTrue ? 'Conseillée' : 'Pas besoin'],
+          ['deload', 'Semaine de deload', !isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : recCriteria.anyTrue ? 'Conseillée' : 'Pas besoin'],
         ]]]),
         ['Application', [
           ['backup', onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour', ''],
@@ -661,7 +661,14 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
           recommandation automatique de WorkoutTab). Repliable, mais ouvert par défaut dès
           qu'il y a une action à prendre (deload actif ou recommandé) — jamais caché
           derrière un clic quand ça compte ; le badge "Actif" reste visible même repliée. */}
-      {!simple && (
+      {!simple && !isDeloadAvailable() && (
+        <div className="text-center py-6" data-testid="deload-coming-soon">
+          <h2 className="text-2xl font-bold text-foreground mb-1">Semaine de deload</h2>
+          <p className="text-sm font-semibold text-primary mb-2">À venir</p>
+          <p className="text-sm text-muted-foreground">Cette fonction est en cours de refonte. Elle revient bientôt, sans rien perdre de tes séances.</p>
+        </div>
+      )}
+      {!simple && isDeloadAvailable() && (
         <div>
           <h2 className="text-2xl font-bold text-foreground text-center mb-1">Semaine de deload</h2>
           <p className="text-sm text-muted-foreground text-center mb-5">Une semaine plus légère pour récupérer.{activeDeload && <span className="ml-1 font-bold text-warning">Active</span>}</p>

@@ -23,7 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { PopoverAnchor } from '@radix-ui/react-popover';
 import EffortPicker from './EffortPicker';
 import FeelingPicker from './FeelingPicker';
-import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling, isExplainedSession } from '@/lib/feeling';
+import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling } from '@/lib/feeling';
 import RpeSlider from './RpeSlider';
 import { getRpeLevel, ratesSetsFor } from '@/lib/rpeLevel';
 import { RAMP_STAGES, FALLBACK_SET_NUMBER, generateRampPlan, generateAssistedRampPlan, generateHeavierStage, generateFallbackStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
@@ -41,7 +41,7 @@ import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import CardioSummary from './CardioSummary';
 import SettingsPanel from './SettingsPanel';
-import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
+import { Check, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
@@ -269,7 +269,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Quick weight entry inline in the bodyweight-reminder banner (select mode) — see
   // src/lib/bodyweightReminder.ts for the ~monthly trigger/snooze logic.
   const [bodyweightDraft, setBodyweightDraft] = useState('');
+  const [bodyweightEdited, setBodyweightEdited] = useState(false);
   const [showSavedCheck, setShowSavedCheck] = useState(false);
+  const [savedDetail, setSavedDetail] = useState('');
   // Which exercise's unilatéral/équipement popover is open — see tagOverrides above.
   // "1RM ?" confirmation on a genuine 1-rep set (Force-focus exercises only, see
   // isForceFocusExercise in strengthStandards.ts) — the checkbox below is the RPE 9-10
@@ -755,8 +757,22 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setMode('recap');
   };
 
+  // Abandonner une séance en cours : pas de « êtes-vous sûre ? », mais 6 secondes pour annuler.
+  // La séance n'est vraiment supprimée qu'à la fin du délai.
+  const [draftDiscardPending, setDraftDiscardPending] = useState(false);
+  const draftDiscardTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(draftDiscardTimer.current), []);
   const discardDraftSession = () => {
-    onUpdateData({ draftSession: undefined });
+    setDraftDiscardPending(true);
+    clearTimeout(draftDiscardTimer.current);
+    draftDiscardTimer.current = setTimeout(() => {
+      setDraftDiscardPending(false);
+      onUpdateData({ draftSession: undefined });
+    }, 6000);
+  };
+  const undoDiscardDraftSession = () => {
+    clearTimeout(draftDiscardTimer.current);
+    setDraftDiscardPending(false);
   };
 
   // Functional update (not a stale `sets` snapshot + direct setSets) so this composes
@@ -2043,19 +2059,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       )));
       const saved = (updatePatch.workoutTypes ?? data.workoutTypes).flatMap(t => t.exercises);
       // Un échec seul ne propose rien : il faut que la séance d'avant, pour le même mouvement,
-      // ait aussi eu une série échouée (et qu'aucune raison notée n'explique celle-ci).
+      // ait aussi eu une série échouée (une raison notée n'y change rien).
       setTmPrompts(suggestTrainingMaxesAfterSession(session.sets, usedTMs).flatMap(({ exerciseId, newTM }) => {
         const ex = saved.find(e => e.id === exerciseId);
         const currentTM = ex?.method?.trainingMax;
         const key = movementKeyOf(exerciseId, session.sets);
         const reviewedAt = ex?.method?.type === '531' ? ex.method.tmReviewedAt : undefined;
-        const twiceInARow = !isExplainedSession(session) && key !== null && failedLastTimeToo(data.sessions, session, key, reviewedAt);
+        const twiceInARow = key !== null && failedLastTimeToo(data.sessions, session, key, reviewedAt);
         return ex && currentTM !== undefined && currentTM - newTM >= 0.5 && twiceInARow
           ? [{ exerciseId, name: ex.name, currentTM, newTM, reason: 'failedSet' as const }]
           : [];
       }));
     }
 
+    setSavedDetail(session.workoutTypeName);
     setShowSavedCheck(true);
     setMode('select');
     setSelectedType(null);
@@ -2081,34 +2098,36 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // switches instead of remounting it.
   const tmDialog = tmUpdatePrompt && (
       <div
-        className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+        className="fixed inset-0 bg-black/55 z-50 flex items-end justify-center p-2 animate-fade-in"
         onClick={keepTmPrompt}
       >
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="tm-update-title"
-          className="glass-card p-6 max-w-sm w-full"
+          aria-label="Mettre à jour le TM ?"
+          className="popup-card popup-sheet"
           onClick={e => e.stopPropagation()}
         >
-          <h3 id="tm-update-title" className="text-sm font-bold text-foreground mb-2">Mettre à jour le TM ?</h3>
-          <p className="text-sm text-muted-foreground mb-4">
+          <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/25" />
+          <h3 className="popup-title">
+            {tmUpdatePrompt.reason === 'failedSet' ? 'Baisser ton Training Max ?' : 'Mettre à jour ton Training Max ?'}
+          </h3>
+          <div className="mt-4 flex items-center justify-center gap-4" aria-hidden>
+            <div className="text-center"><div className="text-xs text-muted-foreground">Actuel</div><div className="text-4xl font-extrabold tracking-tight text-muted-foreground">{tmUpdatePrompt.currentTM}</div></div>
+            <ArrowRight size={22} className="text-muted-foreground" />
+            <div className="text-center"><div className="text-xs text-muted-foreground">Proposé</div><div className="text-4xl font-extrabold tracking-tight text-accent-blue">{tmUpdatePrompt.newTM}</div></div>
+          </div>
+          <p className="popup-text">
             {tmUpdatePrompt.reason === 'trueOneRM'
               ? <>Ce vrai 1RM implique un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, différent de celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>
               : <>Tu as raté une série de {tmUpdatePrompt.name} deux séances de suite. Pour la prochaine fois, cela suggère un Training Max de <span className="text-foreground font-medium">{tmUpdatePrompt.newTM} kg</span>, plus bas que celui enregistré (<span className="text-foreground font-medium">{tmUpdatePrompt.currentTM} kg</span>).</>}
           </p>
-          <div className="flex gap-3">
-            <button
-              onClick={keepTmPrompt}
-              className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-            >
-              {tmUpdatePrompt.reason === 'failedSet' ? `Garder ${tmUpdatePrompt.currentTM} kg` : 'Non'}
-            </button>
-            <button
-              onClick={applyTmUpdate}
-              className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
-            >
+          <div className="popup-actions">
+            <button onClick={applyTmUpdate} className="popup-main btn-neon">
               {tmUpdatePrompt.reason === 'failedSet' ? `Baisser à ${tmUpdatePrompt.newTM} kg` : 'Mettre à jour'}
+            </button>
+            <button onClick={keepTmPrompt} className="popup-soft">
+              {tmUpdatePrompt.reason === 'failedSet' ? `Garder ${tmUpdatePrompt.currentTM} kg` : 'Non'}
             </button>
           </div>
         </div>
@@ -2204,34 +2223,37 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         {/* Séance en cours never actually saved (app closed before "Enregistrer") — see
             DraftSession/resumeDraftSession. Shown above everything else on this screen
             since picking it back up matters more than anything below. */}
-        {data.draftSession && (() => {
+        {data.draftSession && !draftDiscardPending && (() => {
           const draftType = data.workoutTypes.find(t => t.id === data.draftSession!.workoutTypeId);
           const elapsedMin = Math.max(0, Math.round((Date.now() - data.draftSession.startTime) / 60000));
           return (
-            <div className="bg-card border border-border rounded-xl p-4 mb-4">
-              <p className="text-sm font-semibold text-foreground mb-1">
-                ⏱️ Séance en cours — {draftType?.name ?? 'séance'}
-              </p>
-              <p className="text-xs text-muted-foreground mb-3">
+            <div className="popup-card popup-wide popup-pad mb-4">
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-success" />
+                <p className="text-lg font-bold tracking-tight text-foreground">
+                  {draftType?.name ?? 'Séance'} en cours
+                </p>
+              </div>
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 Commencée il y a {elapsedMin < 1 ? 'moins d\'1 min' : `${elapsedMin} min`}, jamais enregistrée.
               </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={resumeDraftSession}
-                  className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target"
-                >
+              <div className="mt-4 flex gap-2">
+                <button onClick={resumeDraftSession} className="popup-main btn-neon flex-1">
                   Reprendre
                 </button>
-                <button
-                  onClick={discardDraftSession}
-                  className="bg-secondary text-secondary-foreground font-medium py-2 px-3 rounded-lg text-xs touch-target"
-                >
+                <button onClick={discardDraftSession} className="popup-quiet popup-inline">
                   Abandonner
                 </button>
               </div>
             </div>
           );
         })()}
+        {data.draftSession && draftDiscardPending && (
+          <div role="status" className="popup-card popup-wide popup-toast mb-4">
+            <span className="text-sm text-foreground">Séance abandonnée</span>
+            <button onClick={undoDiscardDraftSession} className="min-h-[3rem] px-4 font-bold text-accent-blue">Annuler</button>
+          </div>
+        )}
 
         {/* Logging retroactively from a specific Calendar day — without this banner, this
             screen looks identical to the normal "start a session" picker, so there's no
@@ -2279,41 +2301,56 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         {/* Bodyweight-update reminder — ~monthly, non-blocking, only ever shown here (never
             mid-set) since this screen is the one moment where she isn't already mid-session.
             See src/lib/bodyweightReminder.ts for the trigger/snooze logic. */}
-        {showBodyweightReminder && (
-          <div className="bg-secondary/60 border border-border rounded-xl p-4 mb-4">
-            <p className="text-sm font-semibold text-foreground mb-3">⚖️ Poids à jour ?</p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                inputMode="decimal"
-                aria-label="Poids du corps (kg)"
-                value={bodyweightDraft}
-                onChange={e => setBodyweightDraft(sanitizeDecimalInput(e.target.value))}
-                placeholder={data.bodyWeightLogs?.length ? `${[...data.bodyWeightLogs].sort((a, b) => b.date.localeCompare(a.date))[0].weight} kg` : 'kg'}
-                className="w-20 bg-input border border-border rounded-lg px-2 py-2 text-sm text-foreground text-center"
-              />
-              <button
-                onClick={() => {
-                  const weight = parseDecimalInput(bodyweightDraft);
-                  if (!weight || weight <= 0) return;
-                  const newLog = { date: new Date().toISOString().split('T')[0], weight };
-                  onUpdateData({ bodyWeightLogs: [...(data.bodyWeightLogs || []), newLog] });
-                  setBodyweightDraft('');
-                }}
-                disabled={!bodyweightDraft}
-                className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target disabled:opacity-40"
-              >
-                Enregistrer
-              </button>
-              <button
-                onClick={() => onUpdateData({ bodyweightReminderSnoozedUntil: buildBodyweightReminderSnoozePatch().bodyweightReminderSnoozedUntil })}
-                className="bg-secondary text-secondary-foreground font-medium py-2 px-3 rounded-lg text-xs touch-target"
-              >
-                Plus tard
-              </button>
+        {showBodyweightReminder && (() => {
+          const latest = data.bodyWeightLogs?.length
+            ? [...data.bodyWeightLogs].sort((a, b) => b.date.localeCompare(a.date))[0].weight
+            : undefined;
+          // Le champ est déjà rempli avec le dernier poids : si rien n'a changé, un seul geste.
+          const shown = bodyweightEdited ? bodyweightDraft : (latest !== undefined ? String(latest).replace('.', ',') : '');
+          const nudge = (delta: number) => {
+            const base = parseDecimalInput(shown) ?? latest ?? 60;
+            setBodyweightDraft((Math.max(0, Math.round((base + delta) * 10) / 10)).toString().replace('.', ','));
+            setBodyweightEdited(true);
+          };
+          const saveWeight = () => {
+            const weight = parseDecimalInput(shown);
+            if (!weight || weight <= 0) return;
+            const newLog = { date: new Date().toISOString().split('T')[0], weight };
+            onUpdateData({ bodyWeightLogs: [...(data.bodyWeightLogs || []), newLog] });
+            setBodyweightDraft('');
+            setBodyweightEdited(false);
+          };
+          return (
+            <div className="popup-card popup-wide popup-mini mb-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.9375rem] font-bold text-foreground">Poids à jour ?</p>
+                <button
+                  onClick={() => onUpdateData({ bodyweightReminderSnoozedUntil: buildBodyweightReminderSnoozePatch().bodyweightReminderSnoozedUntil })}
+                  className="-mr-2 min-h-[2.75rem] px-2 text-[0.8125rem] font-semibold text-muted-foreground"
+                >
+                  Plus tard
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button onClick={() => nudge(-0.1)} aria-label="Moins 0,1 kilo" className="popup-soft popup-step">−</button>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Poids du corps (kg)"
+                  value={shown}
+                  onChange={e => { setBodyweightDraft(sanitizeDecimalInput(e.target.value)); setBodyweightEdited(true); }}
+                  placeholder="kg"
+                  className="w-16 border-0 border-b-2 border-accent-blue bg-transparent p-0 text-center text-2xl font-extrabold tracking-tight text-foreground outline-none"
+                />
+                <span className="-ml-0.5 text-sm text-muted-foreground">kg</span>
+                <button onClick={() => nudge(0.1)} aria-label="Plus 0,1 kilo" className="popup-soft popup-step">+</button>
+                <button onClick={saveWeight} disabled={!parseDecimalInput(shown)} aria-label="Enregistrer le poids" className="popup-main btn-neon popup-ok disabled:opacity-40">
+                  OK
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Deload recommendation — see src/lib/deload.ts for the trigger criteria. Shown
             above the session list so it's the first thing she sees on this screen. */}
@@ -2401,7 +2438,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           </span>
         </button>
       </RememberedScreen>
-      {showSavedCheck && <SavedCheckOverlay onDone={() => setShowSavedCheck(false)} />}
+      {showSavedCheck && <SavedCheckOverlay detail={savedDetail} onDone={() => setShowSavedCheck(false)} />}
       {tmDialog}
       {mode === 'settings' && (
         <>
@@ -4003,40 +4040,34 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
     {showAbandonConfirm && (
       <div
-        className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+        className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
         onClick={() => setShowAbandonConfirm(false)}
       >
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="abandon-title"
-          className="glass-card p-6 max-w-sm w-full"
+          className="popup-card"
           onClick={e => e.stopPropagation()}
         >
-          <h3 id="abandon-title" className="text-lg font-bold text-foreground mb-2">
+          <h3 id="abandon-title" className="popup-title">
             Voulez-vous vraiment quitter cette séance ?
           </h3>
-          <p className="text-xs text-muted-foreground mb-4">
-            En brouillon, tu la retrouveras telle quelle depuis l'écran Séance.
-          </p>
-          <div className="space-y-2">
+          <div className="popup-actions">
+            <button onClick={() => setShowAbandonConfirm(false)} className="popup-main btn-neon">
+              Annuler
+            </button>
             <button
               onClick={() => { setShowAbandonConfirm(false); leaveAsDraft(); }}
-              className="w-full bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
+              className="popup-soft"
             >
               Enregistrer comme brouillon
             </button>
             <button
               onClick={() => { setShowAbandonConfirm(false); doAbandon(); }}
-              className="w-full bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
+              className="popup-quiet danger"
             >
               Oui, supprimer la séance
-            </button>
-            <button
-              onClick={() => setShowAbandonConfirm(false)}
-              className="w-full text-muted-foreground font-medium py-2 rounded-xl text-sm touch-target"
-            >
-              Annuler
             </button>
           </div>
         </div>

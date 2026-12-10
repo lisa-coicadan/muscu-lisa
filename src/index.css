@@ -51,13 +51,64 @@
 /* Fenêtres de confirmation : le voile (.animate-fade-in) apparaît en fondu et la fenêtre
    qu'il contient avance légèrement. Hors @layer, comme :focus-visible ci-dessus. */
 .animate-fade-in > * {
-  animation: dialog-zoom 0.15s ease-out;
+  animation: dialog-zoom 0.4s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @keyframes dialog-zoom {
-  from { transform: scale(0.92); }
-  to { transform: scale(1); }
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in > * { animation: none; }
+}
+
+/* Pop-ups (maquette « pop-ups-propositions ») : même matière en verre et mêmes boutons de 52 px
+   pour toutes les fenêtres de confirmation. Hors @layer, comme les règles ci-dessus. */
+.popup-card {
+  width: 100%;
+  max-width: 19rem;
+  padding: 1.375rem 1.125rem 0.75rem;
+  border-radius: 1.625rem;
+  background: hsl(var(--card) / 0.82);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid hsl(0 0% 100% / 0.11);
+  border-top-color: hsl(0 0% 100% / 0.2);
+  box-shadow: 0 24px 60px -12px #000;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .popup-card { background: hsl(var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.popup-sheet { max-width: 26rem; margin-bottom: 0.25rem; padding-bottom: 1rem; border-radius: 1.875rem; animation: sheet-up 0.45s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes sheet-up { from { transform: translateY(calc(100% + 1rem)); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .popup-sheet { animation: none; } }
+.saved-tile { width: 12rem; max-width: none; padding: 1.5rem 1rem; }
+.saved-tile { animation: dialog-zoom 0.5s cubic-bezier(0.32, 0.72, 0, 1); }
+.saved-ring circle { fill: none; stroke: hsl(var(--success)); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 226; stroke-dashoffset: 226; animation: saved-draw 0.55s 0.05s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+.saved-ring path { fill: none; stroke: hsl(var(--success)); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: saved-draw 0.35s 0.38s ease-out forwards; }
+@keyframes saved-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .saved-tile { animation: none; }
+  .saved-ring circle, .saved-ring path { animation: none; stroke-dashoffset: 0; }
+}
+.popup-title { font-size: 1.1875rem; line-height: 1.2; letter-spacing: -0.02em; font-weight: 700; text-align: center; }
+.popup-text { margin-top: 0.375rem; font-size: 0.875rem; text-align: center; color: hsl(var(--muted-foreground)); }
+.popup-actions { margin-top: 1.125rem; }
+.popup-actions > * + * { margin-top: 0.5rem; }
+.popup-main, .popup-soft, .popup-quiet {
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  min-height: 3.25rem; border-radius: 1rem; font-weight: 700; font-size: 1rem; text-align: center;
+}
+.popup-soft { background: hsl(0 0% 100% / 0.08); color: hsl(var(--foreground)); }
+.popup-quiet { min-height: 3rem; background: none; font-weight: 600; font-size: 0.9375rem; color: hsl(var(--muted-foreground)); }
+.popup-quiet.danger { color: hsl(var(--destructive)); }
+.popup-wide { max-width: none; }
+.popup-pad { padding: 1rem; }
+.popup-mini { padding: 0.75rem; }
+.popup-toast { display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; padding: 0 0.375rem 0 1rem; }
+.popup-inline { width: auto; padding: 0 1rem; }
+.popup-step { width: 2.75rem; min-height: 2.75rem; height: 2.75rem; border-radius: 9999px; font-size: 1.25rem; flex: none; }
+.popup-ok { flex: 1; width: auto; min-height: 2.75rem; border-radius: 0.875rem; font-size: 0.9375rem; margin-left: 0.25rem; }
 
 /* Statistiques : mouvements courts (moins de 300 ms), joués à l'arrivée d'une rubrique ou d'un
    graphique. Rien au retour d'une fiche, ni si le téléphone demande moins d'animations. */

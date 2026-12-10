@@ -1,6 +1,10 @@
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, resolveProgramName, ExerciseEquipment, EQUIPMENT_LABELS } from '@/lib/types';
+import { buildSetMethodResolver } from '@/lib/setMethod';
+import { Calendar } from '@/components/ui/calendar';
+import { fr } from 'date-fns/locale';
+import { format as formatDateFns, parse as parseDateFns } from 'date-fns';
 import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { comparisonKey } from '@/lib/statsPage';
@@ -73,6 +77,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
   const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
   const [showConfirm, setShowConfirm] = useState(false);
+  const resolveMethod = useMemo(() => buildSetMethodResolver(data.workoutTypes), [data.workoutTypes]);
   const [editing, setEditing] = useState(false);
   useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
   // La séance, puis sa modification, s'ouvrent chacune en haut.
@@ -111,6 +116,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   const [editDifficulty, setEditDifficulty] = useState<number | undefined>(undefined);
   const [editNotes, setEditNotes] = useState('');
   const [editDate, setEditDate] = useState('');
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  // Méthode choisie à la main par exercice (clé = exerciseId). Absent = on ne touche à rien.
+  const [editMethods, setEditMethods] = useState<Record<string, 'none' | '531' | 'cluster' | 'emom'>>({});
   const [editExerciseDifficulty, setEditExerciseDifficulty] = useState<Record<string, number>>({});
 
   const completedSets = useMemo(() => session.sets.filter(s => s.completed), [session.sets]);
@@ -238,6 +246,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     setEditNotes(session.notes || '');
     setEditDate(session.date);
     setEditExerciseDifficulty(session.exerciseDifficulty || {});
+    setEditMethods({});
+    setDatePickerOpen(false);
     setEditing(true);
   };
 
@@ -259,7 +269,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     onUpdate({
       ...session,
       date: editDate,
-      sets: editSets,
+      sets: editSets.map(st => editMethods[st.exerciseId] !== undefined ? { ...st, methodUsed: editMethods[st.exerciseId] } : st),
       duration: editDuration || 60,
       ...editMood,
       difficulty: editDifficulty,
@@ -810,19 +820,52 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <button onClick={cancelEdit} className="text-muted-foreground touch-target p-1">
             <X size={20} />
           </button>
-          <h1 className="text-xl font-bold text-foreground flex-1">Modifier la séance</h1>
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Modifier la séance</p>
+            <h1 className="text-3xl font-extrabold text-foreground leading-tight truncate">{session.workoutTypeName}</h1>
+          </div>
         </div>
 
         {/* Date */}
         <div className="glass-card p-4 mb-4">
           <label className="text-xs text-muted-foreground mb-1.5 block">Date</label>
-          <input
-            type="date"
-            value={editDate}
-            onChange={e => setEditDate(e.target.value)}
-            className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none"
-          />
+          <button
+            type="button"
+            onClick={() => setDatePickerOpen(true)}
+            aria-haspopup="dialog"
+            className="w-full bg-secondary text-foreground rounded-xl px-3 py-3 text-sm text-left min-h-[44px] first-letter:uppercase"
+          >
+            {parseDateFns(editDate, 'yyyy-MM-dd', new Date()).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          </button>
         </div>
+        {datePickerOpen && (
+          <div
+            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+            onClick={() => setDatePickerOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Choisir la date"
+              className="popup-card"
+              onClick={e => e.stopPropagation()}
+            >
+              <Calendar
+                mode="single"
+                locale={fr}
+                weekStartsOn={1}
+                defaultMonth={parseDateFns(editDate, 'yyyy-MM-dd', new Date())}
+                selected={parseDateFns(editDate, 'yyyy-MM-dd', new Date())}
+                disabled={{ after: new Date() }}
+                onSelect={d => { if (d) { setEditDate(formatDateFns(d, 'yyyy-MM-dd')); setDatePickerOpen(false); } }}
+                className="p-0 mx-auto w-fit"
+              />
+              <div className="popup-actions">
+                <button onClick={() => setDatePickerOpen(false)} className="popup-soft">Fermer</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Exercises */}
         <div className="space-y-4 mb-4">
@@ -866,6 +909,22 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                     label={`RPE, ${name}`}
                     className="mb-3 py-1"
                   />
+                )}
+                {!simple && !isTemp && (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
+                    Méthode
+                    <select
+                      value={editMethods[exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none')}
+                      onChange={e => setEditMethods(prev => ({ ...prev, [exerciseId]: e.target.value as 'none' | '531' | 'cluster' | 'emom' }))}
+                      aria-label={`Méthode, ${name}`}
+                      className="bg-secondary text-foreground text-xs rounded-lg px-2 py-1.5 outline-none min-h-[32px]"
+                    >
+                      <option value="none">Normal</option>
+                      <option value="531">5/3/1</option>
+                      <option value="cluster">Cluster</option>
+                      <option value="emom">EMOM</option>
+                    </select>
+                  </label>
                 )}
                 <div className="space-y-2">
                   {sets.map((s, localIdx) => {
@@ -1020,25 +1079,25 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       {/* Delete confirmation modal */}
       {showConfirm && (
         <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+          className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
           onClick={() => setShowConfirm(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Supprimer la séance ?"
-            className="glass-card p-6 max-w-sm w-full"
+            className="popup-card"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
-            <p className="text-sm text-muted-foreground mb-6">
+            <h3 className="popup-title">Supprimer la séance ?</h3>
+            <p className="popup-text">
               Supprimer cette séance ? Cette action est irréversible.
             </p>
-            <div className="flex gap-3">
-              <button onClick={() => setShowConfirm(false)} className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm">
+            <div className="popup-actions">
+              <button onClick={() => setShowConfirm(false)} className="popup-main btn-neon">
                 Annuler
               </button>
-              <button onClick={() => { onDelete?.(session.id); onClose(); }} className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm">
+              <button onClick={() => { onDelete?.(session.id); onClose(); }} className="popup-quiet danger">
                 Supprimer
               </button>
             </div>

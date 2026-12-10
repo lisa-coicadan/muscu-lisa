@@ -13,6 +13,8 @@ import FeelingLine from './FeelingLine';
 import DurationWheels from './DurationWheels';
 import DaySheet from './DaySheet';
 import { useScrollLock } from '@/lib/useScrollLock';
+import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { formatLoad } from '@/lib/formatLoad';
 import { monthGoal } from '@/lib/monthGoal';
 import { FeelingRecord } from '@/lib/feeling';
 
@@ -226,6 +228,30 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     );
   }
 
+  // Une seule séance de muscu ce jour-là (et aucune activité cardio) : on ouvre directement
+  // son récap, avec la possibilité de la modifier.
+  if (selectedDate && !viewingSession) {
+    const only = sessionsByDate[selectedDate] || [];
+    if (only.length === 1 && !(cardioByDate[selectedDate]?.length)) {
+      return (
+        <SessionDetailView
+          key={only[0].id}
+          session={only[0]}
+          data={data}
+          onClose={() => setSelectedDate(null)}
+          onUpdate={(updated) => {
+            onUpdateSession(updated);
+            if (updated.date !== selectedDate) setSelectedDate(updated.date);
+          }}
+          onDelete={(sessionId) => {
+            onDeleteSession?.(sessionId);
+            setSelectedDate(null);
+          }}
+        />
+      );
+    }
+  }
+
   const daySheet = (date: string, close: () => void) => {
     const planned = plannedByDate[date];
     return (
@@ -270,24 +296,24 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-session-title"
-              className="glass-card p-6 max-w-sm w-full"
+              className="popup-card"
               onClick={e => e.stopPropagation()}
             >
-              <h3 id="delete-session-title" className="text-lg font-bold text-foreground mb-2">Supprimer la séance ?</h3>
-              <p className="text-sm text-muted-foreground mb-6">
+              <h3 id="delete-session-title" className="popup-title">Supprimer la séance ?</h3>
+              <p className="popup-text">
                 Supprimer cette séance ? Cette action est irréversible.
               </p>
-              <div className="flex gap-3">
+              <div className="popup-actions">
                 <button
                   ref={cancelDeleteRef}
                   onClick={() => setConfirmDeleteId(null)}
-                  className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm"
+                  className="popup-main btn-neon"
                 >
                   Annuler
                 </button>
                 <button
                   onClick={() => handleDeleteFromList(confirmDeleteId)}
-                  className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm"
+                  className="popup-quiet danger"
                 >
                   Supprimer
                 </button>
@@ -298,30 +324,27 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
 
         {confirmDeleteCardioId && (
           <div
-            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+            className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
             onClick={() => setConfirmDeleteCardioId(null)}
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-cardio-title"
-              className="glass-card p-6 max-w-sm w-full"
+              className="popup-card"
               onClick={e => e.stopPropagation()}
             >
-              <h3 id="delete-cardio-title" className="text-lg font-bold text-foreground mb-2">Supprimer l'activité ?</h3>
-              <p className="text-sm text-muted-foreground mb-6">
+              <h3 id="delete-cardio-title" className="popup-title">Supprimer l'activité ?</h3>
+              <p className="popup-text">
                 Supprimer cette activité cardio ? Cette action est irréversible.
               </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmDeleteCardioId(null)}
-                  className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm"
-                >
+              <div className="popup-actions">
+                <button onClick={() => setConfirmDeleteCardioId(null)} className="popup-main btn-neon">
                   Annuler
                 </button>
                 <button
                   onClick={() => { onDeleteCardioSession?.(confirmDeleteCardioId); setConfirmDeleteCardioId(null); }}
-                  className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm"
+                  className="popup-quiet danger"
                 >
                   Supprimer
                 </button>
@@ -473,6 +496,29 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             ))}
           </div>
         )}
+
+        {(() => {
+          const totalMin = Math.round(
+            daySessions.reduce((n, x) => n + (x.duration || 0), 0)
+            + dayCardioSessions.reduce((n, x) => n + (x.durationMinutes || 0), 0),
+          );
+          const tonnage = daySessions.reduce(
+            (n, x) => n + computeSessionTonnage(x.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, x.date)),
+            0,
+          );
+          return (
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="glass-card p-3 text-center">
+                <p className="text-2xl font-bold text-foreground">{totalMin > 0 ? totalMin : '—'}</p>
+                <p className="text-[10px] text-muted-foreground">Durée totale (min)</p>
+              </div>
+              <div className="glass-card p-3 text-center">
+                <p className="text-2xl font-bold text-foreground">{formatLoad(tonnage)}</p>
+                <p className="text-[10px] text-muted-foreground">Tonnage musculation (kg)</p>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="space-y-3 mb-6">
           {daySessions.map(session => (

@@ -178,7 +178,7 @@ export default {
         "tab-fade": "fade-in 0.15s ease-out",
         // Durées alignées sur les minuteries de CheckPulse, SavedCheckOverlay et LevelUpSparks.
         "set-pulse": "set-pulse 0.4s ease-out",
-        "saved-veil": "saved-veil 1.1s ease-out both",
+        "saved-veil": "saved-veil 1.2s ease-out both",
         "saved-pop": "saved-pop 1.1s ease-out both",
         "panel-in": "panel-in 0.25s ease-out both",
         "panel-out": "panel-out 0.2s ease-in both",
