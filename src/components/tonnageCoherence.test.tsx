@@ -29,8 +29,8 @@ describe('Tonnage identique sur tous les écrans', () => {
 
   it('deux séances identiques : même total et 0 % d’écart au détail et au récap', () => {
     const detail = text(<SessionDetailView session={cur} data={data} onClose={vi.fn()} onUpdate={vi.fn()} />);
-    expect(detail).toContain('500Total kg');
-    expect(detail).toContain('Volume : 0%');
+    expect(detail).toContain('Tonnage500 kg');
+    expect(detail).toContain('Volume 0 %');
     cleanup();
     const recap = text(<SessionSummary session={cur} previousSessions={[prev]} onSave={vi.fn()} onBack={vi.fn()} />);
     expect(recap).toContain('500kg soulevés');
