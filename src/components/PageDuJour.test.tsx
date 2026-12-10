@@ -41,6 +41,41 @@ describe('Page du jour', () => {
   });
 });
 
+describe('Récap : bandeau de comparaison et boutons', () => {
+  const sq = (id: string, date: string, weight: number, reps: number, nb = 1): SessionLog => ({
+    id, date, workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 0, duration: 60,
+    sets: Array.from({ length: nb }, (_, i) => ({ exerciseId: 'ex1', exerciseName: 'Développé couché', setNumber: i + 1, reps, weight, completed: true })),
+  });
+  const show = (prev: SessionLog, cur: SessionLog) => render(<SessionDetailView session={cur} data={{ ...DEFAULT_APP_DATA, sessions: [prev, cur] }} onClose={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} onAddAnother={vi.fn()} />);
+
+  it('le 1RM pèse plus que le tonnage : −6 % de 1RM avec +2,5 % de tonnage = en dessous', () => {
+    // 1RM −6,2 % mais plus de séries : tonnage en hausse
+    show(sq('p', '2026-03-01', 100, 5, 40), sq('c', '2026-03-08', 94, 5, 44));
+    expect(screen.getByText('↘ En dessous de la précédente')).toBeInTheDocument();
+  });
+
+  it('volume et 1RM sont colorés : vert quand ça monte, rouge quand ça baisse', () => {
+    show(sq('p', '2026-03-01', 100, 5, 40), sq('c', '2026-03-08', 94, 5, 44));
+    expect(screen.getByText(/^Volume \+/)).toHaveStyle({ color: 'hsl(var(--success))' });
+    expect(screen.getByText(/^1RM moy\. -/)).toHaveStyle({ color: 'hsl(var(--destructive))' });
+  });
+
+  it('« Modifier » est en bas, pas en haut ; le haut ne garde que Partager', () => {
+    show(sq('p', '2026-03-01', 100, 5), sq('c', '2026-03-08', 100, 5));
+    expect(screen.getByRole('button', { name: 'Partager le récap' })).toBeInTheDocument();
+    const edit = screen.getByRole('button', { name: 'Modifier la séance' });
+    expect(edit).toHaveClass('pj-btn');
+    expect(screen.getByRole('button', { name: 'Ajouter une autre séance ce jour' })).toHaveClass('pj-btn', 'btn-neon');
+  });
+
+  it('la forme : le niveau d’abord, les raisons dessous en petit gris', () => {
+    const cur = { ...sq('c', '2026-03-08', 100, 5), feeling: 4 as const, feelingReasons: ['moral' as const] };
+    show(sq('p', '2026-03-01', 100, 5), cur);
+    expect(screen.getByText('En forme')).toBeInTheDocument();
+    expect(screen.getByText('Moral')).toHaveClass('text-muted-foreground');
+  });
+});
+
 describe('Modifier une séance passée', () => {
   const open = (session = push('a'), data: Partial<AppData> = {}) => {
     const onUpdate = vi.fn();
@@ -51,7 +86,11 @@ describe('Modifier une séance passée', () => {
 
   it('met le nom de la séance en grand', () => {
     open();
-    expect(screen.getByRole('heading', { name: 'Push' })).toHaveClass('pj-big');
+    // Le récap reste sous la page de modification (on le voit en glissant pour revenir).
+    const titles = screen.getAllByRole('heading', { name: 'Push' });
+    expect(titles).toHaveLength(2);
+    expect(titles[1]).toHaveClass('pj-big');
+    expect(screen.queryByText(/Pas de chrono/)).not.toBeInTheDocument();
   });
 
   it('la date se choisit avec le calendrier de base du téléphone', () => {
@@ -63,9 +102,32 @@ describe('Modifier une séance passée', () => {
 
   it('on peut ajouter une méthode après coup', () => {
     const onUpdate = open();
-    fireEvent.change(screen.getByLabelText('Méthode, Développé couché'), { target: { value: 'cluster' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cluster' }));
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     expect(onUpdate.mock.calls[0][0].sets[0].methodUsed).toBe('cluster');
+  });
+
+  it('« Détails des séries » se déplie et se replie', async () => {
+    open();
+    const toggle = screen.getByRole('button', { name: /Détails des séries/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Drop set' })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('button', { name: 'Drop set' })).toBeInTheDocument();
+  });
+
+  it('un exercice en méthode propose une série d’échauffement dédiée, pas une case', async () => {
+    const onUpdate = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cluster' }));
+    fireEvent.click(screen.getByRole('button', { name: /Détails des séries/ }));
+    expect(screen.queryByRole('button', { name: 'Échauffement' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /série d’échauffement/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    const sets = onUpdate.mock.calls[0][0].sets;
+    expect(sets[0]).toMatchObject({ isWarmup: true, weight: 20 });
   });
 
   it('sans toucher à la méthode, rien n’est ajouté', () => {

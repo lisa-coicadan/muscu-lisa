@@ -394,3 +394,7 @@
 .pj-chips button[aria-pressed='true'] { background: hsl(var(--accent-blue) / 0.18); color: hsl(var(--accent-blue)); }
 .pj-ta { width: 100%; min-height: 84px; background: hsl(var(--card)); border: 0; border-radius: 18px; padding: 14px 16px; color: hsl(var(--foreground)); resize: none; margin-top: 8px; outline: none; }
 .pj-select { background: hsl(0 0% 100% / 0.06); color: hsl(var(--foreground)); border-radius: 10px; min-height: 44px; padding: 0 10px; outline: none; }
+.pj-blue { background: hsl(var(--accent-blue) / 0.16); color: hsl(var(--accent-blue)); gap: 8px; }
+.pj-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; border-radius: 16px; font-weight: 700; font-size: 16px; text-align: center; margin-top: 10px; }
+.pj-dock-in { position: sticky; bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); margin: 12px -16px 0; padding: 24px 16px 12px; background: linear-gradient(to top, hsl(var(--background)) 60%, transparent); z-index: 2; }
+.pj-dock-in > button { display: flex; margin: 0 auto; max-width: 32rem; width: 100%; min-height: 52px; align-items: center; justify-content: center; border-radius: 16px; font-weight: 700; font-size: 16px; }
