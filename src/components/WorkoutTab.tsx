@@ -41,7 +41,7 @@ import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import CardioSummary from './CardioSummary';
 import SettingsPanel from './SettingsPanel';
-import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2 } from 'lucide-react';
+import { Check, ChevronRight, ArrowLeft, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
@@ -85,8 +85,8 @@ export const CARDIO_ACTIVITY_TYPES: { type: CardioActivityType; icon: typeof Foo
   { type: 'Course à pied', icon: Footprints },
   { type: 'Natation', icon: Waves },
   { type: 'Vélo', icon: Bike },
-  { type: 'Hyrox', icon: Dumbbell },
-  { type: 'Autre', icon: Activity },
+  { type: 'Hyrox', icon: Flame },
+  { type: 'Autre', icon: Sparkles },
 ];
 
 // Cluster/EMOM are session-level techniques, not a standing program like 5/3/1: the
@@ -2539,20 +2539,26 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
         <div className="glass-card p-4 mb-4">
           <label className="text-xs text-muted-foreground mb-2 block">Type d'activité</label>
-          <div className="grid grid-cols-3 gap-2">
-            {CARDIO_ACTIVITY_TYPES.map(({ type, icon: Icon }) => (
-              <button
-                key={type}
-                onClick={() => { setCardioActivityType(type); setCardioDistance(''); }}
-                className={`flex flex-col items-center gap-1 py-2.5 rounded-xl text-[10px] font-medium transition-colors ${
-                  cardioActivityType === type ? 'bg-accent-blue/15 text-accent-blue border border-accent-blue/40' : 'bg-secondary text-muted-foreground border border-transparent'
-                }`}
-                aria-pressed={cardioActivityType === type}
-              >
-                <Icon size={16} />
-                {type}
-              </button>
-            ))}
+          <div className="grid grid-cols-5 gap-1">
+            {CARDIO_ACTIVITY_TYPES.map(({ type, icon: Icon }) => {
+              const on = cardioActivityType === type;
+              return (
+                <button
+                  key={type}
+                  onClick={() => { setCardioActivityType(type); setCardioDistance(''); }}
+                  className="flex min-h-[44px] flex-col items-center gap-1.5 py-1 text-[11px] font-medium transition-transform active:scale-95"
+                  aria-pressed={on}
+                  aria-label={type}
+                >
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                    on ? 'bg-accent-blue/20 text-accent-blue ring-1 ring-accent-blue/60' : 'bg-secondary text-muted-foreground'
+                  }`}>
+                    <Icon size={20} />
+                  </span>
+                  <span className={on ? 'text-accent-blue' : 'text-muted-foreground'}>{type === 'Course à pied' ? 'Course' : type}</span>
+                </button>
+              );
+            })}
           </div>
           {cardioActivityType === 'Autre' && (
             <input

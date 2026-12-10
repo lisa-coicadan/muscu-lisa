@@ -1,30 +1,40 @@
 import { useLayoutEffect, useRef } from 'react';
 
-const ROW = 36;
-const COPIES = 5; // la liste est répétée pour que la molette tourne sans fin
-const MIDDLE = 2;
+const ROW = 40;
+const VISIBLE = 5; // lignes visibles : 2 au-dessus, la choisie au milieu, 2 en dessous
+const PAD = ((VISIBLE - 1) / 2) * ROW;
 
-// Une molette à la façon du minuteur iPhone : on fait défiler, le chiffre du milieu compte.
-// Le champ masqué reste la porte d'entrée des lecteurs d'écran et du clavier.
+// Une molette à la façon du minuteur iPhone : le chiffre choisi est au milieu, les autres
+// s'estompent et se courbent comme sur un cylindre. Elle ne tourne pas en rond : on part du
+// 0 tout en haut, et rien n'apparaît au-dessus. Le champ masqué reste la porte d'entrée des
+// lecteurs d'écran et du clavier.
 const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: string; max: number; value: number; onChange: (v: number) => void }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const count = max + 1;
-  const indexOf = () => Math.round((ref.current?.scrollTop ?? 0) / ROW);
+  const indexOf = () => Math.min(max, Math.max(0, Math.round((ref.current?.scrollTop ?? 0) / ROW)));
+
+  // Chaque chiffre s'incline, rapetisse et pâlit selon sa distance au milieu.
+  const paint = () => {
+    const el = ref.current;
+    if (!el) return;
+    const top = el.scrollTop;
+    Array.from(el.querySelectorAll<HTMLElement>('[data-row]')).forEach(row => {
+      const d = (Number(row.dataset.row) * ROW - top) / ROW;
+      const a = Math.min(Math.abs(d), 3);
+      row.style.transform = `rotateX(${Math.max(-70, Math.min(70, -d * 26))}deg) scale(${1 - a * 0.08})`;
+      row.style.opacity = String(Math.max(0, 1 - a * 0.42));
+      row.style.fontWeight = a < 0.5 ? '500' : '400';
+    });
+  };
 
   useLayoutEffect(() => {
-    // Au premier affichage aussi (index 0) : sans ça, rien au-dessus du 0.
-    if (ref.current && (indexOf() % count !== value || indexOf() === 0)) ref.current.scrollTop = (MIDDLE * count + value) * ROW;
-  }, [value, count]);
+    if (ref.current && indexOf() !== value) ref.current.scrollTop = value * ROW;
+    paint();
+  }, [value, max]);
 
-  const settle = useRef<number>();
   const handleScroll = () => {
-    const next = indexOf() % count;
+    paint();
+    const next = indexOf();
     if (next !== value) onChange(next);
-    window.clearTimeout(settle.current);
-    // Une fois arrêtée, on la replace sans que ça se voie sur la copie du milieu.
-    settle.current = window.setTimeout(() => {
-      if (ref.current) ref.current.scrollTop = (MIDDLE * count + (indexOf() % count)) * ROW;
-    }, 150);
   };
 
   return (
@@ -34,21 +44,24 @@ const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: str
         onScroll={handleScroll}
         aria-hidden="true"
         data-wheel={label}
-        className="h-[180px] w-full touch-pan-y overflow-y-auto overscroll-contain snap-y snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(transparent,black_38%,black_62%,transparent)]"
+        style={{ height: ROW * VISIBLE, perspective: 400 }}
+        className="w-full touch-pan-y overflow-y-auto overscroll-contain snap-y snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <div className="py-[72px]">
-          {Array.from({ length: count * COPIES }, (_, i) => (
+        <div style={{ paddingTop: PAD, paddingBottom: PAD }}>
+          {Array.from({ length: max + 1 }, (_, i) => (
             <div
               key={i}
+              data-row={i}
               onClick={() => ref.current?.scrollTo?.({ top: i * ROW, behavior: 'smooth' })}
-              className="h-9 snap-center flex items-center justify-center font-mono text-xl text-foreground"
+              style={{ height: ROW }}
+              className="snap-center flex items-center justify-end pr-1 w-1/2 text-[22px] tabular-nums text-foreground will-change-transform"
             >
-              {i % count}
+              {i}
             </div>
           ))}
         </div>
       </div>
-      <span className="pointer-events-none absolute left-[calc(50%+1rem)] top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">{unit}</span>
+      <span className="pointer-events-none absolute left-1/2 ml-1.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-foreground">{unit}</span>
       <input
         type="number"
         aria-label={label}
@@ -74,7 +87,7 @@ const DurationWheels = ({ totalSeconds, onChange, withSeconds }: DurationWheelsP
   const s = totalSeconds % 60;
   return (
     <div className="relative flex rounded-xl">
-      <div className="pointer-events-none absolute inset-x-0 top-[72px] h-9 rounded-lg bg-secondary" />
+      <div className="pointer-events-none absolute inset-x-0 rounded-xl bg-secondary" style={{ top: PAD, height: ROW }} />
       <div className="relative flex w-full">
         <Wheel label="Heures" unit="h" max={23} value={h} onChange={v => onChange(v * 3600 + m * 60 + s)} />
         <Wheel label="Minutes" unit="min" max={59} value={m} onChange={v => onChange(h * 3600 + v * 60 + s)} />
