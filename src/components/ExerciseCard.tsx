@@ -128,7 +128,7 @@ const ExerciseCard = ({
           </div>
         )}
         <Popover open={open} onOpenChange={o => (o ? setOpen(true) : close())}>
-          <PopoverTrigger className="touch-target flex shrink-0 items-center justify-center text-muted-foreground active:scale-95" aria-label={`Options de ${label}`}>
+          <PopoverTrigger className="touch-target flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors active:scale-95 data-[state=open]:bg-accent-blue/15 data-[state=open]:text-accent-blue" aria-label={`Options de ${label}`}>
             <MoreHorizontal size={20} />
           </PopoverTrigger>
           <PopoverContent align="end" className="w-64 space-y-1 p-1.5" onOpenAutoFocus={ev => ev.preventDefault()}>

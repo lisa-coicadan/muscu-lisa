@@ -13,13 +13,13 @@ const chip = (on: boolean) => `touch-target rounded-xl px-3 text-sm active:scale
 const kg = (v: number) => `${String(v).replace('.', ',')} kg`;
 
 /** Champ à virgule : garde « 92, » pendant la frappe. */
-const Decimal = ({ value, onChange, label, className = 'w-24' }: { value: number; onChange: (v: number) => void; label: string; className?: string }) => {
+const Decimal = ({ value, onChange, label, className = 'w-24', showZero = false }: { value: number; onChange: (v: number) => void; label: string; className?: string; showZero?: boolean }) => {
   const [text, setText] = useState<string | null>(null);
   return (
     <input
       inputMode="decimal"
       aria-label={label}
-      value={text ?? (value ? String(value).replace('.', ',') : '')}
+      value={text ?? (value || showZero ? String(value).replace('.', ',') : '')}
       onChange={e => { const t = sanitizeDecimalInput(e.target.value); setText(t); onChange(parseDecimalInput(t) || 0); }}
       onBlur={() => setText(null)}
       className={`${input} ${className}`}
@@ -43,7 +43,7 @@ const Stepper = ({ label, value, min = 1, onChange }: { label: string; value: nu
 );
 
 /** Training Max d'un exercice à méthode, calculable, puis ses réglages fins un niveau plus bas. */
-const MethodCard = ({ exercise, simple, onChange, defaultFine = false }: { exercise: DraftExercise; simple: boolean; onChange: (patch: MethodSettings) => void; defaultFine?: boolean }) => {
+const MethodCard = ({ exercise, simple, onChange, defaultFine = false, tmFilled = false }: { exercise: DraftExercise; simple: boolean; onChange: (patch: MethodSettings) => void; defaultFine?: boolean; /** Training Max rempli (même à 0) : le « 0 » s'affiche alors dans le champ. */ tmFilled?: boolean }) => {
   const [computing, setComputing] = useState(false);
   const [fine, setFine] = useState(defaultFine);
   const [weight, setWeight] = useState(0);
@@ -66,7 +66,7 @@ const MethodCard = ({ exercise, simple, onChange, defaultFine = false }: { exerc
     <section className="glass-card p-4" aria-label={exercise.name}>
       <h3 className="mb-2 font-semibold text-foreground">{exercise.name} <span className="text-xs font-normal text-[#ff1fa9]">{METHOD_LABELS[exercise.method]}</span></h3>
       <Row label="Training Max">
-        <Decimal value={method.trainingMax} onChange={v => onChange({ trainingMax: v })} label={`Training Max : ${exercise.name}`} />
+        <Decimal value={method.trainingMax} showZero={tmFilled} onChange={v => onChange({ trainingMax: v })} label={`Training Max : ${exercise.name}`} />
         <span className="w-6 text-sm text-muted-foreground">kg</span>
       </Row>
       <button type="button" aria-expanded={computing} onClick={() => setComputing(c => !c)} className="touch-target text-sm text-accent-blue">Le calculer</button>
@@ -88,9 +88,11 @@ const MethodCard = ({ exercise, simple, onChange, defaultFine = false }: { exerc
           )}
         </div>
       )}
+      {method.type !== 'cluster' && (
       <button type="button" aria-expanded={fine} onClick={() => setFine(f => !f)} className="flex touch-target w-full items-center justify-between border-t border-border text-sm text-foreground">
         Réglages de la méthode <ChevronDown size={16} className={`text-muted-foreground transition-transform ${fine ? 'rotate-180' : ''}`} />
       </button>
+      )}
       {fine && method.type === '531' && (
         <div className="space-y-2">
           <Row label="Ajout par cycle">
@@ -107,29 +109,45 @@ const MethodCard = ({ exercise, simple, onChange, defaultFine = false }: { exerc
           </Row>
         </div>
       )}
-      {fine && method.type === 'cluster' && (() => {
+      {method.type === 'cluster' && (() => {
         const config = getClusterConfig(method);
         const rows = (miniSeries: typeof config.miniSeries) => onChange({ miniSeries });
+        const same = (a: typeof config.miniSeries, b: typeof config.miniSeries) => a.length === b.length && a.every((m, i) => m.reps === b[i].reps && m.percentage === b[i].percentage);
         return (
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-1">
-              {CLUSTER_PRESETS.map(p => <button key={p.key} type="button" onClick={() => rows(p.miniSeries)} className={chip(false)}>{p.label}</button>)}
+          <div className="space-y-1">
+            <div className="grid gap-1 pt-1" role="radiogroup" aria-label="Format de référence">
+              {CLUSTER_PRESETS.map(p => {
+                const on = same(p.miniSeries, config.miniSeries);
+                return (
+                  <button key={p.key} type="button" role="radio" aria-checked={on} onClick={() => rows(p.miniSeries)} className={`${chip(on)} flex items-center justify-between text-left`}>
+                    <span>{p.label.replace(/ \(.*\)$/, '')}</span>
+                    <span className="font-mono text-xs opacity-80">{p.miniSeries.map(m => m.reps).join('-')}</span>
+                  </button>
+                );
+              })}
             </div>
-            <Stepper label="Séries" value={config.numSeries} onChange={v => onChange({ numSeries: v })} />
-            {config.miniSeries.map((m, i) => (
-              <div key={i} className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Decimal value={m.reps} onChange={v => rows(config.miniSeries.map((x, k) => (k === i ? { ...x, reps: Math.round(v) } : x)))} label={`Répétitions, mini-série ${i + 1}`} className="w-14" />
-                rép. à
-                <Decimal value={Math.round(m.percentage * 1000) / 10} onChange={v => rows(config.miniSeries.map((x, k) => (k === i ? { ...x, percentage: v / 100 } : x)))} label={`Pourcentage, mini-série ${i + 1}`} className="w-16" />
-                %
-                {config.miniSeries.length > 1 && (
-                  <button type="button" aria-label={`Supprimer la mini-série ${i + 1}`} onClick={() => rows(config.miniSeries.filter((_, k) => k !== i))} className="touch-target ml-auto flex items-center justify-center"><Trash2 size={16} /></button>
-                )}
+            <Row label="Repos entre mini-séries"><Decimal value={config.restMiniSeries} onChange={v => onChange({ restMiniSeries: Math.round(v) })} label="Repos entre mini-séries (secondes)" className="w-20" /><span className="w-8 text-sm text-muted-foreground">sec</span></Row>
+            <Row label="Repos entre séries"><Decimal value={config.restSeries} onChange={v => onChange({ restSeries: Math.round(v) })} label="Repos entre séries (secondes)" className="w-20" /><span className="w-8 text-sm text-muted-foreground">sec</span></Row>
+            <button type="button" aria-expanded={fine} onClick={() => setFine(f => !f)} className="flex touch-target w-full items-center justify-between border-t border-border text-sm text-foreground">
+              Réglages avancés <ChevronDown size={16} className={`text-muted-foreground transition-transform ${fine ? 'rotate-180' : ''}`} />
+            </button>
+            {fine && (
+              <div className="space-y-2">
+                <Stepper label="Nombre de séries" value={config.numSeries} onChange={v => onChange({ numSeries: v })} />
+                {config.miniSeries.map((m, i) => (
+                  <div key={i} className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <Decimal value={m.reps} onChange={v => rows(config.miniSeries.map((x, k) => (k === i ? { ...x, reps: Math.round(v) } : x)))} label={`Répétitions, mini-série ${i + 1}`} className="w-14" />
+                    rép. à
+                    <Decimal value={Math.round(m.percentage * 1000) / 10} onChange={v => rows(config.miniSeries.map((x, k) => (k === i ? { ...x, percentage: v / 100 } : x)))} label={`Pourcentage, mini-série ${i + 1}`} className="w-16" />
+                    %
+                    {config.miniSeries.length > 1 && (
+                      <button type="button" aria-label={`Supprimer la mini-série ${i + 1}`} onClick={() => rows(config.miniSeries.filter((_, k) => k !== i))} className="touch-target ml-auto flex items-center justify-center"><Trash2 size={16} /></button>
+                    )}
+                  </div>
+                ))}
+                <button type="button" onClick={() => rows([...config.miniSeries, { reps: 2, percentage: 0.85 }])} className="touch-target text-sm text-accent-blue">Ajouter une mini-série</button>
               </div>
-            ))}
-            <button type="button" onClick={() => rows([...config.miniSeries, { reps: 2, percentage: 0.85 }])} className="touch-target text-sm text-accent-blue">Ajouter une mini-série</button>
-            <Row label="Repos entre mini-séries (s)"><Decimal value={config.restMiniSeries} onChange={v => onChange({ restMiniSeries: Math.round(v) })} label="Repos entre mini-séries (s)" className="w-20" /></Row>
-            <Row label="Repos entre séries (s)"><Decimal value={config.restSeries} onChange={v => onChange({ restSeries: Math.round(v) })} label="Repos entre séries (s)" className="w-20" /></Row>
+            )}
           </div>
         );
       })()}

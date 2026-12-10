@@ -92,6 +92,31 @@ describe('Réglages — carte commune', () => {
     expect(saved(onUpdateData).workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 80 });
   });
 
+  it('le Training Max doit être rempli pour les trois méthodes, mais 0 est permis', () => {
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Options de Développé couché');
+    click('EMOM');
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Training Max : Développé couché' }), { target: { value: '0' } });
+    expect(screen.getByRole('button', { name: 'Valider' })).not.toBeDisabled();
+  });
+
+  it('le pop-up Cluster propose trois formats pré-remplis ; séries et mini-séries sont dans « Réglages avancés »', () => {
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Options de Développé couché');
+    click('Cluster');
+    expect(screen.getByRole('radio', { name: /Volume uniforme/ })).toHaveTextContent('2-2-2');
+    expect(screen.getByRole('textbox', { name: 'Repos entre séries (secondes)' })).toBeInTheDocument();
+    expect(screen.queryByText(/\(s\)/)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Répétitions, mini-série 1/ })).toBeNull();
+    click('Réglages avancés');
+    expect(screen.getByRole('textbox', { name: /Répétitions, mini-série 1/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Pyramide ascendante/ }));
+    expect(screen.getByRole('radio', { name: /Pyramide ascendante/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('fermer le pop-up d’un 5/3/1 sans Training Max retire la méthode', () => {
     render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     click('Ouvrir Push');

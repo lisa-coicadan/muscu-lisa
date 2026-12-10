@@ -180,8 +180,9 @@ export function methodFor(ex: DraftExercise): ExerciseMethod | undefined {
     return {
       type: 'emom',
       trainingMax: 0,
-      ...(ex.emomMinutes ? { durationMinutes: ex.emomMinutes } : {}),
-      ...(ex.reps ? { repsPerMinute: ex.reps } : {}),
+      durationMinutes: ex.emomMinutes || 10,
+      // « 3x10 emom » : le 10 n'est pas un nombre de répétitions par minute (trop pour tenir une minute).
+      repsPerMinute: ex.reps && ex.reps <= 8 ? ex.reps : 3,
       ...s,
     } as ExerciseMethod;
   }

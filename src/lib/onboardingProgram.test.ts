@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  backupIsProminent, buildWorkoutTypes, completeOnlyFeatures, chooseAlternative, countExercises, draftsFromNotes, dropRejectedLine, recoverLine,
+  backupIsProminent, buildWorkoutTypes, completeOnlyFeatures, chooseAlternative, countExercises, draftsFromNotes, dropRejectedLine, recoverLine, methodFor,
 } from './onboardingProgram';
 
 const NOTES = [
@@ -80,6 +80,11 @@ describe('buildWorkoutTypes', () => {
     expect(push.exercises[1].supersetGroupId).toBe(push.exercises[2].supersetGroupId);
     expect(push.exercises[3].dropSet).toEqual({});
     expect(pull.exercises[1].method).toMatchObject({ type: 'emom', durationMinutes: 6, repsPerMinute: 8 });
+  });
+
+  it('un EMOM écrit sans nombre de répétitions par minute raisonnable repart de 10 minutes à 3 répétitions', () => {
+    const [d] = draftsFromNotes('Jambes\nSquat 3x10 emom');
+    expect(methodFor(d.exercises[0])).toMatchObject({ type: 'emom', durationMinutes: 10, repsPerMinute: 3 });
   });
 
   it('Simple: ignores every method keyword and gives a usual 3 × 5 to a bare 5/3/1 line', () => {
