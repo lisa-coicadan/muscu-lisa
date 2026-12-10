@@ -43,9 +43,9 @@ const Stepper = ({ label, value, min = 1, onChange }: { label: string; value: nu
 );
 
 /** Training Max d'un exercice à méthode, calculable, puis ses réglages fins un niveau plus bas. */
-const MethodCard = ({ exercise, simple, onChange }: { exercise: DraftExercise; simple: boolean; onChange: (patch: MethodSettings) => void }) => {
+const MethodCard = ({ exercise, simple, onChange, defaultFine = false }: { exercise: DraftExercise; simple: boolean; onChange: (patch: MethodSettings) => void; defaultFine?: boolean }) => {
   const [computing, setComputing] = useState(false);
-  const [fine, setFine] = useState(false);
+  const [fine, setFine] = useState(defaultFine);
   const [weight, setWeight] = useState(0);
   const [reps, setReps] = useState(0);
   const method = methodFor(exercise);

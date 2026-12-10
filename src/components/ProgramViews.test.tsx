@@ -75,6 +75,73 @@ describe('Options d’un exercice en icône', () => {
   });
 });
 
+describe('Réglages — carte commune', () => {
+  const saved = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)![0] as AppData;
+
+  it('une méthode se règle dans un pop-up : « Valider » attend le Training Max du 5/3/1', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Options de Développé couché');
+    click('5/3/1');
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Training Max : Développé couché' }), { target: { value: '80' } });
+    click('Valider');
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+    click('Enregistrer les réglages');
+    expect(saved(onUpdateData).workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 80 });
+  });
+
+  it('fermer le pop-up d’un 5/3/1 sans Training Max retire la méthode', () => {
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Options de Développé couché');
+    click('5/3/1');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Valider' }), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: /Régler 5\/3\/1/ })).toBeNull();
+  });
+
+  it('on touche le titre pour renommer la séance ; le rond et son crayon changent la couleur', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Options de Push' })).toBeNull();
+    click('Renommer la séance Push');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de la séance' }), { target: { value: 'Haut du corps' } });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Nom de la séance' }), { key: 'Enter' });
+    click('Réglages de la séance Haut du corps');
+    click('Couleur violet');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Couleur violet' }), { key: 'Escape' });
+    click('Enregistrer les réglages');
+    expect(saved(onUpdateData).workoutTypes[0]).toMatchObject({ name: 'Haut du corps' });
+    expect(saved(onUpdateData).workoutTypes[0].color).not.toBe('189 94% 55%');
+  });
+
+  it('deux exercices en superset sont dans un seul bloc', () => {
+    const two = { ...data, workoutTypes: [{ ...data.workoutTypes[0], exercises: [
+      { id: 'a', name: 'Curl', sets: 3, reps: 10, supersetGroupId: 'g', supersetRole: 'A' as const },
+      { id: 'b', name: 'Dips', sets: 3, reps: 10, supersetGroupId: 'g', supersetRole: 'B' as const },
+    ] }] };
+    render(<SettingsPanel data={two} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    const block = screen.getByRole('group', { name: 'Superset' });
+    expect(block).toHaveTextContent('Superset');
+    expect(block.querySelectorAll('textarea')).toHaveLength(2);
+  });
+
+  it('remplir une séance vide depuis des notes reprend les méthodes écrites', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={{ ...data, workoutTypes: [{ ...data.workoutTypes[0], exercises: [] }] }} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Ouvrir Push');
+    click('Remplir depuis mes notes');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Tes notes' }), { target: { value: 'Squat 5/3/1\nCurl 3x10 dropset' } });
+    click('Lire mes notes');
+    click('Enregistrer les réglages');
+    const [squat, curl] = saved(onUpdateData).workoutTypes[0].exercises;
+    expect(squat.method).toMatchObject({ type: '531' });
+    expect(curl.dropSet).toBeDefined();
+  });
+});
+
 describe('Anciens programmes', () => {
   it('le plus récent est en haut, le plus ancien en bas', () => {
     const programs = [...data.programs!, { id: 'vieux', name: 'Vieux', startedAt: '2024-10-01', endedAt: '2025-01-01' }, { id: 'recent', name: 'Récent', startedAt: '2026-02-01', endedAt: '2026-06-01' }];

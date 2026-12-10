@@ -50,6 +50,8 @@ interface Props {
   methodOpen?: boolean;
   /** Réglages sous la ligne (Training Max, cycle…). */
   below?: React.ReactNode;
+  /** Sans fond ni coins : la carte est dans un bloc superset. */
+  bare?: boolean;
   /** Lignes ajoutées sous le nom (choix « A ou B » du premier démarrage). */
   children?: React.ReactNode;
 }
@@ -61,7 +63,7 @@ const number = (v: string) => Math.max(0, Math.min(999, parseInt(v.replace(/\D/g
 /** Un exercice = un bloc : son nom, ses séries et répétitions, son matériel. « ⋯ » pour le reste. */
 const ExerciseCard = ({
   context, value: e, partners, askEquipment = false, equipmentAnswered, showMethods = true,
-  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children,
+  onName, onSets, onReps, onMaxReps, onEquipment, onFlag, onMethod, onPair, onUnpair, onRemove, onMethodTap, methodOpen, below, children, bare,
 }: Props) => {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState<'superset' | null>(null);
@@ -81,12 +83,13 @@ const ExerciseCard = ({
   const tags = [e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
   const close = () => { setOpen(false); setSub(null); };
 
-  const meta = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment], e.maxReps && 'Max de reps', e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
+  const grey = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment], e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
+  const blue = [e.maxReps && 'Max de reps', e.dropset && 'Drop set'].filter(Boolean).join(' · ');
   const seg = (on: boolean) => `flex-1 min-h-11 rounded-lg text-sm font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
   const item = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
 
   return (
-    <div className="rounded-2xl bg-secondary/40 pl-3 pr-1">
+    <div className={bare ? 'pl-3 pr-1' : 'rounded-2xl bg-secondary/40 pl-3 pr-1'}>
       <div className="flex items-center gap-1">
         {/* Le nom s'écrit directement ; la copie invisible donne sa hauteur au champ (noms sur deux lignes). */}
         <div className="grid min-w-0 flex-1 self-center text-base font-medium">
@@ -97,7 +100,7 @@ const ExerciseCard = ({
             onChange={ev => onName(ev.target.value.replace(/\n/g, ''))}
             onKeyDown={ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } }}
             aria-label={`Nom de l’exercice : ${label}`}
-            placeholder="Nom de l’exercice"
+            placeholder="Nom"
             className="onb-name col-start-1 row-start-1 resize-none overflow-hidden break-words text-foreground outline-none focus:text-accent-blue"
           />
         </div>
@@ -138,19 +141,10 @@ const ExerciseCard = ({
               </>
             ) : (
               <>
-                {!e.method && (
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Comptage">
-                    <button type="button" role="radio" aria-checked={!e.timed} onClick={() => onFlag('timed', false)} className={seg(!e.timed)}>Reps</button>
-                    <button type="button" role="radio" aria-checked={!!e.timed} onClick={() => onFlag('timed', true)} className={seg(!!e.timed)}>Au temps</button>
-                  </div>
-                )}
                 <div className="flex min-h-11 items-center justify-between px-2 text-sm">
                   <span className="text-muted-foreground">Matériel</span>
                   <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
                 </div>
-                {!e.method && !e.timed && (
-                  <button type="button" aria-pressed={!!e.maxReps} onClick={() => onMaxReps(!e.maxReps)} className={`${item} ${e.maxReps ? 'text-accent-blue' : ''}`}>Max de reps {e.maxReps && <Check size={16} />}</button>
-                )}
                 <button type="button" aria-pressed={!!e.unilateral} onClick={() => onFlag('unilateral', !e.unilateral)} className={`${item} ${e.unilateral ? 'text-accent-blue' : ''}`}>Unilatéral {e.unilateral && <Check size={16} />}</button>
                 <button type="button" aria-pressed={!!e.dropset} onClick={() => onFlag('dropset', !e.dropset)} className={`${item} ${e.dropset ? 'text-accent-blue' : ''}`}>Drop set {e.dropset && <Check size={16} />}</button>
                 {showMethods && !e.inSuperset && (
@@ -160,7 +154,7 @@ const ExerciseCard = ({
                         key={m}
                         type="button"
                         aria-pressed={e.method === m}
-                        onClick={() => onMethod(e.method === m ? undefined : m)}
+                        onClick={() => { close(); onMethod(e.method === m ? undefined : m); }}
                         className={`min-h-11 rounded-full border px-3 text-sm ${e.method === m ? 'border-[#ff1fa9] bg-[#ff1fa9]/10 text-[#ff1fa9]' : 'border-border text-foreground'}`}
                       >
                         {METHOD_LABELS[m]}
@@ -168,8 +162,17 @@ const ExerciseCard = ({
                     ))}
                   </div>
                 )}
+                {!e.method && (
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Comptage">
+                    <button type="button" role="radio" aria-checked={!e.timed} onClick={() => onFlag('timed', false)} className={seg(!e.timed)}>Reps</button>
+                    <button type="button" role="radio" aria-checked={!!e.timed} onClick={() => onFlag('timed', true)} className={seg(!!e.timed)}>Au temps</button>
+                  </div>
+                )}
+                {!e.method && !e.timed && (
+                  <button type="button" aria-pressed={!!e.maxReps} onClick={() => onMaxReps(!e.maxReps)} className={`${item} ${e.maxReps ? 'text-accent-blue' : ''}`}>Max de reps {e.maxReps && <Check size={16} />}</button>
+                )}
                 {e.inSuperset ? (
-                  <button type="button" className={`${item} text-primary`} onClick={() => { close(); onUnpair(); }}>Dissocier le superset</button>
+                  <button type="button" className={`${item} text-accent-blue`} onClick={() => { close(); onUnpair(); }}>Dissocier le superset</button>
                 ) : !e.method && partners.length > 0 && (
                   <button type="button" className={item} onClick={() => setSub('superset')}>Superset avec… <span aria-hidden className="text-muted-foreground">›</span></button>
                 )}
@@ -181,9 +184,9 @@ const ExerciseCard = ({
           </PopoverContent>
         </Popover>
       </div>
-      {(meta || tags || asking) && (
+      {(grey || blue || asking) && (
         <div className="flex min-h-6 items-center gap-2 pb-1">
-          <span className="text-xs text-muted-foreground">{settings ? meta : tags}</span>
+          <span className="text-xs"><span className="text-muted-foreground">{grey}</span>{grey && blue && <span className="text-muted-foreground"> · </span>}<span className="text-accent-blue">{blue}</span></span>
           {asking && (
             <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
               <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
@@ -199,5 +202,13 @@ const ExerciseCard = ({
     </div>
   );
 };
+
+/** Deux exercices en superset : un seul bloc, « Superset » écrit en bleu au-dessus. */
+export const SupersetBlock = ({ children }: { children: React.ReactNode }) => (
+  <div role="group" aria-label="Superset" className="rounded-2xl bg-secondary/40">
+    <span className="block px-3 pt-1.5 text-xs font-semibold text-accent-blue">Superset</span>
+    {children}
+  </div>
+);
 
 export default ExerciseCard;

@@ -420,7 +420,6 @@ describe('onboarding — vérification épurée', () => {
     expect(u.getByRole('group', { name: 'Superset' }).textContent).toMatch(/Dips.*Squat/);
     fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
     fireEvent.click(u.getByRole('button', { name: 'EMOM' }));
-    fireEvent.keyDown(u.getByRole('button', { name: 'EMOM' }), { key: 'Escape' });
     expect(u.getByText('EMOM').className).toContain('#ff1fa9');
     fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
     fireEvent.click(u.getByRole('button', { name: /Supprimer/ }));
