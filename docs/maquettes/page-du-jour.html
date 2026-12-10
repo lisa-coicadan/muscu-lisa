@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page du jour : proposition</title>
+<style>
+:root{--bg:#0a0a0f;--card:#16161e;--card2:#1f1f2a;--bd:#2a2a37;--tx:#f4f4f8;--mu:#a2a2b5;--cy:#22d3ee;--vi:#a78bfa;--mg:#ff4db8;--ok:#3ee07f;--ko:#ff5a64;--warn:#f5b13d;--cta:linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#ff4db8);--spring:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 -apple-system,system-ui,sans-serif;padding:28px 16px 80px}
+h1{font-size:26px;letter-spacing:-.03em;text-align:center}
+.intro{color:var(--mu);text-align:center;max-width:680px;margin:6px auto 0}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left}
+button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.wrap{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;align-items:flex-start;margin-top:26px}
+.left{width:360px}
+.right{width:430px;max-width:100%}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#15151d;border-radius:14px;padding:4px;margin-bottom:12px}
+.seg button{min-height:44px;border-radius:11px;text-align:center;font-weight:700;color:var(--mu)}
+.seg button[aria-pressed=true]{background:#2a2a3a;color:var(--tx)}
+.cap{color:var(--mu);font-size:12.5px;text-align:center;margin-top:10px}
+
+/* téléphone + pile de pages */
+.phone{height:700px;border-radius:40px;border:1px solid #2c2c3a;background:var(--bg);overflow:clip;position:relative}
+.pg{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .5s var(--spring),filter .4s ease;box-shadow:-18px 0 40px -18px #000}
+.pg:not(.top):not(.under){visibility:hidden;transition:transform .5s var(--spring),filter .4s ease,visibility 0s .5s}
+.pg.top{transform:none}
+.pg.under{transform:translateX(-28%);filter:brightness(.5)}
+.pg.drag{transition:none}
+.scroll{flex:1;overflow-y:auto;padding:0 16px 20px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.nav{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:50px 8px 0 8px;margin-bottom:6px;flex:none}
+.nav .sp{height:44px}
+.back{display:flex;align-items:center;gap:2px;color:var(--cy);font-weight:600;font-size:16px;min-height:44px;padding:0 8px}
+.back svg,.ico svg{width:22px;height:22px}
+.navr{display:flex;align-items:center}
+.ico{width:44px;height:44px;display:grid;place-items:center;color:var(--cy);border-radius:12px}
+.txtb{color:var(--cy);font-weight:600;font-size:16px;min-height:44px;padding:0 10px}
+.edge{position:absolute;left:0;top:90px;bottom:90px;width:20px;z-index:5}
+.big{font-size:30px;font-weight:800;letter-spacing:-.035em;line-height:1.1}
+.sub{color:var(--mu);font-size:13px;margin-top:4px}
+.sec{font-size:13px;color:var(--mu);font-weight:600;margin:22px 4px 8px;text-transform:uppercase;letter-spacing:.04em}
+.sec.f{margin-top:18px}
+
+/* calendrier */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.cal .h{color:var(--mu);font-size:11px;text-align:center;padding:4px 0}
+.cal button{height:46px;border-radius:12px;background:#ffffff0a;text-align:center;font-weight:600;position:relative;color:var(--mu)}
+.cal button.has{color:var(--tx);background:#22d3ee22}
+.cal button.has::after{content:"";position:absolute;left:50%;bottom:6px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--cy)}
+.cal button.card::after{background:var(--vi)}
+.cal button.sel{outline:2px solid var(--cy)}
+.cal .e{background:none}
+.hintline{color:var(--mu);font-size:12px;text-align:center;margin-top:14px}
+.hintline b{color:var(--cy)}
+
+/* héros + cartes */
+.hero{padding:16px;border-radius:22px;background:linear-gradient(150deg,#12303a,#1c1833 75%);box-shadow:0 10px 24px -14px #000;margin-top:14px}
+.hero .g{display:grid;grid-template-columns:1.5fr .8fr 1fr;gap:10px}
+.hero small{display:block;color:#bcd3dc;font-size:12px}
+.hero strong{font-size:23px;font-weight:800;letter-spacing:-.03em}
+.hero .cmp{margin-top:10px;font-size:13px;color:var(--ok);font-weight:600}
+.grp{background:var(--card);border-radius:18px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 14px;border-top:1px solid var(--bd)}
+.row:first-child{border-top:0}
+.row .n{flex:1;min-width:0;font-weight:600}
+.row small{display:block;color:var(--mu);font-size:12px;font-weight:400}
+.row .v{color:var(--mu);font-size:13px;white-space:nowrap;text-align:right}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.chev{width:16px;height:16px;color:var(--mu);flex:none}
+.exo{background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px}
+.exo .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.exo h4{font-size:16px;letter-spacing:-.015em}
+.exo .e1{color:var(--mu);font-size:12px}
+.exo .last{color:var(--mu);font-size:12px;margin:2px 0 8px}
+.set{display:flex;justify-content:space-between;align-items:center;background:#ffffff0a;border-radius:11px;padding:9px 12px;margin-top:5px;font-size:14px}
+.set span:first-child{color:var(--mu);font-size:12px}
+.set b{font-variant-numeric:tabular-nums}
+.pill{font-size:10px;padding:2px 7px;border-radius:99px;background:#ff5a6422;color:var(--ko);margin-left:6px;font-weight:700}
+.prog{margin-top:8px;font-size:12px;color:var(--ok);font-weight:600}
+.info{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:8px;min-height:56px}
+.info span:first-child{color:var(--mu)}
+.note{background:var(--card);border-radius:18px;padding:14px 16px;color:#d8d8e4;font-size:14px}
+.ghostb,.dangerb{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:16px;font-weight:700;font-size:16px;text-align:center;margin-top:10px}
+.ghostb{background:#ffffff14}
+.dangerb{color:var(--ko);font-weight:600;font-size:15px;margin-top:4px}
+.dock{padding:10px 16px 20px;border-top:1px solid var(--bd);background:#101017;flex:none}
+.cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:16px;background:var(--cta);color:#fff;font-weight:700;font-size:16px;box-shadow:0 0 24px -8px #ff4db8aa}
+
+/* modification */
+.field{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:18px;padding:0 16px;min-height:58px;margin-bottom:8px}
+.field span:first-child{color:var(--mu)}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:44px;height:44px;border-radius:50%;background:#ffffff14;text-align:center;font-size:22px}
+.stepper b{min-width:64px;text-align:center;font-size:17px}
+.eset{display:flex;align-items:center;gap:8px;background:#ffffff0a;border-radius:12px;padding:6px 8px 6px 12px;margin-top:6px}
+.eset .s{color:var(--mu);font-size:12px;width:22px}
+.eset input{width:64px;height:40px;text-align:center;background:#ffffff10;border:0;border-radius:10px;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.eset .x{margin-left:auto;width:44px;height:44px;display:grid;place-items:center;color:var(--mu)}
+.eset small{color:var(--mu)}
+.more{display:flex;align-items:center;gap:6px;color:var(--cy);font-weight:600;font-size:14px;min-height:44px;padding:0 4px}
+.add{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:52px;border:1.5px dashed #3a3a4c;border-radius:16px;color:var(--cy);font-weight:700;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;background:var(--card);border-radius:18px;padding:12px}
+.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:#ffffff0f;font-weight:600}
+.chips button[aria-pressed=true]{background:#22d3ee26;color:var(--cy)}
+textarea{width:100%;min-height:84px;background:var(--card);border:0;border-radius:18px;padding:14px 16px;color:var(--tx);resize:none;font:inherit;margin-top:8px}
+
+/* fenêtre au milieu (style commun des pop-ups) */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:8}
+.dlg{position:absolute;left:50%;top:50%;width:292px;margin-left:-146px;margin-top:-100px;border-radius:26px;padding:22px 18px 12px;opacity:0;transform:scale(.9);transition:transform .45s var(--spring),opacity .22s ease;pointer-events:none;z-index:9;background:rgba(24,24,34,.82);-webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);border:1px solid #ffffff1c;border-top-color:#ffffff33;box-shadow:0 24px 60px -12px #000}
+.askleave .scrim{opacity:1;pointer-events:auto}
+.askleave .dlg{opacity:1;transform:none;pointer-events:auto}
+.dlg h4{font-size:19px;letter-spacing:-.02em;text-align:center;line-height:1.2}
+.dlg .sub{text-align:center;margin-top:6px;font-size:14px}
+.dlg .a{margin-top:18px}.dlg .a>*+*{margin-top:8px}
+.dlg .plain{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;color:var(--ko);font-weight:600}
+
+/* tableau de comparaison */
+.tbl{background:#101017;border:1px solid #232331;border-radius:20px;padding:6px 16px 14px}
+.tbl h3{font-size:16px;margin:12px 0 2px}
+.tbl p.l{color:var(--mu);font-size:12.5px;margin-bottom:8px}
+.tr{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px;padding:9px 0;border-top:1px solid #232331;font-size:12.5px}
+.tr.hd{border-top:0;color:var(--mu);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+.tr b{font-weight:600}
+.y{color:var(--ok)}.nn{color:var(--mu)}.w{color:var(--warn)}
+.q{margin-top:14px;background:#12202a;border-radius:14px;padding:12px 14px;font-size:13px;color:#cfe9f0}
+.q b{color:var(--cy)}
+@media (prefers-reduced-motion:reduce){.pg{transition:opacity .2s ease!important;transform:none!important;opacity:0}.pg.top{opacity:1}.pg.under{opacity:0}.dlg{transform:none}}
+</style>
+</head>
+<body>
+<h1>Page du jour : proposition</h1>
+<p class="intro">Toucher un jour du calendrier ouvre une page qui arrive de la droite. Une seule séance ce jour-là : on tombe directement sur son récap. Plusieurs : une page liste, puis le récap. « Modifier » ouvre une page de plus. Touche le 9 dans le téléphone.</p>
+
+<div class="wrap">
+
+<div class="left">
+  <div class="seg" role="group" aria-label="Cas à montrer">
+    <button id="c1" aria-pressed="true">Une seule séance</button>
+    <button id="c2" aria-pressed="false">Plusieurs séances</button>
+  </div>
+
+  <div class="phone" id="ph">
+
+    <!-- 0 calendrier -->
+    <div class="pg top" id="s-cal">
+      <div class="nav"><div class="sp"></div></div>
+      <div class="scroll">
+        <div class="big">Calendrier</div>
+        <div class="sub" style="margin-bottom:6px">Décembre 2026</div>
+        <div class="cal" id="calgrid"></div>
+        <div class="hintline">Touche le <b>9</b> pour ouvrir la page du jour</div>
+      </div>
+    </div>
+
+    <!-- 1 liste du jour (plusieurs séances) -->
+    <div class="pg" id="s-list">
+      <div class="nav"><button class="back" data-act="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Calendrier</button></div>
+      <div class="scroll">
+        <div class="big">Mardi 9 décembre</div>
+        <div class="hero"><div class="g"><div><small>Tonnage</small><strong>11 830 kg</strong></div><div><small>Durée</small><strong>1 h 42</strong></div><div><small>Séances</small><strong>3</strong></div></div></div>
+        <div class="sec">Musculation</div>
+        <div class="grp">
+          <button class="row" data-act="push" data-to="s-recap"><span class="dot" style="background:var(--cy)"></span><div class="n">Push<small>07:40 · 52 min · 14 séries</small></div><div class="v">6 420 kg</div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="row" data-act="push" data-to="s-recap"><span class="dot" style="background:var(--vi)"></span><div class="n">Gainage et épaules<small>18:10 · 25 min · 8 séries</small></div><div class="v">5 410 kg</div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="sec">Cardio</div>
+        <div class="grp">
+          <button class="row" data-act="push" data-to="s-recap"><span class="dot" style="background:var(--mg)"></span><div class="n">Vélo<small>12:30 · 25 min · 8,4 km</small></div><div class="v">20,2 km/h</div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="dock"><button class="cta">Ajouter une séance</button></div>
+    </div>
+
+    <!-- 2 récap -->
+    <div class="pg" id="s-recap">
+      <div class="nav"><button class="back" data-act="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span id="backlabel">Calendrier</span></button>
+        <div class="navr"><button class="ico" aria-label="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></button><button class="txtb" data-act="push" data-to="s-edit">Modifier</button></div></div>
+      <div class="scroll">
+        <div class="big">Push</div>
+        <div class="sub">Mardi 9 décembre · 07:40</div>
+        <div class="hero"><div class="g"><div><small>Tonnage</small><strong>6 420 kg</strong></div><div><small>Séries</small><strong>14</strong></div><div><small>Durée</small><strong>52 min</strong></div></div><div class="cmp">↗ +4 % par rapport à la séance précédente</div></div>
+        <div class="sec">Exercices</div>
+        <div class="exo"><div class="t"><h4>Développé couché</h4><span class="e1">1RM 98 kg</span></div><div class="last">Dernière fois : 80 kg × 8</div>
+          <div class="set"><span>Série 1</span><b>80 kg × 8</b></div><div class="set"><span>Série 2</span><b>80 kg × 8</b></div><div class="set"><span>Série 3 <i class="pill">Raté</i></span><b>80 kg × 6</b></div>
+          <div class="prog">↗ +2 % vs séance précédente</div></div>
+        <div class="exo"><div class="t"><h4>Développé incliné haltères</h4><span class="e1">1RM 71 kg</span></div>
+          <div class="set"><span>Série 1</span><b>26 kg × 10</b></div><div class="set"><span>Série 2</span><b>26 kg × 9</b></div></div>
+        <div class="sec f">Pour finir</div>
+        <div class="info"><span>Forme</span><b>Normal</b></div>
+        <div class="note">Bonne séance, épaule un peu raide sur le dernier exercice.</div>
+        <button class="ghostb" id="another">Ajouter une autre séance ce jour</button>
+        <button class="dangerb">Supprimer la séance</button>
+      </div>
+    </div>
+
+    <!-- 3 modifier -->
+    <div class="pg" id="s-edit">
+      <div class="nav"><button class="back" id="cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Annuler</button></div>
+      <div class="scroll">
+        <div class="big">Modifier la séance</div>
+        <div class="sub">Push · pas de chrono, tu corriges directement</div>
+        <div class="sec f">Quand</div>
+        <div class="field"><span>Date</span><b>Mardi 9 décembre</b></div>
+        <div class="field"><span>Durée</span><div class="stepper"><button data-dur="-5" aria-label="Moins 5 minutes">−</button><b id="dur">52 min</b><button data-dur="5" aria-label="Plus 5 minutes">+</button></div></div>
+        <div class="sec">Exercices</div>
+        <div class="exo"><div class="t"><h4>Développé couché</h4><button class="ico" style="color:var(--mu)" aria-label="Retirer l'exercice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button></div>
+          <div class="eset"><span class="s">S1</span><input value="80" inputmode="decimal" aria-label="Poids série 1"><small>kg ×</small><input value="8" inputmode="numeric" aria-label="Répétitions série 1" style="width:52px"><button class="x" aria-label="Retirer la série">✕</button></div>
+          <div class="eset"><span class="s">S2</span><input value="80" inputmode="decimal" aria-label="Poids série 2"><small>kg ×</small><input value="8" inputmode="numeric" aria-label="Répétitions série 2" style="width:52px"><button class="x" aria-label="Retirer la série">✕</button></div>
+          <div class="eset"><span class="s">S3</span><input value="80" inputmode="decimal" aria-label="Poids série 3"><small>kg ×</small><input value="6" inputmode="numeric" aria-label="Répétitions série 3" style="width:52px"><button class="x" aria-label="Retirer la série">✕</button></div>
+          <button class="more">+ Ajouter une série</button>
+          <button class="more" style="color:var(--mu)">Détails des séries : échauffement, drop set, matériel</button></div>
+        <div class="exo"><div class="t"><h4>Développé incliné haltères</h4><button class="ico" style="color:var(--mu)" aria-label="Retirer l'exercice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button></div>
+          <div class="eset"><span class="s">S1</span><input value="26" inputmode="decimal" aria-label="Poids série 1"><small>kg ×</small><input value="10" inputmode="numeric" aria-label="Répétitions série 1" style="width:52px"><button class="x" aria-label="Retirer la série">✕</button></div>
+          <button class="more">+ Ajouter une série</button></div>
+        <button class="add">+ Ajouter un exercice</button>
+        <div class="sec">Pour finir</div>
+        <div class="chips" role="group" aria-label="Forme"><button aria-pressed="false">En dessous</button><button aria-pressed="false">À plat</button><button aria-pressed="true">Normal</button><button aria-pressed="false">En forme</button></div>
+        <textarea aria-label="Notes">Bonne séance, épaule un peu raide sur le dernier exercice.</textarea>
+      </div>
+      <div class="dock"><button class="cta" id="save">Enregistrer</button></div>
+    </div>
+
+    <div class="edge" id="edge"></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dq">
+      <h4 id="dq">Quitter sans enregistrer ?</h4>
+      <div class="sub">Tes changements sur cette séance seront perdus.</div>
+      <div class="a"><button class="cta" id="stay">Continuer à modifier</button><button class="plain" id="leave">Quitter sans enregistrer</button></div>
+    </div>
+  </div>
+  <div class="cap" id="cap">Page 1 sur la pile : Calendrier</div>
+</div>
+
+<div class="right">
+  <div class="tbl">
+    <h3>Séance en cours ou modification après coup : ce qui change</h3>
+    <p class="l">Même écrans de lecture (récap) et mêmes cartes d'exercices. La modification est une saisie « à froid » : on corrige, on ne rejoue pas la séance.</p>
+    <div class="tr hd"><span></span><span>En cours</span><span>Après coup</span></div>
+    <div class="tr"><b>Chrono et minuteur de repos</b><span class="y">Oui</span><span class="nn">Non : la durée se règle avec − / +</span></div>
+    <div class="tr"><b>Valider série par série (coche)</b><span class="y">Oui</span><span class="nn">Non : on corrige poids et reps</span></div>
+    <div class="tr"><b>Aides : dernière fois, échauffement, poids proposé</b><span class="y">Oui</span><span class="nn">Non</span></div>
+    <div class="tr"><b>Méthodes guidées (5/3/1, Cluster, EMOM)</b><span class="y">Oui</span><span class="nn">Non : séries simples</span></div>
+    <div class="tr"><b>Date</b><span class="nn">Du jour (ou jour choisi)</span><span class="y">Modifiable</span></div>
+    <div class="tr"><b>Ajouter / retirer séries et exercices</b><span class="y">Oui</span><span class="y">Oui</span></div>
+    <div class="tr"><b>Forme, notes, RPE</b><span class="y">À la fin</span><span class="y">Oui</span></div>
+    <div class="tr"><b>Suites : niveau, record, Training Max proposé, avance du 5/3/1</b><span class="y">Calculées à l'enregistrement</span><span class="w">Pas rejouées</span></div>
+  </div>
+  <div class="q"><b>À discuter :</b> si tu corriges une série après coup (par exemple un échec devenu une réussite), faut-il que le Training Max te soit reproposé ? Aujourd'hui non, et c'est ce que je propose de garder.</div>
+  <div class="q"><b>À discuter :</b> les stats et le tonnage se recalculent seuls depuis la séance. Le niveau gagné ce jour-là, lui, ne se « perd » pas si tu baisses une charge.</div>
+</div>
+
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ph=$('#ph');let multi=false,stack=['s-cal'],dirty=false;
+const names={'s-cal':'Calendrier','s-list':'Mardi 9 décembre','s-recap':'Séance','s-edit':'Modifier'};
+// calendrier : décembre 2026 commence un mardi
+const g=$('#calgrid');['L','M','M','J','V','S','D'].forEach(d=>{const e=document.createElement('div');e.className='h';e.textContent=d;g.appendChild(e)});
+g.appendChild(Object.assign(document.createElement('div'),{className:'e'}));
+for(let d=1;d<=31;d++){const b=document.createElement('button');b.textContent=d;if([3,5,7,9,12].includes(d))b.className='has';if(d===12)b.classList.add('card');if(d===9){b.classList.add('sel');b.dataset.act='day'}g.appendChild(b)}
+function render(){
+  $$('.pg',ph).forEach(p=>{p.classList.remove('top','under');});
+  stack.forEach((id,i)=>{const p=document.getElementById(id);if(i===stack.length-1)p.classList.add('top');else if(i===stack.length-2)p.classList.add('under');});
+  $('#cap').textContent='Pile de pages : '+stack.map(i=>names[i]).join(' › ');
+  $('#another').style.display=multi?'none':'flex';
+  $('#backlabel').textContent=multi?'Mardi 9 décembre':'Calendrier';
+}
+function push(id){if(stack.at(-1)===id)return;stack.push(id);render()}
+function pop(){if(stack.length>1){stack.pop();render()}}
+function reset(){stack=['s-cal'];dirty=false;ph.classList.remove('askleave');render()}
+$('#c1').onclick=()=>{multi=false;$('#c1').setAttribute('aria-pressed',true);$('#c2').setAttribute('aria-pressed',false);reset()};
+$('#c2').onclick=()=>{multi=true;$('#c2').setAttribute('aria-pressed',true);$('#c1').setAttribute('aria-pressed',false);reset()};
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]');if(!a||!ph.contains(a))return;
+  if(a.dataset.act==='day'){push(multi?'s-list':'s-recap')}
+  if(a.dataset.act==='push'){if(a.dataset.to==='s-edit')dirty=false;push(a.dataset.to)}
+  if(a.dataset.act==='pop')pop();
+});
+$('#another').onclick=()=>{pop()};
+// modification : changement = brouillon non enregistré
+$$('#s-edit input,#s-edit textarea,#s-edit .chips button,#s-edit .stepper button,#s-edit .x').forEach(el=>el.addEventListener('input',()=>dirty=true));
+$$('#s-edit .chips button').forEach(b=>b.addEventListener('click',()=>{$$('#s-edit .chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));dirty=true}));
+let dur=52;$$('[data-dur]').forEach(b=>b.addEventListener('click',()=>{dur=Math.max(5,dur+parseInt(b.dataset.dur));$('#dur').textContent=dur+' min';dirty=true}));
+$('#cancel').onclick=()=>{if(dirty)ph.classList.add('askleave');else pop()};
+$('#stay').onclick=()=>ph.classList.remove('askleave');
+$('#leave').onclick=()=>{ph.classList.remove('askleave');dirty=false;pop()};
+$('#scrim').onclick=()=>ph.classList.remove('askleave');
+$('#save').onclick=()=>{dirty=false;pop()};
+// retour en tirant depuis le bord gauche (vitesse projetée comme iOS)
+function project(v,d=.998){return (v/1000)*d/(1-d)}
+$('#edge').addEventListener('pointerdown',e=>{
+  if(stack.length<2)return;const top=document.getElementById(stack.at(-1));
+  if(stack.at(-1)==='s-edit'&&dirty){ph.classList.add('askleave');return}
+  const edge=e.currentTarget;edge.setPointerCapture(e.pointerId);top.classList.add('drag');
+  const x0=e.clientX,W=top.offsetWidth;let hist=[{x:e.clientX,t:performance.now()}];
+  const move=ev=>{const dx=Math.max(0,ev.clientX-x0);top.style.transform=`translateX(${dx}px)`;hist.push({x:ev.clientX,t:performance.now()});hist=hist.slice(-5)};
+  const up=ev=>{edge.removeEventListener('pointermove',move);edge.removeEventListener('pointerup',up);top.classList.remove('drag');
+    const a=hist[0],b=hist.at(-1);const v=(b.x-a.x)/Math.max(1,b.t-a.t)*1000;const end=(ev.clientX-x0)+project(v);
+    top.style.transform='';if(end>W*.4)pop();};
+  edge.addEventListener('pointermove',move);edge.addEventListener('pointerup',up);
+});
+render();
+</script>
+</body>
+</html>

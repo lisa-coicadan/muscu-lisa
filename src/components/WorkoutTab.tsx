@@ -4141,9 +4141,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           <h3 id="abandon-title" className="popup-title">
             Voulez-vous vraiment quitter cette séance ?
           </h3>
-          <p className="popup-text">
-            En brouillon, tu la retrouveras telle quelle depuis l'écran Séance.
-          </p>
           <div className="popup-actions">
             <button onClick={() => setShowAbandonConfirm(false)} className="popup-main btn-neon">
               Annuler

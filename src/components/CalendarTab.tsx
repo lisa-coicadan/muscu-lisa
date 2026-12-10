@@ -298,30 +298,27 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
 
         {confirmDeleteCardioId && (
           <div
-            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
+            className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
             onClick={() => setConfirmDeleteCardioId(null)}
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-cardio-title"
-              className="glass-card p-6 max-w-sm w-full"
+              className="popup-card"
               onClick={e => e.stopPropagation()}
             >
-              <h3 id="delete-cardio-title" className="text-lg font-bold text-foreground mb-2">Supprimer l'activité ?</h3>
-              <p className="text-sm text-muted-foreground mb-6">
+              <h3 id="delete-cardio-title" className="popup-title">Supprimer l'activité ?</h3>
+              <p className="popup-text">
                 Supprimer cette activité cardio ? Cette action est irréversible.
               </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setConfirmDeleteCardioId(null)}
-                  className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm"
-                >
+              <div className="popup-actions">
+                <button onClick={() => setConfirmDeleteCardioId(null)} className="popup-main btn-neon">
                   Annuler
                 </button>
                 <button
                   onClick={() => { onDeleteCardioSession?.(confirmDeleteCardioId); setConfirmDeleteCardioId(null); }}
-                  className="flex-1 bg-destructive text-destructive-foreground font-medium py-2.5 rounded-xl text-sm"
+                  className="popup-quiet danger"
                 >
                   Supprimer
                 </button>
