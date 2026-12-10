@@ -85,7 +85,7 @@ const ExerciseCard = ({
 
   const grey = [settings && e.equipment && EQUIPMENT_LABELS[e.equipment]].filter(Boolean).join(' · ');
   const blue = [e.maxReps && 'Max de reps', e.dropset && 'Drop set', e.unilateral && 'Unilatéral'].filter(Boolean).join(' · ');
-  const seg = (on: boolean) => `flex-1 min-h-11 rounded-lg text-sm font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
+  const seg = (on: boolean) => `flex-1 min-h-9 rounded-lg text-xs font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
   const item = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
 
   return (
@@ -163,9 +163,9 @@ const ExerciseCard = ({
                   </div>
                 )}
                 {!e.method && (
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Comptage">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-0.5" role="radiogroup" aria-label="Comptage">
                     <button type="button" role="radio" aria-checked={!e.timed} onClick={() => onFlag('timed', false)} className={seg(!e.timed)}>Reps</button>
-                    <button type="button" role="radio" aria-checked={!!e.timed} onClick={() => onFlag('timed', true)} className={seg(!!e.timed)}>Au temps</button>
+                    <button type="button" role="radio" aria-checked={!!e.timed} onClick={() => onFlag('timed', true)} className={seg(!!e.timed)}>Sec</button>
                   </div>
                 )}
                 {!e.method && !e.timed && (
@@ -190,8 +190,8 @@ const ExerciseCard = ({
           {asking && (
             <span className={`ml-auto flex items-center transition-opacity duration-500 ${answered ? 'opacity-0' : 'opacity-100'}`}>
               <EquipmentSelect compact exerciseName={e.name} value={e.equipment} onChange={onEquipment} />
-              <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-1 flex h-11 w-9 items-center justify-center text-success active:scale-95">
-                <Check size={18} />
+              <button type="button" onClick={() => onEquipment(e.equipment)} aria-label={`Valider le matériel : ${label}`} className="-mr-1 flex h-11 w-11 items-center justify-center active:scale-95">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full border border-success/60 bg-success/10 text-success"><Check size={16} /></span>
               </button>
             </span>
           )}

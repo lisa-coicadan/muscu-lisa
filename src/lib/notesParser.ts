@@ -146,7 +146,8 @@ function tableRowToLine(raw: string): string | null | undefined {
 
 // Removes everything hint-related from the text and records what was found.
 function extractHints(input: string): { text: string; hints: Hints; explicitSuperset: boolean; tag?: string; rounds?: number } {
-  let text = input;
+  // « max dips », « max dips ou max tractions » : le max se lit comme « dips max » (un maximum de reps).
+  let text = input.replace(/^\s*max(?:imum)?\s+(?!de\b|\d)(.+)$/i, (_m, rest: string) => rest.split(/\s+ou\s+/i).map(part => part.replace(/^max(?:imum)?\s+/i, '').trim()).join(' ou ') + ' max');
   const hints: Hints = {};
   let explicitSuperset = false;
   let tag: string | undefined;
@@ -484,12 +485,14 @@ const MAX_SETS = 20;
 
 // « 3x10 curl - 10 marteau », « 4x8 fentes smith - chaise » : le tiret enchaîne un second exercice.
 // Seulement si la ligne commence par ses séries et que la suite est un exercice connu (« - lourd » n'en est pas un).
-const DASH_PAIR_RE = /^(\s*\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?\s+\p{L}[^+]*?)\s+[-–—]\s+((?:\d+\s*(?:s|sec\w*|''|’’|″|"|['’′])?\s+)?(?:chaise|gainage|planche|marteau|pompes?|dips|tractions?|squats?|fentes?|curl|[ée]l[ée]vations?|extensions?|rowing|tirage|d[ée]velopp[ée]|[ée]cart[ée]s?|presse|leg|mollets?|abdos?|crunch|burpees?|oiseau|shrugs?|hip|face pull)(?![\p{L}])[^+]*)$/iu;
+const DASH_PAIR_RE = /^(\s*\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?\s+\p{L}[^+]*?)\s+[-–—]\s+(\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?\s+\p{L}[^+]*|(?:\d+\s*(?:s|sec\w*|''|’’|″|"|['’′])?\s+)?(?:chaise|gainage|planche|marteau|pompes?|dips|tractions?|squats?|fentes?|curl|[ée]l[ée]vations?|extensions?|rowing|tirage|d[ée]velopp[ée]|[ée]cart[ée]s?|presse|leg|mollets?|abdos?|crunch|burpees?|oiseau|shrugs?|hip|face pull)(?![\p{L}])[^+]*)$/iu;
+// « Overhead press 3x10 - Curl barre 3x12 » : chaque exercice a ses séries, le tiret les relie en superset.
+const DASH_PAIR_NAMED_RE = /^(\s*\p{L}[^+\d]*?\s\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?)\s+[-–—]\s+(\p{L}[^+\d]*?\s\d+\s*[x×*]\s*\d+(?:\s*[–-]\s*\d+)?)$/iu;
 /** Positions tenues : comptées en secondes, pas en répétitions. */
 export const HOLD_RE = /^(?:la\s+)?(?:chaise|gainage|planche)(?![\p{L}])(?!.*(?:romaine|dips))/iu;
 
 function parseLine(raw: string): ParsedLine | null {
-  const line = raw.replace(DASH_PAIR_RE, '$1 + $2');
+  const line = raw.replace(DASH_PAIR_RE, '$1 + $2').replace(DASH_PAIR_NAMED_RE, '$1 + $2');
   if (!line || DISTANCE_RE.test(line.replace(/\b(?:repos|pause|rest)\b.*$/i, ''))) return null;
 
   const { text, hints, explicitSuperset, tag, rounds } = extractHints(line);

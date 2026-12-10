@@ -216,3 +216,24 @@ describe('parseMultiSessionNotes', () => {
     expect(results[1].exercises).toHaveLength(1);
   });
 });
+
+
+describe('« max dips » et tiret entre deux exercices', () => {
+  const read = (line: string) => parseSessionNotes(`Push\nSquat 3x5\n${line}`);
+  it('« max dips » = dips au maximum de reps ; « max dips ou max tractions » propose les deux', () => {
+    expect(read('max dips').exercises[1]).toMatchObject({ name: 'dips', maxReps: true });
+    expect(read('Max dips ou max tractions').exercises[1]).toMatchObject({ maxReps: true, alternatives: ['dips', 'tractions'] });
+  });
+  it('« 3x10 overhead press - 3x12 curl barre » est un superset, avec ses séries propres', () => {
+    const [, a, b] = read('3x10 overhead press - 3x12 curl barre').exercises;
+    expect(a).toMatchObject({ name: 'overhead press', sets: 3, reps: 10 });
+    expect(b).toMatchObject({ name: 'curl barre', sets: 3, reps: 12 });
+    expect(a.supersetGroupId).toBeTruthy();
+    expect(a.supersetGroupId).toBe(b.supersetGroupId);
+  });
+  it('« Overhead press 3x10 - Curl barre 3x12 » aussi ; « Dips 3x8 - lourd » reste un seul exercice', () => {
+    const [, a, b] = read('Overhead press 3x10 - Curl barre 3x12').exercises;
+    expect(a.supersetGroupId).toBe(b.supersetGroupId);
+    expect(read('Dips 3x8 - lourd').exercises).toHaveLength(2);
+  });
+});

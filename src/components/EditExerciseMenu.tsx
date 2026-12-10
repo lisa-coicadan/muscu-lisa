@@ -34,7 +34,7 @@ const EditExerciseMenu = ({ name, equipment, unilateral, dropset, timed, maxReps
   const [sub, setSub] = useState<'superset' | null>(null);
   const close = () => { setOpen(false); setSub(null); };
   const label = name || 'exercice';
-  const seg = (on: boolean) => `flex-1 min-h-11 rounded-lg text-sm font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
+  const seg = (on: boolean) => `flex-1 min-h-9 rounded-lg text-xs font-semibold ${on ? 'bg-[#ff1fa9]/15 text-[#ff1fa9]' : 'text-muted-foreground'}`;
   const item = 'flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left text-sm active:bg-secondary';
   return (
     <Popover open={open} onOpenChange={o => (o ? setOpen(true) : close())}>
@@ -73,9 +73,9 @@ const EditExerciseMenu = ({ name, equipment, unilateral, dropset, timed, maxReps
               </div>
             )}
             {!method && (
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1" role="radiogroup" aria-label="Comptage">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-0.5" role="radiogroup" aria-label="Comptage">
                 <button type="button" role="radio" aria-checked={!timed} onClick={() => onFlag('timed', false)} className={seg(!timed)}>Reps</button>
-                <button type="button" role="radio" aria-checked={!!timed} onClick={() => onFlag('timed', true)} className={seg(!!timed)}>Au temps</button>
+                <button type="button" role="radio" aria-checked={!!timed} onClick={() => onFlag('timed', true)} className={seg(!!timed)}>Sec</button>
               </div>
             )}
             {!method && !timed && (

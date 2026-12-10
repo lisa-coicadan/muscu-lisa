@@ -297,6 +297,17 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
   });
 });
 
+describe('onboarding — matériel et lignes à corriger', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+  it('un doute sur le matériel affiche une phrase qui invite à toucher le ✓, sans bloquer', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nDéveloppé couché 4x8');
+    expect(u.getByText(/Un doute sur le matériel/)).toBeTruthy();
+    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe('onboarding — ligne incomplète', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 

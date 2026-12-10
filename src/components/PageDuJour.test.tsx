@@ -118,8 +118,8 @@ describe('Modifier une séance passée', () => {
   it('le menu ⋯ est celui des Réglages : matériel, unilatéral, drop set, méthodes, reps / au temps, supprimer', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
-    ['Unilatéral', 'Drop set', '5/3/1', 'Cluster', 'EMOM', 'Reps', 'Au temps', 'Max de reps', 'Supprimer l’exercice']
-      .forEach(t => expect(screen.getByRole(t === 'Reps' || t === 'Au temps' ? 'radio' : 'button', { name: new RegExp(t) })).toBeInTheDocument());
+    ['Unilatéral', 'Drop set', '5/3/1', 'Cluster', 'EMOM', 'Reps', 'Sec', 'Max de reps', 'Supprimer l’exercice']
+      .forEach(t => expect(screen.getByRole(t === 'Reps' || t === 'Sec' ? 'radio' : 'button', { name: new RegExp(t) })).toBeInTheDocument());
     expect(screen.queryByText(/Détails des séries/)).not.toBeInTheDocument();
   });
 
@@ -127,7 +127,7 @@ describe('Modifier une séance passée', () => {
     open();
     expect(screen.getByLabelText(/Répétitions série 1/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Au temps' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Sec' }));
     expect(screen.getByLabelText(/Secondes série 1/)).toBeInTheDocument();
   });
 

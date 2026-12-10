@@ -2,6 +2,7 @@ import ExerciseRow from './OnboardingExercise';
 import { SupersetBlock } from './ExerciseCard';
 import { SortableList, DragHandle } from './SortableBlock';
 import MethodCard from './OnboardingMethod';
+import { equipmentInDoubt } from '@/lib/equipment';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Plus, Upload } from 'lucide-react';
@@ -364,6 +365,9 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       <Frame onBack={() => setStep('notes')} backLabel="Retour à mes notes" dots={dots('verif')}>
         <h2 className="text-2xl font-bold text-foreground text-center">Tes séances</h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Touche un nom ou un chiffre pour le modifier.</p>
+        {drafts.some(d => d.exercises.some(e => e.equipment === undefined && equipmentInDoubt(e.name))) && (
+          <p className="-mt-3 mb-4 text-center text-xs text-accent-blue" role="note">Un doute sur le matériel ? Choisis-le puis touche le ✓ vert. Sinon, on garde le plus courant.</p>
+        )}
         <div className="space-y-4 mb-5">
           {drafts.map((d, i) => (
             <section key={i} className="glass-card p-4" aria-label={d.name}>
@@ -618,11 +622,12 @@ const RejectedLines = ({ session, onChange }: { session: DraftSession; onChange:
         {session.rejected.map(line => (
           <li key={line}>
             <label className="sr-only" htmlFor={`rej-${line}`}>Corriger : {line}</label>
-            <input
+            <textarea
               id={`rej-${line}`}
+              rows={Math.max(2, Math.ceil((edits[line] ?? line).length / 30))}
               value={edits[line] ?? line}
-              onChange={e => { setEdits(p => ({ ...p, [line]: e.target.value })); setErrorFor(null); }}
-              className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none min-h-[44px]"
+              onChange={e => { setEdits(p => ({ ...p, [line]: e.target.value.replace(/\n/g, ' ') })); setErrorFor(null); }}
+              className="w-full resize-none bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none min-h-[44px]"
             />
             {errorFor === line && <p role="alert" className="text-[11px] text-destructive mt-1">Toujours pas compris. Essaie par exemple « Squat 3x8 ».</p>}
             <div className="flex gap-2 mt-1">
