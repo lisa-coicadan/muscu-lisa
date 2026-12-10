@@ -32,7 +32,13 @@ export function git(cwd, args) {
 }
 
 export const projectDirOf = event => process.env.CLAUDE_PROJECT_DIR || event?.cwd || process.cwd();
-export const stateDir = projectDir => process.env.DEV_GATE_STATE_DIR || path.join(projectDir, '.claude/hooks/dev-gate/state');
+// La validation de Lisa est UNE seule pour tout le dépôt : on la range dans le dossier principal
+// (pas dans un worktree), sinon valider depuis un worktree n'est pas vu par le hook lancé ailleurs.
+export function mainCheckoutOf(projectDir) {
+  const common = git(projectDir, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return common && path.basename(common) === '.git' ? path.dirname(common) : projectDir;
+}
+export const stateDir = projectDir => process.env.DEV_GATE_STATE_DIR || path.join(mainCheckoutOf(projectDir), '.claude/hooks/dev-gate/state');
 
 // ---------- Lecture d'une commande shell ----------
 
