@@ -307,7 +307,9 @@ describe('onboarding — ligne incomplète', () => {
     expect(reps.className).toContain('missing');
     const bloque = () => (u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled;
     expect(bloque()).toBe(true);
-    fireEvent.click(u.getByRole('button', { name: 'Au maximum : Leg press' }));
+    fireEvent.click(u.getByRole('button', { name: 'Options de Leg press' }));
+    fireEvent.click(u.getByRole('button', { name: 'Max de reps' }));
+    fireEvent.keyDown(u.getByRole('button', { name: 'Max de reps' }), { key: 'Escape' });
     expect(bloque()).toBe(false);
     fireEvent.change(reps, { target: { value: '12' } });
     expect(reps.value).toBe('12');
@@ -395,7 +397,7 @@ describe('onboarding — vérification épurée', () => {
     expect(u.getByText('Drop set')).toBeTruthy();
     fireEvent.click(u.getByRole('button', { name: 'Options de leg press' }));
     fireEvent.click(u.getByRole('button', { name: 'Drop set' }));
-    fireEvent.click(u.getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(u.getByRole('button', { name: 'Drop set' }), { key: 'Escape' });
     expect(u.queryByText('Drop set')).toBeNull();
   });
 
@@ -412,11 +414,13 @@ describe('onboarding — vérification épurée', () => {
     toNotes(u);
     pasteAndContinue(u, 'Push\nDips 3x8\nCurl 3x10\nSquat 3x5');
     fireEvent.click(u.getByRole('button', { name: 'Options de Dips' }));
+    expect(u.queryByRole('button', { name: 'Squat' })).toBeNull(); // les partenaires n'apparaissent qu'après « Superset avec… »
+    fireEvent.click(u.getByRole('button', { name: /Superset avec/ }));
     fireEvent.click(u.getByRole('button', { name: 'Squat' }));
     expect(u.getByRole('group', { name: 'Superset' }).textContent).toMatch(/Dips.*Squat/);
     fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
     fireEvent.click(u.getByRole('button', { name: 'EMOM' }));
-    fireEvent.click(u.getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(u.getByRole('button', { name: 'EMOM' }), { key: 'Escape' });
     expect(u.getByText('EMOM').className).toContain('#ff1fa9');
     fireEvent.click(u.getByRole('button', { name: 'Options de Curl' }));
     fireEvent.click(u.getByRole('button', { name: /Supprimer/ }));

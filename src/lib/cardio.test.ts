@@ -185,3 +185,28 @@ describe('compareCardioSession', () => {
     expect(result.headline).toEqual({ metric: 'pace', improved: false });
   });
 });
+
+import { cardioHasPace, cardioAsksDistance, cardioPaceParts, formatCardioClock } from './cardio';
+
+describe('bilan cardio : mesures par sport', () => {
+  it('seuls course, vélo et natation ont une allure', () => {
+    expect(['Course à pied', 'Vélo', 'Natation', 'Hyrox', 'Autre'].map(a => cardioHasPace(a as never))).toEqual([true, true, true, false, false]);
+  });
+  it('Hyrox ne demande pas de distance, les autres oui', () => {
+    expect(cardioAsksDistance('Hyrox')).toBe(false);
+    expect(cardioAsksDistance('Autre')).toBe(true);
+  });
+  it('allure course en min/km (5,2 km en 27:30 = 5:17 /km)', () => {
+    expect(cardioPaceParts('Course à pied', 27.5 / 5.2)).toEqual({ value: '5:17', unit: '/km' });
+  });
+  it('vitesse vélo en km/h (32 km en 1h12 = 26,7 km/h)', () => {
+    expect(cardioPaceParts('Vélo', 72 / 32)).toEqual({ value: '26,7', unit: 'km/h' });
+  });
+  it('allure natation aux 100 m (1500 m en 35 min = 2:20 /100 m)', () => {
+    expect(cardioPaceParts('Natation', 35 / 1.5)).toEqual({ value: '2:20', unit: '/100 m' });
+  });
+  it('chrono lisible', () => {
+    expect(formatCardioClock(27.5)).toBe('27:30');
+    expect(formatCardioClock(78 + 42 / 60)).toBe('1:18:42');
+  });
+});

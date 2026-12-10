@@ -151,7 +151,9 @@ export function roundTicks(min: number, max: number, steps = [1, 2, 5, 10, 20, 2
   return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
 }
 
-export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat }: {
+export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted }: {
+  /** Courbe à l'envers : la plus petite valeur en haut (allure : plus bas = plus rapide = mieux). */
+  inverted?: boolean;
   /** Ordonnées et lignes pointillées (courbes). */
   axis?: boolean;
   /** Graduations dans une autre unité que la valeur (allure en minutes:secondes). */
@@ -170,7 +172,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
   const min = ticks.length ? ticks[0] : kind === 'bar' ? 0 : Math.min(...values);
   const span = max - min || 1;
   // Position verticale en % du haut, avec une marge pour que les points ne soient pas rognés.
-  const y = (v: number) => (max === min ? 50 : 8 + (1 - (v - min) / span) * 84);
+  const y = (v: number) => (max === min ? 50 : 8 + (inverted ? (v - min) / span : 1 - (v - min) / span) * 84);
   // Courbe : l'abscisse suit le calendrier, une pause se voit comme un trou.
   const times = kind === 'line' && data.every(d => d.date) ? data.map(d => Date.parse(d.date!)) : null;
   const range = times ? Math.max(...times) - Math.min(...times) : 0;

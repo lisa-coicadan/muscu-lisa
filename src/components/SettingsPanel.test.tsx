@@ -39,8 +39,8 @@ describe('Réglages — séances repliées', () => {
     renderPanel();
     program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
-    expect(screen.getByText('Développé couché')).toBeInTheDocument();
-    expect(screen.queryByText('Tractions')).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Développé couché')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('Tractions')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Replier Push' })).toHaveAttribute('aria-expanded', 'true');
   });
 
@@ -48,8 +48,7 @@ describe('Réglages — séances repliées', () => {
     const onUpdateData = renderPanel();
     program();
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Renommer Développé couché' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de l’exercice' }), { target: { value: 'Développé incliné' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de l’exercice : Développé couché' }), { target: { value: 'Développé incliné' } });
     fireEvent.click(screen.getByRole('button', { name: 'Replier Push' }));
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].name).toBe('Développé incliné');
@@ -210,6 +209,7 @@ describe('Réglages — exercice au temps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Au temps' }));
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Au temps' }), { key: 'Escape' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Secondes : Développé couché' }), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].timed).toBe(true);
   });

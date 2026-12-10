@@ -113,3 +113,33 @@ export function compareCardioSession(
 
   return { distance, pace, duration, headline };
 }
+
+// ---- Bilan cardio : quelles mesures pour quel sport ----------------------------------
+// Course, vélo, natation : distance + durée indispensables, on en tire une allure (ou une
+// vitesse). Hyrox : seulement la durée, jamais de distance ni de comparaison « mieux/moins
+// bien » (un entraînement plus court n'est pas un meilleur entraînement). Autre : durée,
+// distance facultative, pas d'allure.
+export const PACE_ACTIVITIES: CardioActivityType[] = ['Course à pied', 'Vélo', 'Natation'];
+export const cardioHasPace = (a: CardioActivityType): boolean => PACE_ACTIVITIES.includes(a);
+export const cardioAsksDistance = (a: CardioActivityType): boolean => a !== 'Hyrox';
+
+// Chiffre de l'allure (« 5:17 », « 36,7 ») et son unité (« /km », « km/h », « /100 m »).
+// `paceMinPerKm` est la valeur stockée par calculatePaceMinPerKm ; on la convertit ici.
+export function cardioPaceParts(activityType: CardioActivityType, paceMinPerKm: number): { value: string; unit: string } {
+  if (activityType === 'Vélo') {
+    return { value: (60 / paceMinPerKm).toFixed(1).replace('.', ','), unit: 'km/h' };
+  }
+  const minutes = activityType === 'Natation' ? paceMinPerKm / 10 : paceMinPerKm;
+  const { m, s } = toMinutesAndSeconds(minutes);
+  return { value: `${m}:${s.toString().padStart(2, '0')}`, unit: activityType === 'Natation' ? '/100 m' : '/km' };
+}
+
+// Chrono lisible : « 27:30 » sous l'heure, « 1:18:42 » au-delà.
+export function formatCardioClock(totalMinutes: number): string {
+  const total = Math.round(totalMinutes * 60);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
