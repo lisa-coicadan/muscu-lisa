@@ -54,14 +54,14 @@ const Wheel = ({ label, unit, max, value, onChange }: { label: string; unit: str
               data-row={i}
               onClick={() => ref.current?.scrollTo?.({ top: i * ROW, behavior: 'smooth' })}
               style={{ height: ROW }}
-              className="snap-center flex items-center justify-end pr-1 w-1/2 text-[22px] tabular-nums text-foreground will-change-transform"
+              className="snap-center flex items-center justify-end pr-1 w-1/2 text-[22px] tabular-nums text-foreground/70 will-change-transform"
             >
               {i}
             </div>
           ))}
         </div>
       </div>
-      <span className="pointer-events-none absolute left-1/2 ml-1.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-foreground">{unit}</span>
+      <span className="pointer-events-none absolute left-1/2 ml-1.5 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground">{unit}</span>
       <input
         type="number"
         aria-label={label}
