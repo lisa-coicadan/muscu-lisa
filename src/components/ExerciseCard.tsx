@@ -123,6 +123,7 @@ const ExerciseCard = ({
           <div className="flex shrink-0 items-center gap-1">
             <input inputMode="numeric" value={e.sets || ''} onChange={ev => onSets(number(ev.target.value))} aria-label={`Séries : ${label}`} className={box(!e.sets)} />
             <span className="text-muted-foreground">×</span>
+            <span className={`relative ${needsReps ? 'mb-4' : ''}`}>
             <input
               inputMode="numeric"
               value={e.maxReps ? '' : e.reps || ''}
@@ -131,6 +132,10 @@ const ExerciseCard = ({
               aria-label={`${e.timed ? 'Secondes' : 'Répétitions'} : ${label}`}
               className={`${box(!e.reps && !e.maxReps)} placeholder:italic placeholder:text-foreground`}
             />
+            {needsReps && (
+              <button type="button" onClick={() => onMaxReps(true)} aria-label={`Max de reps : ${label}`} className="absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap text-[10px] leading-4 text-accent-blue active:scale-95">Max de reps ?</button>
+            )}
+            </span>
             {e.timed && <span className="text-xs text-muted-foreground">sec</span>}
           </div>
         )}
@@ -188,15 +193,12 @@ const ExerciseCard = ({
                         </PopoverContent>
         </Popover>
       </div>
-      {(grey || blue || needsReps || asking) && (
+      {(grey || blue || asking) && (
         <div className="pb-1">
-          {(grey || blue || needsReps) && (
+          {(grey || blue) && (
             <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-xs">
               {(grey || blue) && (
                 <span><span className="text-muted-foreground">{grey}</span>{grey && blue && <span className="text-muted-foreground"> · </span>}<span className="text-accent-blue">{blue}</span></span>
-              )}
-              {needsReps && (
-                <button type="button" onClick={() => onMaxReps(true)} aria-label={`Max de reps : ${label}`} className="flex min-h-6 items-center text-accent-blue active:scale-95">Max de reps ?</button>
               )}
             </div>
           )}
