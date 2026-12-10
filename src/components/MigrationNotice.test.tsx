@@ -113,12 +113,16 @@ describe('annonce du changement d\'adresse', () => {
   it('propose d\'installer l\'app dans un pop-up, avec trois étapes lisibles', () => {
     render(<MigrationNotice advise />);
     const popup = screen.getByRole('dialog');
-    expect(popup).toHaveTextContent('Installe l’app sur ton écran d’accueil');
+    expect(popup).toHaveTextContent('Bienvenue ! Commence par installer l’app sur ton écran d’accueil');
     expect(popup.querySelectorAll('li')).toHaveLength(3);
     expect(popup).toHaveTextContent('à gauche de l’adresse');
     expect(popup).toHaveTextContent('puis Partager');
     expect(popup).toHaveTextContent('Sur l’écran d’accueil');
     expect(popup).toHaveTextContent('nouvelle icône');
+    expect(popup).toHaveTextContent('muscu');
+    expect(popup).toHaveTextContent('lisa');
+    expect(popup).not.toHaveTextContent('plus ancien');
+    expect(popup).not.toHaveTextContent('qu’il faut utiliser');
     // Pas de bandeau fixe : l'écran Séance reste libre une fois le pop-up fermé.
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });

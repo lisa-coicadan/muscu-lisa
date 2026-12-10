@@ -194,7 +194,7 @@ describe('Réglages — « Comment installer l’app »', () => {
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: /Comment installer l’app/ }));
     const popup = screen.getByRole('dialog');
-    expect(popup).toHaveTextContent('Installe l’app sur ton écran d’accueil');
+    expect(popup).toHaveTextContent('Bienvenue ! Commence par installer l’app sur ton écran d’accueil');
     fireEvent.click(within(popup).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     ua.mockRestore();
