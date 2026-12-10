@@ -13,6 +13,8 @@ import FeelingLine from './FeelingLine';
 import DurationWheels from './DurationWheels';
 import DaySheet from './DaySheet';
 import { useScrollLock } from '@/lib/useScrollLock';
+import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { formatLoad } from '@/lib/formatLoad';
 import { monthGoal } from '@/lib/monthGoal';
 import { FeelingRecord } from '@/lib/feeling';
 
@@ -224,6 +226,30 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
         }}
       />
     );
+  }
+
+  // Une seule séance de muscu ce jour-là (et aucune activité cardio) : on ouvre directement
+  // son récap, avec la possibilité de la modifier.
+  if (selectedDate && !viewingSession) {
+    const only = sessionsByDate[selectedDate] || [];
+    if (only.length === 1 && !(cardioByDate[selectedDate]?.length)) {
+      return (
+        <SessionDetailView
+          key={only[0].id}
+          session={only[0]}
+          data={data}
+          onClose={() => setSelectedDate(null)}
+          onUpdate={(updated) => {
+            onUpdateSession(updated);
+            if (updated.date !== selectedDate) setSelectedDate(updated.date);
+          }}
+          onDelete={(sessionId) => {
+            onDeleteSession?.(sessionId);
+            setSelectedDate(null);
+          }}
+        />
+      );
+    }
   }
 
   const daySheet = (date: string, close: () => void) => {
@@ -470,6 +496,29 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             ))}
           </div>
         )}
+
+        {(() => {
+          const totalMin = Math.round(
+            daySessions.reduce((n, x) => n + (x.duration || 0), 0)
+            + dayCardioSessions.reduce((n, x) => n + (x.durationMinutes || 0), 0),
+          );
+          const tonnage = daySessions.reduce(
+            (n, x) => n + computeSessionTonnage(x.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, x.date)),
+            0,
+          );
+          return (
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              <div className="glass-card p-3 text-center">
+                <p className="text-2xl font-bold text-foreground">{totalMin > 0 ? totalMin : '—'}</p>
+                <p className="text-[10px] text-muted-foreground">Durée totale (min)</p>
+              </div>
+              <div className="glass-card p-3 text-center">
+                <p className="text-2xl font-bold text-foreground">{formatLoad(tonnage)}</p>
+                <p className="text-[10px] text-muted-foreground">Tonnage musculation (kg)</p>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="space-y-3 mb-6">
           {daySessions.map(session => (
