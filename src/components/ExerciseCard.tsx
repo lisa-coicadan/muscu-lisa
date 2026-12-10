@@ -14,6 +14,8 @@ export interface CardValue {
   sets: number;
   reps: number;
   maxReps?: boolean;
+  /** Fourchette écrite dans les notes (« 12-15 ») : on a gardé la borne basse, la carte le dit en gris. */
+  repsRange?: string;
   timed?: boolean;
   dropset?: boolean;
   unilateral?: boolean;
@@ -213,6 +215,7 @@ const ExerciseCard = ({
           )}
         </div>
       )}
+      {!settings && !e.maxReps && e.repsRange && <p className="pb-1.5 pr-12 text-right text-xs text-muted-foreground">{`Tu avais écrit ${e.repsRange} reps`}</p>}
       {below}
       {children}
     </div>

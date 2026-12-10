@@ -237,3 +237,60 @@ describe('« max dips » et tiret entre deux exercices', () => {
     expect(read('Dips 3x8 - lourd').exercises).toHaveLength(2);
   });
 });
+
+describe('fourchettes de répétitions, durées et cas limites relevés à l’essai de décembre', () => {
+  const first = (text: string) => parseSessionNotes(`Séance\n${text}`).exercises[0];
+
+  it('« 3x12-15 » garde 12 et mémorise la fourchette écrite pour prévenir', () => {
+    expect(first('Squat 3x12-15')).toMatchObject({ name: 'Squat', sets: 3, reps: 12, repsRange: '12-15' });
+  });
+
+  it('« 15-20 reps » garde aussi la borne basse et la fourchette', () => {
+    expect(first('Squat 3 séries de 15-20 reps')).toMatchObject({ reps: 15, repsRange: '15-20' });
+  });
+
+  it('sans fourchette, rien n’est mémorisé', () => {
+    expect(first('Squat 3x12').repsRange).toBeUndefined();
+  });
+
+  it('« Gainage 3x45s » : 45 secondes (durée), pas 45 répétitions', () => {
+    expect(first('Gainage 3x45s')).toMatchObject({ name: 'Gainage', sets: 3, reps: 45, timed: true });
+  });
+
+  it('une charge écrite (60kg) est lue par le lecteur', () => {
+    expect(first('Dév couché 4x10 60kg')).toMatchObject({ sets: 4, reps: 10, weight: 60 });
+  });
+
+  it.each(['Superset curl/triceps 3x12', 'Superset curl / triceps 3x12', 'Superset curl & triceps 3x12', 'SS curl/triceps 3x12', 'Superset curl et triceps 3x12'])(
+    '« %s » : deux exercices liés (A et B), 3x12 chacun',
+    line => {
+      const [a, b] = parseSessionNotes(`Push\n${line}`).exercises;
+      expect(a).toMatchObject({ name: 'curl', sets: 3, reps: 12, supersetRole: 'A' });
+      expect(b).toMatchObject({ name: 'triceps', sets: 3, reps: 12, supersetRole: 'B' });
+      expect(a.supersetGroupId).toBeTruthy();
+      expect(a.supersetGroupId).toBe(b.supersetGroupId);
+    },
+  );
+
+  it('sans le mot « superset », « Dips/pompes 3x12 » reste un seul exercice (c’est un nom)', () => {
+    const { exercises } = parseSessionNotes('Push\nDips/pompes 3x12');
+    expect(exercises).toHaveLength(1);
+    expect(exercises[0].name).toBe('Dips/pompes');
+  });
+
+  it('« Squat 5/3/1 » en 1re ligne est un exercice en 5/3/1, pas le nom de la séance', () => {
+    const r = parseSessionNotes('Squat 5/3/1\nDips 3x10');
+    expect(r.sessionName).toBe('Séance 1');
+    expect(r.exercises.map(e => [e.name, e.method])).toEqual([['Squat', '531'], ['Dips', undefined]]);
+  });
+
+  it('« Squat 531 » seul : un exercice 5/3/1 dans une séance sans titre', () => {
+    const r = parseSessionNotes('Squat 531');
+    expect(r.sessionName).toBe('Séance 1');
+    expect(r.exercises.map(e => [e.name, e.method])).toEqual([['Squat', '531']]);
+  });
+
+  it('un titre avec un chiffre mais sans méthode reste un titre', () => {
+    expect(parseSessionNotes('Push 2\nDips 3x10').sessionName).toBe('Push 2');
+  });
+});

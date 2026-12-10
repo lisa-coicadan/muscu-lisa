@@ -316,7 +316,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
     );
   }
   return (
-    <Screen title="On sauvegarde…" sub="Garde l’app ouverte pendant l’envoi.">
+    <Screen title="On sauvegarde…">
       <div className="onb-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
     </Screen>
   );

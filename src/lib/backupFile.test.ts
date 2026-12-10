@@ -37,29 +37,29 @@ describe('parseBackupFile', () => {
     expect(imported.workoutTypes).toHaveLength(1);
   });
 
-  it('surfaces the JSON.parse error message on invalid JSON (e.g. smart quotes from Notes/Mail)', async () => {
+  it('explains in plain French that the file is unreadable on invalid JSON (e.g. smart quotes from Notes/Mail)', async () => {
     const corrupted = validExport.replace('"__app"', '“__app”');
-    await expect(parseBackupFile(jsonFile(corrupted))).rejects.toThrow(/JSON illisible/);
+    await expect(parseBackupFile(jsonFile(corrupted))).rejects.toThrow(/Ce fichier est illisible/);
   });
 
   it('rejects valid JSON that has no recognizable workoutTypes/sessions', async () => {
     await expect(parseBackupFile(jsonFile(JSON.stringify({ foo: 'bar' }))))
-      .rejects.toThrow(/Structure inattendue/);
+      .rejects.toThrow(/n’est pas une sauvegarde de l’app/);
   });
 
   it('rejects when the { data } envelope is present but data itself has no workoutTypes/sessions', async () => {
     await expect(parseBackupFile(jsonFile(JSON.stringify({ __app: 'fittrack', data: { foo: 'bar' } }))))
-      .rejects.toThrow(/Structure inattendue/);
+      .rejects.toThrow(/n’est pas une sauvegarde de l’app/);
   });
 
   it('rejects a { data: null } envelope instead of crashing (typeof null === "object" is the near-miss here)', async () => {
     await expect(parseBackupFile(jsonFile(JSON.stringify({ __app: 'fittrack', data: null }))))
-      .rejects.toThrow(/Structure inattendue/);
+      .rejects.toThrow(/n’est pas une sauvegarde de l’app/);
   });
 
   it('rejects when workoutTypes/sessions are present but not arrays (wrong shape, not just missing)', async () => {
     await expect(parseBackupFile(jsonFile(JSON.stringify({ workoutTypes: {}, sessions: 'oops' }))))
-      .rejects.toThrow(/Structure inattendue/);
+      .rejects.toThrow(/n’est pas une sauvegarde de l’app/);
   });
 
   it('round-trips a fully-populated AppData through the wrapped export format without dropping or altering any field', async () => {

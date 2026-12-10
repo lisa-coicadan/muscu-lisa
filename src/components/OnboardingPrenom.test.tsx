@@ -4,7 +4,7 @@ import Onboarding from './Onboarding';
 
 let pseudo = '';
 vi.mock('@/components/AccountFlow', () => ({
-  default: ({ onUploadDone }: { onUploadDone?: (p: string) => void }) => <button onClick={() => onUploadDone?.(pseudo)}>Compte créé</button>,
+  default: ({ onAccountReady }: { onAccountReady?: (p: string) => void }) => <button onClick={() => onAccountReady?.(pseudo)}>Compte créé</button>,
 }));
 
 const jusquAPret = () => {

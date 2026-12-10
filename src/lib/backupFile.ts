@@ -15,7 +15,8 @@ export async function parseBackupFile(file: File): Promise<AppData> {
     // Erreur la plus utile à distance : dit où ça casse (souvent des guillemets
     // "intelligents" introduits par Notes/Mail/Messages si le fichier a été collé ou
     // édité comme texte quelque part avant l'import, plutôt qu'envoyé tel quel).
-    throw new Error(`JSON illisible : ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`);
+    console.warn('Sauvegarde illisible :', parseErr);
+    throw new Error('Ce fichier est illisible. Réexporte ta sauvegarde depuis l’ancienne app, puis réessaie.');
   }
 
   const imported: AppData | undefined =
@@ -24,7 +25,7 @@ export async function parseBackupFile(file: File): Promise<AppData> {
     undefined;
 
   if (!imported || !Array.isArray(imported.workoutTypes) || !Array.isArray(imported.sessions)) {
-    throw new Error('Structure inattendue : pas de "workoutTypes"/"sessions" reconnaissables.');
+    throw new Error('Ce fichier n’est pas une sauvegarde de l’app. Choisis celui exporté depuis l’ancienne app (il se termine par .json).');
   }
 
   return imported;

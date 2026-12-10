@@ -39,6 +39,7 @@ describe('onboarding — charges des notes', () => {
     pasteAndContinue(u, 'Push\nDéveloppé 3x8 60kg');
     expect(u.getByText(/Charges non reprises/)).toBeTruthy();
     u.unmount();
+    localStorage.clear(); // deux départs distincts : sans cela le brouillon du premier serait repris
     const v = setup({ now: AFTER });
     fireEvent.click(v.getByText('Commencer'));
     pasteAndContinue(v, 'Push\nDips 3x8');
@@ -539,5 +540,92 @@ describe('onboarding — vérification épurée', () => {
     expect(u.getByText('TM estimé : 40,5 kg')).toBeTruthy();
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByText('Démarrer')).toBeTruthy();
+  });
+});
+
+describe('onboarding — retours des essais de décembre', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('une fourchette « 12-15 » est arrondie à 12 et la carte le dit en gris ; la ligne disparaît dès qu’on change les répétitions', () => {
+    const u = setup({ now: AFTER });
+    fireEvent.click(u.getByText('Commencer'));
+    pasteAndContinue(u, 'Push\nSquat 3x12-15\nDips 3x10');
+    expect(u.getAllByText('Tu avais écrit 12-15 reps')).toHaveLength(1);
+    const reps = u.getByLabelText(/^Répétitions : Squat/) as HTMLInputElement;
+    expect(reps.value).toBe('12');
+    fireEvent.change(reps, { target: { value: '10' } });
+    expect(u.queryByText('Tu avais écrit 12-15 reps')).toBeNull();
+  });
+
+  it('le guide d’export dit d’ouvrir « Sauvegarde et mise à jour » puis d’exporter, en une seule étape', () => {
+    const u = setup();
+    fireEvent.click(u.getByText('Commencer'));
+    fireEvent.click(u.getByText('Comment l’exporter ?'));
+    const etapes = u.getAllByRole('listitem').map(li => li.textContent ?? '');
+    expect(etapes).toContain('Clique pour ouvrir Sauvegarde et mise à jour, puis clique sur Exporter.');
+    expect(etapes).toHaveLength(4);
+  });
+
+  it('le profil explique pourquoi le genre et le poids sont demandés', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat 3x8\nDips 3x8');
+    fireEvent.click(u.getByText('Continuer'));
+    expect(u.getByText('Genre et poids servent à estimer ton niveau et à calculer le tonnage des exercices au poids du corps.')).toBeTruthy();
+  });
+
+  it('reprendre un fichier : le premier écran compte « Étape 2 sur 3 » (l’étape des notes n’est jamais vue)', async () => {
+    const u = setup();
+    fireEvent.click(u.getByText('Commencer'));
+    const texte = JSON.stringify(jeuAncienFormat(new Date()));
+    fireEvent.change(u.container.querySelector('input[type=file]')!, { target: { files: [{ text: async () => texte }] } });
+    await waitFor(() => expect(u.getByText('Sauvegarde lue')).toBeTruthy());
+    expect(u.getByRole('progressbar').getAttribute('aria-label')).toBe('Étape 2 sur 3');
+  });
+
+  it('brouillon : si la page est rechargée, on retrouve les séances lues, pas l’accueil ; « Démarrer » efface le brouillon', () => {
+    const premier = setup({ now: AFTER });
+    fireEvent.click(premier.getByText('Commencer'));
+    pasteAndContinue(premier, 'Push\nSquat 3x8\nDips 3x8');
+    expect(premier.getByText('Vérifions ensemble')).toBeTruthy();
+    premier.unmount();
+
+    const second = setup({ now: AFTER });
+    expect(second.queryByText('Commencer')).toBeNull();
+    expect(second.getByText('Vérifions ensemble')).toBeTruthy();
+    expect((second.getByLabelText('Nom de l’exercice : Squat') as HTMLTextAreaElement).value).toBe('Squat');
+    fireEvent.click(second.getByText('Continuer'));
+    fireEvent.click(second.getByText('Femme'));
+    fireEvent.change(second.getByLabelText('Poids (kg)'), { target: { value: '60' } });
+    second.unmount();
+
+    const troisieme = setup({ now: AFTER });
+    expect(troisieme.getByLabelText('Poids (kg)')).toBeTruthy();
+    expect((troisieme.getByLabelText('Poids (kg)') as HTMLInputElement).value).toBe('60');
+    fireEvent.click(troisieme.getByText('Continuer'));
+    fireEvent.click(troisieme.getByText('Continuer'));
+    fireEvent.click(troisieme.getByText('Démarrer'));
+    expect(localStorage.getItem('muscu-onboarding-draft')).toBeNull();
+    troisieme.unmount();
+    expect(setup({ now: AFTER }).getByText('Commencer')).toBeTruthy();
+  });
+
+  it('« C’est prêt » liste toutes les séances, même au-delà de 6', () => {
+    const u = setup({ now: AFTER });
+    fireEvent.click(u.getByText('Commencer'));
+    const notes = Array.from({ length: 8 }, (_, i) => `Séance ${i + 1} : Jour${i + 1}\nDips 3x8`).join('\n');
+    pasteAndContinue(u, notes);
+    fireEvent.click(u.getByText('Continuer')); // vérification
+    fireEvent.click(u.getByText('Femme'));
+    fireEvent.change(u.getByLabelText('Poids (kg)'), { target: { value: '60' } });
+    fireEvent.click(u.getByText('Continuer')); // profil
+    fireEvent.click(u.getByText('Continuer')); // mode
+    for (let i = 1; i <= 8; i++) expect(u.getByText(`Jour${i}`)).toBeTruthy();
+  });
+
+  it('un brouillon abîmé est ignoré : on repart de l’accueil', () => {
+    localStorage.setItem('muscu-onboarding-draft', '{pas du json');
+    expect(setup({ now: AFTER }).getByText('Commencer')).toBeTruthy();
+    expect(localStorage.getItem('muscu-onboarding-draft')).toBeNull();
   });
 });
