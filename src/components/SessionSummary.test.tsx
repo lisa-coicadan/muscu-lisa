@@ -66,7 +66,7 @@ describe('récap — la progression ignore les tentatives ratées', () => {
   it('n’affiche aucune progression quand tout est raté aujourd’hui', () => {
     finish([bench(40)], [bench(70, true)]);
     expect(screen.queryByText(/kg$/, { selector: 'span.text-xs.font-medium' })).not.toBeInTheDocument();
-    expect(screen.getByText('70 kg × 1')).toBeInTheDocument();
+    expect(screen.getByText('1 × 70 kg')).toBeInTheDocument();
   });
 });
 
@@ -90,15 +90,15 @@ describe('récap — les séries ratées', () => {
     finish([bench(35)], [bench(36), bench(60, true)]);
     const badges = screen.getAllByText('Raté');
     expect(badges).toHaveLength(1);
-    expect(badges[0].parentElement!.parentElement).toHaveTextContent('60 kg × 1');
+    expect(badges[0].parentElement!.parentElement).toHaveTextContent('1rep × 60 kg');
   });
 });
 
 describe('récap — série ratée en gris', () => {
   it('la charge d’une série ratée est en gris, celle d’une série réussie en blanc', () => {
     finish([bench(35)], [bench(36), bench(60, true)]);
-    expect(screen.getByText('60 kg × 1')).toHaveClass('text-muted-foreground');
-    expect(screen.getByText('36 kg × 1')).toHaveClass('text-foreground');
+    expect(screen.getByText('1 × 60 kg')).toHaveClass('text-muted-foreground');
+    expect(screen.getByText('1 × 36 kg')).toHaveClass('text-foreground');
   });
 });
 

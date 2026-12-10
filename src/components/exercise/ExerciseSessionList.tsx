@@ -44,9 +44,9 @@ const sessionTags = (sets: HistoryEntry[]) => {
 };
 
 // Dans une pastille, l'unité est sous-entendue : « 100×5 », comme sur la maquette.
-const pillLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${formatWeightDisplayFor(s.weight, bodyweightOptional).replace(/ kg$/, '')}×${s.reps}`;
+const pillLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${s.reps}×${formatWeightDisplayFor(s.weight, bodyweightOptional).replace(/ kg$/, '')}`;
 
-const setLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${formatWeightDisplayFor(s.weight, bodyweightOptional)} × ${s.reps}`;
+const setLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${s.reps} × ${formatWeightDisplayFor(s.weight, bodyweightOptional)}`;
 
 const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate, recordDate, onUpdateSetVariant }: Props) => {
   const [openDate, setOpenDate] = useState<string | null>(focusDate ?? null);

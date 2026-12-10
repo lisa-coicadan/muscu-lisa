@@ -142,7 +142,7 @@ export const ProgramReview = ({ data, program, types, onBack }: { data: AppData;
                     </span>
                   </span>
                   {i.change && (
-                    <b className={`whitespace-nowrap ${color}`}>{i.change.percent > 0 ? '+' : ''}{i.change.percent} %</b>
+                    <b className={`whitespace-nowrap text-right ${color}`}>{i.change.percent > 0 ? '+' : ''}{i.change.percent} %<span className="block text-[10px] font-normal text-muted-foreground">1RM estimé</span></b>
                   )}
                 </div>
               ))}
@@ -297,7 +297,6 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
               <span>À décider</span>
               <span className="text-muted-foreground">{items.filter(i => choices[choiceKey(i)]).length} sur {items.length}</span>
             </div>
-            <p className="text-xs text-muted-foreground">Le pourcentage est l’évolution de ta force estimée (1RM calculé avec la charge et les répétitions), comparée aux séances précédentes. Sans charge, ce sont les répétitions.</p>
             <div className="glass-card divide-y divide-border">
               {items.map(item => {
                 const key = choiceKey(item);

@@ -61,7 +61,7 @@ describe('SessionDetailView — une tentative ratée ne compte pas comme perform
     const jour = dc('s1', '2026-09-01', 44, 70);
     render(<SessionDetailView session={jour} data={{ ...DEFAULT_APP_DATA, sessions: [avant, jour] }} onClose={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByText('1RM: 44 kg')).toBeInTheDocument();
-    expect(screen.getByText(/^Dernière fois :/)).toHaveTextContent('Dernière fois : 40 kg × 1');
+    expect(screen.getByText(/^Dernière fois :/)).toHaveTextContent('Dernière fois : 1rep × 40 kg');
     expect(screen.getByText('+10% vs séance précédente')).toBeInTheDocument();
   });
 });
@@ -76,7 +76,7 @@ describe('SessionDetailView — une séance ancienne', () => {
 
   it('se compare à la séance qui la précède, pas à une plus récente', () => {
     voir(bench('s2', '2026-09-08', 40), [bench('s1', '2026-09-01', 35), bench('s3', '2026-09-15', 60)]);
-    expect(screen.getByText(/Dernière fois/)).toHaveTextContent('35 kg × 8');
+    expect(screen.getByText(/Dernière fois/)).toHaveTextContent('8reps × 35 kg');
     expect(screen.getByText(/% vs séance précédente/)).toHaveTextContent('+14.4%');
   });
 
@@ -88,7 +88,7 @@ describe('SessionDetailView — une séance ancienne', () => {
 
   it('étiquette la série ratée « Raté »', () => {
     voir(bench('s1', '2026-09-01', 60, true), []);
-    expect(screen.getByText('Raté').parentElement!.parentElement).toHaveTextContent('60 kg × 8');
+    expect(screen.getByText('Raté').parentElement!.parentElement).toHaveTextContent('8reps × 60 kg');
   });
 });
 
@@ -98,11 +98,11 @@ describe('SessionDetailView — série ratée en gris', () => {
   });
   it('affiche la charge d’une série ratée en gris, celle d’une série réussie en blanc', () => {
     const { unmount } = render(<SessionDetailView session={doux(60, true)} data={{ ...DEFAULT_APP_DATA, sessions: [doux(60, true)] }} onClose={vi.fn()} onUpdate={vi.fn()} />);
-    expect(screen.getByText('60 kg × 8')).toHaveClass('text-muted-foreground');
-    expect(screen.getByText('60 kg × 8')).not.toHaveClass('text-foreground');
+    expect(screen.getByText('8 × 60 kg')).toHaveClass('text-muted-foreground');
+    expect(screen.getByText('8 × 60 kg')).not.toHaveClass('text-foreground');
     unmount();
     render(<SessionDetailView session={doux(60)} data={{ ...DEFAULT_APP_DATA, sessions: [doux(60)] }} onClose={vi.fn()} onUpdate={vi.fn()} />);
-    expect(screen.getByText('60 kg × 8')).toHaveClass('text-foreground');
+    expect(screen.getByText('8 × 60 kg')).toHaveClass('text-foreground');
   });
 });
 

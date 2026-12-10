@@ -259,6 +259,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer')); // exercices en Force
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } }); // rempli (0 permis)
     fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const d = u.onComplete.mock.calls[0][0];
@@ -287,6 +288,7 @@ describe('onboarding — mode et démarrage (sans compte en ligne)', () => {
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer')); // exercices en Force
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } }); // rempli (0 permis)
     fireEvent.click(u.getByText('Continuer')); // Training Max
     fireEvent.click(u.getByText('Démarrer'));
     const names = u.onComplete.mock.calls[0][0].workoutTypes[0].exercises.map((e: { name: string }) => e.name);
@@ -443,7 +445,7 @@ describe('onboarding — vérification épurée', () => {
     expect(u.onComplete.mock.calls[0][0].workoutTypes[0].exercises[0].method).toMatchObject({ type: '531', trainingMax: 90, increment: 5 });
   });
 
-  it('cluster et EMOM ont aussi leur page, une par exercice, sans être obligatoires', () => {
+  it('cluster et EMOM ont aussi leur page, une par exercice, Training Max rempli obligatoire (0 permis)', () => {
     const u = setup();
     toNotes(u);
     pasteAndContinue(u, 'Push\nDips 3x8 en cluster\nEMOM squat 10 min');
@@ -451,6 +453,8 @@ describe('onboarding — vérification épurée', () => {
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByText('Exercice 1 sur 2')).toBeTruthy();
+    expect((u.getByText('Continuer').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(u.getByLabelText(/Training Max :/), { target: { value: '0' } });
     fireEvent.click(u.getByText('Continuer'));
     expect(u.getByText('Exercice 2 sur 2')).toBeTruthy();
     fireEvent.click(u.getByText('Le calculer'));

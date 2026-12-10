@@ -154,7 +154,11 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const setSettings = (name: string, method: string, patch: MethodSettings) =>
     setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method === method && e.name === name ? { ...e, settings: { ...e.settings, ...patch } } : e)) })));
   const tmCurrent = tmExercises[tmIndex];
-  const missingTM = tmCurrent?.method === '531' && !(tmCurrent.settings?.trainingMax > 0);
+  // Training Max rempli (0 permis) pour les trois méthodes : on retient ceux qu'elle a saisis.
+  const [tmTouched, setTmTouched] = useState<string[]>([]);
+  const tmKey = tmCurrent ? `${tmCurrent.method}-${tmCurrent.name}` : '';
+  const tmFilled = tmTouched.includes(tmKey) || tmCurrent?.settings?.trainingMax > 0;
+  const missingTM = !!tmCurrent && !tmFilled;
   const dots = (s: Step) => ({ index: Math.max(1, flow.indexOf(s) + 1), total: flow.length });
 
   // Présélection : les mouvements de force déjà présents dans le programme.
@@ -546,9 +550,9 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
         {tmExercises.length > 1 && <p className="text-center text-xs text-muted-foreground mb-2">Exercice {tmIndex + 1} sur {tmExercises.length}</p>}
         <div className="mb-4">
-          <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} simple={mode === 'simple'} onChange={patch => setSettings(tmCurrent.name, tmCurrent.method, patch)} />
+          <MethodCard key={`${tmCurrent.method}-${tmCurrent.name}`} exercise={tmCurrent} simple={mode === 'simple'} tmFilled={tmFilled} onChange={patch => { if ('trainingMax' in patch) setTmTouched(t => (t.includes(tmKey) ? t : [...t, tmKey])); setSettings(tmCurrent.name, tmCurrent.method, patch); }} />
         </div>
-        {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Le Training Max est obligatoire pour le 5/3/1.</p>}
+        {missingTM && <p className="text-center text-xs text-muted-foreground mb-3" role="status">Remplis le Training Max pour valider.</p>}
         <button className={primaryBtn} disabled={missingTM} onClick={() => { if (tmIndex + 1 < tmExercises.length) { setTmIndex(tmIndex + 1); window.scrollTo(0, 0); } else setStep('pret'); }}>Continuer <ChevronRight size={20} /></button>
       </Frame>
     );

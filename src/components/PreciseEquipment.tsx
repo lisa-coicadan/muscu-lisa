@@ -47,7 +47,7 @@ const PreciseEquipment = ({ sessions, base, onChange }: { sessions: SessionLog[]
               <span className="text-sm text-foreground">
                 {frDate(f.date)}
                 <span className="block text-xs text-muted-foreground">
-                  {f.sets.map(s => `${formatWeightDisplay(s.weight, s.exerciseName)} × ${s.reps}`).join(' · ')}
+                  {f.sets.map(s => `${s.reps} × ${formatWeightDisplay(s.weight, s.exerciseName)}`).join(' · ')}
                 </span>
               </span>
             </label>

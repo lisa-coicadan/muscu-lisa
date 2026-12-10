@@ -45,10 +45,10 @@ describe('Historique — une tentative ratée ne compte pas comme record', () =>
     show('Développé couché', data);
     tab('Historique');
     // Ligne fermée : un résumé, la tentative ratée est comptée à part et n'est pas « la meilleure ».
-    expect(screen.getByText(/2 séries/)).toHaveTextContent('2 séries · meilleure 40×1 · 1 raté');
+    expect(screen.getByText(/2 séries/)).toHaveTextContent('2 séries · meilleure 1×40 · 1 raté');
     // Ligne ouverte : chaque série, la ratée marquée.
     fireEvent.click(screen.getByRole('button', { name: /sept/ }));
-    expect(screen.getByText(/57\.5 kg × 1/)).toBeInTheDocument();
+    expect(screen.getByText(/1 × 57\.5 kg/)).toBeInTheDocument();
     expect(screen.getAllByText('Raté')).toHaveLength(1);
   });
 
@@ -225,7 +225,7 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
   it('résume la séance sur une ligne : nombre de séries et meilleure série, sans pastille par série', () => {
     show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20)] });
     tab('Historique');
-    expect(screen.getByText(/2 séries/)).toHaveTextContent('2 séries · meilleure 20×10');
+    expect(screen.getByText(/2 séries/)).toHaveTextContent('2 séries · meilleure 10×20');
   });
 
   it('met une icône de calendrier devant une date passée', () => {
@@ -252,12 +252,12 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
       set('c', 'Curl pupitre', 20, 10), set('c', 'Curl pupitre', 25, 8), set('c', 'Curl pupitre', 30, 5, { failed: true }),
     ] }] });
     tab('Historique');
-    expect(screen.getByText('25×8')).toHaveClass('text-success');
+    expect(screen.getByText('8×25')).toHaveClass('text-success');
     fireEvent.click(rowToggles()[0]);
-    expect(screen.getByText('25 kg × 8')).toHaveClass('text-success');
-    expect(screen.getByText('20 kg × 10')).not.toHaveClass('text-success');
+    screen.getAllByText('8 × 25 kg').forEach(row => expect(row).toHaveClass('text-success'));
+    expect(screen.getByText('10 × 20 kg')).not.toHaveClass('text-success');
     // La tentative ratée n'est jamais « la meilleure », même plus lourde.
-    expect(screen.getByText(/30 kg × 5/)).not.toHaveClass('text-success');
+    expect(screen.getByText(/5 × 30 kg/)).not.toHaveClass('text-success');
   });
 
   it('met en vert toutes les séries à égalité pour la meilleure', () => {
@@ -266,9 +266,9 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
     ] }] });
     tab('Historique');
     fireEvent.click(rowToggles()[0]);
-    screen.getAllByText('20 kg × 10').forEach(row => expect(row).toHaveClass('text-success'));
-    expect(screen.getAllByText('20 kg × 10')).toHaveLength(2);
-    expect(screen.getByText('15 kg × 10')).not.toHaveClass('text-success');
+    screen.getAllByText('10 × 20 kg').forEach(row => expect(row).toHaveClass('text-success'));
+    expect(screen.getAllByText('10 × 20 kg')).toHaveLength(3); // 2 séries + la ligne Record
+    expect(screen.getByText('10 × 15 kg')).not.toHaveClass('text-success');
   });
 
   it('permet de corriger en touchant directement l’étiquette d’équipement, sans bouton en plus', () => {

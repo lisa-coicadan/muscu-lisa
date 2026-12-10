@@ -592,7 +592,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           ctx.font = "400 22px 'Space Grotesk', -apple-system, sans-serif";
           if (draw) {
             ctx.fillStyle = mutedColor;
-            const lastText = `Dernière fois : ${formatWeightDisplay(lastPerf.weight, name)} × ${formatRepsOrTime(lastPerf)}`;
+            const lastText = `Dernière fois : ${formatRepsOrTime(lastPerf)} × ${formatWeightDisplay(lastPerf.weight, name)}`;
             ctx.fillText(lastText, innerLeft, cy);
           }
           cy += 32;
@@ -605,7 +605,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
             ctx.fillText(`Série ${i + 1}`, innerLeft, cy);
             ctx.font = "500 26px 'JetBrains Mono', monospace";
             ctx.fillStyle = fgColor;
-            const setText = `${formatWeightDisplay(s.weight, name)} × ${formatRepsOrTime(s)}`;
+            const setText = `${formatRepsOrTime(s)} × ${formatWeightDisplay(s.weight, name)}`;
             ctx.fillText(setText, innerRight - ctx.measureText(setText).width, cy);
           }
           cy += 38;
@@ -1151,7 +1151,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
               </div>
               {lastPerf && (
                 <p className="text-xs text-muted-foreground mt-0.5 mb-2">
-                  Dernière fois : {formatWeightDisplay(lastPerf.weight, name)} × {lastPerf.reps}<span className="ml-0.5">{repsUnit(lastPerf)}</span> — {new Date(lastPerf.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
+                  Dernière fois : {lastPerf.reps}<span className="ml-0.5">{repsUnit(lastPerf)}</span> × {formatWeightDisplay(lastPerf.weight, name)} — {new Date(lastPerf.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' })}
                 </p>
               )}
               {sets.map((s, i) => (
@@ -1161,7 +1161,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                     {s.failed && <span className="text-[10px] font-bold text-destructive bg-destructive/15 px-1.5 py-0.5 rounded-full">Raté</span>}
                   </span>
                   <b className={s.failed ? 'text-muted-foreground' : 'text-foreground'} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {formatWeightDisplay(s.weight, name)} × {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5 font-normal">{repsUnit(s)}</span>
+                    {s.reps}<span className="text-[10px] text-muted-foreground ml-0.5 font-normal">{repsUnit(s)}</span> × {formatWeightDisplay(s.weight, name)}
                   </b>
                 </div>
               ))}

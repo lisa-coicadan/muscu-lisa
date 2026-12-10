@@ -156,7 +156,7 @@ const ExerciseProgressChart = ({ history, bodyweightOptional, range, onRangeChan
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-foreground">
                   {new Date(selected.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-                  {' · '}{formatWeightDisplayFor(selected.weight, bodyweightOptional)}×{selected.reps}
+                  {' · '}{selected.reps}×{formatWeightDisplayFor(selected.weight, bodyweightOptional)}
                   {selected.rpe !== undefined && <> · RPE {formatRpe(selected.rpe)}</>}
                 </p>
                 <p className="text-[11px] text-muted-foreground">1RM estimé {selected.value} kg</p>
