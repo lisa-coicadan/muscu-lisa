@@ -1,5 +1,6 @@
 import DraftsReview from './DraftsReview';
 import MethodCard from './OnboardingMethod';
+import { METHOD_LABELS } from './OnboardingExercise';
 import Collapse from './Collapse';
 import { equipmentInDoubt } from '@/lib/equipment';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
@@ -507,7 +508,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'tm') {
     return (
       <Frame onBack={() => (tmIndex > 0 ? setTmIndex(tmIndex - 1) : setStep('verif'))} backLabel="Retour" dots={dots('tm')}>
-        <h2 className="text-2xl font-bold text-foreground text-center">Ton Training Max</h2>
+        <h2 className="text-2xl font-bold text-foreground text-center">Ton Training Max <span className="text-[#ff1fa9]">{METHOD_LABELS[tmCurrent.method]}</span></h2>
         <p className="text-muted-foreground text-sm text-center mt-1 mb-5">Il sert à calculer tes charges.</p>
         {tmExercises.length > 1 && <p className="text-center text-xs text-muted-foreground mb-2">Exercice {tmIndex + 1} sur {tmExercises.length}</p>}
         <div className="mb-4">

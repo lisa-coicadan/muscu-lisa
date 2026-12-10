@@ -30,6 +30,18 @@ const pasteAndContinue = (u: ReturnType<typeof setup>, text = NOTES, resolve = t
   u.queryAllByRole('button', { name: /^Valider le matériel/ }).forEach(b => fireEvent.click(b));
 };
 
+describe('onboarding — carte d’un exercice', () => {
+  beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
+
+  it('« Tu avais écrit 8-10 reps » sous les reps, « Configuré à la page suivante » sous la méthode', () => {
+    const u = setup();
+    toNotes(u);
+    pasteAndContinue(u, 'Push\nSquat 5/3/1\nFentes bulgares 3x8-10');
+    expect(u.getByText('Tu avais écrit 8-10 reps')).toBeTruthy();
+    expect(u.getByText('Configuré à la page suivante')).toBeTruthy();
+  });
+});
+
 describe('onboarding — charges des notes', () => {
   beforeEach(() => { localStorage.clear(); window.scrollTo = vi.fn(); });
 
@@ -514,8 +526,12 @@ describe('onboarding — vérification épurée', () => {
     fireEvent.click(u.getByText('Le calculer'));
     fireEvent.change(u.getByLabelText('Charge de ta meilleure série : Squat'), { target: { value: '100' } });
     fireEvent.change(u.getByLabelText('Répétitions de ta meilleure série : Squat'), { target: { value: '1' } });
-    fireEvent.click(u.getByText('Réglages de la méthode'));
-    fireEvent.change(u.getByLabelText('Ajout par cycle (kg)'), { target: { value: '5' } });
+    expect(u.getByText('Ton Training Max')).toBeTruthy();
+    expect(u.getByText('5/3/1', { selector: 'h2 span' })).toBeTruthy(); // la méthode est précisée dans le titre
+    // Prochaine séance : semaine 1 du 5/3/1 avec un TM de 90 kg (65 %, 75 %, 85 %)
+    const next = within(u.getByRole('group', { name: 'Prochaine séance' }));
+    expect(next.getAllByRole('listitem').map(l => l.textContent)).toEqual(['5 × 57,5 kg', '5 × 67,5 kg', '5+ × 77,5 kg']);
+    fireEvent.change(u.getByLabelText('Ajout par cycle (kg)'), { target: { value: '5' } }); // réglages toujours affichés
     fireEvent.click(u.getByText('Continuer'));
     remplirProfil(u);
     fireEvent.click(u.getByText('Continuer')); // exercices en Force

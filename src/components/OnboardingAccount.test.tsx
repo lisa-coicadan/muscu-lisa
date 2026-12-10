@@ -48,6 +48,11 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(fireEvent.mouseDown(screen.getByText('Voir'))).toBe(false); // le champ garde le focus (clavier iPhone)
     expect(fireEvent.touchEnd(screen.getByText('Voir'))).toBe(false); // un toucher bascule sans passer par le clic (iPhone)
     fireEvent.touchEnd(screen.getByText('Masquer'));
+    // Le champ est reconstruit à chaque bascule (iPhone : un mot de passe fort rempli par le téléphone restait en points)
+    const avant = document.querySelector('input[autocomplete="new-password"]');
+    fireEvent.click(screen.getByText('Voir'));
+    expect(document.querySelector('input[type="text"][autocomplete="off"]')).not.toBe(avant);
+    fireEvent.click(screen.getByText('Masquer'));
     expect(screen.getByText('Voir').closest('label')).toBeNull();
     fireEvent.click(screen.getByText('Voir'));
     expect((screen.getByLabelText('Mot de passe') as HTMLInputElement).type).toBe('text');

@@ -49,7 +49,7 @@ export const FloatField = ({
       <div className="relative">
       <label className={`onb-field ${secret ? 'secret' : ''}`}>
         <span className="lab">{label}</span>
-        <input {...rest} type={secret ? (shown ? 'text' : 'password') : type} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
+        <input {...rest} {...(secret && shown ? { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false } : {})} key={secret ? (shown ? 'clair' : 'masque') : 'champ'} type={secret ? (shown ? 'text' : 'password') : type} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} />
       </label>
         {/* Hors de l'étiquette, et le champ garde le focus : sur iPhone, le clavier qui se refermait avalait le toucher. */}
         {secret && (

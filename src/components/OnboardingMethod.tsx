@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { ArrowDown, ChevronDown, Minus, Plus, Trash2 } from 'lucide-react';
 import { METHOD_LABELS } from './OnboardingExercise';
 import { methodFor, type DraftExercise, type MethodSettings } from '@/lib/onboardingProgram';
-import { CLUSTER_PRESETS, getClusterConfig } from '@/lib/cluster';
-import { getDefaultEmomPercentage, getEmomConfig } from '@/lib/emom';
+import { CLUSTER_PRESETS, getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
+import { getWeekLabel, getWeekSets } from '@/lib/531';
+import { getDefaultEmomPercentage, getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 
@@ -43,6 +44,35 @@ const Stepper = ({ label, value, min = 1, onChange }: { label: string; value: nu
 );
 
 /** Training Max d'un exercice à méthode, calculable, puis ses réglages fins un niveau plus bas. */
+const sets531 = (tm: number, week: number) => getWeekSets(tm, week);
+
+/** Ce que donnera la première séance avec ce Training Max : une ligne par série, déjà aux bonnes charges. */
+const NextSession = ({ method }: { method: ReturnType<typeof methodFor> }) => {
+  if (!method || !method.trainingMax) return null;
+  const tm = method.trainingMax;
+  let sub = '';
+  let lines: string[] = [];
+  if (method.type === '531') {
+    sub = getWeekLabel(method.currentWeek);
+    lines = sets531(tm, method.currentWeek).map(x => `${x.reps} × ${kg(x.weight)}`);
+  } else if (method.type === 'cluster') {
+    const c = getClusterConfig(method);
+    const line = c.miniSeries.map(m => `${m.reps} × ${kg(getMiniSeriesWeight(tm, m.percentage))}`).join(' · ');
+    lines = Array.from({ length: c.numSeries }, () => line);
+  } else {
+    const c = getEmomConfig(method);
+    lines = [`${c.durationMinutes} min × ${c.repsPerMinute} à ${kg(getEmomWeight(tm, c.percentage))}`];
+  }
+  return (
+    <div className="mt-3 border-t border-border pt-3" role="group" aria-label="Prochaine séance">
+      <p className="text-sm font-semibold text-foreground">Prochaine séance{sub && <span className="ml-2 text-xs font-normal text-muted-foreground">{sub}</span>}</p>
+      <ul className="mt-1 space-y-1">
+        {lines.map((l, i) => <li key={i} className="rounded-lg bg-background/60 px-3 py-2 text-sm text-foreground">{l}</li>)}
+      </ul>
+    </div>
+  );
+};
+
 const MethodCard = ({ exercise, simple, onChange, defaultFine = false, tmFilled = false }: { exercise: DraftExercise; simple: boolean; onChange: (patch: MethodSettings) => void; defaultFine?: boolean; /** Training Max rempli (même à 0) : le « 0 » s'affiche alors dans le champ. */ tmFilled?: boolean }) => {
   const [computing, setComputing] = useState(false);
   const [fine, setFine] = useState(defaultFine);
@@ -88,13 +118,8 @@ const MethodCard = ({ exercise, simple, onChange, defaultFine = false, tmFilled 
           )}
         </div>
       )}
-      {method.type !== 'cluster' && (
-      <button type="button" aria-expanded={fine} onClick={() => setFine(f => !f)} className="flex touch-target w-full items-center justify-between border-t border-border text-sm text-foreground">
-        Réglages de la méthode <ChevronDown size={16} className={`text-muted-foreground transition-transform ${fine ? 'rotate-180' : ''}`} />
-      </button>
-      )}
-      {fine && method.type === '531' && (
-        <div className="space-y-2">
+      {method.type === '531' && (
+        <div className="space-y-2 border-t border-border pt-2">
           <Row label="Ajout par cycle">
             <Decimal value={method.increment} onChange={v => onChange({ increment: v })} label="Ajout par cycle (kg)" />
             <span className="w-6 text-sm text-muted-foreground">kg</span>
@@ -151,19 +176,20 @@ const MethodCard = ({ exercise, simple, onChange, defaultFine = false, tmFilled 
           </div>
         );
       })()}
-      {fine && method.type === 'emom' && (() => {
+      {method.type === 'emom' && (() => {
         const config = getEmomConfig(method);
         // Comme dans Réglages : changer la durée ou les répétitions repropose le pourcentage.
         const set = (durationMinutes: number, repsPerMinute: number) =>
           onChange({ durationMinutes, repsPerMinute, percentage: getDefaultEmomPercentage(durationMinutes, repsPerMinute) });
         return (
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-border pt-2">
             <Stepper label="Durée (min)" value={config.durationMinutes} onChange={v => set(v, config.repsPerMinute)} />
             <Stepper label="Répétitions par minute" value={config.repsPerMinute} onChange={v => set(config.durationMinutes, v)} />
             <Row label="% du Training Max"><Decimal value={Math.round(config.percentage * 1000) / 10} onChange={v => onChange({ percentage: v / 100 })} label="% du Training Max" className="w-20" /></Row>
           </div>
         );
       })()}
+      <NextSession method={method} />
     </section>
   );
 };

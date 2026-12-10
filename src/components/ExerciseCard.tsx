@@ -195,6 +195,8 @@ const ExerciseCard = ({
                         </PopoverContent>
         </Popover>
       </div>
+      {!settings && !e.maxReps && e.repsRange && <p className="pb-1 pr-12 text-right text-xs text-muted-foreground">{`Tu avais écrit ${e.repsRange} reps`}</p>}
+      {!settings && e.method && <p className="pb-1 pr-12 text-right text-xs font-semibold text-[#ff1fa9]">Configuré à la page suivante</p>}
       {(grey || blue || asking) && (
         <div className="pb-1">
           {(grey || blue) && (
@@ -215,7 +217,6 @@ const ExerciseCard = ({
           )}
         </div>
       )}
-      {!settings && !e.maxReps && e.repsRange && <p className="pb-1.5 pr-12 text-right text-xs text-muted-foreground">{`Tu avais écrit ${e.repsRange} reps`}</p>}
       {below}
       {children}
     </div>

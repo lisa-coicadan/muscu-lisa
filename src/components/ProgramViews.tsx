@@ -4,6 +4,7 @@ import { programDates, programSummary, programTrends, programCycles, reviewProgr
 import { programFromNotes, draftsFromNotes, draftsDone, type DraftExercise, type DraftSession } from '@/lib/onboardingProgram';
 import DraftsReview from './DraftsReview';
 import MethodCard from './OnboardingMethod';
+import { METHOD_LABELS } from './OnboardingExercise';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
 import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
@@ -359,7 +360,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     const asDraft = { name: current.name, sets: current.sets, reps: current.reps, method: method.type, settings } as unknown as DraftExercise;
     const last = tmIdx + 1 >= withMax.length;
     return (
-      <Screen title="Ton Training Max" subtitle="Il sert à calculer tes charges." onBack={() => (tmIdx > 0 ? setTmIdx(tmIdx - 1) : back())}>
+      <Screen title={`Ton Training Max · ${METHOD_LABELS[method.type]}`} subtitle="Il sert à calculer tes charges." onBack={() => (tmIdx > 0 ? setTmIdx(tmIdx - 1) : back())}>
         {withMax.length > 1 && <p className="text-center text-xs text-muted-foreground">Exercice {tmIdx + 1} sur {withMax.length}</p>}
         <MethodCard
           key={current.id}
