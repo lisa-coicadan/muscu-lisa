@@ -69,9 +69,6 @@ const EditExerciseMenu = ({ name, equipment, unilateral, dropset, timed, maxReps
                 <button type="button" role="radio" aria-checked={!!timed} onClick={() => onFlag('timed', true)} className={seg(!!timed)}>Sec</button>
               </div>
             )}
-            {!method && !timed && (
-              <button type="button" aria-pressed={!!maxReps} onClick={() => onMaxReps(!maxReps)} className={`${item} ${maxReps ? 'text-accent-blue' : ''}`}>Max de reps {maxReps && <Check size={16} />}</button>
-            )}
             {inSuperset ? (
               <button type="button" className={`${item} text-accent-blue`} onClick={() => { close(); onUnpair(); }}>Dissocier le superset</button>
             ) : !method && partners.length > 0 && (
