@@ -1,9 +1,9 @@
 // Changement d'adresse : de Lovable vers le domaine définitif. Les séances étant liées à
 // l'adresse du site, l'ancienne app annonce le départ et propose l'export.
 
-// L'UNIQUE interrupteur. À passer à `true` seulement quand elle dit « on valide la
-// migration » (puis publier sur Lovable).
-export const MIGRATION_NOTICE_ENABLED = false;
+// L'UNIQUE interrupteur. Passé à `true` le 02/12/2026, à la validation de la migration par
+// Lisa (puis publier sur Lovable). Repasser à `false` suffit à tout éteindre.
+export const MIGRATION_NOTICE_ENABLED = true;
 export const NEW_ADDRESS = 'muscu-lisa.fr';
 
 // Aperçus avant activation, sur le serveur de développement seulement :

@@ -10,10 +10,11 @@ const advise = (over: Partial<Parameters<typeof shouldAdviseHomeScreen>[0]>) =>
   shouldAdviseHomeScreen({ hostname: 'muscu-lisa.fr', search: '', dev: false, userAgent: IPHONE, standalone: false, ...over });
 
 describe('annonce du changement d\'adresse', () => {
-  // À modifier seulement quand elle dit « on valide la migration ».
-  it('est éteinte pour l\'instant', () => {
-    expect(MIGRATION_NOTICE_ENABLED).toBe(false);
-    expect(move({ enabled: MIGRATION_NOTICE_ENABLED })).toBe(false);
+  // Allumée le 02/12/2026, à la validation de la migration par Lisa.
+  it('est allumée, et ne concerne que l\'ancienne adresse', () => {
+    expect(MIGRATION_NOTICE_ENABLED).toBe(true);
+    expect(move({ enabled: MIGRATION_NOTICE_ENABLED })).toBe(true);
+    expect(move({ enabled: MIGRATION_NOTICE_ENABLED, hostname: 'muscu-lisa.fr' })).toBe(false);
   });
 
   it('allumée, ne s\'affiche que sur l\'ancienne adresse', () => {
