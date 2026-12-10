@@ -206,3 +206,17 @@ describe('Anciens programmes', () => {
     expect(screen.getAllByText(/2026/)[0]).toHaveClass('text-accent-blue');
   });
 });
+
+describe('Supprimer une séance dans les Réglages : sans confirmation, avec « Annuler » 6 secondes', () => {
+  it('retire la séance tout de suite, puis « Annuler » la remet', () => {
+    const onUpdateData = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    click('Réglages de la séance Push');
+    click('Supprimer la séance');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByText('Séance Push supprimée')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réglages de la séance Push' })).toBeNull();
+    click('Annuler');
+    expect(screen.getByRole('button', { name: 'Réglages de la séance Push' })).toBeInTheDocument();
+  });
+});

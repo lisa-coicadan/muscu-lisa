@@ -42,15 +42,6 @@ const EditExerciseMenu = ({ name, equipment, unilateral, dropset, timed, maxReps
         <MoreHorizontal size={20} />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-1 p-1.5" onOpenAutoFocus={ev => ev.preventDefault()}>
-        {sub === 'superset' ? (
-          <>
-            <p className="px-2 pt-1 text-xs text-muted-foreground">Superset avec…</p>
-            {partners.map(p => (
-              <button key={p.id} type="button" className={item} onClick={() => { close(); onPair(p.id); }}>{p.name || 'Sans nom'}</button>
-            ))}
-          </>
-        ) : (
-          <>
             <div className="flex min-h-11 items-center justify-between px-2 text-sm">
               <span className="text-muted-foreground">Matériel</span>
               <EquipmentSelect compact exerciseName={name} value={equipment} onChange={onEquipment} />
@@ -78,20 +69,23 @@ const EditExerciseMenu = ({ name, equipment, unilateral, dropset, timed, maxReps
                 <button type="button" role="radio" aria-checked={!!timed} onClick={() => onFlag('timed', true)} className={seg(!!timed)}>Au temps</button>
               </div>
             )}
-            {!method && !timed && (
-              <button type="button" aria-pressed={!!maxReps} onClick={() => onMaxReps(!maxReps)} className={`${item} ${maxReps ? 'text-accent-blue' : ''}`}>Max de reps {maxReps && <Check size={16} />}</button>
-            )}
             {inSuperset ? (
               <button type="button" className={`${item} text-accent-blue`} onClick={() => { close(); onUnpair(); }}>Dissocier le superset</button>
             ) : !method && partners.length > 0 && (
-              <button type="button" className={item} onClick={() => setSub('superset')}>Superset avec… <span aria-hidden className="text-muted-foreground">›</span></button>
+              <Popover open={sub === 'superset'} onOpenChange={o => setSub(o ? 'superset' : null)}>
+                    <PopoverTrigger className={item}>Superset avec… <span aria-hidden className="text-muted-foreground">›</span></PopoverTrigger>
+                    <PopoverContent side="top" align="start" sideOffset={6} className="z-[60] w-64 space-y-1 p-1.5" onOpenAutoFocus={ev => ev.preventDefault()}>
+                      <p className="px-2 pt-1 text-xs text-muted-foreground">Superset avec…</p>
+                      {partners.map(p => (
+                        <button key={p.id} type="button" className={item} onClick={() => { close(); onPair(p.id); }}>{p.name || 'Sans nom'}</button>
+                      ))}
+                    </PopoverContent>
+                  </Popover>
             )}
             <button type="button" onClick={() => { close(); onRemove(); }} className={`${item} font-bold text-destructive`}>
               <span className="flex items-center gap-2"><Trash2 size={16} /> Supprimer l’exercice</span>
             </button>
-          </>
-        )}
-      </PopoverContent>
+                </PopoverContent>
     </Popover>
   );
 };
