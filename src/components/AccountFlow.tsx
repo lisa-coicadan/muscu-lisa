@@ -170,7 +170,8 @@ interface Props {
    * uploadNow={true} : l'envoi démarre alors, avec les mêmes garde-fous.
    */
   deferUpload?: boolean;
-  onAccountReady?: () => void;
+  /** Appelée quand le compte est prêt (envoi différé) ; reçoit le pseudo du compte quand on le connaît. */
+  onAccountReady?: (pseudo?: string) => void;
   uploadNow?: boolean;
   /** Injectables pour les tests. Par défaut : même chemin d'écriture que l'import d'un fichier (Réglages), puis rechargement. */
   /** Écran de départ quand personne n'est connecté (« Crée ton compte » / « Se connecter ») : saute l'écran « Amis ». */
@@ -245,9 +246,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   deferRef.current = { deferUpload, onAccountReady, uploadNow, content: hasContent(data) };
   const runUploadRef = useRef<() => void>(() => {});
   // Étape « envoi » : différée si l'accueil le demande et que l'historique n'est pas encore prêt.
-  const uploadStep = (): View => {
+  const uploadStep = (name?: string): View => {
     const d = deferRef.current;
-    if (d.deferUpload && (!d.uploadNow || !d.content)) { d.onAccountReady?.(); return 'ready'; }
+    if (d.deferUpload && (!d.uploadNow || !d.content)) { d.onAccountReady?.(name); return 'ready'; }
     return 'upload';
   };
 
@@ -296,7 +297,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-      setView(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
+      setView(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
     })();
     const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(initialView ?? 'login'); } });
     return () => { alive = false; off(); };
@@ -398,7 +399,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const s = await svc.getSession();
     setSession(s);
     // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
-    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep()); }
+    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
     else { reset('finishProfile'); }
   });
 
@@ -420,7 +421,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
     setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-    reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
+    reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
   });
 
   const doForgot = () => guarded(async () => {
@@ -447,7 +448,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (p.ok && p.value?.consentVersion) {
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-      reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep());
+      reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
     } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
   });
 
@@ -455,7 +456,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent });
     setErrors({ pseudo: errs.pseudo, consent: errs.consent });
     if (errs.pseudo || errs.consent) return;
-    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep()); }
+    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
   });
 
   const runUpload = async () => {

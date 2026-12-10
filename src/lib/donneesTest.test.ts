@@ -56,8 +56,8 @@ describe('jeux de données de test', () => {
 
   it('refuse les deux fichiers volontairement invalides avec le bon message', async () => {
     const f = fichiersDeTest(NOW);
-    await expect(parseBackupFile(fichier(f['06-fichier-abime.json']))).rejects.toThrow('JSON illisible');
-    await expect(parseBackupFile(fichier(f['07-mauvais-fichier.json']))).rejects.toThrow('Structure inattendue');
+    await expect(parseBackupFile(fichier(f['06-fichier-abime.json']))).rejects.toThrow('Ce fichier est illisible');
+    await expect(parseBackupFile(fichier(f['07-mauvais-fichier.json']))).rejects.toThrow('n’est pas une sauvegarde de l’app');
   });
 
   it('les fichiers déposés dans donnees-test/ sont lisibles', async () => {

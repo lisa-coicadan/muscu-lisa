@@ -5,7 +5,7 @@ import MethodCard from './OnboardingMethod';
 import Collapse from './Collapse';
 import { equipmentInDoubt } from '@/lib/equipment';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
-import { useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Plus, Upload } from 'lucide-react';
 import type { AppData, Exercise, Gender } from '@/lib/types';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
@@ -19,6 +19,7 @@ import {
   recoverLine, type DraftSession, type MethodSettings,
 } from '@/lib/onboardingProgram';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
+import { RESTORABLE_STEPS, clearOnboardingDraft, loadOnboardingDraft, saveOnboardingDraft } from '@/lib/onboardingDraft';
 import { parseMultiSessionNotes } from '@/lib/notesParser';
 import { toast } from '@/hooks/use-toast';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -29,11 +30,12 @@ import './onboarding.css';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 
 // Premier lancement. Ordre voulu par Lisa : HISTORIQUE D'ABORD (sauvegarde ou notes, puis vérification),
-// COMPTE ENSUITE (l'envoi part juste après le code), puis profil et objectifs, le mode, les exercices en Force
-// (mode Complet seulement), puis « Démarrer ». Une sauvegarde reprise a déjà tout cela : on ne le redemande pas.
-// Rien n'est écrit dans le téléphone avant « Démarrer » (onComplete) ; abandonner avant le compte ne crée rien en ligne.
+// COMPTE ENSUITE (créé et confirmé par le code, sans rien envoyer), puis profil et objectifs, le mode, les exercices
+// en Force (mode Complet seulement), puis « Démarrer » : l'envoi au compte part alors, avec le profil complet (10/12).
+// Une sauvegarde reprise a déjà tout cela : on ne le redemande pas.
+// Rien n'est écrit dans le téléphone avant « Démarrer » (onComplete) ; abandonner avant ne laisse en ligne qu'un compte vide.
 
-type Step = 'accueil' | 'demo' | 'login' | 'sauvegarde' | 'notes' | 'verif' | 'compte' | 'profil' | 'mode' | 'force' | 'tm' | 'pret';
+type Step = 'accueil' | 'demo' | 'login' | 'sauvegarde' | 'notes' | 'verif' | 'compte' | 'profil' | 'mode' | 'force' | 'tm' | 'pret' | 'envoi';
 
 interface Props {
   onComplete: (data: Partial<AppData>) => void;
@@ -59,7 +61,7 @@ const smallLink = 'touch-target px-2 text-xs text-muted-foreground underline und
 
 const exportSteps = [
   <>Ouvre l’ancienne app, puis <b>Réglages</b>.</>,
-  <>Dans <b>Export / import</b>, touche <b>Exporter</b>.</>,
+  <>Clique pour ouvrir <b>Sauvegarde et mise à jour</b>, puis clique sur <b>Exporter</b>.</>,
   <>Un fichier se crée : enregistre-le dans <b>Fichiers</b>.</>,
   <>Reviens ici, touche <b>Reprendre mes séances</b> et choisis ce fichier.</>,
 ];
@@ -115,24 +117,28 @@ const firstNameOf = (pseudo?: string): string => {
 const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) => {
   const cloud = cloudAvailable ?? cloudAccountsAvailable();
   const prominent = backupIsProminent(now);
-  const [step, setStep] = useState<Step>('accueil');
-  const [notesText, setNotesText] = useState('');
-  const [drafts, setDrafts] = useState<DraftSession[]>([]);
+  // Brouillon laissé par un parcours interrompu (iOS recharge parfois la page pendant la lecture du code reçu par e-mail).
+  const restored = useMemo(() => loadOnboardingDraft(), []);
+  const [step, setStep] = useState<Step>(restored ? (restored.step === 'compte' && !cloud ? 'profil' : restored.step) : 'accueil');
+  const [notesText, setNotesText] = useState(restored?.notesText ?? '');
+  const [drafts, setDrafts] = useState<DraftSession[]>(restored?.drafts ?? []);
   const [imported, setImported] = useState<AppData | null>(null);
-  const [chosenMode, setMode] = useState<ExperienceMode>('simple');
-  const [firstName, setFirstName] = useState('');
-  const [gender, setGender] = useState<Gender | undefined>();
-  const [weight, setWeight] = useState('');
-  const [weeklyGoal, setWeeklyGoal] = useState(WEEKLY_GOAL);
-  const [cardioGoal, setCardioGoal] = useState(CARDIO_GOAL);
+  const [chosenMode, setMode] = useState<ExperienceMode>(restored?.mode ?? 'simple');
+  const [firstName, setFirstName] = useState(restored?.firstName ?? '');
+  const [gender, setGender] = useState<Gender | undefined>(restored?.gender);
+  const [weight, setWeight] = useState(restored?.weight ?? '');
+  const [weeklyGoal, setWeeklyGoal] = useState(restored?.weeklyGoal ?? WEEKLY_GOAL);
+  const [cardioGoal, setCardioGoal] = useState(restored?.cardioGoal ?? CARDIO_GOAL);
   // Clavier ouvert : le champ de notes se raccourcit pour que le titre reste visible (la page ne défile plus).
   const [notesFocus, setNotesFocus] = useState(false);
-  const [tmIndex, setTmIndex] = useState(0); // une page de Training Max par exercice
-  const [forcePick, setForcePick] = useState<string[] | null>(null); // null : pas touché, on garde la présélection
+  const [tmIndex, setTmIndex] = useState(restored?.tmIndex ?? 0); // une page de Training Max par exercice
+  // Training Max rempli (0 permis) pour les trois méthodes : on retient ceux qu'elle a saisis.
+  const [tmTouched, setTmTouched] = useState<string[]>(restored?.tmTouched ?? []);
+  const [forcePick, setForcePick] = useState<string[] | null>(restored?.forcePick ?? null); // null : pas touché, on garde la présélection
   const [exportOpen, setExportOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const programId = useRef(`p${Date.now()}`);
+  const programId = useRef(restored?.programId ?? `p${Date.now()}`);
   const base = useMemo(() => loadData(), []);
 
   // Des méthodes écrites dans les notes : mode Complet d'office, sans poser la question (modifiable dans Réglages).
@@ -141,10 +147,20 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
 
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [step]);
 
+  // Le brouillon suit chaque changement. Une sauvegarde reprise d'un fichier n'y est pas copiée (lourde, et le fichier est encore là).
+  useEffect(() => {
+    if (imported || !(RESTORABLE_STEPS as readonly string[]).includes(step)) return;
+    if (notesText.trim() === '' && drafts.length === 0) return;
+    saveOnboardingDraft({
+      v: 1, savedAt: Date.now(), step: step as (typeof RESTORABLE_STEPS)[number], notesText, drafts, programId: programId.current, mode: chosenMode,
+      firstName, gender, weight, weeklyGoal, cardioGoal, forcePick, tmIndex, tmTouched,
+    });
+  }, [step, imported, notesText, drafts, chosenMode, firstName, gender, weight, weeklyGoal, cardioGoal, forcePick, tmIndex, tmTouched]);
+
   // Étapes affichées (pour les points de progression) : l'écran « sauvegarde » disparaît après la date, le compte sans cloud.
   const flow: Step[] = [
     ...(prominent ? (['sauvegarde'] as Step[]) : []),
-    'notes', 'verif',
+    ...(imported ? [] : (['notes'] as Step[])), 'verif',
     ...(cloud ? (['compte'] as Step[]) : []),
     ...(imported ? [] : (['profil'] as Step[])),
     ...(imported || hasMethods ? [] : (['mode'] as Step[])),
@@ -157,8 +173,6 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   const setSettings = (name: string, method: string, patch: MethodSettings) =>
     setDrafts(prev => prev.map(d => ({ ...d, exercises: d.exercises.map(e => (e.method === method && e.name === name ? { ...e, settings: { ...e.settings, ...patch } } : e)) })));
   const tmCurrent = tmExercises[tmIndex];
-  // Training Max rempli (0 permis) pour les trois méthodes : on retient ceux qu'elle a saisis.
-  const [tmTouched, setTmTouched] = useState<string[]>([]);
   const tmKey = tmCurrent ? `${tmCurrent.method}-${tmCurrent.name}` : '';
   const tmFilled = tmTouched.includes(tmKey) || tmCurrent?.settings?.trainingMax > 0;
   const missingTM = !!tmCurrent && !tmFilled;
@@ -212,6 +226,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   );
 
   const afterVerif = () => setStep(cloud ? 'compte' : imported ? 'pret' : 'profil');
+  const [sent, setSent] = useState<Partial<AppData> | null>(null); // ce qui part au compte à « Démarrer », figé pour partir et arriver à l'identique
+  const finish = (p: Partial<AppData>) => { clearOnboardingDraft(); onComplete(p); };
   const afterAccount = (pseudo?: string) => {
     setFirstName(firstNameOf(pseudo));
     setStep(imported ? 'pret' : 'profil');
@@ -448,7 +464,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => setStep('verif')} backLabel="Retour à la vérification" dots={dots('compte')}>
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin onUploadDone={afterAccount} uploadNow variant="onboarding" /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} variant="onboarding" /></div>
       </Frame>
     );
   }
@@ -477,6 +493,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
             <input type="text" inputMode="decimal" aria-label="Poids (kg)" className="min-w-0 flex-1 text-center" value={weight} onChange={e => setWeight(sanitizeDecimalInput(e.target.value))} />
             <span className="text-sm text-muted-foreground">kg</span>
           </label>
+          <p className="mt-3 text-[11px] text-muted-foreground">Genre et poids servent à estimer ton niveau et à calculer le tonnage des exercices au poids du corps.</p>
         </section>
         <section className="glass-card p-4 mb-3" aria-label="Objectifs par semaine">
           <h3 className="text-foreground font-semibold mb-3">Objectifs par semaine</h3>
@@ -559,6 +576,15 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     );
   }
 
+  // ============================================================ Envoi au compte (au « Démarrer »)
+  if (step === 'envoi' && sent) {
+    return (
+      <Frame>
+        <div className="onb-account w-full"><AccountFlow data={{ ...base, ...sent } as AppData} allowSignup initialView="signup" restoreOnLogin deferUpload uploadNow onUploadDone={() => finish(sent)} variant="onboarding" /></div>
+      </Frame>
+    );
+  }
+
   // ============================================================ Prêt
   const types = imported ? imported.workoutTypes ?? [] : buildWorkoutTypes(drafts, mode, programId.current);
   return (
@@ -566,12 +592,12 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       <div className="w-16 h-16 mx-auto mb-4"><BrandMark size={64} /></div>
       <h2 className="text-2xl font-bold text-foreground text-center mb-5">{firstName ? `C’est prêt, ${firstName}.` : 'C’est prêt.'}</h2>
       <div className="glass-card p-4 mb-6 space-y-2 text-foreground">
-        {types.slice(0, 6).map(t => (
+        {types.map(t => (
           <div key={t.id} className="flex justify-between"><b>{t.name}</b><span className="text-muted-foreground">{t.exercises.length} exercice{t.exercises.length > 1 ? 's' : ''}</span></div>
         ))}
         {!imported && <div className="flex justify-between"><b>Mode</b><span className="text-muted-foreground">{mode === 'simple' ? 'Simple' : 'Complet'}</span></div>}
       </div>
-      <button className={primaryBtn} onClick={() => onComplete(partial(mode))}>Démarrer</button>
+      <button className={primaryBtn} onClick={() => { const p = partial(mode); if (cloud) { setSent(p); setStep('envoi'); } else finish(p); }}>Démarrer</button>
     </Frame>
   );
 };

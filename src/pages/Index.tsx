@@ -14,6 +14,7 @@ import FriendsTab from '@/components/FriendsTab';
 import AutoSyncBadge from '@/components/AutoSyncBadge';
 import { useAutoSync } from '@/hooks/useAutoSync';
 import { useStartupPull } from '@/hooks/useStartupPull';
+import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
 
 
@@ -78,6 +79,11 @@ const Index = () => {
   // iPhone) : « clavier ouvert » restait vrai et cachait les 4 onglets jusqu'à la fermeture de l'app. On relit l'état réel.
   useEffect(() => {
     setKeyboardOpen(opensKeyboard(document.activeElement));
+  }, [data.setupComplete]);
+
+  // Le brouillon du premier démarrage n'a plus d'objet une fois l'app prête (y compris après une reprise depuis le compte).
+  useEffect(() => {
+    if (data.setupComplete) clearOnboardingDraft();
   }, [data.setupComplete]);
 
   const handleSetupComplete = useCallback((partial: Partial<AppData>) => {

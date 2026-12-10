@@ -49,6 +49,8 @@ export interface ParsedExercise {
   maxReps?: boolean;
   /** Time-based exercise ("3x45s", "gainage 1 min"): `reps` then holds the SECONDS per set. */
   timed?: boolean;
+  /** Fourchette écrite (« 12-15 ») dont on n'a gardé que la borne basse : sert à prévenir à la vérification. */
+  repsRange?: string;
   /** "Tractions ou tirage vertical" → ['Tractions', 'tirage vertical'] (name keeps the full text). */
   alternatives?: string[];
 }
@@ -71,7 +73,7 @@ interface Clause {
 }
 
 type Hints = Partial<
-  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'clusterReps' | 'emomMinutes' | 'dropset' | 'dropStep' | 'unilateral' | 'amrap' | 'maxReps' | 'timed'>
+  Pick<ParsedExercise, 'method' | 'clusterMiniSets' | 'clusterReps' | 'emomMinutes' | 'dropset' | 'dropStep' | 'unilateral' | 'amrap' | 'maxReps' | 'timed' | 'repsRange'>
 >;
 
 const WEIGHT_RE = /(?:@|à)?\s*(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?)\b/i;
@@ -359,12 +361,18 @@ function extractHints(input: string): { text: string; hints: Hints; explicitSupe
 
   // Ranges → middle. Reps after "x", sets before "x", "N à M reps".
   text = text
-    .replace(/([x×]\s*)(\d+)\s*(?:[–-]|à)\s*(\d+)(?!\d|[.,]\d|\s*kg)/gi, (m, pre, a, b) =>
-      parseInt(b, 10) > parseInt(a, 10) ? `${pre}${low(parseInt(a, 10), parseInt(b, 10))}` : m)
+    .replace(/([x×]\s*)(\d+)\s*(?:[–-]|à)\s*(\d+)(?!\d|[.,]\d|\s*kg)/gi, (m, pre, a, b) => {
+      if (parseInt(b, 10) <= parseInt(a, 10)) return m;
+      hints.repsRange = `${a}-${b}`;
+      return `${pre}${low(parseInt(a, 10), parseInt(b, 10))}`;
+    })
     .replace(/(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*[x×]\s*[\d(])/gi, (m, a, b, post) =>
       parseInt(b, 10) > parseInt(a, 10) ? `${middle(parseInt(a, 10), parseInt(b, 10))}${post}` : m)
-    .replace(/(?<![\d.,])(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*(?:reps?|répétitions?)\b)/gi, (m, a, b, post) =>
-      parseInt(b, 10) > parseInt(a, 10) ? `${low(parseInt(a, 10), parseInt(b, 10))}${post}` : m);
+    .replace(/(?<![\d.,])(\d+)\s*(?:[–-]|à)\s*(\d+)(\s*(?:reps?|répétitions?)\b)/gi, (m, a, b, post) => {
+      if (parseInt(b, 10) <= parseInt(a, 10)) return m;
+      hints.repsRange = `${a}-${b}`;
+      return `${low(parseInt(a, 10), parseInt(b, 10))}${post}`;
+    });
 
   // "x 60kg" (stray multiplication sign before a weight)
   text = text.replace(/\s[x×]\s*(?=\d+(?:[.,]\d+)?\s*kg\b)/gi, ' ');
@@ -495,7 +503,12 @@ function parseLine(raw: string): ParsedLine | null {
   const line = raw.replace(DASH_PAIR_RE, '$1 + $2').replace(DASH_PAIR_NAMED_RE, '$1 + $2');
   if (!line || DISTANCE_RE.test(line.replace(/\b(?:repos|pause|rest)\b.*$/i, ''))) return null;
 
-  const { text, hints, explicitSuperset, tag, rounds } = extractHints(line);
+  const extracted = extractHints(line);
+  const { hints, explicitSuperset, tag, rounds } = extracted;
+  // « Superset curl/triceps 3x12 » : le mot « superset » est écrit, donc « / », « & » ou « et » entre deux noms les relie comme un « + ».
+  const text = explicitSuperset && !extracted.text.includes('+')
+    ? extracted.text.replace(/(?<=\p{L})\s*(?:\/|&|\s+et\s+)\s*(?=\p{L})/u, ' + ')
+    : extracted.text;
   const hasMethod = hints.method !== undefined;
   const hasNumbers = /\d/.test(text);
   if (!hasNumbers && !hasMethod && !hints.maxReps) return null;
@@ -722,9 +735,10 @@ function linkTaggedSupersets(tagged: { ex: ParsedExercise; tag?: string }[]): vo
 }
 
 // A first line that is clearly an exercise means the notes have no title.
+// « Squat 5/3/1 » en est une aussi : une méthode reconnue, sans séries ni répétitions écrites.
 const isExerciseLine = (line: string) =>
   !SESSION_MARKER_RE.test(line) &&
-  /\d\s*(?:[x×*]|s[ée]ries?|sets?|reps?|kg)|[x×]\s*\d|\bmax\b/i.test(line) &&
+  (/\d\s*(?:[x×*]|s[ée]ries?|sets?|reps?|kg)|[x×]\s*\d|\bmax\b/i.test(line) || (parseLine(line)?.exercises.some(e => e.method) ?? false)) &&
   (parseLine(line)?.exercises.every(e => /\p{L}{2}/u.test(e.name)) ?? false);
 
 function parseLines(lines: string[], number = 1, bare: Set<string> = new Set()): ParseNotesResult {

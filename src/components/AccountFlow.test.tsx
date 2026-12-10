@@ -205,6 +205,7 @@ describe('parcours de compte', () => {
     const props = { data: dataWith(2), service: svc, deferUpload: true, onAccountReady: onReady };
     const { container, rerender } = render(<FriendsTab {...props} />);
     await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
+    expect(onReady).toHaveBeenCalledWith('A'); // le pseudo du compte, pour saluer à « C’est prêt »
     expect(svc.sync).not.toHaveBeenCalled();
     expect(container).toBeEmptyDOMElement();
     rerender(<FriendsTab {...props} uploadNow />);
