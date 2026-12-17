@@ -9,9 +9,12 @@ const PERIODS: [MusclePeriod, string][] = [[7, '7 jours'], [30, '1 mois'], [90, 
 const num = (n: number) => n.toLocaleString('fr-FR');
 const pink = (alpha: number) => `hsl(var(--muscle) / ${alpha.toFixed(2)})`;
 
-// Corps : plus foncé = plus travaillé, jusqu'au bas du repère.
+// Corps : plus foncé = plus travaillé, jusqu'au bas du repère. Couleurs opaques : sur un corps
+// clair, une transparence ferait paraître un muscle peu travaillé plus sombre que les autres.
 const bodyFill = (volume: MuscleVolume, goal: number) => (m: Muscle) =>
-  volume.sets[m] ? pink(0.28 + 0.72 * Math.min(volume.sets[m] / muscleTarget(m, goal)[0], 1)) : undefined;
+  volume.sets[m]
+    ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * Math.min(volume.sets[m] / muscleTarget(m, goal)[0], 1))}%, hsl(var(--body)))`
+    : undefined;
 
 // Jauge : rose plein dans le repère, transparent en dessous et au-dessus.
 const Gauge = ({ value, target: [lo, hi] }: { value: number; target: [number, number] }) => {

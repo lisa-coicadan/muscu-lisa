@@ -12,13 +12,13 @@ const BodyMap = ({ female, fill, selected, onSelect }: {
       return (
         <figure key={side} className="m-0 flex-1 text-center">
           <svg viewBox={view.viewBox} className="block h-[21rem] w-full" aria-hidden>
-            <path d={view.outline} fill="none" stroke="hsl(var(--border))" strokeWidth={4} />
             {view.parts.map((p, i) => (
               // Chaque tracé reste séparé : mis bout à bout, leurs départs relatifs se décalent.
               <g key={i} data-muscle={p.muscle ?? undefined}
                 onClick={onSelect && p.muscle ? () => onSelect(p.muscle!) : undefined}
-                style={{ fill: p.muscle ? fill(p.muscle) ?? 'hsl(var(--muted-foreground) / 0.35)' : `hsl(var(--muted-foreground) / ${p.hair ? 0.4 : 0.18})` }}
-                stroke={p.muscle && selected === p.muscle ? 'hsl(var(--foreground))' : undefined} strokeWidth={4}
+                // Planche de salle : corps clair, muscles travaillés en couleur.
+                style={{ fill: (p.muscle && fill(p.muscle)) || `hsl(var(--body) / ${p.hair ? 0.45 : 1})` }}
+                stroke={p.muscle && selected === p.muscle ? 'hsl(var(--accent-blue))' : undefined} strokeWidth={6}
                 className={onSelect && p.muscle ? 'cursor-pointer' : undefined}>
                 {p.d.map((d, j) => <path key={j} d={d} />)}
               </g>
