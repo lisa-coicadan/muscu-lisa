@@ -8,8 +8,8 @@ const data = (sets: SetLog[], extra: Partial<AppData> = {}): AppData => ({
   ...DEFAULT_APP_DATA, weeklyGoal: 3, ...extra,
   sessions: [{ id: '1', date: '2026-12-15', workoutTypeId: 't', workoutTypeName: 'T', sets, startTime: 0 }],
 });
-const show = (d: AppData) => {
-  render(<StatsTab data={d} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+const show = (d: AppData, onUpdateData = vi.fn()) => {
+  render(<StatsTab data={d} onUpdateSession={vi.fn()} onUpdateData={onUpdateData} />);
   fireEvent.click(screen.getByRole('tab', { name: 'Volume' }));
 };
 
@@ -22,15 +22,39 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Muscles à l’écran', () => {
-  it('Complet : corps, jauges, détail du muscle touché, période 7 jours par défaut', () => {
+  it('Complet : case, détail en fenêtre, liste repliée, période 7 jours par défaut', () => {
     show(data([set('Curl biceps'), set('Curl biceps'), set('Crunch')]));
     expect(within(screen.getByRole('group', { name: 'Période des muscles' })).getByRole('button', { pressed: true })).toHaveTextContent('7 jours');
-    const detail = screen.getByRole('region', { name: 'Détail du muscle' });
-    expect(detail).toHaveTextContent(/Biceps2 \/ 8–12/);
+    expect(screen.queryByRole('button', { name: /^Mollets/ })).not.toBeInTheDocument();
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
-    expect(detail).toHaveTextContent(/Abdos1 \/ 8–12.*Crunch1 série/);
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Abdos.*1 \/ 8–12.*Crunch1 série/);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tous les muscles' }));
     expect(screen.getByRole('button', { name: /^Mollets\s*0 \/ 4–6/ })).toBeInTheDocument();
-    expect(screen.queryByText('Muscle le plus travaillé')).not.toBeInTheDocument();
+    const down = vi.fn();
+    document.getElementById('muscles')!.scrollIntoView = down;
+    fireEvent.click(screen.getByRole('button', { name: /^Muscle le plus travaillé\s*Biceps/ }));
+    expect(down).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Exercice inconnu : on choisit un exercice qui lui ressemble, ou les muscles à la main', () => {
+    const save = vi.fn();
+    show(data([set('Truc maison')]), save);
+    fireEvent.click(screen.getByRole('button', { name: '1 exercice à classer ›' }));
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Rowing\s*Dos, puis Biceps$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(save).toHaveBeenLastCalledWith({ muscleChoices: { 'truc maison': { p: ['Dos'], s: ['Biceps'] } } });
+
+    fireEvent.click(screen.getByRole('button', { name: '1 exercice à classer ›' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choisir les muscles moi-même ›' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fessiers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mollets' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mollets/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(save).toHaveBeenLastCalledWith({ muscleChoices: { 'truc maison': { p: ['Fessiers'], s: ['Mollets'] } } });
   });
 
   it('Simple : une case, et une fenêtre avec les corps non touchables et les noms', () => {

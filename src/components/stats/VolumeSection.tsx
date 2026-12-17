@@ -10,8 +10,8 @@ import { Chart, ChartCard, ChartsLater, Empty, Legend, Picker, Readout, SectionH
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
 
-const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTile }: {
-  data: AppData; today: string; period: Period; onPeriod: (p: Period) => void; onOpenSession: (s: SessionLog) => void; recordsTile?: ReactNode;
+const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTile, onUpdateData }: {
+  data: AppData; today: string; period: Period; onPeriod: (p: Period) => void; onOpenSession: (s: SessionLog) => void; recordsTile?: ReactNode; onUpdateData: (partial: Partial<AppData>) => void;
 }) => {
   const [key, setKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | undefined>();
@@ -70,13 +70,13 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
       <div>
         <SectionHead title="Volume" period={period} onPeriod={onPeriod} />
         {period === 'week' && segment && <div className="my-2">{picker}</div>}
-        <Tiles columns={simple ? 3 : 2}>
+        <Tiles columns={3}>
           {recordsTile}
           <Tile label="Tonnage total" value={comparison ? <span>{tons(comparison.total)}</span> : '—'}
             hint={comparison && period !== 'all' ? `${trend}\u00a0›` : trend}
             onClick={comparison && period !== 'all' ? () => setDetail(true) : undefined}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
-          {simple && <MostWorkedTile data={data} today={today} />}
+          <MostWorkedTile data={data} today={today} simple={simple} onUpdateData={onUpdateData} />
         </Tiles>
       </div>
 
@@ -116,7 +116,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         </DialogContent>
       </Dialog>
 
-      {!simple && <MuscleSection data={data} today={today} />}
+      {!simple && <MuscleSection data={data} today={today} onUpdateData={onUpdateData} />}
 
       {period === 'week' ? <ChartsLater /> : (
       <>

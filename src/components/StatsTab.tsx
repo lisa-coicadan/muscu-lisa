@@ -339,7 +339,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
               onClick={gain ? () => setGainOpen(true) : undefined} />} />
         )}
         {view === 'Volume' && (
-          <VolumeSection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
+          <VolumeSection onUpdateData={onUpdateData} data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
             recordsTile={period === 'all' ? <Tile label="Nouveaux records" value={<span className="text-success">{olderPRs.length}</span>}
               hint={'voir tout\u00a0↓'} onClick={() => setJumpToRecords(true)} /> : <Tile label="Nouveaux records" value={records === null ? '—' : <span className="text-success">{records > 0 ? `+${records}` : '0'}</span>}
               hint={records === null ? 'pas encore de repère' : `${recordSpan}\u00a0↓`}

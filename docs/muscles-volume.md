@@ -178,7 +178,11 @@ Pas de distinction entre les parties des épaules ni du dos. Dips : les épaules
 - Onglet Volume, mode Complet : dessin du corps (homme ou femme selon le profil) ; toucher un muscle montre les exercices.
 - Couleurs : corps en dégradé de rose (plus foncé = plus travaillé), pas de légende.
 - « Tous les muscles » : objectif et chiffres en gris discret (pas de vert) ; jauge rose transparent sous l'objectif et au-dessus, rose plein dedans.
-- Périodes en jours glissants : 7 jours par défaut, 1 mois, 3 mois (moyenne par semaine).
+- Périodes en jours glissants : 7 jours par défaut, 1 mois (4 semaines), 3 mois (13 semaines).
+- Moyenne par semaine sur les seules semaines avec au moins une série : une pause, ou un compte tout neuf, ne la fait pas baisser.
+- Chaque série faite vaut une série. EMOM : une minute de moins de 4 répétitions vaut une demi-série. Cluster : les mini-séries d'une série en valent une ensemble.
+- Liste à jour des noms et muscles : celle de Lisa du 17/12, testée nom par nom dans `src/lib/muscles.test.ts`.
+- Nom inconnu : d'abord les muscles écrits dedans (mots entiers, tous en principal), sinon « à classer » dans Stats (`muscleChoices`).
 - Mode Simple : case « Muscle le plus travaillé » ; un toucher ouvre les deux corps colorés, non cliquables, sans séries ni objectifs.
 - « Faites / prévues » et le graphique des séries vont dans Régularité.
 - Dans Régularité, l'encadré « séance non réalisée depuis N jours » peut partir.

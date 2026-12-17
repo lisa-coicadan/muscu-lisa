@@ -398,6 +398,9 @@ export interface AppData {
   // Méthodes (5/3/1, Cluster, EMOM) retirées des exercices au passage en Simple, par id d'exercice :
   // repasser en Complet les remet (src/lib/experienceMode.ts). Absent = rien à restaurer.
   methodsBackup?: Record<string, ExerciseMethod>;
+  // Muscles choisis à la main pour les noms d'exercices inconnus (src/lib/muscles.ts), par nom
+  // sans accents ni majuscules. p = principaux, s = secondaires ; les deux vides = aucun muscle.
+  muscleChoices?: Record<string, { p: string[]; s: string[] }>;
   deload?: DeloadState;
   // "Plus tard" on the bodyweight-update reminder (src/lib/bodyweightReminder.ts) — an
   // ISO date; the reminder stays hidden until this date passes, even if the monthly
