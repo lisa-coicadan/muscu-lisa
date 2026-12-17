@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
   const one = async (table: string, cols: string, match: Record<string, string>, latest = false) => {
     let q = admin.from(table).select(cols).match(match);
     if (latest) q = q.order('created_at', { ascending: false });
-    return ((await q.limit(1)).data?.[0] ?? null) as any;
+    return ((await q.limit(1)).data?.[0] ?? null) as never;
   };
   const db: Db = {
     like: async (u, pu, p) => !!(await one('likes', 'user_id', { user_id: u, post_user: pu, post_id: p })),
@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     lastMotivation: (from, to) => one('motivations', 'id,body,reply_to', { from_user: from, to_user: to }, true),
     requestPending: async (from, to) => !!(await one('friendships', 'user_a', { user_a: from, user_b: to, accepted: 'false' })),
     post: (u, p) => one('posts', 'post_date,visible', { user_id: u, id: p }),
-    bellListeners: async (friend) => ((await admin.from('bells').select('user_id').eq('friend_id', friend)).data ?? []).map((r: any) => r.user_id),
+    bellListeners: async (friend) => ((await admin.from('bells').select('user_id').eq('friend_id', friend)).data ?? []).map((r: { user_id: string }) => r.user_id),
   };
   const name = (await admin.from('profiles').select('pseudo').eq('user_id', me).maybeSingle()).data?.pseudo ?? 'Un ami';
   const push = await plan(me, name, await req.json(), db);
@@ -41,11 +41,12 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails('https://muscu-lisa.fr', VAPID_PUBLIC, Deno.env.get('VAPID_PRIVATE_KEY')!);
   const subs = (await admin.from('push_subscriptions').select('endpoint,p256dh,auth').in('user_id', push.to)).data ?? [];
   let sent = 0;
-  await Promise.all(subs.map(async (s: any) => {
+  await Promise.all(subs.map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ body: push.body }));
       sent++;
-    } catch (err: any) {
+    } catch (e) {
+      const err = e as { statusCode?: number };
       if (err.statusCode === 404 || err.statusCode === 410) await admin.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
     }
   }));
