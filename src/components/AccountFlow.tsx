@@ -1,3 +1,4 @@
+import { friendsEnabled } from '@/lib/friendsLaunch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, MapPin, Eye, History } from 'lucide-react';
@@ -678,7 +679,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <ul className="glass-card divide-y divide-border text-sm leading-relaxed">
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={Database} />
-            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.{currentChannel() === 'dev' && ' Avec l’onglet Amis : tes amis, tes j’aime, tes commentaires, tes légendes, tes messages de motivation et, si tu actives les notifications, l’adresse technique de ton téléphone.'}</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.{friendsEnabled() && ' Avec l’onglet Amis : tes amis, tes j’aime, tes commentaires, tes légendes, tes messages de motivation et, si tu actives les notifications, l’adresse technique de ton téléphone.'}</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={MapPin} />
@@ -687,7 +688,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <li className="flex gap-3 p-3">
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
-              <p className="text-muted-foreground">{currentChannel() === 'dev'
+              <p className="text-muted-foreground">{friendsEnabled()
                 ? 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Toutes les personnes inscrites voient ton pseudo et ton nombre d’amis. Tes amis voient tes séances (exercices, séries, charges, durée, progression, légende), tes objectifs, tes totaux et tes épingles. Jamais tes notes, ton ressenti, ton RPE ni tes pesées.'
                 : 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.'}</p></div>
           </li>

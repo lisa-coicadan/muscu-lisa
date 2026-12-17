@@ -1,3 +1,4 @@
+import { friendsEnabled } from '@/lib/friendsLaunch';
 import { useRef, useState } from 'react';
 import { ChevronLeft, UserRound, Users } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
@@ -23,12 +24,13 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
   // Version « Muscu DEV » : les écrans Amis en essai (données inventées) remplacent l'annonce « à venir ».
   // La vraie page du compte reste la même, ouverte depuis « Mon compte ».
-  const trial = (props.channel ?? currentChannel()) === 'dev';
+  const channel = props.channel ?? currentChannel();
+  const trial = friendsEnabled(channel);
   if (props.isDemoMode || (!trial && !props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
     <>
     {trial && (
-      <FriendsLive data={props.data} accountBack={subBack} accountSub={onSub} accountReady={onAccount} startOnAccount={!!props.reconnect} account={(extra) => (
+      <FriendsLive data={props.data} invented={channel === 'dev'} accountBack={subBack} accountSub={onSub} accountReady={onAccount} startOnAccount={!!props.reconnect} account={(extra) => (
         <div className="onb mt-3">
           <AccountFlow {...props} allowSignup embedded hideTitle extra={extra} onAccountView={setOnAccount}
             onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />

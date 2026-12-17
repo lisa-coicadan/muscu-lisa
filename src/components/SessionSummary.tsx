@@ -1,5 +1,5 @@
+import { friendsEnabled } from '@/lib/friendsLaunch';
 import SkippedWork from './SkippedWork';
-import { currentChannel } from '@/lib/appChannel';
 import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
@@ -64,7 +64,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
   // Partage entre amis : essayé sur la version « Muscu DEV » seulement.
-  const sharing = currentChannel() === 'dev';
+  const sharing = friendsEnabled();
   const [caption, setCaption] = useState(session.friendCaption || '');
   // Rattrapage : les exercices faits mais restés sans note pendant la séance.
   const [ratings, setRatings] = useState<Record<string, number>>({});

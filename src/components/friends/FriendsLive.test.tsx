@@ -54,3 +54,12 @@ describe('onglet Amis relié aux comptes', () => {
     expect(await screen.findByText(/ne répond pas/)).toBeInTheDocument();
   });
 });
+
+describe('onglet Amis sur la vraie app', () => {
+  beforeEach(() => localStorage.clear());
+  it('déconnecté : aucune personne inventée', async () => {
+    render(<FriendsLive data={DEFAULT_APP_DATA} service={null} invented={false} />);
+    expect(screen.getByText(/retrouver tes amis/)).toBeInTheDocument();
+    expect(screen.queryByText('Sam')).not.toBeInTheDocument();
+  });
+});

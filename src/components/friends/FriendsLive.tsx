@@ -26,9 +26,14 @@ const writeCache = (model: SocialModel | null) => {
   try { if (model) localStorage.setItem(CACHE_KEY, JSON.stringify(model)); else localStorage.removeItem(CACHE_KEY); } catch { /* stockage plein */ }
 };
 
-type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null };
+type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null; /** Version d'essai : personnes inventées hors connexion. */ invented?: boolean };
 
-const FriendsLive = ({ data, service: given, ...account }: Props) => {
+// Vraie app, hors connexion ou base muette : un écran vide, jamais de personnes inventées.
+const EMPTY: SocialModel = { me: 'me', people: [{ id: 'me', name: 'Toi', friendCount: 0, relation: 'me' }], posts: [], notes: [] };
+const nothing = async () => {};
+const NO_ACTIONS: SocialActions = { ask: nothing, accept: nothing, remove: nothing, like: nothing, comment: nothing, motivate: nothing, friendsOf: async () => [] };
+
+const FriendsLive = ({ data, service: given, invented = true, ...account }: Props) => {
   // Recréé à la fermeture de « Mon compte » : on vient peut-être de se connecter ou déconnecter.
   const [visit, setVisit] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,6 +83,12 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
     };
   }, [service, refresh]);
 
+  if (!invented && (state === 'out' || state === 'error')) {
+    return (
+      <FriendsScreens model={EMPTY} actions={NO_ACTIONS} pinChoices={[]} pins={[]} onPins={() => {}} {...accountProps}
+        notice={state === 'out' ? 'Connecte-toi dans « Mon compte » pour retrouver tes amis.' : 'Le partage ne répond pas. Réessaie plus tard.'} />
+    );
+  }
   if (state === 'out') return <FriendsDemo {...accountProps} notice="Essai : ces personnes sont inventées. Connecte-toi dans « Mon compte » pour le vrai partage." />;
   if (state === 'error') return <FriendsDemo {...accountProps} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;

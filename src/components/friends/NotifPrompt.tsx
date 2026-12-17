@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
-import { currentChannel } from '@/lib/appChannel';
+import { friendsEnabled } from '@/lib/friendsLaunch';
 import { enablePush, pushState, type PushState } from '@/lib/social/push';
 
 const OPT_OUT = 'notif-optout';
-const signedIn = () => currentChannel() === 'dev' && cloudAccountsAvailable() && hasStoredAccountSession();
+const signedIn = () => friendsEnabled() && cloudAccountsAvailable() && hasStoredAccountSession();
 
 /** `recheck` : change quand on navigue, pour voir un compte qui vient d'être créé. */
 const NotifPrompt = ({ recheck }: { recheck?: unknown }) => {
