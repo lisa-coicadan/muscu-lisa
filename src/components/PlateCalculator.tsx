@@ -124,7 +124,6 @@ const PlateCalculator = ({ targets }: { targets: PlateTarget[] }) => {
             {load.missingPerSide > 0 && (
               <p className="popup-text">Il manque {kg(load.missingPerSide)} kg par côté avec ces disques.</p>
             )}
-            <p className="mt-1 text-center text-xs text-muted-foreground">Barre de {BAR_KG} kg comprise</p>
             {target.weights.length > 1 && (
               <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label="Charges de la séance">
                 {target.weights.map(w => (
