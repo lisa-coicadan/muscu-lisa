@@ -11,8 +11,12 @@ export function setToCopy(own: SetLog[]): SetLog | undefined {
 }
 
 export interface ExerciseHistoryPrefill {
-  /** Charge de chaque série de travail, dans l'ordre ; absente si la série n'a pas été réussie. */
+  /** Jour de la séance reprise (AAAA-MM-JJ). */
+  date: string;
+  /** Charge de chaque série de travail, dans l'ordre, réussie ou non. */
   weights: (number | undefined)[];
+  /** Ce qu'il faut savoir d'une série reprise : « ratée (6 reps) », « non validée ». */
+  notes: (string | undefined)[];
   /** Baisse réalisée à chaque palier de drop set, la dernière fois sur ce type de séance. */
   dropRatios: number[];
   warmups: { weight: number; reps: number }[];
@@ -25,12 +29,17 @@ const succeeded = (s: SetLog) =>
 export function lastPerformance(sessions: SessionLog[], typeId: string, name: string): ExerciseHistoryPrefill | undefined {
   const newestFirst = [...sessions].reverse().sort((a, b) => b.date.localeCompare(a.date));
   const has = (s: SessionLog) => s.sets.some(set => set.exerciseName === name && !set.dropSetStage && succeeded(set));
-  const sameType = newestFirst.find(s => s.workoutTypeId === typeId && has(s));
-  const session = sameType ?? newestFirst.find(has);
+  // Les charges allégées d'un deload ne deviennent pas la référence, sauf s'il n'y a qu'elles.
+  const usual = newestFirst.filter(s => !s.isDeload);
+  const pool = usual.some(has) ? usual : newestFirst;
+  const sameType = pool.find(s => s.workoutTypeId === typeId && has(s));
+  const session = sameType ?? pool.find(has);
   if (!session) return undefined;
 
   const own = session.sets.filter(s => s.exerciseName === name && !s.isTestMax);
-  const weights = own.filter(s => !s.isWarmup && !s.dropSetStage).map(s => (succeeded(s) ? s.weight : undefined));
+  const working = own.filter(s => !s.isWarmup && !s.dropSetStage);
+  const weights = working.map(s => (s.weight !== 0 || isBodyweightOptionalExercise(s.exerciseName) ? s.weight : undefined));
+  const notes = working.map(s => (s.failed ? `ratée (${s.reps} reps)` : s.completed ? undefined : 'non validée'));
   // Validés ou non : un échauffement fait sans le cocher revient quand même.
   const warmups = own.filter(s => s.isWarmup && (s.completed || s.weight > 0)).map(s => ({ weight: s.weight, reps: s.reps }));
   const dropRatios: number[] = [];
@@ -42,7 +51,7 @@ export function lastPerformance(sessions: SessionLog[], typeId: string, name: st
       if (ratio > 0 && ratio < 1) dropRatios[s.dropSetStage - 1] ??= ratio;
     });
   }
-  return { weights, dropRatios, warmups };
+  return { date: session.date, weights, notes, dropRatios, warmups };
 }
 
 /** La charge de la série n° `position` ; à défaut, celle de la dernière série réussie. */
@@ -88,25 +97,23 @@ export function refreshDrops(sets: SetLog[], exerciseId: string, rule: DropRule,
 }
 
 /**
- * Une charge ou des reps modifiées à la main : le même écart se répercute sur les séries
- * suivantes ni validées ni personnalisées, et leurs drop sets suivent.
+ * Une charge ou des reps modifiées à la main : les séries suivantes qui avaient la même valeur
+ * suivent, si elles ne sont ni validées ni personnalisées ; leurs drop sets aussi.
  */
 export function propagateEdit(
   sets: SetLog[], index: number, field: 'weight' | 'reps', before: number, rule: DropRule,
 ): SetLog[] {
   const edited = sets[index];
-  const delta = edited ? edited[field] - before : 0;
-  if (!delta) return sets;
+  if (!edited || edited[field] === before) return sets;
   const mark = field === 'weight' ? 'manualWeight' : 'manualReps';
-  const negativeAllowed = field === 'weight' && isBodyweightOptionalExercise(edited.exerciseName);
   const changed = new Set([index]);
   const next = sets.map((s, i) => {
     if (i === index) return { ...s, [mark]: true };
     if (i < index || edited.dropSetStage || s.exerciseId !== edited.exerciseId) return s;
     if (s.isWarmup || s.dropSetStage || s.isTestMax || s.completed || s[mark] || (field === 'reps' && s.amrap)) return s;
+    if (s[field] !== before) return s;
     changed.add(i);
-    const value = Math.round((s[field] + delta) * 100) / 100;
-    return { ...s, [field]: negativeAllowed ? value : Math.max(0, value) };
+    return { ...s, [field]: edited[field] };
   });
   return edited.dropSetStage ? next : refreshDrops(next, edited.exerciseId, rule, changed);
 }

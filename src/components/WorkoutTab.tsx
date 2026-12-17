@@ -160,6 +160,9 @@ const buildSetsForExercise = (
   return result;
 };
 
+const shortDay = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 const METHOD_LABELS: Record<'cluster' | 'emom' | 'none', string> = { cluster: 'Cluster', emom: 'EMOM', none: 'Normal' };
 
 // Isolated component so its once-a-second tick only re-renders this badge, not the
@@ -3279,7 +3282,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                     className="w-4 h-4 accent-accent-blue"
                   />
                 </label>
-                <p className="mb-2 text-[11px] text-muted-foreground">Moins de reps que prévu ? Appui long sur la case.</p>
+                <p className="mb-2 text-[11px] text-muted-foreground">Reps en moins : appui long.</p>
                 <div className="space-y-2">
                   {Array.from({ length: numSeries }).map((_, seriesIdx) => {
                     const seriesSets = liveSets.slice(seriesIdx * miniPerSeries, (seriesIdx + 1) * miniPerSeries);
@@ -3415,7 +3418,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                     detail={sameEveryMinute ? `${first.weight} kg × ${plannedReps(first)}` : undefined}
                   />
                 </div>
-                <p className="mb-2 text-[11px] text-muted-foreground">Moins de reps que prévu ? Appui long sur la case.</p>
+                <p className="mb-2 text-[11px] text-muted-foreground">Reps en moins : appui long.</p>
                 <div className="grid grid-cols-5 gap-1.5">
                   {liveSets.map((s, minuteIdx) => (
                     <Pulse key={s.globalIdx} done={sets[s.globalIdx].completed} className="grid">
@@ -3792,6 +3795,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           const isTestMaxActive = exerciseSets.some(s => sets[s.globalIdx].isTestMax);
           const variantKey = comparisonKey(sets[exerciseSets[0].globalIdx]);
           const lastPerf = getLastPerformance(name, variantKey);
+          const reused = selectedType ? lastPerformance(data.sessions, selectedType.id, name) : undefined;
           const absRecord = getAbsoluteRecord(name, variantKey);
           const isTemp = exerciseId.startsWith('temp-');
           const methodEx = methodConfigMap.get(exerciseId);
@@ -3948,6 +3952,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               {(lastPerf || absRecord) && (() => {
                 return (
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 mb-2">
+                    {reused && (
+                      <p className="text-[10px] text-muted-foreground">Charges du {shortDay(reused.date)}</p>
+                    )}
                     {lastPerf && (
                       <p className="text-[10px] text-muted-foreground">
                         Dernière: <span className={`font-medium ${absRecord && lastPerf.weight === absRecord.weight && lastPerf.reps === absRecord.reps ? 'text-success' : 'text-foreground/80'}`}>{lastPerf.weight}kg × {lastPerf.reps}</span>
@@ -3992,6 +3999,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                           const rowLabel = stage ? `Drop ${stage}` : `Série ${seriesNumberByGlobalIdx.get(globalIdx)}`;
                           return (
                             <div key={globalIdx}>
+                            {!stage && !sets[globalIdx].completed && reused?.notes[seriesNumberByGlobalIdx.get(globalIdx)! - 1] && (
+                              <p className="text-[10px] text-warning">Dernière fois : {reused.notes[seriesNumberByGlobalIdx.get(globalIdx)! - 1]}</p>
+                            )}
                             <div className={`flex items-center gap-1 py-1 ${stage ? 'ml-4' : ''} ${gi > 0 ? 'mt-1' : ''}`}>
                               <span className={`text-xs shrink-0 whitespace-nowrap ${stage ? 'text-accent-blue font-medium' : 'text-muted-foreground'}`}>
                                 {rowLabel}

@@ -24,7 +24,7 @@ afterEach(() => vi.useRealTimers());
 describe('EMOM : moins de reps que prévu', () => {
   it('explique le geste, note les reps faites, et un toucher annule', () => {
     start({ type: 'emom', trainingMax: 100 });
-    expect(screen.getByText('Moins de reps que prévu ? Appui long sur la case.')).toBeInTheDocument();
+    expect(screen.getByText('Reps en moins : appui long.')).toBeInTheDocument();
     const box = screen.getByRole('button', { name: /^Min 1 · / });
     const before = box.getAttribute('aria-label')!;
     hold(box);

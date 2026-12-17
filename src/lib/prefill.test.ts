@@ -22,16 +22,22 @@ const session = (date: string, sets: SetLog[], type = 't'): SessionLog =>
 const done = (weight: number, more: Partial<SetLog> = {}) => set(weight, { completed: true, ...more });
 
 describe('lastPerformance', () => {
-  it('rend la charge série par série, puis la dernière réussie', () => {
-    const history = lastPerformance([session('2026-01-01', [done(50), done(60), set(70)])], 't', 'A');
-    expect([0, 1, 2, 3].map(i => historyWeight(history, i))).toEqual([50, 60, 60, 60]);
+  it('rend la charge de chaque série, même ratée ou non validée, et le signale', () => {
+    const history = lastPerformance([session('2026-01-01', [done(50), done(60, { failed: true, reps: 6 }), set(70)])], 't', 'A');
+    expect([0, 1, 2, 3].map(i => historyWeight(history, i))).toEqual([50, 60, 70, 70]);
+    expect(history?.notes).toEqual([undefined, 'ratée (6 reps)', 'non validée']);
+  });
+  it('ignore les charges d’un deload, sauf s’il n’y a qu’elles', () => {
+    const light = { ...session('2026-01-08', [done(40)]), isDeload: true };
+    expect(lastPerformance([session('2026-01-01', [done(60)]), light], 't', 'A')?.weights).toEqual([60]);
+    expect(lastPerformance([light], 't', 'A')?.weights).toEqual([40]);
   });
   it('préfère le même type de séance et reprend baisse et échauffements', () => {
     const history = lastPerformance([
       session('2026-01-01', [done(20, { isWarmup: true }), done(100), done(70, { dropSetStage: 1 })]),
       session('2026-01-05', [done(40)], 'autre'),
     ], 't', 'A');
-    expect(history).toEqual({ weights: [100], dropRatios: [0.3], warmups: [{ weight: 20, reps: 10 }] });
+    expect(history).toEqual({ date: '2026-01-01', notes: [undefined], weights: [100], dropRatios: [0.3], warmups: [{ weight: 20, reps: 10 }] });
   });
   it('ne rend rien sans série réussie', () => {
     expect(lastPerformance([session('2026-01-01', [set(80)])], 't', 'A')).toBeUndefined();
@@ -39,10 +45,12 @@ describe('lastPerformance', () => {
 });
 
 describe('propagateEdit', () => {
-  it('répercute le même écart aux suivantes et recalcule leurs drops', () => {
-    const sets = [set(50), set(65), set(52.5, { dropSetStage: 1 }), set(70)];
-    expect(weights(propagateEdit(sets, 1, 'weight', 60, rule))).toEqual([50, 65, 52.5, 75]);
-    expect(weights(propagateEdit(sets, 0, 'weight', 45, rule))).toEqual([50, 70, 55, 75]);
+  it('donne la même charge aux suivantes qui avaient la même, et recalcule leurs drops', () => {
+    const sets = [set(50), set(65), set(52.5, { dropSetStage: 1 }), set(60), set(70)];
+    expect(weights(propagateEdit(sets, 1, 'weight', 60, rule))).toEqual([50, 65, 52.5, 65, 70]);
+  });
+  it('laisse une pyramide intacte', () => {
+    expect(weights(propagateEdit([set(65), set(70), set(80)], 0, 'weight', 60, rule))).toEqual([65, 70, 80]);
   });
   it('laisse les séries validées ou personnalisées, et fonctionne pour les reps', () => {
     const sets = [set(0, { reps: 8 }), set(0, { completed: true }), set(0, { manualReps: true }), set(0)];

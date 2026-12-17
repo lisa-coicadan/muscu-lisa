@@ -79,10 +79,18 @@ describe('Préremplissages en séance', () => {
     expect(screen.getAllByLabelText(/^Poids échauffement/).map(i => (i as HTMLInputElement).value)).toEqual(['30']);
   });
 
-  it('répercute l’écart sur les séries suivantes', () => {
+  it('les séries qui avaient le même poids suivent, les autres non', () => {
     start([ex('Squat', { sets: 3 })], [done('Squat', 60), done('Squat', 70, 2)]);
+    type(/^Poids .*, Squat \(kg\)$/, 1, '75');
+    expect(charges('Squat')).toEqual(['60', '75', '75']);
     type(/^Poids .*, Squat \(kg\)$/, 0, '65');
     expect(charges('Squat')).toEqual(['65', '75', '75']);
+  });
+
+  it('dit de quand viennent les charges et signale la série ratée', () => {
+    start([ex('Squat', { sets: 2 })], [done('Squat', 60), { ...done('Squat', 60, 2), failed: true, reps: 3 }]);
+    expect(screen.getByText('Charges du 1 sept.')).toBeInTheDocument();
+    expect(screen.getByText('Dernière fois : ratée (3 reps)')).toBeInTheDocument();
   });
 
   it('laisse la charge vide sans historique', () => {
