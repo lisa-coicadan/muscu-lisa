@@ -160,9 +160,6 @@ const buildSetsForExercise = (
   return result;
 };
 
-const shortDay = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
 const METHOD_LABELS: Record<'cluster' | 'emom' | 'none', string> = { cluster: 'Cluster', emom: 'EMOM', none: 'Normal' };
 
 // Isolated component so its once-a-second tick only re-renders this badge, not the
@@ -568,6 +565,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   };
 
   // Les séries de travail d'un exercice reconstruites en cours de séance.
+  // Série reprise qui avait été ratée ou non validée : dit au-dessus d'elle, tant qu'elle reste à faire.
+  const renderLastTime = (name: string, position: number, index: number) => {
+    const note = selectedType && lastPerformance(data.sessions, selectedType.id, name)?.notes[position];
+    return note && !sets[index].completed ? <p className="text-[10px] text-warning">Dernière fois : {note}</p> : null;
+  };
+
   const rebuildWorkingSets = (ex: Exercise, method: ExerciseMethod | undefined): SetLog[] => {
     const deload = selectedType && getActiveDeload(data);
     const fewerSets = !ex.method && deload && deload.pendingWorkoutTypeIds.includes(selectedType.id) && shouldReduceSets(deload.type);
@@ -3674,6 +3677,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                           { role: 'B' as const, name: block.bName, idx: serie.bIdx, dropIdxs: serie.bDropIdxs, templateEx: templateBEx },
                         ].map(row => (
                           <div key={row.role}>
+                            {renderLastTime(row.name, localIdx, row.idx)}
                             <div className="flex items-center gap-2 py-1">
                               <span className="text-[10px] font-bold text-muted-foreground w-4">{row.role}</span>
                               <button
@@ -3795,7 +3799,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           const isTestMaxActive = exerciseSets.some(s => sets[s.globalIdx].isTestMax);
           const variantKey = comparisonKey(sets[exerciseSets[0].globalIdx]);
           const lastPerf = getLastPerformance(name, variantKey);
-          const reused = selectedType ? lastPerformance(data.sessions, selectedType.id, name) : undefined;
           const absRecord = getAbsoluteRecord(name, variantKey);
           const isTemp = exerciseId.startsWith('temp-');
           const methodEx = methodConfigMap.get(exerciseId);
@@ -3952,9 +3955,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               {(lastPerf || absRecord) && (() => {
                 return (
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 mb-2">
-                    {reused && (
-                      <p className="text-[10px] text-muted-foreground">Charges du {shortDay(reused.date)}</p>
-                    )}
                     {lastPerf && (
                       <p className="text-[10px] text-muted-foreground">
                         Dernière: <span className={`font-medium ${absRecord && lastPerf.weight === absRecord.weight && lastPerf.reps === absRecord.reps ? 'text-success' : 'text-foreground/80'}`}>{lastPerf.weight}kg × {lastPerf.reps}</span>
@@ -3999,9 +3999,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                           const rowLabel = stage ? `Drop ${stage}` : `Série ${seriesNumberByGlobalIdx.get(globalIdx)}`;
                           return (
                             <div key={globalIdx}>
-                            {!stage && !sets[globalIdx].completed && reused?.notes[seriesNumberByGlobalIdx.get(globalIdx)! - 1] && (
-                              <p className="text-[10px] text-warning">Dernière fois : {reused.notes[seriesNumberByGlobalIdx.get(globalIdx)! - 1]}</p>
-                            )}
+                            {!stage && renderLastTime(name, seriesNumberByGlobalIdx.get(globalIdx)! - 1, globalIdx)}
                             <div className={`flex items-center gap-1 py-1 ${stage ? 'ml-4' : ''} ${gi > 0 ? 'mt-1' : ''}`}>
                               <span className={`text-xs shrink-0 whitespace-nowrap ${stage ? 'text-accent-blue font-medium' : 'text-muted-foreground'}`}>
                                 {rowLabel}

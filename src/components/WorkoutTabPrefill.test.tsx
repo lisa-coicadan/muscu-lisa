@@ -87,14 +87,20 @@ describe('Préremplissages en séance', () => {
     expect(charges('Squat')).toEqual(['65', '75', '75']);
   });
 
-  it('dit de quand viennent les charges et signale la série ratée', () => {
+  it('signale la série ratée, sans date en plus', () => {
     start([ex('Squat', { sets: 2 })], [done('Squat', 60), { ...done('Squat', 60, 2), failed: true, reps: 3 }]);
-    expect(screen.getByText('Charges du 1 sept.')).toBeInTheDocument();
+    expect(screen.queryByText(/Charges du/)).not.toBeInTheDocument();
     expect(screen.getByText('Dernière fois : ratée (3 reps)')).toBeInTheDocument();
   });
 
   it('laisse la charge vide sans historique', () => {
     start([ex('Squat')], []);
     expect(charges('Squat')).toEqual(['']);
+  });
+
+  it('signale aussi la série ratée dans un superset', () => {
+    const pair = (name: string, role: 'A' | 'B') => ex(name, { sets: 2, supersetGroupId: 'g', supersetRole: role });
+    start([pair('Squat', 'A'), pair('Curl', 'B')], [done('Squat', 60), done('Curl', 12), { ...done('Curl', 12, 2), failed: true, reps: 4 }]);
+    expect(screen.getByText('Dernière fois : ratée (4 reps)')).toBeInTheDocument();
   });
 });
