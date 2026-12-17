@@ -19,8 +19,9 @@ insert into faux values
   ('f0000000-0000-4000-8000-000000000005', 'Charlie', 3, 1, '{9,12}'),
   ('f0000000-0000-4000-8000-000000000006', 'Max', 3, 1, '{2,5}');
 
-insert into auth.users (id, email, instance_id, aud, role)
-  select uid, lower(name) || '@faux-profil.invalid', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated' from faux;
+-- Les champs de jeton sont vides et non « null » : sinon Supabase n'arrive plus à lister les utilisateurs.
+insert into auth.users (id, email, instance_id, aud, role, confirmation_token, recovery_token, email_change, email_change_token_new)
+  select uid, lower(name) || '@faux-profil.invalid', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '', '', '', '' from faux;
 insert into public.profiles (user_id, pseudo) select uid, name from faux
   on conflict (user_id) do update set pseudo = excluded.pseudo;
 
