@@ -134,6 +134,7 @@ export interface FriendsScreensProps {
 }
 
 const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed }: FriendsScreensProps) => {
+  const [popped, setPopped] = useState('');
   const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
   const back = () => {
@@ -213,12 +214,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     if (!names.length) return '';
     return `Aimé par ${names.length > 2 ? `${names[0]} et ${names.length - 1} autres` : names.join(' et ')}`;
   };
-  const Like = ({ post }: { post: Post }) => {
+  // Fonction et non composant : le bouton reste en place, l'animation ne joue qu'à l'appui.
+  const like = (post: Post) => {
     const on = post.likedBy.includes(me.id);
     return (
       <>
-        <button type="button" aria-label="J’aime" aria-pressed={on} onClick={() => run(actions.like(post))} className={`${on ? `${pill} bg-primary/20 text-primary` : GREY} w-11 !px-0`}>
-          <Heart size={18} className={on ? 'fill-current animate-scale-in' : ''} />
+        <button type="button" aria-label="J’aime" aria-pressed={on} onClick={() => { setPopped(on ? '' : postKey(post)); run(actions.like(post)); }} className={`${on ? `${pill} bg-primary/20 text-primary` : GREY} w-11 !px-0`}>
+          <Heart size={18} className={`${on ? 'fill-current' : ''} ${on && popped === postKey(post) ? 'motion-safe:animate-like' : ''}`} />
         </button>
         {post.likedBy.length > 0 && (
           <button type="button" onClick={() => setLikersOf(postKey(post))} className="min-h-11 min-w-0 flex-1 text-left text-[13px] font-semibold text-foreground">{likers(post)}</button>
@@ -319,14 +321,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {challenge && (
         <button type="button" onClick={() => go({ name: 'week' })} className={`${card} mt-3 w-full p-4 text-left`}>
           <span className="block text-lg font-bold text-foreground">Classement de la semaine</span>
-          <span className="mt-3 flex justify-center gap-6">
-            {top3.map((r, i) => (
-              <span key={r.id} className="flex flex-col items-center gap-1 text-xs font-bold text-foreground">
-                <span className="relative">
-                  <Avatar who={person(r.id)} />
-                  <span className={`absolute -right-2 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-card ${MEDALS[i]}`}><MedalIcon size={16} aria-hidden="true" /></span>
-                </span>
-                <span className="sr-only">{i === 0 ? '1er' : `${i + 1}e`}</span>{r.name}
+          <span className="mt-3 flex items-end justify-center gap-2">
+            {[1, 0, 2].filter((i) => top3[i]).map((i) => (
+              <span key={top3[i].id} className="flex w-20 flex-col items-center gap-1 text-xs font-bold text-foreground">
+                <Avatar who={person(top3[i].id)} />
+                <span className="max-w-full truncate">{top3[i].name}</span>
+                <span className="sr-only">{i === 0 ? '1er' : `${i + 1}e`}</span>
+                <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-xl bg-secondary text-2xl ${['h-16', 'h-12', 'h-9'][i]} ${MEDALS[i]}`}>{i + 1}</span>
               </span>
             ))}
           </span>
@@ -349,7 +350,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               {post.data.record && <span className="mt-3 block text-sm font-semibold text-success">★ Record : {post.data.record}</span>}
             </button>
             <div className="mt-3 flex items-center gap-2">
-              <Like post={post} />
+              {like(post)}
               <button type="button" className={`${GREY} ml-auto`} aria-label="Commentaires" onClick={() => document.getElementById(`c-${postKey(post)}`)?.focus()}><MessageCircle size={18} />{post.comments.length}</button>
             </div>
             {comments(post, 2)}
@@ -380,7 +381,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 {' · 1RM moy. '}<span className={d.compare.rm > 0 ? 'text-success' : d.compare.rm < 0 ? 'text-destructive' : 'text-muted-foreground'}>{signed(d.compare.rm)}</span>
               </p>
             )}
-            <div className="mt-3 flex items-center gap-2"><Like post={post} /></div>
+            <div className="mt-3 flex items-center gap-2">{like(post)}</div>
             {comments(post)}
             <CommentForm id={`d-${postKey(post)}`} onSend={sendComment(post)} />
             {d.blocks?.map((block, n) => (

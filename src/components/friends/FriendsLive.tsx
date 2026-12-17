@@ -33,7 +33,7 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
     if (state !== 'ready' || !service?.client) return;
     pushState().then(async (s) => {
       // Déjà autorisé : on rattache l'appareil au compte connecté.
-      setPush(s === 'on' ? await enablePush(await service.client()) : s);
+      setPush(s === 'on' ? await enablePush(() => service.client()) : s);
     }).catch(() => setPush(undefined));
   }, [state, service]);
   const dataRef = useRef(data);
@@ -70,7 +70,7 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
   return (
     <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps} bells
-      push={push && { state: push, enable: async () => setPush(await enablePush(await service!.client())) }}
+      push={push && { state: push, enable: async () => setPush(await enablePush(() => service!.client())) }}
       onPins={(next) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* stockage plein */ } setPins(next); }} />
   );
 };

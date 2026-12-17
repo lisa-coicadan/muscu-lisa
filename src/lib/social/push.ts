@@ -14,14 +14,16 @@ export async function pushState(): Promise<PushState> {
 }
 
 /** À appeler depuis un appui : l'iPhone n'ouvre sa question qu'à ce moment-là. */
-export async function enablePush(client: Pick<SupabaseClient, 'rpc'>): Promise<PushState> {
+type Client = Pick<SupabaseClient, 'rpc'>;
+export async function enablePush(client: Client | (() => Promise<Client>)): Promise<PushState> {
   if (!supported()) return 'unsupported';
   if ((await Notification.requestPermission()) !== 'granted') return pushState();
   const reg = await navigator.serviceWorker.ready;
   const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
   const { endpoint, keys } = sub.toJSON();
-  const { error } = await client.rpc('save_subscription', { p_endpoint: endpoint, p_p256dh: keys!.p256dh, p_auth: keys!.auth });
+  // Le compte n'est chargé qu'après la question : sinon l'iPhone ne la montre pas.
+  const { error } = await (typeof client === 'function' ? await client() : client).rpc('save_subscription', { p_endpoint: endpoint, p_p256dh: keys!.p256dh, p_auth: keys!.auth });
   if (error) throw error;
   return 'on';
 }

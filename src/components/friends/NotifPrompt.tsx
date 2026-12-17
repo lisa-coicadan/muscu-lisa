@@ -22,7 +22,7 @@ const NotifPrompt = ({ recheck }: { recheck?: unknown }) => {
   if (hidden || (state !== 'off' && state !== 'denied')) return null;
   const refuse = () => { try { localStorage.setItem(OPT_OUT, '1'); } catch { /* stockage plein */ } setHidden(true); };
   const enable = async () => {
-    try { setState(await enablePush(await getSupabase())); } catch { setHidden(true); }
+    try { setState(await enablePush(getSupabase)); } catch { setHidden(true); }
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 animate-fade-in">

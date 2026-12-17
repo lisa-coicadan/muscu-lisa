@@ -95,3 +95,12 @@ describe('exercices non faits, vue amis', () => {
     expect(screen.getAllByText('1 exercice non fait')).toHaveLength(1);
   });
 });
+
+describe('j’aime et podium', () => {
+  it('le cœur s’anime à l’appui seulement', () => {
+    render(<FriendsDemo />);
+    expect(document.querySelector('.motion-safe\\:animate-like')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'J’aime', pressed: false })[0]);
+    expect(document.querySelectorAll('.motion-safe\\:animate-like')).toHaveLength(1);
+  });
+});
