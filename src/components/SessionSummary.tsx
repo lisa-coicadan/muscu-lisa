@@ -1,3 +1,4 @@
+import SkippedWork from './SkippedWork';
 import { currentChannel } from '@/lib/appChannel';
 import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
@@ -434,6 +435,8 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         </div>
         </>
       )}
+
+      <SkippedWork session={session} />
 
       {!readOnly && (
         <>

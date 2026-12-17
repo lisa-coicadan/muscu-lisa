@@ -6,6 +6,7 @@ import { comparisonKey } from '@/lib/statsPage';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { formatLoad } from '@/lib/formatLoad';
 import { goalForWeek } from '@/lib/goalHistory';
+import { skippedWork } from '@/lib/skipped';
 import type { Pin, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
@@ -48,6 +49,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
   const previous = earlier.find((s) => s.workoutTypeId === session.workoutTypeId);
   const template = data.workoutTypes.flatMap((w) => w.exercises);
   const pcts: number[] = [];
+  const missing = skippedWork(session);
   let record: string | null = null;
 
   const items = byExercise(sets).map((group) => {
@@ -59,6 +61,8 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
       lines: setLines(group),
       superset: first.supersetGroupId,
     };
+    const missed = missing.sets.find((s) => s.exerciseId === first.exerciseId)?.reps.length;
+    if (missed) item.missed = missed;
     if (method && method !== 'none') item.method = METHOD[method];
     else if (group.some((s) => s.dropSetStage)) item.method = 'Dropset';
     const equipment = first.equipment ?? exercise?.equipment;
@@ -104,6 +108,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     tonnage: Math.round(tonnage),
     record,
     compare,
+    skipped: missing.exercises.length || undefined,
     blocks,
   };
 }

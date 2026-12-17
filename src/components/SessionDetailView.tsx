@@ -1,3 +1,4 @@
+import SkippedWork from './SkippedWork';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
@@ -821,6 +822,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           );
         });
       })()}
+
+      <SkippedWork session={session} />
 
       {(feelingText || session.notes) && <div className="pj-sec">Pour finir</div>}
       {feelingText && (

@@ -102,6 +102,7 @@ const Exercise = ({ ex }: { ex: PostExercise }) => (
       </span>
     </div>
     {ex.lines.map((l, i) => <p key={i} className="mt-1 text-left tabular-nums text-foreground">{l}</p>)}
+    {!!ex.missed && <p className="mt-1 text-left text-xs text-muted-foreground">{ex.missed > 1 ? `${ex.missed} séries non faites` : '1 série non faite'}</p>}
     {!!ex.pct && ex.pct > 0 && <p className="mt-2 text-left text-xs font-semibold text-success">↗ +{ex.pct} % depuis la dernière séance</p>}
   </div>
 );
@@ -390,6 +391,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 ))}
               </div>
             ))}
+            {!!d.skipped && <p className={`mt-3 text-center ${small}`}>{d.skipped > 1 ? `${d.skipped} exercices non faits` : '1 exercice non fait'}</p>}
           </>
         );
       }

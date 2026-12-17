@@ -20,11 +20,11 @@ export const DEMO_PINS: Pin[] = [
 
 const SESSION: PostData = {
   kind: 'm', title: 'Full body', caption: 'Enfin les 80 au couché', duration: 58, reps: 264, tonnage: 10848,
-  record: 'Développé couché', compare: { verdict: 'better', volume: 6, rm: 2 },
+  record: 'Développé couché', skipped: 1, compare: { verdict: 'better', volume: 6, rm: 2 },
   blocks: [
     { items: [{ name: 'Développé couché', equipment: 'Barre', method: '5/3/1', record: true, lines: ['5 reps à 60 kg', '3 reps à 70 kg', '3 reps à 80 kg'], pct: 4 }] },
     { items: [{ name: 'Développé militaire', equipment: 'Barre', method: 'Cluster', lines: ['1 rep à 55 kg', '2 reps à 52,5 kg', '3 reps à 50 kg'] }] },
-    { items: [{ name: 'Rowing', equipment: 'Haltères', unilateral: true, lines: ['3 × 10 reps à 26 kg'], pct: 5 }] },
+    { items: [{ name: 'Rowing', equipment: 'Haltères', unilateral: true, lines: ['2 × 10 reps à 26 kg'], pct: 5, missed: 1 }] },
     { superset: true, items: [
       { name: 'Élévations latérales', equipment: 'Haltères', lines: ['3 × 15 reps à 10 kg'] },
       { name: 'Triceps', equipment: 'Poulie', lines: ['3 × 12 reps à 25 kg'] },

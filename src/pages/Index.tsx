@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import NotifPrompt from '@/components/friends/NotifPrompt';
 import { AppData, SessionLog, CardioSession, PlannedSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
 import { generateDemoData } from '@/lib/demoData';
@@ -182,6 +183,7 @@ const Index = () => {
           onProgressChange={setSessionProgress}
         />
       </div>
+      {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={reconnect} />}
       {!keyboardOpen && !isDemoMode && !(activeTab === 3 && autoSyncState === 'signed-out') && (

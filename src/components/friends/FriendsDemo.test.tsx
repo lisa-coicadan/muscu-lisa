@@ -87,3 +87,11 @@ describe('j’aime', () => {
     expect(list.isConnected).toBe(true);
   });
 });
+
+describe('exercices non faits, vue amis', () => {
+  it('la ligne n’apparaît qu’une fois par séance', () => {
+    render(<FriendsDemo />);
+    fireEvent.click(screen.getByText('Full body').closest('button')!);
+    expect(screen.getAllByText('1 exercice non fait')).toHaveLength(1);
+  });
+});

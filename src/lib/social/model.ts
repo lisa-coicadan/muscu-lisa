@@ -9,6 +9,8 @@ export interface PostExercise {
   record?: boolean;
   lines: string[];
   pct?: number;
+  /** Séries prévues non faites (nombre seulement). */
+  missed?: number;
 }
 export interface PostData {
   kind: Kind;
@@ -23,6 +25,8 @@ export interface PostData {
   record?: string | null;
   compare?: { verdict: 'better' | 'similar' | 'below'; volume: number; rm: number } | null;
   blocks?: { superset?: boolean; items: PostExercise[] }[];
+  /** Exercices prévus non faits : les amis n'en reçoivent que le nombre. */
+  skipped?: number;
 }
 export type Pin = [title: string, value: string, record?: boolean];
 export interface Stats {

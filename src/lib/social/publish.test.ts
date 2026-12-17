@@ -66,3 +66,15 @@ describe('légende et les 12 épingles', () => {
     expect(JSON.stringify(buildPosts(one))).not.toContain('secret');
   });
 });
+
+describe('ce qui n’a pas été fait, côté amis', () => {
+  it('envoie des nombres, jamais le nom ni les répétitions de l’exercice sauté', () => {
+    const one = { ...session('z', '2026-12-09', [set({})]), plan: [
+      { exerciseId: set({}).exerciseId, name: 'Squat', reps: [5, 5] }, { exerciseId: 'x', name: 'Mollets secrets', reps: [15] },
+    ] };
+    const post = buildPosts({ ...data, sessions: [one] })[0].data;
+    expect(post.skipped).toBe(1);
+    expect(post.blocks?.[0].items[0].missed).toBe(1);
+    expect(JSON.stringify(post)).not.toContain('Mollets secrets');
+  });
+});
