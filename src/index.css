@@ -13,6 +13,17 @@
   border-radius: 2px;
 }
 
+/* Téléphone couché : l'app est couverte (voir RotateNotice). La largeur minimale évite qu'un
+   clavier ouvert en portrait, qui écrase la hauteur, passe pour un écran couché. */
+.rotate-notice {
+  display: none;
+}
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) and (min-width: 560px) {
+  .rotate-notice {
+    display: flex;
+  }
+}
+
 /* Curseur RPE : ligne grise, seul le point prend la couleur de la note (--rpe-color, posée
    par RpeSlider ; gris tant que rien n'est noté). Hors @layer comme les règles ci-dessus. */
 .rpe-range {
