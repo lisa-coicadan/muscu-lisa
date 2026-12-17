@@ -50,7 +50,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
     )}
       {open && (
         <SwipeBackScreen
-          className="fixed inset-0 z-[41] bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
+          className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
           onClose={goBack}
           under={onSub ? 'compte:main' : undefined}
           fixed
