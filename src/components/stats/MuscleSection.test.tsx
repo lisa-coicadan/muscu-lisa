@@ -27,11 +27,11 @@ describe('Muscles à l’écran', () => {
     expect(within(screen.getByRole('group', { name: 'Période des muscles' })).getByRole('button', { pressed: true })).toHaveTextContent('7 jours');
     expect(screen.queryByRole('button', { name: /^Mollets/ })).not.toBeInTheDocument();
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
-    expect(screen.getByRole('dialog')).toHaveTextContent(/Abdos.*1 \/ 8–12.*Crunch1 série/);
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Abdos.*Fait 1Conseillé 8–12.*Crunch1 série/);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tous les muscles' }));
-    expect(screen.getByRole('button', { name: /^Mollets\s*0 \/ 4–6/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mollets\s*Fait 0\s*Conseillé 4–6/ })).toBeInTheDocument();
     const down = vi.fn();
     document.getElementById('muscles')!.scrollIntoView = down;
     fireEvent.click(screen.getByRole('button', { name: /^Muscle le plus travaillé\s*Biceps/ }));
@@ -57,13 +57,19 @@ describe('Muscles à l’écran', () => {
     expect(save).toHaveBeenLastCalledWith({ muscleChoices: { 'truc maison': { p: ['Fessiers'], s: ['Mollets'] } } });
   });
 
+  it('le prévu du programme est écrit au-dessus de la jauge', () => {
+    show(data([set('Crunch')], { weeklyGoal: 2, workoutTypes: [{ id: 't', name: 'T', color: '', exercises: [{ id: 'c', name: 'Crunch', sets: 3, reps: 10 }] }] }));
+    fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Fait 1Conseillé 6–10Prévu 6/);
+  });
+
   it('Simple : une case, et une fenêtre avec les corps non touchables et les noms', () => {
     show(data([set('Crunch'), set('Curl marteau')], { experienceMode: 'simple' }));
     expect(screen.queryByRole('group', { name: 'Période des muscles' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Muscle le plus travaillé\s*3 muscles/ }));
     const popup = screen.getByRole('dialog');
     expect(popup).toHaveTextContent('Les plus travaillésBiceps, Avant-bras, Abdos');
-    expect(popup).not.toHaveTextContent('/ 8–12');
+    expect(popup).not.toHaveTextContent('Conseillé');
     expect(popup.querySelector('.cursor-pointer')).toBeNull();
   });
 });

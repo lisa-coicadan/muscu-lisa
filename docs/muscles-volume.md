@@ -180,6 +180,7 @@ Pas de distinction entre les parties des épaules ni du dos. Dips : les épaules
 - « Tous les muscles » : objectif et chiffres en gris discret (pas de vert) ; jauge rose transparent sous l'objectif et au-dessus, rose plein dedans.
 - Périodes en jours glissants : 7 jours par défaut, 1 mois (4 semaines), 3 mois (13 semaines).
 - Moyenne par semaine sur les seules semaines avec au moins une série : une pause, ou un compte tout neuf, ne la fait pas baisser.
+- Trois chiffres par muscle : fait, prévu (programme en cours, ses séances réparties sur l'objectif hebdomadaire), conseillé.
 - Chaque série faite vaut une série. EMOM : une minute de moins de 4 répétitions vaut une demi-série. Cluster : les mini-séries d'une série en valent une ensemble.
 - Liste à jour des noms et muscles : celle de Lisa du 17/12, testée nom par nom dans `src/lib/muscles.test.ts`.
 - Nom inconnu : d'abord les muscles écrits dedans (mots entiers, tous en principal), sinon « à classer » dans Stats (`muscleChoices`).

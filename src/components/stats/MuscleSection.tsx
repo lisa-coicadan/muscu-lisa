@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { AppData } from '@/lib/types';
-import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, lastActiveWeek, unknownExercises } from '@/lib/muscles';
+import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, lastActiveWeek, plannedVolume, unknownExercises } from '@/lib/muscles';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { shortDate } from '@/lib/statsPage';
 import BodyMap from './BodyMap';
@@ -20,21 +20,37 @@ const bodyFill = (volume: MuscleVolume, goal: number) => (m: Muscle) =>
     ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * Math.min(volume.sets[m] / muscleTarget(m, goal)[0], 1))}%, hsl(var(--body)))`
     : undefined;
 
-// Jauge : rose plein dans le repère, transparent en dessous et au-dessus.
-const Gauge = ({ value, target: [lo, hi] }: { value: number; target: [number, number] }) => {
-  const scale = hi * 4 / 3;
+// Jauge : rose plein dans le repère, transparent en dessous et au-dessus. Le trait marque ce que
+// prévoit le programme ; son étiquette reste dans la largeur, même aux deux bouts.
+const Gauge = ({ value, planned, target: [lo, hi] }: { value: number; planned?: number; target: [number, number] }) => {
+  const scale = Math.max(hi * 4 / 3, planned ?? 0);
+  const at = ((planned ?? 0) / scale) * 100;
   return (
-    <span className="relative mt-1.5 block h-2 rounded bg-secondary" aria-hidden>
-      <span className="absolute inset-y-0 left-0 rounded transition-[width] duration-300 motion-reduce:transition-none"
-        style={{ width: `${Math.min(value / scale, 1) * 100}%`, background: pink(value >= lo && value <= hi ? 1 : 0.38) }} />
-      <span className="absolute -inset-y-0.5 rounded border border-foreground/25"
-        style={{ left: `${(lo / scale) * 100}%`, width: `${((hi - lo) / scale) * 100}%` }} />
+    <span className="block">
+      {planned !== undefined && (
+        <span className="relative mt-0.5 block h-4 text-[11px] tabular-nums text-foreground">
+          <span className="absolute whitespace-nowrap" style={{ left: `${at}%`, transform: `translateX(-${at}%)` }}>Prévu {num(planned)}</span>
+        </span>
+      )}
+      <span className="relative mt-1 block h-2 rounded bg-secondary" aria-hidden>
+        <span className="absolute inset-y-0 left-0 rounded transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${Math.min(value / scale, 1) * 100}%`, background: pink(value >= lo && value <= hi ? 1 : 0.38) }} />
+        <span className="absolute -inset-y-0.5 rounded border border-foreground/25"
+          style={{ left: `${(lo / scale) * 100}%`, width: `${((hi - lo) / scale) * 100}%` }} />
+        {planned !== undefined && (
+          <span className="absolute -inset-y-1 w-0.5 rounded bg-foreground" style={{ left: `${at}%`, transform: `translateX(-${at}%)` }} />
+        )}
+      </span>
     </span>
   );
 };
 
-const Count = ({ value, target }: { value: number; target: [number, number] }) => (
-  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(value)} / {target[0]}–{target[1]}</span>
+// Au-dessus de la jauge : ce qui est fait et le repère conseillé.
+const Figures = ({ done, target: [lo, hi] }: { done: number; target: [number, number] }) => (
+  <span className="mt-0.5 flex justify-between gap-2 text-xs tabular-nums text-muted-foreground">
+    <span>Fait <span className="text-foreground">{num(done)}</span></span>
+    <span>Conseillé {lo}–{hi}</span>
+  </span>
 );
 
 /** Mode Complet : corps touchable, détail du muscle en fenêtre, liste repliable. */
@@ -46,6 +62,7 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
   const [listOpen, setListOpen] = useState(false);
   const volume = useMemo(() => muscleVolume(data, today, days), [data, today, days]);
   const goal = data.weeklyGoal;
+  const planned = useMemo(() => plannedVolume(data), [data]);
   const fill = useMemo(() => bodyFill(volume, goal), [volume, goal]);
   const order = [...MUSCLES].sort((a, b) => volume.sets[b] - volume.sets[a]);
   const span = days === 7 ? '7 derniers jours'
@@ -79,16 +96,15 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
         </button>
         {listOpen && (
           <>
-            <p className="text-[11px] text-muted-foreground">séries par semaine / objectif</p>
+            <p className="text-[11px] text-muted-foreground">séries par semaine</p>
             <ul className="divide-y divide-border/40">
               {order.map(m => (
                 <li key={m}>
                   <button type="button" onClick={() => setPicked(m)}
                     className="block min-h-11 w-full py-2 text-left active:brightness-125">
-                    <span className="flex items-baseline justify-between gap-2 text-sm text-foreground">
-                      {m}<Count value={volume.sets[m]} target={muscleTarget(m, goal)} />
-                    </span>
-                    <Gauge value={volume.sets[m]} target={muscleTarget(m, goal)} />
+                    <span className="block text-sm text-foreground">{m}</span>
+                    <Figures done={volume.sets[m]} target={muscleTarget(m, goal)} />
+                    <Gauge value={volume.sets[m]} planned={planned?.[m]} target={muscleTarget(m, goal)} />
                   </button>
                 </li>
               ))}
@@ -106,8 +122,8 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
             <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{picked}</DialogTitle>
             <DialogDescription className="text-[11px] text-muted-foreground">{span}</DialogDescription>
             <div>
-              <div className="flex justify-end"><Count value={volume.sets[picked]} target={muscleTarget(picked, goal)} /></div>
-              <Gauge value={volume.sets[picked]} target={muscleTarget(picked, goal)} />
+              <Figures done={volume.sets[picked]} target={muscleTarget(picked, goal)} />
+              <Gauge value={volume.sets[picked]} planned={planned?.[picked]} target={muscleTarget(picked, goal)} />
             </div>
             <ul className="divide-y divide-border/40">
               {volume.exercises[picked].map(e => (

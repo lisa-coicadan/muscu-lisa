@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from './types';
 import { MOVEMENT_NAMES } from './exerciseNormalize';
-import { MOVEMENT_MUSCLES, lastActiveWeek, mostWorked, muscleTarget, muscleVolume, musclesOf, unknownExercises } from './muscles';
+import { MOVEMENT_MUSCLES, lastActiveWeek, mostWorked, plannedVolume, muscleTarget, muscleVolume, musclesOf, unknownExercises } from './muscles';
 
 const set = (exerciseName: string, extra: Partial<SetLog> = {}): SetLog =>
   ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 8, weight: 50, completed: true, ...extra });
@@ -78,6 +78,21 @@ describe('dernière semaine active', () => {
     expect(v.sets).toMatchObject({ Dos: 1, Biceps: 0.5 });
     expect(lastActiveWeek(d, '2026-12-03').until).toBe('2026-12-03');
     expect(lastActiveWeek(data([]), '2026-12-18').until).toBe('2026-12-18');
+  });
+});
+
+describe('prévu par le programme', () => {
+  const type = (id: string, programId: string, exercises: unknown[]) =>
+    ({ id, name: id, color: '', programId, exercises }) as AppData['workoutTypes'][number];
+  it('répartit les séances du programme en cours sur l’objectif de la semaine', () => {
+    const d: AppData = { ...data([], [
+      type('a', 'p', [{ id: '1', name: 'Curl biceps', sets: 3, reps: 10 }]),
+      type('b', 'p', [{ id: '2', name: 'Squat', sets: 1, reps: 5, method: { type: '531', trainingMax: 100, currentWeek: 1 } }]),
+      type('z', 'autre', [{ id: '3', name: 'Crunch', sets: 9, reps: 10 }]),
+    ]), activeProgramId: 'p', weeklyGoal: 4 };
+    // Deux séances, quatre par semaine : chacune deux fois.
+    expect(plannedVolume(d)).toMatchObject({ Biceps: 6, Quadriceps: 6, Ischios: 3, Abdos: 0 });
+    expect(plannedVolume(data([]))).toBeNull();
   });
 });
 

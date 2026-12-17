@@ -1,5 +1,7 @@
 import type { AppData, SessionLog, SetLog } from './types';
 import { getClusterConfig } from './cluster';
+import { getEmomConfig } from './emom';
+import { getWeekSets } from './531';
 import { foldAccents, movementName } from './exerciseNormalize';
 import { buildSetMethodResolver } from './setMethod';
 import { addDays } from './statsPage';
@@ -198,6 +200,32 @@ export function muscleTarget(muscle: Muscle, weeklyGoal: number): [number, numbe
   const [lo, hi] = weeklyGoal >= 4 ? [10, 15] : weeklyGoal === 3 ? [8, 12] : [6, 10];
   if (!HALF_TARGET.includes(muscle)) return [lo, hi];
   return [Math.round(lo / 2), Math.round(hi / 2)];
+}
+
+/** Séries par semaine que donne le programme en cours si toutes les séances prévues sont faites :
+ *  ses séances tournent, donc chacune revient (objectif ÷ nombre de séances) fois par semaine.
+ *  null si le programme n'a aucun exercice. */
+export function plannedVolume(data: AppData): MuscleVolume['sets'] | null {
+  const types = data.workoutTypes.filter(t => !t.hidden && t.exercises.length
+    && (!data.activeProgramId || t.programId === data.activeProgramId));
+  if (!types.length) return null;
+  const sets = Object.fromEntries(MUSCLES.map(m => [m, 0])) as MuscleVolume['sets'];
+  types.forEach(t => t.exercises.forEach(ex => {
+    const work = musclesOf(ex.name, data.muscleChoices);
+    if (!work) return;
+    const method = ex.method;
+    let n = ex.sets;
+    if (method?.type === '531') n = getWeekSets(method.trainingMax, 1).length;
+    else if (method?.type === 'cluster') n = getClusterConfig(method).numSeries;
+    else if (method?.type === 'emom') {
+      const { durationMinutes, repsPerMinute } = getEmomConfig(method);
+      n = durationMinutes * (repsPerMinute < 4 ? 0.5 : 1);
+    }
+    work[0].forEach(m => { sets[m] += n; });
+    work[1]?.forEach(m => { sets[m] += n / 2; });
+  }));
+  MUSCLES.forEach(m => { sets[m] = Math.round(sets[m] * data.weeklyGoal / types.length * 2) / 2; });
+  return sets;
 }
 
 /** Les 7 derniers jours ; sans rien dedans, les 7 jours qui finissent à la dernière séance. */
