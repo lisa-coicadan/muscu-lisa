@@ -1,6 +1,6 @@
 // Calculateur de disques : ce qu'on met de CHAQUE côté d'une barre. Pur, sans React.
 export const PLATES_KG = [20, 15, 10, 5, 2.5, 1.25];
-export const BAR_WEIGHTS_KG = [20, 15, 10, 7.5];
+export const BAR_KG = 20;
 
 export interface PlateLoad {
   /** Disques d'un côté, du plus lourd (contre la barre) au plus léger. */

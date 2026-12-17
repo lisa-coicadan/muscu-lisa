@@ -1875,11 +1875,12 @@ Fichiers : `src/index.css`, `src/components/SettingsPanel.tsx`, `src/components/
 
 ### T93 · Calculateur de disques (exercices à la barre)
 
-Sur une carte d'exercice à la barre, un petit bouton en forme de barre apparaît à côté de « ⋯ ». Il ouvre une fenêtre : les disques à mettre de chaque côté, et le poids de la barre (20, 15, 10 ou 7,5 kg). Disques utilisés : 20, 15, 10, 5, 2,5 et 1,25 kg.
+Sur une carte d'exercice à la barre, un petit bouton à côté de « ⋯ » ouvre une fenêtre : la charge, la barre dessinée avec ses disques, et les disques à mettre de chaque côté. La barre fait toujours 20 kg. Disques utilisés : 20, 15, 10, 5, 2,5 et 1,25 kg.
 
-1. Démarre une séance avec un exercice à la barre, saisis 70 kg, touche le bouton : « 20 + 5 ».
-2. Vérifie qu'il n'y a pas de bouton sur un exercice aux haltères ou à la machine.
-3. Regarde si le nom de l'exercice reste assez lisible avec ce bouton.
+1. Saisis 70 kg, touche le bouton : « 20 kg + 5 kg » et la barre dessinée avec ses disques.
+2. Saisis 20 kg : « Barre seule » et la barre vide.
+3. Glisse la fenêtre vers le bas : elle se referme. Toucher à côté la referme aussi.
+4. Aucun bouton sur un exercice aux haltères ou à la machine.
 
 - [ ] ✅ Ça marche
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas
