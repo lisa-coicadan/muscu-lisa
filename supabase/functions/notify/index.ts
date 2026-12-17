@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     lastComment: (u, pu, p) => one('comments', 'id,body', { user_id: u, post_user: pu, post_id: p }, true),
     lastMotivation: (from, to) => one('motivations', 'id,body,reply_to', { from_user: from, to_user: to }, true),
     requestPending: async (from, to) => !!(await one('friendships', 'user_a', { user_a: from, user_b: to, accepted: 'false' })),
-    post: (u, p) => one('posts', 'post_date,visible', { user_id: u, id: p }),
+    post: (u, p) => one('posts', 'post_date,visible,data', { user_id: u, id: p }),
     bellListeners: async (friend) => ((await admin.from('bells').select('user_id').eq('friend_id', friend)).data ?? []).map((r: { user_id: string }) => r.user_id),
   };
   const name = (await admin.from('profiles').select('pseudo').eq('user_id', me).maybeSingle()).data?.pseudo ?? 'Un ami';
@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   let sent = 0;
   await Promise.all(subs.map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ body: push.body }));
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: push.title, body: push.body }));
       sent++;
     } catch (e) {
       const err = e as { statusCode?: number };
