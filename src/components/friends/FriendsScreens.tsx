@@ -226,7 +226,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     );
   };
 
-  const Comments = ({ post, limit }: { post: Post; limit?: number }) => {
+  const comments = (post: Post, limit?: number) => {
     const shown = limit ? post.comments.slice(-limit) : post.comments;
     return (
       <>
@@ -321,7 +321,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <span className="mt-3 flex justify-center gap-6">
             {top3.map((r, i) => (
               <span key={r.id} className="flex flex-col items-center gap-1 text-xs font-bold text-foreground">
-                <Avatar who={person(r.id)} /><Medal place={i + 1} />{r.name}
+                <span className="relative">
+                  <Avatar who={person(r.id)} />
+                  <span className={`absolute -right-2 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-card ${MEDALS[i]}`}><MedalIcon size={16} aria-hidden="true" /></span>
+                </span>
+                <span className="sr-only">{i === 0 ? '1er' : `${i + 1}e`}</span>{r.name}
               </span>
             ))}
           </span>
@@ -347,7 +351,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <Like post={post} />
               <button type="button" className={`${GREY} ml-auto`} aria-label="Commentaires" onClick={() => document.getElementById(`c-${postKey(post)}`)?.focus()}><MessageCircle size={18} />{post.comments.length}</button>
             </div>
-            <Comments post={post} limit={2} />
+            {comments(post, 2)}
             <CommentForm id={`c-${postKey(post)}`} onSend={sendComment(post)} />
           </div>
         );
@@ -376,7 +380,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               </p>
             )}
             <div className="mt-3 flex items-center gap-2"><Like post={post} /></div>
-            <Comments post={post} />
+            {comments(post)}
             <CommentForm id={`d-${postKey(post)}`} onSend={sendComment(post)} />
             {d.blocks?.map((block, n) => (
               <div key={n} className={`${card} mt-2 p-4 ${block.superset ? '!border-primary/45' : ''}`}>
@@ -522,7 +526,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               {period === 'last' ? (
                 <><p className={small}>Semaine dernière</p><p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p></>
               ) : (
-                <><p className={small}>Ta place : {mine.place} · {left} j restants</p>
+                <><p className={`${small} text-right`}>{left} j restants{period === 'month' ? ' dans ce mois' : ''}</p>
                   <p className="text-2xl font-bold leading-tight text-foreground">{mine.title}</p>
                   <p className="text-foreground">{mine.detail}</p></>
               )}

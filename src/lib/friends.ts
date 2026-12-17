@@ -51,26 +51,25 @@ export function groupTotals(ranked: Ranked[]) {
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-/** Ce qu'il manque à `name`, et qui passe derrière une fois l'objectif atteint. */
+/** Combien de séances pour passer devant la personne juste devant (tant que l'objectif n'est pas atteint). */
 export function myChallenge(entries: PeriodEntry[], name: string) {
   const now = rank(entries);
   const place = now.findIndex((r) => r.name === name) + 1;
   const me = now[place - 1];
   if (me.reached) return { place, title: 'Objectif atteint', detail: place === 1 ? 'Tu mènes le classement.' : 'Bravo, il ne te reste rien à faire.' };
-  const parts = [
-    me.missingMuscu ? `${plural(me.missingMuscu, 'séance')} de muscu` : '',
-    me.missingCardio ? `${plural(me.missingCardio, 'sortie')} cardio` : '',
-  ].filter(Boolean);
-  const filled: PeriodEntry[] = entries.map((e) => (e.name !== name ? e : {
-    ...e, done: [...e.done, ...Array<Kind>(me.missingMuscu).fill('m'), ...Array<Kind>(me.missingCardio).fill('c')],
-  }));
-  const after = rank(filled).findIndex((r) => r.name === name);
-  const passed = after < place - 1 ? now[after].name : null;
-  return {
-    place,
-    title: `Encore ${parts.join(' et ')}`,
-    detail: passed ? `pour atteindre ton objectif et passer devant ${passed}.` : 'pour atteindre ton objectif.',
+  const todo: Kind[] = [...Array<Kind>(me.missingMuscu).fill('m'), ...Array<Kind>(me.missingCardio).fill('c')];
+  const label = (kinds: Kind[]) => {
+    const m = kinds.filter((k) => k === 'm').length;
+    return [m ? `${plural(m, 'séance')} de muscu` : '', kinds.length - m ? `${plural(kinds.length - m, 'sortie')} cardio` : '']
+      .filter(Boolean).join(' et ');
   };
+  const ahead = place > 1 ? now[place - 2].name : null;
+  for (let n = 1; ahead && n <= todo.length; n++) {
+    const filled = entries.map((e) => (e.name !== name ? e : { ...e, done: [...e.done, ...todo.slice(0, n)] }));
+    const order = rank(filled).map((r) => r.name);
+    if (order.indexOf(name) < order.indexOf(ahead)) return { place, title: `Encore ${label(todo.slice(0, n))}`, detail: `pour passer devant ${ahead}.` };
+  }
+  return { place, title: `Encore ${label(todo)}`, detail: 'pour atteindre ton objectif.' };
 }
 
 /** Une seule unité, arrondie au supérieur : « il y a 2 h » pour 1 h 05. */

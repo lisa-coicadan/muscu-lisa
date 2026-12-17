@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsDemo from './FriendsDemo';
 import FriendsTab from '@/components/FriendsTab';
 import { DEFAULT_APP_DATA } from '@/lib/types';
@@ -75,5 +75,15 @@ describe('onglet Amis en essai', () => {
     render(<FriendsDemo />);
     expect(screen.getByText('Ta séance')).toBeInTheDocument();
     expect(screen.getByText('Le développé couché monte bien !')).toBeInTheDocument();
+  });
+});
+
+describe('j’aime', () => {
+  it('ne recrée pas les commentaires (leur animation ne rejoue pas)', async () => {
+    render(<FriendsDemo />);
+    const list = screen.getAllByRole('list', { name: 'Commentaires' })[0];
+    fireEvent.click(screen.getAllByRole('button', { name: 'J’aime' })[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'J’aime' })[0]).toHaveAttribute('aria-pressed', 'true'));
+    expect(list.isConnected).toBe(true);
   });
 });

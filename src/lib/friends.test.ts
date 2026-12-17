@@ -28,9 +28,12 @@ describe('classement entre amis', () => {
 
   it('mon défi : ce qu’il reste et qui je dépasse', () => {
     expect(myChallenge(week, 'Toi')).toEqual({
-      place: 3, title: 'Encore 1 séance de muscu', detail: 'pour atteindre ton objectif et passer devant Alix.',
+      place: 3, title: 'Encore 1 séance de muscu', detail: 'pour passer devant Alix.',
     });
     expect(myChallenge(week, 'Sam').title).toBe('Objectif atteint');
+    // Il me manque 3 séances, mais une seule suffit pour doubler.
+    const duo: PeriodEntry[] = [{ name: 'A', done: ['m'], muscuGoal: 4, cardioGoal: 0 }, { name: 'Toi', done: ['m'], muscuGoal: 4, cardioGoal: 0 }];
+    expect(myChallenge(duo, 'Toi')).toEqual({ place: 2, title: 'Encore 1 séance de muscu', detail: 'pour passer devant A.' });
   });
 });
 
