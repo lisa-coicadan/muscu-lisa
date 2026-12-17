@@ -38,6 +38,7 @@ import {
   consumeDeloadOnSessionSave, reconcileExpiredDeload, getDeloadTargetWorkoutTypes, applyDeloadToWeight, applyDeloadToTrainingMax,
   getDeloadSetCount, shouldReduceSets, getActiveDeload,
 } from '@/lib/deload';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import RestTimer, { RestTimerHandle } from './RestTimer';
 import EmomTimer from './EmomTimer';
 import ExerciseHistory from './ExerciseHistory';
@@ -792,6 +793,81 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(prev => prev.map((s, i) => i === index ? { ...s, completed: !s.completed } : s));
   };
 
+  // Cluster / EMOM : appui long sur une case pour noter moins de reps que prévu.
+  const [missedFor, setMissedFor] = useState<{ index: number; after?: () => void } | null>(null);
+  const holdRef = useRef<{ timer?: ReturnType<typeof setTimeout>; held: boolean }>({ held: false });
+  useEffect(() => () => clearTimeout(holdRef.current.timer), []);
+  const holdHandlers = (index: number, onTap: () => void, after?: () => void) => {
+    const cancel = () => clearTimeout(holdRef.current.timer);
+    return {
+      onPointerDown: () => {
+        cancel();
+        holdRef.current.held = false;
+        holdRef.current.timer = setTimeout(() => {
+          holdRef.current.held = true;
+          setMissedFor({ index, after });
+        }, 500);
+      },
+      onPointerUp: cancel,
+      onPointerLeave: cancel,
+      onPointerCancel: cancel,
+      onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
+      // Le clic qui suit un appui long ne doit pas décocher la case.
+      onClick: () => {
+        if (holdRef.current.held) { holdRef.current.held = false; return; }
+        onTap();
+      },
+      style: { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as const,
+    };
+  };
+  // Décocher une case ratée lui rend ses reps prévues.
+  const toggleBox = (index: number) => {
+    const set = sets[index];
+    if (!(set.completed && set.failed)) { toggleSet(index); return; }
+    setSets(prev => prev.map((s, i) => (i === index ? { ...s, ...clearMissed(s), completed: false } : s)));
+  };
+  const saveDoneReps = (reps: number) => {
+    if (!missedFor) return;
+    const { index, after } = missedFor;
+    const wasCompleted = sets[index].completed;
+    setSets(prev => prev.map((s, i) => {
+      if (i !== index) return s;
+      const planned = s.targetReps ?? s.reps;
+      return reps >= planned
+        ? { ...s, ...clearMissed(s), completed: true }
+        : { ...s, failed: true, targetReps: planned, reps, completed: true };
+    }));
+    setMissedFor(null);
+    if (!wasCompleted) after?.();
+  };
+  const renderMissedDialog = () => {
+    const set = missedFor ? sets[missedFor.index] : undefined;
+    if (!set) return null;
+    const planned = set.targetReps ?? set.reps;
+    return (
+      <Dialog open onOpenChange={open => { if (!open) setMissedFor(null); }}>
+        <DialogContent className="max-w-xs rounded-xl">
+          <DialogHeader>
+            <DialogTitle>Reps réellement faites</DialogTitle>
+            <DialogDescription>{set.exerciseName} · {set.weight} kg · prévu {planned}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-4 gap-2">
+            {Array.from({ length: planned + 1 }).map((_, n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => saveDoneReps(n)}
+                className="min-h-11 rounded-lg bg-secondary text-base font-mono font-semibold text-foreground active:bg-accent-blue/20"
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  };
+
   const updateSet = (index: number, field: 'reps' | 'weight', value: string) => {
     // A field left momentarily empty must NOT commit to 0 right away — that would force the
     // input back to "0" on every keystroke and fight her typing. Left truly empty on blur, it
@@ -1388,8 +1464,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
 
   // The FIRST "+ Échauffement" tap for an exercise generates a full, sensible ramp in one
   // go (see getRecommendedWarmupCount) — every stage computed from the percentage table,
-  // same as before. After that, + only ever APPENDS one more stage with no prefilled
-  // weight (she fills it by hand) and the trash icon only ever REMOVES one — neither ever
+  // same as before. After that, + only ever APPENDS one more stage, a copy of the
+  // previous one (she adjusts it by hand), and the trash icon only ever REMOVES one — neither ever
   // recomputes an existing stage's weight/reps/completed. Real bug this replaced: the old
   // design reshuffled every stage's percentage-of-working-weight figure whenever the count
   // changed (the coach protocol was designed as a fixed-size table), so an already-
@@ -1425,9 +1501,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       return;
     }
 
+    const previous = existingWarmups[existingWarmups.length - 1];
     const newStage: SetLog = {
       exerciseId: ex.id, exerciseName: ex.name, setNumber: existingWarmups.length + 1,
-      reps: getWorkingReps(ex), weight: 0, completed: false, isWarmup: true,
+      reps: previous.reps, weight: previous.weight, completed: false, isWarmup: true,
       equipment: tags.equipment, unilateral: tags.unilateral,
     };
     setSets(prev => {
@@ -1847,6 +1924,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     icon: <Lightbulb size={16} fill={ex.reminderNote ? 'currentColor' : 'none'} />,
     onSelect: () => setReminderNoteEditor({ exerciseId: ex.id, name: ex.name, draft: ex.reminderNote || '' }),
     active: !!ex.reminderNote,
+    shownOnCard: true,
     first: true,
   });
 
@@ -3147,10 +3225,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         const miniPerSeries = miniSeries.length;
         const isTestMaxActive = liveSets.some(s => sets[s.globalIdx].isTestMax);
 
-        const onTapMiniSeries = (globalIdx: number, seriesIdx: number, miniIdx: number) => {
-          const wasCompleted = sets[globalIdx].completed;
-          toggleSet(globalIdx);
-          if (wasCompleted || !clusterAutoTimer) return;
+        const restAfterMini = (seriesIdx: number, miniIdx: number) => {
+          if (!clusterAutoTimer) return;
           const isLastMiniInSeries = miniIdx === miniPerSeries - 1;
           const isLastSeries = seriesIdx === numSeries - 1;
           if (!isLastMiniInSeries) {
@@ -3158,6 +3234,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           } else if (!isLastSeries) {
             restTimerRef.current?.startWithDuration(restSeries);
           }
+        };
+        const onTapMiniSeries = (globalIdx: number, seriesIdx: number, miniIdx: number) => {
+          const wasCompleted = sets[globalIdx].completed;
+          toggleBox(globalIdx);
+          if (!wasCompleted) restAfterMini(seriesIdx, miniIdx);
         };
 
         return (
@@ -3198,6 +3279,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                     className="w-4 h-4 accent-accent-blue"
                   />
                 </label>
+                <p className="mb-2 text-[11px] text-muted-foreground">Moins de reps que prévu ? Appui long sur la case.</p>
                 <div className="space-y-2">
                   {Array.from({ length: numSeries }).map((_, seriesIdx) => {
                     const seriesSets = liveSets.slice(seriesIdx * miniPerSeries, (seriesIdx + 1) * miniPerSeries);
@@ -3216,14 +3298,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                             <div key={s.globalIdx} className="flex items-center flex-1">
                               <Pulse done={sets[s.globalIdx].completed} className="flex flex-1">
                               <button
-                                onClick={() => onTapMiniSeries(s.globalIdx, seriesIdx, miniIdx)}
+                                {...holdHandlers(s.globalIdx, () => onTapMiniSeries(s.globalIdx, seriesIdx, miniIdx), () => restAfterMini(seriesIdx, miniIdx))}
                                 className={`flex-1 min-h-11 flex items-center justify-center rounded-lg text-xs font-mono font-medium transition-colors ${
-                                  sets[s.globalIdx].completed ? 'bg-success text-success-foreground'
+                                  sets[s.globalIdx].completed && sets[s.globalIdx].failed ? 'bg-destructive/20 text-destructive'
+                                    : sets[s.globalIdx].completed ? 'bg-success text-success-foreground'
                                     : s.globalIdx === nextSetOf(sets, ex.id) ? 'bg-background/60 set-next-box' : 'bg-background/60 text-foreground'
                                 }`}
                                 aria-pressed={sets[s.globalIdx].completed}
                               >
-                                {sets[s.globalIdx].weight}kg × {sets[s.globalIdx].reps}
+                                {sets[s.globalIdx].weight}kg × {sets[s.globalIdx].reps}{sets[s.globalIdx].failed && `/${sets[s.globalIdx].targetReps}`}
                               </button>
                               </Pulse>
                             </div>
@@ -3284,7 +3367,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         // Même charge et mêmes reps à chaque minute (le cas normal) : dites une seule fois
         // sous le chrono, les cases ne portent plus que leur numéro.
         const first = sets[liveSets[0].globalIdx];
-        const sameEveryMinute = liveSets.every(s => sets[s.globalIdx].weight === first.weight && sets[s.globalIdx].reps === first.reps);
+        const plannedReps = (s: SetLog) => s.targetReps ?? s.reps;
+        const sameEveryMinute = liveSets.every(s => sets[s.globalIdx].weight === first.weight && plannedReps(sets[s.globalIdx]) === plannedReps(first));
 
         return (
           <div key={ex.id} className="glass-card px-4 pb-4 pt-1.5 mb-4">
@@ -3328,23 +3412,27 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   <EmomTimer
                     totalMinutes={durationMinutes}
                     onMinuteComplete={handleMinuteComplete}
-                    detail={sameEveryMinute ? `${first.weight} kg × ${first.reps}` : undefined}
+                    detail={sameEveryMinute ? `${first.weight} kg × ${plannedReps(first)}` : undefined}
                   />
                 </div>
+                <p className="mb-2 text-[11px] text-muted-foreground">Moins de reps que prévu ? Appui long sur la case.</p>
                 <div className="grid grid-cols-5 gap-1.5">
                   {liveSets.map((s, minuteIdx) => (
                     <Pulse key={s.globalIdx} done={sets[s.globalIdx].completed} className="grid">
                     <button
-                      onClick={() => toggleSet(s.globalIdx)}
+                      {...holdHandlers(s.globalIdx, () => toggleBox(s.globalIdx))}
                       className={`min-h-12 rounded-lg py-1.5 text-lg font-mono font-semibold transition-colors ${
-                        sets[s.globalIdx].completed ? 'bg-success text-success-foreground'
+                        sets[s.globalIdx].completed && sets[s.globalIdx].failed ? 'bg-destructive/20 text-destructive'
+                          : sets[s.globalIdx].completed ? 'bg-success text-success-foreground'
                           : s.globalIdx === nextSetOf(sets, ex.id) ? 'bg-secondary/50 set-next-box' : 'bg-secondary/50 text-foreground'
                       }`}
                       aria-label={`Min ${minuteIdx + 1} · ${sets[s.globalIdx].weight} kg × ${sets[s.globalIdx].reps}`}
                       aria-pressed={sets[s.globalIdx].completed}
                     >
                       {minuteIdx + 1}
-                      {!sameEveryMinute && (
+                      {sets[s.globalIdx].failed ? (
+                        <span className="block text-[11px] font-medium">{sets[s.globalIdx].reps}/{sets[s.globalIdx].targetReps} reps</span>
+                      ) : !sameEveryMinute && (
                         <span className="block text-[11px] font-medium">{sets[s.globalIdx].weight}kg×{sets[s.globalIdx].reps}</span>
                       )}
                     </button>
@@ -4035,6 +4123,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     {/* Floating rest timer — rendered outside the animated wrapper so position:fixed
         stays anchored to the viewport (an animated `transform` ancestor makes iOS Safari
         treat `fixed` descendants as if they were `absolute` to that ancestor instead) */}
+    {renderMissedDialog()}
     {mode === 'recap' && (
       <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />
     )}

@@ -64,3 +64,13 @@ describe('reweightExercise et withWarmups', () => {
     expect(weights(withWarmups([set(30, { isWarmup: true }), set(80)], 'a', [{ weight: 25, reps: 8 }, { weight: 50, reps: 3 }]))).toEqual([25, 50, 80]);
   });
 });
+
+describe('échauffements non cochés', () => {
+  it('reviennent quand même la fois suivante, sauf les lignes vides', () => {
+    const row = (weight: number, completed: boolean, isWarmup = false) =>
+      ({ exerciseId: 'a', exerciseName: 'Squat', setNumber: 1, reps: 5, weight, completed, isWarmup });
+    const session = { id: 's', date: '2026-09-01', workoutTypeId: 't', workoutTypeName: 'T', startTime: 1,
+      sets: [row(20, true, true), row(40, false, true), row(0, false, true), row(60, true)] };
+    expect(lastPerformance([session], 't', 'Squat')?.warmups.map(w => w.weight)).toEqual([20, 40]);
+  });
+});

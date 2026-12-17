@@ -6,6 +6,7 @@ import RestTimer, { RestTimerHandle, BOTTOM_OFFSET, FLIGHT_MS, FOLD_MS } from '.
 const beepSpies = vi.hoisted(() => ({ scheduled: [] as { stop: () => void }[][], cancel: vi.fn() }));
 vi.mock('@/lib/beep', () => ({
   getSharedAudioContext: () => ({ state: 'running', currentTime: 0 }),
+  wakeAudioForTap: () => ({ state: 'running', currentTime: 0 }),
   scheduleBeep: () => { const osc = [{ stop: vi.fn() }]; beepSpies.scheduled.push(osc); return osc; },
   cancelBeep: beepSpies.cancel,
 }));

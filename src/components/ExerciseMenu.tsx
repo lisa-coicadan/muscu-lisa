@@ -11,6 +11,8 @@ export interface ExerciseMenuAction {
   onSelect: () => void;
   /** Réglage actuellement en cours (mode activé, note présente…). */
   active?: boolean;
+  /** Réglage déjà visible sur la carte (la note) : pas de point sur « ⋯ ». */
+  shownOnCard?: boolean;
   /** L'action s'active et se désactive (drop set, panneau) : annoncée comme une bascule. */
   toggle?: boolean;
   /** Valeur à garder visible menu fermé, ex. « RPE 7/10 ». */
@@ -45,7 +47,7 @@ interface ExerciseMenuProps {
 // doit pas cacher son état.
 const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, children, className = 'mb-1' }: ExerciseMenuProps) => {
   const [open, setOpen] = useState(false);
-  const hasActive = actions.some(a => a.active);
+  const hasActive = actions.some(a => a.active && !a.shownOnCard);
   const details = actions.map(a => a.detail).filter(Boolean);
 
   const renderList = (list: ExerciseMenuAction[], className?: string) => list.length > 0 && (

@@ -6,7 +6,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import PWAUpdatePrompt from "@/components/PWAUpdatePrompt";
 import MigrationNotice from "@/components/MigrationNotice";
 import DevBadge from "@/components/DevBadge";
-import RotateNotice from "@/components/RotateNotice";
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -20,7 +19,6 @@ const App = () => (
       <Sonner />
       <MigrationNotice />
       <DevBadge />
-      <RotateNotice />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Index />} />

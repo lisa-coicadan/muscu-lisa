@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, scheduleFinalBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, wakeAudioForTap, scheduleBeep, scheduleFinalBeep, cancelBeep } from '@/lib/beep';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
 
@@ -123,7 +123,7 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
   // the minute count from the resume point. Must run synchronously from the click that
   // starts/resumes, for iOS to allow the audio context.
   const beginCountdown = useCallback((remaining: number) => {
-    const ctx = getSharedAudioContext();
+    const ctx = wakeAudioForTap();
     const elapsed = totalSeconds - remaining;
     endAtRef.current = Date.now() + remaining * 1000;
     suspectedMissRef.current = false;

@@ -31,7 +31,8 @@ export function lastPerformance(sessions: SessionLog[], typeId: string, name: st
 
   const own = session.sets.filter(s => s.exerciseName === name && !s.isTestMax);
   const weights = own.filter(s => !s.isWarmup && !s.dropSetStage).map(s => (succeeded(s) ? s.weight : undefined));
-  const warmups = own.filter(s => s.isWarmup && s.completed).map(s => ({ weight: s.weight, reps: s.reps }));
+  // Validés ou non : un échauffement fait sans le cocher revient quand même.
+  const warmups = own.filter(s => s.isWarmup && (s.completed || s.weight > 0)).map(s => ({ weight: s.weight, reps: s.reps }));
   const dropRatios: number[] = [];
   if (sameType) {
     own.forEach((s, i) => {

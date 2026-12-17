@@ -4,6 +4,11 @@
 // Web Audio API by default mixes with background media (Spotify/Apple Music on iOS)
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
+// Après un passage hors de l'app, l'iPhone peut rendre le moteur audio muet pour de bon.
+let leftApp = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leftApp = true; });
+}
 // Décision de Lisa : le chrono ne touche JAMAIS à la musique, donc jamais à la session audio
 // de l'iPhone (aucun navigator.audioSession). Conséquence : le bip suit l'interrupteur silencieux.
 export const getSharedAudioContext = (): AudioContext | null => {
@@ -20,6 +25,18 @@ export const getSharedAudioContext = (): AudioContext | null => {
   } catch {
     return null;
   }
+};
+
+// À appeler au toucher qui lance un chrono : moteur audio neuf si l'ancien a pu rester muet
+// (comme après avoir fermé puis rouvert l'app). Ne touche pas à la session audio.
+export const wakeAudioForTap = (): AudioContext | null => {
+  const state = sharedCtx?.state as string | undefined;
+  if (sharedCtx && (leftApp || state === 'closed' || state === 'interrupted')) {
+    sharedCtx.close?.()?.catch(() => {});
+    sharedCtx = null;
+  }
+  leftApp = false;
+  return getSharedAudioContext();
 };
 
 // Schedules 2 sharp, loud beeps in a row starting at the given AudioContext time.

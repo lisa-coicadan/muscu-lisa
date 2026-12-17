@@ -24,3 +24,24 @@ describe('le chrono ne touche jamais à la musique', () => {
     });
   });
 });
+
+describe('son après être sorti de l’app', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('repart d’un moteur neuf au toucher suivant, et seulement après être sorti', async () => {
+    let created = 0;
+    const close = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('AudioContext', class { state = 'running'; close = close; constructor() { created++; } });
+    vi.resetModules();
+    const m = await import('./beep');
+    m.wakeAudioForTap();
+    m.wakeAudioForTap();
+    expect(created).toBe(1);
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete (document as unknown as { visibilityState?: string }).visibilityState;
+    m.wakeAudioForTap();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(created).toBe(2);
+  });
+});
