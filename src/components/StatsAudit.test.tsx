@@ -33,7 +33,7 @@ describe('à l\'écran : comportements qui tiennent', () => {
 
   it('Volume : les cases prévu / réalisé affichent les bons nombres', () => {
     show(base);
-    openTab('Volume');
+    openTab('Régularité');
     expect(screen.queryByText('Séries faites / prévues')).not.toBeInTheDocument();
     expect(screen.queryByText('Exercices faits / prévus')).not.toBeInTheDocument();
     expect(screen.getByText('Répétitions faites / prévues').parentElement).toHaveTextContent('50 %');
@@ -162,7 +162,7 @@ describe('ajouts après l\'audit', () => {
     expect(tile('Semaines objectif atteint')).toHaveTextContent('2/2'); // l'ancien objectif (1) vaut pour le passé
     expect(screen.queryByText('Série en cours')).not.toBeInTheDocument();
     expect(tile('Plus longue pause')).toHaveTextContent('8 jours');
-    expect(tile('Séance non réalisée depuis')).toHaveTextContent('9 j');
+    expect(screen.queryByText('Séance non réalisée depuis')).not.toBeInTheDocument();
   });
 
   it('camembert : une seule séance faite = disque plein, les autres nommées dessous', () => {
@@ -205,10 +205,10 @@ describe('Volume : évolution discrète', () => {
   });
 });
 
-describe('Volume : séries prévues / réalisées', () => {
+describe('Régularité : séries prévues / réalisées', () => {
   it('montre le prévu en gris et le réalisé en vert, sans orange', () => {
     show(data({ sessions: [session('1', '2026-12-08', [set()], { plan: [{ exerciseId: 'e', name: 'Squat', reps: [5, 5] }] })] }));
-    openTab('Volume');
+    openTab('Régularité');
     expect(screen.getByText('Réalisé')).toBeInTheDocument();
     expect(screen.queryByText('Incomplet')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /1 séries faites sur 2 prévues/ })).toBeInTheDocument();

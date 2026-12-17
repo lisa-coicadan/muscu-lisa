@@ -44,10 +44,10 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM' })).toBeInTheDocument();
   });
 
-  it('sur 7 jours, les chiffres restent et les graphiques attendent ; les répétitions sont dans Volume', () => {
+  it('sur 7 jours, les chiffres restent et les graphiques attendent ; les répétitions sont dans Régularité', () => {
     demoStats();
     openTab('Volume');
-    expect(screen.getByText('Répétitions faites / prévues')).toBeInTheDocument();
+    expect(screen.queryByText('Répétitions faites / prévues')).not.toBeInTheDocument();
     expect(screen.queryByText(/Exercices réalisés|Répétitions prévues/)).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Records plus anciens' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
@@ -58,7 +58,7 @@ describe('Stats — résumé et onglets', () => {
     openTab('Régularité');
     // Régularité n'a pas de vue sur une semaine : elle reste sur 1 mois.
     expect(screen.getByText(/^Répartition du programme/, { selector: 'h3' })).toBeInTheDocument();
-    expect(screen.queryByText(/Répétitions/)).not.toBeInTheDocument();
+    expect(screen.getByText('Répétitions faites / prévues')).toBeInTheDocument();
   });
 
   it('« Nouveaux records » mène au mur dans Volume', () => {
@@ -172,19 +172,20 @@ describe('Stats — résumé et onglets', () => {
     openTab('Régularité');
     expect(picked()).toBe('1 mois');
     expect(screen.queryByRole('button', { name: '1 sem' })).not.toBeInTheDocument();
-    expect(screen.getByText('Séance non réalisée depuis')).toBeInTheDocument();
+    expect(screen.queryByText('Séance non réalisée depuis')).not.toBeInTheDocument();
+    expect(screen.getByText('Séries prévues / réalisées')).toBeInTheDocument();
     pick('3 mois');
-    openTab('Volume');
     expect(screen.queryByRole('button', { name: /^Séance du .*séries faites/ })).not.toBeInTheDocument();
   });
 
   it('séries : le choix et la moyenne côte à côte, « fait » en vert ; records anciens grisés avec leur gain', () => {
     demoStats();
-    openTab('Volume');
+    openTab('Régularité');
     const average = screen.getByText('par séance').parentElement!;
     expect(average).toHaveTextContent('Moyenne');
     expect(average.querySelector('.text-success')).not.toBeNull();
     expect(screen.getByText('séries faites / prévues').parentElement!.parentElement!.querySelector('.text-success')).not.toBeNull();
+    openTab('Volume');
     fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
     const older = screen.getByRole('list', { name: 'Records plus anciens' });
     expect(older.className).toContain('opacity-60');
@@ -289,7 +290,7 @@ describe('Stats — résumé et onglets', () => {
 
   it('dit qu\'il n\'y a pas de données au lieu d\'afficher zéro', () => {
     render(<StatsTab data={DEFAULT_APP_DATA} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
-    openTab('Volume');
+    openTab('Régularité');
     expect(screen.getAllByText(/pas encore de données comparables/i).length).toBeGreaterThanOrEqual(2);
     openTab('Cardio');
     expect(screen.getByText('non renseignée')).toBeInTheDocument();

@@ -1,0 +1,34 @@
+import { memo } from 'react';
+import { BODY } from '@/lib/bodyPaths';
+import type { Muscle } from '@/lib/muscles';
+
+// Face et dos. `fill` donne la couleur d'un muscle travaillé ; sans `onSelect`, rien n'est touchable.
+const BodyMap = ({ female, fill, selected, onSelect }: {
+  female: boolean; fill: (m: Muscle) => string | undefined; selected?: Muscle; onSelect?: (m: Muscle) => void;
+}) => (
+  <div role="img" aria-label="Corps de face et de dos" className="flex gap-2">
+    {(['front', 'back'] as const).map(side => {
+      const view = BODY[female ? 'female' : 'male'][side];
+      return (
+        <figure key={side} className="m-0 flex-1 text-center">
+          <svg viewBox={view.viewBox} className="block h-[21rem] w-full" aria-hidden>
+            <path d={view.outline} fill="none" stroke="hsl(var(--border))" strokeWidth={4} />
+            {view.parts.map((p, i) => (
+              // Chaque tracé reste séparé : mis bout à bout, leurs départs relatifs se décalent.
+              <g key={i} data-muscle={p.muscle ?? undefined}
+                onClick={onSelect && p.muscle ? () => onSelect(p.muscle!) : undefined}
+                style={{ fill: p.muscle ? fill(p.muscle) ?? 'hsl(var(--muted-foreground) / 0.35)' : `hsl(var(--muted-foreground) / ${p.hair ? 0.4 : 0.18})` }}
+                stroke={p.muscle && selected === p.muscle ? 'hsl(var(--foreground))' : undefined} strokeWidth={4}
+                className={onSelect && p.muscle ? 'cursor-pointer' : undefined}>
+                {p.d.map((d, j) => <path key={j} d={d} />)}
+              </g>
+            ))}
+          </svg>
+          <figcaption className="text-[11px] text-muted-foreground">{side === 'front' ? 'Face' : 'Dos'}</figcaption>
+        </figure>
+      );
+    })}
+  </div>
+);
+
+export default memo(BodyMap);

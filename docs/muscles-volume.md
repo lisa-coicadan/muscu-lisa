@@ -1,0 +1,192 @@
+# Volume par muscle : proposition et questions
+
+Rien de tout ceci n'est codé. Corrige directement dans ce fichier ce qui te paraît faux.
+
+## 1. Les muscles de chaque mouvement
+
+13 groupes : Pectoraux, Dos, Épaules, Biceps, Triceps, Avant-bras, Abdos, Lombaires, Fessiers, Quadriceps, Ischios, Adducteurs, Mollets.
+
+Table corrigée d'après l'avis d'un pratiquant confirmé. « Aucun compté » : des muscles stabilisent, mais ne sont pas comptés. Cela reste une approximation (prise, amplitude, technique, morphologie) : chaque mouvement doit pouvoir être corrigé dans l'app.
+
+### Quadriceps et jambes
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Squat | Quadriceps, Fessiers | Adducteurs |
+| Front Squat | Quadriceps, Fessiers | Adducteurs |
+| Goblet Squat | Quadriceps, Fessiers | Adducteurs |
+| Hack Squat | Quadriceps, Fessiers | Adducteurs |
+| Squat pendule | Quadriceps, Fessiers | Adducteurs |
+| Squat sauté | Quadriceps, Fessiers | Mollets |
+| Leg press | Quadriceps | Fessiers |
+| Leg press unilatéral | Quadriceps | Fessiers |
+| Extension de jambes | Quadriceps | — |
+| Fentes | Quadriceps, Fessiers | aucun compté |
+| Fentes bulgares | Quadriceps, Fessiers | aucun compté |
+| Split Squat | Quadriceps, Fessiers | aucun compté |
+| Step-up | Quadriceps, Fessiers | aucun compté |
+
+### Arrière des jambes et fessiers
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Soulevé de terre | Fessiers, Ischios, Lombaires | Quadriceps |
+| Soulevé de terre sumo | Fessiers, Quadriceps, Adducteurs | Ischios, Lombaires, Dos |
+| RDL | Ischios, Fessiers | aucun compté |
+| Soulevé de terre jambes tendues | Ischios, Fessiers | aucun compté |
+| Good morning | Ischios, Lombaires | Fessiers |
+| Leg curl | Ischios | aucun compté |
+| Nordic curl | Ischios | — |
+| Hip thrust | Fessiers | Ischios |
+| Glute bridge | Fessiers | Ischios |
+| Pull-through | Fessiers, Ischios | aucun compté |
+| Kickback fessiers | Fessiers | — |
+| Abduction | Fessiers | — |
+| Adduction | Adducteurs | — |
+| Mollets debout | Mollets | — |
+| Mollets assis | Mollets | — |
+| Banc lombaire | Lombaires | Fessiers, Ischios |
+
+### Poitrine
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Développé couché | Pectoraux | Triceps, Épaules |
+| Développé incliné | Pectoraux | Triceps, Épaules |
+| Développé décliné | Pectoraux | Triceps, Épaules |
+| Chest press | Pectoraux | Triceps, Épaules |
+| Pec deck | Pectoraux | — |
+| Écartés | Pectoraux | Épaules |
+| Pompes | Pectoraux | Triceps, Épaules |
+| Pompes inclinées | Pectoraux | Triceps, Épaules |
+| Pompes lestées | Pectoraux | Triceps, Épaules |
+| Pompes diamant | Triceps, Pectoraux | Épaules |
+| Dips lestés | Pectoraux, Triceps | aucun compté |
+| Dips entre deux bancs | Triceps | aucun compté |
+
+### Dos
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Tractions lestées | Dos | Biceps |
+| Muscle up | Dos, Triceps | Pectoraux, Biceps |
+| Tirage vertical | Dos | Biceps |
+| Tirage nuque | Dos | Biceps |
+| Tirage horizontal | Dos | Biceps |
+| Rowing | Dos | Biceps |
+| Rowing un bras | Dos | Biceps |
+| Rowing T-bar | Dos | Biceps |
+| Pull-over | Dos | aucun compté |
+| Shrugs | Dos (trapèzes) | aucun compté |
+
+### Épaules
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Développé militaire | Épaules | Triceps |
+| Développé Arnold | Épaules | Triceps |
+| Pike push-up | Épaules | Triceps |
+| Handstand push-up | Épaules | Triceps, Abdos |
+| Élévations latérales | Épaules | — |
+| Élévations frontales | Épaules | — |
+| Oiseau | Épaules (arrière), Dos (haut) | aucun compté |
+| Face pull | Épaules (arrière), Dos (haut) | aucun compté |
+
+### Bras
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Curl biceps | Biceps | Avant-bras |
+| Curl barre EZ | Biceps | Avant-bras |
+| Curl incliné | Biceps | — |
+| Curl pupitre | Biceps | — |
+| Curl concentration | Biceps | — |
+| Curl marteau | Biceps, Avant-bras | — |
+| Extension triceps | Triceps | — |
+| Extension triceps au-dessus de la tête | Triceps | — |
+| Barre au front | Triceps | — |
+
+### Abdos
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Crunch | Abdos | — |
+| Sit-up | Abdos | — |
+| Reverse crunch | Abdos | — |
+| Relevé de jambes | Abdos | aucun compté |
+| Relevé de genoux | Abdos | aucun compté |
+| Roue abdominale | Abdos | aucun compté |
+| Russian twist | Abdos | — |
+| Dead bug | Abdos | — |
+| Hollow hold | Abdos | — |
+| Planche | Abdos | aucun compté |
+| Planche latérale | Abdos | aucun compté |
+| Mountain climber | non compté (cardio ou puissance) | aucun compté |
+
+### Mouvements complets
+
+| Mouvement | Muscle principal | Muscle secondaire |
+|---|---|---|
+| Arraché | non compté (cardio ou puissance) | aucun compté |
+| Épaulé-jeté | non compté (cardio ou puissance) | aucun compté |
+| Farmer walk | Avant-bras, Dos (trapèzes) | Abdos |
+| Burpees | non compté (cardio ou puissance) | aucun compté |
+
+## 2. Mouvements à ajouter
+
+| Mouvement | Muscle principal |
+|---|---|
+| Tirage menton | Épaules, Dos (trapèzes) |
+| Curl poignets | Avant-bras |
+| Rowing inversé | Dos (secondaire : Biceps) |
+| Kettlebell swing, box jump | non compté (puissance) |
+| Thruster | Quadriceps, Fessiers, Épaules (secondaire : Triceps) |
+| Sissy squat, chaise | Quadriceps |
+| L-sit | Abdos |
+| Front lever | Dos, Abdos |
+| Pallof press, woodchop | Abdos (obliques) |
+
+Un nom inconnu n'est jamais ignoré en silence : l'app le liste « à classer » et retient ton choix.
+Contrôle à faire : lister les noms réellement saisis dans les sauvegardes (la tienne, et celles de tes amis avec leur accord).
+
+## 3. Comptage retenu (proposé)
+
+- Muscle principal : 1 série. Secondaire qui travaille vraiment : une demi-série. Stabilisateur : 0.
+- Échauffement : 0. Série ratée très tôt : 0.
+- Drop set : les paliers prolongent la même série.
+- Cluster : le bloc entier vaut une série, pas chaque mini-bloc.
+- EMOM : on compte les séries de travail réellement faites, pas les minutes. **À définir** dans l'app.
+- D'un côté puis de l'autre : une série.
+- Cardio : non compté.
+- Semaines sans séance : elles restent à zéro.
+
+## 4. Repères de volume (affichés par défaut, prise de muscle)
+
+Point de départ automatique selon le nombre de séances planifiées (toujours renseigné), sans question en plus. C'est un repère indicatif, pas une prescription : la fréquence répartit les séries, elle ne décide pas à elle seule du volume.
+
+| Séances prévues par semaine | Séries par muscle et par semaine |
+|---|---|
+| 1 ou 2 | 6 à 10 |
+| 3 | 8 à 12 |
+| 4 et plus | 10 à 15 |
+
+Mêmes repères pour les femmes et les hommes, pas de question sur le niveau, pas de cible différente par muscle dans la première version. Personnalisation possible plus tard. Pas d'étude derrière ces chiffres exacts.
+Pas de distinction entre les parties des épaules ni du dos. Dips : les épaules stabilisent, non comptées.
+
+## 5. Décidé par Lisa (17/12)
+
+- Onglet Volume, mode Complet : dessin du corps (homme ou femme selon le profil) ; toucher un muscle montre les exercices.
+- Couleurs : corps en dégradé de rose (plus foncé = plus travaillé), pas de légende.
+- « Tous les muscles » : objectif et chiffres en gris discret (pas de vert) ; jauge rose transparent sous l'objectif et au-dessus, rose plein dedans.
+- Périodes en jours glissants : 7 jours par défaut, 1 mois, 3 mois (moyenne par semaine).
+- Mode Simple : case « Muscle le plus travaillé » ; un toucher ouvre les deux corps colorés, non cliquables, sans séries ni objectifs.
+- « Faites / prévues » et le graphique des séries vont dans Régularité.
+- Dans Régularité, l'encadré « séance non réalisée depuis N jours » peut partir.
+
+## 6. Proposé, à confirmer
+
+1. Avant-bras, adducteurs, lombaires, mollets : objectif réduit de moitié (1 ou 2 séances : 3 à 5 ; 3 : 4 à 6 ; 4 et plus : 5 à 8). Sans étude derrière.
+2. Profil sans sexe renseigné : corps d'homme.
+3. Mode Simple, égalité : deux muscles nommés (« Dos et Fessiers ») ; trois ou plus : « 3 muscles ».
+4. Dessin du corps : choisi (17/12) = react-native-body-highlighter (MIT, (c) 2022 ELABBASSI Hicham), homme et femme. Dans l'app : reprendre les tracés avec la mention de licence.
+5. Fenêtre du mode Simple : sous les corps, écrire le nom des muscles les plus travaillés (choisi par Lisa).

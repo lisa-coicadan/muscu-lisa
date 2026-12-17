@@ -1887,6 +1887,22 @@ Sur une carte d'exercice à la barre, un petit bouton à côté de « ⋯ » ouv
 
 > Pourquoi :
 
+### T94 · Volume par muscle
+
+Stats, onglet Volume.
+
+1. Mode Complet : sous les cases, choix « 7 jours » (par défaut), « 1 mois », « 3 mois ». Le corps suit le sexe du profil (homme si non renseigné). Plus un muscle est travaillé, plus il est rose foncé.
+2. Touche un muscle sur le corps ou dans la liste : ses exercices et ses séries s'affichent. Vérifie un ou deux comptes avec tes vraies séances.
+3. Jauges : rose plein dans l'objectif, rose transparent en dessous et au-dessus.
+4. S'il y a la ligne « Exercices non reconnus, non comptés », note les noms.
+5. Mode Simple : case « Muscle le plus travaillé » ; elle ouvre les deux corps (rien à toucher) et le nom des muscles.
+6. Régularité : « Répétitions faites / prévues » et « Séries prévues / réalisées » sont là ; « Séance non réalisée depuis » a disparu.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.

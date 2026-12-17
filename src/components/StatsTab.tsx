@@ -347,7 +347,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
         )}
         {view === 'Cardio' && <CardioSection data={data} today={today} />}
         {view === 'Régularité' && (
-          <RegularitySection data={data} today={today} period={period} onPeriod={setPeriod} />
+          <RegularitySection data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession} />
         )}
       </div>
 

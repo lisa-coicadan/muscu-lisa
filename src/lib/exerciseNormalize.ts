@@ -285,6 +285,12 @@ function sentenceCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 }
 
+/** Mouvement reconnu, sans équipement ni « unilatéral » (null si le nom est inconnu). */
+export function movementName(name: string): string | null {
+  return matchRule(name.trim())?.canonical ?? null;
+}
+export const MOVEMENT_NAMES = [...new Set(RULES.map(r => r.canonical))];
+
 export function normalizeExerciseName(name: string): string {
   if (!name) return name;
   const trimmed = name.trim();

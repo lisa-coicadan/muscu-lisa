@@ -2,13 +2,13 @@ import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { addDays, coverage, inPeriod, Period, PERIOD_LABELS, plannedRows, setsByWeek, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
+import { addDays, inPeriod, Period, PERIOD_LABELS, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
+import { isSimpleMode } from '@/lib/experienceMode';
+import MuscleSection, { MostWorkedTile } from './MuscleSection';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
-import { Chart, ChartCard, ChartsLater, Empty, Legend, PairChart, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
+import { Chart, ChartCard, ChartsLater, Empty, Legend, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
-
-const NO_PLAN = 'Pas encore de données comparables sur cette période.';
 
 const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTile }: {
   data: AppData; today: string; period: Period; onPeriod: (p: Period) => void; onOpenSession: (s: SessionLog) => void; recordsTile?: ReactNode;
@@ -17,14 +17,13 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const [picked, setPicked] = useState<string | undefined>();
   const [detail, setDetail] = useState(false);
   const [opened, setOpened] = useState<string[]>([]);
+  const simple = isSimpleMode(data);
   const segments = volumeSegments(data);
   const segment = segments.find(s => s.key === key) ?? segments[0];
   const comparison = totalTonnage(segments, period, today);
   const points = (segment?.points ?? []).filter(p => inPeriod(p.date, period, today));
   const selected = points.find(p => p.sessionId === picked) ?? points[points.length - 1];
   // Prévu / réalisé se compare à soi-même : toutes les séances, quel que soit leur type.
-  const planned = plannedRows(data.sessions, period, today, data.workoutTypes);
-  const has = planned.rows.length > 0;
   const openById = (id: string) => {
     const s = data.sessions.find(x => x.id === id);
     if (s) onOpenSession(s);
@@ -37,14 +36,6 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
     : period === 'all' ? 'depuis le début'
     : comparison.deltaPct === null ? 'rien à comparer'
     : `${comparison.deltaPct >= 0 ? '+' : ''}${Math.round(comparison.deltaPct)}\u00a0%`;
-  // Part des répétitions prévues réellement faites, et écart avec la période d'avant.
-  const share = (p: { repsDone: number; repsPlanned: number }) => (p.repsPlanned ? Math.round((p.repsDone / p.repsPlanned) * 100) : null);
-  const reps = share(planned);
-  const repsBefore = period === 'all' ? null : share(plannedRows(data.sessions, period, addDays(today, -days), data.workoutTypes));
-  const repsDelta = reps === null || repsBefore === null ? null : reps - repsBefore;
-  const repsTrend = period === 'all' ? 'depuis le début'
-    : repsDelta === null ? 'rien à comparer'
-    : `${repsDelta >= 0 ? '+' : ''}${repsDelta} pts`;
   const all = segment?.points ?? [];
   // Évolution de la barre touchée depuis la séance ordinaire d'avant : mêmes flèches que le
   // récap de séance.
@@ -79,16 +70,13 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
       <div>
         <SectionHead title="Volume" period={period} onPeriod={onPeriod} />
         {period === 'week' && segment && <div className="my-2">{picker}</div>}
-        <Tiles columns={3}>
+        <Tiles columns={simple ? 3 : 2}>
           {recordsTile}
           <Tile label="Tonnage total" value={comparison ? <span>{tons(comparison.total)}</span> : '—'}
             hint={comparison && period !== 'all' ? `${trend}\u00a0›` : trend}
             onClick={comparison && period !== 'all' ? () => setDetail(true) : undefined}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
-          <Tile label="Répétitions faites / prévues"
-            value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}
-            hint={reps === null ? 'pas encore de données comparables' : repsTrend}
-            tone={!repsDelta ? undefined : repsDelta > 0 ? 'success' : 'danger'} />
+          {simple && <MostWorkedTile data={data} today={today} />}
         </Tiles>
       </div>
 
@@ -128,6 +116,8 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         </DialogContent>
       </Dialog>
 
+      {!simple && <MuscleSection data={data} today={today} />}
+
       {period === 'week' ? <ChartsLater /> : (
       <>
 
@@ -153,24 +143,6 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
                 if (s) onOpenSession(s);
               }} />
           </>
-        )}
-      </ChartCard>
-
-      <ChartCard title="Séries prévues / réalisées" subtitle={has && planned.rows.length < planned.total ? coverage(planned.rows.length, planned.total) : undefined}>
-        {!has ? <Empty>{NO_PLAN}</Empty> : (
-          // Au-delà d'un mois, une paire par semaine : séance par séance, c'est illisible.
-          period === 'month' ? (
-            <PairChart onOpen={openById}
-              data={planned.rows.map(({ session, comparison }) => ({
-                key: session.id, label: shortDate(session.date), planned: comparison.setsPlanned, done: comparison.setsDone,
-                aria: `Séance du ${shortDate(session.date)} : ${comparison.setsDone} séries faites sur ${comparison.setsPlanned} prévues`,
-              }))} />
-          ) : (
-            <PairChart data={setsByWeek(planned.rows).map(w => ({
-              key: w.start, label: shortDate(w.start), planned: w.planned, done: w.done,
-              aria: `Semaine du ${shortDate(w.start)} : ${w.done} séries faites sur ${w.planned} prévues`,
-            }))} />
-          )
         )}
       </ChartCard>
       </>
