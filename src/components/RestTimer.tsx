@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, wakeAudioForTap, scheduleBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, wakeAudioForTap, onAudioRenewed, scheduleBeep, cancelBeep } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
@@ -225,6 +225,16 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       sentinel?.release().catch(() => {});
     };
   }, [isRunning]);
+
+  // Moteur audio renouvelé en plein repos : le bip de fin est reprogrammé dessus.
+  useEffect(() => onAudioRenewed(() => {
+    const ctx = getSharedAudioContext();
+    const remainingMs = (endAtRef.current ?? 0) - Date.now();
+    if (!ctx || remainingMs <= 0) return;
+    cancelBeep(scheduledBeepRef.current);
+    scheduledBeepRef.current = scheduleBeep(ctx.currentTime + remainingMs / 1000);
+    suspectedMissRef.current = false;
+  }), []);
 
   const reset = useCallback(() => {
     stopAndCancel();

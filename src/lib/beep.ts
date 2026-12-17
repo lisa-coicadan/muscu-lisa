@@ -6,8 +6,16 @@
 let sharedCtx: AudioContext | null = null;
 // Après un passage hors de l'app, l'iPhone peut rendre le moteur audio muet pour de bon.
 let leftApp = false;
+const renewedListeners = new Set<() => void>();
+/** Un chrono en cours s'abonne pour reprogrammer ses bips sur le moteur neuf. */
+export const onAudioRenewed = (listener: () => void) => {
+  renewedListeners.add(listener);
+  return () => { renewedListeners.delete(listener); };
+};
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leftApp = true; });
+  // Premier toucher au retour, où qu'il soit : sans attendre qu'un chrono soit relancé.
+  document.addEventListener('pointerdown', () => { if (sharedCtx) wakeAudioForTap(); }, true);
 }
 // Décision de Lisa : le chrono ne touche JAMAIS à la musique, donc jamais à la session audio
 // de l'iPhone (aucun navigator.audioSession). Conséquence : le bip suit l'interrupteur silencieux.
@@ -27,16 +35,19 @@ export const getSharedAudioContext = (): AudioContext | null => {
   }
 };
 
-// À appeler au toucher qui lance un chrono : moteur audio neuf si l'ancien a pu rester muet
+// À appeler pendant un toucher (lancement d'un chrono, retour dans l'app) : moteur audio neuf si l'ancien a pu rester muet
 // (comme après avoir fermé puis rouvert l'app). Ne touche pas à la session audio.
 export const wakeAudioForTap = (): AudioContext | null => {
   const state = sharedCtx?.state as string | undefined;
-  if (sharedCtx && (leftApp || state === 'closed' || state === 'interrupted')) {
-    sharedCtx.close?.()?.catch(() => {});
+  const renew = !!sharedCtx && (leftApp || state === 'closed' || state === 'interrupted');
+  if (renew) {
+    sharedCtx!.close?.()?.catch(() => {});
     sharedCtx = null;
   }
   leftApp = false;
-  return getSharedAudioContext();
+  const ctx = getSharedAudioContext();
+  if (renew) renewedListeners.forEach(listener => listener());
+  return ctx;
 };
 
 // Schedules 2 sharp, loud beeps in a row starting at the given AudioContext time.

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { getSharedAudioContext, wakeAudioForTap, scheduleBeep, scheduleFinalBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, wakeAudioForTap, onAudioRenewed, scheduleBeep, scheduleFinalBeep, cancelBeep } from '@/lib/beep';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
 
@@ -118,6 +118,23 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
     };
   }, [isRunning]);
 
+  const scheduleMinuteBeeps = useCallback((ctx: AudioContext, elapsed: number) => {
+    for (let boundary = Math.ceil((elapsed + 0.001) / 60) * 60; boundary <= totalSeconds; boundary += 60) {
+      const beepFn = boundary === totalSeconds ? scheduleFinalBeep : scheduleBeep;
+      scheduledBeepsRef.current.push(...beepFn(ctx.currentTime + (boundary - elapsed)));
+    }
+  }, [totalSeconds]);
+
+  // Moteur audio renouvelé en plein EMOM : les bips restants sont reprogrammés dessus.
+  useEffect(() => onAudioRenewed(() => {
+    const ctx = getSharedAudioContext();
+    if (!ctx || endAtRef.current === null) return;
+    cancelBeep(scheduledBeepsRef.current);
+    scheduledBeepsRef.current = [];
+    scheduleMinuteBeeps(ctx, totalSeconds - (endAtRef.current - Date.now()) / 1000);
+    suspectedMissRef.current = false;
+  }), [totalSeconds, scheduleMinuteBeeps]);
+
   // Schedules a beep at every upcoming minute boundary, computed from elapsed time so
   // resuming after a pause keeps firing on the original :00 marks instead of restarting
   // the minute count from the resume point. Must run synchronously from the click that
@@ -129,14 +146,9 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepsRef.current);
     scheduledBeepsRef.current = [];
-    if (ctx) {
-      for (let boundary = Math.ceil((elapsed + 0.001) / 60) * 60; boundary <= totalSeconds; boundary += 60) {
-        const beepFn = boundary === totalSeconds ? scheduleFinalBeep : scheduleBeep;
-        scheduledBeepsRef.current.push(...beepFn(ctx.currentTime + (boundary - elapsed)));
-      }
-    }
+    if (ctx) scheduleMinuteBeeps(ctx, elapsed);
     setIsRunning(true);
-  }, [totalSeconds]);
+  }, [totalSeconds, scheduleMinuteBeeps]);
 
   const start = () => beginCountdown(seconds === 0 ? totalSeconds : seconds);
 
