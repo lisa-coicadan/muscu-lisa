@@ -31,6 +31,7 @@ import { getRpeLevel, ratesSetsFor } from '@/lib/rpeLevel';
 import { RAMP_STAGES, FALLBACK_SET_NUMBER, generateRampPlan, generateAssistedRampPlan, generateHeavierStage, generateFallbackStage, getOuvertureGuidance, getFailureGuidance } from '@/lib/oneRepMaxTest';
 import { roundWeightSmart } from '@/lib/weightRounding';
 import { shouldShowBodyweightReminder, buildBodyweightReminderSnoozePatch } from '@/lib/bodyweightReminder';
+import { suggestEquipment } from '@/lib/equipment';
 import { getWarmupPercentages, applyBarbellFirstStage, getRecommendedWarmupCount } from '@/lib/warmup';
 import {
   shouldShowDeloadRecommendation, DeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
@@ -56,6 +57,7 @@ import UndoToast from './UndoToast';
 import LeaveConfirmDialog from './LeaveConfirmDialog';
 import RememberedScreen from './RememberedScreen';
 import ExerciseMenu, { ExerciseMenuAction } from './ExerciseMenu';
+import PlateCalculator, { PlateTarget } from './PlateCalculator';
 import { repsUnit } from '@/lib/timedExercise';
 
 
@@ -1927,6 +1929,18 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     return prompts.length > 0 && menuSection('Effort', prompts);
   };
 
+  // Calculateur de disques : réservé aux exercices à la barre.
+  const plateTool = (...items: ({ id: string; name: string; equipment?: ExerciseEquipment } | false)[]) => {
+    const targets = items.flatMap((item): PlateTarget[] => {
+      if (!item || (item.equipment ?? suggestEquipment(item.name)) !== 'barre') return [];
+      const own = sets.filter(s => s.exerciseId === item.id);
+      const next = sets[nextSetOf(sets, item.id)] ?? own.filter(s => !s.isWarmup).pop();
+      const weights = [...new Set(own.map(s => Number(s.weight)).filter(w => w > 0))].sort((a, b) => a - b);
+      return weights.length ? [{ name: item.name, weights, current: Number(next?.weight) || weights[weights.length - 1] }] : [];
+    });
+    return targets.length > 0 && <PlateCalculator targets={targets} />;
+  };
+
   const menuActions = (...items: (ExerciseMenuAction | null | undefined | false)[]) =>
     items.filter(Boolean) as ExerciseMenuAction[];
 
@@ -2959,6 +2973,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             <ExerciseMenu
               className="mb-1"
               label={`Options de ${ex.name}`}
+              tool={plateTool({ id: ex.id, name: ex.name, equipment: getEffectiveTags(ex).equipment })}
               actions={menuActions(noteAction(ex))}
               panel={() => <>{renderMenuEffort(false, ex.id)}{renderTagControls(ex)}</>}
               {...rpeSummaryProps(ex)}
@@ -3150,6 +3165,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             <ExerciseMenu
               className="mb-1"
               label={`Options de ${ex.name}`}
+              tool={plateTool({ id: ex.id, name: ex.name, equipment: getEffectiveTags(ex).equipment })}
               actions={menuActions(noteAction(ex))}
               panel={close => <>{renderMenuEffort(false, ex.id)}{!isTestMaxActive && renderMethodControls(ex, 'cluster', close)}{renderTagControls(ex)}</>}
               {...rpeSummaryProps(ex)}
@@ -3275,6 +3291,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             <ExerciseMenu
               className="mb-1"
               label={`Options de ${ex.name}`}
+              tool={plateTool({ id: ex.id, name: ex.name, equipment: getEffectiveTags(ex).equipment })}
               actions={menuActions(noteAction(ex))}
               panel={close => <>{renderMenuEffort(true, ex.id)}{!isTestMaxActive && renderMethodControls(ex, 'emom', close)}{renderTagControls(ex)}</>}
               {...rpeSummaryProps(ex)}
@@ -3434,6 +3451,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 <ExerciseMenu
                   className="mb-2"
                   label={`Options du superset ${block.aName} + ${block.bName}`}
+                  tool={plateTool(
+                    { id: block.aId, name: block.aName, equipment: templateAEx ? getEffectiveTags(templateAEx).equipment : undefined },
+                    { id: block.bId, name: block.bName, equipment: templateBEx ? getEffectiveTags(templateBEx).equipment : undefined },
+                  )}
                   {...(templateAEx ? rpeSummaryProps(templateAEx) : {})}
                   actions={menuActions(
                     // Même bascule que sur un exercice simple : montre « + Drop set » sous A
@@ -3744,6 +3765,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   au modèle : elle n'a de sens que pour une prochaine fois. */}
               <ExerciseMenu
                 label={`Options de ${name}`}
+                tool={plateTool({ id: exerciseId, name, equipment: getEffectiveTags(rpeEx).equipment })}
                 {...rpeSummaryProps(rpeEx)}
                 actions={menuActions(
                   // Reveals a "+ Drop set" trigger under each plain series below — lets her

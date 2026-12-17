@@ -29,6 +29,8 @@ interface ExerciseMenuProps {
   summary?: string;
   /** Couleur du résumé (la couleur de la note moyenne) ; cyan sans elle. */
   summaryColor?: string;
+  /** Bouton propre à l'exercice (disques), juste avant « ⋯ ». */
+  tool?: ReactNode;
   /** Contenu placé sur la même ligne, avant le bouton (titre d'une carte). */
   children?: ReactNode;
   className?: string;
@@ -41,7 +43,7 @@ interface ExerciseMenuProps {
 // place manque en bas, et un toucher à côté la referme sans rien activer dessous. Menu
 // fermé, un point et les valeurs en cours signalent ce qui est réglé : ranger un bouton ne
 // doit pas cacher son état.
-const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, children, className = 'mb-1' }: ExerciseMenuProps) => {
+const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, children, className = 'mb-1' }: ExerciseMenuProps) => {
   const [open, setOpen] = useState(false);
   const hasActive = actions.some(a => a.active);
   const details = actions.map(a => a.detail).filter(Boolean);
@@ -80,6 +82,7 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, children, 
           {details.length > 0 && (
             <span className="text-[11px] font-mono text-accent-blue">{details.join(' · ')}</span>
           )}
+          {tool}
           <Popover open={open} onOpenChange={setOpen} modal>
             <PopoverTrigger asChild>
               <button

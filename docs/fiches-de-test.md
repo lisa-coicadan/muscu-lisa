@@ -1873,6 +1873,19 @@ Vérifié par des tests automatiques qui lisent le code. Pas vu à l'écran : ni
 
 Fichiers : `src/index.css`, `src/components/SettingsPanel.tsx`, `src/components/SessionSummary.tsx`, `src/components/SetupWizard.tsx`, `src/components/RestTimer.tsx`, `src/components/Onboarding.tsx`, `src/components/StatsTab.tsx`, `src/components/FriendsTab.tsx`, `src/components/AccountFlow.tsx`, `src/components/SessionList.tsx`, `src/components/AutoSyncBadge.tsx`, `src/test/reducedMotion.test.ts`
 
+### T93 · Calculateur de disques (exercices à la barre)
+
+Sur une carte d'exercice à la barre, un petit bouton en forme de barre apparaît à côté de « ⋯ ». Il ouvre une fenêtre : les disques à mettre de chaque côté, et le poids de la barre (20, 15, 10 ou 7,5 kg). Disques utilisés : 20, 15, 10, 5, 2,5 et 1,25 kg.
+
+1. Démarre une séance avec un exercice à la barre, saisis 70 kg, touche le bouton : « 20 + 5 ».
+2. Vérifie qu'il n'y a pas de bouton sur un exercice aux haltères ou à la machine.
+3. Regarde si le nom de l'exercice reste assez lisible avec ce bouton.
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.
