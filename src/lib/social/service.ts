@@ -5,7 +5,7 @@ import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
 import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
 
-type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'>;
+type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'> & Partial<Pick<SupabaseClient, 'functions'>>;
 const must = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw r.error; return r.data; };
 
 export function createSocialService(getClient: () => Promise<Client>) {
@@ -20,6 +20,9 @@ export function createSocialService(getClient: () => Promise<Client>) {
     return { c, id };
   };
 
+  // La notification est un plus : son échec ne doit jamais faire échouer l'action.
+  const notify = async (c: Client, body: object) => { try { await c.functions?.invoke('notify', { body }); } catch { /* fonction absente ou hors ligne */ } };
+
   /** Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées. */
   async function publish(data: AppData, pins?: string[]): Promise<void> {
     const { c, id } = await mine();
@@ -28,6 +31,8 @@ export function createSocialService(getClient: () => Promise<Client>) {
     must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     if (!posts.length) return;
     must(await c.from('posts').upsert(posts.map((p) => ({ user_id: id, ...p })), { onConflict: 'user_id,id' }));
+    const latest = posts.reduce((a, b) => (b.post_date > a.post_date ? b : a));
+    if (Date.now() - Date.parse(latest.post_date) < 2 * 86400000) void notify(c, { kind: 'post', postId: latest.id });
     const known = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map((s) => s.id));
     const published = must(await c.from('posts').select('id').eq('user_id', id)) as { id: string }[] | null;
     const gone = (published ?? []).map((p) => p.id).filter((p) => !known.has(p));
@@ -45,6 +50,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
 
   async function load(): Promise<SocialModel> {
     const { c, id } = await mine();
+    const bellRows = ((await c.from('bells').select('friend_id')).data ?? []) as { friend_id: string }[];
     const [people, links, stats, posts, likes, comments, notes] = await Promise.all([
       c.rpc('people'),
       c.from('friendships').select('user_a,user_b,accepted'),
@@ -80,11 +86,11 @@ export function createSocialService(getClient: () => Promise<Client>) {
       id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
       kind: n.reply_to ? 'reply' : 'motivation', answered: answered.has(n.id),
     }));
-    return { me: id, people: persons, posts: feed, notes: received };
+    return { me: id, people: persons, posts: feed, notes: received, bells: bellRows.map((b) => b.friend_id) };
   }
 
   const actions: SocialActions = {
-    async ask(userId) { const { c, id } = await mine(); must(await c.from('friendships').insert({ user_a: id, user_b: userId })); },
+    async ask(userId) { const { c, id } = await mine(); must(await c.from('friendships').insert({ user_a: id, user_b: userId })); void notify(c, { kind: 'request', to: userId }); },
     async accept(userId) { const { c, id } = await mine(); must(await c.from('friendships').update({ accepted: true }).eq('user_a', userId).eq('user_b', id)); },
     // Refuser, annuler ou retirer : la ligne disparaît, quel que soit le sens.
     async remove(userId) {
@@ -95,15 +101,23 @@ export function createSocialService(getClient: () => Promise<Client>) {
     async like(post) {
       const { c, id } = await mine();
       const row = { post_user: post.userId, post_id: post.id, user_id: id };
-      must(post.likedBy.includes(id) ? await c.from('likes').delete().match(row) : await c.from('likes').insert(row));
+      if (post.likedBy.includes(id)) { must(await c.from('likes').delete().match(row)); return; }
+      must(await c.from('likes').insert(row));
+      void notify(c, { kind: 'like', postUser: post.userId, postId: post.id });
     },
     async comment(post, text) {
       const { c, id } = await mine();
       must(await c.from('comments').insert({ post_user: post.userId, post_id: post.id, user_id: id, body: text.slice(0, 500) }));
+      void notify(c, { kind: 'comment', postUser: post.userId, postId: post.id });
     },
     async motivate(userId, text, replyTo) {
       const { c, id } = await mine();
       must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: text.slice(0, 300), reply_to: replyTo ?? null }));
+      void notify(c, { kind: 'motivation', to: userId });
+    },
+    async bell(userId, on) {
+      const { c, id } = await mine();
+      must(on ? await c.from('bells').insert({ user_id: id, friend_id: userId }) : await c.from('bells').delete().eq('user_id', id).eq('friend_id', userId));
     },
     async friendsOf(userId) {
       const { c } = await mine();
@@ -111,6 +125,6 @@ export function createSocialService(getClient: () => Promise<Client>) {
     },
   };
 
-  return { publish, load, actions, signedIn: async () => !!(await me()).id };
+  return { publish, load, actions, client: getClient, signedIn: async () => !!(await me()).id };
 }
 export type SocialService = ReturnType<typeof createSocialService>;

@@ -12,7 +12,7 @@ const db = new PGlite();
 
 await db.exec(`
   create role anon nologin;
-  create role authenticated nologin;
+  create role authenticated nologin; create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as

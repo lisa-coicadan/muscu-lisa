@@ -109,12 +109,11 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
 }
 
 /** Les séances à publier : les plus récentes, muscu et cardio. */
-export function buildPosts(data: AppData): { id: string; post_date: string; data: PostData; visible: boolean }[] {
+export function buildPosts(data: AppData): { id: string; post_date: string; data: PostData }[] {
   const muscu = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
-    .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data), visible: !s.friendsHidden }));
+    .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data) }));
   const cardio = [...(data.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
     .map((c) => ({
-      visible: true,
       id: c.id,
       post_date: c.date,
       data: {
@@ -151,9 +150,8 @@ export function goalStreak(data: AppData, today: string): number {
   return streak;
 }
 
-/** Toutes les épingles que mes données permettent de calculer. Les séances privées n'y entrent pas. */
-export function availablePins(all: AppData, today = iso(new Date())): Pin[] {
-  const data: AppData = { ...all, sessions: all.sessions.filter((s) => !s.friendsHidden) };
+/** Toutes les épingles que mes données permettent de calculer. */
+export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && s.weight > 0);
   const top = bestSuccessfulSet(sets, e1rm);
   const heavy = sets.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);

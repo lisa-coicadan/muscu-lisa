@@ -63,6 +63,7 @@ export default defineConfig(() => ({
       injectRegister: false,
       includeAssets: ["favicon.ico"],
       workbox: {
+        importScripts: ["push-sw.js"],
         // Défaut de vite-plugin-pwa ("index.html") : ça fait intercepter TOUTE navigation
         // par le SW, qui sert alors le index.html précaché par le SW actuellement actif —
         // même un reload ou une réouverture d'icône, peu importe ce qu'il y a sur le

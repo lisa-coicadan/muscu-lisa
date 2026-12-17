@@ -10,7 +10,7 @@ import { sessionsBefore } from '@/lib/sessionOrder';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getLevel, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
-import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus, Lock, Users } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
 import LevelUpSparks from './LevelUpSparks';
 import EffortPicker from './EffortPicker';
@@ -65,7 +65,6 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // Partage entre amis : essayé sur la version « Muscu DEV » seulement.
   const sharing = currentChannel() === 'dev';
   const [caption, setCaption] = useState(session.friendCaption || '');
-  const [hidden, setHidden] = useState(!!session.friendsHidden);
   // Rattrapage : les exercices faits mais restés sans note pendant la séance.
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const unrated = useMemo(() => [...new Set(session.sets.map(s => s.exerciseId))].flatMap(id => {
@@ -76,7 +75,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // Revenir en arrière oublie ce qui a été modifié ici : on demande d'abord.
   const isDirty = !readOnly && (
     duration !== (session.duration || 0) || notes !== (session.notes || '')
-    || caption !== (session.friendCaption || '') || hidden !== !!session.friendsHidden
+    || caption !== (session.friendCaption || '')
     || mood.feeling !== session.feeling || String(mood.feelingReasons) !== String(session.feelingReasons)
     || Object.keys(ratings).length > 0
   );
@@ -262,7 +261,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     const rated = unrated.filter(u => ratings[u.id] !== undefined);
     onSave({
       ...session, ...mood, duration: duration || 60, notes,
-      ...(sharing && { friendCaption: caption.trim() || undefined, friendsHidden: hidden || undefined }),
+      ...(sharing && { friendCaption: caption.trim() || undefined }),
       ...(rated.length > 0 && {
         exerciseDifficulty: { ...session.exerciseDifficulty, ...ratings },
         sets: session.sets.map(s => {
@@ -439,16 +438,18 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       {!readOnly && (
         <>
           {sharing && (
-            <div className="mb-4 rounded-2xl border border-accent-blue/40 bg-card p-4">
-              <label htmlFor="summary-caption" className="mb-1.5 block text-sm font-semibold text-foreground">Légende pour les amis</label>
-              <textarea id="summary-caption" value={caption} maxLength={300} disabled={hidden} onChange={e => setCaption(e.target.value)}
-                placeholder="Un mot sur ta séance" className="w-full min-h-[64px] resize-none rounded-xl bg-secondary px-3 py-2.5 text-sm text-foreground outline-none disabled:opacity-40" />
-              <button type="button" aria-pressed={hidden} onClick={() => setHidden(h => !h)}
-                className={`touch-target mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold ${hidden ? 'text-primary' : 'text-accent-blue'}`}>
-                {hidden ? <Lock size={14} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />}
-                {hidden ? 'Privée : toi seulement' : 'Visible par mes amis'}
-              </button>
-            </div>
+            <>
+              <div className="mb-3 rounded-[22px] border border-accent-blue/30 bg-accent-blue/5 p-4">
+                <label htmlFor="summary-caption" className="mb-2 block text-lg font-semibold text-foreground">Légende pour les amis</label>
+                <textarea id="summary-caption" value={caption} rows={3} maxLength={300} onChange={e => setCaption(e.target.value)}
+                  placeholder="Raconte ta séance à tes potes" className="w-full resize-none rounded-[14px] bg-secondary px-3.5 py-3 text-base text-foreground outline-none" />
+              </div>
+              <div className="mb-4 rounded-[22px] border border-border p-4">
+                <label htmlFor="summary-notes" className="mb-2 block text-[13px] font-semibold text-muted-foreground">Ma note · pour moi seulement</label>
+                <textarea id="summary-notes" value={notes} rows={1} onChange={e => setNotes(e.target.value)}
+                  className="min-h-[48px] w-full resize-none rounded-[14px] bg-secondary px-3.5 py-3 text-base text-muted-foreground outline-none" />
+              </div>
+            </>
           )}
           <h2 className="mb-2 px-1 text-base font-bold text-foreground">Pour finir</h2>
           <div className="glass-card divide-y divide-border/70">
@@ -495,16 +496,18 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             </div>
 
             {/* Notes */}
-            <div className="p-4">
-              <label htmlFor="summary-notes" className="mb-1.5 block text-xs text-muted-foreground">{sharing ? 'Ma note · pour moi seulement' : 'Notes'}</label>
-              <textarea
-                id="summary-notes"
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                placeholder="Comment s'est passée la séance ?"
-                className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
-              />
-            </div>
+            {!sharing && (
+              <div className="p-4">
+                <label htmlFor="summary-notes" className="mb-1.5 block text-xs text-muted-foreground">Notes</label>
+                <textarea
+                  id="summary-notes"
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  placeholder="Comment s'est passée la séance ?"
+                  className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
+                />
+              </div>
+            )}
           </div>
         </>
       )}

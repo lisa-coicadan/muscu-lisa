@@ -7,7 +7,7 @@ import path from 'node:path';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const db = new PGlite();
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now(), instance_id uuid, aud text, role text, confirmation_token text, recovery_token text, email_change text, email_change_token_new text);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -80,6 +80,15 @@ check('Retiré des amis, B ne voit plus rien de A', (await rows(`select 1 from p
 await as(null, 'anon');
 await denied('Un visiteur sans compte est refusé sur l’annuaire', `select * from people()`);
 await denied('Un visiteur sans compte est refusé sur les séances', `select * from posts`);
+
+// Notifications : abonnements et cloches à soi seulement, journal réservé à la fonction d'envoi.
+await as(A);
+await db.query(`select save_subscription('https://push.test/a', 'k', 's')`);
+check('A voit son abonnement', (await rows('select 1 from push_subscriptions')).length === 1);
+await as(B);
+check('B ne voit pas l’abonnement de A', (await rows('select 1 from push_subscriptions')).length === 0);
+await denied('B ne peut pas écrire une cloche au nom de A', `insert into bells values ('${A}', '${B}')`);
+await denied('Le journal d’envoi est fermé aux comptes', `select * from push_log`);
 
 // Les faux profils s'installent sans erreur et deux fois de suite.
 await db.exec('reset role');

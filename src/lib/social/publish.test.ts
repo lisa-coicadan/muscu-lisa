@@ -41,7 +41,7 @@ describe('ce qui est publié aux amis', () => {
   });
 });
 
-describe('légende, séance privée et les 12 épingles', () => {
+describe('légende et les 12 épingles', () => {
   const run = { id: 'c', date: '2026-12-09', activityType: 'Course à pied' as const, durationMinutes: 26, distanceKm: 5 };
   const full: AppData = {
     ...data, weeklyGoal: 1, programs: [{ id: 'p', name: 'Full body', startedAt: '2026-11-30' }], activeProgramId: 'p', cardioSessions: [run],
@@ -60,9 +60,9 @@ describe('légende, séance privée et les 12 épingles', () => {
     });
   });
 
-  it('la légende part, la séance privée est marquée et n’alimente aucune épingle', () => {
-    const hidden: AppData = { ...full, sessions: [{ ...full.sessions[2], friendsHidden: true, friendCaption: ' Enfin ! ' }] };
-    expect(buildPosts(hidden)[0]).toMatchObject({ visible: false, data: { caption: 'Enfin !' } });
-    expect(availablePins(hidden, '2026-12-10').map((p) => p[0])).not.toContain('Meilleur 1RM estimé');
+  it('la légende part avec la séance, pas la note', () => {
+    const one: AppData = { ...full, sessions: [{ ...full.sessions[2], notes: 'secret', friendCaption: ' Enfin ! ' }] };
+    expect(buildPosts(one)[0]).toMatchObject({ data: { caption: 'Enfin !' } });
+    expect(JSON.stringify(buildPosts(one))).not.toContain('secret');
   });
 });

@@ -117,8 +117,10 @@ export interface FriendsScreensProps {
   pins: string[];
   onPins: (pins: string[]) => void;
   notice?: string;
-  /** Réglage des notifications par ami : affiché seulement avec les personnes inventées (pas encore branché). */
+  /** Réglage des notifications par ami. */
   bells?: boolean;
+  /** Notifications sur ce téléphone (vrais comptes seulement). */
+  push?: { state: 'on' | 'off' | 'denied' | 'unsupported'; enable: () => void };
   /** La page du compte (connexion, sauvegardes, données…), affichée dans « Mon compte ». */
   account?: (extra: ReactNode) => ReactNode;
   /** Vrai quand la page principale du compte est affichée : elle place alors mes amis sous la sauvegarde. */
@@ -130,7 +132,7 @@ export interface FriendsScreensProps {
   onAccountClosed?: () => void;
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed }: FriendsScreensProps) => {
   const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
   const back = () => {
@@ -144,7 +146,12 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
   const [period, setPeriod] = useState<'week' | 'last' | 'month'>('week');
   const [closed, setClosed] = useState<string>();
-  const [alerts, setAlerts] = useState<string[]>([]);
+  const [localAlerts, setAlerts] = useState<string[]>([]);
+  const alerts = actions.bell ? model.bells ?? [] : localAlerts;
+  const toggleBell = (id: string) => {
+    if (actions.bell) void actions.bell(id, !alerts.includes(id));
+    else setAlerts((a) => (a.includes(id) ? a.filter((n) => n !== id) : [...a, id]));
+  };
   const [failed, setFailed] = useState(false);
   const [writing, setWriting] = useState<{ who: Person; reply?: string } | null>(null);
   const [message, setMessage] = useState('');
@@ -403,7 +410,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     <Bell size={20} className="shrink-0 text-accent-blue" aria-hidden="true" />
                     <span className="flex-1"><b className="block text-foreground">Notifications de ses séances</b><span className={small}>Être averti quand {who.name} fait une séance</span></span>
                     <button type="button" role="switch" aria-checked={alerts.includes(who.id)} aria-label={`Notifications des séances de ${who.name}`}
-                      onClick={() => setAlerts((a) => (a.includes(who.id) ? a.filter((n) => n !== who.id) : [...a, who.id]))} className="flex min-h-11 items-center">
+                      onClick={() => toggleBell(who.id)} className="flex min-h-11 items-center">
                       <span className={`flex h-8 min-w-[52px] items-center rounded-full p-0.5 ${alerts.includes(who.id) ? 'justify-end bg-success' : 'justify-start bg-foreground/15'}`}><span className="h-7 w-7 rounded-full bg-foreground" /></span>
                     </button>
                   </div>
@@ -605,6 +612,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return (
           <>
             {!accountSub && <h1 className="mb-3 text-3xl font-bold text-foreground">Mon compte</h1>}
+            {!accountSub && push && (
+              <div className="glass-card mb-3 p-4">
+                {push.state === 'off'
+                  ? <button type="button" className={`${PINK} w-full`} onClick={push.enable}>Activer les notifications</button>
+                  : <p className={small}>{push.state === 'on' ? 'Notifications activées sur ce téléphone.' : push.state === 'denied' ? 'Notifications refusées : autorise-les dans les Réglages du téléphone.' : 'Pour les notifications, ajoute l’app à l’écran d’accueil puis ouvre-la depuis son icône.'}</p>}
+              </div>
+            )}
             {!accountReady && !accountSub && rows}
             {account?.(accountReady ? rows : null)}
           </>

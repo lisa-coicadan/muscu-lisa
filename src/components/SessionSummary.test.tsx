@@ -180,15 +180,16 @@ describe('récap — nouvelle présentation', () => {
 });
 
 describe('récap — partage entre amis (Muscu DEV)', () => {
-  it('enregistre la légende et le choix privé, à part de ma note', () => {
+  it('enregistre la légende à part de ma note, sans choix privé', () => {
     vi.stubEnv('VITE_APP_CHANNEL', 'dev');
     vi.spyOn(appChannel, 'currentChannel').mockReturnValue('dev');
     const onSave = vi.fn();
     render(<SessionSummary session={session('s2', '2026-09-08', [bench(40)])} previousSessions={[]} workoutTypes={[]} onSave={onSave} onBack={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: ' Enfin ! ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Visible par mes amis' }));
+    fireEvent.change(screen.getByLabelText('Ma note · pour moi seulement'), { target: { value: 'épaule raide' } });
+    expect(screen.queryByText(/Visible par mes amis|Privée/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
-    expect(onSave.mock.calls[0][0]).toMatchObject({ friendCaption: 'Enfin !', friendsHidden: true });
+    expect(onSave.mock.calls[0][0]).toMatchObject({ friendCaption: 'Enfin !', notes: 'épaule raide' });
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });

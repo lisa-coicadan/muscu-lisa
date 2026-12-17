@@ -1,0 +1,27 @@
+// Abonnement de cet appareil aux notifications. La clé ci-dessous est la clé PUBLIQUE ; la privée est un secret Supabase.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+const VAPID_PUBLIC = 'BGK5K6Mspm3X2paqRsgtrbNm-1gSZjkntEHz_agkrOjZKYeBXNpnGb9G_gOW8IXznnHCvIOqycebTp4rK1J9XBs';
+export type PushState = 'on' | 'off' | 'denied' | 'unsupported';
+
+const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+export async function pushState(): Promise<PushState> {
+  if (!supported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.getRegistration();
+  return Notification.permission === 'granted' && (await reg?.pushManager.getSubscription()) ? 'on' : 'off';
+}
+
+/** À appeler depuis un appui : l'iPhone n'ouvre sa question qu'à ce moment-là. */
+export async function enablePush(client: Pick<SupabaseClient, 'rpc'>): Promise<PushState> {
+  if (!supported()) return 'unsupported';
+  if ((await Notification.requestPermission()) !== 'granted') return pushState();
+  const reg = await navigator.serviceWorker.ready;
+  const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  const { endpoint, keys } = sub.toJSON();
+  const { error } = await client.rpc('save_subscription', { p_endpoint: endpoint, p_p256dh: keys!.p256dh, p_auth: keys!.auth });
+  if (error) throw error;
+  return 'on';
+}

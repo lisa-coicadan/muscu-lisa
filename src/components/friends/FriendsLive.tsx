@@ -4,6 +4,7 @@ import type { AppData } from '@/lib/types';
 import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { availablePins } from '@/lib/social/publish';
+import { enablePush, pushState, type PushState } from '@/lib/social/push';
 import { createSocialService, type SocialService } from '@/lib/social/service';
 import type { SocialActions, SocialModel } from '@/lib/social/model';
 import FriendsDemo, { type AccountProps } from './FriendsDemo';
@@ -27,6 +28,14 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
   const [model, setModel] = useState<SocialModel | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
   const [pins, setPins] = useState(readPins);
+  const [push, setPush] = useState<PushState>();
+  useEffect(() => {
+    if (state !== 'ready' || !service?.client) return;
+    pushState().then(async (s) => {
+      // Déjà autorisé : on rattache l'appareil au compte connecté.
+      setPush(s === 'on' ? await enablePush(await service.client()) : s);
+    }).catch(() => setPush(undefined));
+  }, [state, service]);
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -52,7 +61,7 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
     const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => { await fn(...args); await refresh(); };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
-      comment: then(a.comment), motivate: then(a.motivate), friendsOf: a.friendsOf,
+      comment: then(a.comment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell),
     };
   }, [service, refresh]);
 
@@ -60,7 +69,8 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
   if (state === 'error') return <FriendsDemo {...accountProps} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
   return (
-    <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps}
+    <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps} bells
+      push={push && { state: push, enable: async () => setPush(await enablePush(await service!.client())) }}
       onPins={(next) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* stockage plein */ } setPins(next); }} />
   );
 };

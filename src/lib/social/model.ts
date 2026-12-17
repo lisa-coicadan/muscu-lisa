@@ -45,7 +45,7 @@ export interface Note {
   /** Séance concernée (« auteur/id ») pour un j'aime ou un commentaire. */
   post?: string;
 }
-export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[] }
+export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; /** Amis dont je veux être averti des séances. */ bells?: string[] }
 
 export interface SocialActions {
   ask(userId: string): Promise<void>;
@@ -55,6 +55,7 @@ export interface SocialActions {
   comment(post: Post, text: string): Promise<void>;
   motivate(userId: string, text: string, replyTo?: string): Promise<void>;
   friendsOf(userId: string): Promise<string[]>;
+  bell?(userId: string, on: boolean): Promise<void>;
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
