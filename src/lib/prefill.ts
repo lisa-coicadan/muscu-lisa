@@ -39,7 +39,14 @@ export function lastPerformance(sessions: SessionLog[], typeId: string, name: st
   const own = session.sets.filter(s => s.exerciseName === name && !s.isTestMax);
   const working = own.filter(s => !s.isWarmup && !s.dropSetStage);
   const weights = working.map(s => (s.weight !== 0 || isBodyweightOptionalExercise(s.exerciseName) ? s.weight : undefined));
-  const notes = working.map(s => (s.failed ? `ratée (${s.reps} reps)` : s.completed ? undefined : 'non validée'));
+  // Validée avec moins de reps que prévu au démarrage : ratée aussi, sans rien à toucher.
+  const planned = session.plan?.find(p => p.exerciseId === own[0]?.exerciseId)?.reps ?? [];
+  const notes = working.map((s, i) => {
+    if (s.failed) return `ratée (${s.reps} reps)`;
+    if (!s.completed) return 'non validée';
+    const target = planned[i];
+    return target && !s.amrap && !s.timed && s.reps < target ? `ratée (${s.reps} reps sur ${target})` : undefined;
+  });
   // Validés ou non : un échauffement fait sans le cocher revient quand même.
   const warmups = own.filter(s => s.isWarmup && (s.completed || s.weight > 0)).map(s => ({ weight: s.weight, reps: s.reps }));
   const dropRatios: number[] = [];

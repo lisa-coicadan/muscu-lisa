@@ -27,6 +27,10 @@ describe('lastPerformance', () => {
     expect([0, 1, 2, 3].map(i => historyWeight(history, i))).toEqual([50, 60, 70, 70]);
     expect(history?.notes).toEqual([undefined, 'ratée (6 reps)', 'non validée']);
   });
+  it('compte comme ratée une série validée avec moins de reps que prévu', () => {
+    const made = { ...session('2026-01-01', [done(50, { reps: 8 }), done(50, { reps: 6 })]), plan: [{ exerciseId: 'a', name: 'A', reps: [8, 8] }] };
+    expect(lastPerformance([made], 't', 'A')?.notes).toEqual([undefined, 'ratée (6 reps sur 8)']);
+  });
   it('ignore les charges d’un deload, sauf s’il n’y a qu’elles', () => {
     const light = { ...session('2026-01-08', [done(40)]), isDeload: true };
     expect(lastPerformance([session('2026-01-01', [done(60)]), light], 't', 'A')?.weights).toEqual([60]);
