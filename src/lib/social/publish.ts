@@ -228,7 +228,7 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS): Stat
     sessions: data.sessions.length + cardio.length,
     tonnage: Math.round(tonnage),
     distanceKm: Math.round(cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0) * 10) / 10,
-    done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const })), ...cardio.map((c) => ({ d: c.date, k: 'c' as const }))]
+    done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const, t: s.endTime })), ...cardio.map((c) => ({ d: c.date, k: 'c' as const }))]
       .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 80),
     pins: availablePins(data).filter((p) => chosen.includes(p[0])).slice(0, 3),
   };

@@ -35,7 +35,8 @@ export interface Stats {
   sessions: number;
   tonnage: number;
   distanceKm: number;
-  done: { d: string; k: Kind }[];
+  /** `t` : heure de fin, pour départager une égalité. */
+  done: { d: string; k: Kind; t?: number }[];
   pins: Pin[];
 }
 
@@ -76,13 +77,20 @@ export function periodRange(period: 'week' | 'last' | 'month', now = new Date())
 export function periodEntries(model: SocialModel, period: 'week' | 'last' | 'month', now = new Date()): (PeriodEntry & { id: string })[] {
   const [from, to] = periodRange(period, now);
   const times = period === 'month' ? 4 : 1;
-  return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend')).map((p) => ({
-    id: p.id,
-    name: p.name,
-    muscuGoal: p.stats!.muscuGoal * times,
-    cardioGoal: p.stats!.cardioGoal * times,
-    done: p.stats!.done.filter((x) => x.d >= from && x.d <= to).sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.k),
-  }));
+  return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend')).map((p) => {
+    const done = p.stats!.done.filter((x) => x.d >= from && x.d <= to)
+      // Sans heure connue, la séance compte comme faite en fin de journée.
+      .map((x) => ({ k: x.k, t: x.t ?? Date.parse(`${x.d}T23:59:59`) }))
+      .sort((a, b) => a.t - b.t);
+    return {
+      id: p.id,
+      name: p.name,
+      muscuGoal: p.stats!.muscuGoal * times,
+      cardioGoal: p.stats!.cardioGoal * times,
+      done: done.map((x) => x.k),
+      since: done[done.length - 1]?.t,
+    };
+  });
 }
 
 /** Jours depuis la dernière séance ; null si aucune n'est connue. */

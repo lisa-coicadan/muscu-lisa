@@ -60,3 +60,13 @@ describe('petites règles de l’onglet Amis', () => {
     expect(togglePin([0, 1, 2], 1)).toEqual([0, 2]);
   });
 });
+
+describe('égalité au classement : le premier arrivé', () => {
+  const p = (name: string, since?: number): PeriodEntry => ({ name, done: ['m'], muscuGoal: 3, cardioGoal: 0, since });
+  it('la dernière séance la plus ancienne passe devant', () => {
+    expect(rank([p('Tard', 200), p('Tôt', 100)]).map((r) => r.name)).toEqual(['Tôt', 'Tard']);
+  });
+  it('une séance de plus est nécessaire pour doubler, pas pour égaler', () => {
+    expect(myChallenge([p('Moi', 200), p('Sam', 100)], 'Moi').title).toBe('Encore 1 séance de muscu');
+  });
+});

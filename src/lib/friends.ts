@@ -7,6 +7,8 @@ export interface PeriodEntry {
   done: Kind[];
   muscuGoal: number;
   cardioGoal: number;
+  /** Heure de la dernière séance de la période : à égalité, la plus ancienne passe devant. */
+  since?: number;
 }
 
 export interface Ranked extends PeriodEntry {
@@ -33,11 +35,12 @@ export function progress(e: PeriodEntry): Ranked {
 // Part de l'objectif accomplie : le surplus d'un type ne compense pas l'autre.
 const ratio = (r: Ranked) => (r.goal ? (r.goal - r.missingMuscu - r.missingCardio) / r.goal : 0);
 
-/** Objectif atteint d'abord (le plus gros devant), puis la plus grande part accomplie. */
+/** Objectif atteint d'abord (le plus gros devant), puis la plus grande part accomplie ; à égalité, le premier arrivé. */
 export function rank(entries: PeriodEntry[]): Ranked[] {
   return entries.map(progress).sort((a, b) =>
     Number(b.reached) - Number(a.reached)
-    || (a.reached ? b.goal - a.goal : ratio(b) - ratio(a) || b.goal - a.goal));
+    || (a.reached ? b.goal - a.goal : ratio(b) - ratio(a) || b.goal - a.goal)
+    || (a.since ?? Infinity) - (b.since ?? Infinity) || 0);
 }
 
 export function groupTotals(ranked: Ranked[]) {
@@ -65,7 +68,7 @@ export function myChallenge(entries: PeriodEntry[], name: string) {
   };
   const ahead = place > 1 ? now[place - 2].name : null;
   for (let n = 1; ahead && n <= todo.length; n++) {
-    const filled = entries.map((e) => (e.name !== name ? e : { ...e, done: [...e.done, ...todo.slice(0, n)] }));
+    const filled = entries.map((e) => (e.name !== name ? e : { ...e, done: [...e.done, ...todo.slice(0, n)], since: Date.now() }));
     const order = rank(filled).map((r) => r.name);
     if (order.indexOf(name) < order.indexOf(ahead)) return { place, title: `Encore ${label(todo.slice(0, n))}`, detail: `pour passer devant ${ahead}.` };
   }
