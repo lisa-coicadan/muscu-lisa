@@ -17,6 +17,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   // Page secondaire du compte ouverte : la flèche et le glissement reviennent d'abord à « Mon compte ».
   const subBack = useRef<(() => void) | null>(null);
   const [onSub, setOnSub] = useState(false);
+  const [onAccount, setOnAccount] = useState(false);
   const goBack = () => { if (subBack.current) subBack.current(); else setOpen(false); };
   const available = props.available ?? cloudAccountsAvailable();
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
@@ -27,9 +28,10 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   return (
     <>
     {trial && (
-      <FriendsLive data={props.data} accountBack={subBack} accountSub={onSub} startOnAccount={!!props.reconnect} account={(
+      <FriendsLive data={props.data} accountBack={subBack} accountSub={onSub} accountReady={onAccount} startOnAccount={!!props.reconnect} account={(extra) => (
         <div className="onb mt-3">
-          <AccountFlow {...props} allowSignup embedded hideTitle onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
+          <AccountFlow {...props} allowSignup embedded hideTitle extra={extra} onAccountView={setOnAccount}
+            onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
         </div>
       )} />
     )}

@@ -56,9 +56,9 @@ describe('onglet Amis en essai', () => {
   });
 
   it('« Mon compte » réunit les amis et le vrai compte', () => {
-    render(<FriendsDemo account={<p>page du compte</p>} />);
+    render(<FriendsDemo accountReady account={(extra) => <div><p>page du compte</p>{extra}</div>} />);
     click('Mon compte');
-    expect(screen.getByText('Mes amis')).toBeInTheDocument();
+    expect(screen.getByText(/Mes amis ·/)).toBeInTheDocument();
     expect(screen.getByText('page du compte')).toBeInTheDocument();
   });
 

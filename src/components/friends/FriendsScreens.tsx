@@ -1,10 +1,10 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
-import { Bell, ChevronLeft, Heart, MessageCircle, UserMinus, X } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pin as PinIcon, UserMinus, Users, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import {
-  groupTotals, lastActivityLabel, myChallenge, needsMotivation, rank, timeAgo, togglePin, type Ranked,
+  groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
 } from '@/lib/friends';
 import { daysSinceLast, notifications, periodEntries, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
 
@@ -25,7 +25,6 @@ const small = 'text-[13px] text-muted-foreground';
 const COLORS = ['bg-primary', 'bg-accent-blue', 'bg-accent-purple'];
 const colorOf = (id: string) => COLORS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
 const tonnes = (kg: number) => (kg >= 10000 ? `${Math.round(kg / 1000)} t` : `${kg.toLocaleString('fr-FR')} kg`);
-const dayLabel = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 const postKey = (p: Post) => `${p.userId}/${p.id}`;
 
 const Avatar = ({ who, big }: { who: Person; big?: boolean }) => (
@@ -34,11 +33,13 @@ const Avatar = ({ who, big }: { who: Person; big?: boolean }) => (
   </span>
 );
 
-// Or, argent, bronze pour les trois premiers.
-const MEDALS = ['bg-[#f5c542] text-background', 'bg-[#c9d1dc] text-background', 'bg-[#d08a4e] text-background'];
-const Medal = ({ place }: { place: number }) => (
-  <span aria-label={`Place ${place}`} className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[13px] font-bold ${MEDALS[place - 1] ?? 'text-muted-foreground'}`}>{place}</span>
-);
+// Médaille or, argent, bronze pour les trois premiers ; un simple numéro ensuite.
+const MEDALS = ['text-[#f5c542]', 'text-[#c9d1dc]', 'text-[#d08a4e]'];
+const Medal = ({ place }: { place: number }) => (place <= 3 ? (
+  <span className={`flex w-9 shrink-0 flex-col items-center text-xs font-bold ${MEDALS[place - 1]}`}>
+    <MedalIcon size={22} aria-hidden="true" />{place === 1 ? '1er' : `${place}e`}
+  </span>
+) : <span className="w-9 shrink-0 text-center text-base font-bold text-muted-foreground">{place}</span>);
 
 // Composant à part : son texte ne doit pas se perdre quand le reste de l'écran se redessine.
 const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Promise<boolean> }) => {
@@ -119,7 +120,9 @@ export interface FriendsScreensProps {
   /** Réglage des notifications par ami : affiché seulement avec les personnes inventées (pas encore branché). */
   bells?: boolean;
   /** La page du compte (connexion, sauvegardes, données…), affichée dans « Mon compte ». */
-  account?: ReactNode;
+  account?: (extra: ReactNode) => ReactNode;
+  /** Vrai quand la page principale du compte est affichée : elle place alors mes amis sous la sauvegarde. */
+  accountReady?: boolean;
   /** Retour d'une sous-page du compte, s'il y en a une d'ouverte. */
   accountBack?: MutableRefObject<(() => void) | null>;
   accountSub?: boolean;
@@ -127,7 +130,7 @@ export interface FriendsScreensProps {
   onAccountClosed?: () => void;
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, account, accountBack, accountSub, startOnAccount, onAccountClosed }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed }: FriendsScreensProps) => {
   const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
   const back = () => {
@@ -148,6 +151,15 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const [theirs, setTheirs] = useState<Record<string, string[]>>({});
 
   const view = stack[stack.length - 1];
+  // Un écran ouvert par-dessus : la page de dessous ne défile plus (sinon deux barres de défilement).
+  const covered = stack.length > 0;
+  useEffect(() => {
+    if (!covered) return;
+    const root = document.documentElement;
+    const before = [root.style.overflow, document.body.style.overflow];
+    root.style.overflow = document.body.style.overflow = 'hidden';
+    return () => { [root.style.overflow, document.body.style.overflow] = before; };
+  }, [covered]);
   const viewing = view?.name === 'friendsOf' ? view.who : undefined;
   useEffect(() => {
     if (viewing) actions.friendsOf(viewing).then((ids) => setTheirs((t) => ({ ...t, [viewing]: ids }))).catch(() => setFailed(true));
@@ -214,9 +226,22 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         {post.comments.length > shown.length && (
           <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`mt-2 min-h-11 ${small}`}>Voir les {post.comments.length} commentaires</button>
         )}
-        {shown.map((c, i) => (
-          <p key={i} className="mt-2 break-words text-sm text-foreground"><b>{person(c.userId).name}</b> {c.text} <span className={small}>· {timeAgo(c.at)}</span></p>
-        ))}
+        {shown.length > 0 && (
+          <ul aria-label="Commentaires" className="mt-3 space-y-2 border-t border-border/60 pt-3">
+            {shown.map((c, i) => {
+              const who = person(c.userId);
+              return (
+                <li key={i} className="flex items-start gap-2 animate-slide-up">
+                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold text-background ${colorOf(who.id)}`}>{who.name[0]?.toUpperCase()}</span>
+                  <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
+                    <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
+                    <p className="break-words text-sm text-foreground">{c.text}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </>
     );
   };
@@ -289,7 +314,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <span className="mt-3 flex justify-center gap-6">
             {top3.map((r, i) => (
               <span key={r.id} className="flex flex-col items-center gap-1 text-xs font-bold text-foreground">
-                <Avatar who={person(r.id)} /><span className="flex items-center gap-1"><Medal place={i + 1} />{r.name}</span>
+                <Avatar who={person(r.id)} /><Medal place={i + 1} />{r.name}
               </span>
             ))}
           </span>
@@ -304,7 +329,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const open = () => go({ name: 'session', post: postKey(post) });
         return (
           <div key={postKey(post)} className={`${card} mt-3 p-4 ${who.relation === 'me' ? '!border-accent-blue/60 !bg-accent-blue/10' : ''}`}>
-            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={dayLabel(post.date)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
+            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
             <button type="button" onClick={open} className="w-full text-left">
               <b className="block text-lg text-foreground">{post.data.title}</b>
               {post.data.caption && <span className="text-foreground">{post.data.caption}</span>}
@@ -332,7 +357,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const d = post.data;
         return (
           <>
-            <div className="-mx-4"><Row who={who} sub={dayLabel(post.date)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
+            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
             <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
             {d.caption && <p className="mt-1 text-foreground">{d.caption}</p>}
             <PostStats post={post} />
@@ -346,7 +371,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <div className="mt-3 flex items-center gap-2"><Like post={post} /></div>
             <Comments post={post} />
             <CommentForm id={`d-${postKey(post)}`} onSend={sendComment(post)} />
-            <p className={`mt-1 px-1 ${small}`}>{who.name === 'Toi' ? 'Visibles par tous tes amis' : `Visibles par tous les amis de ${who.name}`}</p>
             {d.blocks?.map((block, n) => (
               <div key={n} className={`${card} mt-2 p-4 ${block.superset ? '!border-primary/45' : ''}`}>
                 {block.superset && <p className="mb-2 text-[10px] font-bold tracking-wider text-primary">SUPERSET</p>}
@@ -399,7 +423,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 <h2 className={h2}>Séances</h2>
                 <div className={`${card} divide-y divide-border/60`}>
                   {model.posts.filter((p) => p.userId === who.id).slice(0, 10).map((p) => (
-                    <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}</b><span className={small}>{dayLabel(p.date)} ›</span></button>
+                    <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
                   ))}
                 </div>
                 <button type="button" className="mx-auto mt-4 flex min-h-11 items-center gap-2 font-semibold text-destructive"
@@ -558,22 +582,34 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </>
         );
       }
-      case 'account':
+      case 'account': {
+        const line = 'flex min-h-[48px] w-full items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60';
+        const tile = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg';
+        const rows = (
+          <div className="glass-card divide-y divide-border overflow-hidden">
+            <button type="button" onClick={() => go({ name: 'friends' })} className={`${line} py-3`}>
+              <span aria-hidden="true" className={`${tile} bg-primary/15 text-primary`}><Users size={18} /></span>
+              <span className="flex-1">
+                <b className="block text-lg">Mes amis · {friends.length}</b>
+                <span className="mt-1 flex -space-x-2">{friends.slice(0, 6).map((p) => <Avatar key={p.id} who={p} />)}</span>
+              </span>
+              <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+            </button>
+            <button type="button" onClick={() => go({ name: 'pins' })} className={line}>
+              <span aria-hidden="true" className={`${tile} bg-accent-purple/15 text-accent-purple`}><PinIcon size={18} /></span>
+              <span className="flex-1">Mes épingles</span>
+              <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+            </button>
+          </div>
+        );
         return (
           <>
-            {!accountSub && (
-              <>
-                <h1 className="mb-3 text-3xl font-bold text-foreground">Mon compte</h1>
-                <button type="button" onClick={() => go({ name: 'friends' })} className={`${card} w-full p-5 text-left`}>
-                  <span className="flex justify-between text-2xl font-bold text-foreground"><span>Mes amis</span><span>{friends.length} ›</span></span>
-                  <span className="mt-3 flex -space-x-2">{friends.slice(0, 6).map((p) => <Avatar key={p.id} who={p} />)}</span>
-                </button>
-                <button type="button" onClick={() => go({ name: 'pins' })} className={`${card} mt-3 flex min-h-14 w-full items-center justify-between px-4 text-left`}><b className="text-foreground">Mes épingles</b><span className={small}>›</span></button>
-              </>
-            )}
-            {account}
+            {!accountSub && <h1 className="mb-3 text-3xl font-bold text-foreground">Mon compte</h1>}
+            {!accountReady && !accountSub && rows}
+            {account?.(accountReady ? rows : null)}
           </>
         );
+      }
     }
   };
 
@@ -605,7 +641,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 animate-fade-in" onClick={() => setWriting(null)}>
           <div role="dialog" aria-modal="true" aria-label={`${writing.reply ? 'Répondre à' : 'Motiver'} ${writing.who.name}`} className="popup-card" onClick={(e) => e.stopPropagation()}>
             <h3 className="popup-title">{writing.reply ? 'Répondre à' : 'Motiver'} {writing.who.name}</h3>
-            <p className="popup-text">{writing.reply ? 'Une seule réponse, envoyée en notification' : 'Elle arrivera en haut de son onglet Amis'}</p>
+            {writing.reply && <p className="popup-text">Une seule réponse, envoyée en notification</p>}
             <textarea aria-label="Ton message" rows={3} value={message} maxLength={300} onChange={(e) => setMessage(e.target.value)} placeholder="Écris ton message" className="mt-3 w-full rounded-2xl bg-foreground/10 p-3 text-base text-foreground" />
             <div className="popup-actions">
               <button type="button" className="popup-main bg-primary text-primary-foreground disabled:opacity-40" disabled={!message.trim()} onClick={send}>Envoyer</button>

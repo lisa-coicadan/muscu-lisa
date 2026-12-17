@@ -3,7 +3,7 @@ import FriendsScreens, { type FriendsScreensProps } from './FriendsScreens';
 import { DEMO_PINS, useDemoSocial } from './demoFriends';
 
 /** L'onglet avec des personnes inventées : rien n'est envoyé ni enregistré. */
-export type AccountProps = Pick<FriendsScreensProps, 'account' | 'accountBack' | 'accountSub' | 'startOnAccount' | 'onAccountClosed'>;
+export type AccountProps = Pick<FriendsScreensProps, 'account' | 'accountReady' | 'accountBack' | 'accountSub' | 'startOnAccount' | 'onAccountClosed'>;
 
 const FriendsDemo = ({ notice = 'Essai : ces personnes et leurs séances sont inventées.', ...accountProps }: AccountProps & { notice?: string }) => {
   const { model, actions } = useDemoSocial();

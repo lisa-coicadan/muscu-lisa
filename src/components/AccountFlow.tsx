@@ -190,6 +190,9 @@ interface Props {
   /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
   embedded?: boolean;
   hideTitle?: boolean;
+  /** Ajout de l'hôte, placé juste sous l'état de la sauvegarde. */
+  extra?: React.ReactNode;
+  onAccountView?: (shown: boolean) => void;
   onRestore?: (cloud: AppData) => void;
   /** Page secondaire ouverte : donne à la feuille la fonction qui revient à « Mon compte » (null sur l'accueil du compte). */
   onSubPage?: (back: (() => void) | null) => void;
@@ -209,7 +212,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -335,6 +338,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     void svc.pendingRemovals?.(data).then((n) => { if (alive) setRemovals(n); });
     return () => { alive = false; };
   }, [view, svc, data]);
+
+  const onMain = view === 'account' || view === 'leave' || view === 'delete';
+  useEffect(() => { onAccountView?.(onMain); }, [onMain]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Depuis une page secondaire, la flèche de la feuille revient à « Mon compte ».
   useEffect(() => {
@@ -672,7 +678,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <ul className="glass-card divide-y divide-border text-sm leading-relaxed">
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={Database} />
-            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.{currentChannel() === 'dev' && ' Avec l’onglet Amis : tes amis, tes j’aime, tes commentaires, tes légendes et tes messages de motivation.'}</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={MapPin} />
@@ -681,7 +687,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <li className="flex gap-3 p-3">
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
-              <p className="text-muted-foreground">Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.</p></div>
+              <p className="text-muted-foreground">{currentChannel() === 'dev'
+                ? 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Toutes les personnes inscrites voient ton pseudo et ton nombre d’amis. Tes amis voient tes séances (exercices, séries, charges, durée, progression, légende), tes objectifs, tes totaux et tes épingles, sauf les séances que tu mets en privé. Jamais tes notes, ton ressenti, ton RPE ni tes pesées.'
+                : 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.'}</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={History} />
@@ -918,6 +926,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         </div>
         <button type="button" className={`${primaryBtn} !shadow-none`} disabled={busy} onClick={doSyncNow}>{busy && !sheetOpen ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       </div>
+      {extra}
       {!sheetOpen && <ErrorLine message={message} />}
       {info && <p role="status" className="text-sm text-success">{info}</p>}
       {removals > 0 && (

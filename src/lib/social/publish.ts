@@ -5,6 +5,7 @@ import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage
 import { comparisonKey } from '@/lib/statsPage';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { formatLoad } from '@/lib/formatLoad';
+import { goalForWeek } from '@/lib/goalHistory';
 import type { Pin, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
@@ -96,6 +97,8 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
   return {
     kind: 'm',
     title: session.workoutTypeName,
+    at: session.endTime ?? session.startTime ?? undefined,
+    caption: session.friendCaption?.trim().slice(0, 300) || undefined,
     duration: session.duration,
     reps: sets.filter((s) => !s.timed).reduce((n, s) => n + s.reps, 0),
     tonnage: Math.round(tonnage),
@@ -106,11 +109,12 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
 }
 
 /** Les séances à publier : les plus récentes, muscu et cardio. */
-export function buildPosts(data: AppData): { id: string; post_date: string; data: PostData }[] {
+export function buildPosts(data: AppData): { id: string; post_date: string; data: PostData; visible: boolean }[] {
   const muscu = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
-    .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data) }));
+    .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data), visible: !s.friendsHidden }));
   const cardio = [...(data.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
     .map((c) => ({
+      visible: true,
       id: c.id,
       post_date: c.date,
       data: {
@@ -125,29 +129,88 @@ export function buildPosts(data: AppData): { id: string; post_date: string; data
 
 const PIN_DEFAULTS = ['Meilleur 1RM estimé', 'Dernier record', 'Exercice favori'];
 
-/** Toutes les épingles que mes données permettent de calculer. */
-export function availablePins(data: AppData, today = new Date().toISOString().slice(0, 10)): Pin[] {
-  const sets = data.sessions.flatMap((s) => s.sets).filter((s) => done(s) && s.weight > 0);
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const monday = (date: string) => {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+};
+
+/** Semaines de suite où l'objectif muscu est atteint ; la semaine en cours ne compte que si elle l'est déjà. */
+export function goalStreak(data: AppData, today: string): number {
+  const week = monday(today);
+  let streak = 0;
+  for (let i = 0; i < 520; i++) {
+    const from = iso(week), to = iso(new Date(week.getFullYear(), week.getMonth(), week.getDate() + 6));
+    const count = data.sessions.filter((s) => s.date >= from && s.date <= to).length;
+    const reached = count > 0 && count >= goalForWeek(data, from);
+    if (reached) streak++;
+    else if (i > 0) break;
+    week.setDate(week.getDate() - 7);
+  }
+  return streak;
+}
+
+/** Toutes les épingles que mes données permettent de calculer. Les séances privées n'y entrent pas. */
+export function availablePins(all: AppData, today = iso(new Date())): Pin[] {
+  const data: AppData = { ...all, sessions: all.sessions.filter((s) => !s.friendsHidden) };
+  const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && s.weight > 0);
   const top = bestSuccessfulSet(sets, e1rm);
   const heavy = sets.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);
   const count = new Map<string, number>();
   data.sessions.forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
   const favorite = [...count].sort((a, b) => b[1] - a[1])[0];
+
   const recent = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS);
   let last: string | undefined;
+  let monthRecords = 0;
   for (const s of recent) {
-    const record = sessionPost(s, data).blocks?.flatMap((b) => b.items).find((x) => x.record);
-    if (record) { last = `${record.name} · ${record.lines[0]}`; break; }
+    const inMonth = s.date.startsWith(today.slice(0, 7));
+    if (last && !inMonth) continue;
+    const records = sessionPost(s, data).blocks?.flatMap((b) => b.items).filter((x) => x.record) ?? [];
+    if (inMonth) monthRecords += records.length;
+    if (!last && records[0]) last = `${records[0].name} · ${records[0].lines[0]}`;
   }
+
+  // Progression : charge maxi d'aujourd'hui contre celle d'il y a 3 mois, sur le mouvement qui a le plus monté.
+  const limit = new Date(`${today}T12:00:00`);
+  limit.setMonth(limit.getMonth() - 3);
+  const before = new Map<string, number>(), now = new Map<string, number>();
+  sets.forEach((s) => {
+    const key = comparisonKey(s);
+    if (s.date <= iso(limit)) before.set(key, Math.max(before.get(key) ?? 0, s.weight));
+    now.set(key, Math.max(now.get(key) ?? 0, s.weight));
+  });
+  const gain = [...before].map(([k, w]) => [k, now.get(k)! - w] as const).sort((a, b) => b[1] - a[1])[0];
+  const sbd = ['Squat', 'Développé couché', 'Soulevé de terre'].map((m) => now.get(m));
+
+  const program = data.programs?.find((p) => p.id === data.activeProgramId);
+  let programLabel: string | undefined;
+  if (program) {
+    const start = program.startedAt ?? data.sessions.filter((s) => s.programId === program.id).map((s) => s.date).sort()[0];
+    const week = start ? Math.floor((monday(today).getTime() - monday(start).getTime()) / 604800000 + 0.5) + 1 : 1;
+    programLabel = `${program.name} · semaine ${Math.max(1, week)}`;
+  }
+
   const cardio = data.cardioSessions ?? [];
   const month = cardio.filter((c) => c.date.startsWith(today.slice(0, 7))).reduce((n, c) => n + (c.distanceKm ?? 0), 0);
   const longest = cardio.reduce<(typeof cardio)[number] | undefined>((a, b) => ((b.distanceKm ?? 0) > (a?.distanceKm ?? 0) ? b : a), undefined);
+  const pace = cardio.filter((c) => c.activityType === 'Course à pied' && (c.distanceKm ?? 0) >= 1 && c.durationMinutes > 0)
+    .map((c) => ({ km: c.distanceKm!, sec: Math.round((c.durationMinutes * 60) / c.distanceKm!) })).sort((a, b) => a.sec - b.sec)[0];
+  const streak = goalStreak(data, today);
+
   const pins: (Pin | false | undefined)[] = [
     top && ['Meilleur 1RM estimé', `${top.exerciseName} · ${formatLoad(Math.round(e1rm(top)))} kg`],
     last !== undefined && ['Dernier record', last, true],
     favorite && ['Exercice favori', `${favorite[0]} · ${favorite[1]} fois`],
+    streak > 0 && ['Semaines d’objectif d’affilée', `${streak} semaine${streak > 1 ? 's' : ''}`],
     heavy && ['Charge la plus lourde', `${heavy.exerciseName} · ${formatLoad(heavy.weight)} kg`],
+    monthRecords > 0 && ['Records battus ce mois-ci', `${monthRecords} record${monthRecords > 1 ? 's' : ''}`, true],
+    gain && gain[1] > 0 && ['Progression sur 3 mois', `${gain[0]} · +${formatLoad(Math.round(gain[1] * 100) / 100)} kg`, true],
+    sbd.every(Boolean) && ['Total SBD', `${formatLoad(sbd.reduce((a, b) => a! + b!, 0)!)} kg`],
+    programLabel !== undefined && ['Programme en cours', programLabel],
     longest && ['Plus longue sortie', `${longest.activityType} · ${formatLoad(longest.distanceKm!)} km`],
+    pace && ['Meilleure allure', `${Math.floor(pace.sec / 60)}:${String(pace.sec % 60).padStart(2, '0')} / km sur ${formatLoad(pace.km)} km`],
     month > 0 && ['Distance ce mois-ci', `${formatLoad(Math.round(month * 10) / 10)} km`],
   ];
   return pins.filter(Boolean) as Pin[];

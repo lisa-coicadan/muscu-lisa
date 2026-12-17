@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import SessionSummary from './SessionSummary';
+import * as appChannel from '@/lib/appChannel';
 import { SessionLog, SetLog, WorkoutType } from '@/lib/types';
 
 const bench = (weight: number, failed?: boolean): SetLog =>
@@ -175,5 +176,20 @@ describe('récap — nouvelle présentation', () => {
     expect(screen.getByText(/kg soulevés/)).toHaveTextContent('61 min');
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer la séance/ }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ duration: 61 }));
+  });
+});
+
+describe('récap — partage entre amis (Muscu DEV)', () => {
+  it('enregistre la légende et le choix privé, à part de ma note', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
+    vi.spyOn(appChannel, 'currentChannel').mockReturnValue('dev');
+    const onSave = vi.fn();
+    render(<SessionSummary session={session('s2', '2026-09-08', [bench(40)])} previousSessions={[]} workoutTypes={[]} onSave={onSave} onBack={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: ' Enfin ! ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Visible par mes amis' }));
+    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(onSave.mock.calls[0][0]).toMatchObject({ friendCaption: 'Enfin !', friendsHidden: true });
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 });

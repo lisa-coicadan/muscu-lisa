@@ -232,6 +232,9 @@ export interface SessionLog {
   // Optional/sparse: only exercises she actually rated are present.
   exerciseDifficulty?: Record<string, number>;
   notes?: string;
+  // Partage entre amis : texte que les amis lisent, et séance gardée pour soi. Absents = visible, sans texte.
+  friendCaption?: string;
+  friendsHidden?: boolean;
   // Set at save time when this session's workoutTypeId was still pending in an active
   // deload (see src/lib/deload.ts) — surfaces the orange "Deload" highlight in Calendrier
   // for this specific day, independently of whatever deload state is active *now*.

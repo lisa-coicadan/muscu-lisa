@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type SetLog } from '@/lib/types';
-import { buildPosts, buildStats, sessionPost, setLines } from './publish';
+import { availablePins, buildPosts, buildStats, sessionPost, setLines } from './publish';
 import { daysSinceLast, periodRange } from './model';
 
 const set = (o: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 100, completed: true, ...o });
@@ -38,5 +38,31 @@ describe('ce qui est publié aux amis', () => {
     expect(periodRange('last', jeudi)).toEqual(['2026-12-07', '2026-12-13']);
     expect(periodRange('month', jeudi)).toEqual(['2026-12-01', '2026-12-31']);
     expect(daysSinceLast({ id: 'a', name: 'a', friendCount: 0, relation: 'me', stats: buildStats(data) }, jeudi)).toBe(9);
+  });
+});
+
+describe('légende, séance privée et les 12 épingles', () => {
+  const run = { id: 'c', date: '2026-12-09', activityType: 'Course à pied' as const, durationMinutes: 26, distanceKm: 5 };
+  const full: AppData = {
+    ...data, weeklyGoal: 1, programs: [{ id: 'p', name: 'Full body', startedAt: '2026-11-30' }], activeProgramId: 'p', cardioSessions: [run],
+    sessions: [
+      session('0', '2026-08-01', [set({ weight: 90 }), set({ exerciseName: 'Développé couché', weight: 60 }), set({ exerciseName: 'Soulevé de terre', weight: 120 })]),
+      ...data.sessions,
+    ],
+  };
+
+  it('les 12 épingles sont calculées', () => {
+    const pins = availablePins(full, '2026-12-10');
+    expect(pins).toHaveLength(12);
+    expect(Object.fromEntries(pins.map((p) => [p[0], p[1]]))).toMatchObject({
+      'Semaines d’objectif d’affilée': '2 semaines', 'Total SBD': '290 kg', 'Progression sur 3 mois': 'Squat · +20 kg',
+      'Meilleure allure': '5:12 / km sur 5 km', 'Programme en cours': 'Full body · semaine 2',
+    });
+  });
+
+  it('la légende part, la séance privée est marquée et n’alimente aucune épingle', () => {
+    const hidden: AppData = { ...full, sessions: [{ ...full.sessions[2], friendsHidden: true, friendCaption: ' Enfin ! ' }] };
+    expect(buildPosts(hidden)[0]).toMatchObject({ visible: false, data: { caption: 'Enfin !' } });
+    expect(availablePins(hidden, '2026-12-10').map((p) => p[0])).not.toContain('Meilleur 1RM estimé');
   });
 });

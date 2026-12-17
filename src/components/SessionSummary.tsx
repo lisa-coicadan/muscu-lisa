@@ -1,3 +1,4 @@
+import { currentChannel } from '@/lib/appChannel';
 import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
@@ -9,7 +10,7 @@ import { sessionsBefore } from '@/lib/sessionOrder';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getLevel, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
-import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus, Lock, Users } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
 import LevelUpSparks from './LevelUpSparks';
 import EffortPicker from './EffortPicker';
@@ -61,6 +62,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   const [duration, setDuration] = useState(session.duration || 0);
   const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
+  // Partage entre amis : essayé sur la version « Muscu DEV » seulement.
+  const sharing = currentChannel() === 'dev';
+  const [caption, setCaption] = useState(session.friendCaption || '');
+  const [hidden, setHidden] = useState(!!session.friendsHidden);
   // Rattrapage : les exercices faits mais restés sans note pendant la séance.
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const unrated = useMemo(() => [...new Set(session.sets.map(s => s.exerciseId))].flatMap(id => {
@@ -71,6 +76,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // Revenir en arrière oublie ce qui a été modifié ici : on demande d'abord.
   const isDirty = !readOnly && (
     duration !== (session.duration || 0) || notes !== (session.notes || '')
+    || caption !== (session.friendCaption || '') || hidden !== !!session.friendsHidden
     || mood.feeling !== session.feeling || String(mood.feelingReasons) !== String(session.feelingReasons)
     || Object.keys(ratings).length > 0
   );
@@ -256,6 +262,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     const rated = unrated.filter(u => ratings[u.id] !== undefined);
     onSave({
       ...session, ...mood, duration: duration || 60, notes,
+      ...(sharing && { friendCaption: caption.trim() || undefined, friendsHidden: hidden || undefined }),
       ...(rated.length > 0 && {
         exerciseDifficulty: { ...session.exerciseDifficulty, ...ratings },
         sets: session.sets.map(s => {
@@ -431,6 +438,18 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
       {!readOnly && (
         <>
+          {sharing && (
+            <div className="mb-4 rounded-2xl border border-accent-blue/40 bg-card p-4">
+              <label htmlFor="summary-caption" className="mb-1.5 block text-sm font-semibold text-foreground">Légende pour les amis</label>
+              <textarea id="summary-caption" value={caption} maxLength={300} disabled={hidden} onChange={e => setCaption(e.target.value)}
+                placeholder="Un mot sur ta séance" className="w-full min-h-[64px] resize-none rounded-xl bg-secondary px-3 py-2.5 text-sm text-foreground outline-none disabled:opacity-40" />
+              <button type="button" aria-pressed={hidden} onClick={() => setHidden(h => !h)}
+                className={`touch-target mt-1 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold ${hidden ? 'text-primary' : 'text-accent-blue'}`}>
+                {hidden ? <Lock size={14} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />}
+                {hidden ? 'Privée : toi seulement' : 'Visible par mes amis'}
+              </button>
+            </div>
+          )}
           <h2 className="mb-2 px-1 text-base font-bold text-foreground">Pour finir</h2>
           <div className="glass-card divide-y divide-border/70">
             <div className="p-4">
@@ -477,7 +496,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
             {/* Notes */}
             <div className="p-4">
-              <label htmlFor="summary-notes" className="mb-1.5 block text-xs text-muted-foreground">Notes</label>
+              <label htmlFor="summary-notes" className="mb-1.5 block text-xs text-muted-foreground">{sharing ? 'Ma note · pour moi seulement' : 'Notes'}</label>
               <textarea
                 id="summary-notes"
                 value={notes}

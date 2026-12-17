@@ -41,6 +41,10 @@ describe('petites règles de l’onglet Amis', () => {
     expect(timeAgo(now - 12 * 60_000, now)).toBe('il y a 12 min');
     expect(timeAgo(now - 3 * 3_600_000, now)).toBe('il y a 3 h');
     expect(timeAgo(now - 2 * 86_400_000, now)).toBe('il y a 2 j');
+    expect(timeAgo(now - 65 * 60_000, now)).toBe('il y a 2 h');
+    expect(timeAgo(now - 10 * 86_400_000, now)).toBe('il y a 2 sem.');
+    expect(timeAgo(now - 70 * 86_400_000, now)).toBe('il y a 3 mois');
+    expect(timeAgo(now - 400 * 86_400_000, now)).toBe('il y a 2 ans');
   });
 
   it('« Motiver » après plus de 7 jours seulement', () => {

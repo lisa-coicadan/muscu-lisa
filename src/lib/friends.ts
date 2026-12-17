@@ -73,12 +73,29 @@ export function myChallenge(entries: PeriodEntry[], name: string) {
   };
 }
 
+/** Une seule unité, arrondie au supérieur : « il y a 2 h » pour 1 h 05. */
 export function timeAgo(then: number, now = Date.now()): string {
-  const min = Math.floor((now - then) / 60000);
+  const min = (now - then) / 60000;
   if (min < 1) return 'à l’instant';
-  if (min < 60) return `il y a ${min} min`;
-  if (min < 1440) return `il y a ${Math.floor(min / 60)} h`;
-  return `il y a ${Math.floor(min / 1440)} j`;
+  if (min <= 59) return `il y a ${Math.ceil(min)} min`;
+  const hours = min / 60;
+  if (hours <= 23) return `il y a ${Math.ceil(hours)} h`;
+  const days = hours / 24;
+  if (days <= 6) return `il y a ${Math.ceil(days)} j`;
+  if (days <= 28) return `il y a ${Math.ceil(days / 7)} sem.`;
+  if (days <= 330) return `il y a ${Math.ceil(days / 30)} mois`;
+  const years = Math.ceil(days / 365);
+  return `il y a ${years} an${years > 1 ? 's' : ''}`;
+}
+
+/** Date d'une séance dans le fil : précise à l'heure près si elle est connue, sinon au jour. */
+export function postAge(date: string, at?: number, now = Date.now()): string {
+  if (at) return timeAgo(at, now);
+  const today = new Date(now);
+  const days = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(`${date}T00:00:00`).getTime()) / 86400000);
+  if (days <= 0) return 'aujourd’hui';
+  if (days === 1) return 'hier';
+  return timeAgo(now - days * 86400000, now);
 }
 
 export const lastActivityLabel = (days: number) =>

@@ -14,6 +14,8 @@ export interface PostData {
   kind: Kind;
   title: string;
   caption?: string;
+  /** Heure de fin de la séance, quand elle est connue. */
+  at?: number;
   duration?: number;
   reps?: number;
   tonnage?: number;
