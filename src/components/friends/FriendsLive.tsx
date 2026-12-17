@@ -17,6 +17,15 @@ const readPins = (): string[] => {
 };
 const defaultService = () => (cloudAccountsAvailable() && hasStoredAccountSession() ? createSocialService(() => getSupabase()) : null);
 
+// Dernier affichage gardé sur le téléphone : l'onglet s'ouvre tout de suite, puis se met à jour.
+const CACHE_KEY = 'friends-cache';
+const readCache = (): SocialModel | null => {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? '') as SocialModel; } catch { return null; }
+};
+const writeCache = (model: SocialModel | null) => {
+  try { if (model) localStorage.setItem(CACHE_KEY, JSON.stringify(model)); else localStorage.removeItem(CACHE_KEY); } catch { /* stockage plein */ }
+};
+
 type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null };
 
 const FriendsLive = ({ data, service: given, ...account }: Props) => {
@@ -25,7 +34,7 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const service = useMemo(() => (given !== undefined ? given : defaultService()), [given, visit]);
   const accountProps = { ...account, onAccountClosed: () => setVisit((v) => v + 1) };
-  const [model, setModel] = useState<SocialModel | null>(null);
+  const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
   const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
   const [pins, setPins] = useState(readPins);
   const [push, setPush] = useState<PushState>();
@@ -41,17 +50,21 @@ const FriendsLive = ({ data, service: given, ...account }: Props) => {
 
   const refresh = useCallback(async () => {
     if (!service) return;
-    setModel(await service.load());
+    const next = await service.load();
+    writeCache(next);
+    setModel(next);
     setState('ready');
   }, [service]);
 
   useEffect(() => {
     let live = true;
     (async () => {
-      if (!service || !(await service.signedIn())) { if (live) setState('out'); return; }
+      if (!service || !(await service.signedIn())) { writeCache(null); if (live) { setModel(null); setState('out'); } return; }
+      await refresh();
+      // L'envoi de mes séances ne retarde plus l'affichage.
       await service.publish(dataRef.current, pins);
       if (live) await refresh();
-    })().catch(() => { if (live) setState('error'); });
+    })().catch(() => { if (live && !readCache()) setState('error'); });
     return () => { live = false; };
   }, [service, refresh, pins, data.sessions, data.cardioSessions]);
 

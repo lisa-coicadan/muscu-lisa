@@ -15,6 +15,8 @@ export interface Db {
 // Le titre dit qui a fait quoi ; le texte donne le détail. L'iPhone ajoute lui-même « from <nom de l'app> ».
 export interface Push { to: string[]; key: string; title: string; body: string }
 
+const quote = (text: string) => `« ${text.slice(0, 120)} »`;
+
 export async function plan(me: string, name: string, e: Event, db: Db, now = new Date()): Promise<Push | null> {
   switch (e.kind) {
     case 'like':
@@ -22,11 +24,11 @@ export async function plan(me: string, name: string, e: Event, db: Db, now = new
       return { to: [e.postUser], key: `like:${me}:${e.postUser}:${e.postId}`, title: `${name} a aimé ta séance`, body: (await db.post(e.postUser, e.postId))?.data?.title ?? '' };
     case 'comment': {
       const c = e.postUser === me ? null : await db.lastComment(me, e.postUser, e.postId);
-      return c && { to: [e.postUser], key: `comment:${c.id}`, title: `${name} a commenté ta séance`, body: c.body.slice(0, 120) };
+      return c && { to: [e.postUser], key: `comment:${c.id}`, title: `${name} a commenté ta séance`, body: quote(c.body) };
     }
     case 'motivation': {
       const m = await db.lastMotivation(me, e.to);
-      return m && { to: [e.to], key: `motivation:${m.id}`, title: `${name} ${m.reply_to ? 't’a répondu' : 'te motive'}`, body: m.body.slice(0, 120) };
+      return m && { to: [e.to], key: `motivation:${m.id}`, title: `${name} ${m.reply_to ? 't’a répondu' : 'te motive'}`, body: quote(m.body) };
     }
     case 'request':
       if (!(await db.requestPending(me, e.to))) return null;

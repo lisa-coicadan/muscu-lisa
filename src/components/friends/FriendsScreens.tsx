@@ -27,8 +27,8 @@ const colorOf = (id: string) => COLORS[[...id].reduce((n, c) => n + c.charCodeAt
 const tonnes = (kg: number) => (kg >= 10000 ? `${Math.round(kg / 1000)} t` : `${kg.toLocaleString('fr-FR')} kg`);
 const postKey = (p: Post) => `${p.userId}/${p.id}`;
 
-const Avatar = ({ who, big }: { who: Person; big?: boolean }) => (
-  <span aria-hidden="true" className={`shrink-0 rounded-full grid place-items-center font-bold text-background ${colorOf(who.id)} ${big ? 'h-20 w-20 text-3xl' : 'h-11 w-11'}`}>
+const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?: boolean }) => (
+  <span aria-hidden="true" className={`shrink-0 rounded-full grid place-items-center font-bold text-background ${colorOf(who.id)} ${big ? 'h-20 w-20 text-3xl' : mini ? 'h-8 w-8 text-xs' : 'h-11 w-11'}`}>
     {who.name[0]?.toUpperCase()}
   </span>
 );
@@ -245,7 +245,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                   <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold text-background ${colorOf(who.id)}`}>{who.name[0]?.toUpperCase()}</span>
                   <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
                     <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
-                    <p className="break-words text-sm text-foreground">{c.text}</p>
+                    <p className="break-words text-sm text-foreground">« {c.text} »</p>
                   </div>
                 </li>
               );
@@ -260,7 +260,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const NoteCard = ({ n, onClose }: { n: Note; onClose?: () => void }) => {
     const who = person(n.userId);
     if (n.kind === 'like' || n.kind === 'comment' || n.kind === 'request') {
-      const label = n.kind === 'like' ? `a aimé ta séance ${n.text}` : n.kind === 'comment' ? `a commenté : « ${n.text} »` : 'veut devenir ton ami';
+      const label = n.kind === 'like' ? `a aimé ta séance « ${n.text} »` : n.kind === 'comment' ? `a commenté : « ${n.text} »` : 'veut devenir ton ami';
       return (
         <div className={card}>
           <Row who={who} title={<span className="font-normal"><b>{who.name}</b> {label}</span>} sub={n.at ? timeAgo(n.at) : undefined}
@@ -321,13 +321,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {challenge && (
         <button type="button" onClick={() => go({ name: 'week' })} className={`${card} mt-3 w-full p-4 text-left`}>
           <span className="block text-lg font-bold text-foreground">Classement de la semaine</span>
-          <span className="mt-3 flex items-end justify-center gap-2">
+          <span className="mt-2 flex items-end justify-center gap-2">
             {[1, 0, 2].filter((i) => top3[i]).map((i) => (
-              <span key={top3[i].id} className="flex w-20 flex-col items-center gap-1 text-xs font-bold text-foreground">
-                <Avatar who={person(top3[i].id)} />
+              <span key={top3[i].id} className="flex w-16 flex-col items-center gap-0.5 text-xs font-bold text-foreground">
+                <Avatar who={person(top3[i].id)} small />
                 <span className="max-w-full truncate">{top3[i].name}</span>
                 <span className="sr-only">{i === 0 ? '1er' : `${i + 1}e`}</span>
-                <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-xl bg-secondary text-2xl ${['h-16', 'h-12', 'h-9'][i]} ${MEDALS[i]}`}>{i + 1}</span>
+                <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-lg bg-secondary text-base ${['h-8', 'h-6', 'h-5'][i]} ${MEDALS[i]}`}>{i + 1}</span>
               </span>
             ))}
           </span>
@@ -345,7 +345,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
             <button type="button" onClick={open} className="w-full text-left">
               <b className="block text-lg text-foreground">{post.data.title}</b>
-              {post.data.caption && <span className="text-foreground">{post.data.caption}</span>}
+              {post.data.caption && <span className="text-foreground">« {post.data.caption} »</span>}
               <PostStats post={post} />
               {post.data.record && <span className="mt-3 block text-sm font-semibold text-success">★ Record : {post.data.record}</span>}
             </button>
@@ -372,7 +372,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <>
             <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
             <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
-            {d.caption && <p className="mt-1 text-foreground">{d.caption}</p>}
+            {d.caption && <p className="mt-1 text-foreground">« {d.caption} »</p>}
             <PostStats post={post} />
             {d.compare && (
               <p className={`${card} mt-3 whitespace-nowrap px-3 py-3 text-[13px] font-semibold text-foreground`}>

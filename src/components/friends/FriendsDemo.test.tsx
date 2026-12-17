@@ -36,7 +36,7 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText('Commentaire')[0], { target: { value: 'Joli' } });
     click('Envoyer');
-    expect((await screen.findAllByText('Joli')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('« Joli »')).length).toBeGreaterThan(0);
   });
 
   it('accepter une demande retire le bouton des demandes', () => {
@@ -68,13 +68,13 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByRole('dialog', { name: 'Qui a aimé' })).toHaveTextContent('Noa');
     click('Fermer');
     click('Notifications');
-    expect(screen.getAllByText(/a aimé ta séance Jambes/).length).toBe(2);
+    expect(screen.getAllByText(/a aimé ta séance « Jambes »/).length).toBe(2);
   });
 
   it('ma séance se distingue ; les commentaires sont visibles dans le fil', () => {
     render(<FriendsDemo />);
     expect(screen.getByText('Ta séance')).toBeInTheDocument();
-    expect(screen.getByText('Le développé couché monte bien !')).toBeInTheDocument();
+    expect(screen.getByText('« Le développé couché monte bien ! »')).toBeInTheDocument();
   });
 });
 

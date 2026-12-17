@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import FriendsLive from './FriendsLive';
 import { DEFAULT_APP_DATA } from '@/lib/types';
@@ -21,6 +21,20 @@ const fake = (over: Partial<SocialService> = {}) => ({
 const view = (service: SocialService) => render(<FriendsLive data={DEFAULT_APP_DATA} service={service} />);
 
 describe('onglet Amis relié aux comptes', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('rouvert : s’affiche tout de suite, sans attendre la base ; déconnecté, la copie est effacée', async () => {
+    const first = view(fake());
+    await screen.findByRole('button', { name: /Demandes d’ami/ });
+    first.unmount();
+    const second = view(fake({ load: () => new Promise<SocialModel>(() => {}) }));
+    expect(screen.getByRole('button', { name: /Demandes d’ami/ })).toBeInTheDocument();
+    second.unmount();
+    view(fake({ signedIn: async () => false }));
+    expect(await screen.findByText(/Connecte-toi/)).toBeInTheDocument();
+    expect(localStorage.getItem('friends-cache')).toBeNull();
+  });
+
   it('connecté : publie mon résumé, montre les vraies personnes, et « Accepter » part à la base', async () => {
     const service = fake();
     view(service);
