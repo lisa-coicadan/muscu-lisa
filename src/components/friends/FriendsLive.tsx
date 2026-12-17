@@ -6,7 +6,7 @@ import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { availablePins } from '@/lib/social/publish';
 import { createSocialService, type SocialService } from '@/lib/social/service';
 import type { SocialActions, SocialModel } from '@/lib/social/model';
-import FriendsDemo from './FriendsDemo';
+import FriendsDemo, { type AccountProps } from './FriendsDemo';
 import FriendsScreens from './FriendsScreens';
 
 const PINS_KEY = 'friends-pins';
@@ -16,11 +16,14 @@ const readPins = (): string[] => {
 };
 const defaultService = () => (cloudAccountsAvailable() && hasStoredAccountSession() ? createSocialService(() => getSupabase()) : null);
 
-interface Props { data: AppData; onAccount: () => void; accountOpen: boolean; service?: SocialService | null }
+type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null };
 
-const FriendsLive = ({ data, onAccount, accountOpen, service: given }: Props) => {
+const FriendsLive = ({ data, service: given, ...account }: Props) => {
   // Recréé à la fermeture de « Mon compte » : on vient peut-être de se connecter ou déconnecter.
-  const service = useMemo(() => (given !== undefined ? given : accountOpen ? null : defaultService()), [given, accountOpen]);
+  const [visit, setVisit] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const service = useMemo(() => (given !== undefined ? given : defaultService()), [given, visit]);
+  const accountProps = { ...account, onAccountClosed: () => setVisit((v) => v + 1) };
   const [model, setModel] = useState<SocialModel | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
   const [pins, setPins] = useState(readPins);
@@ -53,11 +56,11 @@ const FriendsLive = ({ data, onAccount, accountOpen, service: given }: Props) =>
     };
   }, [service, refresh]);
 
-  if (state === 'out') return <FriendsDemo onAccount={onAccount} notice="Essai : ces personnes sont inventées. Connecte-toi dans « Mon compte » pour le vrai partage." />;
-  if (state === 'error') return <FriendsDemo onAccount={onAccount} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
+  if (state === 'out') return <FriendsDemo {...accountProps} notice="Essai : ces personnes sont inventées. Connecte-toi dans « Mon compte » pour le vrai partage." />;
+  if (state === 'error') return <FriendsDemo {...accountProps} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
   return (
-    <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} onAccount={onAccount}
+    <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps}
       onPins={(next) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* stockage plein */ } setPins(next); }} />
   );
 };

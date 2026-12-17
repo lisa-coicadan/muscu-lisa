@@ -18,7 +18,7 @@ const fake = (over: Partial<SocialService> = {}) => ({
   actions: { accept: vi.fn(async () => {}), friendsOf: async () => [] },
   ...over,
 }) as unknown as SocialService;
-const view = (service: SocialService) => render(<FriendsLive data={DEFAULT_APP_DATA} accountOpen={false} onAccount={() => {}} service={service} />);
+const view = (service: SocialService) => render(<FriendsLive data={DEFAULT_APP_DATA} service={service} />);
 
 describe('onglet Amis relié aux comptes', () => {
   it('connecté : publie mon résumé, montre les vraies personnes, et « Accepter » part à la base', async () => {

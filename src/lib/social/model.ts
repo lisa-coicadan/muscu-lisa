@@ -36,8 +36,13 @@ export interface Stats {
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
 export interface Person { id: string; name: string; friendCount: number; relation: Relation; stats?: Stats }
 export interface Comment { userId: string; text: string; at: number }
-export interface Post { userId: string; id: string; date: string; data: PostData; likes: number; liked: boolean; comments: Comment[] }
-export interface Note { id: string; userId: string; text: string; at: number; kind: 'motivation' | 'reply'; answered?: boolean }
+export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
+export interface Note {
+  id: string; userId: string; text: string; at: number; answered?: boolean;
+  kind: 'motivation' | 'reply' | 'like' | 'comment' | 'request';
+  /** Séance concernée (« auteur/id ») pour un j'aime ou un commentaire. */
+  post?: string;
+}
 export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[] }
 
 export interface SocialActions {
@@ -78,4 +83,17 @@ export function daysSinceLast(p: Person, now = new Date()): number | null {
   const last = p.stats?.done.reduce((a, b) => (b.d > a ? b.d : a), '');
   if (!last) return null;
   return Math.max(0, Math.round((Date.parse(iso(now)) - Date.parse(last)) / 86400000));
+}
+
+/** Tout ce qui me concerne, le plus récent d'abord : motivations, réponses, j'aime et commentaires sur mes séances, demandes. */
+export function notifications(model: SocialModel): Note[] {
+  const mine = model.posts.filter((p) => p.userId === model.me);
+  const social: Note[] = mine.flatMap((p) => {
+    const key = `${p.userId}/${p.id}`;
+    return [
+      ...p.likedBy.filter((u) => u !== model.me).map((u): Note => ({ id: `l-${key}-${u}`, userId: u, kind: 'like', post: key, text: p.data.title, at: p.likedAt?.[u] ?? Date.parse(p.date) })),
+      ...p.comments.filter((c) => c.userId !== model.me).map((c, i): Note => ({ id: `c-${key}-${i}`, userId: c.userId, kind: 'comment', post: key, text: c.text, at: c.at })),
+    ];
+  });
+  return [...model.notes, ...social].sort((a, b) => b.at - a.at);
 }

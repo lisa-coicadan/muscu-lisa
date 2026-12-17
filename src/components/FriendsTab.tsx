@@ -26,7 +26,13 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   if (props.isDemoMode || (!trial && !props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
     <>
-    {trial && <FriendsLive data={props.data} accountOpen={open} onAccount={() => setOpen(true)} />}
+    {trial && (
+      <FriendsLive data={props.data} accountBack={subBack} accountSub={onSub} startOnAccount={!!props.reconnect} account={(
+        <div className="onb mt-3">
+          <AccountFlow {...props} allowSignup embedded hideTitle onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
+        </div>
+      )} />
+    )}
     {!trial && (
     <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade">
       <div className="relative z-10 flex justify-end">
@@ -48,7 +54,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
       </div>
     </div>
     )}
-      {open && (
+      {!trial && open && (
         <SwipeBackScreen
           className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
           onClose={goBack}

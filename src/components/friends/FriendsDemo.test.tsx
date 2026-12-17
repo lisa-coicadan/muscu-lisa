@@ -19,10 +19,10 @@ describe('onglet Amis en essai', () => {
   });
 
   it('une motivation fermée reste dans la liste, et on peut y répondre', () => {
-    render(<FriendsDemo onAccount={() => {}} />);
+    render(<FriendsDemo />);
     click('Fermer');
     expect(screen.queryByText('Sam te motive')).not.toBeInTheDocument();
-    click('Messages de motivation');
+    click('Notifications');
     expect(screen.getByText('Sam te motive')).toBeInTheDocument();
     click('Répondre');
     fireEvent.change(screen.getByLabelText('Ton message'), { target: { value: 'Ok pour jeudi' } });
@@ -31,16 +31,16 @@ describe('onglet Amis en essai', () => {
   });
 
   it('une séance d’ami : ni RPE ni 1RM par exercice, et un commentaire s’ajoute', async () => {
-    render(<FriendsDemo onAccount={() => {}} />);
-    click('Commentaires');
+    render(<FriendsDemo />);
+    click(/Full body/);
     expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Commentaire'), { target: { value: 'Joli' } });
+    fireEvent.change(screen.getAllByLabelText('Commentaire')[0], { target: { value: 'Joli' } });
     click('Envoyer');
-    expect(await screen.findByText('Joli')).toBeInTheDocument();
+    expect((await screen.findAllByText('Joli')).length).toBeGreaterThan(0);
   });
 
   it('accepter une demande retire le bouton des demandes', () => {
-    render(<FriendsDemo onAccount={() => {}} />);
+    render(<FriendsDemo />);
     click(/Demandes d’ami/);
     click('Accepter');
     expect(screen.getByText('Aucune demande en attente.')).toBeInTheDocument();
@@ -49,17 +49,31 @@ describe('onglet Amis en essai', () => {
   });
 
   it('semaine dernière : le nom de la personne qui a gagné', () => {
-    render(<FriendsDemo onAccount={() => {}} />);
+    render(<FriendsDemo />);
     click(/Classement de la semaine/);
     click('Semaine dernière');
-    expect(screen.getByText(/a gagné$/)).toBeInTheDocument();
+    expect(screen.getByText("Tu as gagné")).toBeInTheDocument();
   });
 
-  it('« Mon compte » mène au vrai compte', () => {
-    let opened = 0;
-    render(<FriendsDemo onAccount={() => { opened++; }} />);
+  it('« Mon compte » réunit les amis et le vrai compte', () => {
+    render(<FriendsDemo account={<p>page du compte</p>} />);
     click('Mon compte');
-    click(/Mes données et mon compte réel/);
-    expect(opened).toBe(1);
+    expect(screen.getByText('Mes amis')).toBeInTheDocument();
+    expect(screen.getByText('page du compte')).toBeInTheDocument();
+  });
+
+  it('on voit qui a aimé, et les notifications le disent', () => {
+    render(<FriendsDemo />);
+    click('Aimé par Sam et Noa');
+    expect(screen.getByRole('dialog', { name: 'Qui a aimé' })).toHaveTextContent('Noa');
+    click('Fermer');
+    click('Notifications');
+    expect(screen.getAllByText(/a aimé ta séance Jambes/).length).toBe(2);
+  });
+
+  it('ma séance se distingue ; les commentaires sont visibles dans le fil', () => {
+    render(<FriendsDemo />);
+    expect(screen.getByText('Ta séance')).toBeInTheDocument();
+    expect(screen.getByText('Le développé couché monte bien !')).toBeInTheDocument();
   });
 });

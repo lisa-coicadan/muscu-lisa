@@ -66,8 +66,9 @@ function initial(now: Date): SocialModel {
       { id: 'Robin', name: 'Robin', relation: 'none', friendCount: 1 },
     ],
     posts: [
-      { userId: 'Sam', id: 's', date: today, data: SESSION, likes: 3, liked: false, comments: [{ userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 }] },
-      { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31, distanceKm: 5.2 }, likes: 2, liked: false, comments: [] },
+      { userId: 'Sam', id: 's', date: today, data: SESSION, likedBy: ['Alix', 'Noa', 'Lou'], comments: [{ userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 }] },
+      { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
+      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, tonnage: 7400, compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }] },
     ],
     notes: [
       { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },
@@ -85,7 +86,7 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async ask(id) { relation(id, 'sent'); },
       async accept(id) { relation(id, 'friend'); },
       async remove(id) { relation(id, 'none'); },
-      async like(post) { change(post, (p) => ({ ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) })); },
+      async like(post) { change(post, (p) => ({ ...p, likedBy: p.likedBy.includes('Toi') ? p.likedBy.filter((u) => u !== 'Toi') : [...p.likedBy, 'Toi'] })); },
       async comment(post, text) { change(post, (p) => ({ ...p, comments: [...p.comments, { userId: 'Toi', text, at: Date.now() }] })); },
       async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
       async friendsOf(id) { return ['Toi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },

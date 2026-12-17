@@ -37,6 +37,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
   type Link = { user_a: string; user_b: string; accepted: boolean };
   type PersonRow = { user_id: string; pseudo: string; friend_count: number };
   type Ref = { post_user: string; post_id: string; user_id: string };
+  type LikeRow = Ref & { created_at: string };
   type CommentRow = Ref & { body: string; created_at: string };
   type NoteRow = { id: string; from_user: string; to_user: string; body: string; reply_to: string | null; created_at: string };
   type StatsRow = { user_id: string; data: Person['stats'] };
@@ -49,10 +50,10 @@ export function createSocialService(getClient: () => Promise<Client>) {
       c.from('friendships').select('user_a,user_b,accepted'),
       c.from('friend_stats').select('user_id,data'),
       c.from('posts').select('user_id,id,post_date,data').order('post_date', { ascending: false }).limit(60),
-      c.from('likes').select('post_user,post_id,user_id'),
+      c.from('likes').select('post_user,post_id,user_id,created_at'),
       c.from('comments').select('post_user,post_id,user_id,body,created_at').order('created_at'),
       c.from('motivations').select('id,from_user,to_user,body,reply_to,created_at').order('created_at', { ascending: false }).limit(50),
-    ]).then((all) => all.map((r) => must(r as { data: unknown; error: unknown }) ?? [])) as [PersonRow[], Link[], StatsRow[], PostRow[], Ref[], CommentRow[], NoteRow[]];
+    ]).then((all) => all.map((r) => must(r as { data: unknown; error: unknown }) ?? [])) as [PersonRow[], Link[], StatsRow[], PostRow[], LikeRow[], CommentRow[], NoteRow[]];
 
     const relation = (other: string): Relation => {
       if (other === id) return 'me';
@@ -69,7 +70,8 @@ export function createSocialService(getClient: () => Promise<Client>) {
       const hearts = likes.filter(same(p));
       return {
         userId: p.user_id, id: p.id, date: p.post_date, data: p.data,
-        likes: hearts.length, liked: hearts.some((h) => h.user_id === id),
+        likedBy: hearts.map((h) => h.user_id),
+        likedAt: Object.fromEntries(hearts.map((h) => [h.user_id, Date.parse(h.created_at)])),
         comments: comments.filter(same(p)).map((x) => ({ userId: x.user_id, text: x.body, at: Date.parse(x.created_at) })),
       };
     });
@@ -93,7 +95,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
     async like(post) {
       const { c, id } = await mine();
       const row = { post_user: post.userId, post_id: post.id, user_id: id };
-      must(post.liked ? await c.from('likes').delete().match(row) : await c.from('likes').insert(row));
+      must(post.likedBy.includes(id) ? await c.from('likes').delete().match(row) : await c.from('likes').insert(row));
     },
     async comment(post, text) {
       const { c, id } = await mine();

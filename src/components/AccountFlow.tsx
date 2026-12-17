@@ -62,9 +62,12 @@ function formatAgo(iso: string | null | undefined, now = Date.now()): string | n
 
 // Dans la feuille « Mon compte » de l'onglet Amis, l'écran n'occupe pas toute la page.
 const EmbeddedContext = createContext(false);
+// Quand l'hôte affiche déjà « Mon compte » comme titre, la page principale ne le répète pas.
+const HideTitleContext = createContext(false);
 
 function Shell({ title, plain = false, children }: { title: string; plain?: boolean; children: React.ReactNode }) {
   const embedded = useContext(EmbeddedContext);
+  const hideTitle = useContext(HideTitleContext) && (title === 'Amis' || title === 'Mon compte');
   // Chaque page s'ouvre en haut (la feuille « Mon compte » garde sinon la position de la précédente).
   const topRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -72,14 +75,14 @@ function Shell({ title, plain = false, children }: { title: string; plain?: bool
   }, [title]);
   return (
     <div ref={topRef} className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade'}>
-      <div className="flex items-center gap-3">
+      {!hideTitle && <div className="flex items-center gap-3">
         {!plain && (
           <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
             <Users size={20} className="text-accent-blue" />
           </div>
         )}
         <h1 className="text-xl font-bold text-foreground">{embedded && title === 'Amis' ? 'Mon compte' : title}</h1>
-      </div>
+      </div>}
       {children}
     </div>
   );
@@ -186,6 +189,7 @@ interface Props {
   onNoAccount?: () => void;
   /** Affiché dans une feuille (onglet Amis) : sans marges de page entière. */
   embedded?: boolean;
+  hideTitle?: boolean;
   onRestore?: (cloud: AppData) => void;
   /** Page secondaire ouverte : donne à la feuille la fonction qui revient à « Mon compte » (null sur l'accueil du compte). */
   onSubPage?: (back: (() => void) | null) => void;
@@ -978,9 +982,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 };
 
 const AccountFlow = (props: Props) => (
-  <EmbeddedContext.Provider value={!!props.embedded}>
+  <HideTitleContext.Provider value={!!props.hideTitle}><EmbeddedContext.Provider value={!!props.embedded}>
     <AccountFlowInner {...props} />
-  </EmbeddedContext.Provider>
+  </EmbeddedContext.Provider></HideTitleContext.Provider>
 );
 
 export default AccountFlow;
