@@ -96,6 +96,14 @@ describe('prévu par le programme', () => {
   });
 });
 
+describe('période Tout', () => {
+  it('prend tout l’historique, moyenné sur les semaines entraînées', () => {
+    const v = muscleVolume(data([['2025-01-06', [set('Crunch')]], ['2026-12-17', [set('Crunch'), set('Crunch'), set('Crunch')]]]), '2026-12-18', 'all');
+    expect(v).toMatchObject({ weeks: 2 });
+    expect(v.sets.Abdos).toBe(2);
+  });
+});
+
 describe('repères', () => {
   it('suit le nombre de séances et divise par deux les petits muscles', () => {
     expect(muscleTarget('Dos', 2)).toEqual([6, 10]);

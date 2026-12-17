@@ -1891,7 +1891,7 @@ Sur une carte d'exercice à la barre, un petit bouton à côté de « ⋯ » ouv
 
 Stats, onglet Volume.
 
-1. Mode Complet : sous les cases, choix « 7 jours » (par défaut), « 1 mois », « 3 mois ». Le corps suit le sexe du profil (homme si non renseigné). Plus un muscle est travaillé, plus il est rose foncé.
+1. Mode Complet : sous les cases, les muscles suivent le filtre du haut (1 sem, 1 mois, 3 mois, Tout). Le corps suit le sexe du profil (homme si non renseigné). Plus un muscle est travaillé, plus il est rose foncé.
 2. Chaque muscle a trois chiffres : Fait, Prévu (par ton programme en cours, si toutes les séances de la semaine sont faites) et Conseillé. Touche un muscle sur le corps ou dans « Tous les muscles » (replié au départ) : une fenêtre montre ses exercices et ses séries. La case « Muscle le plus travaillé » descend jusqu'au corps. Sur 1 et 3 mois, la moyenne ne compte que les semaines où tu t'es entraînée.
 3. Jauges : rose plein dans l'objectif, rose transparent en dessous et au-dessus.
 4. Si « 1 exercice à classer » apparaît (exporte une sauvegarde avant) : choisis un exercice ressemblant ou les muscles, Enregistrer. La ligne disparaît : l'exercice compte ensuite comme un exercice connu. Sans séance depuis 7 jours, la case montre ta dernière semaine d'entraînement, avec sa date.

@@ -76,7 +76,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
             hint={comparison && period !== 'all' ? `${trend}\u00a0›` : trend}
             onClick={comparison && period !== 'all' ? () => setDetail(true) : undefined}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
-          <MostWorkedTile data={data} today={today} simple={simple} onUpdateData={onUpdateData} />
+          <MostWorkedTile period={period} data={data} today={today} simple={simple} onUpdateData={onUpdateData} />
         </Tiles>
       </div>
 
@@ -116,7 +116,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
         </DialogContent>
       </Dialog>
 
-      {!simple && <MuscleSection data={data} today={today} onUpdateData={onUpdateData} />}
+      {!simple && <MuscleSection period={period} data={data} today={today} onUpdateData={onUpdateData} />}
 
       {period === 'week' ? <ChartsLater /> : (
       <>

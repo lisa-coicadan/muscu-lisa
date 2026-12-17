@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import StatsTab from '../StatsTab';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
 
@@ -22,9 +22,9 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Muscles à l’écran', () => {
-  it('Complet : case, détail en fenêtre, liste repliée, période 7 jours par défaut', () => {
+  it('Complet : case, détail en fenêtre, liste repliée, période du filtre du haut', () => {
     show(data([set('Curl biceps'), set('Curl biceps'), set('Crunch')]));
-    expect(within(screen.getByRole('group', { name: 'Période des muscles' })).getByRole('button', { pressed: true })).toHaveTextContent('7 jours');
+    expect(screen.queryByRole('group', { name: 'Période des muscles' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Mollets/ })).not.toBeInTheDocument();
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
     expect(screen.getByRole('dialog')).toHaveTextContent(/Abdos.*Fait 1Conseillé 8–12.*Crunch1 série/);

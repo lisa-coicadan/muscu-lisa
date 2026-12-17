@@ -138,7 +138,8 @@ export function unknownExercises(data: AppData): string[] {
   return [...names.values()].sort((a, b) => a.localeCompare(b));
 }
 
-export type MusclePeriod = 7 | 30 | 90;
+// Mêmes périodes que le filtre du haut de la page : 1 sem, 1 mois, 3 mois, Tout.
+export type MusclePeriod = 7 | 30 | 90 | 'all';
 
 export interface MuscleVolume {
   /** Séries par semaine sur la période, arrondies à la demie. */
@@ -156,8 +157,7 @@ const countable = (s: SetLog) => s.completed && !s.isWarmup && !s.dropSetStage
 
 export function muscleVolume(data: AppData, today: string, days: MusclePeriod): MuscleVolume {
   // Des semaines entières (tranches de 7 jours en remontant depuis aujourd'hui) : 4 ou 13.
-  const length = days === 7 ? 7 : days === 30 ? 28 : 91;
-  const from = addDays(today, -(length - 1));
+  const from = days === 'all' ? '' : addDays(today, -((days === 7 ? 7 : days === 30 ? 28 : 91) - 1));
   const window = data.sessions.filter((s: SessionLog) => s.date >= from && s.date <= today);
   // Seules les semaines où l'on s'est entraîné comptent : une pause, ou un compte tout neuf,
   // ne fait pas baisser la moyenne.
