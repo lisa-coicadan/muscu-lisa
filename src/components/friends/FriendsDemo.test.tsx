@@ -104,3 +104,11 @@ describe('j’aime et podium', () => {
     expect(document.querySelectorAll('.motion-safe\\:animate-like')).toHaveLength(1);
   });
 });
+
+describe('phrase du classement', () => {
+  it('reste courte pour tenir sur une ligne', () => {
+    render(<FriendsDemo />);
+    const line = screen.getByText(/pour passer devant/);
+    expect(line.textContent).not.toContain('de muscu');
+  });
+});

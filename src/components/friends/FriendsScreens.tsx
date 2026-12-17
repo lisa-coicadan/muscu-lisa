@@ -331,7 +331,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               </span>
             ))}
           </span>
-          <span className="mt-3 block text-center text-sm text-muted-foreground">{challenge.title} {challenge.detail}</span>
+          {/* Sur une ligne : « de muscu » est retiré ici, le reste du classement le précise. */}
+          <span className="mt-3 block text-center text-[13px] text-muted-foreground">{challenge.title.replace(' de muscu', '')} {challenge.detail}</span>
           <span className="mt-3 flex min-h-11 items-center justify-center rounded-2xl bg-foreground font-bold text-background">Voir qui mène ›</span>
         </button>
       )}
