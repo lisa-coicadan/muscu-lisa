@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { AppData } from '@/lib/types';
-import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, unknownExercises } from '@/lib/muscles';
+import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, lastActiveWeek, unknownExercises } from '@/lib/muscles';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { shortDate } from '@/lib/statsPage';
 import BodyMap from './BodyMap';
 import ClassifyExercises from './ClassifyExercises';
 import { focusPopup, POPUP } from './popup';
@@ -52,6 +53,7 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
 
   return (
     <section id="muscles" aria-label="Muscles" className="scroll-mt-3 space-y-3">
+      <div className="glass-card space-y-3 p-3">
       <div role="group" aria-label="Période des muscles" className="flex rounded-2xl bg-secondary p-1">
         {PERIODS.map(([d, label]) => (
           <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}
@@ -61,7 +63,7 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
         ))}
       </div>
 
-      <div className="glass-card p-3">
+      <div>
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">Muscles</h3>
           <span className="text-right text-[11px] text-muted-foreground">{span}</span>
@@ -69,7 +71,7 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
         <BodyMap female={data.gender === 'F'} fill={fill} selected={picked ?? undefined} onSelect={setPicked} />
       </div>
 
-      <div className="glass-card p-3">
+      <div className="border-t border-border/40 pt-1">
         <button type="button" aria-expanded={listOpen} onClick={() => setListOpen(o => !o)}
           className="flex min-h-11 w-full items-center justify-between gap-2 text-left active:brightness-125">
           <span className="text-sm font-semibold text-foreground">Tous les muscles</span>
@@ -93,6 +95,7 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
             </ul>
           </>
         )}
+      </div>
       </div>
 
       <ClassifyExercises data={data} onUpdateData={onUpdateData} />
@@ -126,7 +129,9 @@ const MuscleSection = ({ data, today, onUpdateData }: { data: AppData; today: st
  *  en Complet elle descend jusqu'au corps de la page. */
 export const MostWorkedTile = ({ data, today, simple, onUpdateData }: { data: AppData; today: string; simple: boolean; onUpdateData: Save }) => {
   const [open, setOpen] = useState(false);
-  const volume = useMemo(() => muscleVolume(data, today, 7), [data, today]);
+  const volume = useMemo(() => lastActiveWeek(data, today), [data, today]);
+  const current = volume.until === today;
+  const period = current ? '7 jours' : `au ${shortDate(volume.until)}`;
   const best = mostWorked(volume.sets);
   // Des exercices tous inconnus : la fenêtre doit quand même s'ouvrir pour les classer.
   const openable = best.length > 0 || unknownExercises(data).length > 0;
@@ -136,11 +141,11 @@ export const MostWorkedTile = ({ data, today, simple, onUpdateData }: { data: Ap
     <>
       <Tile label="Muscle le plus travaillé"
         value={!best.length ? '—' : <span className="block break-words text-base leading-tight">{best.length < 3 ? best.join(' et ') : `${best.length} muscles`}</span>}
-        hint={best.length ? (simple ? '7 jours ›' : '7 jours ↓') : openable ? 'à classer' : 'rien sur 7 jours'}
+        hint={best.length ? `${period} ${simple ? '›' : '↓'}` : openable ? 'à classer' : 'aucune séance'}
         onClick={!simple ? goDown : openable ? () => setOpen(true) : undefined} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent onOpenAutoFocus={focusPopup} className={POPUP}>
-          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">Muscles des 7 derniers jours</DialogTitle>
+          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{current ? 'Muscles des 7 derniers jours' : `Ta dernière semaine, au ${shortDate(volume.until)}`}</DialogTitle>
           <DialogDescription className="sr-only">Les muscles les plus travaillés sont les plus foncés.</DialogDescription>
           <BodyMap female={data.gender === 'F'} fill={fill} />
           <div>

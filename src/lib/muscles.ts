@@ -78,6 +78,7 @@ const EXTRA: [RegExp, Work][] = [
   [/tirage bras tendus?|straight arm|machine (a )?dorsaux/, pull],
   [/extensions? de hanches?(?! arriere)/, hipThrust],
   [/rotation (du )?(buste|tronc)/, abs],
+  [/\bbucheron\b/, pull],
   [/l[- ]?sit/, abs],
   [/front lever/, [['Dos', 'Abdos']]],
   [/pallof|wood ?chop/, abs],
@@ -197,6 +198,15 @@ export function muscleTarget(muscle: Muscle, weeklyGoal: number): [number, numbe
   const [lo, hi] = weeklyGoal >= 4 ? [10, 15] : weeklyGoal === 3 ? [8, 12] : [6, 10];
   if (!HALF_TARGET.includes(muscle)) return [lo, hi];
   return [Math.round(lo / 2), Math.round(hi / 2)];
+}
+
+/** Les 7 derniers jours ; sans rien dedans, les 7 jours qui finissent à la dernière séance. */
+export function lastActiveWeek(data: AppData, today: string): MuscleVolume & { until: string } {
+  const now = muscleVolume(data, today, 7);
+  if (mostWorked(now.sets).length) return { ...now, until: today };
+  const last = data.sessions.filter(s => s.date <= today && s.sets.some(countable))
+    .reduce((a, s) => (s.date > a ? s.date : a), '');
+  return last ? { ...muscleVolume(data, last, 7), until: last } : { ...now, until: today };
 }
 
 /** Muscles les plus travaillés, ex æquo compris ; vide si rien n'a été fait. */

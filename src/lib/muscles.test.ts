@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from './types';
 import { MOVEMENT_NAMES } from './exerciseNormalize';
-import { MOVEMENT_MUSCLES, mostWorked, muscleTarget, muscleVolume, musclesOf, unknownExercises } from './muscles';
+import { MOVEMENT_MUSCLES, lastActiveWeek, mostWorked, muscleTarget, muscleVolume, musclesOf, unknownExercises } from './muscles';
 
 const set = (exerciseName: string, extra: Partial<SetLog> = {}): SetLog =>
   ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 8, weight: 50, completed: true, ...extra });
@@ -67,6 +67,17 @@ describe('muscleVolume', () => {
     expect(v.sets.Abdos).toBe(1);
     const long = muscleVolume(data([['2026-12-17', [set('Crunch', { reps: 4 }), set('Crunch', { reps: 8 })]]], types), '2026-12-17', 7);
     expect(long.sets.Abdos).toBe(2);
+  });
+});
+
+describe('dernière semaine active', () => {
+  it('garde les 7 derniers jours, sinon remonte à la dernière séance', () => {
+    const d = data([['2026-12-01', [set('Rowing bûcheron')]]]);
+    const v = lastActiveWeek(d, '2026-12-18');
+    expect(v.until).toBe('2026-12-01');
+    expect(v.sets).toMatchObject({ Dos: 1, Biceps: 0.5 });
+    expect(lastActiveWeek(d, '2026-12-03').until).toBe('2026-12-03');
+    expect(lastActiveWeek(data([]), '2026-12-18').until).toBe('2026-12-18');
   });
 });
 

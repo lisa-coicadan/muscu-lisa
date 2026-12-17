@@ -13,20 +13,18 @@ const ROW = 'block min-h-11 w-full rounded-xl border px-3 py-2 text-left text-sm
  *  Le choix vaut pour toutes les séances, passées comprises. */
 const ClassifyExercises = ({ data, onUpdateData }: { data: AppData; onUpdateData: (partial: Partial<AppData>) => void }) => {
   const [open, setOpen] = useState(false);
-  const [redo, setRedo] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [manual, setManual] = useState(false);
   const [draft, setDraft] = useState<Choice | null>(null);
   const unknown = unknownExercises(data);
-  const done = data.sessions.flatMap(s => s.sets.map(x => x.exerciseName))
-    .filter((n, i, all) => data.muscleChoices?.[choiceKey(n)] && all.findIndex(m => choiceKey(m) === choiceKey(n)) === i);
-  if (!unknown.length && !done.length) return null;
-  const name = redo ?? unknown[0];
+  // Une fois classé, un exercice se comporte comme un exercice connu : plus rien à afficher.
+  const name = unknown[0];
+  if (!name) return null;
 
-  const reset = () => { setRedo(null); setSearch(''); setManual(false); setDraft(null); };
+  const reset = () => { setSearch(''); setManual(false); setDraft(null); };
   const save = () => {
     onUpdateData({ muscleChoices: { ...data.muscleChoices, [choiceKey(name)]: draft! } });
-    if (!redo && unknown.length <= 1) setOpen(false);
+    if (unknown.length <= 1) setOpen(false);
     reset();
   };
   // 1 touche : principal ; 2 : secondaire ; 3 : retiré.
@@ -44,18 +42,18 @@ const ClassifyExercises = ({ data, onUpdateData }: { data: AppData; onUpdateData
     <>
       <button type="button" onClick={() => setOpen(true)}
         className="block min-h-11 w-full rounded-xl border border-accent-blue/50 px-3 text-left text-sm font-semibold text-accent-blue active:brightness-125">
-        {unknown.length ? `${unknown.length} exercice${unknown.length > 1 ? 's' : ''} à classer ›` : 'Mes exercices classés ›'}
+        {unknown.length} exercice{unknown.length > 1 ? 's' : ''} à classer ›
       </button>
       <Dialog open={open} onOpenChange={o => { setOpen(o); if (!o) reset(); }}>
         <DialogContent onOpenAutoFocus={focusPopup} className={POPUP}>
-          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{name ? `« ${name} »` : 'Mes exercices classés'}</DialogTitle>
+          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">« {name} »</DialogTitle>
           <DialogDescription className="text-[11px] text-muted-foreground">
-            {!name ? 'Touche un exercice pour changer ses muscles.' : manual ? 'Touche 1 fois : principal. 2 fois : secondaire.' : 'Il ressemble à quel exercice ?'}
+            {manual ? 'Touche 1 fois : principal. 2 fois : secondaire.' : 'Il ressemble à quel exercice ?'}
           </DialogDescription>
 
           {/* Regroupés : un bouton posé directement dans la fenêtre prendrait le style de la croix. */}
           <div className="min-w-0 space-y-3">
-          {name && !manual && (
+          {!manual && (
             <>
               <input value={search} onChange={e => setSearch(e.target.value)} aria-label="Chercher un exercice" placeholder="Chercher un exercice"
                 className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-base text-foreground" />
@@ -81,7 +79,7 @@ const ClassifyExercises = ({ data, onUpdateData }: { data: AppData; onUpdateData
             </>
           )}
 
-          {name && manual && (
+          {manual && (
             <div className="flex flex-wrap gap-1.5">
               {MUSCLES.map(m => {
                 const role = draft?.p.includes(m) ? 'principal' : draft?.s.includes(m) ? 'secondaire' : null;
@@ -95,21 +93,9 @@ const ClassifyExercises = ({ data, onUpdateData }: { data: AppData; onUpdateData
             </div>
           )}
 
-          {name && (
-            <button type="button" disabled={!draft} onClick={save}
-              className="min-h-11 w-full rounded-xl bg-accent-blue text-sm font-bold text-background disabled:opacity-40">Enregistrer</button>
-          )}
+          <button type="button" disabled={!draft} onClick={save}
+            className="min-h-11 w-full rounded-xl bg-accent-blue text-sm font-bold text-background disabled:opacity-40">Enregistrer</button>
 
-          {!redo && done.length > 0 && (
-            <div className="space-y-1.5">
-              {name && <p className="text-[11px] text-muted-foreground">Déjà classés</p>}
-              {done.map(n => (
-                <button key={n} type="button" onClick={() => { reset(); setRedo(n); }} className={`${ROW} border-border text-foreground`}>
-                  {n}<span className="block text-[11px] text-muted-foreground">{summary(data.muscleChoices![choiceKey(n)])}</span>
-                </button>
-              ))}
-            </div>
-          )}
           </div>
         </DialogContent>
       </Dialog>
