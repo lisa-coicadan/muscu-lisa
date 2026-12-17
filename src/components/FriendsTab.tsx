@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { ChevronLeft, UserRound, Users } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
+import FriendsDemo from '@/components/friends/FriendsDemo';
+import { currentChannel } from '@/lib/appChannel';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { rememberScreen } from '@/lib/screenMemory';
 import type { AppData } from '@/lib/types';
@@ -10,7 +12,7 @@ import type { CloudAccountService } from '@/lib/cloudSync/account';
 // Onglet Amis : le compte se crée à l'accueil du premier lancement, jamais ici. Tout ce qui touche au compte
 // (dernière sauvegarde, déconnexion, données personnelles, sauvegardes, suppression) est dans la feuille
 // « Mon compte », ouverte par l'icône en haut à droite : elle s'ouvre et se ferme comme Réglages (flèche retour, ou glisser depuis le bord gauche).
-const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean; reconnect?: boolean }) => {
+const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean; reconnect?: boolean; channel?: 'prod' | 'dev' }) => {
   const [open, setOpen] = useState(!!props.reconnect);
   // Page secondaire du compte ouverte : la flèche et le glissement reviennent d'abord à « Mon compte ».
   const subBack = useRef<(() => void) | null>(null);
@@ -18,8 +20,14 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   const goBack = () => { if (subBack.current) subBack.current(); else setOpen(false); };
   const available = props.available ?? cloudAccountsAvailable();
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
-  if (props.isDemoMode || (!props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
+  // Version « Muscu DEV » : les écrans Amis en essai (données inventées) remplacent l'annonce « à venir ».
+  // La vraie page du compte reste la même, ouverte depuis « Mon compte ».
+  const trial = (props.channel ?? currentChannel()) === 'dev';
+  if (props.isDemoMode || (!trial && !props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
+    <>
+    {trial && <FriendsDemo onAccount={() => setOpen(true)} />}
+    {!trial && (
     <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade">
       <div className="relative z-10 flex justify-end">
         <button type="button" onClick={() => setOpen(true)}
@@ -38,9 +46,11 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
           À venir : mise à jour en cours…
         </p>
       </div>
+    </div>
+    )}
       {open && (
         <SwipeBackScreen
-          className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
+          className="fixed inset-0 z-[41] bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
           onClose={goBack}
           under={onSub ? 'compte:main' : undefined}
           fixed
@@ -53,7 +63,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
           </div>
         </SwipeBackScreen>
       )}
-    </div>
+    </>
   );
 };
 
