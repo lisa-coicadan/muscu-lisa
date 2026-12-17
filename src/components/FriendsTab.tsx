@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ChevronLeft, UserRound, Users } from 'lucide-react';
 import AccountFlow from '@/components/AccountFlow';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
-import FriendsDemo from '@/components/friends/FriendsDemo';
+import FriendsLive from '@/components/friends/FriendsLive';
 import { currentChannel } from '@/lib/appChannel';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { rememberScreen } from '@/lib/screenMemory';
@@ -26,7 +26,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   if (props.isDemoMode || (!trial && !props.service && !available)) return <AccountFlow {...props} allowSignup={false} />;
   return (
     <>
-    {trial && <FriendsDemo onAccount={() => setOpen(true)} />}
+    {trial && <FriendsLive data={props.data} accountOpen={open} onAccount={() => setOpen(true)} />}
     {!trial && (
     <div className="px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade">
       <div className="relative z-10 flex justify-end">

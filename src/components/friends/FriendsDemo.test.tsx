@@ -30,14 +30,13 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText('Réponse envoyée ✓')).toBeInTheDocument();
   });
 
-  it('les amis ne voient ni RPE ni 1RM par exercice', () => {
+  it('une séance d’ami : ni RPE ni 1RM par exercice, et un commentaire s’ajoute', async () => {
     render(<FriendsDemo onAccount={() => {}} />);
     click('Commentaires');
-    expect(screen.queryByText('RPE 9')).not.toBeInTheDocument();
-    expect(screen.queryByText(/-3 %/)).not.toBeInTheDocument();
-    click('Vu par moi');
-    expect(screen.getAllByText('RPE 9').length).toBeGreaterThan(0);
-    expect(screen.getByText(/-3 %/)).toBeInTheDocument();
+    expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Commentaire'), { target: { value: 'Joli' } });
+    click('Envoyer');
+    expect(await screen.findByText('Joli')).toBeInTheDocument();
   });
 
   it('accepter une demande retire le bouton des demandes', () => {

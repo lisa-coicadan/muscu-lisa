@@ -1,63 +1,9 @@
-// Personnes et séances INVENTÉES, pour juger les écrans avant de brancher les vrais comptes.
-import type { Kind, PeriodEntry } from '@/lib/friends';
+// Personnes et séances INVENTÉES, gardées en mémoire : pour essayer les écrans sans compte.
+import { useMemo, useState } from 'react';
+import type { Kind } from '@/lib/friends';
+import { periodRange, type Person, type Pin, type Post, type PostData, type Relation, type SocialActions, type SocialModel } from '@/lib/social/model';
 
-export const ME = 'Toi';
-export const PEOPLE: Record<string, { color: string; friends: number; days: number }> = {
-  Toi: { color: 'bg-primary', friends: 4, days: 0 },
-  Sam: { color: 'bg-accent-purple', friends: 7, days: 0 },
-  Noa: { color: 'bg-primary', friends: 5, days: 1 },
-  Alix: { color: 'bg-accent-blue', friends: 4, days: 3 },
-  Lou: { color: 'bg-accent-purple', friends: 3, days: 16 },
-  Charlie: { color: 'bg-primary', friends: 2, days: 9 },
-  Max: { color: 'bg-accent-blue', friends: 3, days: 2 },
-  Robin: { color: 'bg-accent-purple', friends: 1, days: 5 },
-};
-export const FIRST_FRIENDS = ['Sam', 'Noa', 'Alix', 'Lou'];
-
-const k = (s: string) => [...s] as Kind[];
-const entry = (name: string, done: string, muscuGoal: number, cardioGoal: number): PeriodEntry =>
-  ({ name, done: k(done), muscuGoal, cardioGoal });
-
-export const PERIODS: Record<'week' | 'last' | 'month', PeriodEntry[]> = {
-  week: [entry('Sam', 'mcmmcm', 4, 2), entry('Alix', 'mmm', 3, 0), entry('Toi', 'mcm', 3, 1), entry('Noa', 'cm', 2, 2), entry('Lou', '', 2, 1)],
-  last: [entry('Sam', 'mmcmm', 4, 2), entry('Alix', 'mm', 3, 0), entry('Toi', 'mmcm', 3, 1), entry('Noa', 'ccmm', 2, 2), entry('Lou', 'm', 2, 1)],
-  month: [
-    entry('Sam', 'mmcmmmcmmcmmmcmmmc', 16, 8), entry('Alix', 'mmmmmmmmmm', 12, 0), entry('Toi', 'mcmmmcmmcmm', 12, 4),
-    entry('Noa', 'cmcmcmccm', 8, 8), entry('Lou', 'mmcm', 8, 4),
-  ],
-};
-
-export interface DemoExercise {
-  name: string;
-  equipment: string;
-  unilateral?: boolean;
-  method?: string;
-  record?: boolean;
-  lines: string[];
-  /** Ligne 5/3/1 : répétitions faites, mises en vert au-dessus de l'objectif. */
-  amrap?: { reps: string; rest: string; goal: string };
-  rpe?: number;
-  e1rm?: number;
-  pct?: number;
-  last?: string;
-}
-
-export const SESSION: { superset?: boolean; items: DemoExercise[] }[] = [
-  { items: [{ name: 'Développé couché', equipment: 'Barre', method: '5/3/1', record: true, lines: ['5 reps à 60 kg', '3 reps à 70 kg'], amrap: { reps: '3 reps', rest: 'à 80 kg', goal: 'objectif 1+' }, rpe: 9, e1rm: 88, pct: 4, last: '1 rep à 80 kg' }] },
-  { items: [{ name: 'Squat', equipment: 'Barre', method: 'Cluster', lines: ['4 séries de 4 × 2 reps à 100 kg'], rpe: 8, e1rm: 122, pct: 2, last: '4 × 4 × 2 à 97,5 kg' }] },
-  { items: [{ name: 'Développé militaire', equipment: 'Barre', method: 'Cluster', lines: ['4 séries en pyramide :', '1 rep à 55 kg', '2 reps à 52,5 kg', '3 reps à 50 kg'], rpe: 8, e1rm: 60, pct: 0 }] },
-  { items: [{ name: 'Soulevé de terre', equipment: 'Barre', method: 'EMOM', lines: ['10 min · 2 reps chaque minute à 90 kg'], rpe: 7, pct: -3, last: '10 × 2 à 95 kg' }] },
-  { items: [{ name: 'Rowing', equipment: 'Haltères', unilateral: true, lines: ['3 × 10 reps à 26 kg'], rpe: 8, e1rm: 35, pct: 5, last: '3 × 10 à 24 kg' }] },
-  { superset: true, items: [
-    { name: 'Élévations latérales', equipment: 'Haltères', lines: ['3 × 15 reps à 10 kg'], rpe: 8 },
-    { name: 'Triceps', equipment: 'Poulie', lines: ['3 × 12 reps à 25 kg'], rpe: 7 },
-  ] },
-  { items: [{ name: 'Curl biceps', equipment: 'Poulie', method: 'Dropset', lines: ['3 × 8 reps à 30 kg', 'Sur la 3e série :', '↳ 6 reps à 22 kg', '↳ 6 reps à 16 kg'], rpe: 9 }] },
-  { items: [{ name: 'Gainage', equipment: 'Poids du corps', lines: ['3 × 45 sec'] }] },
-];
-
-// [titre, valeur, est un record]. Les 3 premières sont les épingles par défaut.
-export const PINS: [string, string, boolean?][] = [
+export const DEMO_PINS: Pin[] = [
   ['Meilleur 1RM estimé', 'Squat · 122 kg'],
   ['Dernier record', 'Couché · 80 kg × 3', true],
   ['Exercice favori', 'Développé couché · fait 64 fois'],
@@ -71,3 +17,79 @@ export const PINS: [string, string, boolean?][] = [
   ['Meilleure allure', '5:12 / km sur 5 km'],
   ['Distance ce mois-ci', 'Course · 34 km'],
 ];
+
+const SESSION: PostData = {
+  kind: 'm', title: 'Full body', caption: 'Enfin les 80 au couché', duration: 58, reps: 264, tonnage: 10848,
+  record: 'Développé couché', compare: { verdict: 'better', volume: 6, rm: 2 },
+  blocks: [
+    { items: [{ name: 'Développé couché', equipment: 'Barre', method: '5/3/1', record: true, lines: ['5 reps à 60 kg', '3 reps à 70 kg', '3 reps à 80 kg'], pct: 4 }] },
+    { items: [{ name: 'Développé militaire', equipment: 'Barre', method: 'Cluster', lines: ['1 rep à 55 kg', '2 reps à 52,5 kg', '3 reps à 50 kg'] }] },
+    { items: [{ name: 'Rowing', equipment: 'Haltères', unilateral: true, lines: ['3 × 10 reps à 26 kg'], pct: 5 }] },
+    { superset: true, items: [
+      { name: 'Élévations latérales', equipment: 'Haltères', lines: ['3 × 15 reps à 10 kg'] },
+      { name: 'Triceps', equipment: 'Poulie', lines: ['3 × 12 reps à 25 kg'] },
+    ] },
+    { items: [{ name: 'Curl biceps', equipment: 'Poulie', method: 'Dropset', lines: ['3 × 8 reps à 30 kg', 'Dropset :', '↳ 6 reps à 22 kg'] }] },
+  ],
+};
+
+/** n séances réparties depuis le début d'une période. */
+const spread = (now: Date, period: 'week' | 'last', kinds: string) => {
+  const start = new Date(`${periodRange(period, now)[0]}T12:00:00`);
+  return [...kinds].map((k, i) => {
+    const d = new Date(start);
+    d.setDate(d.getDate() + Math.min(i, period === 'week' ? (now.getDay() + 6) % 7 : 6));
+    return { d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, k: k as Kind };
+  });
+};
+
+function initial(now: Date): SocialModel {
+  const person = (name: string, relation: Relation, friendCount: number, muscuGoal: number, cardioGoal: number, week: string, last: string): Person => ({
+    id: name, name, relation, friendCount,
+    stats: {
+      muscuGoal, cardioGoal, sessions: 127, tonnage: 412000, distanceKm: 86,
+      done: [...spread(now, 'week', week), ...spread(now, 'last', last)],
+      pins: DEMO_PINS.slice(0, 3),
+    },
+  });
+  const today = periodRange('week', now)[0];
+  return {
+    me: 'Toi',
+    people: [
+      person('Toi', 'me', 4, 3, 1, 'mcm', 'mmcm'),
+      person('Sam', 'friend', 7, 4, 2, 'mcmmcm', 'mmcmm'),
+      person('Noa', 'friend', 5, 2, 2, 'cm', 'ccmm'),
+      person('Alix', 'friend', 4, 3, 0, 'mmm', 'mm'),
+      person('Lou', 'friend', 3, 2, 1, '', 'm'),
+      { id: 'Charlie', name: 'Charlie', relation: 'incoming', friendCount: 2 },
+      { id: 'Max', name: 'Max', relation: 'none', friendCount: 3 },
+      { id: 'Robin', name: 'Robin', relation: 'none', friendCount: 1 },
+    ],
+    posts: [
+      { userId: 'Sam', id: 's', date: today, data: SESSION, likes: 3, liked: false, comments: [{ userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 }] },
+      { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31, distanceKm: 5.2 }, likes: 2, liked: false, comments: [] },
+    ],
+    notes: [
+      { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },
+      { id: '2', userId: 'Lou', text: 'Promis, demain j’y retourne.', at: now.getTime() - 26 * 3600000, kind: 'reply' },
+    ],
+  };
+}
+
+export function useDemoSocial(): { model: SocialModel; actions: SocialActions } {
+  const [model, setModel] = useState(() => initial(new Date()));
+  const actions = useMemo<SocialActions>(() => {
+    const relation = (id: string, to: Relation) => setModel((m) => ({ ...m, people: m.people.map((p) => (p.id === id ? { ...p, relation: to } : p)) }));
+    const change = (post: Post, fn: (p: Post) => Post) => setModel((m) => ({ ...m, posts: m.posts.map((p) => (p.id === post.id && p.userId === post.userId ? fn(p) : p)) }));
+    return {
+      async ask(id) { relation(id, 'sent'); },
+      async accept(id) { relation(id, 'friend'); },
+      async remove(id) { relation(id, 'none'); },
+      async like(post) { change(post, (p) => ({ ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) })); },
+      async comment(post, text) { change(post, (p) => ({ ...p, comments: [...p.comments, { userId: 'Toi', text, at: Date.now() }] })); },
+      async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
+      async friendsOf(id) { return ['Toi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
+    };
+  }, []);
+  return { model, actions };
+}

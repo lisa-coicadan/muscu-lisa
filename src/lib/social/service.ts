@@ -1,0 +1,114 @@
+// Lecture et écriture du partage entre amis. Les droits sont tenus par la base (supabase/migrations/*_amis.sql) :
+// rien ici n'est une protection. Ne touche jamais aux données du téléphone.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppData } from '@/lib/types';
+import { buildPosts, buildStats } from './publish';
+import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
+
+type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'>;
+const must = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw r.error; return r.data; };
+
+export function createSocialService(getClient: () => Promise<Client>) {
+  const me = async () => {
+    const c = await getClient();
+    const id = (await c.auth.getSession()).data.session?.user.id;
+    return { c, id };
+  };
+  const mine = async () => {
+    const { c, id } = await me();
+    if (!id) throw new Error('not signed in');
+    return { c, id };
+  };
+
+  /** Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées. */
+  async function publish(data: AppData, pins?: string[]): Promise<void> {
+    const { c, id } = await mine();
+    const posts = buildPosts(data);
+    // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
+    must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
+    if (!posts.length) return;
+    must(await c.from('posts').upsert(posts.map((p) => ({ user_id: id, ...p })), { onConflict: 'user_id,id' }));
+    const known = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map((s) => s.id));
+    const published = must(await c.from('posts').select('id').eq('user_id', id)) as { id: string }[] | null;
+    const gone = (published ?? []).map((p) => p.id).filter((p) => !known.has(p));
+    if (gone.length) must(await c.from('posts').delete().eq('user_id', id).in('id', gone));
+  }
+
+  type Link = { user_a: string; user_b: string; accepted: boolean };
+  type PersonRow = { user_id: string; pseudo: string; friend_count: number };
+  type Ref = { post_user: string; post_id: string; user_id: string };
+  type CommentRow = Ref & { body: string; created_at: string };
+  type NoteRow = { id: string; from_user: string; to_user: string; body: string; reply_to: string | null; created_at: string };
+  type StatsRow = { user_id: string; data: Person['stats'] };
+  type PostRow = { user_id: string; id: string; post_date: string; data: Post['data'] };
+
+  async function load(): Promise<SocialModel> {
+    const { c, id } = await mine();
+    const [people, links, stats, posts, likes, comments, notes] = await Promise.all([
+      c.rpc('people'),
+      c.from('friendships').select('user_a,user_b,accepted'),
+      c.from('friend_stats').select('user_id,data'),
+      c.from('posts').select('user_id,id,post_date,data').order('post_date', { ascending: false }).limit(60),
+      c.from('likes').select('post_user,post_id,user_id'),
+      c.from('comments').select('post_user,post_id,user_id,body,created_at').order('created_at'),
+      c.from('motivations').select('id,from_user,to_user,body,reply_to,created_at').order('created_at', { ascending: false }).limit(50),
+    ]).then((all) => all.map((r) => must(r as { data: unknown; error: unknown }) ?? [])) as [PersonRow[], Link[], StatsRow[], PostRow[], Ref[], CommentRow[], NoteRow[]];
+
+    const relation = (other: string): Relation => {
+      if (other === id) return 'me';
+      const l = links.find((x) => x.user_a === other || x.user_b === other);
+      if (!l) return 'none';
+      return l.accepted ? 'friend' : l.user_a === other ? 'incoming' : 'sent';
+    };
+    const persons: Person[] = people.map((p) => ({
+      id: p.user_id, name: p.user_id === id ? 'Toi' : p.pseudo, friendCount: Number(p.friend_count), relation: relation(p.user_id),
+      stats: stats.find((s) => s.user_id === p.user_id)?.data,
+    }));
+    const same = (post: PostRow) => (x: Ref) => x.post_user === post.user_id && x.post_id === post.id;
+    const feed: Post[] = posts.map((p) => {
+      const hearts = likes.filter(same(p));
+      return {
+        userId: p.user_id, id: p.id, date: p.post_date, data: p.data,
+        likes: hearts.length, liked: hearts.some((h) => h.user_id === id),
+        comments: comments.filter(same(p)).map((x) => ({ userId: x.user_id, text: x.body, at: Date.parse(x.created_at) })),
+      };
+    });
+    const answered = new Set(notes.filter((n) => n.reply_to).map((n) => n.reply_to));
+    const received: Note[] = notes.filter((n) => n.to_user === id).map((n) => ({
+      id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
+      kind: n.reply_to ? 'reply' : 'motivation', answered: answered.has(n.id),
+    }));
+    return { me: id, people: persons, posts: feed, notes: received };
+  }
+
+  const actions: SocialActions = {
+    async ask(userId) { const { c, id } = await mine(); must(await c.from('friendships').insert({ user_a: id, user_b: userId })); },
+    async accept(userId) { const { c, id } = await mine(); must(await c.from('friendships').update({ accepted: true }).eq('user_a', userId).eq('user_b', id)); },
+    // Refuser, annuler ou retirer : la ligne disparaît, quel que soit le sens.
+    async remove(userId) {
+      const { c, id } = await mine();
+      must(await c.from('friendships').delete().eq('user_a', id).eq('user_b', userId));
+      must(await c.from('friendships').delete().eq('user_a', userId).eq('user_b', id));
+    },
+    async like(post) {
+      const { c, id } = await mine();
+      const row = { post_user: post.userId, post_id: post.id, user_id: id };
+      must(post.liked ? await c.from('likes').delete().match(row) : await c.from('likes').insert(row));
+    },
+    async comment(post, text) {
+      const { c, id } = await mine();
+      must(await c.from('comments').insert({ post_user: post.userId, post_id: post.id, user_id: id, body: text.slice(0, 500) }));
+    },
+    async motivate(userId, text, replyTo) {
+      const { c, id } = await mine();
+      must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: text.slice(0, 300), reply_to: replyTo ?? null }));
+    },
+    async friendsOf(userId) {
+      const { c } = await mine();
+      return ((must(await c.rpc('friends_of', { who: userId })) ?? []) as { user_id: string }[]).map((r) => r.user_id);
+    },
+  };
+
+  return { publish, load, actions, signedIn: async () => !!(await me()).id };
+}
+export type SocialService = ReturnType<typeof createSocialService>;

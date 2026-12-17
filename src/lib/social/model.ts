@@ -1,0 +1,81 @@
+// Ce que les écrans Amis affichent, qu'il vienne des vrais comptes ou des personnes inventées.
+import type { Kind, PeriodEntry } from '@/lib/friends';
+
+export interface PostExercise {
+  name: string;
+  equipment?: string;
+  unilateral?: boolean;
+  method?: string;
+  record?: boolean;
+  lines: string[];
+  pct?: number;
+}
+export interface PostData {
+  kind: Kind;
+  title: string;
+  caption?: string;
+  duration?: number;
+  reps?: number;
+  tonnage?: number;
+  distanceKm?: number;
+  record?: string | null;
+  compare?: { verdict: 'better' | 'similar' | 'below'; volume: number; rm: number } | null;
+  blocks?: { superset?: boolean; items: PostExercise[] }[];
+}
+export type Pin = [title: string, value: string, record?: boolean];
+export interface Stats {
+  muscuGoal: number;
+  cardioGoal: number;
+  sessions: number;
+  tonnage: number;
+  distanceKm: number;
+  done: { d: string; k: Kind }[];
+  pins: Pin[];
+}
+
+export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
+export interface Person { id: string; name: string; friendCount: number; relation: Relation; stats?: Stats }
+export interface Comment { userId: string; text: string; at: number }
+export interface Post { userId: string; id: string; date: string; data: PostData; likes: number; liked: boolean; comments: Comment[] }
+export interface Note { id: string; userId: string; text: string; at: number; kind: 'motivation' | 'reply'; answered?: boolean }
+export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[] }
+
+export interface SocialActions {
+  ask(userId: string): Promise<void>;
+  accept(userId: string): Promise<void>;
+  remove(userId: string): Promise<void>;
+  like(post: Post): Promise<void>;
+  comment(post: Post, text: string): Promise<void>;
+  motivate(userId: string, text: string, replyTo?: string): Promise<void>;
+  friendsOf(userId: string): Promise<string[]>;
+}
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Bornes (incluses) de la semaine en cours, de la semaine passée (lundi à dimanche) ou du mois. */
+export function periodRange(period: 'week' | 'last' | 'month', now = new Date()): [string, string] {
+  const y = now.getFullYear(), m = now.getMonth();
+  if (period === 'month') return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))];
+  const monday = now.getDate() - ((now.getDay() + 6) % 7) - (period === 'last' ? 7 : 0);
+  return [iso(new Date(y, m, monday)), iso(new Date(y, m, monday + 6))];
+}
+
+/** Moi et mes amis, avec leurs séances sur la période. Un mois compte quatre fois l'objectif hebdo. */
+export function periodEntries(model: SocialModel, period: 'week' | 'last' | 'month', now = new Date()): (PeriodEntry & { id: string })[] {
+  const [from, to] = periodRange(period, now);
+  const times = period === 'month' ? 4 : 1;
+  return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend')).map((p) => ({
+    id: p.id,
+    name: p.name,
+    muscuGoal: p.stats!.muscuGoal * times,
+    cardioGoal: p.stats!.cardioGoal * times,
+    done: p.stats!.done.filter((x) => x.d >= from && x.d <= to).sort((a, b) => a.d.localeCompare(b.d)).map((x) => x.k),
+  }));
+}
+
+/** Jours depuis la dernière séance ; null si aucune n'est connue. */
+export function daysSinceLast(p: Person, now = new Date()): number | null {
+  const last = p.stats?.done.reduce((a, b) => (b.d > a ? b.d : a), '');
+  if (!last) return null;
+  return Math.max(0, Math.round((Date.parse(iso(now)) - Date.parse(last)) / 86400000));
+}

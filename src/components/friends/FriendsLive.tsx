@@ -1,0 +1,65 @@
+// Vrais comptes quand on est connecté ; sinon (ou tant que la base n'est pas prête), les personnes inventées.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AppData } from '@/lib/types';
+import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
+import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
+import { availablePins } from '@/lib/social/publish';
+import { createSocialService, type SocialService } from '@/lib/social/service';
+import type { SocialActions, SocialModel } from '@/lib/social/model';
+import FriendsDemo from './FriendsDemo';
+import FriendsScreens from './FriendsScreens';
+
+const PINS_KEY = 'friends-pins';
+const DEFAULT_PINS = ['Meilleur 1RM estimé', 'Dernier record', 'Exercice favori'];
+const readPins = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(PINS_KEY) ?? '') as string[]; } catch { return DEFAULT_PINS; }
+};
+const defaultService = () => (cloudAccountsAvailable() && hasStoredAccountSession() ? createSocialService(() => getSupabase()) : null);
+
+interface Props { data: AppData; onAccount: () => void; accountOpen: boolean; service?: SocialService | null }
+
+const FriendsLive = ({ data, onAccount, accountOpen, service: given }: Props) => {
+  // Recréé à la fermeture de « Mon compte » : on vient peut-être de se connecter ou déconnecter.
+  const service = useMemo(() => (given !== undefined ? given : accountOpen ? null : defaultService()), [given, accountOpen]);
+  const [model, setModel] = useState<SocialModel | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
+  const [pins, setPins] = useState(readPins);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  const refresh = useCallback(async () => {
+    if (!service) return;
+    setModel(await service.load());
+    setState('ready');
+  }, [service]);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      if (!service || !(await service.signedIn())) { if (live) setState('out'); return; }
+      await service.publish(dataRef.current, pins);
+      if (live) await refresh();
+    })().catch(() => { if (live) setState('error'); });
+    return () => { live = false; };
+  }, [service, refresh, pins, data.sessions, data.cardioSessions]);
+
+  const actions = useMemo<SocialActions | null>(() => {
+    if (!service) return null;
+    const a = service.actions;
+    const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => { await fn(...args); await refresh(); };
+    return {
+      ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
+      comment: then(a.comment), motivate: then(a.motivate), friendsOf: a.friendsOf,
+    };
+  }, [service, refresh]);
+
+  if (state === 'out') return <FriendsDemo onAccount={onAccount} notice="Essai : ces personnes sont inventées. Connecte-toi dans « Mon compte » pour le vrai partage." />;
+  if (state === 'error') return <FriendsDemo onAccount={onAccount} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
+  if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
+  return (
+    <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} onAccount={onAccount}
+      onPins={(next) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* stockage plein */ } setPins(next); }} />
+  );
+};
+
+export default FriendsLive;
