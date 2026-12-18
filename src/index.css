@@ -462,6 +462,6 @@
 @media (prefers-reduced-motion: reduce) { .undo-toast { transform: none; } .popup-leaving, .row-leaving { animation-duration: 0.01s; } }
 
 /* Muscle touché : son contour blanc s'illumine brièvement. */
-.muscle-tapped { animation: muscle-tapped 0.18s ease-out; }
+.muscle-tapped { animation: muscle-tapped 0.1s ease-out; }
 @keyframes muscle-tapped { 50% { filter: drop-shadow(0 0 14px #fff); } }
 @media (prefers-reduced-motion: reduce) { .muscle-tapped { animation: none; } }

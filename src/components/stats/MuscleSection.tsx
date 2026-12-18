@@ -67,7 +67,7 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
   const tap = (m: Muscle) => {
     setTapped(m);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPicked(m), 180);
+    timer.current = window.setTimeout(() => setPicked(m), 80);
   };
   const volume = useMemo(() => muscleVolume(data, today, days), [data, today, days]);
   const goal = data.weeklyGoal;
