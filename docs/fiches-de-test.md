@@ -1920,6 +1920,10 @@ Stats, onglet Volume.
 10. Classement épuré : plus de cadres ni de pastilles dans la liste (rang, nom, score, jauge), « 2 j restants » sous les dates de la période, « Motiver » en petit texte rose.
 11. Réglages : aucune icône en couleur, toutes les lignes sont pareilles.
 12. Notifications (le serveur d'essai est à jour) : couper « J'aime sur mes séances », se faire aimer une séance par un ami : aucune notification. Réactiver : elle arrive.
+13. Réglages : plus de grosse carte « Tout est sauvegardé » en haut. Groupes : Mon compte (e-mail, mot de passe « Changer » qui envoie un code, exporter, données personnelles), Application (Sauvegarde avec son état et la carte, Mise à jour). Aucune icône sur ces lignes.
+14. Les titres Réglages, Mes épingles, Notifications sont centrés, comme les autres pages de réglages.
+15. Profil : les épingles ont le titre en petit au-dessus de la valeur. En mode Complet avec des exercices en Force, « Meilleur 1RM estimé » et « Charge la plus lourde » ne parlent que de la Force.
+16. Classement : médailles 1er, 2e, 3e ; « Motiver » aussi sur le mois en cours.
 9. Moi > Réglages > données personnelles : trois blocs courts et plus de bouton « Retour » en bas (la flèche du haut revient).
 
 - [ ] ✅ Ça marche

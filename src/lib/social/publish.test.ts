@@ -65,6 +65,15 @@ describe('légende et les 12 épingles', () => {
     });
   });
 
+  it('meilleur 1RM et charge la plus lourde : seulement les exercices en Force (mode Complet), sinon tous', () => {
+    const mixed: AppData = { ...full, sessions: [session('9', '2026-12-09', [set({ exerciseName: 'Leg press', weight: 300 }), set({ exerciseName: 'Squat', weight: 100 })])] };
+    const value = (d: AppData, title: string) => availablePins(d, '2026-12-10').find((p) => p[0] === title)?.[1];
+    expect(value({ ...mixed, forceExercises: ['Squat'] }, 'Charge la plus lourde')).toBe('Squat · 100 kg');
+    expect(value({ ...mixed, forceExercises: ['Squat'] }, 'Meilleur 1RM estimé')).toMatch(/^Squat/);
+    expect(value({ ...mixed, forceExercises: [] }, 'Charge la plus lourde')).toBe('Leg press · 300 kg');
+    expect(value({ ...mixed, forceExercises: ['Squat'], experienceMode: 'simple' }, 'Charge la plus lourde')).toBe('Leg press · 300 kg');
+  });
+
   it('la légende part avec la séance, pas la note', () => {
     const one: AppData = { ...full, sessions: [{ ...full.sessions[2], notes: 'secret', friendCaption: ' Enfin ! ' }] };
     expect(buildPosts(one)[0]).toMatchObject({ data: { caption: 'Enfin !' } });

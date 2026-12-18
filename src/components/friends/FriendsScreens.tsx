@@ -2,7 +2,7 @@
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
-import { Bell, ChevronLeft, ChevronRight, Heart, MessageCircle, Settings, UserMinus, X } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Settings, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
@@ -36,8 +36,25 @@ const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?:
   </span>
 );
 
-// Or, argent, bronze pour les trois premiers rangs.
+// Médaille or, argent, bronze pour les trois premiers ; un simple numéro ensuite.
 const MEDALS = ['text-[#f5c542]', 'text-[#c9d1dc]', 'text-[#d08a4e]'];
+const Medal = ({ place }: { place: number }) => (place <= 3 ? (
+  <span className={`flex w-9 shrink-0 flex-col items-center text-xs font-bold ${MEDALS[place - 1]}`}>
+    <MedalIcon size={22} aria-hidden="true" />{place === 1 ? '1er' : `${place}e`}
+  </span>
+) : <span className="w-9 shrink-0 text-center text-base font-bold text-muted-foreground">{place}</span>);
+
+// Épingles : le titre en petit au-dessus, la valeur dessous, tout aligné à gauche.
+const PinList = ({ pins }: { pins: Pin[] }) => (
+  <div className={`${card} divide-y divide-border/60 px-4`}>
+    {pins.map(([title, value, record]) => (
+      <div key={title} className="py-3">
+        <span className={`block ${small}`}>{title}</span>
+        <b className={`block ${record ? 'text-success' : 'text-foreground'}`}>{value}</b>
+      </div>
+    ))}
+  </div>
+);
 
 // Composant à part : son texte ne doit pas se perdre quand le reste de l'écran se redessine.
 const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Promise<boolean> }) => {
@@ -347,13 +364,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         <h2 className="text-lg font-bold text-foreground">Épinglé</h2>
         <button type="button" className="min-h-11 px-2 text-sm font-semibold text-accent-blue" onClick={() => go({ name: 'pins' })}>Modifier</button>
       </div>
-      {mine?.pins.length ? (
-        <div className={`${card} divide-y divide-border/60 px-4`}>
-          {mine.pins.map(([title, value, record]) => (
-            <div key={title} className="flex justify-between gap-3 py-3"><span className="text-foreground">{title}</span><b className={`text-right ${record ? 'text-success' : 'text-foreground'}`}>{value}</b></div>
-          ))}
-        </div>
-      ) : <p className={`px-1 ${small}`}>Rien d’épinglé pour l’instant.</p>}
+      {mine?.pins.length ? <PinList pins={mine.pins} /> : <p className={`px-1 ${small}`}>Rien d’épinglé pour l’instant.</p>}
       <h2 className={h2}>Mes dernières séances</h2>
       {myPosts.length ? (
         <div className={`${card} divide-y divide-border/60`}>
@@ -495,11 +506,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 {!!stats?.pins.length && (
                   <>
                     <h2 className={h2}>Épinglé</h2>
-                    <div className={`${card} divide-y divide-border/60 px-4`}>
-                      {stats.pins.map(([title, value, record]) => (
-                        <div key={title} className="flex justify-between gap-3 py-3"><span className="text-foreground">{title}</span><b className={`text-right ${record ? 'text-success' : 'text-foreground'}`}>{value}</b></div>
-                      ))}
-                    </div>
+                    <PinList pins={stats.pins} />
                   </>
                 )}
                 <h2 className={h2}>Séances</h2>
@@ -611,7 +618,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             </div>
             <div className="mt-4">
               {past ? (
-                <><p className={small}>{ago === 1 ? (unit === 'week' ? 'Semaine dernière' : 'Mois dernier') : (unit === 'week' ? 'Cette semaine-là' : 'Ce mois-là')}</p><p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p></>
+                <p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p>
               ) : (
                 <><p className="text-2xl font-bold leading-tight text-foreground">{mine.title}</p>
                   <p className="text-foreground">{mine.detail}</p></>
@@ -621,12 +628,12 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <ol className="mt-4 divide-y divide-border/50 border-y border-border/50">
               {ranked.map((r, i) => (
                 <li key={r.id} className={`flex items-center gap-3 py-3 ${r.id === me.id ? 'font-semibold' : ''}`}>
-                  <span className={`w-6 shrink-0 text-center text-base font-bold ${i < 3 ? MEDALS[i] : 'text-muted-foreground'}`}>{i + 1}</span>
+                  <Medal place={i + 1} />
                   <div className="min-w-0 flex-1">
                     <div className="flex justify-between gap-2"><span className="text-foreground">{r.id === me.id ? `${r.name} (moi)` : r.name}</span><span className={small}>{r.reached && '✓ '}{r.total}/{r.goal}</span></div>
                     <Gauge r={r} />
                   </div>
-                  {!past && unit === 'week' && !r.reached && r.id !== me.id && <Motivate who={person(r.id)} />}
+                  {!past && !r.reached && r.id !== me.id && <Motivate who={person(r.id)} />}
                 </li>
               ))}
             </ol>
@@ -644,7 +651,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                         if (named(l.name).id === me.id) return past ? <><b>Tu</b> as manqué {n}</> : <>Il <b>te</b> manque {n}</>;
                         return past ? <><b>{l.name}</b> a manqué {n}</> : <>Il manque {n} à <b>{l.name}</b></>;
                       })()}</span>
-                      {!past && unit === 'week' && named(l.name).id !== me.id && <Motivate who={person(named(l.name).id)} />}
+                      {!past && named(l.name).id !== me.id && <Motivate who={person(named(l.name).id)} />}
                     </li>
                   ))}
                 </ul>
@@ -665,8 +672,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const chosen = pinChoices.flatMap((p, i) => (pins.includes(p[0]) ? [i] : []));
         return (
           <>
-            <h1 className="text-3xl font-bold text-foreground">Mes épingles</h1>
-            <p className={small}>Choisis-en 3 · {chosen.length} sur 3</p>
+            <h1 className="text-center text-2xl font-bold text-foreground">Mes épingles</h1>
+            <p className={`text-center ${small}`}>Choisis-en 3 · {chosen.length} sur 3</p>
             <div className={`${card} mt-3 divide-y divide-border/60`}>
               {pinChoices.map(([title, value, record], i) => (
                 <button key={title} type="button" aria-pressed={chosen.includes(i)} onClick={() => onPins(togglePin(chosen, i).map((x) => pinChoices[x][0]))} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left">
@@ -681,7 +688,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       case 'notifs':
         return (
           <>
-            <h1 className="text-3xl font-bold text-foreground">Notifications</h1>
+            <h1 className="text-center text-2xl font-bold text-foreground">Notifications</h1>
             <div className={`${card} mt-3 divide-y divide-border/60`}>
               {NOTIF_KINDS.map(([kind, label]) => (
                 <div key={kind} className="flex min-h-14 items-center gap-3 px-4 py-1">
@@ -694,7 +701,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               ))}
             </div>
             {push?.state === 'off' && <button type="button" className={`${PINK} mt-4 w-full`} onClick={push.enable}>Autoriser les notifications</button>}
-            {push?.state === 'on' && <p className={`mt-4 px-1 ${small}`}>Activées sur ce téléphone.</p>}
             {push?.state === 'denied' && <p className={`mt-4 px-1 ${small}`}>Bloquées : autorise-les dans les Réglages du téléphone.</p>}
             {push?.state === 'unsupported' && <p className={`mt-4 px-1 ${small}`}>Pour les notifications, ajoute l’app à l’écran d’accueil puis ouvre-la depuis son icône.</p>}
           </>
@@ -743,7 +749,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         );
         return (
           <>
-            {!accountSub && <h1 className="mb-3 text-3xl font-bold text-foreground">{withMe ? 'Réglages' : 'Mon compte'}</h1>}
+            {!accountSub && <h1 className={`mb-3 font-bold text-foreground ${withMe ? 'text-center text-2xl' : 'text-3xl'}`}>{withMe ? 'Réglages' : 'Mon compte'}</h1>}
             {!accountReady && !accountSub && rows}
             {account?.(accountReady ? rows : null)}
           </>

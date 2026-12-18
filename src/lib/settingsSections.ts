@@ -14,6 +14,5 @@ export function advancedSections(simple: boolean): SettingsSections {
       ['force', 'Exercices en Force'],
       ['deload', 'Semaine de deload'],
     ]] as SettingsSections[number]]),
-    ['Application', [['backup', 'Sauvegarde et mise à jour']]],
   ];
 }

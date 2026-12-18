@@ -3,6 +3,7 @@
 import { EQUIPMENT_LABELS, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage } from '@/lib/tonnage';
 import { comparisonKey } from '@/lib/statsPage';
+import { ratesEachSet } from '@/lib/strengthStandards';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { formatLoad } from '@/lib/formatLoad';
 import { goalForWeek } from '@/lib/goalHistory';
@@ -158,8 +159,12 @@ export function goalStreak(data: AppData, today: string): number {
 /** Toutes les épingles que mes données permettent de calculer. */
 export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && s.weight > 0);
-  const top = bestSuccessfulSet(sets, e1rm);
-  const heavy = sets.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);
+  // Mode Complet avec des exercices en Force : le meilleur 1RM et la plus lourde charge ne comptent qu'eux.
+  // Sinon (mode Simple, ou aucun exercice en Force) : tous les exercices.
+  const forceOnly = data.experienceMode !== 'simple' && !!data.forceExercises?.length;
+  const ranked = forceOnly ? sets.filter((s) => ratesEachSet(s.exerciseName, data.forceExercises)) : sets;
+  const top = bestSuccessfulSet(ranked, e1rm);
+  const heavy = ranked.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);
   const count = new Map<string, number>();
   data.sessions.forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
   const favorite = [...count].sort((a, b) => b[1] - a[1])[0];

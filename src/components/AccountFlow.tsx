@@ -24,7 +24,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin' | 'save';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -82,7 +82,7 @@ function Shell({ title, plain = false, children }: { title: string; plain?: bool
             <Users size={20} className="text-accent-blue" />
           </div>
         )}
-        <h1 className="text-xl font-bold text-foreground">{embedded && title === 'Amis' ? 'Mon compte' : title}</h1>
+        <h1 className={embedded ? 'w-full text-center text-2xl font-bold text-foreground' : 'text-xl font-bold text-foreground'}>{embedded && title === 'Amis' ? 'Mon compte' : title}</h1>
       </div>}
       {children}
     </div>
@@ -114,14 +114,17 @@ const Tile = ({ tone, icon: Icon }: { tone: Tone; icon: typeof Check }) => (
   <span aria-hidden="true" className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${TONES[tone]}`}><Icon size={18} /></span>
 );
 
-function Row({ tone, icon, label, onClick, disabled }: { tone: Tone; icon: typeof Check; label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button type="button" disabled={disabled} onClick={onClick}
-      className="w-full min-h-[48px] flex items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60 disabled:opacity-50">
-      <Tile tone={tone} icon={icon} />
+// Jamais d'icône sur ces lignes : la même présentation partout dans les réglages.
+function Row({ label, value, onClick, disabled }: { label: string; value?: string; onClick?: () => void; disabled?: boolean }) {
+  const cls = 'w-full min-h-[48px] flex items-center gap-3 px-3 text-left text-sm text-foreground disabled:opacity-50';
+  return onClick ? (
+    <button type="button" disabled={disabled} onClick={onClick} className={`${cls} active:bg-secondary/60`}>
       <span className="flex-1">{label}</span>
-      <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+      {value && <span className="min-w-0 truncate text-xs text-muted-foreground">{value}</span>}
+      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
     </button>
+  ) : (
+    <div className={cls}><span className="flex-1">{label}</span>{value && <span className="min-w-0 truncate text-xs text-muted-foreground">{value}</span>}</div>
   );
 }
 
@@ -197,6 +200,9 @@ interface Props {
   onRestore?: (cloud: AppData) => void;
   /** Page secondaire ouverte : donne à la feuille la fonction qui revient à « Mon compte » (null sur l'accueil du compte). */
   onSubPage?: (back: (() => void) | null) => void;
+  /** Onglet Moi : la page du compte devient une liste de réglages (Mon compte, Sauvegarde, Mise à jour). */
+  meLayout?: boolean;
+  onAdvanced?: (section: string) => void;
   /** « Importer un fichier » : outil d'essai de Lisa, visible seulement dans « Muscu DEV ». */
   showImport?: boolean;
   /** Efface le téléphone et revient à la première page (après déconnexion vérifiée ou suppression). */
@@ -213,7 +219,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -346,6 +352,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   // Depuis une page secondaire, la flèche de la feuille revient à « Mon compte ».
   useEffect(() => {
     const back = view === 'admin' || view === 'import' ? () => reset('account')
+      : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword')) ? () => reset('account')
       : view === 'privacy' ? () => setView(privacyBack) : null;
     onSubPage?.(back);
   }, [view, privacyBack]);
@@ -808,13 +815,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 
   if (view === 'forgot') {
     return (
-      <Shell title="Mot de passe oublié">
+      <Shell title={session ? 'Changer mon mot de passe' : 'Mot de passe oublié'}>
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doForgot(); }} noValidate>
           {emailField}
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir un code'}</button>
         </form>
-        <button type="button" className={linkBtn} onClick={() => reset('login')}>Retour</button>
+        <button type="button" className={linkBtn} onClick={() => reset(session ? 'account' : 'login')}>Retour</button>
       </Shell>
     );
   }
@@ -898,8 +905,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const status = session ? backupStatus(data, session.userId) : { upToDate: false, pendingSessions: 0 };
   const sheetOpen = view === 'leave' || view === 'delete';
   const pending = status.pendingSessions;
-  return (
-    <Shell title="Mon compte" plain>
+  const statusCard = (
       <div className="glass-card p-4 flex flex-col gap-3">
         <div className="flex flex-col items-center gap-3 text-center">
           <div aria-hidden="true" className={`h-28 w-28 rounded-full p-1 ${status.upToDate ? 'bg-[conic-gradient(hsl(var(--accent-blue)),hsl(var(--accent-purple)),hsl(var(--primary)),hsl(var(--accent-blue)))] shadow-[0_0_28px_hsl(var(--accent-purple)/0.35)]' : 'bg-warning'}`}>
@@ -920,7 +926,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         </div>
         <button type="button" className={`${primaryBtn} !shadow-none`} disabled={busy} onClick={doSyncNow}>{busy && !sheetOpen ? 'Sauvegarde…' : 'Sauvegarder maintenant'}</button>
       </div>
-      {extra}
+  );
+  const removalsAndMessages = (
+    <>
       {!sheetOpen && <ErrorLine message={message} />}
       {info && <p role="status" className="text-sm text-success">{info}</p>}
       {removals > 0 && (
@@ -945,12 +953,75 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           )}
         </section>
       )}
-      <div className="glass-card divide-y divide-border overflow-hidden">
-        {data.setupComplete && <Row tone="blue" icon={Download} label="Exporter mes données" disabled={busy} onClick={doExport} />}
-        {data.setupComplete && showImport && <Row tone="purple" icon={Upload} label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} />}
-        <Row tone="blue" icon={Shield} label="Mes données personnelles" onClick={() => openPrivacy('account')} />
-        {admin && <Row tone="pink" icon={Star} label="Espace admin" disabled={busy} onClick={openAdmin} />}
-      </div>
+    </>
+  );
+  if (view === 'save') {
+    return (
+      <Shell title="Sauvegarde" plain>
+        {statusCard}
+        {removalsAndMessages}
+      </Shell>
+    );
+  }
+  const accountRows = (
+    <div className="glass-card divide-y divide-border overflow-hidden">
+      {meLayout && <Row label="Adresse e-mail" value={session?.email} />}
+      {meLayout && <Row label="Mot de passe" value="Changer" disabled={busy} onClick={() => { setEmail(session?.email ?? ''); reset('forgot'); }} />}
+      {data.setupComplete && <Row label="Exporter mes données" disabled={busy} onClick={doExport} />}
+      {data.setupComplete && showImport && <Row label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} />}
+      <Row label="Mes données personnelles" onClick={() => openPrivacy('account')} />
+      {admin && <Row label="Espace admin" disabled={busy} onClick={openAdmin} />}
+    </div>
+  );
+  return (
+    <Shell title="Mon compte" plain>
+      {meLayout ? (
+        <>
+          {extra}
+          {removalsAndMessages}
+          <div>
+            <h3 className="mb-2 px-1 text-sm font-bold text-foreground">Mon compte</h3>
+            {accountRows}
+          </div>
+          <div>
+            <h3 className="mb-2 px-1 text-sm font-bold text-foreground">Application</h3>
+            <div className="glass-card divide-y divide-border overflow-hidden">
+              <Row label="Sauvegarde" value={status.upToDate ? 'À jour' : 'À vérifier'} onClick={() => reset('save')} />
+              <Row label="Mise à jour" onClick={() => onAdvanced?.('backup')} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {statusCard}
+          {extra}
+      {!sheetOpen && <ErrorLine message={message} />}
+      {info && <p role="status" className="text-sm text-success">{info}</p>}
+      {removals > 0 && (
+        <section className="glass-card p-4 flex flex-col gap-3" aria-label="Séances manquantes">
+          <p className="text-sm text-foreground">
+            {removals} séance{removals > 1 ? 's' : ''} de ton compte {removals > 1 ? 'ne sont' : 'n’est'} plus sur ce téléphone.
+          </p>
+          {!askRemoval ? (
+            <>
+              <button type="button" className={`${primaryBtn} !shadow-none`} disabled={busy} onClick={recoverMissing}>Récupérer mes séances</button>
+              {countOf(data) > 0 && (
+                <button type="button" className={linkBtn} disabled={busy} onClick={() => setAskRemoval(true)}>Je les ai bien supprimées</button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-destructive">Effacer {removals > 1 ? `ces ${removals} séances` : 'cette séance'} de ton compte ? Elles ne reviendront pas sur ce téléphone.</p>
+              <button type="button" className="btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold !bg-destructive !text-destructive-foreground"
+                disabled={busy} onClick={confirmRemoval}>Oui, effacer en ligne</button>
+              <button type="button" className={linkBtn} disabled={busy} onClick={() => setAskRemoval(false)}>Annuler</button>
+            </>
+          )}
+        </section>
+      )}
+          {accountRows}
+        </>
+      )}
       {data.setupComplete && showImport && (
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Fichier à importer" onChange={pickImport} />
       )}

@@ -192,6 +192,44 @@ describe('parcours de compte', () => {
     expect(await screen.findByRole('button', { name: 'Créer mon compte' })).toBeInTheDocument();
   });
 
+  it('dans « Moi » : Mon compte (e-mail, mot de passe), Sauvegarde avec son état, aucune icône sur les lignes', async () => {
+    const reset = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: '2026-12-03T10:00:00Z', consentVersion: '2026-12-v2' } }),
+      requestPasswordReset: reset,
+    });
+    const onAdvanced = vi.fn();
+    render(<FriendsTab embedded meLayout onAdvanced={onAdvanced} data={dataWith(2)} service={svc} />);
+    expect(await screen.findByText('Adresse e-mail')).toBeInTheDocument();
+    expect(screen.getByText('a@b.fr')).toBeInTheDocument();
+    // La carte « Tout est sauvegardé » n'est plus sur cette page : elle est dans « Sauvegarde ».
+    expect(screen.queryByText('Sauvegarder maintenant')).not.toBeInTheDocument();
+    for (const name of ['Mes données personnelles']) {
+      expect(screen.getByRole('button', { name }).querySelector('svg:not([aria-hidden="true"])')).toBeNull();
+      expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg')).toBeNull();
+    }
+    click('Mise à jour');
+    expect(onAdvanced).toHaveBeenCalledWith('backup');
+    click(/^Sauvegarde/);
+    expect(await screen.findByText('Sauvegarder maintenant')).toBeInTheDocument();
+    expect(screen.getByText('Dernière sauvegarde')).toBeInTheDocument();
+  });
+
+  it('dans « Moi » : « Mot de passe » envoie un code à l’adresse du compte', async () => {
+    const reset = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const svc = fakeService({
+      getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: '2026-12-03T10:00:00Z', consentVersion: '2026-12-v2' } }),
+      requestPasswordReset: reset,
+    });
+    render(<FriendsTab embedded meLayout data={dataWith(2)} service={svc} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Mot de passe/ }));
+    expect(screen.getByRole('heading', { name: 'Changer mon mot de passe' })).toBeInTheDocument();
+    click('Recevoir un code');
+    await waitFor(() => expect(reset).toHaveBeenCalledWith('a@b.fr'));
+  });
+
   it('sauvegarde bloquée par le garde-fou : le dit clairement', async () => {
     const svc = fakeService({
       getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),

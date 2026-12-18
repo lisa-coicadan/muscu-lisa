@@ -32,7 +32,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi
     {trial && (
       <FriendsLive data={props.data} invented={channel === 'dev'} accountBack={subBack} accountSub={onSub} accountReady={onAccount} startOnAccount={!!props.reconnect} withMe={props.withMe} meRoot={props.me} onAdvanced={props.onAdvanced} advancedSections={props.advancedSections} account={(extra) => (
         <div className="onb mt-3">
-          <AccountFlow {...props} allowSignup embedded hideTitle extra={extra} onAccountView={setOnAccount}
+          <AccountFlow {...props} meLayout={!!props.withMe} allowSignup embedded hideTitle extra={extra} onAccountView={setOnAccount}
             onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
         </div>
       )} />

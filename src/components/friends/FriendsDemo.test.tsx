@@ -85,6 +85,23 @@ describe('onglet Amis en essai', () => {
     for (const r of rows) expect(r.querySelector('span.rounded-full[aria-hidden="true"]')).toBeNull();
   });
 
+  it('classement : médailles gardées, rien de répétitif au-dessus du gagnant, Motiver aussi sur le mois', () => {
+    render(<FriendsDemo />);
+    click(/Classement de la semaine/);
+    expect(screen.getAllByText('1er').length).toBeGreaterThan(0);
+    click('Mois');
+    expect(screen.getAllByRole('button', { name: /^Motiver / }).length).toBeGreaterThan(0);
+    click('Période précédente');
+    expect(screen.queryByText(/semaine-là|mois-là/i)).not.toBeInTheDocument();
+  });
+
+  it('notifications : pas de phrase « Activées sur ce téléphone »', () => {
+    render(<FriendsDemo accountReady account={(extra) => <div>{extra}</div>} />);
+    click('Mon compte');
+    fireEvent.click(screen.getByText('Notifications', { selector: 'span' }).closest('button')!);
+    expect(screen.queryByText(/Activées sur ce téléphone/)).not.toBeInTheDocument();
+  });
+
   it('« Notifications » sous « Mes épingles » : un interrupteur par type, tout activé au départ, le choix se garde', () => {
     localStorage.removeItem('notif-prefs');
     render(<FriendsDemo accountReady account={(extra) => <div>{extra}</div>} />);
