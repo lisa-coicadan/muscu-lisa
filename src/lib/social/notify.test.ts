@@ -13,8 +13,8 @@ const now = new Date('2026-12-17T20:00:00Z');
 
 describe('notifications : qui prévenir', () => {
   it('prévient l’auteur de la séance aimée ou commentée, jamais moi-même', async () => {
-    expect(await plan('moi', 'Sam', { kind: 'like', postUser: 'lui', postId: 's' }, db)).toMatchObject({ to: ['lui'], title: 'Sam a aimé ta séance', body: 'Jambes' });
-    expect(await plan('moi', 'Sam', { kind: 'comment', postUser: 'lui', postId: 's' }, db)).toMatchObject({ title: 'Sam a commenté ta séance', body: '« Bravo »' });
+    expect(await plan('moi', 'Sam', { kind: 'like', postUser: 'lui', postId: 's' }, db)).toMatchObject({ to: ['lui'], title: 'Notification', body: 'Sam a aimé ta séance : Jambes' });
+    expect(await plan('moi', 'Sam', { kind: 'comment', postUser: 'lui', postId: 's' }, db)).toMatchObject({ title: 'Notification', body: 'Sam a commenté ta séance : « Bravo »' });
     expect(await plan('moi', 'Sam', { kind: 'like', postUser: 'moi', postId: 's' }, db)).toBeNull();
   });
 
