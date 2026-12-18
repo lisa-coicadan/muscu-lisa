@@ -2,8 +2,12 @@
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
-import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Settings, UserMinus, X } from 'lucide-react';
+import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
+import ProfileAvatar from '@/components/ProfileAvatar';
+import ProfileIconPopup from '@/components/ProfileIconPopup';
+import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
+import type { AppData } from '@/lib/types';
 import { rememberScreen } from '@/lib/screenMemory';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
@@ -145,6 +149,8 @@ export interface FriendsScreensProps {
   /** Retour d'une sous-page du compte, s'il y en a une d'ouverte. */
   accountBack?: MutableRefObject<((immediate?: boolean) => void) | null>;
   accountSub?: boolean;
+  /** Mon icône de profil (onglet Moi) : l'image se touche pour la changer. Absent = simple initiale, sans stylo. */
+  myAvatar?: { icon?: string; color?: string; onChange: (partial: Partial<AppData>) => void };
   startOnAccount?: boolean;
   onAccountClosed?: () => void;
   /** Onglet Moi : « Mon compte » n'est plus dans Amis. */
@@ -156,7 +162,8 @@ export interface FriendsScreensProps {
   advancedSections?: [group: string, rows: [key: string, label: string][]][];
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar }: FriendsScreensProps) => {
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
   const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
@@ -366,10 +373,28 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       </div>
       {notice && <p className={`mt-3 text-center ${small}`}>{notice}</p>}
       <div className={`${card} mt-3 flex flex-col items-center gap-2 p-5`}>
-        <Avatar who={{ ...me, name: myName }} big />
+        {myAvatar ? (
+          <button type="button" onClick={() => setAvatarOpen(true)} aria-haspopup="dialog" aria-label="Changer mon icône de profil"
+            className="relative min-h-[80px] min-w-[80px] rounded-full active:scale-95 transition-transform">
+            <ProfileAvatar icon={myAvatar.icon} name={myName} color={myAvatar.color} size={80} />
+            <span aria-hidden="true" className="absolute -top-0.5 -right-1 grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-accent-blue shadow-md">
+              <Pencil size={15} />
+            </span>
+          </button>
+        ) : <Avatar who={{ ...me, name: myName }} big />}
         <h2 className="text-3xl font-bold text-foreground">{myName}</h2>
         <button type="button" className={GREY} onClick={() => go({ name: 'friends' })}>{friends.length} amis ›</button>
       </div>
+      {avatarOpen && myAvatar && (
+        <ProfileIconPopup
+          value={myAvatar.icon ?? null}
+          name={myName}
+          color={myAvatar.color}
+          onChange={(icon) => myAvatar.onChange({ profileIcon: withProfileIcon<{ profileIcon?: string }>({}, icon).profileIcon })}
+          onColorChange={(c) => myAvatar.onChange({ profileColor: withProfileColor<{ profileColor?: string }>({}, c).profileColor })}
+          onClose={() => setAvatarOpen(false)}
+        />
+      )}
       {mine && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(mine.sessions), 'séances'], [tonnes(mine.tonnage), 'soulevées'], [`${mine.distanceKm} km`, 'parcourus']]} /></div>}
       <div className="mt-6 mb-2 flex items-center justify-between px-1">
         <h2 className="text-lg font-bold text-foreground">Épinglé</h2>
