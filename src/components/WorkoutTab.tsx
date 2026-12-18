@@ -9,7 +9,8 @@ import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovem
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
-import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
+import { suggestLoad } from '@/lib/suggestion';
+import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, refreshDrops, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { getDropSetConfig } from '@/lib/dropset';
 import { cardioHasPace, cardioAsksDistance } from '@/lib/cardio';
@@ -571,6 +572,98 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     return note && !sets[index].completed ? <p className="text-[10px] text-warning">Dernière fois : {note}</p> : null;
   };
 
+  // Proposition d'après les dernières séances (lib/suggestion.ts) : acceptée, ignorée ou rien.
+  const [applied, setApplied] = useState<Record<string, { label: string; weight: number; reps: number }>>({});
+  const [ignored, setIgnored] = useState<Record<string, boolean>>({});
+  const [programUndo, setProgramUndo] = useState<{ exerciseId: string; reps: number; plan?: PlannedExercise[] } | null>(null);
+  const programUndoTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(programUndoTimer.current), []);
+  const resetSuggestions = () => { setApplied({}); setIgnored({}); setProgramUndo(null); };
+
+  const isPendingWork = (s: SetLog, exerciseId: string) =>
+    s.exerciseId === exerciseId && !s.completed && !s.isWarmup && !s.dropSetStage && !s.isTestMax;
+  // Ajoute un écart aux séries de travail pas encore faites ; les drop sets suivent.
+  const shiftPending = (exerciseId: string, name: string, weight: number, reps: number) => {
+    const rule = dropRuleFor(exerciseId, name);
+    setSets(prev => refreshDrops(
+      prev.map(s => (isPendingWork(s, exerciseId) ? { ...s, weight: Math.round((s.weight + weight) * 100) / 100, reps: s.reps + reps } : s)),
+      exerciseId, rule,
+    ));
+    setWeightDraft({});
+    setRepsDraft({});
+  };
+  const setProgramReps = (exerciseId: string, reps: number) => {
+    const patch = (e: Exercise) => (e.id === exerciseId ? { ...e, reps } : e);
+    onUpdateData({ workoutTypes: data.workoutTypes.map(t => ({ ...t, exercises: t.exercises.map(patch) })) });
+    setSelectedType(prev => (prev ? { ...prev, exercises: prev.exercises.map(patch) } : prev));
+    setSets(prev => prev.map(s => (isPendingWork(s, exerciseId) ? { ...s, reps } : s)));
+    setRepsDraft({});
+  };
+  const lowerProgram = (ex: Exercise, reps: number) => {
+    setProgramUndo({ exerciseId: ex.id, reps: ex.reps, plan: sessionPlan });
+    setProgramReps(ex.id, reps);
+    setSessionPlan(plan => plan?.map(p => (p.exerciseId === ex.id ? { ...p, reps: p.reps.map(r => (r === null ? r : reps)) } : p)));
+    clearTimeout(programUndoTimer.current);
+    programUndoTimer.current = setTimeout(() => setProgramUndo(null), 6000);
+  };
+  const undoProgram = () => {
+    if (!programUndo) return;
+    clearTimeout(programUndoTimer.current);
+    setProgramReps(programUndo.exerciseId, programUndo.reps);
+    setSessionPlan(programUndo.plan);
+    setProgramUndo(null);
+  };
+
+  const renderSuggestion = (exerciseId: string, name: string, showName = false) => {
+    const ex = selectedType?.exercises.find(e => e.id === exerciseId);
+    if (!ex || !selectedType || ignored[exerciseId] || getEffectiveMethod(ex)) return null;
+    const box = 'mt-2 flex flex-wrap items-center gap-1 rounded-xl border border-accent-blue/40 pl-3 pr-1 py-1';
+    const prefix = showName ? `${name} · ` : '';
+    const button = 'min-h-11 min-w-11 rounded-lg px-3 text-xs font-semibold';
+    const done = applied[exerciseId];
+    if (done) {
+      return (
+        <div className={box}>
+          <p className="flex-1 text-xs text-foreground/90">{prefix}{done.label}</p>
+          <button type="button" className={`${button} text-accent-blue`} onClick={() => {
+            shiftPending(exerciseId, name, -done.weight, -done.reps);
+            setApplied(({ [exerciseId]: _, ...rest }) => rest);
+          }}>Annuler</button>
+        </div>
+      );
+    }
+    if (getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return null;
+    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
+    const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name }, bodyWeight);
+    const work = sets.filter(s => s.exerciseId === exerciseId && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
+    const pending = work.filter(s => !s.completed);
+    // Charge déjà changée à la main : la proposition ne porte plus sur ce qui est affiché.
+    if (!suggestion || !pending.length || Math.max(...work.map(s => s.weight)) !== suggestion.from) return null;
+    if (suggestion.kind === 'reps' && pending.some(s => s.reps !== ex.reps)) return null;
+
+    const signed = (n: number) => `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')} kg`;
+    const apply = (weight: number, reps: number) => {
+      shiftPending(exerciseId, name, weight, reps);
+      setApplied(prev => ({ ...prev, [exerciseId]: { label: `${weight ? signed(weight) : '+1 rep'} appliqué`, weight, reps } }));
+    };
+    return (
+      <div className={box}>
+        <p className="flex-1 min-w-[8rem] text-xs text-foreground/90">{prefix}{suggestion.reason}</p>
+        {suggestion.kind === 'adapt' ? (
+          <>
+            <button type="button" className={`${button} btn-neon`} onClick={() => lowerProgram(ex, suggestion.reps)}>Passer à {suggestion.reps} reps</button>
+            {suggestion.delta !== undefined && (
+              <button type="button" className={`${button} text-accent-blue`} onClick={() => apply(suggestion.delta!, 0)}>{signed(suggestion.delta)}</button>
+            )}
+          </>
+        ) : (
+          <button type="button" className={`${button} btn-neon`} onClick={() => (suggestion.kind === 'weight' ? apply(suggestion.delta, 0) : apply(0, 1))}>Appliquer</button>
+        )}
+        <button type="button" className={`${button} text-muted-foreground`} aria-label={`Ignorer la proposition pour ${name}`} onClick={() => setIgnored(prev => ({ ...prev, [exerciseId]: true }))}>✕</button>
+      </div>
+    );
+  };
+
   const rebuildWorkingSets = (ex: Exercise, method: ExerciseMethod | undefined): SetLog[] => {
     const deload = selectedType && getActiveDeload(data);
     const fewerSets = !ex.method && deload && deload.pendingWorkoutTypeIds.includes(selectedType.id) && shouldReduceSets(deload.type);
@@ -595,6 +688,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
     setExerciseDifficulty({});
+    resetSuggestions();
 
     // 5/3/1's own deload week is only forced while a deload is genuinely active and pending
     // for THIS workout type right now — never persisted onto the exercise itself (see
@@ -2054,6 +2148,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     // A low RPE during a deload is expected (that's the point of a deload), not a sign
     // to push harder next time — skip the nudge entirely for that session.
     if (last === null || last.value > 7 || last.isDeload) return null;
+    // La proposition sous les séries le dit déjà, avec un bouton.
+    if (selectedType && suggestLoad(data.sessions, selectedType.id, ex)) return null;
     return (
       <div className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mb-3">
         <Gauge size={14} className="text-warning shrink-0 mt-0.5" />
@@ -2190,6 +2286,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
     setExerciseDifficulty({});
+    resetSuggestions();
     onClearSelectedDate?.();
   };
 
@@ -2936,6 +3033,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
     setExerciseDifficulty({});
+    resetSuggestions();
     if (deleteDraft) onUpdateData({ draftSession: undefined });
   };
 
@@ -3785,6 +3883,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 </div>
                 {renderEffortPrompt(block.aId, true)}
                 {renderEffortPrompt(block.bId, true)}
+                {renderSuggestion(block.aId, block.aName, true)}
+                {renderSuggestion(block.bId, block.bName, true)}
                 <button
                   onClick={() => addSupersetRound(block)}
                   className="btn-secondary-outline w-full min-h-11 flex items-center justify-center gap-1 rounded-lg text-xs font-medium mt-3"
@@ -4093,6 +4193,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 })()}
               </div>
               {renderEffortPrompt(exerciseId)}
+              {renderSuggestion(exerciseId, name)}
               <button
                 onClick={() => addSetToExercise(exerciseId, name)}
                 className="btn-secondary-outline min-h-11 flex items-center gap-1 px-3 rounded-lg text-xs font-medium mt-2"
@@ -4131,6 +4232,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     {/* Floating rest timer — rendered outside the animated wrapper so position:fixed
         stays anchored to the viewport (an animated `transform` ancestor makes iOS Safari
         treat `fixed` descendants as if they were `absolute` to that ancestor instead) */}
+    <UndoToast open={!!programUndo} message="Programme modifié" onUndo={undoProgram} />
     {renderMissedDialog()}
     {mode === 'recap' && (
       <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />
