@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 
@@ -26,5 +26,13 @@ describe('réglages en une seule section', () => {
     expect(screen.getByRole('heading', { name: 'Mon programme' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.getByText('Profil')).not.toBeVisible();
+  });
+
+  it('ouvert sur une page précise : elle s’affiche, et sa flèche referme tout', () => {
+    const onClose = vi.fn();
+    render(<SettingsPanel data={DEFAULT_APP_DATA} onUpdateData={vi.fn()} onClose={onClose} only="advanced" startSection="goals" />);
+    expect(screen.getByRole('button', { name: 'Retour' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

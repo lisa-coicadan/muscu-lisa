@@ -12,6 +12,8 @@ interface BottomTabBarProps {
 
 // Séance (index 1) est l'action principale : toujours en magenta, comme le bouton
 // d'enregistrement de Strava. Les autres onglets s'allument en cyan quand ils sont actifs.
+// Avec l'onglet Moi, Séance passe au milieu : Calendrier, Stats, Séance, Amis, Moi.
+const MIDDLE_SEANCE = [0, 2, 1, 3, 4];
 const tabs = [
   { icon: Calendar, label: 'Calendrier' },
   { icon: Dumbbell, label: 'Séance', primary: true },
@@ -32,7 +34,8 @@ const BottomTabBar = ({ activeTab, onTabChange, sessionProgress, withMe }: Botto
         </div>
       )}
       <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
-        {tabs.slice(0, withMe ? 5 : 4).map((tab, i) => {
+        {(withMe ? MIDDLE_SEANCE : [0, 1, 2, 3]).map((i) => {
+          const tab = tabs[i];
           const active = activeTab === i;
           const color = tab.primary ? 'text-primary' : active ? 'text-accent-blue' : 'text-tab-inactive';
           const glow = tab.primary

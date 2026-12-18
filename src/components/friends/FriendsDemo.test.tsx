@@ -63,15 +63,15 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/^Cette semaine · /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
-    click('Mois');
-    expect(screen.getByText(/^Ce mois · /)).toBeInTheDocument();
     click('Période précédente');
-    expect(screen.getByText(/^Mois dernier · /)).toBeInTheDocument();
+    expect(screen.getByText(/^Semaine dernière · /)).toBeInTheDocument();
+    // Les amis inventés n'ont que deux semaines d'historique : on ne peut pas reculer plus.
     expect(screen.getByRole('button', { name: 'Période précédente' })).toBeDisabled();
     click('Période suivante');
-    expect(screen.getByText(/^Ce mois · /)).toBeInTheDocument();
-    click('Semaine');
     expect(screen.getByText(/^Cette semaine · /)).toBeInTheDocument();
+    click('Mois');
+    expect(screen.getByText(/^Ce mois · /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
   });
 
   it('« Notifications » sous « Mes épingles » : un interrupteur par type, tout activé au départ, le choix se garde', () => {
@@ -80,7 +80,8 @@ describe('onglet Amis en essai', () => {
     click('Mon compte');
     expect(screen.queryByText(/Notifications activées/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Notifications', { selector: 'span' }).closest('button')!);
-    expect(screen.getByText('Tout est activé au départ.')).toBeInTheDocument();
+    expect(screen.queryByText(/Tout est activé/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/touche la cloche/)).not.toBeInTheDocument();
     for (const label of ['Demandes d’ami', 'J’aime sur mes séances', 'Commentaires', 'Messages de motivation']) {
       expect(screen.getByRole('switch', { name: label })).toHaveAttribute('aria-checked', 'true');
     }
@@ -89,14 +90,36 @@ describe('onglet Amis en essai', () => {
     expect(JSON.parse(localStorage.getItem('notif-prefs')!)).toMatchObject({ comments: false, likes: true });
   });
 
-  it('page Moi : sans bouton Retour, titre « Moi », et les réglages avancés s’ouvrent d’ici', () => {
+  it('page Moi : mon profil d’abord (amis, épingles, séances), la roue ouvre les réglages rangés en groupes', () => {
     const advanced = vi.fn();
-    render(<FriendsDemo meRoot withMe onAdvanced={advanced} accountReady account={(extra) => <div>{extra}</div>} />);
+    const sections: [string, [string, string][]][] = [['Mon profil', [['profile', 'Profil'], ['goals', 'Objectifs']]], ['Application', [['backup', 'Sauvegarde et mise à jour']]]];
+    render(<FriendsDemo meRoot withMe onAdvanced={advanced} advancedSections={sections} accountReady account={(extra) => <div>{extra}</div>} />);
     expect(screen.getByRole('heading', { name: 'Moi' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Mes amis ·/)).toBeInTheDocument();
-    click('Réglages avancés');
-    expect(advanced).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/\d+ amis ›/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Épinglé' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Mes dernières séances' })).toBeInTheDocument();
+    expect(screen.queryByText('Réglages avancés')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Réglages' }));
+    expect(screen.getByRole('heading', { name: 'Réglages' })).toBeInTheDocument();
+    expect(screen.getByText('Mes épingles')).toBeInTheDocument();
+    expect(screen.getByText('Notifications', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Application' })).toBeInTheDocument();
+    click('Objectifs');
+    expect(advanced).toHaveBeenCalledWith('goals');
+  });
+
+  it('les pastilles de profil ne sont jamais roses ni bleues', () => {
+    render(<FriendsDemo />);
+    const avatars = [...document.querySelectorAll('span[aria-hidden="true"].rounded-full')].filter((e) => /^[A-Z]$/.test(e.textContent ?? ''));
+    expect(avatars.length).toBeGreaterThan(0);
+    for (const a of avatars) expect(a.className).not.toMatch(/bg-primary|bg-accent/);
+  });
+
+  it('le bouton « Voir qui mène » est rose, jamais blanc', () => {
+    render(<FriendsDemo />);
+    expect(screen.getByText(/Voir qui mène/).className).toContain('bg-primary');
+    expect(screen.getByText(/Voir qui mène/).className).not.toContain('bg-foreground');
   });
 
   it('avec l’onglet Moi, Amis n’a plus de bouton « Mon compte »', () => {

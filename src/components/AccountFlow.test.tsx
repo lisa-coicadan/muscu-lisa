@@ -104,6 +104,15 @@ describe('parcours de compte', () => {
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
   });
 
+  it('dans « Moi » (page intégrée), la page données personnelles n’a pas de bouton Retour : la flèche du haut revient', async () => {
+    render(<FriendsTab embedded data={dataWith(2)} service={fakeService()} />);
+    await screen.findByText(/2 séances détectées/);
+    click('Créer mon compte');
+    click('En savoir plus');
+    expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
+  });
+
   it('inscription complète : code, profil avec consentement, envoi vérifié, « N séances sauvegardées »', async () => {
     const svc = fakeService({
       signUp: vi.fn(async () => ({ ok: true, value: { needsCode: true } })),

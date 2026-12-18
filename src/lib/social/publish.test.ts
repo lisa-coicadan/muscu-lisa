@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { availablePins, buildPosts, buildStats, sessionPost, setLines } from './publish';
-import { daysSinceLast, periodRange } from './model';
+import { daysSinceLast, periodRange, periodsBack, type SocialModel } from './model';
 
 const set = (o: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 100, completed: true, ...o });
 const session = (id: string, date: string, sets: SetLog[]): SessionLog => ({
@@ -39,6 +39,9 @@ describe('ce qui est publié aux amis', () => {
     expect(periodRange('month', jeudi)).toEqual(['2026-12-01', '2026-12-31']);
     expect(periodRange('lastMonth', jeudi)).toEqual(['2026-11-01', '2026-11-30']);
     expect(periodRange('lastMonth', new Date(2027, 0, 5))).toEqual(['2026-12-01', '2026-12-31']);
+    // Plusieurs périodes en arrière
+    expect(periodRange({ unit: 'week', ago: 3 }, jeudi)).toEqual(periodRange({ unit: 'week', ago: 0 }, new Date(jeudi.getTime() - 21 * 86400000)));
+    expect(periodRange({ unit: 'month', ago: 13 }, new Date(2027, 0, 5))).toEqual(['2025-12-01', '2025-12-31']);
     expect(daysSinceLast({ id: 'a', name: 'a', friendCount: 0, relation: 'me', stats: buildStats(data) }, jeudi)).toBe(9);
   });
 });
@@ -78,5 +81,18 @@ describe('ce qui n’a pas été fait, côté amis', () => {
     expect(post.skipped).toBe(1);
     expect(post.blocks?.[0].items[0].missed).toBe(1);
     expect(JSON.stringify(post)).not.toContain('Mollets secrets');
+  });
+
+  it('périodes disponibles : jusqu’à la plus ancienne séance de moi et de mes amis', () => {
+    const now = new Date(2026, 11, 17); // jeudi
+    const model = (d: string): SocialModel => ({ me: 'a', posts: [], notes: [], people: [
+      { id: 'a', name: 'Toi', friendCount: 0, relation: 'me', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 1, tonnage: 0, distanceKm: 0, pins: [], done: [{ d, k: 'm' }] } },
+      { id: 'b', name: 'Sam', friendCount: 0, relation: 'friend', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 0, tonnage: 0, distanceKm: 0, pins: [], done: [] } },
+    ] });
+    expect(periodsBack(model('2026-12-15'), 'week', now)).toBe(0);
+    expect(periodsBack(model('2026-12-08'), 'week', now)).toBe(1);
+    expect(periodsBack(model('2026-11-02'), 'week', now)).toBe(6);
+    expect(periodsBack(model('2026-12-02'), 'month', now)).toBe(0);
+    expect(periodsBack(model('2026-09-20'), 'month', now)).toBe(3);
   });
 });

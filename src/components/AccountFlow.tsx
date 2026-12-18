@@ -693,7 +693,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Tes droits</h2><p className="text-muted-foreground">Tu peux télécharger ta sauvegarde ou supprimer ton compte, ce qui efface tes données en ligne.</p></div>
           </li>
         </ul>
-        <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>
+        {/* Dans « Moi », la flèche du haut revient déjà : pas de second bouton. */}
+        {!embedded && <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>}
       </Shell>
     );
   }

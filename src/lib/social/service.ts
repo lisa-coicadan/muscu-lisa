@@ -51,6 +51,8 @@ export function createSocialService(getClient: () => Promise<Client>) {
   async function load(): Promise<SocialModel> {
     const { c, id } = await mine();
     const bellRows = ((await c.from('bells').select('friend_id')).data ?? []) as { friend_id: string }[];
+    // Pas encore de ligne (ou table pas encore créée) : tout est activé.
+    const prefRow = (await c.from('notif_prefs').select('requests,likes,comments,motivation').maybeSingle()).data as SocialModel['prefs'] | null;
     const [people, links, stats, posts, likes, comments, notes] = await Promise.all([
       c.rpc('people'),
       c.from('friendships').select('user_a,user_b,accepted'),
@@ -68,7 +70,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       return l.accepted ? 'friend' : l.user_a === other ? 'incoming' : 'sent';
     };
     const persons: Person[] = people.map((p) => ({
-      id: p.user_id, name: p.user_id === id ? 'Toi' : p.pseudo, friendCount: Number(p.friend_count), relation: relation(p.user_id),
+      id: p.user_id, name: p.user_id === id ? 'Toi' : p.pseudo, pseudo: p.user_id === id ? p.pseudo : undefined, friendCount: Number(p.friend_count), relation: relation(p.user_id),
       stats: stats.find((s) => s.user_id === p.user_id)?.data,
     }));
     const same = (post: PostRow) => (x: Ref) => x.post_user === post.user_id && x.post_id === post.id;
@@ -86,7 +88,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
       kind: n.reply_to ? 'reply' : 'motivation', answered: answered.has(n.id),
     }));
-    return { me: id, people: persons, posts: feed, notes: received, bells: bellRows.map((b) => b.friend_id) };
+    return { me: id, people: persons, posts: feed, notes: received, bells: bellRows.map((b) => b.friend_id), prefs: prefRow ?? undefined };
   }
 
   const actions: SocialActions = {
@@ -118,6 +120,10 @@ export function createSocialService(getClient: () => Promise<Client>) {
     async bell(userId, on) {
       const { c, id } = await mine();
       must(on ? await c.from('bells').insert({ user_id: id, friend_id: userId }) : await c.from('bells').delete().eq('user_id', id).eq('friend_id', userId));
+    },
+    async notifPref(kind, on) {
+      const { c, id } = await mine();
+      must(await c.from('notif_prefs').upsert({ user_id: id, [kind]: on }, { onConflict: 'user_id' }));
     },
     async friendsOf(userId) {
       const { c } = await mine();

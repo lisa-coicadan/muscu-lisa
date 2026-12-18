@@ -11,7 +11,10 @@ export interface Db {
   requestPending(from: string, to: string): Promise<boolean>;
   post(user: string, postId: string): Promise<{ post_date: string; visible: boolean; data?: { title?: string } } | null>;
   bellListeners(friend: string): Promise<string[]>;
+  /** Parmi ces personnes, celles qui ont désactivé ce type de notification. */
+  muted(users: string[], kind: PrefKind): Promise<string[]>;
 }
+export type PrefKind = 'requests' | 'likes' | 'comments' | 'motivation';
 // Titre neutre (choix de Lisa) et phrase complète dans le texte. L'iPhone ajoute lui-même « from <nom de l'app> » entre les deux.
 export interface Push { to: string[]; key: string; title: string; body: string; /** Écran à ouvrir au toucher (voir src/lib/notifOpen.ts). */ open: string }
 
@@ -20,7 +23,19 @@ const quote = (text: string) => `« ${text.slice(0, 120)} »`;
 const TITLE = 'Notification';
 const detail = (text?: string) => (text ? ` : ${text}` : '');
 
+const PREF: Partial<Record<Event['kind'], PrefKind>> = { like: 'likes', comment: 'comments', motivation: 'motivation', request: 'requests' };
+
+// Qui prévenir, en retirant ceux qui ont désactivé ce type dans « Moi > Notifications ».
 export async function plan(me: string, name: string, e: Event, db: Db, now = new Date()): Promise<Push | null> {
+  const push = await planAll(me, name, e, db, now);
+  const kind = PREF[e.kind];
+  if (!push || !kind) return push;
+  const off = await db.muted(push.to, kind);
+  const to = push.to.filter((u) => !off.includes(u));
+  return to.length ? { ...push, to } : null;
+}
+
+async function planAll(me: string, name: string, e: Event, db: Db, now: Date): Promise<Push | null> {
   switch (e.kind) {
     case 'like':
       if (e.postUser === me || !(await db.like(me, e.postUser, e.postId))) return null;

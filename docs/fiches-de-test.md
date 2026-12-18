@@ -1909,14 +1909,15 @@ Stats, onglet Volume.
 
 À faire sur « Muscu DEV ».
 
-1. La barre du bas a cinq icônes : Calendrier, Séance, Stats, Amis, Moi. Amis n'a plus de bouton « Mon compte ».
-2. Moi : ta sauvegarde, puis « Mes amis », « Mes épingles », « Notifications » et « Réglages avancés ». Pas de flèche retour sur cette page, et plus de bandeau « Notifications activées ».
-3. Notifications : un interrupteur par type, tout activé au départ. Ton choix reste après avoir fermé l'app. ⚠ Pour l'instant il n'est gardé que sur ce téléphone : les notifications ne sont pas encore coupées côté serveur.
-4. Réglages avancés : profil, objectifs, mode, RPE, Force, deload, sauvegarde, sans le choix « Mon programme / Paramètres avancés ».
+1. La barre du bas a cinq icônes : Calendrier, Stats, Séance (au milieu), Amis, Moi. Amis n'a plus de bouton « Mon compte ».
+2. Moi s'ouvre sur ton profil : pastille, nombre d'amis (touche-le), tes trois chiffres, tes épingles (« Modifier »), tes dernières séances. Aucune page qui glisse depuis le côté.
+3. La roue en haut à droite ouvre « Réglages » : Mes épingles, Notifications, puis des groupes (Mon profil, Entraînement, Application). Chaque ligne ouvre directement sa page.
+4. Notifications : un interrupteur par type, tout activé au départ, sans phrase au-dessus. ⚠ Pour qu'ils coupent vraiment les notifications, le serveur doit avoir reçu la mise à jour du 20/12 (table « notif_prefs » et fonction « notify ») : sinon le choix reste sur ce téléphone seulement. Essai : couper « J'aime », se faire aimer une séance par un ami → aucune notification ; réactiver → elle arrive.
 5. Séance : en haut à droite, « Programme » ouvre seulement ton programme.
 6. Forcer la mise à jour de l'app puis rouvrir : la fenêtre « Activer les notifications » ne revient pas si tu les avais déjà autorisées.
-7. Amis, classement : « Semaine » ou « Mois » en rose ; les flèches reculent d'une période (semaine dernière, mois dernier) et reviennent.
-8. Moi, Mes données personnelles : trois blocs courts (ce qui est enregistré, qui voit quoi, tes droits).
+7. Amis, classement : « Semaine » ou « Mois » ; les flèches reculent jusqu'à ta première séance (toutes les semaines, tous les mois). Le bouton « Voir qui mène » est rose.
+8. Les pastilles de profil sont dans des teintes douces (jaune, vert, orange…), ni roses ni bleues.
+9. Moi > Réglages > données personnelles : trois blocs courts et plus de bouton « Retour » en bas (la flèche du haut revient).
 
 - [ ] ✅ Ça marche
 - [ ] ❌ Ça ne marche pas ou ça ne me convient pas

@@ -20,6 +20,7 @@ import { useAutoSync } from '@/hooks/useAutoSync';
 import { useStartupPull } from '@/hooks/useStartupPull';
 import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
+import { advancedSections } from '@/lib/settingsSections';
 
 
 const Index = () => {
@@ -32,7 +33,7 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState(1);
   // Version d'essai : onglet Moi (compte, notifications, réglages avancés) à côté d'Amis.
   const withMe = friendsEnabled();
-  const [advanced, setAdvanced] = useState(false);
+  const [advanced, setAdvanced] = useState<string | null>(null);
   // Venue de « Reconnecte-toi » : l'onglet Amis s'ouvre directement sur la connexion.
   const [reconnect, setReconnect] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -196,8 +197,8 @@ const Index = () => {
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} />}
-      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onAdvanced={() => setAdvanced(true)} />}
-      {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" onClose={() => setAdvanced(false)} />}
+      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple')} />}
+      {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" startSection={advanced} onClose={() => setAdvanced(null)} />}
       {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (
         <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(withMe ? 4 : 3); }} />
       )}

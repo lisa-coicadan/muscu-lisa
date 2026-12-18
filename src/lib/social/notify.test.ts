@@ -8,6 +8,7 @@ const db: Db = {
   requestPending: async () => true,
   post: async () => ({ post_date: '2026-12-17', visible: true, data: { title: 'Jambes' } }),
   bellListeners: async () => ['ami'],
+  muted: async () => [],
 };
 const now = new Date('2026-12-17T20:00:00Z');
 
@@ -20,6 +21,21 @@ describe('notifications : qui prévenir', () => {
 
   it('n’invente rien : sans la ligne en base, pas d’envoi', async () => {
     expect(await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, db)).toBeNull();
+  });
+
+  it('respecte les interrupteurs : type désactivé = pas de notification', async () => {
+    const off = (kind: string): Db => ({ ...db, muted: async (users, k) => (k === kind ? users : []) });
+    expect(await plan('moi', 'Sam', { kind: 'like', postUser: 'lui', postId: 's' }, off('likes'))).toBeNull();
+    expect(await plan('moi', 'Sam', { kind: 'comment', postUser: 'lui', postId: 's' }, off('comments'))).toBeNull();
+    expect(await plan('moi', 'Sam', { kind: 'request', to: 'lui' }, off('requests'))).toBeNull();
+    expect(await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, { ...off('motivation'), lastMotivation: async () => ({ id: 'm', body: 'Allez', reply_to: null }) })).toBeNull();
+    // Un autre type désactivé ne change rien.
+    expect(await plan('moi', 'Sam', { kind: 'like', postUser: 'lui', postId: 's' }, off('comments'))).toMatchObject({ to: ['lui'] });
+  });
+
+  it('les cloches d’un ami ne dépendent pas des interrupteurs', async () => {
+    const all: Db = { ...db, muted: async (users) => users };
+    expect(await plan('moi', 'Sam', { kind: 'post', postId: 's' }, all, now)).toMatchObject({ to: ['ami'] });
   });
 
   it('nouvelle séance : seulement les cloches activées, et pas pour une vieille séance', async () => {

@@ -41,7 +41,7 @@ export interface Stats {
 }
 
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
-export interface Person { id: string; name: string; friendCount: number; relation: Relation; stats?: Stats }
+export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Toi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats }
 export interface Comment { userId: string; text: string; at: number }
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {
@@ -50,7 +50,7 @@ export interface Note {
   /** Séance concernée (« auteur/id ») pour un j'aime ou un commentaire. */
   post?: string;
 }
-export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; /** Amis dont je veux être averti des séances. */ bells?: string[] }
+export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; /** Amis dont je veux être averti des séances. */ bells?: string[]; /** Types de notifications que je veux recevoir (gardés sur mon compte). */ prefs?: Record<'requests' | 'likes' | 'comments' | 'motivation', boolean> }
 
 export interface SocialActions {
   ask(userId: string): Promise<void>;
@@ -61,25 +61,40 @@ export interface SocialActions {
   motivate(userId: string, text: string, replyTo?: string): Promise<void>;
   friendsOf(userId: string): Promise<string[]>;
   bell?(userId: string, on: boolean): Promise<void>;
+  /** Choisit de recevoir ou non un type de notification (le serveur le respecte). */
+  notifPref?(kind: 'requests' | 'likes' | 'comments' | 'motivation', on: boolean): Promise<void>;
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export type Period = 'week' | 'last' | 'month' | 'lastMonth';
+export type Period = 'week' | 'last' | 'month' | 'lastMonth' | { unit: 'week' | 'month'; ago: number };
 
-/** Bornes (incluses) de la semaine en cours, de la semaine passée (lundi à dimanche), du mois ou du mois passé. */
+const asUnit = (period: Period): { unit: 'week' | 'month'; ago: number } =>
+  typeof period === 'object' ? period : { unit: period === 'month' || period === 'lastMonth' ? 'month' : 'week', ago: period === 'last' || period === 'lastMonth' ? 1 : 0 };
+
+/** Bornes (incluses) d'une semaine (lundi à dimanche) ou d'un mois, `ago` périodes avant la période en cours. */
 export function periodRange(period: Period, now = new Date()): [string, string] {
+  const { unit, ago } = asUnit(period);
   const y = now.getFullYear(), m = now.getMonth();
-  if (period === 'month') return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))];
-  if (period === 'lastMonth') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
-  const monday = now.getDate() - ((now.getDay() + 6) % 7) - (period === 'last' ? 7 : 0);
+  if (unit === 'month') return [iso(new Date(y, m - ago, 1)), iso(new Date(y, m - ago + 1, 0))];
+  const monday = now.getDate() - ((now.getDay() + 6) % 7) - 7 * ago;
   return [iso(new Date(y, m, monday)), iso(new Date(y, m, monday + 6))];
+}
+
+/** Combien de périodes en arrière il y a des séances (la plus ancienne de moi et de mes amis). */
+export function periodsBack(model: SocialModel, unit: 'week' | 'month', now = new Date()): number {
+  const first = model.people
+    .filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend'))
+    .flatMap((p) => p.stats!.done.map((x) => x.d))
+    .reduce((a, b) => (b < a ? b : a), iso(now));
+  for (let ago = 0; ago < 520; ago++) if (periodRange({ unit, ago }, now)[0] <= first) return ago;
+  return 520;
 }
 
 /** Moi et mes amis, avec leurs séances sur la période. Un mois compte quatre fois l'objectif hebdo. */
 export function periodEntries(model: SocialModel, period: Period, now = new Date()): (PeriodEntry & { id: string })[] {
   const [from, to] = periodRange(period, now);
-  const times = period === 'month' || period === 'lastMonth' ? 4 : 1;
+  const times = asUnit(period).unit === 'month' ? 4 : 1;
   return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend')).map((p) => {
     const done = p.stats!.done.filter((x) => x.d >= from && x.d <= to)
       // Sans heure connue, la séance compte comme faite en fin de journée.

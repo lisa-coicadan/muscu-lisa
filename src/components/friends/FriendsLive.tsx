@@ -39,6 +39,8 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const service = useMemo(() => (given !== undefined ? given : defaultService()), [given, visit]);
   const accountProps = { ...account, onAccountClosed: () => setVisit((v) => v + 1) };
+  // Où se connecter : « Réglages » dans l'onglet Moi, « Mon compte » sinon.
+  const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
   const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
   const [pins, setPins] = useState(readPins);
@@ -79,17 +81,17 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
     const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => { await fn(...args); await refresh(); };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
-      comment: then(a.comment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell),
+      comment: then(a.comment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell), notifPref: a.notifPref,
     };
   }, [service, refresh]);
 
   if (!invented && (state === 'out' || state === 'error')) {
     return (
       <FriendsScreens model={EMPTY} actions={NO_ACTIONS} pinChoices={[]} pins={[]} onPins={() => {}} {...accountProps}
-        notice={state === 'out' ? 'Connecte-toi dans « Mon compte » pour retrouver tes amis.' : 'Le partage ne répond pas. Réessaie plus tard.'} />
+        notice={state === 'out' ? `Connecte-toi dans « ${where} » pour retrouver tes amis.` : 'Le partage ne répond pas. Réessaie plus tard.'} />
     );
   }
-  if (state === 'out') return <FriendsDemo {...accountProps} notice="Essai : ces personnes sont inventées. Connecte-toi dans « Mon compte » pour le vrai partage." />;
+  if (state === 'out') return <FriendsDemo {...accountProps} notice={`Essai : ces personnes sont inventées. Connecte-toi dans « ${where} » pour le vrai partage.`} />;
   if (state === 'error') return <FriendsDemo {...accountProps} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
   return (

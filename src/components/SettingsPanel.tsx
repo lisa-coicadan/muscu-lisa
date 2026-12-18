@@ -49,9 +49,11 @@ interface SettingsPanelProps {
   onClose: () => void;
   /** Une seule des deux sections (onglet Moi : réglages avancés ; Séance : programme), sans le choix du haut. */
   only?: 'program' | 'advanced';
+  /** Ouvre directement cette page de réglage ; la refermer referme tout (onglet Moi > Réglages). */
+  startSection?: string;
 }
 
-const SettingsPanel = ({ data, onUpdateData, onClose, only }: SettingsPanelProps) => {
+const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: SettingsPanelProps) => {
   const [savedPulse, setSavedPulse] = useState(false);
   const [workoutTypes, setWorkoutTypes] = useState<WorkoutType[]>([...data.workoutTypes]);
   const [programs, setPrograms] = useState<Program[]>(data.programs && data.programs.length > 0 ? [...data.programs] : []);
@@ -72,7 +74,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only }: SettingsPanelProps
   const shownRpe = getRpeLevel({ rpeLevel, experienceMode });
   const [tab, setTab] = useState<'program' | 'advanced'>(only ?? 'program');
   const [view, setView] = useState<'old' | 'new' | 'review' | null>(null);
-  const [section, setSection] = useState<string | null>(null);
+  const [section, setSection] = useState<string | null>(startSection ?? null);
+  const closeSection = () => (startSection ? onClose() : setSection(null));
   // Méthodes mises de côté par le passage en Simple : Simple efface tout de suite les méthodes des
   // exercices affichés, un retour immédiat en Complet les remet (src/lib/experienceMode.ts).
   const [methodsBackup, setMethodsBackup] = useState<Record<string, ExerciseMethod>>(data.methodsBackup ?? {});
@@ -637,9 +640,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only }: SettingsPanelProps
     </SwipeBackScreen>
 
       {section !== null && (
-        <SwipeBackScreen key={section} fixed onClose={() => setSection(null)} className={`fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none ${['mode', 'profile', 'goals', 'rpe'].includes(section) ? 'onb' : ''}`}>
+        <SwipeBackScreen key={section} fixed onClose={closeSection} className={`fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none ${['mode', 'profile', 'goals', 'rpe'].includes(section) ? 'onb' : ''}`}>
         <div role="region" aria-label="Réglage">
-          <button onClick={() => setSection(null)} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
+          <button onClick={closeSection} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
           {section === 'mode' && (<>
             <h2 className="text-2xl font-bold text-foreground text-center mb-5">Mode d’utilisation</h2>
             <ModeCards value={experienceMode} onChange={chooseMode} />
@@ -937,7 +940,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only }: SettingsPanelProps
               >
                 <Plus size={14} /> Autre
               </button>
-              <button onClick={() => setSection(null)} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">Terminé</button>
+              <button onClick={closeSection} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">Terminé</button>
             </>
           )}
         </div>

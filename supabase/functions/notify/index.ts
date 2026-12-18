@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
     lastMotivation: (from, to) => one('motivations', 'id,body,reply_to', { from_user: from, to_user: to }, true),
     requestPending: async (from, to) => !!(await one('friendships', 'user_a', { user_a: from, user_b: to, accepted: 'false' })),
     post: (u, p) => one('posts', 'post_date,visible,data', { user_id: u, id: p }),
+    muted: async (users, kind) => ((await admin.from('notif_prefs').select('user_id').in('user_id', users).eq(kind, false)).data ?? []).map((r: { user_id: string }) => r.user_id),
     bellListeners: async (friend) => ((await admin.from('bells').select('user_id').eq('friend_id', friend)).data ?? []).map((r: { user_id: string }) => r.user_id),
   };
   const name = (await admin.from('profiles').select('pseudo').eq('user_id', me).maybeSingle()).data?.pseudo ?? 'Un ami';
