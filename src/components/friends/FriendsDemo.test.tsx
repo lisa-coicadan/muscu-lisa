@@ -1,3 +1,4 @@
+import { openTarget } from '@/lib/notifOpen';
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsDemo from './FriendsDemo';
@@ -110,5 +111,13 @@ describe('phrase du classement', () => {
     render(<FriendsDemo />);
     const line = screen.getByText(/pour passer devant/);
     expect(line.textContent).not.toContain('de muscu');
+  });
+});
+
+describe('notification touchée', () => {
+  it('ouvre directement les demandes d’ami', () => {
+    openTarget('requests');
+    render(<FriendsDemo />);
+    expect(screen.getByRole('button', { name: 'Accepter' })).toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { onTarget } from '@/lib/notifOpen';
 import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import NotifPrompt from '@/components/friends/NotifPrompt';
 import { AppData, SessionLog, CardioSession, PlannedSession } from '@/lib/types';
@@ -37,6 +38,9 @@ const Index = () => {
   // bottom of the shrunk viewport. Tracked globally via focus events rather than per-modal
   // state so any current or future text input gets this for free.
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Une notification touchée ouvre l'onglet Amis.
+  useEffect(() => onTarget(() => setActiveTab(3)), []);
 
   // Un autre onglet s'ouvre en haut. En effet (pas au clic) pour que la page quittée soit
   // mémorisée avec son vrai défilement avant qu'on remonte.

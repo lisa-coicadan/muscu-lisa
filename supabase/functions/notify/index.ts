@@ -4,7 +4,10 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3';
 import { plan, type Db } from './logic.ts';
 
-const VAPID_PUBLIC = 'BGK5K6Mspm3X2paqRsgtrbNm-1gSZjkntEHz_agkrOjZKYeBXNpnGb9G_gOW8IXznnHCvIOqycebTp4rK1J9XBs';
+// Une paire de clés par base : essai (muscu-dev) et vraie app (muscu-prod).
+const VAPID_PUBLIC = Deno.env.get('SUPABASE_URL')?.includes('ieahlafvjkxshdpozyee')
+  ? 'BCbHcIKbJg0tgFz7tdDKVAsajYeMnZrmkfWyvO82sBCgNYFSJyq2mL4ssTGwwVDa6ZDnyg3xbzZiGtEuHBoiFqY'
+  : 'BGK5K6Mspm3X2paqRsgtrbNm-1gSZjkntEHz_agkrOjZKYeBXNpnGb9G_gOW8IXznnHCvIOqycebTp4rK1J9XBs';
 const headers = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -43,7 +46,7 @@ Deno.serve(async (req) => {
   let sent = 0;
   await Promise.all(subs.map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: push.title, body: push.body }));
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify({ title: push.title, body: push.body, open: push.open }));
       sent++;
     } catch (e) {
       const err = e as { statusCode?: number };

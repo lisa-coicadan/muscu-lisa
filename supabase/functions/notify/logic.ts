@@ -13,7 +13,7 @@ export interface Db {
   bellListeners(friend: string): Promise<string[]>;
 }
 // Titre neutre (choix de Lisa) et phrase complète dans le texte. L'iPhone ajoute lui-même « from <nom de l'app> » entre les deux.
-export interface Push { to: string[]; key: string; title: string; body: string }
+export interface Push { to: string[]; key: string; title: string; body: string; /** Écran à ouvrir au toucher (voir src/lib/notifOpen.ts). */ open: string }
 
 const quote = (text: string) => `« ${text.slice(0, 120)} »`;
 
@@ -24,24 +24,24 @@ export async function plan(me: string, name: string, e: Event, db: Db, now = new
   switch (e.kind) {
     case 'like':
       if (e.postUser === me || !(await db.like(me, e.postUser, e.postId))) return null;
-      return { to: [e.postUser], key: `like:${me}:${e.postUser}:${e.postId}`, title: TITLE, body: `${name} a aimé ta séance${detail((await db.post(e.postUser, e.postId))?.data?.title)}` };
+      return { to: [e.postUser], key: `like:${me}:${e.postUser}:${e.postId}`, open: `session:${e.postUser}/${e.postId}`, title: TITLE, body: `${name} a aimé ta séance${detail((await db.post(e.postUser, e.postId))?.data?.title)}` };
     case 'comment': {
       const c = e.postUser === me ? null : await db.lastComment(me, e.postUser, e.postId);
-      return c && { to: [e.postUser], key: `comment:${c.id}`, title: TITLE, body: `${name} a commenté ta séance : ${quote(c.body)}` };
+      return c && { to: [e.postUser], key: `comment:${c.id}`, open: `session:${e.postUser}/${e.postId}`, title: TITLE, body: `${name} a commenté ta séance : ${quote(c.body)}` };
     }
     case 'motivation': {
       const m = await db.lastMotivation(me, e.to);
-      return m && { to: [e.to], key: `motivation:${m.id}`, title: TITLE, body: `${name} ${m.reply_to ? 't’a répondu' : 'te motive'} : ${quote(m.body)}` };
+      return m && { to: [e.to], key: `motivation:${m.id}`, open: 'inbox', title: TITLE, body: `${name} ${m.reply_to ? 't’a répondu' : 'te motive'} : ${quote(m.body)}` };
     }
     case 'request':
       if (!(await db.requestPending(me, e.to))) return null;
-      return { to: [e.to], key: `request:${me}:${e.to}`, title: TITLE, body: `${name} veut devenir ton ami` };
+      return { to: [e.to], key: `request:${me}:${e.to}`, open: 'requests', title: TITLE, body: `${name} veut devenir ton ami` };
     case 'post': {
       const p = await db.post(me, e.postId);
       // Une vieille séance republiée n'est pas une nouvelle.
       if (!p?.visible || now.getTime() - Date.parse(p.post_date) > 2 * 86400000) return null;
       const to = await db.bellListeners(me);
-      return to.length ? { to, key: `post:${me}:${e.postId}`, title: TITLE, body: `${name} a fait une séance${detail(p.data?.title)}` } : null;
+      return to.length ? { to, key: `post:${me}:${e.postId}`, open: `session:${me}/${e.postId}`, title: TITLE, body: `${name} a fait une séance${detail(p.data?.title)}` } : null;
     }
     default:
       return null;

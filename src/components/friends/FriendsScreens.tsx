@@ -1,5 +1,6 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
+import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
 import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pin as PinIcon, UserMinus, Users, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
@@ -189,6 +190,17 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const news: Note[] = [...requests.map((p): Note => ({ id: `r-${p.id}`, userId: p.id, kind: 'request', text: '', at: 0 })), ...notifications(model)];
   const unseen = !!banner || news.some((n) => n.at > seen);
   const openNews = () => { const now = Date.now(); localStorage.setItem('friends-seen', String(now)); setSeen(now); go({ name: 'inbox' }); };
+  // Notification touchée : on ouvre l'écran qui montre ce qu'elle annonce. Une séance pas encore
+  // chargée reste en attente jusqu'à la mise à jour suivante.
+  useEffect(() => onTarget(() => {
+    const target = peekTarget()!;
+    if (target.startsWith('session:')) {
+      const post = target.slice('session:'.length);
+      if (!model.posts.some((p) => postKey(p) === post)) return;
+      setStack([{ name: 'session', post }]);
+    } else if (target === 'inbox' || target === 'requests') setStack([{ name: target }]);
+    clearTarget();
+  }), [model.posts]);
 
   const motivate = (who: Person, reply?: string) => { setMessage(''); setWriting({ who, reply }); };
   const send = async () => {

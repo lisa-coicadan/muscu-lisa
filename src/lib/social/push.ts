@@ -1,7 +1,10 @@
 // Abonnement de cet appareil aux notifications. La clé ci-dessous est la clé PUBLIQUE ; la privée est un secret Supabase.
+import { currentChannel } from '@/lib/appChannel';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-const VAPID_PUBLIC = 'BGK5K6Mspm3X2paqRsgtrbNm-1gSZjkntEHz_agkrOjZKYeBXNpnGb9G_gOW8IXznnHCvIOqycebTp4rK1J9XBs';
+const VAPID_PUBLIC = currentChannel() === 'dev'
+  ? 'BGK5K6Mspm3X2paqRsgtrbNm-1gSZjkntEHz_agkrOjZKYeBXNpnGb9G_gOW8IXznnHCvIOqycebTp4rK1J9XBs'
+  : 'BCbHcIKbJg0tgFz7tdDKVAsajYeMnZrmkfWyvO82sBCgNYFSJyq2mL4ssTGwwVDa6ZDnyg3xbzZiGtEuHBoiFqY';
 export type PushState = 'on' | 'off' | 'denied' | 'unsupported';
 
 const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
