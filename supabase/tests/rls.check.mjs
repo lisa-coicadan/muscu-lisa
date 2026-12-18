@@ -143,6 +143,13 @@ await expectOk('Lisa voit tous les inscrits avec leur e-mail', q(`select * from 
 await expectOk('Le nombre de séances du cloud ignore les séances supprimées', q(`select cloud_session_count n from admin_list_users() where email='d@test.invalid'`), (r) => count(r) === 2);
 await expectOk('La liste ne contient aucun contenu de séance', q(`select * from admin_list_users() limit 1`), (r) => !JSON.stringify(r.rows).includes('secret') && !('data' in r.rows[0]));
 await expectOk('Lisa ne peut toujours pas lire directement les séances de D', q(`select count(*) n from sessions where user_id='${D}'`), (r) => count(r) === 0);
+await expectOk('Lisa lit les statistiques d’usage', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.sessions_total === 3 && r.rows[0].s.accounts === 2);
+await expectOk('Les statistiques ne contiennent ni e-mail, ni pseudo, ni contenu de séance', q(`select admin_usage_stats()::text t`), (r) => !/test\.invalid|Dee|Lisa|secret/.test(r.rows[0].t));
+await expectOk('Les personnes sont désignées P1, P2…', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.people.every((p) => /^P\d+$/.test(p.label)));
+await as('authenticated', D);
+await expectDenied('D ne peut pas lire les statistiques d’usage', q(`select admin_usage_stats()`));
+await as('anon');
+await expectDenied('Un visiteur non connecté ne peut pas lire les statistiques d’usage', q(`select admin_usage_stats()`));
 await as('authenticated', D);
 await expectOk('D supprime son compte', async () => { await db.query(`select delete_my_account()`); await db.exec(`reset role`); return db.query(`select (select count(*) from auth.users where id='${D}') + (select count(*) from profiles where user_id='${D}') + (select count(*) from sessions where user_id='${D}') as n`); }, (r) => count(r) === 0);
 await expectOk('…le compte de Lisa est intact', q(`select count(*) n from auth.users where id='${C}'`), (r) => count(r) === 1);
