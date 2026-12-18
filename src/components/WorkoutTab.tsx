@@ -617,14 +617,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const renderSuggestion = (exerciseId: string, name: string, showName = false) => {
     const ex = selectedType?.exercises.find(e => e.id === exerciseId);
     if (!ex || !selectedType || ignored[exerciseId] || getEffectiveMethod(ex)) return null;
-    const box = 'mt-2 flex flex-wrap items-center gap-1 rounded-xl border border-accent-blue/40 pl-3 pr-1 py-1';
+    const box = 'mt-3 rounded-2xl border border-border/60 bg-foreground/[0.04] p-2';
     const prefix = showName ? `${name} · ` : '';
-    const button = 'min-h-11 min-w-11 rounded-lg px-3 text-xs font-semibold';
+    const button = 'min-h-11 min-w-11 rounded-xl px-3 text-sm font-semibold transition-transform duration-100 active:scale-[0.97] motion-reduce:transform-none';
+    const main = `${button} flex-1 btn-neon`;
     const done = applied[exerciseId];
     if (done) {
       return (
-        <div className={box}>
-          <p className="flex-1 text-xs text-foreground/90">{prefix}{done.label}</p>
+        <div className={`${box} flex items-center gap-2`}>
+          <Check size={16} className="ml-1 shrink-0 text-success" aria-hidden />
+          <p className="flex-1 text-sm font-medium text-foreground">{prefix}{done.label}</p>
           <button type="button" className={`${button} text-accent-blue`} onClick={() => {
             shiftPending(exerciseId, name, -done.weight, -done.reps);
             setApplied(({ [exerciseId]: _, ...rest }) => rest);
@@ -648,18 +650,22 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     };
     return (
       <div className={box}>
-        <p className="flex-1 min-w-[8rem] text-xs text-foreground/90">{prefix}{suggestion.reason}</p>
-        {suggestion.kind === 'adapt' ? (
-          <>
-            <button type="button" className={`${button} btn-neon`} onClick={() => lowerProgram(ex, suggestion.reps)}>Passer à {suggestion.reps} reps</button>
-            {suggestion.delta !== undefined && (
-              <button type="button" className={`${button} text-accent-blue`} onClick={() => apply(suggestion.delta!, 0)}>{signed(suggestion.delta)}</button>
-            )}
-          </>
-        ) : (
-          <button type="button" className={`${button} btn-neon`} onClick={() => (suggestion.kind === 'weight' ? apply(suggestion.delta, 0) : apply(0, 1))}>Appliquer</button>
-        )}
-        <button type="button" className={`${button} text-muted-foreground`} aria-label={`Ignorer la proposition pour ${name}`} onClick={() => setIgnored(prev => ({ ...prev, [exerciseId]: true }))}>✕</button>
+        <div className="flex items-start gap-1">
+          <p className="flex-1 pl-2 pt-2 text-sm font-medium leading-snug text-foreground text-balance">{prefix}{suggestion.reason}</p>
+          <button type="button" className="min-h-11 min-w-11 flex shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-foreground/10" aria-label={`Ignorer la proposition pour ${name}`} onClick={() => setIgnored(prev => ({ ...prev, [exerciseId]: true }))}><X size={16} /></button>
+        </div>
+        <div className="mt-1 flex gap-2">
+          {suggestion.kind === 'adapt' ? (
+            <>
+              <button type="button" className={main} onClick={() => lowerProgram(ex, suggestion.reps)}>Passer à {suggestion.reps} reps</button>
+              {suggestion.delta !== undefined && (
+                <button type="button" className={`${button} flex-1 bg-accent-blue/15 text-accent-blue`} onClick={() => apply(suggestion.delta!, 0)}>{signed(suggestion.delta)}</button>
+              )}
+            </>
+          ) : (
+            <button type="button" className={main} onClick={() => (suggestion.kind === 'weight' ? apply(suggestion.delta, 0) : apply(0, 1))}>Appliquer</button>
+          )}
+        </div>
       </div>
     );
   };
