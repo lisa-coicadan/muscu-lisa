@@ -22,12 +22,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('Muscles à l’écran', () => {
-  it('Complet : case, détail en fenêtre, liste repliée, période du filtre du haut', () => {
+  it('Complet : case, détail en fenêtre, liste repliée, période du filtre du haut', async () => {
     show(data([set('Curl biceps'), set('Curl biceps'), set('Crunch')]));
     expect(screen.queryByRole('group', { name: 'Période des muscles' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Mollets/ })).not.toBeInTheDocument();
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
-    expect(screen.getByRole('dialog')).toHaveTextContent(/Abdos.*Fait 1Conseillé 8–12.*Crunch1 série/);
+    expect(document.querySelector('[data-muscle="Abdos"].muscle-tapped')).not.toBeNull();
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Abdos.*Fait 1Conseillé 8–12.*Crunch1 série/);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tous les muscles' }));
@@ -57,10 +58,10 @@ describe('Muscles à l’écran', () => {
     expect(save).toHaveBeenLastCalledWith({ muscleChoices: { 'truc maison': { p: ['Fessiers'], s: ['Mollets'] } } });
   });
 
-  it('le prévu du programme est écrit au-dessus de la jauge', () => {
+  it('le prévu du programme est écrit au-dessus de la jauge', async () => {
     show(data([set('Crunch')], { weeklyGoal: 2, workoutTypes: [{ id: 't', name: 'T', color: '', exercises: [{ id: 'c', name: 'Crunch', sets: 3, reps: 10 }] }] }));
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
-    expect(screen.getByRole('dialog')).toHaveTextContent(/Fait 1Conseillé 6–10Prévu 6/);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Fait 1Conseillé 6–10Prévu 6/);
   });
 
   it('Simple : une case, et une fenêtre avec les corps non touchables et les noms', () => {

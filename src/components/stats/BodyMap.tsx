@@ -18,8 +18,8 @@ const BodyMap = ({ female, fill, selected, onSelect }: {
                 onClick={onSelect && p.muscle ? () => onSelect(p.muscle!) : undefined}
                 // Planche de salle : corps clair, muscles travaillés en couleur.
                 style={{ fill: (p.muscle && fill(p.muscle)) || `hsl(var(--body) / ${p.hair ? 0.45 : 1})` }}
-                stroke={p.muscle && selected === p.muscle ? 'hsl(var(--accent-blue))' : undefined} strokeWidth={6}
-                className={onSelect && p.muscle ? 'cursor-pointer' : undefined}>
+                stroke={p.muscle && selected === p.muscle ? '#fff' : undefined} strokeWidth={8}
+                className={[onSelect && p.muscle ? 'cursor-pointer' : '', p.muscle && selected === p.muscle ? 'muscle-tapped' : ''].join(' ').trim() || undefined}>
                 {p.d.map((d, j) => <path key={j} d={d} />)}
               </g>
             ))}

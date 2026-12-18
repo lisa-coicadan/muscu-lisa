@@ -6,7 +6,7 @@ import { addDays, inPeriod, Period, PERIOD_LABELS, shortDate, totalTonnage, volu
 import { isSimpleMode } from '@/lib/experienceMode';
 import MuscleSection, { MostWorkedTile } from './MuscleSection';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
-import { Chart, ChartCard, ChartsLater, Empty, Legend, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
+import { Chart, ChartCard, Empty, Legend, Picker, Readout, SectionHead, Tile, Tiles } from './StatsUi';
 
 const tons = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t` : `${Math.round(kg)} kg`);
 
@@ -69,7 +69,6 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
     <div className="space-y-3">
       <div>
         <SectionHead title="Volume" period={period} onPeriod={onPeriod} />
-        {period === 'week' && segment && <div className="my-2">{picker}</div>}
         <Tiles columns={3}>
           {recordsTile}
           <Tile label="Tonnage total" value={comparison ? <span>{tons(comparison.total)}</span> : '—'}
@@ -118,9 +117,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
 
       {!simple && <MuscleSection period={period} data={data} today={today} onUpdateData={onUpdateData} />}
 
-      {period === 'week' ? <ChartsLater /> : (
-      <>
-
+      {period !== 'week' && (
       <ChartCard title="Tonnage par séance comparable">
         {picker}
         {!selected || !segment ? (
@@ -145,7 +142,6 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
           </>
         )}
       </ChartCard>
-      </>
       )}
     </div>
   );

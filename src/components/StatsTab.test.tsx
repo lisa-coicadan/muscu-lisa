@@ -44,7 +44,7 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM' })).toBeInTheDocument();
   });
 
-  it('sur 7 jours, les chiffres restent et les graphiques attendent ; les répétitions sont dans Régularité', () => {
+  it('sur 7 jours, les chiffres restent, sans menu ni message à la place des graphiques ; les répétitions sont dans Régularité', () => {
     demoStats();
     openTab('Volume');
     expect(screen.queryByText('Répétitions faites / prévues')).not.toBeInTheDocument();
@@ -54,7 +54,9 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByRole('list', { name: 'Records plus anciens' })).toBeInTheDocument();
     pick('1 sem');
     expect(screen.queryByText('Tonnage par séance comparable')).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Séance comparée' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Séance comparée' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Les graphiques s'affichent/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Nouveaux records/ })).toBeInTheDocument();
     openTab('Régularité');
     // Régularité n'a pas de vue sur une semaine : elle reste sur 1 mois.
     expect(screen.getByText(/^Répartition du programme/, { selector: 'h3' })).toBeInTheDocument();

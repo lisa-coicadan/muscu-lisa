@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { AppData } from '@/lib/types';
 import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, lastActiveWeek, plannedVolume, unknownExercises } from '@/lib/muscles';
@@ -60,6 +60,15 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
   const days = DAYS[period];
   const [picked, setPicked] = useState<Muscle | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  // Le contour du muscle touché s'allume avant que la fenêtre le recouvre.
+  const [tapped, setTapped] = useState<Muscle | null>(null);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const tap = (m: Muscle) => {
+    setTapped(m);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setPicked(m), 450);
+  };
   const volume = useMemo(() => muscleVolume(data, today, days), [data, today, days]);
   const goal = data.weeklyGoal;
   const planned = useMemo(() => plannedVolume(data), [data]);
@@ -76,14 +85,14 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
           <h3 className="text-sm font-semibold text-foreground">Muscles</h3>
           <span className="text-right text-[11px] text-muted-foreground">{span}</span>
         </div>
-        <BodyMap female={data.gender === 'F'} fill={fill} selected={picked ?? undefined} onSelect={setPicked} />
+        <BodyMap female={data.gender === 'F'} fill={fill} selected={tapped ?? undefined} onSelect={tap} />
       </div>
 
       <div className="border-t border-border/40 pt-1">
         <button type="button" aria-expanded={listOpen} onClick={() => setListOpen(o => !o)}
           className="flex min-h-11 w-full items-center justify-between gap-2 text-left active:brightness-125">
           <span className="text-sm font-semibold text-foreground">Tous les muscles</span>
-          <ChevronDown aria-hidden className={`h-4 w-4 text-muted-foreground transition-transform motion-reduce:transition-none ${listOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown aria-hidden className={`h-5 w-5 text-accent-blue transition-transform motion-reduce:transition-none ${listOpen ? 'rotate-180' : ''}`} />
         </button>
         {listOpen && (
           <>
@@ -107,7 +116,7 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
 
       <ClassifyExercises data={data} onUpdateData={onUpdateData} />
 
-      <Dialog open={!!picked} onOpenChange={o => { if (!o) setPicked(null); }}>
+      <Dialog open={!!picked} onOpenChange={o => { if (!o) { setPicked(null); setTapped(null); } }}>
         {picked && (
           <DialogContent onOpenAutoFocus={focusPopup} className={POPUP}>
             <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{picked}</DialogTitle>
@@ -117,12 +126,15 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
               <Gauge value={volume.sets[picked]} planned={planned?.[picked]} target={muscleTarget(picked, goal)} />
             </div>
             <ul className="divide-y divide-border/40">
-              {volume.exercises[picked].map(e => (
+              {volume.exercises[picked].filter(e => e.sets > 0).map(e => (
                 <li key={e.name} className="flex justify-between gap-3 py-2 text-sm text-foreground">
                   <span className="min-w-0 break-words">{e.name}</span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(e.sets)} série{e.sets > 1 ? 's' : ''}</span>
                 </li>
               ))}
+              {volume.exercises[picked].some(e => !e.sets) && (
+                <li className="py-2 text-xs text-muted-foreground">Autres exercices sous une demi-série par semaine : {volume.exercises[picked].filter(e => !e.sets).length}</li>
+              )}
               {!volume.exercises[picked].length && <li className="py-2 text-xs text-muted-foreground">Aucun exercice sur la période.</li>}
             </ul>
           </DialogContent>

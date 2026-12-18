@@ -52,7 +52,6 @@ export const Tiles = ({ children, columns = 3 }: { children: ReactNode; columns?
   <div className={`grid gap-2 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>{children}</div>
 );
 
-export const ChartsLater = () => <Empty>Les graphiques s'affichent à partir de 1 mois.</Empty>;
 
 const ALL_PERIODS: Period[] = ['week', 'month', 'quarter', 'all'];
 

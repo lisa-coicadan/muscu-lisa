@@ -96,6 +96,13 @@ describe('prévu par le programme', () => {
   });
 });
 
+describe('noms d’un même exercice', () => {
+  it('« squat » et « Squat » ne font qu’une ligne', () => {
+    const v = muscleVolume(data([['2026-12-17', [set('squat'), set('Squat')]]]), '2026-12-17', 7);
+    expect(v.exercises.Quadriceps).toEqual([{ name: 'Squat', sets: 2 }]);
+  });
+});
+
 describe('période Tout', () => {
   it('prend tout l’historique, moyenné sur les semaines entraînées', () => {
     const v = muscleVolume(data([['2025-01-06', [set('Crunch')]], ['2026-12-17', [set('Crunch'), set('Crunch'), set('Crunch')]]]), '2026-12-18', 'all');

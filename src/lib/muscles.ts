@@ -2,7 +2,7 @@ import type { AppData, SessionLog, SetLog } from './types';
 import { getClusterConfig } from './cluster';
 import { getEmomConfig } from './emom';
 import { getWeekSets } from './531';
-import { foldAccents, movementName } from './exerciseNormalize';
+import { foldAccents, movementName, normalizeExerciseName } from './exerciseNormalize';
 import { buildSetMethodResolver } from './setMethod';
 import { addDays } from './statsPage';
 
@@ -177,8 +177,10 @@ export function muscleVolume(data: AppData, today: string, days: MusclePeriod): 
     const value = method?.type === 'cluster' ? 1 / getClusterConfig(method).miniSeries.length
       : method?.type === 'emom' && set.reps < 4 ? 0.5 : 1;
     const add = (m: Muscle, n: number) => {
+      // « squat » et « Squat » sont le même exercice, comme ailleurs dans les stats.
       const map = byMuscle.get(m)!;
-      map.set(set.exerciseName, (map.get(set.exerciseName) ?? 0) + n);
+      const name = normalizeExerciseName(set.exerciseName);
+      map.set(name, (map.get(name) ?? 0) + n);
     };
     work[0].forEach(m => add(m, value));
     work[1]?.forEach(m => add(m, value / 2));
