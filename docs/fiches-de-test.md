@@ -1917,6 +1917,9 @@ Stats, onglet Volume.
 6. Forcer la mise à jour de l'app puis rouvrir : la fenêtre « Activer les notifications » ne revient pas si tu les avais déjà autorisées.
 7. Amis, classement : « Semaine » ou « Mois » ; les flèches reculent jusqu'à ta première séance (toutes les semaines, tous les mois). Le bouton « Voir qui mène » est rose.
 8. Les pastilles de profil sont dans des teintes douces (jaune, vert, orange…), ni roses ni bleues.
+10. Classement épuré : plus de cadres ni de pastilles dans la liste (rang, nom, score, jauge), « 2 j restants » sous les dates de la période, « Motiver » en petit texte rose.
+11. Réglages : aucune icône en couleur, toutes les lignes sont pareilles.
+12. Notifications (le serveur d'essai est à jour) : couper « J'aime sur mes séances », se faire aimer une séance par un ami : aucune notification. Réactiver : elle arrive.
 9. Moi > Réglages > données personnelles : trois blocs courts et plus de bouton « Retour » en bas (la flèche du haut revient).
 
 - [ ] ✅ Ça marche

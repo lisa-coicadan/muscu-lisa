@@ -74,6 +74,17 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
   });
 
+  it('classement épuré : jours restants avec les dates, Motiver en texte rose sans fond, pas de pastilles dans la liste', () => {
+    render(<FriendsDemo />);
+    click(/Classement de la semaine/);
+    expect(screen.getByText(/j restants/).previousElementSibling?.textContent).toMatch(/^Cette semaine · /);
+    const motiver = screen.getAllByRole('button', { name: /^Motiver / });
+    expect(motiver.length).toBeGreaterThan(0);
+    for (const b of motiver) { expect(b.className).toContain('text-primary'); expect(b.className).not.toContain('bg-primary'); }
+    const rows = document.querySelectorAll('ol > li');
+    for (const r of rows) expect(r.querySelector('span.rounded-full[aria-hidden="true"]')).toBeNull();
+  });
+
   it('« Notifications » sous « Mes épingles » : un interrupteur par type, tout activé au départ, le choix se garde', () => {
     localStorage.removeItem('notif-prefs');
     render(<FriendsDemo accountReady account={(extra) => <div>{extra}</div>} />);

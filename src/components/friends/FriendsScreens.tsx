@@ -2,7 +2,7 @@
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
-import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pin as PinIcon, Settings, UserMinus, Users, X } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronRight, Heart, MessageCircle, Settings, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
@@ -36,13 +36,8 @@ const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?:
   </span>
 );
 
-// Médaille or, argent, bronze pour les trois premiers ; un simple numéro ensuite.
+// Or, argent, bronze pour les trois premiers rangs.
 const MEDALS = ['text-[#f5c542]', 'text-[#c9d1dc]', 'text-[#d08a4e]'];
-const Medal = ({ place }: { place: number }) => (place <= 3 ? (
-  <span className={`flex w-9 shrink-0 flex-col items-center text-xs font-bold ${MEDALS[place - 1]}`}>
-    <MedalIcon size={22} aria-hidden="true" />{place === 1 ? '1er' : `${place}e`}
-  </span>
-) : <span className="w-9 shrink-0 text-center text-base font-bold text-muted-foreground">{place}</span>);
 
 // Composant à part : son texte ne doit pas se perdre quand le reste de l'écran se redessine.
 const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Promise<boolean> }) => {
@@ -228,7 +223,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     if (await run(actions.motivate(writing.who.id, message.trim(), writing.reply))) setWriting(null);
   };
 
-  const Motivate = ({ who }: { who: Person }) => <button type="button" className={PINK} onClick={() => motivate(who)}>Motiver</button>;
+  // Discret : du texte rose, sans fond (la zone de toucher reste à 44 px).
+  const Motivate = ({ who }: { who: Person }) => <button type="button" aria-label={`Motiver ${who.name}`} className="min-h-11 shrink-0 px-2 text-sm font-semibold text-primary active:opacity-60" onClick={() => motivate(who)}>Motiver</button>;
   const Relation = ({ who }: { who: Person }) => {
     if (who.relation === 'me') return null;
     if (who.relation === 'friend') return <span className={small}>Amis ✓</span>;
@@ -601,30 +597,33 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <div className="mt-3 flex gap-2">
               {([['week', 'Semaine'], ['month', 'Mois']] as const).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={unit === key} onClick={() => { setUnit(key); setAgo(0); }}
-                  className={`${pill} ${unit === key ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'}`}>{label}</button>
+                  className={`${pill} ${unit === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>{label}</button>
               ))}
             </div>
-            <div className={`${card} mt-3 flex items-center justify-between px-2`}>
-              <button type="button" aria-label="Période précédente" disabled={ago >= oldest} onClick={() => setAgo(ago + 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/40"><ChevronLeft size={22} /></button>
-              <span className="text-center text-[15px] font-semibold text-foreground">{rangeLabel}</span>
-              <button type="button" aria-label="Période suivante" disabled={ago === 0} onClick={() => setAgo(ago - 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/40"><ChevronRight size={22} /></button>
+            {/* Une seule ligne pour la période : flèches, dates, jours restants. Pas de cadre. */}
+            <div className="mt-2 flex items-center justify-between">
+              <button type="button" aria-label="Période précédente" disabled={ago >= oldest} onClick={() => setAgo(ago + 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/30"><ChevronLeft size={22} /></button>
+              <span className="text-center">
+                <span className="block text-[15px] font-semibold text-foreground">{rangeLabel}</span>
+                {!past && <span className={`block ${small}`}>{left} j restants{unit === 'month' ? ' dans ce mois' : ''}</span>}
+              </span>
+              <button type="button" aria-label="Période suivante" disabled={ago === 0} onClick={() => setAgo(ago - 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/30"><ChevronRight size={22} /></button>
             </div>
-            <div className={`${card} mt-3 p-4`}>
+            <div className="mt-4">
               {past ? (
                 <><p className={small}>{ago === 1 ? (unit === 'week' ? 'Semaine dernière' : 'Mois dernier') : (unit === 'week' ? 'Cette semaine-là' : 'Ce mois-là')}</p><p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p></>
               ) : (
-                <><p className={`${small} text-right`}>{left} j restants{unit === 'month' ? ' dans ce mois' : ''}</p>
-                  <p className="text-2xl font-bold leading-tight text-foreground">{mine.title}</p>
+                <><p className="text-2xl font-bold leading-tight text-foreground">{mine.title}</p>
                   <p className="text-foreground">{mine.detail}</p></>
               )}
             </div>
-            <ol className={`${card} mt-3 divide-y divide-border/60 overflow-hidden`}>
+            {/* Une ligne par personne, séparées d'un simple trait : rang, nom, score, jauge. */}
+            <ol className="mt-4 divide-y divide-border/50 border-y border-border/50">
               {ranked.map((r, i) => (
-                <li key={r.id} className={`flex items-center gap-3 px-3 py-3 ${r.id === me.id ? 'bg-foreground/10' : ''}`}>
-                  <Medal place={i + 1} />
-                  <Avatar who={person(r.id)} />
+                <li key={r.id} className={`flex items-center gap-3 py-3 ${r.id === me.id ? 'font-semibold' : ''}`}>
+                  <span className={`w-6 shrink-0 text-center text-base font-bold ${i < 3 ? MEDALS[i] : 'text-muted-foreground'}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex justify-between gap-2"><b className="text-foreground">{r.name}</b><span className={small}>{r.reached && '✓ '}{r.total}/{r.goal}</span></div>
+                    <div className="flex justify-between gap-2"><span className="text-foreground">{r.id === me.id ? `${r.name} (moi)` : r.name}</span><span className={small}>{r.reached && '✓ '}{r.total}/{r.goal}</span></div>
                     <Gauge r={r} />
                   </div>
                   {!past && unit === 'week' && !r.reached && r.id !== me.id && <Motivate who={person(r.id)} />}
@@ -632,24 +631,23 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               ))}
             </ol>
             <h2 className={h2}>Objectif de groupe</h2>
-            <div className={`${card} p-4`}>
-              <p className="flex justify-between text-foreground"><span><b className="text-2xl">{group.done}</b> <span className={small}>sur {group.goal} séances</span></span><span className={small}>{group.missing ? `il en manque ${group.missing}` : 'réussi'}</span></p>
-              <Gauge r={whole} big />
-            </div>
+            <p className="flex justify-between text-foreground"><span><b className="text-2xl">{group.done}</b> <span className={small}>sur {group.goal} séances</span></span><span className={small}>{group.missing ? `il en manque ${group.missing}` : 'réussi'}</span></p>
+            <Gauge r={whole} big />
             {group.lagging.length > 0 && (
               <>
                 <h2 className={h2}>{past ? 'Qui a fait perdre le groupe' : 'Qui fait perdre le groupe'}</h2>
-                <div className={`${card} divide-y divide-border/60`}>
+                <ul className="divide-y divide-border/50 border-y border-border/50">
                   {group.lagging.map((l) => (
-                    <Row key={named(l.name).id} who={person(named(l.name).id)} title={<span className="font-normal">{(() => {
-                      const n = `${l.missing} séance${l.missing > 1 ? 's' : ''}`;
-                      if (named(l.name).id === me.id) return past ? <><b>Tu</b> as manqué {n}</> : <>Il <b>te</b> manque {n}</>;
-                      return past ? <><b>{l.name}</b> a manqué {n}</> : <>Il manque {n} à <b>{l.name}</b></>;
-                    })()}</span>}>
+                    <li key={named(l.name).id} className="flex min-h-12 items-center justify-between gap-3 py-1 text-foreground">
+                      <span>{(() => {
+                        const n = `${l.missing} séance${l.missing > 1 ? 's' : ''}`;
+                        if (named(l.name).id === me.id) return past ? <><b>Tu</b> as manqué {n}</> : <>Il <b>te</b> manque {n}</>;
+                        return past ? <><b>{l.name}</b> a manqué {n}</> : <>Il manque {n} à <b>{l.name}</b></>;
+                      })()}</span>
                       {!past && unit === 'week' && named(l.name).id !== me.id && <Motivate who={person(named(l.name).id)} />}
-                    </Row>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </>
             )}
           </>
@@ -703,7 +701,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         );
       case 'account': {
         const line = 'flex min-h-[48px] w-full items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60';
-        const tile = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg';
         const go2 = (name: 'friends' | 'pins' | 'notifs', icon: ReactNode, label: ReactNode) => (
           <button type="button" onClick={() => go({ name })} className={line}>
             {icon}
@@ -711,8 +708,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
           </button>
         );
-        const pinsRow = go2('pins', <span aria-hidden="true" className={`${tile} bg-accent-purple/15 text-accent-purple`}><PinIcon size={18} /></span>, 'Mes épingles');
-        const notifsRow = go2('notifs', <span aria-hidden="true" className={`${tile} bg-accent-blue/15 text-accent-blue`}><Bell size={18} /></span>, 'Notifications');
+        const pinsRow = go2('pins', null, 'Mes épingles');
+        const notifsRow = go2('notifs', null, 'Notifications');
         const rows = withMe ? (
           // Comme les réglages d'Instagram : des groupes, chaque ligne ouvre sa page.
           <div className="space-y-5">
@@ -734,7 +731,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         ) : (
           <div className="glass-card divide-y divide-border overflow-hidden">
             <button type="button" onClick={() => go({ name: 'friends' })} className={`${line} py-3`}>
-              <span aria-hidden="true" className={`${tile} bg-primary/15 text-primary`}><Users size={18} /></span>
               <span className="flex-1">
                 <b className="block text-lg">Mes amis · {friends.length}</b>
                 <span className="mt-1 flex -space-x-2">{friends.slice(0, 6).map((p) => <Avatar key={p.id} who={p} />)}</span>
