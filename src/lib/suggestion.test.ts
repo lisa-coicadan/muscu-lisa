@@ -1,18 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { suggestLoad, weightStep } from './suggestion';
+import { suggestLoad, weightStep, downStep } from './suggestion';
 import { Exercise, SessionLog } from './types';
 
-const ex = (more: Partial<Exercise> = {}): Exercise => ({ id: 'a', name: 'Rowing barre', sets: 2, reps: 8, ...more });
-const session = (date: string, reps: number[], { weight = 50, rpe, name = 'Rowing barre', deload = false }: { weight?: number; rpe?: number; name?: string; deload?: boolean } = {}): SessionLog => ({
+const ex = (more: Partial<Exercise> = {}): Exercise => ({ id: 'a', name: 'Rowing barre', sets: 3, reps: 8, ...more });
+type Opt = { rpe?: number; name?: string; deload?: boolean };
+// Une séance = ses séries (poids, reps) ; le RPE est celui de l'exercice.
+const session = (date: string, sets: [number, number][], { rpe, name = 'Rowing barre', deload = false }: Opt = {}): SessionLog => ({
   id: date, date, workoutTypeId: 't', workoutTypeName: 'T', startTime: 0, isDeload: deload,
-  sets: reps.map((r, i) => ({ exerciseId: 'a', exerciseName: name, setNumber: i + 1, reps: r, weight, completed: true })),
-  plan: [{ exerciseId: 'a', name, reps: [8, 8] }],
+  sets: sets.map(([weight, reps], i) => ({ exerciseId: 'a', exerciseName: name, setNumber: i + 1, reps, weight, completed: true })),
   exerciseDifficulty: rpe === undefined ? {} : { a: rpe },
 });
 const ask = (sessions: SessionLog[], more: Partial<Exercise> = {}, bodyWeight?: number) => suggestLoad(sessions, 't', ex(more), bodyWeight);
 
-describe('weightStep', () => {
-  it('dépend du matériel et de la charge', () => {
+describe('paliers', () => {
+  it('dépendent du matériel et de la charge', () => {
     expect([10, 100].map(w => weightStep(ex(), w))).toEqual([2.5, 2.5]);
     expect([20, 25].map(w => weightStep(ex({ equipment: 'machine' }), w))).toEqual([2.5, 5]);
     expect([10, 12].map(w => weightStep(ex({ equipment: 'halteres' }), w))).toEqual([1, 2]);
@@ -20,36 +21,52 @@ describe('weightStep', () => {
     expect(weightStep(ex({ name: 'Tractions' }), 10)).toBe(1.25);
     expect(weightStep(ex({ equipment: 'elastique' }), 10)).toBeUndefined();
   });
+  it('la baisse vaut environ 5 % arrondis au palier, au moins un palier', () => {
+    expect([downStep(2.5, 65), downStep(2.5, 100), downStep(1, 6), downStep(5, 80)]).toEqual([2.5, 5, 1, 5]);
+  });
 });
 
-describe('suggestLoad', () => {
-  it('monte d’un palier quand tout est réussi avec un RPE de 7 ou moins', () => {
-    expect(ask([session('2026-01-01', [8, 8], { rpe: 7 })])).toMatchObject({ kind: 'weight', delta: 2.5, reason: 'Tout réussi, RPE 7 : +2,5\u00a0kg\u00a0?' });
+describe('suggestLoad : hausse', () => {
+  it('propose de monter quand la série la plus lourde atteint l’objectif avec un RPE de 8 ou moins', () => {
+    expect(ask([session('2026-01-01', [[40, 8], [50, 8]], { rpe: 8 })])).toMatchObject({ kind: 'weight', delta: 2.5, from: 50 });
   });
-  it('ne propose rien sans RPE, avec un RPE élevé, sans historique ou après un deload seul', () => {
-    expect(ask([session('2026-01-01', [8, 8])])).toBeUndefined();
-    expect(ask([session('2026-01-01', [8, 8], { rpe: 8 })])).toBeUndefined();
+  it('ne regarde que la série la plus lourde (pyramide)', () => {
+    expect(ask([session('2026-01-01', [[60, 8], [70, 5]], { rpe: 7 })])).toBeUndefined();
+    expect(ask([session('2026-01-01', [[60, 6], [70, 8]], { rpe: 7 })])).toMatchObject({ kind: 'weight', from: 70 });
+  });
+  it('rien sans RPE, avec un RPE de 9, sans historique, après un deload seul ou à vide', () => {
+    expect(ask([session('2026-01-01', [[50, 8]])])).toBeUndefined();
+    expect(ask([session('2026-01-01', [[50, 8]], { rpe: 9 })])).toBeUndefined();
     expect(ask([])).toBeUndefined();
-    expect(ask([session('2026-01-01', [8, 8], { rpe: 6, deload: true })])).toBeUndefined();
+    expect(ask([session('2026-01-01', [[50, 8]], { rpe: 6, deload: true })])).toBeUndefined();
+    expect(ask([session('2026-01-01', [[0, 8]], { rpe: 6 })])).toBeUndefined();
   });
   it('propose une rep de plus quand le palier dépasse 10 % de la charge', () => {
-    expect(ask([session('2026-01-01', [8, 8], { rpe: 6, weight: 20 })])).toMatchObject({ kind: 'reps' });
-    const dips = [session('2026-01-01', [8, 8], { rpe: 6, weight: 5, name: 'Dips' })];
-    expect(ask(dips, { name: 'Dips' }, 70)).toMatchObject({ kind: 'weight', delta: 1.25 });
+    expect(ask([session('2026-01-01', [[20, 8]], { rpe: 6 })])).toMatchObject({ kind: 'reps' });
+    expect(ask([session('2026-01-01', [[5, 8]], { rpe: 6, name: 'Dips' })], { name: 'Dips' }, 70)).toMatchObject({ kind: 'weight', delta: 1.25 });
+    expect(ask([session('2026-01-01', [[0, 8]], { rpe: 6, name: 'Dips' })], { name: 'Dips' }, 70)).toBeUndefined();
   });
-  it('ne baisse qu’après deux séances de suite avec une série ratée', () => {
-    const miss = session('2026-01-08', [8, 6]);
-    expect(ask([session('2026-01-01', [8, 8]), miss])).toBeUndefined();
-    expect(ask([session('2026-01-01', [7, 8]), miss])).toMatchObject({ kind: 'weight', delta: -2.5 });
+});
+
+describe('suggestLoad : bloqué', () => {
+  it('propose de baisser les reps du programme, avec la baisse de charge en second choix', () => {
+    const past = [session('2026-01-01', [[50, 6]]), session('2026-01-08', [[50, 7]])];
+    expect(ask(past)).toMatchObject({ kind: 'adapt', reps: 7, delta: -2.5 });
   });
-  it('propose d’adapter le programme quand toutes les séries sont sous la cible deux fois', () => {
-    const past = [session('2026-01-01', [6, 6]), session('2026-01-08', [6, 7])];
-    expect(ask(past)).toMatchObject({ kind: 'adapt', reps: 6, delta: -2.5 });
-    // Programme passé à 6 : ces séances ne comptent plus comme des échecs.
-    expect(ask(past, { reps: 6 })).toBeUndefined();
+  it('une seule séance sous l’objectif ne suffit pas', () => {
+    expect(ask([session('2026-01-01', [[50, 8]]), session('2026-01-08', [[50, 6]])])).toBeUndefined();
   });
+  it('pas de conseil si la charge a monté entre les deux séances', () => {
+    expect(ask([session('2026-01-01', [[40, 6]]), session('2026-01-08', [[50, 6]])])).toBeUndefined();
+  });
+  it('le programme déjà baissé ne compte plus comme un échec', () => {
+    expect(ask([session('2026-01-01', [[50, 6]]), session('2026-01-08', [[50, 6]])], { reps: 6 })).toBeUndefined();
+  });
+});
+
+describe('suggestLoad : exclusions', () => {
   it('laisse les méthodes, les max de reps et les exercices au temps', () => {
-    const past = [session('2026-01-01', [8, 8], { rpe: 6 })];
+    const past = [session('2026-01-01', [[50, 8]], { rpe: 6 })];
     expect(ask(past, { amrap: true })).toBeUndefined();
     expect(ask(past, { timed: true })).toBeUndefined();
     expect(ask(past, { method: { type: 'emom', trainingMax: 50 } })).toBeUndefined();

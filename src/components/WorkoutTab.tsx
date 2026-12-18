@@ -578,6 +578,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Proposition d'après les dernières séances (lib/suggestion.ts) : acceptée, ignorée ou rien.
   const [applied, setApplied] = useState<Record<string, { label: string; weight: number; reps: number }>>({});
   const [ignored, setIgnored] = useState<Record<string, boolean>>({});
+  const [adviceOpen, setAdviceOpen] = useState<string | null>(null);
   const [programUndo, setProgramUndo] = useState<{ exerciseId: string; reps: number; plan?: PlannedExercise[] } | null>(null);
   const programUndoTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(programUndoTimer.current), []);
@@ -617,60 +618,83 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setProgramUndo(null);
   };
 
+  // Le conseil de charge d'un exercice, ou rien : seulement tant qu'il porte sur ce qui est affiché.
+  const adviceFor = (ex: Exercise, name = ex.name) => {
+    if (!selectedType || getEffectiveMethod(ex) || getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return undefined;
+    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
+    const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name }, bodyWeight);
+    const work = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
+    const pending = work.filter(s => !s.completed);
+    // Charge déjà changée à la main : le conseil ne porte plus sur ce qui est affiché.
+    if (!suggestion || !pending.length || Math.max(...work.map(s => s.weight)) !== suggestion.from) return undefined;
+    if (suggestion.kind === 'reps' && pending.some(s => s.reps !== ex.reps)) return undefined;
+    return suggestion;
+  };
+  // Pas plus de deux conseils par séance : ils doivent rester rares pour valoir quelque chose.
+  const MAX_ADVICE = 2;
+  const adviceIds = (selectedType?.exercises ?? []).filter(e => applied[e.id] || adviceFor(e)).slice(0, MAX_ADVICE).map(e => e.id);
+
   const renderSuggestion = (exerciseId: string, name: string, showName = false) => {
     const ex = selectedType?.exercises.find(e => e.id === exerciseId);
-    if (!ex || !selectedType || ignored[exerciseId] || getEffectiveMethod(ex)) return null;
-    // Sans encadré : la carte en a déjà assez, un simple filet sépare la proposition des séries.
-    const box = 'mt-3 border-t border-border/40 pt-2';
-    const prefix = showName ? `${name} · ` : '';
-    const button = 'min-h-11 min-w-11 text-left text-sm font-semibold transition-opacity active:opacity-60';
-    const main = `${button} text-primary`;
+    if (!ex || !adviceIds.includes(exerciseId)) return null;
+    const signed = (n: number) => `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')} kg`;
     const done = applied[exerciseId];
     if (done) {
       return (
-        <div className={`${box} flex items-center gap-2`}>
+        <div className="mt-2 flex items-center gap-2">
           <Check size={16} className="shrink-0 text-success" aria-hidden />
-          <p className="flex-1 text-sm font-medium text-foreground">{prefix}{done.label}</p>
-          <button type="button" className={`${button} text-accent-blue`} onClick={() => {
+          <p className="flex-1 text-sm text-foreground">{showName ? `${name} · ` : ''}{done.label}</p>
+          <button type="button" className="min-h-11 min-w-11 px-2 text-sm font-semibold text-accent-blue active:opacity-60" onClick={() => {
             shiftPending(exerciseId, name, -done.weight, -done.reps);
             setApplied(({ [exerciseId]: _, ...rest }) => rest);
           }}>Annuler</button>
         </div>
       );
     }
-    if (getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return null;
-    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
-    const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name }, bodyWeight);
-    const work = sets.filter(s => s.exerciseId === exerciseId && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
-    const pending = work.filter(s => !s.completed);
-    // Charge déjà changée à la main : la proposition ne porte plus sur ce qui est affiché.
-    if (!suggestion || !pending.length || Math.max(...work.map(s => s.weight)) !== suggestion.from) return null;
-    if (suggestion.kind === 'reps' && pending.some(s => s.reps !== ex.reps)) return null;
-
-    const signed = (n: number) => `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')} kg`;
+    const suggestion = adviceFor(ex, name);
+    if (!suggestion || ignored[exerciseId]) return null;
     const apply = (weight: number, reps: number) => {
       shiftPending(exerciseId, name, weight, reps);
       setApplied(prev => ({ ...prev, [exerciseId]: { label: `${weight ? signed(weight) : '+1 rep'} appliqué`, weight, reps } }));
+      setAdviceOpen(null);
     };
+    const choice = 'w-full min-h-12 rounded-xl text-sm font-semibold active:opacity-70';
     return (
-      <div className={box}>
-        <div className="flex items-start gap-1">
-          <p className="flex-1 pt-3 text-sm leading-snug text-muted-foreground text-balance">{prefix}{suggestion.reason}</p>
-          <button type="button" className="min-h-11 min-w-11 flex shrink-0 items-center justify-center rounded-full text-muted-foreground active:opacity-60" aria-label={`Ignorer la proposition pour ${name}`} onClick={() => setIgnored(prev => ({ ...prev, [exerciseId]: true }))}><X size={16} /></button>
-        </div>
-        <div className="flex flex-wrap gap-x-6">
-          {suggestion.kind === 'adapt' ? (
-            <>
-              <button type="button" className={main} onClick={() => lowerProgram(ex, suggestion.reps)}>Passer le programme à {suggestion.reps} reps</button>
-              {suggestion.delta !== undefined && (
-                <button type="button" className={`${button} text-accent-blue`} onClick={() => apply(suggestion.delta!, 0)}>{signed(suggestion.delta)}</button>
-              )}
-            </>
-          ) : (
-            <button type="button" className={main} onClick={() => (suggestion.kind === 'weight' ? apply(suggestion.delta, 0) : apply(0, 1))}>Appliquer</button>
-          )}
-        </div>
-      </div>
+      <>
+        <button
+          type="button"
+          aria-label={`Conseil pour ${name}`}
+          onClick={() => setAdviceOpen(exerciseId)}
+          className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-blue/15 px-3.5 text-xs font-semibold text-accent-blue active:opacity-70"
+        >
+          <Lightbulb size={14} aria-hidden /> Conseil{showName ? ` · ${name}` : ''}
+        </button>
+        {adviceOpen === exerciseId && (
+          <Dialog open onOpenChange={open => { if (!open) setAdviceOpen(null); }}>
+            <DialogContent className="max-w-xs rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2"><Lightbulb size={18} className="text-accent-blue" aria-hidden /> Conseil</DialogTitle>
+                <DialogDescription>{name} · {suggestion.reason}</DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col gap-2">
+                {suggestion.kind === 'adapt' ? (
+                  <>
+                    <button type="button" className={`${choice} btn-neon`} onClick={() => { lowerProgram(ex, suggestion.reps); setAdviceOpen(null); }}>Passer le programme à {suggestion.reps} reps</button>
+                    {suggestion.delta !== undefined && (
+                      <button type="button" className={`${choice} bg-accent-blue/15 text-accent-blue`} onClick={() => apply(suggestion.delta!, 0)}>Baisser de {signed(-suggestion.delta).slice(1)}</button>
+                    )}
+                  </>
+                ) : suggestion.kind === 'weight' ? (
+                  <button type="button" className={`${choice} btn-neon`} onClick={() => apply(suggestion.delta, 0)}>Monter de {signed(suggestion.delta).slice(1)}</button>
+                ) : (
+                  <button type="button" className={`${choice} btn-neon`} onClick={() => apply(0, 1)}>Ajouter 1 rep</button>
+                )}
+                <button type="button" className={`${choice} text-muted-foreground`} onClick={() => { setIgnored(prev => ({ ...prev, [exerciseId]: true })); setAdviceOpen(null); }}>Ne rien changer</button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
+      </>
     );
   };
 

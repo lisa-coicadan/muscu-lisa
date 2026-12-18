@@ -1,5 +1,7 @@
-// Proposition de charge d'après les dernières séances. Elle ne change jamais rien toute seule.
-import { Exercise, SessionLog, SetLog } from './types';
+// Conseil de charge d'après les dernières séances. Il ne change jamais rien tout seul.
+// Il ne regarde que la série la plus lourde (les pyramides font baisser les reps des
+// séries lourdes sans que ce soit un échec) et la compare au programme actuel.
+import { Exercise, SessionLog } from './types';
 import { suggestEquipment } from './equipment';
 import { isBodyweightOptionalExercise } from './exerciseNormalize';
 import { formatRpe, topSet } from './effort';
@@ -7,11 +9,12 @@ import { formatRpe, topSet } from './effort';
 export type Suggestion =
   | { kind: 'weight'; delta: number; reason: string }
   | { kind: 'reps'; reason: string }
-  /** Sous la cible partout : changer le programme, ou baisser le poids (`delta` négatif, absent à vide). */
+  /** Bloqué sous la cible au même poids : le programme baisse ses reps ; `delta` (négatif) est le plan B. */
   | { kind: 'adapt'; reps: number; delta?: number; reason: string };
 
-const HEAVY_RPE_LIMIT = 7;
+export const MAX_RPE_FOR_RISE = 8;
 const BIG_STEP = 0.1;
+const DOWN_SHARE = 0.05;
 
 /** Le plus petit palier réaliste ; `undefined` quand le matériel n'en a pas (élastique). */
 export function weightStep(ex: Pick<Exercise, 'name' | 'equipment'>, weight: number): number | undefined {
@@ -25,62 +28,42 @@ export function weightStep(ex: Pick<Exercise, 'name' | 'equipment'>, weight: num
   }
 }
 
-interface Past {
-  /** Charge la plus lourde de la séance. */
-  weight: number;
-  done: boolean;
-  rpe?: number;
-  /** Séries validées sous la cible ou marquées ratées. */
-  missed: number;
-  allMissed: boolean;
-  fewestReps: number;
-}
+/** Baisse : environ 5 % de la charge, arrondie au palier, jamais moins qu'un palier. */
+export const downStep = (step: number, weight: number) => Math.max(step, Math.round((weight * DOWN_SHARE) / step) * step);
+
+interface Past { weight: number; reps: number; rpe?: number }
 
 function read(session: SessionLog, ex: Exercise): Past | undefined {
-  const own = session.sets.filter(s => s.exerciseName === ex.name && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
-  const done = own.filter(s => s.completed);
-  const plan = session.plan?.find(p => p.exerciseId === own[0]?.exerciseId)?.reps;
-  if (!done.length || !plan?.length) return undefined;
-  // La cible ne dépasse pas celle du programme actuel : un programme allégé depuis ne compte pas d'échecs.
-  const missed = (s: SetLog, i: number) => s.completed && (!!s.failed || (!!plan[i] && s.reps < Math.min(plan[i]!, ex.reps)));
-  const top = topSet(own)!;
-  return {
-    weight: top.weight,
-    done: done.length >= plan.length,
-    rpe: session.exerciseDifficulty?.[top.exerciseId] ?? top.rpe,
-    missed: own.filter(missed).length,
-    allMissed: done.length >= plan.length && own.every(missed),
-    fewestReps: Math.min(...done.map(s => s.reps)),
-  };
+  const own = session.sets.filter(s => s.exerciseName === ex.name);
+  const top = topSet(own);
+  if (!top) return undefined;
+  return { weight: top.weight, reps: top.reps, rpe: top.rpe ?? session.exerciseDifficulty?.[top.exerciseId] };
 }
 
 export function suggestLoad(
   sessions: SessionLog[], typeId: string, ex: Exercise, bodyWeight?: number,
 ): (Suggestion & { from: number }) | undefined {
   if (ex.method || ex.amrap || ex.timed || ex.reps <= 0) return undefined;
-  const newestFirst = [...sessions].reverse().sort((a, b) => b.date.localeCompare(a.date))
-    .filter(s => !s.isDeload && s.sets.some(set => set.exerciseName === ex.name && set.completed && !set.isWarmup));
+  const newestFirst = [...sessions].sort((a, b) => b.date.localeCompare(a.date)).filter(s => !s.isDeload);
   const sameType = newestFirst.filter(s => s.workoutTypeId === typeId);
-  const [last, before] = (sameType.length ? sameType : newestFirst).map(s => read(s, ex));
-  if (!last) return undefined;
+  const [last, before] = (sameType.length ? sameType : newestFirst).map(s => read(s, ex)).filter((p): p is Past => !!p);
+  // Au poids du corps sans lest, il n'y a pas de charge à conseiller.
+  if (!last || last.weight <= 0) return undefined;
 
-  const bodyweight = isBodyweightOptionalExercise(ex.name);
-  if (!bodyweight && last.weight <= 0) return undefined;
   const step = weightStep(ex, last.weight);
   const kg = (n: number) => `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')}\u00a0kg`;
-  const twice = last.missed > 0 && !!before && before.missed > 0;
+  const reached = last.reps >= ex.reps;
 
-  if (twice && last.allMissed && before!.allMissed && last.fewestReps > 0 && last.fewestReps < ex.reps) {
-    return { kind: 'adapt', reps: last.fewestReps, delta: step && -step, reason: 'Sous la cible 2 séances de suite', from: last.weight };
+  // Bloqué : sous la cible deux fois de suite, sans avoir monté la charge entre les deux.
+  if (!reached && before && before.reps < ex.reps && last.weight <= before.weight && last.reps > 0) {
+    const reps = Math.max(last.reps, before.reps);
+    const down = step && -downStep(step, last.weight);
+    return { kind: 'adapt', reps, delta: down, reason: `Bloqué à ${reps}\u00a0reps\u00a0: ton objectif est ${ex.reps}`, from: last.weight };
   }
-  if (twice) {
-    return step ? { kind: 'weight', delta: -step, reason: `Ratée 2 séances de suite : ${kg(-step)}\u00a0?`, from: last.weight } : undefined;
-  }
-  if (!last.done || last.missed > 0 || last.rpe === undefined || last.rpe > HEAVY_RPE_LIMIT) return undefined;
-  const why = `Tout réussi, RPE ${formatRpe(last.rpe)}`;
+  if (!reached || !step || last.rpe === undefined || last.rpe > MAX_RPE_FOR_RISE) return undefined;
+  const why = `Objectif atteint, RPE ${formatRpe(last.rpe)}`;
   // Au poids du corps, le palier se compare à tout ce qui est déplacé.
-  const moved = bodyweight ? (bodyWeight === undefined ? undefined : bodyWeight + last.weight) : last.weight;
-  if (!step) return undefined;
-  if (moved !== undefined && step > moved * BIG_STEP) return { kind: 'reps', reason: `${why} : +1\u00a0rep\u00a0?`, from: last.weight };
-  return { kind: 'weight', delta: step, reason: `${why} : ${kg(step)}\u00a0?`, from: last.weight };
+  const moved = isBodyweightOptionalExercise(ex.name) ? (bodyWeight === undefined ? undefined : bodyWeight + last.weight) : last.weight;
+  if (moved !== undefined && step > moved * BIG_STEP) return { kind: 'reps', reason: `${why}\u00a0: ajoute 1\u00a0rep`, from: last.weight };
+  return { kind: 'weight', delta: step, reason: `${why}\u00a0: tu peux monter de ${String(step).replace('.', ',')}\u00a0kg`, from: last.weight };
 }
