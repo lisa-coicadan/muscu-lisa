@@ -630,9 +630,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     if (suggestion.kind === 'reps' && pending.some(s => s.reps !== ex.reps)) return undefined;
     return suggestion;
   };
-  // Pas plus de deux conseils par séance : ils doivent rester rares pour valoir quelque chose.
-  const MAX_ADVICE = 2;
-  const adviceIds = (selectedType?.exercises ?? []).filter(e => applied[e.id] || adviceFor(e)).slice(0, MAX_ADVICE).map(e => e.id);
+  // Un conseil dès qu'il est pertinent : les règles de suggestLoad sont déjà strictes.
+  const adviceIds = (selectedType?.exercises ?? []).filter(e => applied[e.id] || adviceFor(e)).map(e => e.id);
 
   const renderSuggestion = (exerciseId: string, name: string, showName = false) => {
     const ex = selectedType?.exercises.find(e => e.id === exerciseId);
@@ -2172,26 +2171,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     );
   };
 
-  // Auto-derived (not manually dismissed like the reminder banner) — hides itself once
-  // she's rated this exercise for the current session, since at that point it's no longer
-  // "last time" advice but this session's own number.
-  const renderLowRpeBanner = (ex: Exercise) => {
-    if (rpeOff) return null;
-    if (exerciseDifficulty[ex.id] !== undefined) return null;
-    const last = getLastExerciseDifficulty(ex.id);
-    // A low RPE during a deload is expected (that's the point of a deload), not a sign
-    // to push harder next time — skip the nudge entirely for that session.
-    if (last === null || last.value > 7 || last.isDeload) return null;
-    // La proposition sous les séries le dit déjà, avec un bouton.
-    if (selectedType && suggestLoad(data.sessions, selectedType.id, ex)) return null;
-    return (
-      <div className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mb-3">
-        <Gauge size={14} className="text-warning shrink-0 mt-0.5" />
-        <p className="text-xs text-foreground/90 flex-1">RPE faible la dernière fois ({formatRpe(last.value)}/10) — pense à augmenter la charge.</p>
-      </div>
-    );
-  };
-
   const finishWorkout = () => {
     if (!selectedType) return;
     const endTime = Date.now();
@@ -3207,7 +3186,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </ExerciseMenu>
             {isTestMaxActive && renderTagChips(ex, 'mb-2')}
             {renderReminderNoteBanner(ex)}
-            {renderLowRpeBanner(ex)}
             {!(method.trainingMax > 0) && (
               <div className="flex items-start gap-2 bg-warning/10 border border-warning/30 rounded-lg px-3 py-2 mb-3" role="note">
                 <Gauge size={14} className="text-warning shrink-0 mt-0.5" />
@@ -3403,7 +3381,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </ExerciseMenu>
             {isTestMaxActive && renderTagChips(ex, 'mb-2')}
             {renderReminderNoteBanner(ex)}
-            {renderLowRpeBanner(ex)}
             {!isTestMaxActive && renderWarmupSection(ex, 'cluster')}
             {isTestMaxActive ? renderTestMaxRamp(ex, liveSets) : (
               <>
@@ -3532,7 +3509,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </ExerciseMenu>
             {isTestMaxActive && renderTagChips(ex, 'mb-2')}
             {renderReminderNoteBanner(ex)}
-            {renderLowRpeBanner(ex)}
             {!isTestMaxActive && renderWarmupSection(ex, 'emom')}
             {isTestMaxActive ? renderTestMaxRamp(ex, liveSets) : (
               <>
@@ -3722,7 +3698,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   </div>
                 </ExerciseMenu>
                 {templateAEx && renderReminderNoteBanner(templateAEx)}
-                {templateAEx && renderLowRpeBanner(templateAEx)}
 
                 <div className="flex items-center gap-1 text-xs text-foreground font-semibold mb-3 flex-wrap">
                   <span className="text-muted-foreground">A</span>
@@ -4080,7 +4055,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               {isTestMaxActive && renderTagChips(rpeEx, 'mb-2')}
 
               {templateEx && renderReminderNoteBanner(templateEx)}
-              {templateEx && renderLowRpeBanner(templateEx)}
               {!isTestMaxActive && renderWarmupSection(rpeEx, methodEx ? 'none' : undefined)}
 
               {isTestMaxActive && templateEx ? renderTestMaxRamp(templateEx, exerciseSets) : (

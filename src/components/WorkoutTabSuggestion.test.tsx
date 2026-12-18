@@ -58,14 +58,14 @@ describe('conseil sur la carte', () => {
     expect(values(/^Répétitions .*Rowing/)).toEqual(['8', '8']);
   });
 
-  it('jamais plus de deux conseils par séance', () => {
+  it('un conseil par exercice concerné, sans plafond', () => {
     const sessions = [{
       ...past('2026-01-01', 8, 7),
       sets: [...past('2026-01-01', 8, 7).sets, ...extra(3).flatMap(e => [1, 2].map(n => ({ exerciseId: e.id, exerciseName: e.name, setNumber: n, reps: 8, weight: 40, completed: true })))],
       exerciseDifficulty: { a: 7, x0: 7, x1: 7, x2: 7 },
     }];
     start(sessions, 3);
-    expect(screen.getAllByRole('button', { name: /Conseil pour/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Conseil pour/ })).toHaveLength(4);
   });
 
   it('rien pour un nouvel utilisateur', () => {
