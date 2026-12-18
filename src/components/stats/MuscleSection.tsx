@@ -67,7 +67,7 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
   const tap = (m: Muscle) => {
     setTapped(m);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setPicked(m), 450);
+    timer.current = window.setTimeout(() => setPicked(m), 180);
   };
   const volume = useMemo(() => muscleVolume(data, today, days), [data, today, days]);
   const goal = data.weeklyGoal;
@@ -132,10 +132,7 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{num(e.sets)} série{e.sets > 1 ? 's' : ''}</span>
                 </li>
               ))}
-              {volume.exercises[picked].some(e => !e.sets) && (
-                <li className="py-2 text-xs text-muted-foreground">Autres exercices sous une demi-série par semaine : {volume.exercises[picked].filter(e => !e.sets).length}</li>
-              )}
-              {!volume.exercises[picked].length && <li className="py-2 text-xs text-muted-foreground">Aucun exercice sur la période.</li>}
+              {!volume.exercises[picked].some(e => e.sets) && <li className="py-2 text-xs text-muted-foreground">Aucun exercice sur la période.</li>}
             </ul>
           </DialogContent>
         )}

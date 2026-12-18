@@ -64,6 +64,19 @@ describe('Muscles à l’écran', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent(/Fait 1Conseillé 6–10Prévu 6/);
   });
 
+  it('la fenêtre ne liste pas les exercices à 0 série et n’en dit rien', async () => {
+    const week = (i: number, sets: SetLog[]) => ({
+      id: String(i), date: new Date(Date.UTC(2026, 11, 15 - 7 * i)).toISOString().slice(0, 10),
+      workoutTypeId: 't', workoutTypeName: 'T', sets, startTime: 0,
+    });
+    show({ ...data([]), sessions: Array.from({ length: 9 }, (_, i) => week(i, i ? [set('Crunch')] : [set('Crunch'), set('Gainage')])) });
+    fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
+    fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
+    const popup = await screen.findByRole('dialog');
+    expect(popup).toHaveTextContent('Crunch1 série');
+    expect(popup).not.toHaveTextContent(/Gainage|0 série|Autres exercices/);
+  });
+
   it('Simple : une case, et une fenêtre avec les corps non touchables et les noms', () => {
     show(data([set('Crunch'), set('Curl marteau')], { experienceMode: 'simple' }));
     expect(screen.queryByRole('group', { name: 'Période des muscles' })).not.toBeInTheDocument();

@@ -1897,7 +1897,7 @@ Stats, onglet Volume.
 4. Si « 1 exercice à classer » apparaît (exporte une sauvegarde avant) : choisis un exercice ressemblant ou les muscles, Enregistrer. La ligne disparaît : l'exercice compte ensuite comme un exercice connu. Sans séance depuis 7 jours, la case montre ta dernière semaine d'entraînement, avec sa date.
 5. Mode Simple : case « Muscle le plus travaillé » ; elle ouvre les deux corps (rien à toucher) et le nom des muscles.
 6. Régularité : « Répétitions faites / prévues » et « Séries prévues / réalisées » sont là ; « Séance non réalisée depuis » a disparu.
-7. Toucher un muscle : son contour blanc s'illumine, puis la fenêtre s'ouvre. « Tous les muscles » a une flèche bleue vers le bas. Les exercices à 0 série sont regroupés en une ligne.
+7. Toucher un muscle : son contour blanc s'illumine, puis la fenêtre s'ouvre. « Tous les muscles » a une flèche bleue vers le bas. La fenêtre ne liste aucun exercice à 0 série.
 8. Sur « 1 sem » : ni menu « Séance comparée » ni message sur les graphiques.
 
 - [ ] ✅ Ça marche
