@@ -2,17 +2,18 @@
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
-import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pin as PinIcon, UserMinus, Users, X } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pin as PinIcon, SlidersHorizontal, UserMinus, Users, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
 } from '@/lib/friends';
-import { daysSinceLast, notifications, periodEntries, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
+import { NOTIF_KINDS, readNotifPrefs, writeNotifPref } from '@/lib/social/notifPrefs';
+import { daysSinceLast, notifications, periodEntries, periodRange, type Period, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
 
 type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
   | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
-  | { name: 'account' };
+  | { name: 'account' } | { name: 'notifs' };
 
 const card = 'rounded-3xl bg-card border border-border/60';
 const pill = 'min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.97] transition-transform';
@@ -132,22 +133,33 @@ export interface FriendsScreensProps {
   accountSub?: boolean;
   startOnAccount?: boolean;
   onAccountClosed?: () => void;
+  /** Onglet Moi : « Mon compte » n'est plus dans Amis. */
+  withMe?: boolean;
+  /** Cet écran est l'onglet Moi lui-même : la page du compte est sa page de départ, sans retour. */
+  meRoot?: boolean;
+  /** Ouvre les réglages avancés (ligne de la page Moi). */
+  onAdvanced?: () => void;
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced }: FriendsScreensProps) => {
   const [popped, setPopped] = useState('');
-  const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
+  const [stack, setStack] = useState<View[]>(startOnAccount || meRoot ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
   const back = () => {
     const top = stack[stack.length - 1];
     if (top?.name === 'account' && accountBack?.current) { accountBack.current(); return; }
+    if (meRoot && stack.length === 1) return;
     setStack((s) => s.slice(0, -1));
     if (top?.name === 'account') onAccountClosed?.();
   };
   const [query, setQuery] = useState('');
   const [likersOf, setLikersOf] = useState<string>();
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
-  const [period, setPeriod] = useState<'week' | 'last' | 'month'>('week');
+  // Classement : Semaine ou Mois, et les flèches pour reculer d'une période.
+  const [unit, setUnit] = useState<'week' | 'month'>('week');
+  const [ago, setAgo] = useState(0);
+  const period: Period = unit === 'week' ? (ago ? 'last' : 'week') : (ago ? 'lastMonth' : 'month');
+  const [prefs, setPrefs] = useState(readNotifPrefs);
   const [closed, setClosed] = useState<string>();
   const [localAlerts, setAlerts] = useState<string[]>([]);
   const alerts = actions.bell ? model.bells ?? [] : localAlerts;
@@ -318,7 +330,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <Bell size={20} />
           {unseen && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-primary" />}
         </button>
-        <button type="button" className={GREY} onClick={() => go({ name: 'account' })}>Mon compte</button>
+        {!withMe && <button type="button" className={GREY} onClick={() => go({ name: 'account' })}>Mon compte</button>}
       </div>
       {requests.length > 0 && (
         <button type="button" className={`${GREY} mt-2 w-full`} onClick={() => go({ name: 'requests' })}>
@@ -515,6 +527,12 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         );
       }
       case 'week': {
+        const past = ago > 0;
+        const [from, to] = periodRange(period);
+        const day = (iso: string, withMonth = true) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', withMonth ? { day: 'numeric', month: 'short' } : { day: 'numeric' });
+        const rangeLabel = unit === 'week'
+          ? `${past ? 'Semaine dernière' : 'Cette semaine'} · ${day(from, false)} au ${day(to)}`
+          : `${past ? 'Mois dernier' : 'Ce mois'} · ${new Date(`${from}T12:00:00`).toLocaleDateString('fr-FR', { month: 'long' })}`;
         const list = periodEntries(model, period);
         const ranked = rank(list) as (Ranked & { id: string })[];
         const group = groupTotals(ranked);
@@ -526,23 +544,28 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const mine = myChallenge(list, me.name);
         const left = (() => {
           const now = new Date();
-          return period === 'month' ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() : (7 - now.getDay()) % 7;
+          return unit === 'month' ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() : (7 - now.getDay()) % 7;
         })();
         const named = (name: string) => ranked.find((r) => r.name === name)!;
         return (
           <>
             <h1 className="text-3xl font-bold text-foreground">Classement</h1>
-            <div className="mt-3 flex rounded-2xl bg-foreground/10 p-1">
-              {([['week', 'Cette semaine'], ['last', 'Semaine dernière'], ['month', 'Ce mois']] as const).map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}
-                  className={`min-h-11 flex-1 rounded-xl text-[13px] font-semibold ${period === key ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground'}`}>{label}</button>
+            <div className="mt-3 flex gap-2">
+              {([['week', 'Semaine'], ['month', 'Mois']] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={unit === key} onClick={() => { setUnit(key); setAgo(0); }}
+                  className={`${pill} ${unit === key ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground'}`}>{label}</button>
               ))}
             </div>
+            <div className={`${card} mt-3 flex items-center justify-between px-2`}>
+              <button type="button" aria-label="Période précédente" disabled={ago === 1} onClick={() => setAgo(1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/40"><ChevronLeft size={22} /></button>
+              <span className="text-center text-[15px] font-semibold text-foreground">{rangeLabel}</span>
+              <button type="button" aria-label="Période suivante" disabled={ago === 0} onClick={() => setAgo(0)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/40"><ChevronRight size={22} /></button>
+            </div>
             <div className={`${card} mt-3 p-4`}>
-              {period === 'last' ? (
-                <><p className={small}>Semaine dernière</p><p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p></>
+              {past ? (
+                <><p className={small}>{unit === 'week' ? 'Semaine dernière' : 'Mois dernier'}</p><p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p></>
               ) : (
-                <><p className={`${small} text-right`}>{left} j restants{period === 'month' ? ' dans ce mois' : ''}</p>
+                <><p className={`${small} text-right`}>{left} j restants{unit === 'month' ? ' dans ce mois' : ''}</p>
                   <p className="text-2xl font-bold leading-tight text-foreground">{mine.title}</p>
                   <p className="text-foreground">{mine.detail}</p></>
               )}
@@ -556,7 +579,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     <div className="flex justify-between gap-2"><b className="text-foreground">{r.name}</b><span className={small}>{r.reached && '✓ '}{r.total}/{r.goal}</span></div>
                     <Gauge r={r} />
                   </div>
-                  {period === 'week' && !r.reached && r.id !== me.id && <Motivate who={person(r.id)} />}
+                  {!past && unit === 'week' && !r.reached && r.id !== me.id && <Motivate who={person(r.id)} />}
                 </li>
               ))}
             </ol>
@@ -567,15 +590,15 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             </div>
             {group.lagging.length > 0 && (
               <>
-                <h2 className={h2}>{period === 'last' ? 'Qui a fait perdre le groupe' : 'Qui fait perdre le groupe'}</h2>
+                <h2 className={h2}>{past ? 'Qui a fait perdre le groupe' : 'Qui fait perdre le groupe'}</h2>
                 <div className={`${card} divide-y divide-border/60`}>
                   {group.lagging.map((l) => (
                     <Row key={named(l.name).id} who={person(named(l.name).id)} title={<span className="font-normal">{(() => {
                       const n = `${l.missing} séance${l.missing > 1 ? 's' : ''}`;
-                      if (named(l.name).id === me.id) return period === 'last' ? <><b>Tu</b> as manqué {n}</> : <>Il <b>te</b> manque {n}</>;
-                      return period === 'last' ? <><b>{l.name}</b> a manqué {n}</> : <>Il manque {n} à <b>{l.name}</b></>;
+                      if (named(l.name).id === me.id) return past ? <><b>Tu</b> as manqué {n}</> : <>Il <b>te</b> manque {n}</>;
+                      return past ? <><b>{l.name}</b> a manqué {n}</> : <>Il manque {n} à <b>{l.name}</b></>;
                     })()}</span>}>
-                      {period === 'week' && named(l.name).id !== me.id && <Motivate who={person(named(l.name).id)} />}
+                      {!past && unit === 'week' && named(l.name).id !== me.id && <Motivate who={person(named(l.name).id)} />}
                     </Row>
                   ))}
                 </div>
@@ -609,6 +632,29 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </>
         );
       }
+      case 'notifs':
+        return (
+          <>
+            <h1 className="text-3xl font-bold text-foreground">Notifications</h1>
+            <p className={`mt-1 ${small}`}>Tout est activé au départ.</p>
+            <div className={`${card} mt-3 divide-y divide-border/60`}>
+              {NOTIF_KINDS.map(([kind, label]) => (
+                <div key={kind} className="flex min-h-14 items-center gap-3 px-4 py-1">
+                  <b className="flex-1 text-foreground">{label}</b>
+                  <button type="button" role="switch" aria-checked={prefs[kind]} aria-label={label}
+                    onClick={() => setPrefs(writeNotifPref(kind, !prefs[kind]))} className="flex min-h-11 items-center">
+                    <span className={`flex h-8 min-w-[52px] items-center rounded-full p-0.5 ${prefs[kind] ? 'justify-end bg-success' : 'justify-start bg-foreground/15'}`}><span className="h-7 w-7 rounded-full bg-foreground" /></span>
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className={`mt-3 px-1 ${small}`}>Pour être prévenue quand un ami fait une séance, ouvre son profil et touche la cloche.</p>
+            {push?.state === 'off' && <button type="button" className={`${PINK} mt-4 w-full`} onClick={push.enable}>Autoriser les notifications</button>}
+            {push?.state === 'on' && <p className={`mt-4 px-1 ${small}`}>Activées sur ce téléphone.</p>}
+            {push?.state === 'denied' && <p className={`mt-4 px-1 ${small}`}>Bloquées : autorise-les dans les Réglages du téléphone.</p>}
+            {push?.state === 'unsupported' && <p className={`mt-4 px-1 ${small}`}>Pour les notifications, ajoute l’app à l’écran d’accueil puis ouvre-la depuis son icône.</p>}
+          </>
+        );
       case 'account': {
         const line = 'flex min-h-[48px] w-full items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60';
         const tile = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg';
@@ -627,18 +673,23 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <span className="flex-1">Mes épingles</span>
               <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
             </button>
+            <button type="button" onClick={() => go({ name: 'notifs' })} className={line}>
+              <span aria-hidden="true" className={`${tile} bg-accent-blue/15 text-accent-blue`}><Bell size={18} /></span>
+              <span className="flex-1">Notifications</span>
+              <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+            </button>
+            {onAdvanced && (
+              <button type="button" onClick={onAdvanced} className={line}>
+                <span aria-hidden="true" className={`${tile} bg-primary/15 text-primary`}><SlidersHorizontal size={18} /></span>
+                <span className="flex-1">Réglages avancés</span>
+                <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+              </button>
+            )}
           </div>
         );
         return (
           <>
-            {!accountSub && <h1 className="mb-3 text-3xl font-bold text-foreground">Mon compte</h1>}
-            {!accountSub && push && (
-              <div className="glass-card mb-3 p-4">
-                {push.state === 'off'
-                  ? <button type="button" className={`${PINK} w-full`} onClick={push.enable}>Activer les notifications</button>
-                  : <p className={small}>{push.state === 'on' ? 'Notifications activées sur ce téléphone.' : push.state === 'denied' ? 'Notifications refusées : autorise-les dans les Réglages du téléphone.' : 'Pour les notifications, ajoute l’app à l’écran d’accueil puis ouvre-la depuis son icône.'}</p>}
-              </div>
-            )}
+            {!accountSub && <h1 className="mb-3 text-3xl font-bold text-foreground">{meRoot ? 'Moi' : 'Mon compte'}</h1>}
             {!accountReady && !accountSub && rows}
             {account?.(accountReady ? rows : null)}
           </>
@@ -652,10 +703,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {feed}
       {failed && <p role="alert" className="fixed inset-x-4 bottom-24 z-[60] rounded-2xl bg-destructive p-3 text-center text-sm font-semibold text-destructive-foreground">Ça n’a pas marché. Réessaie.</p>}
       {stack.map((v, i) => (
-        <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={back}
+        <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={back} canClose={() => !(meRoot && i === 0 && !accountSub)}
           className="fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none">
           <div className="max-w-lg mx-auto">
-            <button type="button" aria-label="Retour" onClick={back} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground"><ChevronLeft size={22} /></button>
+            {!(meRoot && i === 0 && !accountSub) && <button type="button" aria-label="Retour" onClick={back} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground"><ChevronLeft size={22} /></button>}
             {screen(v)}
           </div>
         </SwipeBackScreen>

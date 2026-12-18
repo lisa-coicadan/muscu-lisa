@@ -37,6 +37,8 @@ describe('ce qui est publié aux amis', () => {
     expect(periodRange('week', jeudi)).toEqual(['2026-12-14', '2026-12-20']);
     expect(periodRange('last', jeudi)).toEqual(['2026-12-07', '2026-12-13']);
     expect(periodRange('month', jeudi)).toEqual(['2026-12-01', '2026-12-31']);
+    expect(periodRange('lastMonth', jeudi)).toEqual(['2026-11-01', '2026-11-30']);
+    expect(periodRange('lastMonth', new Date(2027, 0, 5))).toEqual(['2026-12-01', '2026-12-31']);
     expect(daysSinceLast({ id: 'a', name: 'a', friendCount: 0, relation: 'me', stats: buildStats(data) }, jeudi)).toBe(9);
   });
 });

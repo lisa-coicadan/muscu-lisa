@@ -13,7 +13,7 @@ import type { CloudAccountService } from '@/lib/cloudSync/account';
 // Onglet Amis : le compte se crée à l'accueil du premier lancement, jamais ici. Tout ce qui touche au compte
 // (dernière sauvegarde, déconnexion, données personnelles, sauvegardes, suppression) est dans la feuille
 // « Mon compte », ouverte par l'icône en haut à droite : elle s'ouvre et se ferme comme Réglages (flèche retour, ou glisser depuis le bord gauche).
-const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: CloudAccountService; available?: boolean; reconnect?: boolean; channel?: 'prod' | 'dev' }) => {
+const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi (version d'essai) : la page du compte est sa page de départ. */ me?: boolean; /** L'onglet Moi existe : Amis n'a plus de bouton « Mon compte ». */ withMe?: boolean; onAdvanced?: () => void; service?: CloudAccountService; available?: boolean; reconnect?: boolean; channel?: 'prod' | 'dev' }) => {
   const [open, setOpen] = useState(!!props.reconnect);
   // Page secondaire du compte ouverte : la flèche et le glissement reviennent d'abord à « Mon compte ».
   const subBack = useRef<(() => void) | null>(null);
@@ -30,7 +30,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; service?: Clou
   return (
     <>
     {trial && (
-      <FriendsLive data={props.data} invented={channel === 'dev'} accountBack={subBack} accountSub={onSub} accountReady={onAccount} startOnAccount={!!props.reconnect} account={(extra) => (
+      <FriendsLive data={props.data} invented={channel === 'dev'} accountBack={subBack} accountSub={onSub} accountReady={onAccount} startOnAccount={!!props.reconnect} withMe={props.withMe} meRoot={props.me} onAdvanced={props.onAdvanced} account={(extra) => (
         <div className="onb mt-3">
           <AccountFlow {...props} allowSignup embedded hideTitle extra={extra} onAccountView={setOnAccount}
             onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />

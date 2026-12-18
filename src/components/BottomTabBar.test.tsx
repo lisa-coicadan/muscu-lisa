@@ -9,6 +9,14 @@ describe('BottomTabBar', () => {
     expect(labels).toEqual(['Calendrier', 'Séance', 'Stats', 'Amis']);
   });
 
+  it('version d’essai : un cinquième onglet Moi, qui renvoie l’index 4', () => {
+    const onTabChange = vi.fn();
+    render(<BottomTabBar activeTab={1} onTabChange={onTabChange} withMe />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Calendrier', 'Séance', 'Stats', 'Amis', 'Moi']);
+    fireEvent.click(screen.getByText('Moi'));
+    expect(onTabChange).toHaveBeenCalledWith(4);
+  });
+
   it('Séance reste magenta même quand elle n’est pas active', () => {
     render(<BottomTabBar activeTab={0} onTabChange={() => {}} />);
     expect(screen.getByText('Séance').className).toContain('text-primary');

@@ -1905,6 +1905,24 @@ Stats, onglet Volume.
 
 > Pourquoi :
 
+### T95 · Onglet Moi, notifications et classement
+
+À faire sur « Muscu DEV ».
+
+1. La barre du bas a cinq icônes : Calendrier, Séance, Stats, Amis, Moi. Amis n'a plus de bouton « Mon compte ».
+2. Moi : ta sauvegarde, puis « Mes amis », « Mes épingles », « Notifications » et « Réglages avancés ». Pas de flèche retour sur cette page, et plus de bandeau « Notifications activées ».
+3. Notifications : un interrupteur par type, tout activé au départ. Ton choix reste après avoir fermé l'app. ⚠ Pour l'instant il n'est gardé que sur ce téléphone : les notifications ne sont pas encore coupées côté serveur.
+4. Réglages avancés : profil, objectifs, mode, RPE, Force, deload, sauvegarde, sans le choix « Mon programme / Paramètres avancés ».
+5. Séance : en haut à droite, « Programme » ouvre seulement ton programme.
+6. Forcer la mise à jour de l'app puis rouvrir : la fenêtre « Activer les notifications » ne revient pas si tu les avais déjà autorisées.
+7. Amis, classement : « Semaine » ou « Mois » en rose ; les flèches reculent d'une période (semaine dernière, mois dernier) et reviennent.
+8. Moi, Mes données personnelles : trois blocs courts (ce qui est enregistré, qui voit quoi, tes droits).
+
+- [ ] ✅ Ça marche
+- [ ] ❌ Ça ne marche pas ou ça ne me convient pas
+
+> Pourquoi :
+
 ## Anomalies encore ouvertes
 
 A1 à A16 sont corrigées : voir T30 à T37 et T66 à T76. Aucune autre n'est connue.

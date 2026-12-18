@@ -47,9 +47,11 @@ interface SettingsPanelProps {
   data: AppData;
   onUpdateData: (partial: Partial<AppData>) => void;
   onClose: () => void;
+  /** Une seule des deux sections (onglet Moi : réglages avancés ; Séance : programme), sans le choix du haut. */
+  only?: 'program' | 'advanced';
 }
 
-const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
+const SettingsPanel = ({ data, onUpdateData, onClose, only }: SettingsPanelProps) => {
   const [savedPulse, setSavedPulse] = useState(false);
   const [workoutTypes, setWorkoutTypes] = useState<WorkoutType[]>([...data.workoutTypes]);
   const [programs, setPrograms] = useState<Program[]>(data.programs && data.programs.length > 0 ? [...data.programs] : []);
@@ -68,7 +70,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
   const simple = experienceMode === 'simple';
   const [rpeLevel, setRpeLevel] = useState(data.rpeLevel);
   const shownRpe = getRpeLevel({ rpeLevel, experienceMode });
-  const [tab, setTab] = useState<'program' | 'advanced'>('program');
+  const [tab, setTab] = useState<'program' | 'advanced'>(only ?? 'program');
   const [view, setView] = useState<'old' | 'new' | 'review' | null>(null);
   const [section, setSection] = useState<string | null>(null);
   // Méthodes mises de côté par le passage en Simple : Simple efface tout de suite les méthodes des
@@ -488,10 +490,10 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
         <button onClick={attemptClose} className="text-muted-foreground touch-target p-1" aria-label="Fermer les réglages">
           <ArrowLeft size={20} />
         </button>
-        <h1 className="text-xl font-bold text-foreground">Réglages</h1>
+        <h1 className="text-xl font-bold text-foreground">{only === 'advanced' ? 'Réglages avancés' : only === 'program' ? 'Mon programme' : 'Réglages'}</h1>
       </div>
 
-      <div className="flex gap-1 bg-secondary rounded-2xl p-1 mb-6" role="tablist" aria-label="Sections des réglages">
+      {!only && <div className="flex gap-1 bg-secondary rounded-2xl p-1 mb-6" role="tablist" aria-label="Sections des réglages">
         {([['program', 'Mon programme'], ['advanced', 'Paramètres avancés']] as const).map(([value, label]) => (
           <button
             key={value}
@@ -505,7 +507,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose }: SettingsPanelProps) => {
             {label}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div hidden={tab !== 'advanced'}>
       {([

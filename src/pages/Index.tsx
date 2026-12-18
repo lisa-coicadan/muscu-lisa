@@ -13,6 +13,8 @@ import StatsTab from '@/components/StatsTab';
 import { withGoalHistory } from '@/lib/goalHistory';
 import { todayIso } from '@/lib/statsPage';
 import FriendsTab from '@/components/FriendsTab';
+import SettingsPanel from '@/components/SettingsPanel';
+import { friendsEnabled } from '@/lib/friendsLaunch';
 import AutoSyncBadge from '@/components/AutoSyncBadge';
 import { useAutoSync } from '@/hooks/useAutoSync';
 import { useStartupPull } from '@/hooks/useStartupPull';
@@ -28,6 +30,9 @@ const Index = () => {
   // useEffect de sauvegarde ci-dessous est explicitement coupé tant que ce flag est actif.
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState(1);
+  // Version d'essai : onglet Moi (compte, notifications, réglages avancés) à côté d'Amis.
+  const withMe = friendsEnabled();
+  const [advanced, setAdvanced] = useState(false);
   // Venue de « Reconnecte-toi » : l'onglet Amis s'ouvre directement sur la connexion.
   const [reconnect, setReconnect] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -185,13 +190,16 @@ const Index = () => {
           startRequest={startRequest}
           onClearSelectedDate={handleClearSelectedDate}
           onProgressChange={setSessionProgress}
+          settingsSplit={withMe}
         />
       </div>
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
-      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={reconnect} />}
-      {!keyboardOpen && !isDemoMode && !(activeTab === 3 && autoSyncState === 'signed-out') && (
-        <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(3); }} />
+      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} />}
+      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onAdvanced={() => setAdvanced(true)} />}
+      {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" onClose={() => setAdvanced(false)} />}
+      {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (
+        <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(withMe ? 4 : 3); }} />
       )}
       {!keyboardOpen && (
         <BottomTabBar
@@ -199,6 +207,7 @@ const Index = () => {
           // Retoucher l'onglet affiché remonte aussi en haut.
           onTabChange={(tab) => { setReconnect(false); if (tab === activeTab) window.scrollTo(0, 0); setActiveTab(tab); }}
           sessionProgress={sessionProgress}
+          withMe={withMe}
         />
       )}
     </div>

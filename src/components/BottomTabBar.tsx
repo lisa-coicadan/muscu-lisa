@@ -1,4 +1,4 @@
-import { Calendar, Dumbbell, BarChart3, Users } from 'lucide-react';
+import { Calendar, Dumbbell, BarChart3, UserRound, Users } from 'lucide-react';
 
 interface BottomTabBarProps {
   activeTab: number;
@@ -6,6 +6,8 @@ interface BottomTabBarProps {
   // Completed-sets fraction (0-1) of the live session, or null/undefined when none is in
   // progress — shown as a thin fill along the top edge of the bar, visible from any tab.
   sessionProgress?: number | null;
+  // Version d'essai : un cinquième onglet « Moi » (compte, notifications, réglages avancés).
+  withMe?: boolean;
 }
 
 // Séance (index 1) est l'action principale : toujours en magenta, comme le bouton
@@ -15,9 +17,10 @@ const tabs = [
   { icon: Dumbbell, label: 'Séance', primary: true },
   { icon: BarChart3, label: 'Stats' },
   { icon: Users, label: 'Amis' },
+  { icon: UserRound, label: 'Moi' },
 ];
 
-const BottomTabBar = ({ activeTab, onTabChange, sessionProgress }: BottomTabBarProps) => {
+const BottomTabBar = ({ activeTab, onTabChange, sessionProgress, withMe }: BottomTabBarProps) => {
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card/90 backdrop-blur-xl border-t border-border safe-bottom">
       {sessionProgress != null && (
@@ -29,7 +32,7 @@ const BottomTabBar = ({ activeTab, onTabChange, sessionProgress }: BottomTabBarP
         </div>
       )}
       <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
-        {tabs.map((tab, i) => {
+        {tabs.slice(0, withMe ? 5 : 4).map((tab, i) => {
           const active = activeTab === i;
           const color = tab.primary ? 'text-primary' : active ? 'text-accent-blue' : 'text-tab-inactive';
           const glow = tab.primary

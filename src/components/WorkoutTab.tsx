@@ -74,6 +74,8 @@ interface WorkoutTabProps {
   // Reports the live session's completed-sets fraction (0-1), or null when no session is
   // in progress — lets BottomTabBar show a progress strip even while she's on another tab.
   onProgressChange?: (progress: number | null) => void;
+  // Version d'essai avec l'onglet Moi : l'engrenage devient « Programme » et n'ouvre que le programme.
+  settingsSplit?: boolean;
 }
 
 type Mode = 'select' | 'recap' | 'summary' | 'settings' | 'history' | 'cardio' | 'testMaxSetup';
@@ -186,8 +188,9 @@ const SessionElapsedBadge = ({ startTime }: { startTime: number }) => {
   );
 };
 
-const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSelectedDate, onProgressChange, startRequest }: WorkoutTabProps) => {
+const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSelectedDate, onProgressChange, startRequest, settingsSplit }: WorkoutTabProps) => {
   const [mode, setMode] = useState<Mode>('select');
+  const [settingsOnly, setSettingsOnly] = useState<'program' | undefined>();
   const [selectedType, setSelectedType] = useState<WorkoutType | null>(null);
   const [sets, setSets] = useState<SetLog[]>([]);
   const [startTime, setStartTime] = useState(Date.now());
@@ -2421,11 +2424,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             </div>
           </div>
           <button
-            onClick={() => setMode('settings')}
-            className="touch-target p-2 text-muted-foreground"
-            aria-label="Réglages"
+            onClick={() => { setSettingsOnly(settingsSplit ? 'program' : undefined); setMode('settings'); }}
+            className={`touch-target p-2 text-muted-foreground ${settingsSplit ? 'flex items-center gap-1.5 text-sm font-semibold' : ''}`}
+            aria-label={settingsSplit ? 'Mon programme' : 'Réglages'}
           >
-            <Settings size={20} />
+            <Settings size={20} />{settingsSplit && 'Programme'}
           </button>
         </div>
 
@@ -2658,7 +2661,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           <SettingsPanel
             data={data}
             onUpdateData={onUpdateData}
-            onClose={() => setMode('select')}
+            only={settingsOnly}
+            onClose={() => { setMode('select'); setSettingsOnly(undefined); }}
           />
           {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />}
         </>

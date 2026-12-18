@@ -1,5 +1,5 @@
 import { openTarget } from '@/lib/notifOpen';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsDemo from './FriendsDemo';
 import FriendsTab from '@/components/FriendsTab';
@@ -52,8 +52,56 @@ describe('onglet Amis en essai', () => {
   it('semaine dernière : le nom de la personne qui a gagné', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);
-    click('Semaine dernière');
+    click('Période précédente');
+    expect(screen.getByText(/^Semaine dernière · /)).toBeInTheDocument();
     expect(screen.getByText("Tu as gagné")).toBeInTheDocument();
+  });
+
+  it('classement : Semaine ou Mois, avec une flèche pour reculer et une pour revenir', () => {
+    render(<FriendsDemo />);
+    click(/Classement de la semaine/);
+    expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/^Cette semaine · /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
+    click('Mois');
+    expect(screen.getByText(/^Ce mois · /)).toBeInTheDocument();
+    click('Période précédente');
+    expect(screen.getByText(/^Mois dernier · /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Période précédente' })).toBeDisabled();
+    click('Période suivante');
+    expect(screen.getByText(/^Ce mois · /)).toBeInTheDocument();
+    click('Semaine');
+    expect(screen.getByText(/^Cette semaine · /)).toBeInTheDocument();
+  });
+
+  it('« Notifications » sous « Mes épingles » : un interrupteur par type, tout activé au départ, le choix se garde', () => {
+    localStorage.removeItem('notif-prefs');
+    render(<FriendsDemo accountReady account={(extra) => <div>{extra}</div>} />);
+    click('Mon compte');
+    expect(screen.queryByText(/Notifications activées/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Notifications', { selector: 'span' }).closest('button')!);
+    expect(screen.getByText('Tout est activé au départ.')).toBeInTheDocument();
+    for (const label of ['Demandes d’ami', 'J’aime sur mes séances', 'Commentaires', 'Messages de motivation']) {
+      expect(screen.getByRole('switch', { name: label })).toHaveAttribute('aria-checked', 'true');
+    }
+    fireEvent.click(screen.getByRole('switch', { name: 'Commentaires' }));
+    expect(screen.getByRole('switch', { name: 'Commentaires' })).toHaveAttribute('aria-checked', 'false');
+    expect(JSON.parse(localStorage.getItem('notif-prefs')!)).toMatchObject({ comments: false, likes: true });
+  });
+
+  it('page Moi : sans bouton Retour, titre « Moi », et les réglages avancés s’ouvrent d’ici', () => {
+    const advanced = vi.fn();
+    render(<FriendsDemo meRoot withMe onAdvanced={advanced} accountReady account={(extra) => <div>{extra}</div>} />);
+    expect(screen.getByRole('heading', { name: 'Moi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Mes amis ·/)).toBeInTheDocument();
+    click('Réglages avancés');
+    expect(advanced).toHaveBeenCalledTimes(1);
+  });
+
+  it('avec l’onglet Moi, Amis n’a plus de bouton « Mon compte »', () => {
+    render(<FriendsDemo withMe />);
+    expect(screen.queryByRole('button', { name: 'Mon compte' })).not.toBeInTheDocument();
   });
 
   it('« Mon compte » réunit les amis et le vrai compte', () => {

@@ -1,5 +1,5 @@
 // Rappel d'activation des notifications : revient à chaque ouverture tant qu'elles ne sont pas
-// activées, sauf si la personne a choisi de ne pas en vouloir.
+// activées, sauf si la personne a choisi de ne pas en vouloir. Déjà autorisées sur l'iPhone : réabonnement silencieux.
 import { useEffect, useState } from 'react';
 import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
@@ -15,7 +15,13 @@ const NotifPrompt = ({ recheck }: { recheck?: unknown }) => {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     let live = true;
-    if (signedIn() && !localStorage.getItem(OPT_OUT)) pushState().then((s) => { if (live) setState(s); }).catch(() => {});
+    if (signedIn() && !localStorage.getItem(OPT_OUT)) {
+      pushState().then(async (s) => {
+        // L'iPhone a déjà dit oui mais l'abonnement a disparu (mise à jour forcée) : on le refait sans rien demander.
+        if (s === 'off' && typeof Notification !== 'undefined' && Notification.permission === 'granted') s = await enablePush(getSupabase);
+        if (live) setState(s);
+      }).catch(() => {});
+    }
     return () => { live = false; };
   }, [recheck]);
 

@@ -65,18 +65,21 @@ export interface SocialActions {
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Bornes (incluses) de la semaine en cours, de la semaine passée (lundi à dimanche) ou du mois. */
-export function periodRange(period: 'week' | 'last' | 'month', now = new Date()): [string, string] {
+export type Period = 'week' | 'last' | 'month' | 'lastMonth';
+
+/** Bornes (incluses) de la semaine en cours, de la semaine passée (lundi à dimanche), du mois ou du mois passé. */
+export function periodRange(period: Period, now = new Date()): [string, string] {
   const y = now.getFullYear(), m = now.getMonth();
   if (period === 'month') return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))];
+  if (period === 'lastMonth') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
   const monday = now.getDate() - ((now.getDay() + 6) % 7) - (period === 'last' ? 7 : 0);
   return [iso(new Date(y, m, monday)), iso(new Date(y, m, monday + 6))];
 }
 
 /** Moi et mes amis, avec leurs séances sur la période. Un mois compte quatre fois l'objectif hebdo. */
-export function periodEntries(model: SocialModel, period: 'week' | 'last' | 'month', now = new Date()): (PeriodEntry & { id: string })[] {
+export function periodEntries(model: SocialModel, period: Period, now = new Date()): (PeriodEntry & { id: string })[] {
   const [from, to] = periodRange(period, now);
-  const times = period === 'month' ? 4 : 1;
+  const times = period === 'month' || period === 'lastMonth' ? 4 : 1;
   return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend')).map((p) => {
     const done = p.stats!.done.filter((x) => x.d >= from && x.d <= to)
       // Sans heure connue, la séance compte comme faite en fin de journée.

@@ -1,7 +1,7 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, MapPin, Eye, History } from 'lucide-react';
+import { Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
@@ -679,26 +679,18 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <ul className="glass-card divide-y divide-border text-sm leading-relaxed">
           <li className="flex gap-3 p-3">
             <Tile tone="blue" icon={Database} />
-            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances (muscu et cardio), tes pesées, tes objectifs et tes réglages.{friendsEnabled() && ' Avec l’onglet Amis : tes amis, tes j’aime, tes commentaires, tes légendes, tes messages de motivation et, si tu actives les notifications, l’adresse technique de ton téléphone.'}</p></div>
-          </li>
-          <li className="flex gap-3 p-3">
-            <Tile tone="purple" icon={MapPin} />
-            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Où</h2><p className="text-muted-foreground">Dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Ce qui est enregistré</h2><p className="text-muted-foreground">Ton adresse e-mail, ton pseudo, tes séances, tes pesées, tes objectifs et tes réglages{friendsEnabled() && ', et ce que tu échanges avec tes amis'}. Tout est stocké dans l’Union européenne, chez Supabase. Ton compte fait référence : tu retrouves tes séances si tu changes de téléphone.</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
               <p className="text-muted-foreground">{friendsEnabled()
-                ? 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Toutes les personnes inscrites voient ton pseudo et ton nombre d’amis. Tes amis voient tes séances (exercices, séries, charges, durée, progression, légende), tes objectifs, tes totaux et tes épingles. Jamais tes notes, ton ressenti, ton RPE ni tes pesées.'
+                ? 'Lisa voit ton adresse e-mail et ton pseudo. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.'
                 : 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.'}</p></div>
           </li>
           <li className="flex gap-3 p-3">
-            <Tile tone="blue" icon={History} />
-            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">À quoi ça sert</h2><p className="text-muted-foreground">Retrouver tes séances si tu changes de téléphone. Ton compte fait référence.</p></div>
-          </li>
-          <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={Check} />
-            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Tes droits</h2><p className="text-muted-foreground">Tu peux télécharger ta sauvegarde et supprimer ton compte, ce qui efface tes données en ligne. Pour toute question, écris à Lisa.</p></div>
+            <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Tes droits</h2><p className="text-muted-foreground">Tu peux télécharger ta sauvegarde ou supprimer ton compte, ce qui efface tes données en ligne.</p></div>
           </li>
         </ul>
         <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>
