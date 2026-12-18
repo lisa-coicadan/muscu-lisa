@@ -1825,7 +1825,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Shared across the 531/Cluster/EMOM cards below — same muted row style regardless of
   // which method the working sets underneath use, since a warm-up set isn't tied to that
   // method's own structure (no percentage-of-TM label, no mini-series/minute grouping).
-  const renderWarmupSection = (ex: Exercise, method?: 'cluster' | 'emom' | 'none', info?: string) => {
+  const renderWarmupSection = (ex: Exercise, method?: 'cluster' | 'emom' | 'none', info?: string, trailing?: ReactNode) => {
     const warmupSets = sets.map((s, i) => ({ ...s, globalIdx: i })).filter(s => s.exerciseId === ex.id && s.isWarmup);
     const nextIdx = nextSetOf(sets, ex.id);
     return (
@@ -1889,6 +1889,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           {renderTagChips(ex)}
           {method && <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{METHOD_LABELS[method]}</span>}
           {info && <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{info}</span>}
+          {trailing && <div className="ml-auto">{trailing}</div>}
         </div>
       </div>
     );
@@ -4063,7 +4064,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               {isTestMaxActive && renderTagChips(rpeEx, 'mb-2')}
 
               {templateEx && renderReminderNoteBanner(templateEx)}
-              {!isTestMaxActive && renderWarmupSection(rpeEx, methodEx ? 'none' : undefined)}
+              {!isTestMaxActive && renderWarmupSection(rpeEx, methodEx ? 'none' : undefined, undefined, renderSuggestion(exerciseId, name, false, 'pill'))}
 
               {isTestMaxActive && templateEx ? renderTestMaxRamp(templateEx, exerciseSets) : (
               <>
@@ -4211,15 +4212,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               </div>
               {renderEffortPrompt(exerciseId)}
               {renderSuggestion(exerciseId, name)}
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <button
-                  onClick={() => addSetToExercise(exerciseId, name)}
-                  className="btn-secondary-outline min-h-11 flex items-center gap-1 px-3 rounded-lg text-xs font-medium"
-                >
-                  <Plus size={12} /> Ajouter une série
-                </button>
-                {renderSuggestion(exerciseId, name, false, 'pill')}
-              </div>
+              <button
+                onClick={() => addSetToExercise(exerciseId, name)}
+                className="btn-secondary-outline min-h-11 flex items-center gap-1 px-3 rounded-lg text-xs font-medium mt-2"
+              >
+                <Plus size={12} /> Ajouter une série
+              </button>
               </>
               )}
             </div>
