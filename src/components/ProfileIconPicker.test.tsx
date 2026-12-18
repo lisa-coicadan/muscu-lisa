@@ -49,4 +49,10 @@ describe('choix de l\'icône de profil', () => {
     }
     expect(screen.queryByText('Farfelu')).toBeNull();
   });
+  it('sans pseudo connu, l\'initiale est une silhouette (pas un point d\'interrogation)', () => {
+    render(<ProfileAvatar />);
+    const a = screen.getByTestId('profile-avatar');
+    expect(a.textContent).toBe('');
+    expect(a.querySelector('svg')).not.toBeNull();
+  });
 });

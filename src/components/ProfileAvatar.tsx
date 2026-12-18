@@ -3,6 +3,7 @@ import {
   Banana, Pizza, Sandwich, Drumstick, Donut, Croissant, IceCreamCone, Ghost, Laugh, PartyPopper, Snail, Bone, Bomb, Siren, Popcorn,
   Activity, Apple, Award, BatteryCharging, Bed, Beef, BicepsFlexed, Bird, Bot, Brain, Bug, Castle, Cat, Compass, Crown, Dog, Dumbbell, Egg, Feather, Fish, Flag, Flame, Footprints, Gauge, Gem, Headphones, HeartPulse, Hourglass, LockOpen, Medal, NotebookPen, PawPrint, PersonStanding, Bike, Rocket, Shield, Skull, Sprout, Squirrel, TrendingUp, Trophy, Turtle, Weight, Zap,
   createLucideIcon,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { CUSTOM_ICON_SHAPES } from '@/lib/profileIconShapes';
@@ -99,6 +100,7 @@ const ProfileAvatar = ({ icon, name, color, size = 56, className = '' }: Profile
   });
 
   if (!def || !Glyph) {
+    const hasName = !!name?.trim();
     const tone = isProfileColor(color) ? color : DEFAULT_PROFILE_COLOR;
     return (
       <span
@@ -106,7 +108,7 @@ const ProfileAvatar = ({ icon, name, color, size = 56, className = '' }: Profile
         className={`inline-flex items-center justify-center rounded-full font-bold shrink-0 ${className}`}
         style={{ ...glow(TONE_HSL[tone]), fontSize: size * 0.42 }}
       >
-        {profileInitial(name)}
+        {hasName ? profileInitial(name) : <UserRound size={size * 0.5} strokeWidth={2.2} aria-hidden="true" />}
       </span>
     );
   }

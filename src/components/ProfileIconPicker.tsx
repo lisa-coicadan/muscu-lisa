@@ -9,10 +9,12 @@ interface ProfileIconPickerProps {
   /** Couleur de l'initiale (id de PROFILE_COLORS) ; absent = blanc. */
   color?: string | null;
   onColorChange?: (color: string) => void;
+  /** Grand aperçu + phrase en haut (inutile dans le pop-up, où l'image est déjà visible derrière). */
+  showPreview?: boolean;
 }
 
 // Choix de l'icône de profil. Chaque pastille fait 48 px de large (zone de clic confortable d'une main).
-const ProfileIconPicker = ({ value, onChange, name, color, onColorChange }: ProfileIconPickerProps) => {
+const ProfileIconPicker = ({ value, onChange, name, color, onColorChange, showPreview = true }: ProfileIconPickerProps) => {
   const cell = (selected: boolean) =>
     `relative flex items-center justify-center min-h-[48px] min-w-[48px] rounded-full transition-transform active:scale-90 ${
       selected ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground scale-105' : ''
@@ -20,10 +22,12 @@ const ProfileIconPicker = ({ value, onChange, name, color, onColorChange }: Prof
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-4">
-        <ProfileAvatar icon={value} name={name} color={color} size={72} />
-        <p className="text-sm text-muted-foreground">Choisis l'image qui te représente chez tes amis.</p>
-      </div>
+      {showPreview && (
+        <div className="flex items-center gap-4">
+          <ProfileAvatar icon={value} name={name} color={color} size={72} />
+          <p className="text-sm text-muted-foreground">Choisis l'image qui te représente chez tes amis.</p>
+        </div>
+      )}
 
       <div role="radiogroup" aria-label="Icône de profil" className="space-y-5">
         <div>
