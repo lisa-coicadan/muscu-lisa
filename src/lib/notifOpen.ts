@@ -18,7 +18,23 @@ export function onTarget(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/** Destination déposée par le service worker au toucher ; lue une seule fois. */
+export async function readDropped() {
+  if (!('caches' in window)) return;
+  const cache = await caches.open('notif');
+  const hit = await cache.match('/notif-open');
+  if (!hit) return;
+  await cache.delete('/notif-open');
+  openTarget(await hit.text());
+}
+
 export function watchNotifications() {
+  const check = () => { void readDropped().catch(() => {}); };
+  check();
+  // Au retour au premier plan, le dépôt peut arriver juste après : on relit un instant plus tard.
+  const back = () => { if (document.visibilityState === 'visible') { check(); setTimeout(check, 800); } };
+  document.addEventListener('visibilitychange', back);
+  window.addEventListener('focus', back);
   const url = new URL(window.location.href);
   openTarget(url.searchParams.get('open'));
   if (url.searchParams.has('open')) {

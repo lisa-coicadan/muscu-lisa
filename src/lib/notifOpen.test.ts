@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { clearTarget, onTarget, openTarget, peekTarget, watchNotifications } from './notifOpen';
+import { clearTarget, onTarget, openTarget, peekTarget, readDropped, watchNotifications } from './notifOpen';
 
 describe('notification touchée', () => {
   it('lit la cible dans l’adresse, puis nettoie l’adresse', () => {
@@ -13,5 +13,17 @@ describe('notification touchée', () => {
     clearTarget();
     openTarget(null);
     expect(peekTarget()).toBeNull();
+  });
+
+  it('lit une seule fois la destination déposée par la notification', async () => {
+    let stored: Response | undefined = new Response('requests');
+    vi.stubGlobal('caches', { open: async () => ({ match: async () => stored, delete: async () => { stored = undefined; return true; } }) });
+    clearTarget();
+    await readDropped();
+    expect(peekTarget()).toBe('requests');
+    clearTarget();
+    await readDropped();
+    expect(peekTarget()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
