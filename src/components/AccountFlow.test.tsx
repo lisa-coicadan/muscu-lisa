@@ -26,6 +26,9 @@ function fakeService(over: Record<string, unknown> = {}): CloudAccountService {
     deleteAccount: vi.fn(async () => ({ ok: true, value: undefined })),
     isAdmin: async () => false,
     adminListUsers: async () => ({ ok: true, value: [] }),
+    adminUsageStats: async () => ({ ok: false, message: 'indisponible' }),
+    adminErrorLog: async () => ({ ok: false, message: 'indisponible' }),
+    reportError: async () => ({ ok: true, value: undefined }),
     readCloud: vi.fn(async () => ({ ok: true, value: dataWith(2) })),
     checkAllSent: async () => ({ ok: true as const, value: undefined }), pullAtStartup: async () => ({ kind: 'skipped' as const, reason: 'identical' as const }),
     listSnapshots: async () => ({ ok: true, value: [] }),
@@ -98,7 +101,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
     // Le compte fait foi et la suppression existe : plus de texte dépassé.
     expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
-    expect(screen.getByText('Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.')).toBeInTheDocument();
+    expect(screen.getByText('Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées. Plus tard, tes amis pourront voir tes séances.')).toBeInTheDocument();
     expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
@@ -407,6 +410,46 @@ describe('parcours de compte', () => {
     expect(rows.map((r) => r.querySelector('p')!.textContent)).toEqual(['recent', 'vieux', 'jamais']);
     expect(rows[0]).toHaveTextContent('il y a 2 heures');
     expect(rows[1]).toHaveTextContent('il y a 3 jours');
+  });
+
+  it('espace admin : usage par personne (avec pseudo) et erreurs regroupées', async () => {
+    const svc = signedIn({
+      isAdmin: async () => true,
+      adminListUsers: async () => ({ ok: true, value: [] }),
+      adminUsageStats: async () => ({ ok: true, value: {
+        accounts: 3, withSessions: 2, active7d: 2, active30d: 2, sessionsTotal: 14, cardioTotal: 1, avgSetsPerSession: 18.5, avgMinutesPerSession: 62,
+        perWeek: [], programs: [{ name: '5/3/1', sessions: 9 }], topExercises: [{ name: 'Squat', sets: 40, people: 2 }],
+        modes: [{ mode: 'simple', people: 1 }, { mode: 'complete', people: 2 }], versions: [{ version: '2.30.0', people: 3 }],
+        people: [{ pseudo: 'Marie', sessions: 9, sessions30d: 6, lastSession: '2026-12-17' }],
+      } }),
+      adminErrorLog: async () => ({ ok: true, value: {
+        total30d: 3,
+        groups: [{ message: 'TypeError: x is undefined', times: 3, people: ['Marie'], lastSeen: '2026-12-17T10:00:00Z', versions: ['2.30.0'] }],
+        recent: [],
+      } }),
+    });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    const usage = await screen.findByRole('region', { name: 'Usage' });
+    expect(usage).toHaveTextContent('Marie');
+    expect(usage).toHaveTextContent('9 séances');
+    expect(usage).toHaveTextContent('5/3/1');
+    expect(usage).toHaveTextContent('Squat');
+    expect(usage).toHaveTextContent('Simple 1 · Complet 2');
+    const errors = screen.getByRole('region', { name: 'Erreurs' });
+    expect(errors).toHaveTextContent('TypeError: x is undefined');
+    expect(errors).toHaveTextContent('3 fois · Marie');
+  });
+
+  it('espace admin : si usage et erreurs sont indisponibles, la liste des inscrits s’ouvre quand même', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminListUsers: async () => ({ ok: true, value: [] }) });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    expect(screen.queryByRole('region', { name: 'Usage' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Erreurs' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Jamais le contenu des séances/)).toBeInTheDocument();
   });
 
   it('espace admin : visible seulement pour une administratrice, avec e-mail et séances sans contenu', async () => {

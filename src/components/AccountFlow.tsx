@@ -17,7 +17,7 @@ import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
-  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type SignupErrors,
+  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -269,6 +269,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const fileRef = useRef<HTMLInputElement>(null);
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
+  const [adminStats, setAdminStats] = useState<UsageStats | null>(null);
+  const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
   const uploadRunning = useRef(false);
   const lastSignup = useRef<{ email: string; password: string; at: number } | null>(null);
   const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, content: hasContent(data) });
@@ -560,6 +562,10 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const r = await svc.adminListUsers();
     if (!r.ok) { setMessage(errMsg(r)); return; }
     setAdminUsers((r as { value: AdminUser[] }).value);
+    // Usage et erreurs : un échec ici n'empêche jamais d'ouvrir la liste des inscrits.
+    const [stats, errors] = await Promise.all([svc.adminUsageStats?.().catch(() => null), svc.adminErrorLog?.().catch(() => null)]);
+    setAdminStats(stats && stats.ok ? (stats as { value: UsageStats }).value : null);
+    setAdminErrors(errors && errors.ok ? (errors as { value: ErrorLog }).value : null);
     setView('admin');
   });
 
@@ -690,6 +696,58 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             );
           })}
         </ul>
+        {adminStats && (
+          <section aria-label="Usage" className="flex flex-col gap-2">
+            <h2 className="text-base font-semibold text-foreground">Usage</h2>
+            <div className="grid grid-cols-3 gap-2">
+              <p className="rounded-xl border border-border bg-card p-3 text-xs text-foreground"><span className="block text-xl font-bold text-accent-blue">{adminStats.active7d}</span>actifs sur 7 jours</p>
+              <p className="rounded-xl border border-border bg-card p-3 text-xs text-foreground"><span className="block text-xl font-bold text-accent-blue">{adminStats.active30d}</span>actifs sur 30 jours</p>
+              <p className="rounded-xl border border-border bg-card p-3 text-xs text-foreground"><span className="block text-xl font-bold text-accent-blue">{adminStats.sessionsTotal}</span>séances{adminStats.cardioTotal > 0 && ` + ${adminStats.cardioTotal} cardio`}</p>
+            </div>
+            {(adminStats.avgSetsPerSession != null || adminStats.avgMinutesPerSession != null) && (
+              <p className="text-xs text-muted-foreground">En moyenne : {adminStats.avgSetsPerSession ?? '?'} séries et {adminStats.avgMinutesPerSession ?? '?'} min par séance.</p>
+            )}
+            <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
+              <p className="font-semibold text-foreground">Par personne</p>
+              {adminStats.people.map((p) => (
+                <p key={p.pseudo} className="flex justify-between gap-2 text-muted-foreground"><span className="text-foreground">{p.pseudo}</span><span>{p.sessions} séance{p.sessions > 1 ? 's' : ''} · {p.sessions30d} sur 30 j · dernière : {p.lastSession ? formatWhen(p.lastSession) : 'jamais'}</span></p>
+              ))}
+              {adminStats.people.length === 0 && <p className="text-muted-foreground">Aucune séance enregistrée.</p>}
+            </div>
+            {adminStats.programs.length > 0 && (
+              <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
+                <p className="font-semibold text-foreground">Programmes</p>
+                {adminStats.programs.map((x) => <p key={x.name} className="flex justify-between gap-2 text-muted-foreground"><span className="text-foreground">{x.name}</span><span>{x.sessions}</span></p>)}
+              </div>
+            )}
+            {adminStats.topExercises.length > 0 && (
+              <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
+                <p className="font-semibold text-foreground">Exercices les plus faits</p>
+                {adminStats.topExercises.map((x) => <p key={x.name} className="flex justify-between gap-2 text-muted-foreground"><span className="text-foreground">{x.name}</span><span>{x.sets} séries · {x.people} pers.</span></p>)}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Mode : {adminStats.modes.map((m) => `${m.mode === 'simple' ? 'Simple' : 'Complet'} ${m.people}`).join(' · ') || '?'} · Versions : {adminStats.versions.map((v) => `${v.version} (${v.people})`).join(', ') || '?'}
+            </p>
+          </section>
+        )}
+        {adminErrors && (
+          <section aria-label="Erreurs" className="flex flex-col gap-2">
+            <h2 className="text-base font-semibold text-foreground">Erreurs · 30 derniers jours</h2>
+            {adminErrors.total30d === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucune erreur enregistrée.</p>
+            ) : (
+              <div className="glass-card p-3 text-xs flex flex-col gap-3">
+                {adminErrors.groups.map((g) => (
+                  <div key={g.message} className="flex flex-col gap-0.5">
+                    <p className="break-words text-foreground">{g.message}</p>
+                    <p className="text-muted-foreground">{g.times} fois · {g.people.join(', ')} · dernière : {formatWhen(g.lastSeen)}{g.versions.length > 0 && ` · v${g.versions.join(', v')}`}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         <button type="button" className={linkBtn} onClick={() => reset('account')}>Retour</button>
       </Shell>
     );
@@ -709,8 +767,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>{/* À mettre à jour à la version 3.0 (partage de séances entre amis). */}
               <p className="text-muted-foreground">{friendsEnabled()
-                ? 'Lisa voit ton adresse e-mail et ton pseudo. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.'
-                : 'Lisa voit uniquement ton adresse e-mail et ton pseudo. Plus tard, tes amis pourront voir tes séances.'}</p></div>
+                ? 'Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.'
+                : 'Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées. Plus tard, tes amis pourront voir tes séances.'}</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={Check} />

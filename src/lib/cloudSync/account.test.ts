@@ -240,3 +240,51 @@ describe('session et déconnexion', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 });
+
+describe('journal d’erreurs et statistiques admin (service)', () => {
+  const clientWith = (over: { insertError?: unknown; rpcData?: unknown; rpcError?: unknown }) => {
+    const inserts: { table: string; row: Record<string, unknown> }[] = [];
+    const rpc = vi.fn(async () => ({ data: over.rpcData ?? null, error: over.rpcError ?? null }));
+    const from = vi.fn((table: string) => ({ insert: async (row: Record<string, unknown>) => { inserts.push({ table, row }); return { error: over.insertError ?? null }; } }));
+    return { client: { auth: fakeClient().auth, from, rpc } as unknown as SupabaseClient, inserts, rpc };
+  };
+
+  it('reportError écrit dans app_errors avec la version, en coupant les textes trop longs', async () => {
+    const { client, inserts } = clientWith({});
+    const r = await make(client).reportError({ message: 'm'.repeat(900), stack: 's'.repeat(3000), userAgent: 'UA' });
+    expect(r.ok).toBe(true);
+    expect(inserts[0].table).toBe('app_errors');
+    expect((inserts[0].row.message as string).length).toBe(500);
+    expect((inserts[0].row.stack as string).length).toBe(2000);
+    expect(inserts[0].row.app_version).toBe('1.99');
+    expect(inserts[0].row.user_agent).toBe('UA');
+  });
+
+  it('reportError échoue sans bruit si le serveur refuse', async () => {
+    const { client } = clientWith({ insertError: { message: 'too many errors' } });
+    const r = await make(client).reportError({ message: 'x' });
+    expect(r.ok).toBe(false);
+  });
+
+  it('adminUsageStats traduit la réponse du serveur', async () => {
+    const { client, rpc } = clientWith({ rpcData: {
+      accounts: 3, with_sessions: 2, active_7d: 1, active_30d: 2, sessions_total: 14, cardio_total: 0,
+      avg_sets_per_session: 18.5, avg_minutes_per_session: 62, per_week: [], programs: [{ name: '5/3/1', sessions: 9 }],
+      top_exercises: [{ name: 'Squat', sets: 40, people: 2 }], modes: [], versions: [{ version: '2.30.0', people: 3 }],
+      people: [{ pseudo: 'Marie', sessions: 9, sessions_30d: 6, last_session: '2026-12-17' }],
+    } });
+    const r = await make(client).adminUsageStats();
+    expect(rpc).toHaveBeenCalledWith('admin_usage_stats');
+    expect(r.ok && r.value.people[0]).toEqual({ pseudo: 'Marie', sessions: 9, sessions30d: 6, lastSession: '2026-12-17' });
+    expect(r.ok && r.value.sessionsTotal).toBe(14);
+  });
+
+  it('adminErrorLog traduit la réponse et refuse proprement une erreur du serveur', async () => {
+    const good = clientWith({ rpcData: { total_30d: 2, groups: [{ message: 'boom', times: 2, people: ['Marie'], last_seen: '2026-12-17T10:00:00Z', versions: ['2.30.0'] }], recent: [] } });
+    const r = await make(good.client).adminErrorLog();
+    expect(r.ok && r.value.groups[0]).toEqual({ message: 'boom', times: 2, people: ['Marie'], lastSeen: '2026-12-17T10:00:00Z', versions: ['2.30.0'] });
+    const denied = clientWith({ rpcError: { code: '42501', message: 'forbidden' } });
+    expect((await make(denied.client).adminErrorLog()).ok).toBe(false);
+    expect((await make(denied.client).adminUsageStats()).ok).toBe(false);
+  });
+});

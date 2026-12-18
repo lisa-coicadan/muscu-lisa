@@ -149,6 +149,28 @@ export interface AdminUser {
   cloudSessionCount: number;
 }
 
+/** Chiffres d'usage regroupés (fonction admin_usage_stats) : jamais le contenu d'une séance. */
+export interface UsageStats {
+  accounts: number; withSessions: number; active7d: number; active30d: number;
+  sessionsTotal: number; cardioTotal: number;
+  avgSetsPerSession: number | null; avgMinutesPerSession: number | null;
+  perWeek: { week: string; sessions: number; people: number }[];
+  programs: { name: string; sessions: number }[];
+  topExercises: { name: string; sets: number; people: number }[];
+  modes: { mode: string; people: number }[];
+  versions: { version: string; people: number }[];
+  people: { pseudo: string; sessions: number; sessions30d: number; lastSession: string | null }[];
+}
+
+/** Journal des erreurs de l'app (fonction admin_error_log) : message technique, écran, version, navigateur. */
+export interface ErrorLog {
+  total30d: number;
+  groups: { message: string; times: number; people: string[]; lastSeen: string; versions: string[] }[];
+  recent: { createdAt: string; pseudo: string; appVersion: string | null; screen: string | null; message: string; userAgent: string }[];
+}
+
+export interface ErrorReport { message: string; stack?: string; screen?: string; userAgent?: string }
+
 // Texte affiché avant de supprimer son compte (plan §8) : dit ce qui part tout de suite et ce qui
 // peut subsister dans des copies techniques. Ne jamais écrire « tout est effacé immédiatement ».
 export const DELETE_ACCOUNT_TEXT = [
@@ -196,6 +218,10 @@ export interface CloudAccountService {
   deleteAccount(): Promise<Result>;
   isAdmin(): Promise<boolean>;
   adminListUsers(): Promise<Result<AdminUser[]>>;
+  adminUsageStats(): Promise<Result<UsageStats>>;
+  adminErrorLog(): Promise<Result<ErrorLog>>;
+  /** Enregistre une erreur au nom du compte connecté (échoue sans bruit : un journal ne doit jamais gêner l'app). */
+  reportError(report: ErrorReport): Promise<Result>;
 }
 
 export interface ServiceDeps {
@@ -416,6 +442,46 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         lastSyncAt: (r.last_sync_at as string) ?? null, declaredSessionCount: (r.declared_session_count as number) ?? null,
         cloudSessionCount: Number(r.cloud_session_count ?? 0),
       })));
+    }),
+    adminUsageStats: () => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_usage_stats');
+      if (error || !data) return fail('Statistiques indisponibles.');
+      const d = data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as Record<string, any>[]) : []); // eslint-disable-line @typescript-eslint/no-explicit-any
+      return ok({
+        accounts: Number(d.accounts ?? 0), withSessions: Number(d.with_sessions ?? 0),
+        active7d: Number(d.active_7d ?? 0), active30d: Number(d.active_30d ?? 0),
+        sessionsTotal: Number(d.sessions_total ?? 0), cardioTotal: Number(d.cardio_total ?? 0),
+        avgSetsPerSession: d.avg_sets_per_session == null ? null : Number(d.avg_sets_per_session),
+        avgMinutesPerSession: d.avg_minutes_per_session == null ? null : Number(d.avg_minutes_per_session),
+        perWeek: list('per_week').map((w) => ({ week: String(w.week), sessions: Number(w.sessions), people: Number(w.people) })),
+        programs: list('programs').map((x) => ({ name: String(x.name), sessions: Number(x.sessions) })),
+        topExercises: list('top_exercises').map((x) => ({ name: String(x.name), sets: Number(x.sets), people: Number(x.people) })),
+        modes: list('modes').map((x) => ({ mode: String(x.mode), people: Number(x.people) })),
+        versions: list('versions').map((x) => ({ version: String(x.version), people: Number(x.people) })),
+        people: list('people').map((x) => ({ pseudo: String(x.pseudo), sessions: Number(x.sessions), sessions30d: Number(x.sessions_30d), lastSession: x.last_session ?? null })),
+      });
+    }),
+    adminErrorLog: () => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_error_log');
+      if (error || !data) return fail('Journal indisponible.');
+      const d = data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as Record<string, any>[]) : []); // eslint-disable-line @typescript-eslint/no-explicit-any
+      return ok({
+        total30d: Number(d.total_30d ?? 0),
+        groups: list('groups').map((g) => ({ message: String(g.message), times: Number(g.times), people: (g.people ?? []) as string[], lastSeen: String(g.last_seen), versions: (g.versions ?? []) as string[] })),
+        recent: list('recent').map((r) => ({ createdAt: String(r.created_at), pseudo: String(r.pseudo), appVersion: r.app_version ?? null, screen: r.screen ?? null, message: String(r.message), userAgent: String(r.user_agent ?? '') })),
+      });
+    }),
+    reportError: (r) => guard(async (c) => {
+      const { error } = await c.from('app_errors').insert({
+        app_version: deps.appVersion?.slice(0, 40) ?? null,
+        screen: r.screen?.slice(0, 100) ?? null,
+        message: r.message.slice(0, 500) || 'Erreur sans message',
+        stack: r.stack?.slice(0, 2000) ?? null,
+        user_agent: r.userAgent?.slice(0, 300) ?? null,
+      });
+      return error ? fail('Erreur non enregistrée.') : ok(undefined);
     }),
     readCloud: (source) => guard(async () => {
       const d = await (await readerFor()).read(source);
