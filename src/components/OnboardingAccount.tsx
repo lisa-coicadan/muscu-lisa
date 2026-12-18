@@ -133,6 +133,8 @@ export interface OnbAccountProps {
   busy: boolean;
   code: string; setCode: (v: string) => void;
   allowSignup: boolean;
+  /** Déjà connecté (changement de mot de passe depuis « Moi ») : ni « Changer d'adresse » ni « Retour à la connexion ». */
+  signedIn?: boolean;
   actions: {
     signup: () => void; verifySignup: () => void; resend: (k: 'signup' | 'reset') => void; login: () => void;
     forgot: () => void; verifyReset: () => void; newPassword: () => void; finishProfile: () => void; go: (v: string) => void;
@@ -217,7 +219,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           {resendRow(reset ? 'reset' : 'signup')}
           <button type="submit" className="btn-neon touch-target w-full px-4" disabled={p.busy || p.code.length !== 6}>{p.busy ? 'Vérification…' : 'Confirmer'}</button>
         </form>
-        <button type="button" className="onb-under" onClick={() => setConfirmChange(true)}>Changer d’adresse</button>
+        {!p.signedIn && <button type="button" className="onb-under" onClick={() => setConfirmChange(true)}>Changer d’adresse</button>}
         <AlertDialog open={confirmChange} onOpenChange={setConfirmChange}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -266,7 +268,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           <Notice message={p.message} />
           <button type="submit" className="btn-neon touch-target w-full px-4 mt-3" disabled={p.busy}>{p.busy ? 'Envoi…' : 'Envoyer le code'}</button>
         </form>
-        <button type="button" className="onb-under" onClick={() => p.actions.go('login')}>Retour à la connexion</button>
+        {!p.signedIn && <button type="button" className="onb-under" onClick={() => p.actions.go('login')}>Retour à la connexion</button>}
       </Screen>
     );
   }

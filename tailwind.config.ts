@@ -111,6 +111,11 @@ export default {
           from: { transform: "translateX(100%)" },
           to: { transform: "translateX(0)" },
         },
+        // Fermeture d'une page par la flèche : elle repart vers la droite, comme elle est arrivée.
+        "page-out": {
+          from: { transform: "translateX(0)" },
+          to: { transform: "translateX(100%)" },
+        },
         "slide-up": {
           from: { transform: "translateY(8px)", opacity: "0" },
           to: { transform: "translateY(0)", opacity: "1" },
@@ -180,6 +185,7 @@ export default {
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "slide-up": "slide-up 0.3s ease-out",
         "page-in": "page-in 0.28s cubic-bezier(.22,1,.36,1)",
+        "page-out": "page-out 0.2s cubic-bezier(.4,0,1,1) forwards",
         // Changement d'onglet : volontairement court, vu des dizaines de fois par séance.
         "tab-fade": "fade-in 0.15s ease-out",
         // Durées alignées sur les minuteries de CheckPulse, SavedCheckOverlay et LevelUpSparks.

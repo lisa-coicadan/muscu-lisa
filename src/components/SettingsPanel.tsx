@@ -75,7 +75,15 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   const [tab, setTab] = useState<'program' | 'advanced'>(only ?? 'program');
   const [view, setView] = useState<'old' | 'new' | 'review' | null>(null);
   const [section, setSection] = useState<string | null>(startSection ?? null);
-  const closeSection = () => (startSection ? onClose() : setSection(null));
+  // Ouverte directement sur une page (onglet Moi) : la page repart vers la droite avant de disparaître.
+  const [leaving, setLeaving] = useState(false);
+  const closeSection = () => {
+    if (!startSection) { setSection(null); return; }
+    if (leaving) return;
+    setLeaving(true);
+    setTimeout(onClose, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
+  };
+  const swipeClose = () => (startSection ? onClose() : setSection(null));
   // Méthodes mises de côté par le passage en Simple : Simple efface tout de suite les méthodes des
   // exercices affichés, un retour immédiat en Complet les remet (src/lib/experienceMode.ts).
   const [methodsBackup, setMethodsBackup] = useState<Record<string, ExerciseMethod>>(data.methodsBackup ?? {});
@@ -484,7 +492,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   return (
     <>
     <SwipeBackScreen
-      className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
+      className={startSection ? 'fixed inset-0 z-40 overflow-y-auto overscroll-contain px-4 pt-screen pb-24 invisible' : 'fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none'}
       onClose={onClose}
       canClose={() => !isDirty}
       onBlocked={() => setShowUnsavedConfirm(true)}
@@ -640,7 +648,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
     </SwipeBackScreen>
 
       {section !== null && (
-        <SwipeBackScreen key={section} fixed onClose={closeSection} className={`fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none ${['mode', 'profile', 'goals', 'rpe'].includes(section) ? 'onb' : ''}`}>
+        <SwipeBackScreen key={section} fixed onClose={swipeClose} className={`fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 ${leaving ? 'animate-page-out' : 'animate-page-in'} motion-reduce:animate-none ${['mode', 'profile', 'goals', 'rpe'].includes(section) ? 'onb' : ''}`}>
         <div role="region" aria-label="Réglage">
           <button onClick={closeSection} className="touch-target text-accent-blue mb-3" aria-label="Retour"><ArrowLeft size={20} /></button>
           {section === 'mode' && (<>

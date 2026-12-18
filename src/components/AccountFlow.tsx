@@ -11,6 +11,8 @@ import { addMissingFromCloud, countOf } from '@/lib/cloudSync/cloudData';
 import { backupStatus } from '@/lib/cloudSync/backupStatus';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { currentChannel } from '@/lib/appChannel';
+import { readAppVersion } from '@/lib/appVersion';
+import { forceUpdate } from '@/lib/forceUpdate';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
@@ -65,17 +67,24 @@ function formatAgo(iso: string | null | undefined, now = Date.now()): string | n
 const EmbeddedContext = createContext(false);
 // Quand l'hôte affiche déjà « Mon compte » comme titre, la page principale ne le répète pas.
 const HideTitleContext = createContext(false);
+// Page secondaire qui se referme par la flèche : elle repart vers la droite avant de disparaître.
+const LeavingContext = createContext(false);
+// Dernier compte connu : rouvrir « Réglages » affiche tout de suite la page, sans écran de chargement.
+let known: { session: AccountSession; pseudo: string; lastSyncAt: string | null } | null = null;
 
 function Shell({ title, plain = false, children }: { title: string; plain?: boolean; children: React.ReactNode }) {
   const embedded = useContext(EmbeddedContext);
   const hideTitle = useContext(HideTitleContext) && (title === 'Amis' || title === 'Mon compte');
+  const leaving = useContext(LeavingContext);
+  // Dans « Moi » : chaque page secondaire arrive par la droite.
+  const slide = embedded && title !== 'Mon compte' && title !== 'Amis';
   // Chaque page s'ouvre en haut (la feuille « Mon compte » garde sinon la position de la précédente).
   const topRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     for (let el = topRef.current?.parentElement; el; el = el.parentElement) el.scrollTop = 0;
   }, [title]);
   return (
-    <div ref={topRef} className={embedded ? 'pt-2 pb-4 flex flex-col gap-4' : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade'}>
+ <div key={title} ref={topRef} className={embedded ? `pt-2 pb-4 flex flex-col gap-4 ${leaving ? 'animate-page-out' : slide ? 'animate-page-in' : ''} motion-reduce:animate-none` : 'px-4 pt-screen pb-24 max-w-lg mx-auto min-h-[100dvh] flex flex-col gap-4 animate-tab-fade'}>
       {!hideTitle && <div className="flex items-center gap-3">
         {!plain && (
           <div className="w-10 h-10 rounded-full bg-accent-blue/10 border border-accent-blue/30 flex items-center justify-center">
@@ -203,6 +212,9 @@ interface Props {
   /** Onglet Moi : la page du compte devient une liste de réglages (Mon compte, Sauvegarde, Mise à jour). */
   meLayout?: boolean;
   onAdvanced?: (section: string) => void;
+  /** Interne : page secondaire en train de repartir vers la droite. */
+  leaving?: boolean;
+  setLeaving?: (v: boolean) => void;
   /** « Importer un fichier » : outil d'essai de Lisa, visible seulement dans « Muscu DEV ». */
   showImport?: boolean;
   /** Efface le téléphone et revient à la première page (après déconnexion vérifiée ou suppression). */
@@ -219,7 +231,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced, leaving = false, setLeaving = () => {} }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -227,11 +239,11 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     return getSharedAccountService();
   }, [service, isAvailable]);
 
-  const [view, setView] = useState<View>('loading');
+  const [view, setView] = useState<View>(() => (embedded && known ? 'account' : 'loading'));
   const [privacyBack, setPrivacyBack] = useState<View>('signup');
-  const [session, setSession] = useState<AccountSession | null>(null);
-  const [pseudo, setPseudo] = useState('');
-  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [session, setSession] = useState<AccountSession | null>(() => (embedded ? known?.session ?? null : null));
+  const [pseudo, setPseudo] = useState(() => (embedded ? known?.pseudo ?? '' : ''));
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => (embedded ? known?.lastSyncAt ?? null : null));
   const [startFromScratch, setStartFromScratch] = useState(false);
 
   // Formulaires
@@ -245,6 +257,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [message, setMessage] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [askForce, setAskForce] = useState(false);
 
   // Envoi
   const [progress, setProgress] = useState<{ sent: number; total: number } | null>(null);
@@ -302,7 +315,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     (async () => {
       const s = await svc.getSession();
       if (!alive) return;
-      if (!s) { setView(homeView); return; }
+      if (!s) { known = null; setView(homeView); return; }
       setSession(s);
       const p = await svc.getProfile();
       if (!alive) return;
@@ -313,9 +326,12 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
-      setView(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
+      known = { session: s, pseudo: p.value.pseudo, lastSyncAt: newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()) };
+      const next = p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo);
+      // Déjà sur une page du compte (ouverte pendant la vérification) : on n'y touche pas.
+      setView((now) => (embedded && known && now !== 'loading' && next === 'account' ? now : next));
     })();
-    const off = svc.onSessionChange((s) => { if (alive && !s) { setSession(null); setView(initialView ?? 'login'); } });
+    const off = svc.onSessionChange((s) => { if (alive && !s) { known = null; setSession(null); setView(initialView ?? 'login'); } });
     return () => { alive = false; off(); };
   }, [svc, isDemoMode]);
 
@@ -354,8 +370,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const back = view === 'admin' || view === 'import' ? () => reset('account')
       : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword')) ? () => reset('account')
       : view === 'privacy' ? () => setView(privacyBack) : null;
-    onSubPage?.(back);
-  }, [view, privacyBack]);
+    // La flèche fait d'abord repartir la page vers la droite.
+    onSubPage?.(back && (() => { if (leaving) return; setLeaving(true); setTimeout(() => { setLeaving(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); }));
+  }, [view, privacyBack, session]);
 
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -536,7 +553,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const r = await svc.deleteAccount();
     if (!r.ok) { setMessage(errMsg(r)); return; }
     if (data.setupComplete) { onLeft(); return; }
-    setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset(homeView);
+    known = null; setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset(homeView);
   });
 
   const openAdmin = () => guarded(async () => {
@@ -549,7 +566,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const doSignOut = () => guarded(async () => {
     const r = await svc.signOut();
     if (!r.ok) { setMessage(errMsg(r)); return; }
-    setSession(null); setPassword(''); reset(homeView);
+    known = null; setSession(null); setPassword(''); reset(homeView);
   });
 
   // Depuis l'appli : se déconnecter efface le téléphone, seulement si tout est relu dans le compte (plan §13).
@@ -606,7 +623,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         email={email} setEmail={(v) => { setEmail(v); if (!pseudoTouched) setSignupPseudo(suggestPseudo(v)); }} password={password} setPassword={setPassword}
         pseudo={signupPseudo} setPseudo={(v) => { setPseudoTouched(true); setSignupPseudo(v); }}
         consent={consent} setConsent={setConsent} errors={errors} message={message} info={info} busy={busy}
-        code={code} setCode={setCode} allowSignup={allowSignup} onNoAccount={onNoAccount}
+        code={code} setCode={setCode} allowSignup={allowSignup} onNoAccount={onNoAccount} signedIn={!!session}
         actions={{
           signup: doSignup, verifySignup: doVerifySignup, resend: doResend, login: doLogin, forgot: doForgot,
           verifyReset: doVerifyReset, newPassword: doNewPassword, finishProfile: doFinishProfile, go: (v) => reset(v as View),
@@ -957,16 +974,36 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   );
   if (view === 'save') {
     return (
-      <Shell title="Sauvegarde" plain>
+      <Shell title="Sauvegarde et mise à jour" plain>
         {statusCard}
         {removalsAndMessages}
+        <div className="glass-card p-4 flex flex-col gap-3">
+          <p className="text-sm font-semibold text-foreground">Mise à jour de l’app</p>
+          <p className="text-sm text-foreground">Numéro de version : <span className="font-semibold" data-testid="app-version">v{readAppVersion(currentChannel()) || '?'}</span></p>
+          <button type="button" className="touch-target w-full rounded-lg border border-border bg-secondary text-sm font-semibold text-foreground" onClick={() => setAskForce(true)}>Forcer la mise à jour</button>
+        </div>
+        {askForce && (
+          <Sheet title="Forcer la mise à jour ?" onClose={() => setAskForce(false)}>
+            <p className="text-sm text-foreground leading-relaxed">À utiliser seulement si l’app semble bloquée sur une ancienne version. Elle se recharge depuis zéro (la séance en cours est perdue si tu es en plein entraînement) mais aucune séance enregistrée n’est touchée.</p>
+            <button type="button" className={primaryBtn} onClick={() => void forceUpdate()}>Forcer la mise à jour</button>
+            <button type="button" className={linkBtn} onClick={() => setAskForce(false)}>Annuler</button>
+          </Sheet>
+        )}
       </Shell>
     );
   }
+  // Connecté : le code part directement à l'adresse du compte (pas de formulaire, pas de retour à la connexion).
+  const changePassword = () => guarded(async () => {
+    if (!session) return;
+    const r = await svc.requestPasswordReset(session.email);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setEmail(session.email);
+    reset('forgotCode');
+  });
   const accountRows = (
     <div className="glass-card divide-y divide-border overflow-hidden">
       {meLayout && <Row label="Adresse e-mail" value={session?.email} />}
-      {meLayout && <Row label="Mot de passe" value="Changer" disabled={busy} onClick={() => { setEmail(session?.email ?? ''); reset('forgot'); }} />}
+      {meLayout && <Row label="Mot de passe" value="Changer" disabled={busy} onClick={changePassword} />}
       {data.setupComplete && <Row label="Exporter mes données" disabled={busy} onClick={doExport} />}
       {data.setupComplete && showImport && <Row label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} />}
       <Row label="Mes données personnelles" onClick={() => openPrivacy('account')} />
@@ -986,8 +1023,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <div>
             <h3 className="mb-2 px-1 text-sm font-bold text-foreground">Application</h3>
             <div className="glass-card divide-y divide-border overflow-hidden">
-              <Row label="Sauvegarde" value={status.upToDate ? 'À jour' : 'À vérifier'} onClick={() => reset('save')} />
-              <Row label="Mise à jour" onClick={() => onAdvanced?.('backup')} />
+              <Row label="Sauvegarde et mise à jour" value={status.upToDate ? 'À jour' : 'À vérifier'} onClick={() => reset('save')} />
             </div>
           </div>
         </>
@@ -1055,10 +1091,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   );
 };
 
-const AccountFlow = (props: Props) => (
-  <HideTitleContext.Provider value={!!props.hideTitle}><EmbeddedContext.Provider value={!!props.embedded}>
-    <AccountFlowInner {...props} />
-  </EmbeddedContext.Provider></HideTitleContext.Provider>
-);
+const AccountFlow = (props: Props) => {
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <HideTitleContext.Provider value={!!props.hideTitle}><EmbeddedContext.Provider value={!!props.embedded}><LeavingContext.Provider value={leaving}>
+      <AccountFlowInner {...props} leaving={leaving} setLeaving={setLeaving} />
+    </LeavingContext.Provider></EmbeddedContext.Provider></HideTitleContext.Provider>
+  );
+};
 
 export default AccountFlow;

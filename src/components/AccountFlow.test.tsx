@@ -209,10 +209,11 @@ describe('parcours de compte', () => {
       expect(screen.getByRole('button', { name }).querySelector('svg:not([aria-hidden="true"])')).toBeNull();
       expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg')).toBeNull();
     }
-    click('Mise à jour');
-    expect(onAdvanced).toHaveBeenCalledWith('backup');
-    click(/^Sauvegarde/);
+    expect(screen.queryByRole('button', { name: /^Mise à jour/ })).not.toBeInTheDocument();
+    click(/^Sauvegarde et mise à jour/);
     expect(await screen.findByText('Sauvegarder maintenant')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Forcer la mise à jour' })).toBeInTheDocument();
+    expect(screen.getByTestId('app-version')).toBeInTheDocument();
     expect(screen.getByText('Dernière sauvegarde')).toBeInTheDocument();
   });
 
@@ -225,9 +226,11 @@ describe('parcours de compte', () => {
     });
     render(<FriendsTab embedded meLayout data={dataWith(2)} service={svc} />);
     fireEvent.click(await screen.findByRole('button', { name: /^Mot de passe/ }));
-    expect(screen.getByRole('heading', { name: 'Changer mon mot de passe' })).toBeInTheDocument();
-    click('Recevoir un code');
     await waitFor(() => expect(reset).toHaveBeenCalledWith('a@b.fr'));
+    // Page du code, sans « Retour à la connexion » ni « Changer d'adresse ».
+    expect(await screen.findByText('Entre ton code')).toBeInTheDocument();
+    expect(screen.queryByText(/Retour à la connexion|Changer d’adresse/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
   });
 
   it('sauvegarde bloquée par le garde-fou : le dit clairement', async () => {

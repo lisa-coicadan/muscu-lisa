@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsTab from './FriendsTab';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
@@ -45,9 +45,10 @@ describe('onglet Amis, pages secondaires du compte', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Mes données personnelles' }));
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Retour' })[0]);
-    expect(screen.getByRole('button', { name: 'Supprimer mon compte' })).toBeInTheDocument();
+    // La page repart d'abord vers la droite (200 ms), puis « Mon compte » revient.
+    expect(await screen.findByRole('button', { name: 'Supprimer mon compte' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
-    expect(screen.queryByRole('button', { name: 'Supprimer mon compte' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Supprimer mon compte' })).not.toBeInTheDocument());
   });
 
   it('balayage depuis une page du compte : elle glisse jusqu’au bout puis « Mon compte » apparaît, sans rebond', async () => {

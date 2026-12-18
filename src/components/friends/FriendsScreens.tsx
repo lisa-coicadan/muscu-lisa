@@ -165,6 +165,15 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     setStack((s) => s.slice(0, -1));
     if (top?.name === 'account') onAccountClosed?.();
   };
+  // Flèche retour : la page repart vers la droite (200 ms) avant d'être retirée. Le glissement du doigt, lui, ferme tout de suite.
+  const [leavingTop, setLeavingTop] = useState(false);
+  const leave = () => {
+    const top = stack[stack.length - 1];
+    // Une page du compte : AccountFlow fait lui-même repartir la page.
+    if ((top?.name === 'account' && accountBack?.current) || leavingTop) { if (!leavingTop) back(); return; }
+    setLeavingTop(true);
+    setTimeout(() => { setLeavingTop(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
+  };
   const [query, setQuery] = useState('');
   const [likersOf, setLikersOf] = useState<string>();
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
@@ -346,7 +355,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   // Onglet Moi : mon profil, comme celui d'un ami, avec la roue des réglages en haut à droite.
   const mine = me.stats;
   const myName = me.pseudo ?? me.name;
-  const myPosts = model.posts.filter((p) => p.userId === me.id).slice(0, 10);
+  const myPosts = model.posts.filter((p) => p.userId === me.id).slice(0, 5);
   const profile = (
     <div className="px-4 pt-screen pb-28 max-w-lg mx-auto">
       <div className="flex items-center gap-2">
@@ -511,7 +520,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 )}
                 <h2 className={h2}>Séances</h2>
                 <div className={`${card} divide-y divide-border/60`}>
-                  {model.posts.filter((p) => p.userId === who.id).slice(0, 10).map((p) => (
+                  {model.posts.filter((p) => p.userId === who.id).slice(0, 5).map((p) => (
                     <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
                   ))}
                 </div>
@@ -764,9 +773,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {failed && <p role="alert" className="fixed inset-x-4 bottom-24 z-[60] rounded-2xl bg-destructive p-3 text-center text-sm font-semibold text-destructive-foreground">Ça n’a pas marché. Réessaie.</p>}
       {stack.map((v, i) => (
         <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={back}
-          className="fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none">
+          className={`fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-screen pb-24 ${leavingTop && i === stack.length - 1 ? 'animate-page-out' : 'animate-page-in'} motion-reduce:animate-none`}>
           <div className="max-w-lg mx-auto">
-            <button type="button" aria-label="Retour" onClick={back} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground"><ChevronLeft size={22} /></button>
+            <button type="button" aria-label="Retour" onClick={leave} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground"><ChevronLeft size={22} /></button>
             {screen(v)}
           </div>
         </SwipeBackScreen>
