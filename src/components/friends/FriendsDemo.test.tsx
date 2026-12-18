@@ -220,3 +220,15 @@ describe('notification touchée', () => {
     expect(screen.getByRole('button', { name: 'Accepter' })).toBeInTheDocument();
   });
 });
+
+describe('Moi > Réglages : une icône par ligne', () => {
+  it('épingles, notifications et réglages avancés ont leur pastille', async () => {
+    const { default: FriendsDemo } = await import('./FriendsDemo');
+    const { render, screen, fireEvent } = await import('@testing-library/react');
+    render(<FriendsDemo withMe meRoot advancedSections={[['Mon profil', [['profile', 'Profil']]], ['Entraînement', [['force', 'Exercices en Force']]]]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Réglages' }));
+    for (const name of ['Mes épingles', 'Notifications', 'Profil', 'Exercices en Force']) {
+      expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg svg')).not.toBeNull();
+    }
+  });
+});

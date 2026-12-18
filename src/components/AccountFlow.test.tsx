@@ -195,7 +195,7 @@ describe('parcours de compte', () => {
     expect(await screen.findByRole('button', { name: 'Créer mon compte' })).toBeInTheDocument();
   });
 
-  it('dans « Moi » : Mon compte (e-mail, mot de passe), Sauvegarde avec son état, aucune icône sur les lignes', async () => {
+  it('dans « Moi » : Mon compte (e-mail, mot de passe), Sauvegarde avec son état, une icône sur chaque ligne', async () => {
     const reset = vi.fn(async () => ({ ok: true as const, value: undefined }));
     const svc = fakeService({
       getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
@@ -208,9 +208,9 @@ describe('parcours de compte', () => {
     expect(screen.getByText('a@b.fr')).toBeInTheDocument();
     // La carte « Tout est sauvegardé » n'est plus sur cette page : elle est dans « Sauvegarde ».
     expect(screen.queryByText('Sauvegarder maintenant')).not.toBeInTheDocument();
-    for (const name of ['Mes données personnelles']) {
-      expect(screen.getByRole('button', { name }).querySelector('svg:not([aria-hidden="true"])')).toBeNull();
-      expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg')).toBeNull();
+    // Décision du 18/12 : une icône sur CHAQUE ligne (pastille arrondie), une couleur par groupe.
+    for (const name of [/^Mot de passe/, 'Mes données personnelles', /^Sauvegarde et mise à jour/]) {
+      expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg svg')).not.toBeNull();
     }
     expect(screen.queryByRole('button', { name: /^Mise à jour/ })).not.toBeInTheDocument();
     click(/^Sauvegarde et mise à jour/);

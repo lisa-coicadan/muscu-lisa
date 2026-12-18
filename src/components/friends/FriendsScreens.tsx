@@ -2,7 +2,7 @@
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
-import { Bell, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Settings, UserMinus, X } from 'lucide-react';
+import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Settings, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
@@ -716,6 +716,15 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         );
       case 'account': {
         const line = 'flex min-h-[48px] w-full items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60';
+        // Une icône par ligne, une couleur par groupe : violet (épingles, notifications), rose (profil), bleu (entraînement).
+        const TILE = { purple: 'bg-accent-purple/15 text-accent-purple', pink: 'bg-primary/15 text-primary', blue: 'bg-accent-blue/15 text-accent-blue' };
+        const tile = (tone: keyof typeof TILE, Icon: typeof Bell) => (
+          <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TILE[tone]}`}><Icon size={18} /></span>
+        );
+        const ICONS: Record<string, [typeof Bell, keyof typeof TILE]> = {
+          profile: [User, 'pink'], goals: [Target, 'pink'], mode: [SlidersHorizontal, 'pink'], rpe: [BarChart3, 'pink'],
+          force: [Dumbbell, 'blue'], deload: [CalendarDays, 'blue'],
+        };
         const go2 = (name: 'friends' | 'pins' | 'notifs', icon: ReactNode, label: ReactNode) => (
           <button type="button" onClick={() => go({ name })} className={line}>
             {icon}
@@ -723,8 +732,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
           </button>
         );
-        const pinsRow = go2('pins', null, 'Mes épingles');
-        const notifsRow = go2('notifs', null, 'Notifications');
+        const pinsRow = go2('pins', withMe ? tile('purple', PinGlyph) : null, 'Mes épingles');
+        const notifsRow = go2('notifs', withMe ? tile('purple', Bell) : null, 'Notifications');
         const rows = withMe ? (
           // Comme les réglages d'Instagram : des groupes, chaque ligne ouvre sa page.
           <div className="space-y-5">
@@ -735,6 +744,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 <div className="glass-card divide-y divide-border overflow-hidden">
                   {items.map(([key, label]) => (
                     <button key={key} type="button" onClick={() => onAdvanced?.(key)} className={line}>
+                      {ICONS[key] && tile(ICONS[key][1], ICONS[key][0])}
                       <span className="flex-1">{label}</span>
                       <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
                     </button>

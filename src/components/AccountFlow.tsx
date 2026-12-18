@@ -1,7 +1,7 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
+import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
@@ -123,17 +123,18 @@ const Tile = ({ tone, icon: Icon }: { tone: Tone; icon: typeof Check }) => (
   <span aria-hidden="true" className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${TONES[tone]}`}><Icon size={18} /></span>
 );
 
-// Jamais d'icône sur ces lignes : la même présentation partout dans les réglages.
-function Row({ label, value, onClick, disabled }: { label: string; value?: string; onClick?: () => void; disabled?: boolean }) {
+// Dans « Moi > Réglages » : une icône par ligne, d'une couleur par groupe (`tone`).
+function Row({ label, value, onClick, disabled, icon, tone = 'purple' }: { label: string; value?: string; onClick?: () => void; disabled?: boolean; icon?: typeof Check; tone?: Tone }) {
   const cls = 'w-full min-h-[48px] flex items-center gap-3 px-3 text-left text-sm text-foreground disabled:opacity-50';
   return onClick ? (
     <button type="button" disabled={disabled} onClick={onClick} className={`${cls} active:bg-secondary/60`}>
+      {icon && <Tile tone={tone} icon={icon} />}
       <span className="flex-1">{label}</span>
       {value && <span className="min-w-0 truncate text-xs text-muted-foreground">{value}</span>}
       <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
     </button>
   ) : (
-    <div className={cls}><span className="flex-1">{label}</span>{value && <span className="min-w-0 truncate text-xs text-muted-foreground">{value}</span>}</div>
+    <div className={cls}>{icon && <Tile tone={tone} icon={icon} />}<span className="flex-1">{label}</span>{value && <span className="min-w-0 truncate text-xs text-muted-foreground">{value}</span>}</div>
   );
 }
 
@@ -1060,12 +1061,12 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   });
   const accountRows = (
     <div className="glass-card divide-y divide-border overflow-hidden">
-      {meLayout && <Row label="Adresse e-mail" value={session?.email} />}
-      {meLayout && <Row label="Mot de passe" value="Changer" disabled={busy} onClick={changePassword} />}
-      {data.setupComplete && <Row label="Exporter mes données" disabled={busy} onClick={doExport} />}
-      {data.setupComplete && showImport && <Row label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} />}
-      <Row label="Mes données personnelles" onClick={() => openPrivacy('account')} />
-      {admin && <Row label="Espace admin" disabled={busy} onClick={openAdmin} />}
+      {meLayout && <Row label="Adresse e-mail" value={session?.email} icon={Mail} />}
+      {meLayout && <Row label="Mot de passe" value="Changer" disabled={busy} onClick={changePassword} icon={Lock} />}
+      {data.setupComplete && <Row label="Exporter mes données" disabled={busy} onClick={doExport} icon={meLayout ? Download : undefined} />}
+      {data.setupComplete && showImport && <Row label="Importer un fichier" disabled={busy} onClick={() => fileRef.current?.click()} icon={meLayout ? Upload : undefined} />}
+      <Row label="Mes données personnelles" onClick={() => openPrivacy('account')} icon={meLayout ? Shield : undefined} />
+      {admin && <Row label="Espace admin" disabled={busy} onClick={openAdmin} icon={meLayout ? Star : undefined} />}
     </div>
   );
   return (
@@ -1081,7 +1082,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <div>
             <h3 className="mb-2 px-1 text-sm font-bold text-foreground">Application</h3>
             <div className="glass-card divide-y divide-border overflow-hidden">
-              <Row label="Sauvegarde et mise à jour" value={status.upToDate ? 'À jour' : 'À vérifier'} onClick={() => reset('save')} />
+              <Row label="Sauvegarde et mise à jour" value={status.upToDate ? 'À jour' : 'À vérifier'} onClick={() => reset('save')} icon={RefreshCw} tone="blue" />
             </div>
           </div>
         </>
