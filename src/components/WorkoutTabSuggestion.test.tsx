@@ -27,9 +27,9 @@ const programReps = (spy: ReturnType<typeof vi.fn>) =>
 describe('conseil sur la carte', () => {
   it('la pastille « Conseil » ouvre le choix ; « Monter » change les séries, « Annuler » les remet', () => {
     start([past('2026-01-01', 8, 8)]);
-    expect(screen.queryByText(/Objectif atteint/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/D'après la dernière fois/)).not.toBeInTheDocument();
     click(/Conseil pour Rowing/);
-    expect(screen.getByText(/Objectif atteint, RPE 8/)).toBeInTheDocument();
+    expect(screen.getByText(/D'après la dernière fois, objectif atteint, RPE 8/)).toBeInTheDocument();
     click('Monter de 2,5 kg');
     expect(values(/^Poids .*Rowing/)).toEqual(['52.5', '52.5']);
     expect(screen.getByText('+2,5 kg appliqué')).toBeInTheDocument();

@@ -58,10 +58,10 @@ export function suggestLoad(
   if (!reached && before && before.reps < ex.reps && last.weight <= before.weight && last.reps > 0) {
     const reps = Math.max(last.reps, before.reps);
     const down = step && -downStep(step, last.weight);
-    return { kind: 'adapt', reps, delta: down, reason: `Bloqué à ${reps}\u00a0reps\u00a0: ton objectif est ${ex.reps}`, from: last.weight };
+    return { kind: 'adapt', reps, delta: down, reason: `D'après la dernière fois, tu es bloqué à ${reps}\u00a0reps\u00a0: ton objectif est ${ex.reps}`, from: last.weight };
   }
   if (!reached || !step || last.rpe === undefined || last.rpe > MAX_RPE_FOR_RISE) return undefined;
-  const why = `Objectif atteint, RPE ${formatRpe(last.rpe)}`;
+  const why = `D'après la dernière fois, objectif atteint, RPE ${formatRpe(last.rpe)}`;
   // Au poids du corps, le palier se compare à tout ce qui est déplacé.
   const moved = isBodyweightOptionalExercise(ex.name) ? (bodyWeight === undefined ? undefined : bodyWeight + last.weight) : last.weight;
   if (moved !== undefined && step > moved * BIG_STEP) return { kind: 'reps', reason: `${why}\u00a0: ajoute 1\u00a0rep`, from: last.weight };

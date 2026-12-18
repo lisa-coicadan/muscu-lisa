@@ -633,12 +633,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // Un conseil dès qu'il est pertinent : les règles de suggestLoad sont déjà strictes.
   const adviceIds = (selectedType?.exercises ?? []).filter(e => applied[e.id] || adviceFor(e)).map(e => e.id);
 
-  const renderSuggestion = (exerciseId: string, name: string, showName = false) => {
+  const renderSuggestion = (exerciseId: string, name: string, showName = false, slot: 'line' | 'pill' = 'line') => {
     const ex = selectedType?.exercises.find(e => e.id === exerciseId);
     if (!ex || !adviceIds.includes(exerciseId)) return null;
     const signed = (n: number) => `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')} kg`;
     const done = applied[exerciseId];
     if (done) {
+      if (slot === 'pill') return null;
       return (
         <div className="mt-2 flex items-center gap-2">
           <Check size={16} className="shrink-0 text-success" aria-hidden />
@@ -650,6 +651,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
         </div>
       );
     }
+    if (slot === 'line') return null;
     const suggestion = adviceFor(ex, name);
     if (!suggestion || ignored[exerciseId]) return null;
     const apply = (weight: number, reps: number) => {
@@ -664,7 +666,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           type="button"
           aria-label={`Conseil pour ${name}`}
           onClick={() => setAdviceOpen(exerciseId)}
-          className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-blue/15 px-3.5 text-xs font-semibold text-accent-blue active:opacity-70"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-blue/15 px-3.5 text-xs font-semibold text-accent-blue active:opacity-70"
         >
           <Lightbulb size={14} aria-hidden /> Conseil{showName ? ` · ${name}` : ''}
         </button>
@@ -3895,12 +3897,18 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 {renderEffortPrompt(block.bId, true)}
                 {renderSuggestion(block.aId, block.aName, true)}
                 {renderSuggestion(block.bId, block.bName, true)}
-                <button
-                  onClick={() => addSupersetRound(block)}
-                  className="btn-secondary-outline w-full min-h-11 flex items-center justify-center gap-1 rounded-lg text-xs font-medium mt-3"
-                >
-                  <Plus size={12} /> Ajouter une série
-                </button>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    onClick={() => addSupersetRound(block)}
+                    className="btn-secondary-outline min-h-11 flex items-center gap-1 px-3 rounded-lg text-xs font-medium"
+                  >
+                    <Plus size={12} /> Ajouter une série
+                  </button>
+                  <div className="ml-auto flex flex-wrap justify-end gap-2">
+                    {renderSuggestion(block.aId, block.aName, true, 'pill')}
+                    {renderSuggestion(block.bId, block.bName, true, 'pill')}
+                  </div>
+                </div>
               </div>
             );
           }
@@ -4203,12 +4211,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               </div>
               {renderEffortPrompt(exerciseId)}
               {renderSuggestion(exerciseId, name)}
-              <button
-                onClick={() => addSetToExercise(exerciseId, name)}
-                className="btn-secondary-outline min-h-11 flex items-center gap-1 px-3 rounded-lg text-xs font-medium mt-2"
-              >
-                <Plus size={12} /> Ajouter une série
-              </button>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <button
+                  onClick={() => addSetToExercise(exerciseId, name)}
+                  className="btn-secondary-outline min-h-11 flex items-center gap-1 px-3 rounded-lg text-xs font-medium"
+                >
+                  <Plus size={12} /> Ajouter une série
+                </button>
+                {renderSuggestion(exerciseId, name, false, 'pill')}
+              </div>
               </>
               )}
             </div>
