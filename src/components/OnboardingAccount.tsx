@@ -109,7 +109,7 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
         <SheetDescription className="sr-only">Ce qui est enregistré, où, et pour combien de temps.</SheetDescription>
       </SheetHeader>
       <ul className="text-sm text-foreground/90 leading-relaxed mt-3 space-y-3">
-        <li><b>Qui voit quoi :</b> Lisa voit uniquement ton adresse e-mail et ton pseudo.</li>
+        <li><b>Qui voit quoi :</b> Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées.</li>
         <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
         <li><b>Où :</b> serveurs en Europe.</li>
         <li><b>Combien de temps :</b> jusqu’à la suppression de ton compte.</li>

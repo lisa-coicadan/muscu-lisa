@@ -220,7 +220,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Dernière sauvegarde')).toBeInTheDocument();
   });
 
-  it('dans « Moi » : « Mot de passe » envoie un code à l’adresse du compte', async () => {
+  it('dans « Moi » : « Mot de passe » ouvre d’abord « Tu as oublié ton mot de passe ? », puis envoie un code à l’adresse du compte', async () => {
     const reset = vi.fn(async () => ({ ok: true as const, value: undefined }));
     const svc = fakeService({
       getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
@@ -229,6 +229,11 @@ describe('parcours de compte', () => {
     });
     render(<FriendsTab embedded meLayout data={dataWith(2)} service={svc} />);
     fireEvent.click(await screen.findByRole('button', { name: /^Mot de passe/ }));
+    // D'abord une page qui explique : aucun code n'est envoyé tant qu'on n'a pas touché « Recevoir un code ».
+    expect(await screen.findByText('Tu as oublié ton mot de passe ?')).toBeInTheDocument();
+    expect(screen.getByText(/a@b\.fr/)).toBeInTheDocument();
+    expect(reset).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     await waitFor(() => expect(reset).toHaveBeenCalledWith('a@b.fr'));
     // Page du code, sans « Retour à la connexion » ni « Changer d'adresse ».
     expect(await screen.findByText('Entre ton code')).toBeInTheDocument();

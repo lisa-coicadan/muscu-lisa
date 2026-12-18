@@ -26,7 +26,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin' | 'save';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin' | 'save' | 'passwordIntro';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -371,7 +371,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   // Depuis une page secondaire, la flèche de la feuille revient à « Mon compte ».
   useEffect(() => {
     const back = view === 'admin' || view === 'import' ? () => reset('account')
-      : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword')) ? () => reset('account')
+      : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword' || view === 'passwordIntro')) ? () => reset('account')
       : view === 'privacy' ? () => setView(privacyBack) : null;
     // La flèche fait d'abord repartir la page vers la droite.
     onSubPage?.(back && (() => { if (leaving) return; setLeaving(true); setTimeout(() => { setLeaving(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); }));
@@ -902,6 +902,29 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     );
   }
 
+  // Connecté : d'abord une page qui explique (« Tu as oublié ton mot de passe ? »), puis le code part
+  // à l'adresse du compte (pas de formulaire, pas de retour à la connexion).
+  const changePassword = () => setView('passwordIntro');
+  const sendPasswordCode = () => guarded(async () => {
+    if (!session) return;
+    const r = await svc.requestPasswordReset(session.email);
+    if (!r.ok) { setMessage(errMsg(r)); return; }
+    setEmail(session.email);
+    reset('forgotCode');
+  });
+  if (view === 'passwordIntro') {
+    return (
+      <Shell title="Changer mon mot de passe">
+        <div className="flex flex-col gap-4">
+          <p className="text-lg font-semibold text-foreground">Tu as oublié ton mot de passe ?</p>
+          <p className="text-sm text-muted-foreground">Pas de souci : on t’envoie un code à 6 chiffres à {session?.email}. Tu le tapes dans l’app, puis tu choisis un nouveau mot de passe.</p>
+          <ErrorLine message={message} />
+          <button type="button" className={primaryBtn} disabled={busy} onClick={sendPasswordCode}>{busy ? 'Envoi…' : 'Recevoir un code'}</button>
+        </div>
+      </Shell>
+    );
+  }
+
   if (view === 'forgotCode') {
     return (
       <Shell title="Entre ton code">
@@ -1051,14 +1074,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       </Shell>
     );
   }
-  // Connecté : le code part directement à l'adresse du compte (pas de formulaire, pas de retour à la connexion).
-  const changePassword = () => guarded(async () => {
-    if (!session) return;
-    const r = await svc.requestPasswordReset(session.email);
-    if (!r.ok) { setMessage(errMsg(r)); return; }
-    setEmail(session.email);
-    reset('forgotCode');
-  });
   const accountRows = (
     <div className="glass-card divide-y divide-border overflow-hidden">
       {meLayout && <Row label="Adresse e-mail" value={session?.email} icon={Mail} />}
