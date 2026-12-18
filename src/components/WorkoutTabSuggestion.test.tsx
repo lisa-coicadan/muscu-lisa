@@ -42,9 +42,9 @@ describe('proposition sur la carte', () => {
     expect(values(/^Poids .*Rowing/)).toEqual(['50', '50']);
   });
 
-  it('« Passer à 6 reps » modifie le programme, avec « Annuler » en bas', () => {
+  it('« Passer le programme à 6 reps » modifie le programme, avec « Annuler » en bas', () => {
     const spy = start([past('2026-01-01', 6), past('2026-01-08', 6)]);
-    click('Passer à 6 reps');
+    click('Passer le programme à 6 reps');
     expect(programReps(spy)).toEqual([6]);
     expect(values(/^Répétitions .*Rowing/)).toEqual(['6', '6']);
     expect(screen.getByText('Programme modifié')).toBeInTheDocument();
