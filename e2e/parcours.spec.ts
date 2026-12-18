@@ -41,7 +41,8 @@ test.skip('la démo permet de démarrer une séance sans rien enregistrer', asyn
   expect((await stored(page))?.sessions ?? []).toEqual([]);
 });
 
-test('séance validée, exportée, puis retrouvée après réimport sur un appareil vierge', async ({ page, browser }, testInfo) => {
+// Suspendu (accord de Lisa) : avec Amis/Moi en production, l'export est dans Moi > Mon compte, donc il faut un compte en ligne que ce test ne sait pas simuler. Remettre `test` à la place de `test.skip` avec un faux serveur de compte ; en attendant, export vérifié à la main sur « Muscu DEV ».
+test.skip('séance validée, exportée, puis retrouvée après réimport sur un appareil vierge', async ({ page, browser }, testInfo) => {
   await importOnFirstScreen(page, FIXTURE);
   await page.getByRole('button', { name: /démarrer la séance/i }).click();
   await page.getByRole('button', { name: 'Valider Série 1' }).click();
