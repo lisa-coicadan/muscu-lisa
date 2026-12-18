@@ -209,7 +209,8 @@ interface Props {
   onAccountView?: (shown: boolean) => void;
   onRestore?: (cloud: AppData) => void;
   /** Page secondaire ouverte : donne à la feuille la fonction qui revient à « Mon compte » (null sur l'accueil du compte). */
-  onSubPage?: (back: (() => void) | null) => void;
+  /** `back(true)` : fermeture immédiate (le glissement du doigt a déjà fait partir la page) ; sans argument : la page repart vers la droite. */
+  onSubPage?: (back: ((immediate?: boolean) => void) | null) => void;
   /** Onglet Moi : la page du compte devient une liste de réglages (Mon compte, Sauvegarde, Mise à jour). */
   meLayout?: boolean;
   onAdvanced?: (section: string) => void;
@@ -374,7 +375,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword' || view === 'passwordIntro')) ? () => reset('account')
       : view === 'privacy' ? () => setView(privacyBack) : null;
     // La flèche fait d'abord repartir la page vers la droite.
-    onSubPage?.(back && (() => { if (leaving) return; setLeaving(true); setTimeout(() => { setLeaving(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); }));
+    onSubPage?.(back && ((immediate?: boolean) => { if (immediate === true) { back(); return; } if (leaving) return; setLeaving(true); setTimeout(() => { setLeaving(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); }));
   }, [view, privacyBack, session]);
 
   const guarded = async (fn: () => Promise<void>) => {

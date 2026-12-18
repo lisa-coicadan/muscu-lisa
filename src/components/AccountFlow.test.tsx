@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsTab from './AccountFlow';
 import { CONSENT_TEXT, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
@@ -239,6 +239,37 @@ describe('parcours de compte', () => {
     expect(await screen.findByText('Entre ton code')).toBeInTheDocument();
     expect(screen.queryByText(/Retour à la connexion|Changer d’adresse/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
+  });
+
+  describe('fermeture d’une sous-page du compte', () => {
+    const open = async () => {
+      let back: ((immediate?: boolean) => void) | null = null;
+      const svc = fakeService({
+        getSession: async () => ({ userId: 'u1', email: 'a@b.fr' }),
+        getProfile: async () => ({ ok: true, value: { pseudo: 'Léa', importCompletedAt: '2026-12-03T10:00:00Z', lastSyncAt: '2026-12-03T10:00:00Z', consentVersion: '2026-12-v2' } }),
+        isAdmin: async () => true,
+      });
+      render(<FriendsTab embedded meLayout data={dataWith(2)} service={svc} onSubPage={(b) => { back = b; }} />);
+      fireEvent.click(await screen.findByRole('button', { name: /^Mot de passe/ }));
+      await screen.findByText('Tu as oublié ton mot de passe ?');
+      return () => back!;
+    };
+
+    it('glissement du doigt : la page se ferme tout de suite, sans repartir une seconde fois', async () => {
+      const getBack = await open();
+      act(() => getBack()(true));
+      expect(screen.queryByText('Tu as oublié ton mot de passe ?')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Mot de passe/ })).toBeInTheDocument();
+    });
+
+    it('flèche : la page repart vers la droite, puis se ferme', async () => {
+      const getBack = await open();
+      act(() => getBack()());
+      // Pendant l'animation, la page est encore là et porte l'animation de départ.
+      expect(screen.getByText('Tu as oublié ton mot de passe ?')).toBeInTheDocument();
+      expect(document.querySelector('.animate-page-out')).not.toBeNull();
+      await waitFor(() => expect(screen.queryByText('Tu as oublié ton mot de passe ?')).not.toBeInTheDocument(), { timeout: 1500 });
+    });
   });
 
   it('sauvegarde bloquée par le garde-fou : le dit clairement', async () => {

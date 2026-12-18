@@ -16,10 +16,10 @@ import type { CloudAccountService } from '@/lib/cloudSync/account';
 const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi (version d'essai) : la page du compte est sa page de départ. */ me?: boolean; /** L'onglet Moi existe : Amis n'a plus de bouton « Mon compte ». */ withMe?: boolean; onAdvanced?: (section: string) => void; advancedSections?: import('@/lib/settingsSections').SettingsSections; service?: CloudAccountService; available?: boolean; reconnect?: boolean; channel?: 'prod' | 'dev' }) => {
   const [open, setOpen] = useState(!!props.reconnect);
   // Page secondaire du compte ouverte : la flèche et le glissement reviennent d'abord à « Mon compte ».
-  const subBack = useRef<(() => void) | null>(null);
+  const subBack = useRef<((immediate?: boolean) => void) | null>(null);
   const [onSub, setOnSub] = useState(false);
   const [onAccount, setOnAccount] = useState(false);
-  const goBack = () => { if (subBack.current) subBack.current(); else setOpen(false); };
+  const goBack = (immediate?: boolean) => { if (subBack.current) subBack.current(immediate); else setOpen(false); };
   const available = props.available ?? cloudAccountsAvailable();
   // Comptes indisponibles (version de tout le monde) ou mode démo : l'ancien écran « à venir » / « démo ».
   // Version « Muscu DEV » : les écrans Amis en essai (données inventées) remplacent l'annonce « à venir ».
@@ -61,11 +61,11 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi
       {!trial && open && (
         <SwipeBackScreen
           className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
-          onClose={goBack}
+          onClose={() => goBack(true)}
           under={onSub ? 'compte:main' : undefined}
           fixed
         >
-          <button type="button" aria-label="Retour" onClick={goBack} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground">
+          <button type="button" aria-label="Retour" onClick={() => goBack()} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground">
             <ChevronLeft size={22} />
           </button>
           <div className="onb" onClickCapture={(e) => { if (!subBack.current) rememberScreen('compte:main', e.currentTarget.parentElement!); }}>
