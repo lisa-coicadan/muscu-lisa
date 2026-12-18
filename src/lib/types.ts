@@ -397,6 +397,11 @@ export interface AppData {
   // Mode d'utilisation choisi à l'accueil (src/lib/experienceMode.ts). Absent = « complete »,
   // donc rien à migrer pour les comptes existants.
   experienceMode?: 'simple' | 'complete';
+  // Icône de profil choisie dans la banque de src/lib/profileIcons.ts (à la place de l'initiale).
+  // Absent = l'initiale ; un id inconnu est ignoré à l'affichage, donc rien à migrer.
+  profileIcon?: string;
+  // Couleur de l'initiale quand aucune icône n'est choisie (ids de PROFILE_COLORS). Absent = blanc.
+  profileColor?: string;
   // Méthodes (5/3/1, Cluster, EMOM) retirées des exercices au passage en Simple, par id d'exercice :
   // repasser en Complet les remet (src/lib/experienceMode.ts). Absent = rien à restaurer.
   methodsBackup?: Record<string, ExerciseMethod>;
