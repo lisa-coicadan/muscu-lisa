@@ -15,19 +15,20 @@ describe('onglet Amis', () => {
     expect(screen.getByRole('button', { name: /Créer mon compte/ })).toBeInTheDocument();
   });
 
-  it('une seule ligne d’annonce', () => {
-    render(<FriendsTab data={DEFAULT_APP_DATA} service={svc} />);
-    expect(screen.getByText('À venir : mise à jour en cours…')).toBeInTheDocument();
+  it('affiche les fonctions Amis actives en production', () => {
+    render(<FriendsTab data={DEFAULT_APP_DATA} service={svc} channel="prod" />);
+    expect(screen.getByText('Connecte-toi dans « Mon compte » pour retrouver tes amis.')).toBeInTheDocument();
+    expect(screen.queryByText('À venir : mise à jour en cours…')).not.toBeInTheDocument();
   });
 
-  it('l’icône du compte reste au-dessus du bloc centré (qui est remonté et la recouvrait)', () => {
+  it('le bouton Mon compte reste dans l’en-tête de l’onglet Amis', () => {
     render(<FriendsTab data={DEFAULT_APP_DATA} service={svc} />);
-    expect(screen.getByRole('button', { name: 'Mon compte' }).parentElement).toHaveClass('relative', 'z-10');
+    expect(screen.getByRole('button', { name: 'Mon compte' }).parentElement).toHaveClass('flex', 'items-center', 'gap-2');
   });
 
-  it('sans comptes disponibles : l’écran « à venir » comme avant', () => {
-    render(<FriendsTab data={DEFAULT_APP_DATA} available={false} />);
-    expect(screen.getByText(/Onglet à venir/)).toBeInTheDocument();
+  it('les fonctions Amis actives en production ne reviennent pas à « à venir » si le compte est indisponible', () => {
+    render(<FriendsTab data={DEFAULT_APP_DATA} available={false} channel="prod" />);
+    expect(screen.getByText('Connecte-toi dans « Mon compte » pour retrouver tes amis.')).toBeInTheDocument();
   });
 });
 
