@@ -43,6 +43,9 @@ const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?:
   if (mine && who.relation === 'me') {
     return <span className="shrink-0"><ProfileAvatar icon={mine.icon} name={who.name} color={mine.color} size={big ? 80 : mini ? 32 : 44} /></span>;
   }
+  if (who.icon) {
+    return <span className="shrink-0"><ProfileAvatar icon={who.icon} name={who.name} color={who.iconColor} size={big ? 80 : mini ? 32 : 44} /></span>;
+  }
   return (
     <span aria-hidden="true" className={`shrink-0 rounded-full grid place-items-center font-bold ${colorOf(who.id)} ${big ? 'h-20 w-20 text-3xl' : mini ? 'h-8 w-8 text-xs' : 'h-11 w-11'}`}>
       {who.name[0]?.toUpperCase()}
@@ -159,6 +162,8 @@ export interface FriendsScreensProps {
   accountBack?: MutableRefObject<((immediate?: boolean) => void) | null>;
   accountSub?: boolean;
   /** Mon icône de profil (onglet Moi) : l'image se touche pour la changer. Absent = simple initiale, sans stylo. */
+  /** Touche sur moi-même : va dans l'onglet Moi. */
+  onOpenMe?: () => void;
   myAvatar?: { icon?: string; color?: string; onChange: (partial: Partial<AppData>) => void };
   startOnAccount?: boolean;
   onAccountClosed?: () => void;
@@ -171,11 +176,16 @@ export interface FriendsScreensProps {
   advancedSections?: [group: string, rows: [key: string, label: string][]][];
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe }: FriendsScreensProps) => {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
   const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
+  // Me toucher moi-même ramène sur mon profil (onglet Moi), jamais sur une page d'ami.
+  const openProfile = (p: Person) => {
+    if (p.relation !== 'me') { go({ name: 'profile', who: p.id }); return; }
+    if (meRoot) setStack([]); else onOpenMe?.();
+  };
   // `immediate` : fermeture par glissement du doigt (la page est déjà partie), sans la faire repartir une seconde fois.
   const back = (immediate = false) => {
     const top = stack[stack.length - 1];
@@ -323,7 +333,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               const who = person(c.userId);
               return (
                 <li key={i} className="flex items-start gap-2 animate-slide-up">
-                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold ${colorOf(who.id)}`}>{who.name[0]?.toUpperCase()}</span>
+                  <Avatar who={who} small />
                   <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
                     <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
                     <p className="break-words text-sm text-foreground">« {c.text} »</p>
@@ -482,7 +492,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const open = () => go({ name: 'session', post: postKey(post) });
         return (
           <div key={postKey(post)} className={`${card} mt-3 p-4 ${who.relation === 'me' ? '!border-accent-blue/60 !bg-accent-blue/10' : ''}`}>
-            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={() => go({ name: 'profile', who: who.id })} /></div>
+            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={() => openProfile(who)} /></div>
             <button type="button" onClick={open} className="w-full text-left">
               <b className="block text-lg text-foreground">{post.data.title}</b>
               {post.data.caption && <span className="text-foreground">« {post.data.caption} »</span>}
@@ -513,7 +523,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const d = post.data;
         return (
           <>
-            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={() => go({ name: 'profile', who: who.id })} /></div>
+            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={() => openProfile(who)} /></div>
             <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
             {d.caption && <p className="mt-1 text-foreground">« {d.caption} »</p>}
             <PostStats post={post} />
@@ -595,7 +605,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <h1 className="mb-3 text-3xl font-bold text-foreground">Amis de {person(view.who).name}</h1>
             <div className={`${card} divide-y divide-border/60`}>
               {list.map((p) => (
-                <Row key={p.id} who={p} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>
+                <Row key={p.id} who={p} onOpen={() => openProfile(p)}><Relation who={p} /></Row>
               ))}
             </div>
           </>

@@ -21,6 +21,7 @@ import { useStartupPull } from '@/hooks/useStartupPull';
 import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
 import { advancedSections } from '@/lib/settingsSections';
+import { trackUsage, setUsageLogEnabled } from '@/lib/usageLog';
 
 
 const Index = () => {
@@ -53,6 +54,11 @@ const Index = () => {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [activeTab]);
+
+  // Journal d'usage (comptes seulement, jamais en démo) : ouverture de l'appli et onglet consulté.
+  useEffect(() => { setUsageLogEnabled(!isDemoMode); }, [isDemoMode]);
+  useEffect(() => { trackUsage('app_open'); }, []);
+  useEffect(() => { trackUsage('tab_view', ['calendrier', 'seance', 'stats', 'amis', 'moi'][activeTab]); }, [activeTab]);
 
   useEffect(() => {
     if (isDemoMode) return;
@@ -102,6 +108,7 @@ const Index = () => {
   }, []);
 
   const handleSaveSession = useCallback((session: SessionLog) => {
+    trackUsage('session_saved');
     setData(prev => ({
       ...prev,
       sessions: [...prev.sessions, session],
@@ -196,7 +203,7 @@ const Index = () => {
       </div>
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
-      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} />}
+      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} />}
       {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple')} />}
       {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" startSection={advanced} onClose={() => setAdvanced(null)} />}
       {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (

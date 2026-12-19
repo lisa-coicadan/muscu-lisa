@@ -54,11 +54,17 @@ describe('onglet Moi : icône de profil', () => {
     expect(screen.queryByRole('button', { name: 'Changer mon icône de profil' })).toBeNull();
   });
 
-  it('mon icône remplace l\'initiale partout où mon nom apparaît, et ouvre mon profil', () => {
+  it('les comptes d\'essai ont une icône, y compris sous les commentaires', () => {
     render(<FriendsDemo withMe myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
-    const mine = screen.getAllByRole('img', { name: 'Ours' });
-    expect(mine.length).toBeGreaterThan(0);
-    fireEvent.click(mine[0].closest('button')!);
-    expect(screen.getByRole('button', { name: 'Retour' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Barre chargée' }).length).toBeGreaterThan(0);
+    const list = screen.getAllByRole('list', { name: 'Commentaires' })[0];
+    expect(list.querySelector('[role="img"]')).not.toBeNull();
+  });
+
+  it('me toucher moi-même mène à l\'onglet Moi', () => {
+    const onOpenMe = vi.fn();
+    render(<FriendsDemo withMe onOpenMe={onOpenMe} myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
+    fireEvent.click(screen.getByRole('button', { name: /Ta séance/ }));
+    expect(onOpenMe).toHaveBeenCalled();
   });
 });

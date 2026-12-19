@@ -43,9 +43,14 @@ const spread = (now: Date, period: 'week' | 'last', kinds: string) => {
   });
 };
 
+const DEMO_ICONS: Record<string, { icon: string; iconColor: string }> = {
+  Sam: { icon: 'barbell', iconColor: 'cyan' }, Noa: { icon: 'bike', iconColor: 'magenta' },
+  Alix: { icon: 'flame', iconColor: 'amber' }, Lou: { icon: 'cat', iconColor: 'violet' },
+};
+
 function initial(now: Date): SocialModel {
   const person = (name: string, relation: Relation, friendCount: number, muscuGoal: number, cardioGoal: number, week: string, last: string): Person => ({
-    id: name, name, relation, friendCount,
+    id: name, name, relation, friendCount, ...DEMO_ICONS[name],
     stats: {
       muscuGoal, cardioGoal, sessions: 127, tonnage: 412000, distanceKm: 86,
       done: [...spread(now, 'week', week), ...spread(now, 'last', last)],
@@ -61,9 +66,9 @@ function initial(now: Date): SocialModel {
       person('Noa', 'friend', 5, 2, 2, 'cm', 'ccmm'),
       person('Alix', 'friend', 4, 3, 0, 'mmm', 'mm'),
       person('Lou', 'friend', 3, 2, 1, '', 'm'),
-      { id: 'Charlie', name: 'Charlie', relation: 'incoming', friendCount: 2 },
-      { id: 'Max', name: 'Max', relation: 'none', friendCount: 3 },
-      { id: 'Robin', name: 'Robin', relation: 'none', friendCount: 1 },
+      { id: 'Charlie', name: 'Charlie', relation: 'incoming', friendCount: 2, icon: 'ghost', iconColor: 'green' },
+      { id: 'Max', name: 'Max', relation: 'none', friendCount: 3, icon: 'pizza', iconColor: 'red' },
+      { id: 'Robin', name: 'Robin', relation: 'none', friendCount: 1, icon: 'rocket', iconColor: 'blue' },
     ],
     posts: [
       { userId: 'Sam', id: 's', date: today, data: { ...SESSION, at: now.getTime() - 65 * 60000 }, likedBy: ['Alix', 'Noa', 'Lou'], comments: [
