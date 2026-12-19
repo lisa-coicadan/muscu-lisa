@@ -531,7 +531,7 @@ describe('parcours de compte', () => {
     expect(habits).toHaveTextContent('Onglet Stats ×4');
     expect(habits).toHaveTextContent('Programmes : 2 programmes : 5/3/1 ×9 · Full body ×2');
     // un seul nombre de séances (celui du compte), plus de « sur le téléphone »
-    expect(screen.getAllByText('Séances : 1')).toHaveLength(3);
+    expect(screen.getAllByText('Séances enregistrées : 1')).toHaveLength(3);
     expect(screen.queryByText(/sur le téléphone/)).not.toBeInTheDocument();
     // faux logs d'exemple : visibles sur demande, clairement signalés, réversibles
     expect(habits).not.toHaveTextContent('(exemple)');

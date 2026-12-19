@@ -672,101 +672,124 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const toCheck = users.filter((u) => u.status === 'à vérifier').length;
     const latest = latestVersion(users.map((u) => u.appVersion));
     const behind = users.filter((u) => isOutdated(u.appVersion, latest)).length;
+    // Mise en page « liste groupée » : titres de section discrets, cartes à rangées séparées par un filet fin,
+    // chiffres alignés à droite. Mêmes informations qu'avant, mieux rangées.
+    const sectionTitle = 'px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+    const group = 'glass-card divide-y divide-border text-sm';
+    const row = 'flex items-baseline justify-between gap-3 px-4 py-2.5';
+    const tile = 'rounded-2xl border border-border bg-card px-3 py-3 text-xs leading-tight text-muted-foreground';
+    const tileNumber = 'mb-1 block text-2xl font-bold tabular-nums tracking-tight';
     return (
       <Shell title="Espace admin" plain>
-        <p className="text-sm text-muted-foreground">Jamais le contenu des séances.</p>
+        <p className="px-1 text-sm text-muted-foreground">Jamais le contenu des séances.</p>
+
         <div className="grid grid-cols-2 gap-3">
-          <p className="rounded-xl border border-border bg-card p-3 text-sm text-foreground"><span className="block text-2xl font-bold text-accent-blue">{users.length}</span>inscrit{users.length > 1 ? 's' : ''}</p>
-          <p className="rounded-xl border border-border bg-card p-3 text-sm text-foreground"><span className="block text-2xl font-bold text-warning">{toCheck}</span>à vérifier</p>
+          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{users.length}</span>inscrit{users.length > 1 ? 's' : ''}</p>
+          <p className={tile}><span className={`${tileNumber} ${toCheck > 0 ? 'text-warning' : 'text-success'}`}>{toCheck}</span>à vérifier</p>
         </div>
-        {latest && <p className="text-xs text-muted-foreground">Dernière version : v{latest} · {behind === 0 ? 'tout le monde est à jour' : `${behind} personne${behind > 1 ? 's' : ''} en retard`}</p>}
-        <ul className="flex flex-col gap-2">
+        {latest && (
+          <p className="px-1 text-xs text-muted-foreground">
+            Dernière version : v{latest} · {behind === 0 ? 'tout le monde est à jour' : `${behind} personne${behind > 1 ? 's' : ''} en retard`}
+          </p>
+        )}
+
+        <ul className="flex flex-col gap-3">
           {users.map((u) => {
             const ok = u.status === 'sauvegarde à jour';
+            const late = isOutdated(u.appVersion, latest);
             const pct = u.declaredSessionCount ? Math.min(100, Math.round((u.cloudSessionCount / u.declaredSessionCount) * 100)) : ok ? 100 : 0;
             return (
-              <li key={u.userId} className="glass-card p-3 text-sm flex flex-col gap-2">
-                <div className="flex items-start justify-between gap-2">
+              <li key={u.userId} className="glass-card overflow-hidden text-sm">
+                <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-foreground">{u.pseudo || '(sans pseudo)'}</p>
-                    <p className="text-muted-foreground break-all">{u.email}</p>
-                    <p className={`text-xs ${isOutdated(u.appVersion, latest) ? 'text-warning' : 'text-muted-foreground'}`}>
-                      Version {u.appVersion ? `v${u.appVersion}` : 'inconnue'}{isOutdated(u.appVersion, latest) && ` · en retard (dernière : v${latest})`}
-                    </p>
+                    <p className="text-base font-semibold tracking-tight text-foreground">{u.pseudo || '(sans pseudo)'}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground break-all">{u.email}</p>
                   </div>
-                  <p className="shrink-0 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
+                  <p className="shrink-0 flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground">
+                    <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
                   </p>
                 </div>
-                <div aria-hidden="true" className="h-1.5 rounded-full bg-border overflow-hidden"><div className={`h-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
-                <p className="text-xs text-muted-foreground">Séances : {u.cloudSessionCount}</p>
-                <div className="text-xs text-muted-foreground">
-                  <p>Inscrit le {formatWhen(u.createdAt)}</p>
-                  <p>Dernière ouverture : {u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && <span className="text-foreground"> · {formatAgo(u.lastSeenAt)}</span>}</p>
-                  <p>Dernière sauvegarde : {formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && <span className="text-foreground"> · {formatAgo(u.lastSyncAt)}</span>}</p>
+                <div aria-hidden="true" className="mx-4 mb-3 h-1 rounded-full bg-border overflow-hidden"><div className={`h-full rounded-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
+                <div className="divide-y divide-border border-t border-border text-xs text-muted-foreground">
+                  <p className={row}><span>Séances enregistrées : {u.cloudSessionCount}</span></p>
+                  <p className={`${row} ${late ? 'text-warning' : ''}`}>
+                    Version {u.appVersion ? `v${u.appVersion}` : 'inconnue'}{late && ` · en retard (dernière : v${latest})`}
+                  </p>
+                  <p className={row}>Inscrit le {formatWhen(u.createdAt)}</p>
+                  <p className={row}>Dernière ouverture : {u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && <span className="text-foreground"> · {formatAgo(u.lastSeenAt)}</span>}</p>
+                  <p className={row}>Dernière sauvegarde : {formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && <span className="text-foreground"> · {formatAgo(u.lastSyncAt)}</span>}</p>
                 </div>
               </li>
             );
           })}
         </ul>
+
+        {adminHabits && (
+          <section aria-label="Habitudes" className="flex flex-col gap-2">
+            <h2 className={sectionTitle}>Habitudes · 30 derniers jours</h2>
+            {habitsDemo && <p className="px-1 text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
+            {!habitsDemo && adminHabits.length === 0 && <p className="px-1 text-sm text-muted-foreground">Rien d’enregistré pour l’instant.</p>}
+            <ul className="flex flex-col gap-3">
+              {(habitsDemo ? demoHabits() : adminHabits).map((h) => (
+                <li key={h.pseudo} className="glass-card overflow-hidden text-xs">
+                  <p className="px-4 pt-3.5 pb-2 text-base font-semibold tracking-tight text-foreground">{h.pseudo}{h.appVersion && <span className="text-xs font-normal text-muted-foreground"> · v{h.appVersion}</span>}</p>
+                  <div className="divide-y divide-border border-t border-border text-muted-foreground">
+                    <p className={row}>{h.opens30d} ouverture{h.opens30d > 1 ? 's' : ''} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''} · {usagePattern(h)}</p>
+                    <p className={row}>Séances commencées : {h.sessionsStarted} · enregistrées : {h.sessionsSaved}{h.sessionsAbandoned > 0 && <span className="text-warning"> · abandonnées : {h.sessionsAbandoned}</span>}</p>
+                    <p className={row}>Programmes : {programsLabel(h.programs)}</p>
+                    {h.features.length > 0 && <p className={row}>{h.features.map((f) => `${featureLabel(f.name, f.detail)} ×${f.count}`).join(' · ')}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => setHabitsDemo((v) => !v)}>{habitsDemo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}</button>
+          </section>
+        )}
+
         {adminStats && (
-          <section aria-label="Usage" className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold text-foreground">Usage</h2>
+          <section aria-label="Usage" className="flex flex-col gap-3">
+            <h2 className={sectionTitle}>Usage</h2>
             <div className="grid grid-cols-3 gap-2">
-              <p className="rounded-xl border border-border bg-card p-3 text-xs text-foreground"><span className="block text-xl font-bold text-accent-blue">{adminStats.active7d}</span>actifs sur 7 jours</p>
-              <p className="rounded-xl border border-border bg-card p-3 text-xs text-foreground"><span className="block text-xl font-bold text-accent-blue">{adminStats.active30d}</span>actifs sur 30 jours</p>
-              <p className="rounded-xl border border-border bg-card p-3 text-xs text-foreground"><span className="block text-xl font-bold text-accent-blue">{adminStats.sessionsTotal}</span>séances{adminStats.cardioTotal > 0 && ` + ${adminStats.cardioTotal} cardio`}</p>
+              <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{adminStats.active7d}</span>actifs sur 7 jours</p>
+              <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{adminStats.active30d}</span>actifs sur 30 jours</p>
+              <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{adminStats.sessionsTotal}</span>séances{adminStats.cardioTotal > 0 && ` + ${adminStats.cardioTotal} cardio`}</p>
             </div>
             {(adminStats.avgSetsPerSession != null || adminStats.avgMinutesPerSession != null) && (
-              <p className="text-xs text-muted-foreground">En moyenne : {adminStats.avgSetsPerSession ?? '?'} séries et {adminStats.avgMinutesPerSession ?? '?'} min par séance.</p>
+              <p className="px-1 text-xs text-muted-foreground">En moyenne : {adminStats.avgSetsPerSession ?? '?'} séries et {adminStats.avgMinutesPerSession ?? '?'} min par séance.</p>
             )}
-            <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
-              <p className="font-semibold text-foreground">Par personne</p>
-              {adminStats.people.map((p) => (
-                <p key={p.pseudo} className="flex justify-between gap-2 text-muted-foreground"><span className="text-foreground">{p.pseudo}</span><span>{p.sessions} séance{p.sessions > 1 ? 's' : ''} · {p.sessions30d} sur 30 j · dernière : {p.lastSession ? formatWhen(p.lastSession) : 'jamais'}</span></p>
-              ))}
-              {adminStats.people.length === 0 && <p className="text-muted-foreground">Aucune séance enregistrée.</p>}
+            <div className="flex flex-col gap-1.5">
+              <h3 className={sectionTitle}>Par personne</h3>
+              <div className={`${group} text-xs`}>
+                {adminStats.people.map((p) => (
+                  <p key={p.pseudo} className={row}><span className="font-medium text-foreground">{p.pseudo}</span><span className="text-right text-muted-foreground">{p.sessions} séance{p.sessions > 1 ? 's' : ''} · {p.sessions30d} sur 30 j · dernière : {p.lastSession ? formatWhen(p.lastSession) : 'jamais'}</span></p>
+                ))}
+                {adminStats.people.length === 0 && <p className={`${row} text-muted-foreground`}>Aucune séance enregistrée.</p>}
+              </div>
             </div>
             {adminStats.topExercises.length > 0 && (
-              <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
-                <p className="font-semibold text-foreground">Exercices les plus faits</p>
-                {adminStats.topExercises.map((x) => <p key={x.name} className="flex justify-between gap-2 text-muted-foreground"><span className="text-foreground">{x.name}</span><span>{x.sets} séries · {x.people} pers.</span></p>)}
+              <div className="flex flex-col gap-1.5">
+                <h3 className={sectionTitle}>Exercices les plus faits</h3>
+                <div className={`${group} text-xs`}>
+                  {adminStats.topExercises.map((x) => <p key={x.name} className={row}><span className="font-medium text-foreground">{x.name}</span><span className="text-right text-muted-foreground">{x.sets} séries · {x.people} pers.</span></p>)}
+                </div>
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
+            <p className="px-1 text-xs text-muted-foreground">
               Mode : {adminStats.modes.map((m) => `${m.mode === 'simple' ? 'Simple' : 'Complet'} ${m.people}`).join(' · ') || '?'} · Versions : {adminStats.versions.map((v) => `${v.version} (${v.people})`).join(', ') || '?'}
             </p>
           </section>
         )}
-        {adminHabits && (
-          <section aria-label="Habitudes" className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold text-foreground">Habitudes · 30 derniers jours</h2>
-            {habitsDemo && <p className="text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
-            {!habitsDemo && adminHabits.length === 0 && <p className="text-sm text-muted-foreground">Rien d’enregistré pour l’instant.</p>}
-            <button type="button" className={linkBtn} onClick={() => setHabitsDemo((v) => !v)}>{habitsDemo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}</button>
-            <ul className="flex flex-col gap-2">
-              {(habitsDemo ? demoHabits() : adminHabits).map((h) => (
-                <li key={h.pseudo} className="glass-card p-3 text-xs flex flex-col gap-1">
-                  <p className="text-sm font-semibold text-foreground">{h.pseudo}{h.appVersion && <span className="font-normal text-muted-foreground"> · v{h.appVersion}</span>}</p>
-                  <p className="text-muted-foreground">{h.opens30d} ouverture{h.opens30d > 1 ? 's' : ''} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''} · {usagePattern(h)}</p>
-                  <p className="text-muted-foreground">Séances commencées : {h.sessionsStarted} · enregistrées : {h.sessionsSaved}{h.sessionsAbandoned > 0 && <span className="text-warning"> · abandonnées : {h.sessionsAbandoned}</span>}</p>
-                  <p className="text-muted-foreground">Programmes : {programsLabel(h.programs)}</p>
-                  {h.features.length > 0 && <p className="text-muted-foreground">{h.features.map((f) => `${featureLabel(f.name, f.detail)} ×${f.count}`).join(' · ')}</p>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+
         {adminErrors && (
           <section aria-label="Erreurs" className="flex flex-col gap-2">
-            <h2 className="text-base font-semibold text-foreground">Erreurs · 30 derniers jours</h2>
+            <h2 className={sectionTitle}>Erreurs · 30 derniers jours</h2>
             {adminErrors.total30d === 0 ? (
-              <p className="text-sm text-muted-foreground">Aucune erreur enregistrée.</p>
+              <p className="px-1 text-sm text-muted-foreground">Aucune erreur enregistrée.</p>
             ) : (
-              <div className="glass-card p-3 text-xs flex flex-col gap-3">
+              <div className={`${group} text-xs`}>
                 {adminErrors.groups.map((g) => (
-                  <div key={g.message} className="flex flex-col gap-0.5">
-                    <p className="break-words text-foreground">{g.message}</p>
+                  <div key={g.message} className="flex flex-col gap-1 px-4 py-3">
+                    <p className="break-words font-medium text-foreground">{g.message}</p>
                     <p className="text-muted-foreground">{g.times} fois · {g.people.join(', ')} · dernière : {formatWhen(g.lastSeen)}{g.versions.length > 0 && ` · v${g.versions.join(', v')}`}</p>
                   </div>
                 ))}
