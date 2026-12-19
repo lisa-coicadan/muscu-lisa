@@ -73,4 +73,11 @@ describe('onglet Moi : icône de profil', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Profil de Alix' })[0]);
     expect(screen.getByRole('heading', { name: 'Alix' })).toBeInTheDocument();
   });
+
+  it('l\'icône d\'une personne qui te motive ouvre son profil', () => {
+    render(<FriendsDemo withMe myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
+    const banner = screen.getByText(/te motive/).closest('div')!.parentElement!;
+    fireEvent.click(banner.querySelector('button[aria-label^="Profil de"]')!);
+    expect(screen.getByRole('button', { name: 'Retour' })).toBeInTheDocument();
+  });
 });

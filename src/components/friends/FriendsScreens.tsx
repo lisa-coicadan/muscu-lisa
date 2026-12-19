@@ -98,10 +98,12 @@ const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Pro
   );
 };
 
-const Row = ({ who, sub, title, children, onOpen }: { who: Person; sub?: ReactNode; title?: ReactNode; children?: ReactNode; onOpen?: () => void }) => (
+// `onAvatar` : l'icône devient un bouton à part (profil de la personne), le reste de la ligne garde son action.
+const Row = ({ who, sub, title, children, onOpen, onAvatar }: { who: Person; sub?: ReactNode; title?: ReactNode; children?: ReactNode; onOpen?: () => void; onAvatar?: () => void }) => (
   <div className="flex items-center gap-3 px-4 py-2.5 min-h-16">
+    {onAvatar && <button type="button" aria-label={`Profil de ${who.name}`} onClick={onAvatar} className="grid min-h-11 min-w-11 shrink-0 place-items-center"><Avatar who={who} /></button>}
     <button type="button" onClick={onOpen} disabled={!onOpen} className="flex flex-1 min-w-0 min-h-11 items-center gap-3 text-left">
-      <Avatar who={who} />
+      {!onAvatar && <Avatar who={who} />}
       <span className="min-w-0">
         <b className="block text-foreground">{title ?? who.name}</b>
         {sub && <span className={`block ${small}`}>{sub}</span>}
@@ -401,14 +403,14 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       return (
         <div className={card}>
           <Row who={who} title={<span className="font-normal"><b>{who.name}</b> {label}</span>} sub={n.at ? timeAgo(n.at) : undefined}
-            onOpen={() => go(n.post ? { name: 'session', post: n.post } : { name: 'requests' })} />
+            onAvatar={() => openProfile(who)} onOpen={() => go(n.post ? { name: 'session', post: n.post } : { name: 'requests' })} />
         </div>
       );
     }
     return (
       <div className={`${card} p-4`}>
         <div className="flex items-center gap-3">
-          <Avatar who={who} />
+          <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="grid min-h-11 min-w-11 shrink-0 place-items-center"><Avatar who={who} /></button>
           <span className="flex-1">
             <b className="block text-foreground">{who.name} {n.kind === 'reply' ? 't’a répondu' : 'te motive'}</b>
             <span className={small}>{timeAgo(n.at)}</span>
