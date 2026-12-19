@@ -8,6 +8,7 @@ import { sessionsBefore } from '@/lib/sessionOrder';
 import { formatLoad } from '@/lib/formatLoad';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
+import { sessionMuscles } from '@/lib/muscles';
 import type { Pin, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
@@ -89,6 +90,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     } else blocks.push({ items: [a] });
   }
 
+  const muscles = sessionMuscles(session, data);
   const tonnage = computeSessionTonnage(session.sets, undefined);
   let compare: PostData['compare'] = null;
   if (previous) {
@@ -110,6 +112,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     record,
     compare,
     skipped: missing.exercises.length || undefined,
+    ...(Object.keys(muscles).length ? { muscles, female: data.gender === 'F' } : {}),
     blocks,
   };
 }

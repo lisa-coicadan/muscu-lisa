@@ -3,7 +3,8 @@ import { BODY } from '@/lib/bodyPaths';
 import type { Muscle } from '@/lib/muscles';
 
 // Face et dos. `fill` donne la couleur d'un muscle travaillé ; sans `onSelect`, rien n'est touchable.
-const BodyMap = ({ female, fill, selected, onSelect }: {
+const BodyMap = ({ female, fill, selected, onSelect, height = 'h-[21rem]' }: {
+  height?: string;
   female: boolean; fill: (m: Muscle) => string | undefined; selected?: Muscle; onSelect?: (m: Muscle) => void;
 }) => (
   <div role="img" aria-label="Corps de face et de dos" className="flex gap-2">
@@ -11,7 +12,7 @@ const BodyMap = ({ female, fill, selected, onSelect }: {
       const view = BODY[female ? 'female' : 'male'][side];
       return (
         <figure key={side} className="m-0 flex-1 text-center">
-          <svg viewBox={view.viewBox} className="block h-[21rem] w-full" aria-hidden>
+          <svg viewBox={view.viewBox} className={`block ${height} w-full`} aria-hidden>
             {view.parts.map((p, i) => (
               // Chaque tracé reste séparé : mis bout à bout, leurs départs relatifs se décalent.
               <g key={i} data-muscle={p.muscle ?? undefined}

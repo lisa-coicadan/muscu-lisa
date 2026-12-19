@@ -27,6 +27,9 @@ export interface PostData {
   blocks?: { superset?: boolean; items: PostExercise[] }[];
   /** Exercices prévus non faits : les amis n'en reçoivent que le nombre. */
   skipped?: number;
+  /** Séries par muscle travaillé pendant la séance (pour le petit corps), et le sexe du corps dessiné. */
+  muscles?: Record<string, number>;
+  female?: boolean;
 }
 export type Pin = [title: string, value: string, record?: boolean];
 export interface Stats {

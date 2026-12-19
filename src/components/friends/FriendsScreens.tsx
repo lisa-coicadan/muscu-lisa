@@ -5,6 +5,7 @@ import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useL
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import UndoToast from '@/components/UndoToast';
+import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
@@ -80,19 +81,20 @@ const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Pro
   const [draft, setDraft] = useState('');
   const form = useRef<HTMLFormElement>(null);
   // Clavier ouvert : le champ se place juste au-dessus du clavier (l'iPhone le laisse sinon à moitié caché).
-  const lift = () => { form.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); };
+  const lift = () => { form.current?.scrollIntoView({ block: 'end' }); };
   useEffect(() => {
     const vv = window.visualViewport;
     const onResize = () => { if (form.current?.contains(document.activeElement)) lift(); };
     vv?.addEventListener('resize', onResize);
-    return () => vv?.removeEventListener('resize', onResize);
+    vv?.addEventListener('scroll', onResize);
+    return () => { vv?.removeEventListener('resize', onResize); vv?.removeEventListener('scroll', onResize); };
   }, []);
   return (
     <form ref={form} className="mt-2 flex gap-2 scroll-mb-2" onSubmit={async (e) => {
       e.preventDefault();
       if (draft.trim() && await onSend(draft.trim())) setDraft('');
     }}>
-      <input id={id} aria-label="Commentaire" onFocus={() => { setTimeout(lift, 350); }} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="Ajouter un commentaire" className="min-h-11 min-w-0 flex-1 rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
+      <input id={id} aria-label="Commentaire" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="Ajouter un commentaire" className="min-h-11 min-w-0 flex-1 rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
       {draft.trim() && <button type="submit" className={PINK}>Envoyer</button>}
     </form>
   );
@@ -268,6 +270,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   }, []);
   const wasCovered = useRef(false);
   useLayoutEffect(() => {
+    // Une séance qui s'ouvre remet la page du dessous en haut : on la remet tout de suite, avant l'affichage, pour que le glissement de fermeture montre le bon endroit.
+    if (covered && !wasCovered.current) window.scrollTo(0, feedY.current);
     if (wasCovered.current && !covered) {
       window.scrollTo(0, feedY.current);
       requestAnimationFrame(() => window.scrollTo(0, feedY.current));
@@ -571,6 +575,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
             {d.caption && <p className="mt-1 text-foreground">« {d.caption} »</p>}
             <PostStats post={post} />
+            <SessionBody muscles={d.muscles} female={d.female} />
             {d.compare && (
               <p className={`${card} mt-3 whitespace-nowrap px-3 py-3 text-[13px] font-semibold text-foreground`}>
                 <span className={d.compare.verdict === 'better' ? 'text-success' : d.compare.verdict === 'below' ? 'text-destructive' : 'text-muted-foreground'}>{VERDICT[d.compare.verdict]}</span>

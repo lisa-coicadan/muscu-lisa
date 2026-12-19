@@ -1,3 +1,4 @@
+import SessionBody from '@/components/SessionBody';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import SkippedWork from './SkippedWork';
 import { useState, useMemo } from 'react';
@@ -45,6 +46,8 @@ interface SessionSummaryProps {
   readOnly?: boolean;
   // Mode Simple : pas de note d'effort par exercice ; le ressenti reste (voir src/lib/experienceMode.ts).
   simple?: boolean;
+  /** Séries par muscle de cette séance, pour le petit corps. */
+  muscles?: Partial<Record<string, number>>;
 }
 
 const ComparisonPill = ({ pct, label, detail }: { pct: number; label: string; detail: string }) => (
@@ -59,7 +62,7 @@ const ComparisonPill = ({ pct, label, detail }: { pct: number; label: string; de
   </div>
 );
 
-const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false }: SessionSummaryProps) => {
+const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false, muscles }: SessionSummaryProps) => {
   const [duration, setDuration] = useState(session.duration || 0);
   const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
@@ -341,6 +344,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             )}
           </div>
         )}
+        <SessionBody muscles={muscles} female={gender === 'F'} />
       </header>
 
       {!readOnly && !simple && levelUps.length > 0 && (

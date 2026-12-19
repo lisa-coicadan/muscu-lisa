@@ -62,6 +62,7 @@ import RememberedScreen from './RememberedScreen';
 import ExerciseMenu, { ExerciseMenuAction } from './ExerciseMenu';
 import PlateCalculator, { PlateTarget } from './PlateCalculator';
 import { repsUnit } from '@/lib/timedExercise';
+import { sessionMuscles } from '@/lib/muscles';
 
 
 interface WorkoutTabProps {
@@ -2375,6 +2376,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           }),
         })}
         gender={data.gender}
+        muscles={sessionMuscles(pendingSession, data)}
         bodyWeightLogs={data.bodyWeightLogs}
         onSave={handleSummaryComplete}
         onBack={() => setMode(selectedType ? 'recap' : 'select')}

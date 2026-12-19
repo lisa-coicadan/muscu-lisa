@@ -197,6 +197,12 @@ export function muscleVolume(data: AppData, today: string, days: MusclePeriod): 
   return { sets, exercises, unknown: [...unknown].sort((a, b) => a.localeCompare(b)), weeks };
 }
 
+/** Séries de cette séance seule par muscle (seulement ceux qui ont travaillé), pour le petit corps du récap. */
+export function sessionMuscles(session: SessionLog, data: AppData): Partial<Record<Muscle, number>> {
+  const { sets } = muscleVolume({ ...data, sessions: [session] }, session.date, 'all');
+  return Object.fromEntries(MUSCLES.filter(m => sets[m] > 0).map(m => [m, sets[m]]));
+}
+
 /** Repère indicatif de séries par semaine, selon le nombre de séances prévues. */
 export function muscleTarget(muscle: Muscle, weeklyGoal: number): [number, number] {
   const [lo, hi] = weeklyGoal >= 4 ? [10, 15] : weeklyGoal === 3 ? [8, 12] : [6, 10];

@@ -134,3 +134,16 @@ describe('classement : personne avant son arrivée', () => {
     expect(periodEntries(model(stats(undefined, [])), 'last', now).map((e) => e.id)).toEqual(['me', 'a']);
   });
 });
+
+describe('muscles travaillés, partagés avec la séance', () => {
+  it('la séance publiée porte les muscles de CETTE séance seulement', () => {
+    const post = sessionPost(data.sessions[1], data);
+    expect(post.muscles?.Quadriceps).toBeGreaterThan(0);
+    expect(post.female).toBe(false);
+    expect(post.muscles?.Pectoraux).toBeUndefined();
+  });
+  it('rien d’ajouté quand aucun muscle n’est reconnu', () => {
+    const odd = session('9', '2026-12-09', [set({ exerciseName: 'Truc inconnu xyz' })]);
+    expect(sessionPost(odd, { ...data, sessions: [odd] }).muscles).toBeUndefined();
+  });
+});
