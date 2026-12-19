@@ -26,9 +26,10 @@ export function createSocialService(getClient: () => Promise<Client>) {
   /** Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées. */
   async function publish(data: AppData, pins?: string[]): Promise<void> {
     const { c, id } = await mine();
+    const created = (await c.auth.getSession()).data.session?.user.created_at;
     const posts = buildPosts(data);
     // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
-    must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
+    must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     if (!posts.length) return;
     must(await c.from('posts').upsert(posts.map((p) => ({ user_id: id, ...p })), { onConflict: 'user_id,id' }));
     const latest = posts.reduce((a, b) => (b.post_date > a.post_date ? b : a));
@@ -43,25 +44,27 @@ export function createSocialService(getClient: () => Promise<Client>) {
   type PersonRow = { user_id: string; pseudo: string; friend_count: number };
   type Ref = { post_user: string; post_id: string; user_id: string };
   type LikeRow = Ref & { created_at: string };
-  type CommentRow = Ref & { body: string; created_at: string };
+  type CommentRow = Ref & { id: string; body: string; created_at: string };
   type NoteRow = { id: string; from_user: string; to_user: string; body: string; reply_to: string | null; created_at: string };
   type StatsRow = { user_id: string; data: Person['stats'] };
   type PostRow = { user_id: string; id: string; post_date: string; data: Post['data'] };
 
   async function load(): Promise<SocialModel> {
     const { c, id } = await mine();
-    const bellRows = ((await c.from('bells').select('friend_id')).data ?? []) as { friend_id: string }[];
-    // Pas encore de ligne (ou table pas encore créée) : tout est activé.
-    const prefRow = (await c.from('notif_prefs').select('requests,likes,comments,motivation').maybeSingle()).data as SocialModel['prefs'] | null;
-    const [people, links, stats, posts, likes, comments, notes] = await Promise.all([
+    // Les j'aime et commentaires plus vieux que ce qu'on affiche ne servent à rien : on ne les télécharge pas.
+    const recent = new Date(Date.now() - 90 * 86400000).toISOString();
+    const [people, links, stats, posts, likes, comments, notes, bellRows, prefRes] = await Promise.all([
       c.rpc('people'),
       c.from('friendships').select('user_a,user_b,accepted'),
       c.from('friend_stats').select('user_id,data'),
       c.from('posts').select('user_id,id,post_date,data').order('post_date', { ascending: false }).limit(60),
-      c.from('likes').select('post_user,post_id,user_id,created_at'),
-      c.from('comments').select('post_user,post_id,user_id,body,created_at').order('created_at'),
+      c.from('likes').select('post_user,post_id,user_id,created_at').gte('created_at', recent),
+      c.from('comments').select('id,post_user,post_id,user_id,body,created_at').gte('created_at', recent).order('created_at'),
       c.from('motivations').select('id,from_user,to_user,body,reply_to,created_at').order('created_at', { ascending: false }).limit(50),
-    ]).then((all) => all.map((r) => must(r as { data: unknown; error: unknown }) ?? [])) as [PersonRow[], Link[], StatsRow[], PostRow[], LikeRow[], CommentRow[], NoteRow[]];
+      c.from('bells').select('friend_id'),
+      // Pas encore de ligne (ou table pas encore créée) : tout est activé.
+      c.from('notif_prefs').select('requests,likes,comments,motivation').maybeSingle(),
+    ]).then((all) => all.map((r, i) => (i >= 7 ? (r as { data: unknown }).data ?? [] : must(r as { data: unknown; error: unknown }) ?? []))) as [PersonRow[], Link[], StatsRow[], PostRow[], LikeRow[], CommentRow[], NoteRow[], { friend_id: string }[], SocialModel['prefs'] | never[]];
 
     const relation = (other: string): Relation => {
       if (other === id) return 'me';
@@ -80,7 +83,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
         userId: p.user_id, id: p.id, date: p.post_date, data: p.data,
         likedBy: hearts.map((h) => h.user_id),
         likedAt: Object.fromEntries(hearts.map((h) => [h.user_id, Date.parse(h.created_at)])),
-        comments: comments.filter(same(p)).map((x) => ({ userId: x.user_id, text: x.body, at: Date.parse(x.created_at) })),
+        comments: comments.filter(same(p)).map((x) => ({ id: x.id, userId: x.user_id, text: x.body, at: Date.parse(x.created_at) })),
       };
     });
     const answered = new Set(notes.filter((n) => n.reply_to).map((n) => n.reply_to));
@@ -88,7 +91,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
       kind: n.reply_to ? 'reply' : 'motivation', answered: answered.has(n.id),
     }));
-    return { me: id, people: persons, posts: feed, notes: received, bells: bellRows.map((b) => b.friend_id), prefs: prefRow ?? undefined };
+    return { me: id, people: persons, posts: feed, notes: received, bells: bellRows.map((b) => b.friend_id), prefs: Array.isArray(prefRes) ? undefined : prefRes };
   }
 
   const actions: SocialActions = {
@@ -111,6 +114,10 @@ export function createSocialService(getClient: () => Promise<Client>) {
       const { c, id } = await mine();
       must(await c.from('comments').insert({ post_user: post.userId, post_id: post.id, user_id: id, body: text.slice(0, 500) }));
       void notify(c, { kind: 'comment', postUser: post.userId, postId: post.id });
+    },
+    async removeComment(_post, comment) {
+      const { c } = await mine();
+      if (comment.id) must(await c.from('comments').delete().eq('id', comment.id));
     },
     async motivate(userId, text, replyTo) {
       const { c, id } = await mine();

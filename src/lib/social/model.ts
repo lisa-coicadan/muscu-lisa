@@ -32,6 +32,8 @@ export type Pin = [title: string, value: string, record?: boolean];
 export interface Stats {
   muscuGoal: number;
   cardioGoal: number;
+  /** Jour de création du compte (AAAA-MM-JJ) : le classement ne compte personne avant son arrivée. */
+  joined?: string;
   sessions: number;
   tonnage: number;
   distanceKm: number;
@@ -42,7 +44,7 @@ export interface Stats {
 
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
 export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Toi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats }
-export interface Comment { userId: string; text: string; at: number }
+export interface Comment { id?: string; userId: string; text: string; at: number }
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {
   id: string; userId: string; text: string; at: number; answered?: boolean;
@@ -58,6 +60,8 @@ export interface SocialActions {
   remove(userId: string): Promise<void>;
   like(post: Post): Promise<void>;
   comment(post: Post, text: string): Promise<void>;
+  /** Retirer un commentaire : le sien, ou n'importe lequel sous sa propre séance. */
+  removeComment?(post: Post, comment: Comment): Promise<void>;
   motivate(userId: string, text: string, replyTo?: string): Promise<void>;
   friendsOf(userId: string): Promise<string[]>;
   bell?(userId: string, on: boolean): Promise<void>;
@@ -90,12 +94,19 @@ export function periodsBack(model: SocialModel, unit: 'week' | 'month', now = ne
   for (let ago = 0; ago < 520; ago++) if (periodRange({ unit, ago }, now)[0] <= first) return ago;
   return 520;
 }
+/** Premier jour connu de quelqu'un : sa plus ancienne séance ou la création de son compte, le plus ancien des deux. */
+export function firstDay(stats: Stats): string | null {
+  const days = [stats.joined, ...stats.done.map((x) => x.d)].filter((d): d is string => !!d).sort();
+  return days[0] ?? null;
+}
+/** Vrai si la personne était déjà là à la fin de la période (inconnu : on la garde). */
+const arrivedBy = (stats: Stats, to: string) => { const first = firstDay(stats); return !first || first.slice(0, 10) <= to; };
 
 /** Moi et mes amis, avec leurs séances sur la période. Un mois compte quatre fois l'objectif hebdo. */
 export function periodEntries(model: SocialModel, period: Period, now = new Date()): (PeriodEntry & { id: string })[] {
   const [from, to] = periodRange(period, now);
   const times = asUnit(period).unit === 'month' ? 4 : 1;
-  return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend')).map((p) => {
+  return model.people.filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend') && arrivedBy(p.stats, to)).map((p) => {
     const done = p.stats!.done.filter((x) => x.d >= from && x.d <= to)
       // Sans heure connue, la séance compte comme faite en fin de journée.
       .map((x) => ({ k: x.k, t: x.t ?? Date.parse(`${x.d}T23:59:59`) }))

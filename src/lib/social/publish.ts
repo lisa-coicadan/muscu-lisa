@@ -224,12 +224,13 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   return pins.filter(Boolean) as Pin[];
 }
 
-export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS): Stats {
+export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string): Stats {
   const cardio = data.cardioSessions ?? [];
   const tonnage = data.sessions.reduce((n, s) => n + computeSessionTonnage(s.sets, undefined), 0);
   return {
     muscuGoal: data.weeklyGoal,
     cardioGoal: data.cardioWeeklyGoal ?? 0,
+    ...(joined ? { joined } : {}),
     sessions: data.sessions.length + cardio.length,
     tonnage: Math.round(tonnage),
     distanceKm: Math.round(cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0) * 10) / 10,

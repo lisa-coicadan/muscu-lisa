@@ -2,7 +2,7 @@
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useState } from 'react';
-import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, UserMinus, X } from 'lucide-react';
+import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
@@ -208,6 +208,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     void actions.notifPref?.(kind, on)?.catch(() => {});
   };
   const [closed, setClosed] = useState<string>();
+  const [allPosts, setAllPosts] = useState(false);
   const [localAlerts, setAlerts] = useState<string[]>([]);
   const alerts = actions.bell ? model.bells ?? [] : localAlerts;
   const toggleBell = (id: string) => {
@@ -251,15 +252,23 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const openNews = () => { const now = Date.now(); localStorage.setItem('friends-seen', String(now)); setSeen(now); go({ name: 'inbox' }); };
   // Notification touchée : on ouvre l'écran qui montre ce qu'elle annonce. Une séance pas encore
   // chargée reste en attente jusqu'à la mise à jour suivante.
-  useEffect(() => onTarget(() => {
-    const target = peekTarget()!;
-    if (target.startsWith('session:')) {
-      const post = target.slice('session:'.length);
-      if (!model.posts.some((p) => postKey(p) === post)) return;
-      setStack([{ name: 'session', post }]);
-    } else if (target === 'inbox' || target === 'requests') setStack([{ name: target }]);
-    clearTarget();
-  }), [model.posts]);
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const open = (late?: boolean) => {
+      const target = peekTarget();
+      if (!target) return;
+      if (target.startsWith('session:')) {
+        const post = target.slice('session:'.length);
+        if (model.posts.some((p) => postKey(p) === post)) setStack([{ name: 'session', post }]);
+        // Pas encore chargée : on attend la mise à jour ; si elle ne la contient pas, les notifications s'ouvrent.
+        else if (!late) { wait = setTimeout(() => open(true), 6000); return; }
+        else setStack([{ name: 'inbox' }]);
+      } else if (target === 'inbox' || target === 'requests') setStack([{ name: target }]);
+      clearTarget();
+    };
+    const off = onTarget(() => open());
+    return () => { off?.(); if (wait) clearTimeout(wait); };
+  }, [model.posts]);
 
   const motivate = (who: Person, reply?: string) => { setMessage(''); setWriting({ who, reply }); };
   const send = async () => {
@@ -319,6 +328,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
                     <p className="break-words text-sm text-foreground">« {c.text} »</p>
                   </div>
+                  {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
+                    <button type="button" aria-label="Supprimer ce commentaire" onClick={() => run(actions.removeComment!(post, c))}
+                      className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>
+                  )}
                 </li>
               );
             })}
@@ -366,6 +379,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     return <Stats items={[[d.duration ? `${d.duration} min` : '—', 'durée'], [String(d.reps ?? 0), 'répétitions'], [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
   };
 
+  // Le fil montre les séances du dernier mois, dix au plus ; « Voir tout » ouvre le reste.
+  const monthAgo = Date.now() - 31 * 86400000;
+  const recentPosts = model.posts.filter((p) => Date.parse(p.date) >= monthAgo);
   const entries = periodEntries(model, 'week');
   const top3 = rank(entries).slice(0, 3) as (Ranked & { id: string })[];
   const challenge = me.stats ? myChallenge(entries, me.name) : null;
@@ -461,7 +477,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       )}
 
       {model.posts.length === 0 && <p className={`mt-6 text-center ${small}`}>Aucune séance pour l’instant. Ajoute des amis depuis « {withMe ? 'Moi' : 'Mon compte'} ».</p>}
-      {model.posts.slice(0, 20).map((post) => {
+      {(allPosts ? model.posts : recentPosts.slice(0, 10)).map((post) => {
         const who = person(post.userId);
         const open = () => go({ name: 'session', post: postKey(post) });
         return (
@@ -482,6 +498,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         );
       })}
+      {!allPosts && model.posts.length > Math.min(10, recentPosts.length) && (
+        <button type="button" className={`${GREY} mt-3 w-full`} onClick={() => setAllPosts(true)}>Voir tout ({model.posts.length} séances)</button>
+      )}
     </div>
   );
 

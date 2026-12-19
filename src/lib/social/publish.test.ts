@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { availablePins, buildPosts, buildStats, sessionPost, setLines } from './publish';
-import { daysSinceLast, periodRange, periodsBack, type SocialModel } from './model';
+import { daysSinceLast, periodEntries, periodRange, periodsBack, type SocialModel } from './model';
 
 const set = (o: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 100, completed: true, ...o });
 const session = (id: string, date: string, sets: SetLog[]): SessionLog => ({
@@ -103,5 +103,29 @@ describe('ce qui n’a pas été fait, côté amis', () => {
     expect(periodsBack(model('2026-11-02'), 'week', now)).toBe(6);
     expect(periodsBack(model('2026-12-02'), 'month', now)).toBe(0);
     expect(periodsBack(model('2026-09-20'), 'month', now)).toBe(3);
+  });
+});
+
+describe('classement : personne avant son arrivée', () => {
+  const stats = (joined: string | undefined, days: string[]) => ({ ...buildStats(data), muscuGoal: 3, cardioGoal: 0, joined, done: days.map((d) => ({ d, k: 'm' as const })) });
+  const model = (a: ReturnType<typeof stats>) => ({
+    me: 'me', posts: [], notes: [],
+    people: [
+      { id: 'me', name: 'Toi', friendCount: 1, relation: 'me' as const, stats: stats('2026-01-01', ['2026-12-01']) },
+      { id: 'a', name: 'Arrivé tard', friendCount: 1, relation: 'friend' as const, stats: a },
+    ],
+  });
+  const now = new Date(2026, 11, 17);
+  it('absent des semaines d’avant son compte, présent dès la semaine de sa première séance', () => {
+    const m = model(stats('2026-12-15', ['2026-12-16']));
+    expect(periodEntries(m, 'last', now).map((e) => e.id)).toEqual(['me']);
+    expect(periodEntries(m, 'week', now).map((e) => e.id)).toEqual(['me', 'a']);
+  });
+  it('la date la plus ancienne compte : une séance plus vieille que le compte le fait apparaître', () => {
+    const m = model(stats('2026-12-15', ['2026-12-08']));
+    expect(periodEntries(m, 'last', now).map((e) => e.id)).toEqual(['me', 'a']);
+  });
+  it('arrivée inconnue : la personne reste', () => {
+    expect(periodEntries(model(stats(undefined, [])), 'last', now).map((e) => e.id)).toEqual(['me', 'a']);
   });
 });

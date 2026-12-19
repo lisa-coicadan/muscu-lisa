@@ -31,6 +31,14 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText('Réponse envoyée ✓')).toBeInTheDocument();
   });
 
+  it('on retire son commentaire ou un commentaire sous sa propre séance, pas celui d’un autre sous la séance d’un ami', async () => {
+    render(<FriendsDemo />);
+    // Sous « Jambes » (ma séance), le commentaire de Noa se retire.
+    expect(screen.getByText('« Ça reste solide ! »')).toBeInTheDocument();
+    click('Supprimer ce commentaire');
+    await waitFor(() => expect(screen.queryByText('« Ça reste solide ! »')).not.toBeInTheDocument());
+  });
+
   it('une séance d’ami : ni RPE ni 1RM par exercice, et un commentaire s’ajoute', async () => {
     render(<FriendsDemo />);
     click(/Full body/);

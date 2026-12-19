@@ -92,6 +92,7 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async remove(id) { relation(id, 'none'); },
       async like(post) { change(post, (p) => ({ ...p, likedBy: p.likedBy.includes('Toi') ? p.likedBy.filter((u) => u !== 'Toi') : [...p.likedBy, 'Toi'] })); },
       async comment(post, text) { change(post, (p) => ({ ...p, comments: [...p.comments, { userId: 'Toi', text, at: Date.now() }] })); },
+      async removeComment(post, c) { change(post, (p) => ({ ...p, comments: p.comments.filter((x) => !(x.userId === c.userId && x.at === c.at)) })); },
       async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
       async friendsOf(id) { return ['Toi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
     };
