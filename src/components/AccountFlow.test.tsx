@@ -515,6 +515,7 @@ describe('parcours de compte', () => {
         pseudo: 'Neuve', appVersion: '1.130', accountAgeDays: 12, lastSeen: '2026-12-18T10:00:00Z', opens30d: 10, activeDays30d: 6,
         weekdays: { '2': 5 }, hours: { '18': 6 }, features: [{ name: 'tab_view', detail: 'stats', count: 4 }],
         sessionsStarted: 5, sessionsSaved: 4, sessionsAbandoned: 1,
+        programs: [{ name: '5/3/1', sessions: 9 }, { name: 'Full body', sessions: 2 }],
       }] }),
     });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
@@ -528,6 +529,19 @@ describe('parcours de compte', () => {
     expect(habits).toHaveTextContent('10 ouvertures sur 6 jours · surtout le mardi, vers 18 h');
     expect(habits).toHaveTextContent('abandonnées : 1');
     expect(habits).toHaveTextContent('Onglet Stats ×4');
+    expect(habits).toHaveTextContent('Programmes : 2 programmes : 5/3/1 ×9 · Full body ×2');
+    // un seul nombre de séances (celui du compte), plus de « sur le téléphone »
+    expect(screen.getAllByText('Séances : 1')).toHaveLength(3);
+    expect(screen.queryByText(/sur le téléphone/)).not.toBeInTheDocument();
+    // faux logs d'exemple : visibles sur demande, clairement signalés, réversibles
+    expect(habits).not.toHaveTextContent('(exemple)');
+    click('Voir un exemple avec de faux logs');
+    expect(habits).toHaveTextContent('Camille (exemple)');
+    expect(habits).toHaveTextContent('Exemple avec des personnes fictives');
+    expect(habits).not.toHaveTextContent('Neuve');
+    click('Revenir aux vraies données');
+    expect(habits).toHaveTextContent('Neuve');
+    expect(habits).not.toHaveTextContent('(exemple)');
   });
 
   it('plus d’écran de restauration ; sans envoi noté, jamais « Tout est sauvegardé »', async () => {

@@ -1,5 +1,5 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
-import { latestVersion, isOutdated, usagePattern, featureLabel } from '@/lib/adminHabits';
+import { latestVersion, isOutdated, usagePattern, featureLabel, demoHabits, programsLabel } from '@/lib/adminHabits';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
@@ -273,6 +273,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const [adminHabits, setAdminHabits] = useState<UserHabits[] | null>(null);
+  const [habitsDemo, setHabitsDemo] = useState(false);
   const [adminStats, setAdminStats] = useState<UsageStats | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
   const uploadRunning = useRef(false);
@@ -698,7 +699,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
                   </p>
                 </div>
                 <div aria-hidden="true" className="h-1.5 rounded-full bg-border overflow-hidden"><div className={`h-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
-                <p className="text-xs text-muted-foreground">Séances : {u.declaredSessionCount ?? '?'} sur le téléphone, {u.cloudSessionCount} dans le cloud</p>
+                <p className="text-xs text-muted-foreground">Séances : {u.cloudSessionCount}</p>
                 <div className="text-xs text-muted-foreground">
                   <p>Inscrit le {formatWhen(u.createdAt)}</p>
                   <p>Dernière ouverture : {u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && <span className="text-foreground"> · {formatAgo(u.lastSeenAt)}</span>}</p>
@@ -737,15 +738,19 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             </p>
           </section>
         )}
-        {adminHabits && adminHabits.length > 0 && (
+        {adminHabits && (
           <section aria-label="Habitudes" className="flex flex-col gap-2">
             <h2 className="text-base font-semibold text-foreground">Habitudes · 30 derniers jours</h2>
+            {habitsDemo && <p className="text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
+            {!habitsDemo && adminHabits.length === 0 && <p className="text-sm text-muted-foreground">Rien d’enregistré pour l’instant.</p>}
+            <button type="button" className={linkBtn} onClick={() => setHabitsDemo((v) => !v)}>{habitsDemo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}</button>
             <ul className="flex flex-col gap-2">
-              {adminHabits.map((h) => (
+              {(habitsDemo ? demoHabits() : adminHabits).map((h) => (
                 <li key={h.pseudo} className="glass-card p-3 text-xs flex flex-col gap-1">
                   <p className="text-sm font-semibold text-foreground">{h.pseudo}{h.appVersion && <span className="font-normal text-muted-foreground"> · v{h.appVersion}</span>}</p>
                   <p className="text-muted-foreground">{h.opens30d} ouverture{h.opens30d > 1 ? 's' : ''} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''} · {usagePattern(h)}</p>
                   <p className="text-muted-foreground">Séances commencées : {h.sessionsStarted} · enregistrées : {h.sessionsSaved}{h.sessionsAbandoned > 0 && <span className="text-warning"> · abandonnées : {h.sessionsAbandoned}</span>}</p>
+                  <p className="text-muted-foreground">Programmes : {programsLabel(h.programs)}</p>
                   {h.features.length > 0 && <p className="text-muted-foreground">{h.features.map((f) => `${featureLabel(f.name, f.detail)} ×${f.count}`).join(' · ')}</p>}
                 </li>
               ))}

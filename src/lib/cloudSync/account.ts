@@ -180,6 +180,8 @@ export interface UserHabits {
   hours: Record<string, number>;
   features: { name: string; detail: string | null; count: number }[];
   sessionsStarted: number; sessionsSaved: number; sessionsAbandoned: number;
+  /** Programmes différents de la personne, avec le nombre de séances de chacun (le plus fait en premier). */
+  programs: { name: string; sessions: number }[];
 }
 
 /** Un événement d'usage : un nom court et un détail court, jamais de contenu de séance. */
@@ -497,6 +499,16 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       const { data, error } = await c.rpc('admin_user_habits');
       if (error || !data) return fail('Habitudes indisponibles.');
       const rows = ((data as Record<string, any>).people ?? []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+      // Programmes par personne : un échec ici n'empêche jamais d'afficher le reste.
+      const programsByPseudo = new Map<string, { name: string; sessions: number }[]>();
+      try {
+        const { data: progs, error: progsError } = await c.rpc('admin_user_programs');
+        if (!progsError && Array.isArray(progs)) {
+          for (const p of progs as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
+            programsByPseudo.set(String(p.pseudo), ((p.programs ?? []) as Record<string, any>[]).map((g) => ({ name: String(g.name), sessions: Number(g.sessions) }))); // eslint-disable-line @typescript-eslint/no-explicit-any
+          }
+        }
+      } catch { /* sans importance */ }
       const nums = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)]));
       return ok(rows.map((r) => ({
         pseudo: String(r.pseudo), appVersion: r.app_version ?? null, accountAgeDays: Number(r.account_age_days ?? 0), lastSeen: r.last_seen ?? null,
@@ -504,6 +516,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         weekdays: nums(r.weekdays), hours: nums(r.hours),
         features: ((r.features ?? []) as Record<string, any>[]).map((f) => ({ name: String(f.name), detail: f.detail ?? null, count: Number(f.count) })), // eslint-disable-line @typescript-eslint/no-explicit-any
         sessionsStarted: Number(r.sessions_started ?? 0), sessionsSaved: Number(r.sessions_saved ?? 0), sessionsAbandoned: Number(r.sessions_abandoned ?? 0),
+        programs: programsByPseudo.get(String(r.pseudo)) ?? [],
       })));
     }),
     trackEvents: (events) => guard(async (c) => {

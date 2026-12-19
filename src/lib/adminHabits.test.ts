@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compareVersions, latestVersion, isOutdated, usagePattern, featureLabel } from './adminHabits';
+import { compareVersions, latestVersion, isOutdated, usagePattern, featureLabel, programsLabel, demoHabits } from './adminHabits';
 
 describe('versions', () => {
   it('compare nombre par nombre, pas en texte', () => {
@@ -25,6 +25,16 @@ describe('habitudes', () => {
   });
   it('ne conclut rien avec moins de 3 ouvertures', () => {
     expect(usagePattern({ opens30d: 2, weekdays: { '1': 2 }, hours: { '9': 2 } })).toBe('pas encore assez d’ouvertures');
+  });
+  it('résume les programmes avec le nombre de séances de chacun', () => {
+    expect(programsLabel([{ name: '5/3/1', sessions: 9 }, { name: 'Full body', sessions: 2 }])).toBe('2 programmes : 5/3/1 ×9 · Full body ×2');
+    expect(programsLabel([{ name: 'PPL', sessions: 4 }])).toBe('1 programme : PPL ×4');
+    expect(programsLabel([])).toBe('aucun programme');
+  });
+  it('l’exemple fictif est toujours marqué comme tel', () => {
+    const demo = demoHabits();
+    expect(demo.length).toBeGreaterThan(1);
+    expect(demo.every((h) => h.pseudo.includes('(exemple)'))).toBe(true);
   });
   it('écrit les fonctions en français', () => {
     expect(featureLabel('tab_view', 'stats')).toBe('Onglet Stats');
