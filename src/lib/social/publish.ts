@@ -231,6 +231,8 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joine
     muscuGoal: data.weeklyGoal,
     cardioGoal: data.cardioWeeklyGoal ?? 0,
     ...(joined ? { joined } : {}),
+    ...(data.profileIcon ? { icon: data.profileIcon } : {}),
+    ...(data.profileColor ? { iconColor: data.profileColor } : {}),
     sessions: data.sessions.length + cardio.length,
     tonnage: Math.round(tonnage),
     distanceKm: Math.round(cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0) * 10) / 10,

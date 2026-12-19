@@ -75,7 +75,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
     const persons: Person[] = people.map((p) => ({
       id: p.user_id, name: p.user_id === id ? 'Toi' : p.pseudo, pseudo: p.user_id === id ? p.pseudo : undefined, friendCount: Number(p.friend_count), relation: relation(p.user_id),
       stats: stats.find((s) => s.user_id === p.user_id)?.data,
-    }));
+    })).map((p) => (p.stats?.icon ? { ...p, icon: p.stats.icon, iconColor: p.stats.iconColor } : p));
     const same = (post: PostRow) => (x: Ref) => x.post_user === post.user_id && x.post_id === post.id;
     const feed: Post[] = posts.map((p) => {
       const hearts = likes.filter(same(p));

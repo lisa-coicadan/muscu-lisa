@@ -34,6 +34,9 @@ export interface Stats {
   cardioGoal: number;
   /** Jour de création du compte (AAAA-MM-JJ) : le classement ne compte personne avant son arrivée. */
   joined?: string;
+  /** Icône et couleur de profil choisies (visibles par les amis). */
+  icon?: string;
+  iconColor?: string;
   sessions: number;
   tonnage: number;
   distanceKm: number;

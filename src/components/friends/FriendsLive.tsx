@@ -73,7 +73,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
       if (live) await refresh();
     })().catch(() => { if (live && !readCache()) setState('error'); });
     return () => { live = false; };
-  }, [service, refresh, pins, data.sessions, data.cardioSessions]);
+  }, [service, refresh, pins, data.sessions, data.cardioSessions, data.profileIcon, data.profileColor]);
 
   const actions = useMemo<SocialActions | null>(() => {
     if (!service) return null;

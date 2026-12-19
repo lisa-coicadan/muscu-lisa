@@ -14,6 +14,11 @@ const data: AppData = {
 };
 
 describe('ce qui est publié aux amis', () => {
+  it('l\'icône et la couleur de profil sont publiées, et absentes quand rien n\'est choisi', () => {
+    expect(buildStats({ ...data, profileIcon: 'bear', profileColor: 'red' })).toMatchObject({ icon: 'bear', iconColor: 'red' });
+    expect(Object.keys(buildStats(data))).not.toContain('icon');
+  });
+
   it('jamais de notes, ressenti, RPE ni poids du corps', () => {
     const text = JSON.stringify([buildPosts(data), buildStats(data)]);
     expect(text).not.toMatch(/genou|fragile|feeling|difficulty|rpe|61\.7|61,7/i);
