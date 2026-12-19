@@ -333,11 +333,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               const who = person(c.userId);
               return (
                 <li key={i} className="flex items-start gap-2 animate-slide-up">
-                  <Avatar who={who} small />
-                  <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
-                    <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
-                    <p className="break-words text-sm text-foreground">« {c.text} »</p>
-                  </div>
+                  <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="flex min-w-0 items-start gap-2 text-left">
+                    <Avatar who={who} small />
+                    <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
+                      <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
+                      <p className="break-words text-sm text-foreground">« {c.text} »</p>
+                    </div>
+                  </button>
                   {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
                     <button type="button" aria-label="Supprimer ce commentaire" onClick={() => run(actions.removeComment!(post, c))}
                       className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>
@@ -860,7 +862,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <div role="dialog" aria-modal="true" aria-label="Qui a aimé" className="popup-card" onClick={(e) => e.stopPropagation()}>
             <h3 className="popup-title">Qui a aimé</h3>
             <div className="max-h-[50dvh] overflow-y-auto">
-              {model.posts.find((p) => postKey(p) === likersOf)?.likedBy.map((u) => <Row key={u} who={person(u)} />)}
+              {model.posts.find((p) => postKey(p) === likersOf)?.likedBy.map((u) => <Row key={u} who={person(u)} onOpen={() => { setLikersOf(undefined); openProfile(person(u)); }} />)}
             </div>
             <div className="popup-actions"><button type="button" className="popup-quiet" onClick={() => setLikersOf(undefined)}>Fermer</button></div>
           </div>

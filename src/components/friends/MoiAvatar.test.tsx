@@ -67,4 +67,10 @@ describe('onglet Moi : icône de profil', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ta séance/ }));
     expect(onOpenMe).toHaveBeenCalled();
   });
+
+  it('toucher un commentaire ou une personne qui a aimé ouvre son profil', () => {
+    render(<FriendsDemo withMe myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Profil de Alix' })[0]);
+    expect(screen.getByRole('heading', { name: 'Alix' })).toBeInTheDocument();
+  });
 });
