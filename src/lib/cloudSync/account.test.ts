@@ -186,7 +186,7 @@ describe('service de compte', () => {
       // la date de dernière sauvegarde du profil est mise à jour après un envoi vérifié
       expect(updates.some((u) => (u as Record<string, unknown>).last_sync_at === NOW.toISOString())).toBe(true);
       // espace admin : le nombre de séances du téléphone suit chaque envoi
-      expect(updates[updates.length - 1]).toEqual({ declared_session_count: 1, last_sync_at: NOW.toISOString() });
+      expect(updates[updates.length - 1]).toEqual({ declared_session_count: 1, app_version: '1.99', last_sync_at: NOW.toISOString() });
     } finally { vi.unstubAllGlobals(); }
   });
   it('écart avec le cloud : le nombre du téléphone est noté, pas la date de sauvegarde', async () => {
@@ -194,7 +194,7 @@ describe('service de compte', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 201, headers: { 'content-range': '*/5' } })));
     try {
       await make(client, { getItem: () => null, setItem: () => {} }).sync({ ...DEFAULT_APP_DATA, sessions: [{ id: 's1', date: '2026-11-01', workoutTypeId: 't', workoutTypeName: 'Push', sets: [], startTime: 1 }] });
-      expect(updates).toEqual([{ declared_session_count: 1 }]);
+      expect(updates).toEqual([{ declared_session_count: 1, app_version: '1.99' }]);
     } finally { vi.unstubAllGlobals(); }
   });
   it('envoi sans session : erreur claire, aucun appel réseau', async () => {
@@ -264,6 +264,40 @@ describe('journal d’erreurs et statistiques admin (service)', () => {
     const { client } = clientWith({ insertError: { message: 'too many errors' } });
     const r = await make(client).reportError({ message: 'x' });
     expect(r.ok).toBe(false);
+  });
+
+  it('trackEvents écrit dans app_events avec la version, en coupant le détail', async () => {
+    const { client, inserts } = clientWith({});
+    const r = await make(client).trackEvents!([{ name: 'tab_view', detail: 'x'.repeat(100) }, { name: 'app_open' }]);
+    expect(r.ok).toBe(true);
+    const rows = inserts[0].row as unknown as Record<string, unknown>[];
+    expect(inserts[0].table).toBe('app_events');
+    expect(rows).toHaveLength(2);
+    expect((rows[0].detail as string).length).toBe(60);
+    expect(rows[1].detail).toBeNull();
+    expect(rows[0].app_version).toBe('1.99');
+  });
+
+  it('trackEvents ne fait rien sans événement et échoue sans bruit si le serveur refuse', async () => {
+    const empty = clientWith({});
+    expect((await make(empty.client).trackEvents!([])).ok).toBe(true);
+    expect(empty.inserts).toHaveLength(0);
+    const refused = clientWith({ insertError: { message: 'too many events' } });
+    expect((await make(refused.client).trackEvents!([{ name: 'app_open' }])).ok).toBe(false);
+  });
+
+  it('adminUserHabits traduit la réponse du serveur', async () => {
+    const { client } = clientWith({ rpcData: { people: [{
+      pseudo: 'Marie', app_version: '2.5', account_age_days: 12, last_seen: '2026-12-18T10:00:00Z', opens_30d: 9, active_days_30d: 6,
+      weekdays: { '2': 4 }, hours: { '18': 5 }, features: [{ name: 'tab_view', detail: 'stats', count: 3 }],
+      sessions_started: 5, sessions_saved: 4, sessions_abandoned: 1,
+    }] } });
+    const r = await make(client).adminUserHabits!();
+    expect(r.ok).toBe(true);
+    const h = (r as { value: { pseudo: string; appVersion: string; opens30d: number; hours: Record<string, number>; sessionsAbandoned: number; features: { count: number }[] }[] }).value[0];
+    expect(h).toMatchObject({ pseudo: 'Marie', appVersion: '2.5', opens30d: 9, sessionsAbandoned: 1 });
+    expect(h.hours['18']).toBe(5);
+    expect(h.features[0].count).toBe(3);
   });
 
   it('adminUsageStats traduit la réponse du serveur', async () => {

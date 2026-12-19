@@ -454,7 +454,7 @@ describe('parcours de compte', () => {
       adminListUsers: async () => ({ ok: true, value: [] }),
       adminUsageStats: async () => ({ ok: true, value: {
         accounts: 3, withSessions: 2, active7d: 2, active30d: 2, sessionsTotal: 14, cardioTotal: 1, avgSetsPerSession: 18.5, avgMinutesPerSession: 62,
-        perWeek: [], programs: [{ name: '5/3/1', sessions: 9 }], topExercises: [{ name: 'Squat', sets: 40, people: 2 }],
+        perWeek: [], topExercises: [{ name: 'Squat', sets: 40, people: 2 }],
         modes: [{ mode: 'simple', people: 1 }, { mode: 'complete', people: 2 }], versions: [{ version: '2.30.0', people: 3 }],
         people: [{ pseudo: 'Marie', sessions: 9, sessions30d: 6, lastSession: '2026-12-17' }],
       } }),
@@ -470,7 +470,7 @@ describe('parcours de compte', () => {
     const usage = await screen.findByRole('region', { name: 'Usage' });
     expect(usage).toHaveTextContent('Marie');
     expect(usage).toHaveTextContent('9 séances');
-    expect(usage).toHaveTextContent('5/3/1');
+    expect(usage).not.toHaveTextContent('Programmes'); // noms de programmes retirés à la demande de Lisa
     expect(usage).toHaveTextContent('Squat');
     expect(usage).toHaveTextContent('Simple 1 · Complet 2');
     const errors = screen.getByRole('region', { name: 'Erreurs' });
@@ -504,6 +504,30 @@ describe('parcours de compte', () => {
     expect(await screen.findByText('Ami')).toBeInTheDocument();
     expect(screen.getByText('sauvegarde à jour')).toBeInTheDocument();
     expect(screen.getByText('ami@ex.fr')).toBeInTheDocument();
+  });
+
+  it('espace admin : version de chacun, retard signalé, habitudes sur 30 jours', async () => {
+    const user = (n: string, appVersion: string | null) => ({ userId: n, email: `${n}@ex.fr`, pseudo: n, createdAt: '2026-12-01T10:00:00Z', importCompletedAt: '2026-12-01T10:05:00Z', lastSyncAt: '2026-12-02T10:00:00Z', declaredSessionCount: 1, cloudSessionCount: 1, appVersion, lastSeenAt: null });
+    const svc = signedIn({
+      isAdmin: async () => true,
+      adminListUsers: async () => ({ ok: true, value: [user('Neuve', '1.130'), user('Vieille', '1.99'), user('Inconnue', null)] }),
+      adminUserHabits: async () => ({ ok: true, value: [{
+        pseudo: 'Neuve', appVersion: '1.130', accountAgeDays: 12, lastSeen: '2026-12-18T10:00:00Z', opens30d: 10, activeDays30d: 6,
+        weekdays: { '2': 5 }, hours: { '18': 6 }, features: [{ name: 'tab_view', detail: 'stats', count: 4 }],
+        sessionsStarted: 5, sessionsSaved: 4, sessionsAbandoned: 1,
+      }] }),
+    });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    expect(await screen.findByText('Dernière version : v1.130 · 2 personnes en retard')).toBeInTheDocument();
+    expect(screen.getByText('Version v1.130')).toBeInTheDocument();
+    expect(screen.getByText(/Version v1\.99 · en retard \(dernière : v1\.130\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Version inconnue · en retard/)).toBeInTheDocument();
+    const habits = screen.getByRole('region', { name: 'Habitudes' });
+    expect(habits).toHaveTextContent('10 ouvertures sur 6 jours · surtout le mardi, vers 18 h');
+    expect(habits).toHaveTextContent('abandonnées : 1');
+    expect(habits).toHaveTextContent('Onglet Stats ×4');
   });
 
   it('plus d’écran de restauration ; sans envoi noté, jamais « Tout est sauvegardé »', async () => {

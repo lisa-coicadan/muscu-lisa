@@ -1,3 +1,4 @@
+import { trackUsage } from '@/lib/usageLog';
 import DurationWheels from './DurationWheels';
 import { currentChannel } from '@/lib/appChannel';
 import { readAppVersion } from '@/lib/appVersion';
@@ -709,6 +710,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   };
 
   const startWorkout = (type: WorkoutType) => {
+    trackUsage('session_start');
     announceSessionStart();
     setsBeforeTestRef.current = {};
     const pains = countRecentPain([...data.sessions, ...(data.cardioSessions || [])], new Date().toISOString().split('T')[0]);

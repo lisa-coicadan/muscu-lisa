@@ -147,6 +147,8 @@ export interface AdminUser {
   lastSyncAt: string | null;
   declaredSessionCount: number | null;
   cloudSessionCount: number;
+  appVersion: string | null;
+  lastSeenAt: string | null;
 }
 
 /** Chiffres d'usage regroupés (fonction admin_usage_stats) : jamais le contenu d'une séance. */
@@ -155,7 +157,6 @@ export interface UsageStats {
   sessionsTotal: number; cardioTotal: number;
   avgSetsPerSession: number | null; avgMinutesPerSession: number | null;
   perWeek: { week: string; sessions: number; people: number }[];
-  programs: { name: string; sessions: number }[];
   topExercises: { name: string; sets: number; people: number }[];
   modes: { mode: string; people: number }[];
   versions: { version: string; people: number }[];
@@ -168,6 +169,21 @@ export interface ErrorLog {
   groups: { message: string; times: number; people: string[]; lastSeen: string; versions: string[] }[];
   recent: { createdAt: string; pseudo: string; appVersion: string | null; screen: string | null; message: string; userAgent: string }[];
 }
+
+/** Habitudes d'une personne sur 30 jours (fonction admin_user_habits) : jamais de contenu de séance. */
+export interface UserHabits {
+  pseudo: string; appVersion: string | null; accountAgeDays: number; lastSeen: string | null;
+  opens30d: number; activeDays30d: number;
+  /** Ouvertures par jour de la semaine (1 = lundi … 7 = dimanche), heure de Paris. */
+  weekdays: Record<string, number>;
+  /** Ouvertures par heure (0 à 23), heure de Paris. */
+  hours: Record<string, number>;
+  features: { name: string; detail: string | null; count: number }[];
+  sessionsStarted: number; sessionsSaved: number; sessionsAbandoned: number;
+}
+
+/** Un événement d'usage : un nom court et un détail court, jamais de contenu de séance. */
+export interface UsageEvent { name: string; detail?: string }
 
 export interface ErrorReport { message: string; stack?: string; screen?: string; userAgent?: string }
 
@@ -220,6 +236,9 @@ export interface CloudAccountService {
   adminListUsers(): Promise<Result<AdminUser[]>>;
   adminUsageStats(): Promise<Result<UsageStats>>;
   adminErrorLog(): Promise<Result<ErrorLog>>;
+  adminUserHabits?(): Promise<Result<UserHabits[]>>;
+  /** Journal d'usage : envoie des événements, et note la version actuelle de l'appli sur le profil. */
+  trackEvents?(events: UsageEvent[]): Promise<Result>;
   /** Enregistre une erreur au nom du compte connecté (échoue sans bruit : un journal ne doit jamais gêner l'app). */
   reportError(report: ErrorReport): Promise<Result>;
 }
@@ -390,6 +409,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
           try {
             await c.from('profiles').update({
               declared_session_count: checked.local.sessions + checked.local.cardio,
+              ...(deps.appVersion ? { app_version: deps.appVersion.slice(0, 40) } : {}),
               ...(verified ? { last_sync_at: now().toISOString() } : {}),
             }).eq('user_id', userId);
           } catch { /* sans importance */ }
@@ -441,6 +461,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         createdAt: r.created_at as string, importCompletedAt: (r.import_completed_at as string) ?? null,
         lastSyncAt: (r.last_sync_at as string) ?? null, declaredSessionCount: (r.declared_session_count as number) ?? null,
         cloudSessionCount: Number(r.cloud_session_count ?? 0),
+        appVersion: (r.app_version as string) ?? null, lastSeenAt: (r.last_seen_at as string) ?? null,
       })));
     }),
     adminUsageStats: () => guard(async (c) => {
@@ -455,7 +476,6 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         avgSetsPerSession: d.avg_sets_per_session == null ? null : Number(d.avg_sets_per_session),
         avgMinutesPerSession: d.avg_minutes_per_session == null ? null : Number(d.avg_minutes_per_session),
         perWeek: list('per_week').map((w) => ({ week: String(w.week), sessions: Number(w.sessions), people: Number(w.people) })),
-        programs: list('programs').map((x) => ({ name: String(x.name), sessions: Number(x.sessions) })),
         topExercises: list('top_exercises').map((x) => ({ name: String(x.name), sets: Number(x.sets), people: Number(x.people) })),
         modes: list('modes').map((x) => ({ mode: String(x.mode), people: Number(x.people) })),
         versions: list('versions').map((x) => ({ version: String(x.version), people: Number(x.people) })),
@@ -472,6 +492,27 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         groups: list('groups').map((g) => ({ message: String(g.message), times: Number(g.times), people: (g.people ?? []) as string[], lastSeen: String(g.last_seen), versions: (g.versions ?? []) as string[] })),
         recent: list('recent').map((r) => ({ createdAt: String(r.created_at), pseudo: String(r.pseudo), appVersion: r.app_version ?? null, screen: r.screen ?? null, message: String(r.message), userAgent: String(r.user_agent ?? '') })),
       });
+    }),
+    adminUserHabits: () => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_user_habits');
+      if (error || !data) return fail('Habitudes indisponibles.');
+      const rows = ((data as Record<string, any>).people ?? []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const nums = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)]));
+      return ok(rows.map((r) => ({
+        pseudo: String(r.pseudo), appVersion: r.app_version ?? null, accountAgeDays: Number(r.account_age_days ?? 0), lastSeen: r.last_seen ?? null,
+        opens30d: Number(r.opens_30d ?? 0), activeDays30d: Number(r.active_days_30d ?? 0),
+        weekdays: nums(r.weekdays), hours: nums(r.hours),
+        features: ((r.features ?? []) as Record<string, any>[]).map((f) => ({ name: String(f.name), detail: f.detail ?? null, count: Number(f.count) })), // eslint-disable-line @typescript-eslint/no-explicit-any
+        sessionsStarted: Number(r.sessions_started ?? 0), sessionsSaved: Number(r.sessions_saved ?? 0), sessionsAbandoned: Number(r.sessions_abandoned ?? 0),
+      })));
+    }),
+    trackEvents: (events) => guard(async (c) => {
+      if (events.length === 0) return ok(undefined);
+      const version = deps.appVersion?.slice(0, 40) ?? null;
+      const { error } = await c.from('app_events').insert(events.slice(0, 20).map((e) => ({ name: e.name, detail: e.detail?.slice(0, 60) ?? null, app_version: version })));
+      // Version à jour pour « qui est à quelle version » : jamais bloquant.
+      if (!error && version) { try { const { data: u } = await c.auth.getUser(); if (u.user) await c.from('profiles').update({ app_version: version }).eq('user_id', u.user.id); } catch { /* sans importance */ } }
+      return error ? fail('Événement non enregistré.') : ok(undefined);
     }),
     reportError: (r) => guard(async (c) => {
       const { error } = await c.from('app_errors').insert({

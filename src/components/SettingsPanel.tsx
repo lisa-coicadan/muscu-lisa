@@ -1,3 +1,4 @@
+import { trackUsage } from '@/lib/usageLog';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { AppData, WorkoutType, Exercise, ExerciseMethod, ExerciseEquipment, EQUIPMENT_LABELS, Program, WORKOUT_COLORS, BodyWeightLog, DEFAULT_APP_DATA, Gender, DeloadType, DeloadIntensity } from '@/lib/types';
 import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
@@ -110,6 +111,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
       onUpdateData({ experienceMode: mode, workoutTypes: restoreMethods(data.workoutTypes, data.methodsBackup), methodsBackup: undefined });
     }
     setExperienceMode(mode);
+    trackUsage('mode_change', mode);
   };
   const [weeklyGoal, setWeeklyGoal] = useState(data.weeklyGoal);
   const [cardioWeeklyGoal, setCardioWeeklyGoal] = useState(data.cardioWeeklyGoal ?? 2);

@@ -1,3 +1,4 @@
+import { trackUsage } from '@/lib/usageLog';
 import SkippedWork from './SkippedWork';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
@@ -412,6 +413,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // --- Share as image via canvas ---
   // Dessin et calculs dans src/lib/shareCard.ts (story 9:16 : gros tonnage, 3 chiffres, temps forts).
   const handleShare = async () => {
+    trackUsage('share_image');
     const raw = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     // Prefer the pre-loaded logo (see the mount effect above) so there is no `await` at
     // all before the canvas is built — only fall back to loading it here (a real async

@@ -1,4 +1,5 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
+import { latestVersion, isOutdated, usagePattern, featureLabel } from '@/lib/adminHabits';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
@@ -17,7 +18,7 @@ import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
-  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
+  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type UserHabits, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -271,6 +272,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const fileRef = useRef<HTMLInputElement>(null);
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
+  const [adminHabits, setAdminHabits] = useState<UserHabits[] | null>(null);
   const [adminStats, setAdminStats] = useState<UsageStats | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
   const uploadRunning = useRef(false);
@@ -565,7 +567,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!r.ok) { setMessage(errMsg(r)); return; }
     setAdminUsers((r as { value: AdminUser[] }).value);
     // Usage et erreurs : un échec ici n'empêche jamais d'ouvrir la liste des inscrits.
-    const [stats, errors] = await Promise.all([svc.adminUsageStats?.().catch(() => null), svc.adminErrorLog?.().catch(() => null)]);
+    const [stats, errors, habits] = await Promise.all([svc.adminUsageStats?.().catch(() => null), svc.adminErrorLog?.().catch(() => null), svc.adminUserHabits?.().catch(() => null)]);
+    setAdminHabits(habits && habits.ok ? (habits as { value: UserHabits[] }).value : null);
     setAdminStats(stats && stats.ok ? (stats as { value: UsageStats }).value : null);
     setAdminErrors(errors && errors.ok ? (errors as { value: ErrorLog }).value : null);
     setView('admin');
@@ -666,6 +669,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       status: !u.importCompletedAt ? 'compte créé' : u.declaredSessionCount != null && u.cloudSessionCount === u.declaredSessionCount ? 'sauvegarde à jour' : 'à vérifier',
     }));
     const toCheck = users.filter((u) => u.status === 'à vérifier').length;
+    const latest = latestVersion(users.map((u) => u.appVersion));
+    const behind = users.filter((u) => isOutdated(u.appVersion, latest)).length;
     return (
       <Shell title="Espace admin" plain>
         <p className="text-sm text-muted-foreground">Jamais le contenu des séances.</p>
@@ -673,6 +678,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <p className="rounded-xl border border-border bg-card p-3 text-sm text-foreground"><span className="block text-2xl font-bold text-accent-blue">{users.length}</span>inscrit{users.length > 1 ? 's' : ''}</p>
           <p className="rounded-xl border border-border bg-card p-3 text-sm text-foreground"><span className="block text-2xl font-bold text-warning">{toCheck}</span>à vérifier</p>
         </div>
+        {latest && <p className="text-xs text-muted-foreground">Dernière version : v{latest} · {behind === 0 ? 'tout le monde est à jour' : `${behind} personne${behind > 1 ? 's' : ''} en retard`}</p>}
         <ul className="flex flex-col gap-2">
           {users.map((u) => {
             const ok = u.status === 'sauvegarde à jour';
@@ -683,6 +689,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
                   <div className="min-w-0">
                     <p className="font-semibold text-foreground">{u.pseudo || '(sans pseudo)'}</p>
                     <p className="text-muted-foreground break-all">{u.email}</p>
+                    <p className={`text-xs ${isOutdated(u.appVersion, latest) ? 'text-warning' : 'text-muted-foreground'}`}>
+                      Version {u.appVersion ? `v${u.appVersion}` : 'inconnue'}{isOutdated(u.appVersion, latest) && ` · en retard (dernière : v${latest})`}
+                    </p>
                   </div>
                   <p className="shrink-0 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <span aria-hidden="true" className={`h-2 w-2 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
@@ -692,6 +701,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
                 <p className="text-xs text-muted-foreground">Séances : {u.declaredSessionCount ?? '?'} sur le téléphone, {u.cloudSessionCount} dans le cloud</p>
                 <div className="text-xs text-muted-foreground">
                   <p>Inscrit le {formatWhen(u.createdAt)}</p>
+                  <p>Dernière ouverture : {u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && <span className="text-foreground"> · {formatAgo(u.lastSeenAt)}</span>}</p>
                   <p>Dernière sauvegarde : {formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && <span className="text-foreground"> · {formatAgo(u.lastSyncAt)}</span>}</p>
                 </div>
               </li>
@@ -716,12 +726,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
               ))}
               {adminStats.people.length === 0 && <p className="text-muted-foreground">Aucune séance enregistrée.</p>}
             </div>
-            {adminStats.programs.length > 0 && (
-              <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
-                <p className="font-semibold text-foreground">Programmes</p>
-                {adminStats.programs.map((x) => <p key={x.name} className="flex justify-between gap-2 text-muted-foreground"><span className="text-foreground">{x.name}</span><span>{x.sessions}</span></p>)}
-              </div>
-            )}
             {adminStats.topExercises.length > 0 && (
               <div className="glass-card p-3 text-xs flex flex-col gap-1.5">
                 <p className="font-semibold text-foreground">Exercices les plus faits</p>
@@ -731,6 +735,21 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <p className="text-xs text-muted-foreground">
               Mode : {adminStats.modes.map((m) => `${m.mode === 'simple' ? 'Simple' : 'Complet'} ${m.people}`).join(' · ') || '?'} · Versions : {adminStats.versions.map((v) => `${v.version} (${v.people})`).join(', ') || '?'}
             </p>
+          </section>
+        )}
+        {adminHabits && adminHabits.length > 0 && (
+          <section aria-label="Habitudes" className="flex flex-col gap-2">
+            <h2 className="text-base font-semibold text-foreground">Habitudes · 30 derniers jours</h2>
+            <ul className="flex flex-col gap-2">
+              {adminHabits.map((h) => (
+                <li key={h.pseudo} className="glass-card p-3 text-xs flex flex-col gap-1">
+                  <p className="text-sm font-semibold text-foreground">{h.pseudo}{h.appVersion && <span className="font-normal text-muted-foreground"> · v{h.appVersion}</span>}</p>
+                  <p className="text-muted-foreground">{h.opens30d} ouverture{h.opens30d > 1 ? 's' : ''} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''} · {usagePattern(h)}</p>
+                  <p className="text-muted-foreground">Séances commencées : {h.sessionsStarted} · enregistrées : {h.sessionsSaved}{h.sessionsAbandoned > 0 && <span className="text-warning"> · abandonnées : {h.sessionsAbandoned}</span>}</p>
+                  {h.features.length > 0 && <p className="text-muted-foreground">{h.features.map((f) => `${featureLabel(f.name, f.detail)} ×${f.count}`).join(' · ')}</p>}
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         {adminErrors && (
