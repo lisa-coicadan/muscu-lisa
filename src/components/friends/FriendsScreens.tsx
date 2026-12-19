@@ -1,7 +1,7 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
-import { MutableRefObject, ReactNode, useEffect, useState } from 'react';
+import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import ProfileAvatar from '@/components/ProfileAvatar';
@@ -35,11 +35,20 @@ const colorOf = (id: string) => COLORS[[...id].reduce((n, c) => n + c.charCodeAt
 const tonnes = (kg: number) => (kg >= 10000 ? `${Math.round(kg / 1000)} t` : `${kg.toLocaleString('fr-FR')} kg`);
 const postKey = (p: Post) => `${p.userId}/${p.id}`;
 
-const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?: boolean }) => (
-  <span aria-hidden="true" className={`shrink-0 rounded-full grid place-items-center font-bold ${colorOf(who.id)} ${big ? 'h-20 w-20 text-3xl' : mini ? 'h-8 w-8 text-xs' : 'h-11 w-11'}`}>
-    {who.name[0]?.toUpperCase()}
-  </span>
-);
+// Mon icône de profil, partagée avec tous les Avatar de l'écran (les amis gardent leur initiale).
+const MyAvatarContext = createContext<{ icon?: string; color?: string } | null>(null);
+
+const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?: boolean }) => {
+  const mine = useContext(MyAvatarContext);
+  if (mine && who.relation === 'me') {
+    return <span className="shrink-0"><ProfileAvatar icon={mine.icon} name={who.name} color={mine.color} size={big ? 80 : mini ? 32 : 44} /></span>;
+  }
+  return (
+    <span aria-hidden="true" className={`shrink-0 rounded-full grid place-items-center font-bold ${colorOf(who.id)} ${big ? 'h-20 w-20 text-3xl' : mini ? 'h-8 w-8 text-xs' : 'h-11 w-11'}`}>
+      {who.name[0]?.toUpperCase()}
+    </span>
+  );
+};
 
 // Médaille or, argent, bronze pour les trois premiers ; un simple numéro ensuite.
 const MEDALS = ['text-[#f5c542]', 'text-[#c9d1dc]', 'text-[#d08a4e]'];
@@ -457,7 +466,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const open = () => go({ name: 'session', post: postKey(post) });
         return (
           <div key={postKey(post)} className={`${card} mt-3 p-4 ${who.relation === 'me' ? '!border-accent-blue/60 !bg-accent-blue/10' : ''}`}>
-            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
+            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={() => go({ name: 'profile', who: who.id })} /></div>
             <button type="button" onClick={open} className="w-full text-left">
               <b className="block text-lg text-foreground">{post.data.title}</b>
               {post.data.caption && <span className="text-foreground">« {post.data.caption} »</span>}
@@ -485,7 +494,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const d = post.data;
         return (
           <>
-            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={who.relation === 'me' ? undefined : () => go({ name: 'profile', who: who.id })} /></div>
+            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={() => go({ name: 'profile', who: who.id })} /></div>
             <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
             {d.caption && <p className="mt-1 text-foreground">« {d.caption} »</p>}
             <PostStats post={post} />
@@ -567,7 +576,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <h1 className="mb-3 text-3xl font-bold text-foreground">Amis de {person(view.who).name}</h1>
             <div className={`${card} divide-y divide-border/60`}>
               {list.map((p) => (
-                <Row key={p.id} who={p} onOpen={p.relation === 'me' ? undefined : () => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>
+                <Row key={p.id} who={p} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>
               ))}
             </div>
           </>
@@ -805,7 +814,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   };
 
   return (
-    <>
+    <MyAvatarContext.Provider value={myAvatar ? { icon: myAvatar.icon, color: myAvatar.color } : null}>
       {feed}
       {failed && <p role="alert" className="fixed inset-x-4 bottom-24 z-[60] rounded-2xl bg-destructive p-3 text-center text-sm font-semibold text-destructive-foreground">Ça n’a pas marché. Réessaie.</p>}
       {stack.map((v, i) => (
@@ -841,7 +850,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         </div>
       )}
-    </>
+    </MyAvatarContext.Provider>
   );
 };
 

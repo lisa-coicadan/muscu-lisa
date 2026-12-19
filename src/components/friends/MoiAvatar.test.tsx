@@ -53,4 +53,12 @@ describe('onglet Moi : icône de profil', () => {
     render(<FriendsDemo withMe meRoot />);
     expect(screen.queryByRole('button', { name: 'Changer mon icône de profil' })).toBeNull();
   });
+
+  it('mon icône remplace l\'initiale partout où mon nom apparaît, et ouvre mon profil', () => {
+    render(<FriendsDemo withMe myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
+    const mine = screen.getAllByRole('img', { name: 'Ours' });
+    expect(mine.length).toBeGreaterThan(0);
+    fireEvent.click(mine[0].closest('button')!);
+    expect(screen.getByRole('button', { name: 'Retour' })).toBeInTheDocument();
+  });
 });
