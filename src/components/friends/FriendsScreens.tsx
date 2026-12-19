@@ -1,7 +1,7 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
-import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
+import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import UndoToast from '@/components/UndoToast';
@@ -255,6 +255,23 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const view = stack[stack.length - 1];
   // Un écran ouvert par-dessus : la page de dessous ne défile plus (sinon deux barres de défilement).
   const covered = stack.length > 0;
+  // Fil : on retient où on en était. Une séance qui s'ouvre remet la page du dessous en haut ; à la fermeture on revient au même endroit.
+  const feedY = useRef(0);
+  const coveredNow = useRef(covered);
+  coveredNow.current = covered;
+  useEffect(() => {
+    const keep = () => { if (!coveredNow.current) feedY.current = window.scrollY; };
+    window.addEventListener('scroll', keep, { passive: true });
+    return () => window.removeEventListener('scroll', keep);
+  }, []);
+  const wasCovered = useRef(false);
+  useLayoutEffect(() => {
+    if (wasCovered.current && !covered) {
+      window.scrollTo(0, feedY.current);
+      requestAnimationFrame(() => window.scrollTo(0, feedY.current));
+    }
+    wasCovered.current = covered;
+  }, [covered]);
   useEffect(() => {
     if (!covered) return;
     const root = document.documentElement;

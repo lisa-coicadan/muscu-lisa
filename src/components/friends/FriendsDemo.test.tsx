@@ -43,6 +43,22 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText('« Ça reste solide ! »')).toBeInTheDocument();
   });
 
+  it('refermer une séance ramène le fil là où on en était, pas tout en haut', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<FriendsDemo />);
+    Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
+    fireEvent.scroll(window);
+    click(/Full body/);
+    // L'ouverture de la séance remet la page du dessous en haut.
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    fireEvent.scroll(window);
+    scrollTo.mockClear();
+    click('Retour');
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 420));
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    scrollTo.mockRestore();
+  });
+
   it('une séance d’ami : ni RPE ni 1RM par exercice, et un commentaire s’ajoute', async () => {
     render(<FriendsDemo />);
     click(/Full body/);
