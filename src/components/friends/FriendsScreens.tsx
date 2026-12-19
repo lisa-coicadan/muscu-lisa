@@ -1,9 +1,10 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
-import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
+import UndoToast from '@/components/UndoToast';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
@@ -13,7 +14,7 @@ import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
 } from '@/lib/friends';
 import { NOTIF_KINDS, readNotifPrefs, writeNotifPref, type NotifKind } from '@/lib/social/notifPrefs';
-import { daysSinceLast, notifications, periodEntries, periodRange, periodsBack, type Period, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
+import { daysSinceLast, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
 
 type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
@@ -33,6 +34,7 @@ const small = 'text-[13px] text-muted-foreground';
 const COLORS = ['bg-amber-400/25 text-amber-200', 'bg-emerald-400/25 text-emerald-200', 'bg-orange-400/25 text-orange-200', 'bg-lime-400/25 text-lime-200', 'bg-stone-400/25 text-stone-200'];
 const colorOf = (id: string) => COLORS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
 const tonnes = (kg: number) => (kg >= 10000 ? `${Math.round(kg / 1000)} t` : `${kg.toLocaleString('fr-FR')} kg`);
+const FEED_MAX = 8;
 const postKey = (p: Post) => `${p.userId}/${p.id}`;
 
 // Mon icône de profil, partagée avec tous les Avatar de l'écran (les amis gardent leur initiale).
@@ -76,12 +78,21 @@ const PinList = ({ pins }: { pins: Pin[] }) => (
 // Composant à part : son texte ne doit pas se perdre quand le reste de l'écran se redessine.
 const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Promise<boolean> }) => {
   const [draft, setDraft] = useState('');
+  const form = useRef<HTMLFormElement>(null);
+  // Clavier ouvert : le champ se place juste au-dessus du clavier (l'iPhone le laisse sinon à moitié caché).
+  const lift = () => { form.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); };
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const onResize = () => { if (form.current?.contains(document.activeElement)) lift(); };
+    vv?.addEventListener('resize', onResize);
+    return () => vv?.removeEventListener('resize', onResize);
+  }, []);
   return (
-    <form className="mt-2 flex gap-2" onSubmit={async (e) => {
+    <form ref={form} className="mt-2 flex gap-2 scroll-mb-2" onSubmit={async (e) => {
       e.preventDefault();
       if (draft.trim() && await onSend(draft.trim())) setDraft('');
     }}>
-      <input id={id} aria-label="Commentaire" value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="Ajouter un commentaire" className="min-h-11 min-w-0 flex-1 rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
+      <input id={id} aria-label="Commentaire" onFocus={() => { setTimeout(lift, 350); }} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} placeholder="Ajouter un commentaire" className="min-h-11 min-w-0 flex-1 rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
       {draft.trim() && <button type="submit" className={PINK}>Envoyer</button>}
     </form>
   );
@@ -219,6 +230,17 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   };
   const [closed, setClosed] = useState<string>();
   const [allPosts, setAllPosts] = useState(false);
+  // Suppression d'un commentaire : retardée de 5 s pour pouvoir annuler (même bandeau que dans le reste de l'app).
+  const [undoing, setUndoing] = useState<{ post: Post; comment: Comment } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>();
+  const commitDelete = (u: { post: Post; comment: Comment }) => { void actions.removeComment?.(u.post, u.comment).catch(() => setFailed(true)); };
+  const removeLater = (post: Post, comment: Comment) => {
+    if (undoing) { clearTimeout(undoTimer.current); commitDelete(undoing); }
+    const u = { post, comment };
+    setUndoing(u);
+    undoTimer.current = setTimeout(() => { setUndoing(null); commitDelete(u); }, 5000);
+  };
+  const cancelDelete = () => { clearTimeout(undoTimer.current); setUndoing(null); };
   const [localAlerts, setAlerts] = useState<string[]>([]);
   const alerts = actions.bell ? model.bells ?? [] : localAlerts;
   const toggleBell = (id: string) => {
@@ -321,11 +343,12 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   };
 
   const comments = (post: Post, limit?: number) => {
-    const shown = limit ? post.comments.slice(-limit) : post.comments;
+    const visible = post.comments.filter((c) => !(undoing && c.userId === undoing.comment.userId && c.at === undoing.comment.at));
+    const shown = limit ? visible.slice(-limit) : visible;
     return (
       <>
-        {post.comments.length > shown.length && (
-          <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`mt-2 min-h-11 ${small}`}>Voir les {post.comments.length} commentaires</button>
+        {visible.length > shown.length && (
+          <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`mt-2 min-h-11 ${small}`}>Voir les {visible.length} commentaires</button>
         )}
         {shown.length > 0 && (
           <ul aria-label="Commentaires" className="mt-3 space-y-2 border-t border-border/60 pt-3">
@@ -341,7 +364,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     </div>
                   </button>
                   {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
-                    <button type="button" aria-label="Supprimer ce commentaire" onClick={() => run(actions.removeComment!(post, c))}
+                    <button type="button" aria-label="Supprimer ce commentaire" onClick={() => removeLater(post, c)}
                       className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>
                   )}
                 </li>
@@ -391,7 +414,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     return <Stats items={[[d.duration ? `${d.duration} min` : '—', 'durée'], [String(d.reps ?? 0), 'répétitions'], [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
   };
 
-  // Le fil montre les séances du dernier mois, dix au plus ; « Voir tout » ouvre le reste.
+  // Le fil montre les séances du dernier mois, huit au plus ; « Voir tout » ouvre le reste.
   const monthAgo = Date.now() - 31 * 86400000;
   const recentPosts = model.posts.filter((p) => Date.parse(p.date) >= monthAgo);
   const entries = periodEntries(model, 'week');
@@ -489,7 +512,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       )}
 
       {model.posts.length === 0 && <p className={`mt-6 text-center ${small}`}>Aucune séance pour l’instant. Ajoute des amis depuis « {withMe ? 'Moi' : 'Mon compte'} ».</p>}
-      {(allPosts ? model.posts : recentPosts.slice(0, 10)).map((post) => {
+      {(allPosts ? model.posts : recentPosts.slice(0, FEED_MAX)).map((post) => {
         const who = person(post.userId);
         const open = () => go({ name: 'session', post: postKey(post) });
         return (
@@ -510,7 +533,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         );
       })}
-      {!allPosts && model.posts.length > Math.min(10, recentPosts.length) && (
+      {!allPosts && model.posts.length > Math.min(FEED_MAX, recentPosts.length) && (
         <button type="button" className={`${GREY} mt-3 w-full`} onClick={() => setAllPosts(true)}>Voir tout ({model.posts.length} séances)</button>
       )}
     </div>
@@ -881,6 +904,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         </div>
       )}
+      <UndoToast open={!!undoing} message="Commentaire supprimé" onUndo={cancelDelete} />
     </MyAvatarContext.Provider>
   );
 };

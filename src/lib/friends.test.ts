@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { groupTotals, myChallenge, needsMotivation, rank, timeAgo, togglePin, type PeriodEntry } from './friends';
+import { groupTotals, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type PeriodEntry } from './friends';
 
 const week: PeriodEntry[] = [
   { name: 'Lou', done: [], muscuGoal: 2, cardioGoal: 1 },
@@ -68,5 +68,20 @@ describe('égalité au classement : le premier arrivé', () => {
   });
   it('une séance de plus est nécessaire pour doubler, pas pour égaler', () => {
     expect(myChallenge([p('Moi', 200), p('Sam', 100)], 'Moi').title).toBe('Encore 1 séance de muscu');
+  });
+});
+
+describe('date d’une séance dans le fil', () => {
+  const now = new Date(2026, 11, 19, 18, 0).getTime(); // samedi
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
+  it('aujourd’hui, hier, jour de la semaine, puis la date', () => {
+    expect(postAge('2026-12-19', at(19, 17), now)).toBe('aujourd’hui à 17h');
+    expect(postAge('2026-12-18', at(18, 17, 5), now)).toBe('hier à 17h05');
+    expect(postAge('2026-12-14', at(14, 9), now)).toBe('lundi à 9h');
+    expect(postAge('2026-12-12', at(12, 17), now)).toBe('12 déc. à 17h');
+  });
+  it('sans heure connue, le jour seulement', () => {
+    expect(postAge('2026-12-18', undefined, now)).toBe('hier');
+    expect(postAge('2026-12-10', undefined, now)).toBe('10 déc.');
   });
 });

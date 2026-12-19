@@ -37,6 +37,10 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText('« Ça reste solide ! »')).toBeInTheDocument();
     click('Supprimer ce commentaire');
     await waitFor(() => expect(screen.queryByText('« Ça reste solide ! »')).not.toBeInTheDocument());
+    expect(screen.getByText('Commentaire supprimé')).toBeInTheDocument();
+    // « Annuler » le remet.
+    click('Annuler');
+    expect(screen.getByText('« Ça reste solide ! »')).toBeInTheDocument();
   });
 
   it('une séance d’ami : ni RPE ni 1RM par exercice, et un commentaire s’ajoute', async () => {

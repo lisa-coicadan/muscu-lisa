@@ -90,14 +90,19 @@ export function timeAgo(then: number, now = Date.now()): string {
   return `il y a ${years} an${years > 1 ? 's' : ''}`;
 }
 
-/** Date d'une séance dans le fil : précise à l'heure près si elle est connue, sinon au jour. */
+const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const hourOf = (d: Date) => `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : ''}`;
+
+/** Date d'une séance dans le fil : « aujourd’hui à 17h », « hier à 17h », « lundi à 17h » (moins d'une semaine), puis « 12 déc. à 17h ».
+ *  Sans heure connue, le jour seulement. */
 export function postAge(date: string, at?: number, now = Date.now()): string {
-  if (at) return timeAgo(at, now);
+  const day = at ? new Date(at) : new Date(`${date}T00:00:00`);
   const today = new Date(now);
-  const days = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(`${date}T00:00:00`).getTime()) / 86400000);
-  if (days <= 0) return 'aujourd’hui';
-  if (days === 1) return 'hier';
-  return timeAgo(now - days * 86400000, now);
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((start(today) - start(day)) / 86400000);
+  const when = days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : days < 7 ? DAYS[day.getDay()] : `${day.getDate()} ${MONTHS[day.getMonth()]}`;
+  return at ? `${when} à ${hourOf(day)}` : when;
 }
 
 export const lastActivityLabel = (days: number) =>
