@@ -352,17 +352,25 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     return `Aimé par ${names.length > 2 ? `${names[0]} et ${names.length - 1} autres` : names.join(' et ')}`;
   };
   // Fonction et non composant : le bouton reste en place, l'animation ne joue qu'à l'appui.
-  const like = (post: Post) => {
+  // Comme Instagram ou Strava : cœur et bulle sans fond, alignés à gauche, puis « Aimé par … » juste en dessous.
+  const like = (post: Post, commentField: string) => {
     const on = post.likedBy.includes(me.id);
+    const icon = 'inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-2.5 text-foreground transition-transform active:scale-90';
     return (
-      <>
-        <button type="button" aria-label="J’aime" aria-pressed={on} onClick={() => { setPopped(on ? '' : postKey(post)); run(actions.like(post)); }} className={`${on ? `${pill} bg-primary/20 text-primary` : GREY} w-11 !px-0`}>
-          <Heart size={18} className={`${on ? 'fill-current' : ''} ${on && popped === postKey(post) ? 'motion-safe:animate-like' : ''}`} />
-        </button>
+      <div className="mt-2">
+        <div className="-ml-2.5 flex items-center">
+          <button type="button" aria-label="J’aime" aria-pressed={on} onClick={() => { setPopped(on ? '' : postKey(post)); run(actions.like(post)); }} className={`${icon} ${on ? 'text-primary' : ''}`}>
+            <Heart size={24} strokeWidth={1.8} className={`${on ? 'fill-current' : ''} ${on && popped === postKey(post) ? 'motion-safe:animate-like' : ''}`} />
+          </button>
+          <button type="button" aria-label="Commentaires" onClick={() => document.getElementById(commentField)?.focus()} className={icon}>
+            <MessageCircle size={24} strokeWidth={1.8} className="-scale-x-100" />
+            {post.comments.length > 0 && <span className="text-sm font-semibold tabular-nums">{post.comments.length}</span>}
+          </button>
+        </div>
         {post.likedBy.length > 0 && (
-          <button type="button" onClick={() => setLikersOf(postKey(post))} className="min-h-11 min-w-0 flex-1 text-left text-[13px] font-semibold text-foreground">{likers(post)}</button>
+          <button type="button" onClick={() => setLikersOf(postKey(post))} className="-my-2 flex min-h-11 w-full items-center text-left text-[13px] font-semibold text-foreground">{likers(post)}</button>
         )}
-      </>
+      </div>
     );
   };
 
@@ -372,7 +380,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     return (
       <>
         {visible.length > shown.length && (
-          <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`mt-2 min-h-11 ${small}`}>Voir les {visible.length} commentaires</button>
+          <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`min-h-11 ${small}`}>Voir les {visible.length} commentaires</button>
         )}
         {shown.length > 0 && (
           <ul aria-label="Commentaires" className="mt-3 space-y-2 border-t border-border/60 pt-3">
@@ -559,10 +567,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <PostStats post={post} />
               {post.data.record && <span className="mt-3 block text-sm font-semibold text-success">★ Record : {post.data.record}</span>}
             </button>
-            <div className="mt-3 flex items-center gap-2">
-              {like(post)}
-              <button type="button" className={`${GREY} ml-auto`} aria-label="Commentaires" onClick={() => document.getElementById(`c-${postKey(post)}`)?.focus()}><MessageCircle size={18} />{post.comments.length}</button>
-            </div>
+            {like(post, `c-${postKey(post)}`)}
             {comments(post, 2)}
             <CommentForm id={`c-${postKey(post)}`} onSend={sendComment(post)} />
           </div>
@@ -595,7 +600,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 {' · 1RM moy. '}<span className={d.compare.rm > 0 ? 'text-success' : d.compare.rm < 0 ? 'text-destructive' : 'text-muted-foreground'}>{signed(d.compare.rm)}</span>
               </p>
             )}
-            <div className="mt-3 flex items-center gap-2">{like(post)}</div>
+            {like(post, `d-${postKey(post)}`)}
             {comments(post)}
             <CommentForm id={`d-${postKey(post)}`} onSend={sendComment(post)} />
             {d.blocks?.map((block, n) => (

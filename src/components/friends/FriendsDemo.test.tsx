@@ -74,6 +74,16 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText('répétitions')).not.toBeInTheDocument();
   });
 
+  it('cœur et bulle côte à côte, sans fond, et « Aimé par … » en dessous (comme Instagram)', () => {
+    render(<FriendsDemo />);
+    const heart = screen.getAllByRole('button', { name: 'J’aime' })[0];
+    const bubble = screen.getAllByRole('button', { name: 'Commentaires' })[0];
+    expect(heart.parentElement).toBe(bubble.parentElement);
+    expect(heart.className).not.toMatch(/bg-/);
+    const likers = screen.getAllByRole('button', { name: /^Aimé par/ })[0];
+    expect(heart.parentElement!.nextElementSibling).toBe(likers);
+  });
+
   it('le tonnage du fil tient sur une ligne (« 10 848 kg » jamais coupé)', () => {
     render(<FriendsDemo />);
     expect(screen.getAllByText(/^10\s?848 kg$/)[0]).toHaveClass('whitespace-nowrap');
