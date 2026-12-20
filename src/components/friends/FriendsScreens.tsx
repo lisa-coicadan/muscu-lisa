@@ -516,22 +516,31 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {banner && <div className="mt-3"><NoteCard n={banner} onClose={() => setClosed(banner.id)} /></div>}
 
       {challenge && (
-        <button type="button" onClick={() => go({ name: 'week' })} className={`${card} mt-3 w-full p-4 text-left`}>
-          <span className="block text-lg font-bold text-foreground">Classement de la semaine</span>
-          <span className="mt-2 flex items-end justify-center gap-2">
-            {[1, 0, 2].filter((i) => top3[i]).map((i) => (
-              <span key={top3[i].id} className="flex w-16 flex-col items-center gap-0.5 text-xs font-bold text-foreground">
-                <Avatar who={person(top3[i].id)} small />
-                <span className="max-w-full truncate">{top3[i].name}</span>
-                <span className="sr-only">{i === 0 ? '1er' : `${i + 1}e`}</span>
-                <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-lg bg-secondary text-base ${['h-8', 'h-6', 'h-5'][i]} ${MEDALS[i]}`}>{i + 1}</span>
-              </span>
-            ))}
+        // Le cadre n'est plus un seul bouton : chaque personne du podium ouvre son profil (icône + nom),
+        // le titre, la phrase et « Voir qui mène » ouvrent le classement.
+        <div className={`${card} mt-3 w-full p-4 text-left`}>
+          <button type="button" onClick={() => go({ name: 'week' })} className="block min-h-11 w-full text-left text-lg font-bold text-foreground">Classement de la semaine</button>
+          <span className="flex items-end justify-center gap-2">
+            {[1, 0, 2].filter((i) => top3[i]).map((i) => {
+              const who = person(top3[i].id);
+              return (
+                <span key={top3[i].id} className="flex w-16 flex-col items-center gap-0.5 text-xs font-bold text-foreground">
+                  <button type="button" aria-label={`Profil de ${who.name}, ${i === 0 ? '1er' : `${i + 1}e`}`} onClick={() => openProfile(who)}
+                    className="flex min-h-11 w-full flex-col items-center gap-0.5">
+                    <Avatar who={who} small />
+                    <span className="max-w-full truncate">{top3[i].name}</span>
+                  </button>
+                  <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-lg bg-secondary text-base ${['h-8', 'h-6', 'h-5'][i]} ${MEDALS[i]}`}>{i + 1}</span>
+                </span>
+              );
+            })}
           </span>
           {/* Sur une ligne : « de muscu » est retiré ici, le reste du classement le précise. */}
-          <span className="mt-3 block text-center text-[13px] text-muted-foreground">{challenge.title.replace(' de muscu', '')} {challenge.detail}</span>
-          <span className="mt-3 flex min-h-11 items-center justify-center rounded-2xl bg-primary font-bold text-primary-foreground">Voir qui mène ›</span>
-        </button>
+          <button type="button" onClick={() => go({ name: 'week' })} className="mt-3 block w-full text-left">
+            <span className="block text-center text-[13px] text-muted-foreground">{challenge.title.replace(' de muscu', '')} {challenge.detail}</span>
+            <span className="mt-3 flex min-h-11 items-center justify-center rounded-2xl bg-primary font-bold text-primary-foreground">Voir qui mène ›</span>
+          </button>
+        </div>
       )}
 
       {model.posts.length === 0 && <p className={`mt-6 text-center ${small}`}>Aucune séance pour l’instant. Ajoute des amis depuis « {withMe ? 'Moi' : 'Mon compte'} ».</p>}

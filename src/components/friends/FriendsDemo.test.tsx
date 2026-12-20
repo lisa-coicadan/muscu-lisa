@@ -233,6 +233,20 @@ describe('j’aime et podium', () => {
   });
 });
 
+describe('podium : toucher une personne ouvre son profil', () => {
+  it('sur le podium, l’icône ouvre le profil ; « Voir qui mène » ouvre le classement', () => {
+    render(<FriendsDemo />);
+    click(/^Profil de Sam, 1er/);
+    expect(screen.getByRole('heading', { name: 'Sam' })).toBeInTheDocument();
+  });
+
+  it('« Voir qui mène » ouvre toujours le classement', () => {
+    render(<FriendsDemo />);
+    click(/Voir qui mène/);
+    expect(screen.getByText(/Objectif de groupe/)).toBeInTheDocument();
+  });
+});
+
 describe('phrase du classement', () => {
   it('reste courte pour tenir sur une ligne', () => {
     render(<FriendsDemo />);
