@@ -3755,7 +3755,18 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   )}
                 </div>
 
-                {/* Matériel et unilatéral : seulement dans le menu « … » du superset, comme les autres exercices. */}
+                {/* Pastilles une seule fois par exercice (A et B), plus répétées dans chaque série. */}
+                {(templateAEx || templateBEx) && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
+                    {[{ r: 'A', ex: templateAEx }, { r: 'B', ex: templateBEx }].map(({ r, ex }) => ex && (getEffectiveTags(ex).unilateral || getEffectiveTags(ex).equipment) && (
+                      <div key={r} className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-muted-foreground">{r}</span>
+                        {renderTagChips(ex)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   {block.series.map((serie, localIdx, rounds) => {
                     const nextRound = nextPosition(rounds.map(r => [r.aIdx, ...r.aDropIdxs, r.bIdx, ...r.bDropIdxs].every(i => sets[i].completed)));

@@ -42,7 +42,7 @@ describe('WorkoutTab — pastille de matériel cliquable', () => {
     expect(screen.queryByRole('button', { name: 'Unilatéral, modifier', hidden: true })).not.toBeInTheDocument();
   });
 
-  it('superset : pas de pastille de matériel sur la carte, le matériel se règle dans le menu « … »', () => {
+  it('superset : les pastilles apparaissent une fois par exercice, pas dans chaque série', () => {
     const exercises = [
       { id: 'a', name: 'Curl banc', sets: 3, reps: 8, equipment: 'halteres', supersetGroupId: 'g', supersetRole: 'A' },
       { id: 'b', name: 'Curl marteau', sets: 3, reps: 8, equipment: 'halteres', supersetGroupId: 'g', supersetRole: 'B' },
@@ -50,9 +50,6 @@ describe('WorkoutTab — pastille de matériel cliquable', () => {
     const data = { ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'wt1', name: 'Bras', color: '189 94% 55%', exercises }] };
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
-    expect(screen.queryByRole('button', { name: /^Matériel : .*, modifier/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Options du superset Curl banc + Curl marteau' }));
-    expect(screen.getByLabelText('Matériel de Curl banc')).toHaveValue('halteres');
-    expect(screen.getByLabelText('Matériel de Curl marteau')).toHaveValue('halteres');
+    expect(screen.getAllByRole('button', { name: /^Matériel : Haltères, modifier/ })).toHaveLength(2);
   });
 });
