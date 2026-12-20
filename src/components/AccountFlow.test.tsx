@@ -479,7 +479,11 @@ describe('parcours de compte', () => {
     expect(glance).toHaveTextContent('1actifs cette semaine');
     expect(glance).toHaveTextContent('1réguliers');
     expect(glance).toHaveTextContent('1décrochent');
-    expect(glance).toHaveTextContent('1 sauvegarde à vérifier');
+    // versions, sauvegardes et erreurs : en haut de la page, la version de chacun visible sans rien ouvrir
+    const tech = screen.getByRole('region', { name: 'Technique' });
+    expect(tech).toHaveTextContent('1sauvegarde à vérifier');
+    expect(tech).toHaveTextContent('Version de chacun');
+    expect(tech.compareDocumentPosition(glance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Nouveaux inscrits' })).toHaveTextContent('1cette semaine');
     const list = screen.getByRole('region', { name: 'Personnes' });
     const rows = within(list).getAllByRole('listitem');
@@ -526,8 +530,9 @@ describe('parcours de compte', () => {
     const list = await screen.findByRole('region', { name: 'Personnes' });
     const repart = screen.getByRole('region', { name: 'Répartition' });
     expect(repart).toHaveTextContent('Jamais choisi (Complet par défaut)1 sur 3');
-    expect(repart).toHaveTextContent('Stats1 sur 3 · 3 fois');
-    expect(repart).toHaveTextContent('Dips lestés1 sur 3'); // exercices en Force (réglages)
+    expect(repart).toHaveTextContent('Stats1 sur 3 (33 %) · 3 fois (21 % des onglets)');
+    expect(repart).toHaveTextContent('Dips lestés1 sur 3 (33 %)'); // exercices en Force (réglages)
+    expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5'); // exercices les plus faits : sans pourcentage
     expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5');
     fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'simple' } });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);

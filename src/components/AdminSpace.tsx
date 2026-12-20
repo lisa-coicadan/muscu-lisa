@@ -37,6 +37,8 @@ const SEG_COLOR: Record<Segment, string> = {
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
+/** « 33 % » (arrondi) ; « — » sans total. */
+const pct = (part: number, total: number) => (total > 0 ? `${Math.round((part / total) * 100)} %` : '—');
 
 function formatDay(iso: string | null | undefined): string {
   if (!iso) return 'jamais';
@@ -145,6 +147,7 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
           <Pill segment={s.segment} />
         </div>
         <p className="mt-0.5 break-all text-xs text-muted-foreground">{p.email}</p>
+        <p className={`mt-1 text-xs font-medium ${late ? 'text-warning' : 'text-foreground'}`}>App : {p.appVersion ? `v${p.appVersion}` : 'version inconnue'}{late && p.appVersion ? ` · en retard (dernière : v${latest})` : p.appVersion && latest ? ' · à jour' : ''}</p>
         <p className="mt-1 text-xs text-muted-foreground">Inscrit le {formatDay(p.createdAt)} ({s.accountAgeDays === 0 ? 'aujourd’hui' : `il y a ${plural(s.accountAgeDays, 'jour')}`})</p>
         <p className="mt-2 text-[11px] text-muted-foreground">{SEGMENTS.find((x) => x.value === s.segment)!.label} : {SEGMENTS.find((x) => x.value === s.segment)!.help}.</p>
       </div>
@@ -213,7 +216,7 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
 
       <Section title="Onglets ouverts · 30 jours" help="Nombre de fois où la personne est allée sur chaque onglet. Depuis le 21 décembre, l’onglet affiché au lancement n’est plus compté (avant, Séance était gonflé).">
         <div className={group}>
-          {TABS.map((t) => <BarLine key={t.value} label={t.label} value={`${p.tabs30d[t.value] ?? 0} fois`} ratio={tabsTotal ? (p.tabs30d[t.value] ?? 0) / tabsTotal : 0} />)}
+          {TABS.map((t) => <BarLine key={t.value} label={t.label} value={`${p.tabs30d[t.value] ?? 0} fois (${pct(p.tabs30d[t.value] ?? 0, tabsTotal)})`} ratio={tabsTotal ? (p.tabs30d[t.value] ?? 0) / tabsTotal : 0} />)}
         </div>
       </Section>
 
@@ -258,14 +261,16 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
   const g = groupStats(shown);
   const everyone = groupStats(all);
   const latest = latestVersion(people.map((p) => p.appVersion));
-  const behind = people.filter((p) => isOutdated(p.appVersion, latest));
+  const behind = people.filter((p) => !!p.appVersion && isOutdated(p.appVersion, latest));
+  const unknownVersion = people.filter((p) => !p.appVersion).length;
   const toCheck = people.filter((p) => saveStatus(p) === 'à vérifier');
   const joined = signups(people, today);
   const active7 = all.filter((s) => s.daysSinceLast != null && s.daysSinceLast < 7).length;
   const forceNames = everyone.force.map((f) => f.name);
   const set = (k: keyof AdminFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters((f) => ({ ...f, [k]: e.target.value }));
   const nFilters = activeFilterCount(filters);
-  const of = (n: number) => `${n} sur ${g.people}`;
+  const of = (n: number) => `${n} sur ${g.people} (${pct(n, g.people)})`;
+  const tabViews = g.tabs.reduce((a, t) => a + t.views, 0);
 
   const listRef = useRef<HTMLDivElement>(null);
   // Toucher une tuile : ses personnes s'affichent dans la liste (les autres filtres sont remis à zéro).
@@ -335,6 +340,38 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
         </div>
       </details>
 
+      <Section title="Versions, sauvegardes, erreurs" label="Technique" help="Qui a la dernière version de l’app, si les sauvegardes sont complètes, et les erreurs rencontrées.">
+        <div className="grid grid-cols-3 gap-2">
+          <div className={tile}><span className={`${tileNumber} ${behind.length ? 'text-warning' : 'text-success'}`}>{people.length - behind.length - unknownVersion}/{people.length}</span>sur la dernière version{latest && <><br /><span className="text-[11px]">v{latest}{behind.length > 0 && ` · ${behind.length} en retard`}{unknownVersion > 0 && ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''}`}</span></>}</div>
+          <div className={tile}><span className={`${tileNumber} ${toCheck.length ? 'text-warning' : 'text-success'}`}>{toCheck.length}</span>sauvegarde{toCheck.length > 1 ? 's' : ''} à vérifier</div>
+          <div className={tile}><span className={`${tileNumber} ${(errors?.total30d ?? 0) > 0 ? 'text-warning' : 'text-success'}`}>{errors ? errors.total30d : '—'}</span>erreur{(errors?.total30d ?? 0) > 1 ? 's' : ''} sur 30 j</div>
+        </div>
+        <h3 className={sectionTitle}>Version de chacun</h3>
+        <p className={helpText}>{latest ? `Dernière version : v${latest} · ${behind.length === 0 ? 'tout le monde est à jour' : `${plural(behind.length, 'personne')} en retard (l’app n’a pas été rouverte depuis)`}${unknownVersion ? ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''} (app jamais ouverte avec le compte)` : ''}` : 'Aucune version connue.'}</p>
+        <div className={group}>{[...people].sort((a, b) => Number(behind.includes(b)) - Number(behind.includes(a))).map((p) => <Line key={p.userId} label={p.pseudo} warn={isOutdated(p.appVersion, latest) && !!p.appVersion}>{p.appVersion ? `v${p.appVersion}` : 'inconnue'}{isOutdated(p.appVersion, latest) && p.appVersion ? ' · en retard' : ''}</Line>)}</div>
+        <details className="glass-card overflow-hidden text-xs">
+          <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Sauvegardes et erreurs en détail{(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && <span className="ml-2 text-warning">●</span>}</summary>
+          <div className="flex flex-col gap-3 border-t border-border px-1 py-3">
+            <h3 className={sectionTitle}>Sauvegardes</h3>
+            <p className={helpText}>« à vérifier » : le compte a moins de séances que le téléphone n’en annonçait.</p>
+            <div className={group}>{people.map((p) => <Line key={p.userId} label={p.pseudo} warn={saveStatus(p) === 'à vérifier'}>{saveStatus(p)} · {formatDay(p.lastSyncAt)}</Line>)}</div>
+            <section aria-label="Erreurs" className="flex flex-col gap-2">
+              <h3 className={sectionTitle}>Erreurs · 30 derniers jours</h3>
+              {!errors ? <p className={helpText}>Journal indisponible.</p> : errors.total30d === 0 ? <p className={helpText}>Aucune erreur enregistrée.</p> : (
+                <div className={group}>
+                  {errors.groups.map((e) => (
+                    <div key={e.message} className="flex flex-col gap-1 px-4 py-3">
+                      <p className="break-words font-medium text-foreground">{e.message}</p>
+                      <p className="text-muted-foreground">{e.times} fois · {e.people.join(', ')} · dernière : {formatWhen(e.lastSeen)}{e.versions.length > 0 && ` · v${e.versions.join(', v')}`}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        </details>
+      </Section>
+
       <Section title="En un coup d’œil" label="En un coup d’œil">
         <div className="grid grid-cols-2 gap-3">
           <Tile kind="active7" f={{ quick: 'active7' }} n={active7} color="text-accent-blue" label="actifs cette semaine" sub={`au moins une séance sur 7 jours, sur ${all.length}`} />
@@ -342,7 +379,6 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
           <Tile kind="decroche" f={{ segment: 'decroche' }} n={everyone.segments.find((x) => x.value === 'decroche')!.count} color={everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'} label="décrochent" sub="rien depuis 14 jours ou plus" />
           <Tile kind="active30" f={{ quick: 'active30' }} n={everyone.sessions30d} color="text-accent-blue" label="séances sur 30 jours" sub={<>30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /> · {plural(all.filter((x) => x.sessions30d > 0).length, 'personne')}</>} />
         </div>
-        {toCheck.length > 0 && <p className="px-1 text-xs text-warning">{plural(toCheck.length, 'sauvegarde')} à vérifier : voir « Technique » en bas.</p>}
       </Section>
 
       <Section title="Nouveaux inscrits" label="Nouveaux inscrits">
@@ -411,7 +447,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
                   <span className="mt-0.5 block text-muted-foreground">
                     {s.lastSession ? `dernière séance ${agoDays(s.daysSinceLast)}` : s.person.sessionsTotal > 0 ? 'dernière séance il y a plus de 4 mois' : 'aucune séance'} · {s.sessions30d} sur 30 j <Trend now={s.sessions30d} before={s.sessionsPrev30d} />
                   </span>
-                  <span className="block text-muted-foreground">{modeLabel(s.mode)}{!s.modeChosen && ' (défaut)'} · {plural(s.person.opens30d, 'ouverture')} sur 30 j</span>
+                  <span className="block text-muted-foreground">{modeLabel(s.mode)}{!s.modeChosen && ' (défaut)'} · {plural(s.person.opens30d, 'ouverture')} sur 30 j · <span className={isOutdated(s.person.appVersion, latest) && s.person.appVersion ? 'text-warning' : ''}>{s.person.appVersion ? `v${s.person.appVersion}` : 'version ?'}</span></span>
                 </span>
                 <WeekBars weeks={s.weeks8} />
                 <span aria-hidden="true" className="text-muted-foreground">›</span>
@@ -435,7 +471,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
 
           <h3 className={sectionTitle}>Onglets ouverts · 30 jours</h3>
           <p className={helpText}>Combien de personnes ont ouvert chaque onglet au moins une fois, et le nombre total d’ouvertures.</p>
-          <div className={group}>{g.tabs.map((t) => <BarLine key={t.value} label={t.label} value={`${of(t.people)} · ${t.views} fois`} ratio={t.people / g.people} />)}</div>
+          <div className={group}>{g.tabs.map((t) => <BarLine key={t.value} label={t.label} value={`${of(t.people)} · ${t.views} fois (${pct(t.views, tabViews)} des onglets)`} ratio={t.people / g.people} />)}</div>
 
           {g.screens.length > 0 && (<>
             <h3 className={sectionTitle}>Autres écrans · 30 jours</h3>
@@ -474,32 +510,6 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
         </Section>
       )}
 
-      <details className="glass-card overflow-hidden text-xs" aria-label="Technique">
-        <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">
-          Technique : versions, sauvegardes, erreurs{(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && <span className="ml-2 text-warning">●</span>}
-        </summary>
-        <div className="flex flex-col gap-3 border-t border-border px-1 py-3">
-          <h3 className={sectionTitle}>Versions</h3>
-          <p className={helpText}>{latest ? `Dernière version : v${latest} · ${behind.length === 0 ? 'tout le monde est à jour' : `${plural(behind.length, 'personne')} en retard (l’app n’a pas été rouverte depuis)`}` : 'Aucune version connue.'}</p>
-          <div className={group}>{people.map((p) => <Line key={p.userId} label={p.pseudo} warn={isOutdated(p.appVersion, latest) && !!p.appVersion}>{p.appVersion ? `v${p.appVersion}` : 'inconnue'}</Line>)}</div>
-          <h3 className={sectionTitle}>Sauvegardes</h3>
-          <p className={helpText}>« à vérifier » : le compte a moins de séances que le téléphone n’en annonçait.</p>
-          <div className={group}>{people.map((p) => <Line key={p.userId} label={p.pseudo} warn={saveStatus(p) === 'à vérifier'}>{saveStatus(p)} · {formatDay(p.lastSyncAt)}</Line>)}</div>
-          <section aria-label="Erreurs" className="flex flex-col gap-2">
-            <h3 className={sectionTitle}>Erreurs · 30 derniers jours</h3>
-            {!errors ? <p className={helpText}>Journal indisponible.</p> : errors.total30d === 0 ? <p className={helpText}>Aucune erreur enregistrée.</p> : (
-              <div className={group}>
-                {errors.groups.map((e) => (
-                  <div key={e.message} className="flex flex-col gap-1 px-4 py-3">
-                    <p className="break-words font-medium text-foreground">{e.message}</p>
-                    <p className="text-muted-foreground">{e.times} fois · {e.people.join(', ')} · dernière : {formatWhen(e.lastSeen)}{e.versions.length > 0 && ` · v${e.versions.join(', v')}`}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      </details>
 
       <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => { setDemo((v) => !v); setFilters(NO_FILTERS); setWho(null); }}>
         {demo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}
