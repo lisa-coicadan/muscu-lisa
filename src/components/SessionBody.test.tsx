@@ -5,7 +5,8 @@ import SessionBody from './SessionBody';
 describe('petit corps de la séance', () => {
   it('colore seulement les muscles travaillés', () => {
     const { container } = render(<SessionBody muscles={{ Pectoraux: 4 }} female={false} />);
-    expect(screen.getByText('Muscles travaillés')).toBeInTheDocument();
+    expect(screen.getByLabelText('Muscles travaillés')).toBeInTheDocument();
+    expect(screen.queryByText('Muscles travaillés')).not.toBeInTheDocument();
     const worked = container.querySelectorAll('[data-muscle="Pectoraux"]');
     expect(worked.length).toBeGreaterThan(0);
     expect((worked[0] as HTMLElement).style.fill).toContain('color-mix');
