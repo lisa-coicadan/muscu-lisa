@@ -3,13 +3,15 @@
  * Version bump — PreToolUse entry point for Bash, triggers on `git commit` only.
  *
  * Augmente de 1 le numéro MINEUR de package.json (X.Y.0 -> X.(Y+1).0) et le met dans le commit,
- * pour que chaque commit porte un numéro neuf : l'app affiche « vX.Y » dans l'onglet Séance,
+ * pour que chaque commit porte un numéro neuf : l'app affiche « 2.N » (dev) ou « 2.P.N » (production) dans les réglages,
  * ce qui permet de savoir quelle version tourne sur un téléphone.
  *
- * Numérotation : 1.x jusqu'à la validation de la migration vers muscu-lisa.fr, puis 2.0.0
- * (décision de Lisa, 01/12/2026) et +1 mineur à chaque commit à partir de là (2.1, 2.2…).
- * Le passage à 2.0.0 se fait à la main dans le commit de la bascule : un numéro déjà modifié
- * dans le commit est respecté (jamais de double augmentation).
+ * Numérotation (mise à jour le 20/12/2026) : package.json porte « 2.N.0 », N = le numéro de commit.
+ * Dans les réglages de l'app (plus dans l'onglet Séance), le canal dev affiche « 2.N » et la
+ * production « 2.P.N » : P = le numéro de mise en production (release.json, compté par
+ * dev-gate/guard-push-post.mjs après un envoi sur migration), N = la version d'essai sur laquelle
+ * elle est construite (voir src/lib/appVersion.ts). Un numéro déjà modifié dans le commit est
+ * respecté (jamais de double augmentation).
  *
  * Le hook travaille dans le dépôt où le commit est réellement fait (`cd`, `git -C`, copie de
  * travail séparée), pas dans le dossier du projet : sinon un commit fait dans une copie
