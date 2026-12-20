@@ -4,12 +4,13 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AdminUser, ErrorLog } from '@/lib/cloudSync/account';
 import {
   summarize, sortByActivity, applyFilters, groupStats, signups, trend, completionLabel, demoPeople, cleanName,
-  segmentLabel, rpeLabel, modeLabel, activeFilterCount, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
-  type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
+  segmentLabel, rpeLabel, modeLabel, activeFilterCount, tileRows, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
+  type TileKind, type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
 import { latestVersion, isOutdated } from '@/lib/adminHabits';
 import { usageLabel as featureLabel, SCREEN_LABELS } from '@/lib/usageFeatures';
 import { RPE_LEVELS } from '@/lib/rpeLevel';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Props {
   users: AdminUser[];
@@ -275,11 +276,43 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
     if (!same) requestAnimationFrame(() => listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
   };
   const on = (f: Partial<AdminFilters>) => JSON.stringify({ ...NO_FILTERS, ...f }) === JSON.stringify(filters);
-  const Tile = ({ f, n, color, label, sub }: { f: Partial<AdminFilters>; n: number; color: string; label: string; sub?: ReactNode }) => (
-    <button type="button" aria-pressed={Object.keys(f).length > 0 && on(f)} onClick={() => pick(f)} className={`${tileBtn} ${Object.keys(f).length > 0 && on(f) ? tileOn : ''}`}>
+  // Toucher une tuile ouvre une pop-up : qui est derrière le chiffre, et pourquoi. De là, une fiche ou le filtre de la page.
+  const [popup, setPopup] = useState<{ kind: TileKind; f: Partial<AdminFilters>; n: number; title: string; sub?: ReactNode } | null>(null);
+  const Tile = ({ kind, f, n, color, label, sub }: { kind: TileKind; f: Partial<AdminFilters>; n: number; color: string; label: string; sub?: ReactNode }) => (
+    <button type="button" aria-haspopup="dialog" aria-pressed={Object.keys(f).length > 0 && on(f)} onClick={() => setPopup({ kind, f, n, title: `${n} ${label}`, sub })} className={`${tileBtn} ${Object.keys(f).length > 0 && on(f) ? tileOn : ''}`}>
       <span className={`${tileNumber} ${color}`}>{n}</span>{label}{sub && <><br /><span className="text-[11px]">{sub}</span></>}
       <span className="mt-1 block text-[11px] text-accent-blue">Voir qui ›</span>
     </button>
+  );
+  const popupRows = popup ? tileRows(popup.kind, all, today) : [];
+  const tileDialog = popup && (
+    <Dialog open onOpenChange={(open) => { if (!open) setPopup(null); }}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{popup.title}</DialogTitle>
+          <DialogDescription>{popup.sub ?? 'Touche une personne pour voir sa fiche.'}</DialogDescription>
+        </DialogHeader>
+        <ul className={group} aria-label="Personnes de la tuile">
+          {popupRows.length === 0 && <li className="px-4 py-3 text-muted-foreground">Personne pour l’instant.</li>}
+          {popupRows.map(({ s, detail }) => (
+            <li key={s.person.userId}>
+              <button type="button" onClick={() => { setPopup(null); setWho(s.person.userId); }} className="touch-target flex w-full items-center gap-3 px-4 py-2.5 text-left">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-foreground">{s.person.pseudo}</span><Pill segment={s.segment} /></span>
+                  <span className="mt-0.5 block text-muted-foreground">{detail}</span>
+                </span>
+                <span aria-hidden="true" className="text-muted-foreground">›</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {Object.keys(popup.f).length > 0 && popupRows.length > 0 && (
+          <button type="button" className={`${linkBtn} self-start`} onClick={() => { const f = popup.f; setPopup(null); if (!on(f)) pick(f); }}>
+            Filtrer toute la page sur ces personnes
+          </button>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 
   const selected = who ? all.find((s) => s.person.userId === who) : null;
@@ -287,6 +320,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
 
   return (
     <>
+      {tileDialog}
       <p className={helpText}>Comment tes amis utilisent l’app. Les chiffres portent sur les 30 derniers jours, sauf mention contraire.</p>
       {demo && <p className="px-1 text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
       {!data && !demo && <p className="px-1 text-xs text-warning">Détails indisponibles pour l’instant : seule la liste des inscrits est affichée.</p>}
@@ -303,19 +337,19 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
 
       <Section title="En un coup d’œil" label="En un coup d’œil">
         <div className="grid grid-cols-2 gap-3">
-          <Tile f={{ quick: 'active7' }} n={active7} color="text-accent-blue" label="actifs cette semaine" sub={`au moins une séance sur 7 jours, sur ${all.length}`} />
-          <Tile f={{ segment: 'regulier' }} n={everyone.segments.find((x) => x.value === 'regulier')!.count} color="text-success" label="réguliers" sub="3 semaines actives sur 4" />
-          <Tile f={{ segment: 'decroche' }} n={everyone.segments.find((x) => x.value === 'decroche')!.count} color={everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'} label="décrochent" sub="rien depuis 14 jours ou plus" />
-          <Tile f={{ quick: 'active30' }} n={everyone.sessions30d} color="text-accent-blue" label="séances sur 30 jours" sub={<>30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /> · {plural(all.filter((x) => x.sessions30d > 0).length, 'personne')}</>} />
+          <Tile kind="active7" f={{ quick: 'active7' }} n={active7} color="text-accent-blue" label="actifs cette semaine" sub={`au moins une séance sur 7 jours, sur ${all.length}`} />
+          <Tile kind="regulier" f={{ segment: 'regulier' }} n={everyone.segments.find((x) => x.value === 'regulier')!.count} color="text-success" label="réguliers" sub="3 semaines actives sur 4" />
+          <Tile kind="decroche" f={{ segment: 'decroche' }} n={everyone.segments.find((x) => x.value === 'decroche')!.count} color={everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'} label="décrochent" sub="rien depuis 14 jours ou plus" />
+          <Tile kind="active30" f={{ quick: 'active30' }} n={everyone.sessions30d} color="text-accent-blue" label="séances sur 30 jours" sub={<>30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /> · {plural(all.filter((x) => x.sessions30d > 0).length, 'personne')}</>} />
         </div>
         {toCheck.length > 0 && <p className="px-1 text-xs text-warning">{plural(toCheck.length, 'sauvegarde')} à vérifier : voir « Technique » en bas.</p>}
       </Section>
 
       <Section title="Nouveaux inscrits" label="Nouveaux inscrits">
         <div className="grid grid-cols-3 gap-2">
-          <Tile f={{ quick: 'joinedWeek' }} n={joined.week} color="text-accent-blue" label="cette semaine" sub="depuis lundi" />
-          <Tile f={{ quick: 'joinedMonth' }} n={joined.month} color="text-accent-blue" label="ce mois-ci" />
-          <Tile f={{}} n={joined.total} color="text-accent-blue" label="au total" />
+          <Tile kind="joinedWeek" f={{ quick: 'joinedWeek' }} n={joined.week} color="text-accent-blue" label="cette semaine" sub="depuis lundi" />
+          <Tile kind="joinedMonth" f={{ quick: 'joinedMonth' }} n={joined.month} color="text-accent-blue" label="ce mois-ci" />
+          <Tile kind="all" f={{}} n={joined.total} color="text-accent-blue" label="au total" />
         </div>
       </Section>
 

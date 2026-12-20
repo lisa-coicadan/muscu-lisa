@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  summarize, trend, sortByActivity, applyFilters, groupStats, signups, completionLabel, parseAdminPeople, demoPeople,
+  summarize, trend, sortByActivity, applyFilters, groupStats, signups, completionLabel, parseAdminPeople, demoPeople, tileRows,
   NO_FILTERS, activeFilterCount, cleanName, daysBetween, type AdminPerson, type AdminFilters,
 } from './adminPeople';
 
@@ -156,5 +156,19 @@ describe('adminPeople : inscriptions, taux, lecture SQL, exemple', () => {
     const segs = new Set(demoPeople(TODAY).map((p) => summarize(p, TODAY).segment));
     for (const s of ['regulier', 'decroche', 'nouveau', 'jamais'] as const) expect(segs.has(s)).toBe(true);
     expect(demoPeople(TODAY).every((p) => p.pseudo.includes('(exemple)'))).toBe(true);
+  });
+
+  it('pop-up d’une tuile : les personnes avec la raison, dans l’ordre le plus parlant', () => {
+    const a = summarize(person({ userId: 'a', pseudo: 'A', days: [{ d: shift(1), min: 60, sets: 10 }, { d: shift(8), min: 60, sets: 10 }] }), TODAY);
+    const b = summarize(person({ userId: 'b', pseudo: 'B', days: [{ d: shift(3), min: 60, sets: 10 }, { d: shift(4), min: 60, sets: 10 }, { d: shift(5), min: 60, sets: 10 }] }), TODAY);
+    const c = summarize(person({ userId: 'c', pseudo: 'C', createdAt: `${shift(2)}T10:00:00Z` }), TODAY);
+    const most = tileRows('active30', [a, b, c], TODAY);
+    expect(most.map((r) => r.s.person.pseudo)).toEqual(['B', 'A']);
+    expect(most[0].detail).toBe('3 séances sur 30 j (0 les 30 jours d’avant)');
+    expect(tileRows('active7', [a, b, c], TODAY).map((r) => r.detail)).toEqual(['dernière séance hier', 'dernière séance il y a 3 jours']);
+    const joined = tileRows('all', [a, b, c], TODAY);
+    expect(joined[0]).toMatchObject({ detail: 'inscrit il y a 2 jours · 0 séance' });
+    expect(joined[0].s.person.pseudo).toBe('C');
+    expect(tileRows('joinedWeek', [a, b, c], TODAY).map((r) => r.s.person.pseudo)).toEqual(['C']);
   });
 });

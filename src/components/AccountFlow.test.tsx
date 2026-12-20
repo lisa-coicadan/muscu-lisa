@@ -489,16 +489,33 @@ describe('parcours de compte', () => {
     expect(rows[0]).toHaveTextContent('12 ouvertures sur 30 j');
     expect(rows[1]).toHaveTextContent('Décroche');
     expect(rows[2]).toHaveTextContent('Nouveau');
-    // chaque tuile est touchable : elle montre qui est derrière le chiffre ; la retoucher remet tout le monde
+    // chaque tuile est touchable : une pop-up montre qui est derrière le chiffre, et pourquoi
+    const names = () => within(list).getAllByRole('listitem').map((r) => r.querySelector('span span span')!.textContent);
     fireEvent.click(within(glance).getByRole('button', { name: /décrochent/ }));
-    expect(within(list).getAllByRole('listitem').map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Paul']);
+    let popup = screen.getByRole('dialog');
+    expect(popup).toHaveTextContent('1 décrochent');
+    const inPopup = within(within(popup).getByRole('list', { name: 'Personnes de la tuile' })).getAllByRole('listitem');
+    expect(inPopup).toHaveLength(1);
+    expect(inPopup[0]).toHaveTextContent('Paul');
+    expect(inPopup[0]).toHaveTextContent('dernière séance');
+    // de la pop-up : filtrer toute la page sur ces personnes
+    fireEvent.click(within(popup).getByRole('button', { name: 'Filtrer toute la page sur ces personnes' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(names()).toEqual(['Paul']);
     fireEvent.click(within(screen.getByRole('region', { name: 'Nouveaux inscrits' })).getByRole('button', { name: /cette semaine/ }));
-    expect(within(list).getAllByRole('listitem').map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Nina']);
+    popup = screen.getByRole('dialog');
+    expect(popup).toHaveTextContent('Nina');
+    expect(popup).toHaveTextContent('inscrit');
+    fireEvent.click(within(popup).getByRole('button', { name: 'Filtrer toute la page sur ces personnes' }));
+    expect(names()).toEqual(['Nina']);
     expect(screen.getByText('Tuile choisie : Inscrits cette semaine')).toBeInTheDocument();
-    fireEvent.click(within(glance).getByRole('button', { name: /actifs cette semaine/ }));
-    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-    fireEvent.click(within(glance).getByRole('button', { name: /actifs cette semaine/ }));
+    fireEvent.click(within(list.parentElement!).getAllByRole('button', { name: 'Voir tout le monde' })[0]);
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    // de la pop-up : toucher une personne ouvre sa fiche
+    fireEvent.click(within(glance).getByRole('button', { name: /séances sur 30 jours/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Marie/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Fiche de Marie' })).toBeInTheDocument();
   });
 
   it('espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées', async () => {

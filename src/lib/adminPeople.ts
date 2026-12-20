@@ -289,6 +289,36 @@ export function groupStats(list: PersonSummary[]): GroupStats {
   };
 }
 
+// ---------- détail d'une tuile (pop-up « qui est derrière ce chiffre ») ----------
+
+export type TileKind = 'active7' | 'regulier' | 'decroche' | 'active30' | 'joinedWeek' | 'joinedMonth' | 'all';
+
+const ago = (n: number) => (n === 0 ? 'aujourd’hui' : n === 1 ? 'hier' : `il y a ${n} jours`);
+const lastLabel = (s: PersonSummary) =>
+  s.daysSinceLast != null ? `dernière séance ${ago(s.daysSinceLast)}` : s.person.sessionsTotal > 0 ? 'dernière séance il y a plus de 4 mois' : 'aucune séance';
+
+/** Les personnes d'une tuile, chacune avec la raison qui la place là, dans l'ordre le plus parlant. */
+export function tileRows(kind: TileKind, list: PersonSummary[], today: string): { s: PersonSummary; detail: string }[] {
+  const filters: Record<TileKind, Partial<AdminFilters>> = {
+    active7: { quick: 'active7' }, regulier: { segment: 'regulier' }, decroche: { segment: 'decroche' }, active30: { quick: 'active30' },
+    joinedWeek: { quick: 'joinedWeek' }, joinedMonth: { quick: 'joinedMonth' }, all: {},
+  };
+  const rows = applyFilters(list, { ...NO_FILTERS, ...filters[kind] }, today);
+  const joinedDay = (s: PersonSummary) => s.person.createdAt.slice(0, 10);
+  switch (kind) {
+    case 'active30':
+      return [...rows].sort((a, b) => b.sessions30d - a.sessions30d)
+        .map((s) => ({ s, detail: `${s.sessions30d} séance${s.sessions30d > 1 ? 's' : ''} sur 30 j (${s.sessionsPrev30d} les 30 jours d’avant)` }));
+    case 'regulier':
+      return rows.map((s) => ({ s, detail: `${s.activeWeeks4} semaines actives sur 4 · ${lastLabel(s)}` }));
+    case 'joinedWeek': case 'joinedMonth': case 'all':
+      return [...rows].sort((a, b) => joinedDay(b).localeCompare(joinedDay(a)))
+        .map((s) => ({ s, detail: `inscrit ${ago(s.accountAgeDays)} · ${s.person.sessionsTotal} séance${s.person.sessionsTotal > 1 ? 's' : ''}` }));
+    default:
+      return rows.map((s) => ({ s, detail: lastLabel(s) }));
+  }
+}
+
 /** Nouveaux comptes : cette semaine (depuis lundi), ce mois (depuis le 1er) et au total. */
 export function signups(people: AdminPerson[], today: string): { week: number; month: number; total: number } {
   const { week: weekStart, month: monthStart } = periodStarts(today);
