@@ -401,19 +401,19 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`min-h-11 ${small}`}>Voir les {visible.length} commentaires</button>
         )}
         {shown.length > 0 && (
-          <ul aria-label="Commentaires" className="mt-1 space-y-3">
+          <ul aria-label="Commentaires" className="mt-1 space-y-2">
             {shown.map((c, i) => {
               const who = person(c.userId);
               return (
                 <li key={i} className="flex items-start gap-2 animate-slide-up">
-                  {/* Comme Instagram : pas de bulle ni de guillemets, le nom en gras suivi du texte, l'heure en gris dessous. */}
-                  <button type="button" aria-hidden tabIndex={-1} onClick={() => openProfile(who)} className="shrink-0"><Avatar who={who} small /></button>
-                  <div className="min-w-0 flex-1 pt-0.5">
-                    <p className="break-words text-sm leading-snug text-foreground">
-                      <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="font-semibold">{who.name}</button> <span>{c.text}</span>
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{timeAgo(c.at)}</p>
-                  </div>
+                  {/* Bulle grise (choix de Lisa) : nom et heure en haut, le texte dessous, sans guillemets. */}
+                  <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="flex min-w-0 items-start gap-2 text-left">
+                    <Avatar who={who} small />
+                    <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
+                      <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
+                      <p className="break-words text-sm text-foreground">{c.text}</p>
+                    </div>
+                  </button>
                   {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
                     <button type="button" aria-label="Supprimer ce commentaire" onClick={() => removeLater(post, c)}
                       className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>

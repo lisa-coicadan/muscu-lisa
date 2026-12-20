@@ -233,11 +233,11 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText('Le développé couché monte bien !')).toBeInTheDocument();
   });
 
-  it('commentaires façon Instagram : nom en gras puis texte, sans guillemets ni bulle', () => {
+  it('commentaires dans une bulle grise, sans guillemets', () => {
     render(<FriendsDemo />);
     const text = screen.getByText('Le développé couché monte bien !');
-    expect(text.parentElement!.textContent).toBe('Alix Le développé couché monte bien !');
-    expect(text.closest('li')!.querySelector('[class*="rounded-2xl"]')).toBeNull();
+    expect(text.closest('[class*="rounded-2xl"]')).not.toBeNull();
+    expect(text.closest('li')!.textContent).not.toMatch(/[«»]/);
   });
 
   it('le cœur se remplit dès le toucher, sans attendre le serveur', async () => {
