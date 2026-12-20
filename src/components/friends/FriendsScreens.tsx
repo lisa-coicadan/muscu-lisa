@@ -16,7 +16,7 @@ import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
 } from '@/lib/friends';
 import { NOTIF_KINDS, readNotifPrefs, writeNotifPref, type NotifKind } from '@/lib/social/notifPrefs';
-import { daysSinceLast, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
+import { daysSinceLast, monthProgress, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
 
 type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
@@ -626,6 +626,24 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <div className={`${card} flex flex-col items-center gap-2 p-5`}>
               <Avatar who={who} big />
               <h1 className="text-3xl font-bold text-foreground">{who.name}</h1>
+              {friend && stats && (() => {
+                // Objectif du mois, comme dans son Calendrier : barre fine sous le nom.
+                const goal = monthProgress(stats);
+                if (!goal) return null;
+                return (
+                  <div className="w-full" role="group" aria-label={`Objectif du mois : ${goal.percent} %, ${goal.done} séances sur ${goal.goal}`}>
+                    <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px]">
+                      <span className="text-muted-foreground">Objectif du mois</span>
+                      <b className="tabular-nums text-success">{goal.percent} % · {goal.done}/{goal.goal}</b>
+                    </div>
+                    <div className="flex gap-0.5" aria-hidden="true">
+                      {Array.from({ length: goal.goal }, (_, i) => (
+                        <span key={i} className={`h-2 flex-1 rounded-sm ${i < goal.done ? 'bg-success' : 'bg-progress-track'}`} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
               {friend
                 ? <button type="button" className={GREY} onClick={() => go({ name: 'friendsOf', who: who.id })}>{who.friendCount} amis ›</button>
                 : <p className={small}>{who.friendCount} amis</p>}

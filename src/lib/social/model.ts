@@ -1,5 +1,6 @@
 // Ce que les écrans Amis affichent, qu'il vienne des vrais comptes ou des personnes inventées.
 import type { Kind, PeriodEntry } from '@/lib/friends';
+import { monthGoal } from '@/lib/monthGoal';
 
 export interface PostExercise {
   name: string;
@@ -148,4 +149,15 @@ export function notifications(model: SocialModel): Note[] {
     ];
   });
   return [...model.notes, ...social].sort((a, b) => b.at - a.at);
+}
+
+/** Objectif du mois d'une personne, calculé comme dans son Calendrier : séances du mois (muscu + cardio)
+ *  sur l'objectif du mois tiré de ses objectifs de la semaine. `null` quand aucun objectif n'est connu. */
+export function monthProgress(stats: Stats, now = new Date()): { done: number; goal: number; percent: number } | null {
+  const y = now.getFullYear(), m = now.getMonth();
+  const goal = monthGoal(stats.muscuGoal || 0, stats.cardioGoal || 0, y, m);
+  if (!(goal > 0)) return null;
+  const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const done = stats.done.filter((x) => x.d.startsWith(key)).length;
+  return { done, goal, percent: Math.floor((done / goal) * 100) };
 }

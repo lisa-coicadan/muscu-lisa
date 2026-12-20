@@ -284,6 +284,15 @@ describe('podium : toucher une personne ouvre son profil', () => {
   });
 });
 
+describe('profil d’un ami : objectif du mois', () => {
+  it('montre le pourcentage et les séances du mois sous le nom', () => {
+    render(<FriendsDemo />);
+    click(/^Profil de Alix, 2e/);
+    expect(screen.getByRole('group', { name: /^Objectif du mois : \d+ %, \d+ séances sur \d+$/ })).toBeInTheDocument();
+    expect(screen.getByText('Objectif du mois')).toBeInTheDocument();
+  });
+});
+
 describe('phrase du classement', () => {
   it('reste courte pour tenir sur une ligne', () => {
     render(<FriendsDemo />);
