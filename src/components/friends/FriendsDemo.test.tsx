@@ -34,13 +34,13 @@ describe('onglet Amis en essai', () => {
   it('on retire son commentaire ou un commentaire sous sa propre séance, pas celui d’un autre sous la séance d’un ami', async () => {
     render(<FriendsDemo />);
     // Sous « Jambes » (ma séance), le commentaire de Noa se retire.
-    expect(screen.getByText('« Ça reste solide ! »')).toBeInTheDocument();
+    expect(screen.getByText('Ça reste solide !')).toBeInTheDocument();
     click('Supprimer ce commentaire');
-    await waitFor(() => expect(screen.queryByText('« Ça reste solide ! »')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Ça reste solide !')).not.toBeInTheDocument());
     expect(screen.getByText('Commentaire supprimé')).toBeInTheDocument();
     // « Annuler » le remet.
     click('Annuler');
-    expect(screen.getByText('« Ça reste solide ! »')).toBeInTheDocument();
+    expect(screen.getByText('Ça reste solide !')).toBeInTheDocument();
   });
 
   it('refermer une séance ramène le fil là où on en était, pas tout en haut', async () => {
@@ -65,7 +65,7 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText('Commentaire')[0], { target: { value: 'Joli' } });
     click('Envoyer');
-    expect((await screen.findAllByText('« Joli »')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Joli')).length).toBeGreaterThan(0);
   });
 
   it('le fil compte les séries de chaque séance, plus les répétitions', () => {
@@ -230,7 +230,30 @@ describe('onglet Amis en essai', () => {
   it('ma séance se distingue ; les commentaires sont visibles dans le fil', () => {
     render(<FriendsDemo />);
     expect(screen.getByText('Ta séance')).toBeInTheDocument();
-    expect(screen.getByText('« Le développé couché monte bien ! »')).toBeInTheDocument();
+    expect(screen.getByText('Le développé couché monte bien !')).toBeInTheDocument();
+  });
+
+  it('commentaires façon Instagram : nom en gras puis texte, sans guillemets ni bulle', () => {
+    render(<FriendsDemo />);
+    const text = screen.getByText('Le développé couché monte bien !');
+    expect(text.parentElement!.textContent).toBe('Alix Le développé couché monte bien !');
+    expect(text.closest('li')!.querySelector('[class*="rounded-2xl"]')).toBeNull();
+  });
+
+  it('le cœur se remplit dès le toucher, sans attendre le serveur', async () => {
+    const { default: FriendsScreens } = await import('./FriendsScreens');
+    const { useDemoSocial } = await import('./demoFriends');
+    // Un serveur qui ne répond jamais : le cœur doit quand même se remplir.
+    const like = vi.fn(() => new Promise<void>(() => {}));
+    const Slow = () => {
+      const { model, actions } = useDemoSocial();
+      return <FriendsScreens model={model} actions={{ ...actions, like }} pinChoices={[]} pins={[]} onPins={() => {}} />;
+    };
+    render(<Slow />);
+    const heart = screen.getAllByRole('button', { name: 'J’aime' }).find((b) => b.getAttribute('aria-pressed') === 'false')!;
+    fireEvent.click(heart);
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    expect(like).toHaveBeenCalledTimes(1);
   });
 });
 

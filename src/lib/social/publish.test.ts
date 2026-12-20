@@ -75,6 +75,13 @@ describe('légende et les 12 épingles', () => {
     });
   });
 
+  it('distances des épingles avec une virgule (« 10,4 km »), jamais un point ni un arrondi à l’unité', () => {
+    const long: AppData = { ...full, cardioSessions: [{ ...run, distanceKm: 10.4, durationMinutes: 55 }] };
+    const pins = Object.fromEntries(availablePins(long, '2026-12-10').map((p) => [p[0], p[1]]));
+    expect(pins['Plus longue sortie']).toBe('Course à pied · 10,4 km');
+    expect(pins['Distance ce mois-ci']).toBe('10,4 km');
+  });
+
   it('meilleur 1RM et charge la plus lourde : seulement les exercices en Force (mode Complet), sinon tous', () => {
     const mixed: AppData = { ...full, sessions: [session('9', '2026-12-09', [set({ exerciseName: 'Leg press', weight: 300 }), set({ exerciseName: 'Squat', weight: 100 })])] };
     const value = (d: AppData, title: string) => availablePins(d, '2026-12-10').find((p) => p[0] === title)?.[1];

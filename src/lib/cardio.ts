@@ -1,3 +1,4 @@
+import { formatLoad } from './formatLoad';
 // Pace/duration helpers for cardio sessions — CardioSession.durationMinutes is stored as
 // a float (whole minutes + seconds/60), computed from separate min/sec form fields, so
 // these format it back into a readable "Xmin YY" string rather than fractional minutes.
@@ -16,9 +17,14 @@ export function formatCardioDistance(distanceKm: number, activityType: CardioAct
   if (activityType === 'Natation') {
     return `${Math.round(distanceKm * 1000)} m`;
   }
-  // Rounded to 2 decimals — matters for an averaged value (raw division), harmless for a
-  // directly-logged one (already clean to begin with).
-  return `${Math.round(distanceKm * 100) / 100} km`;
+  return formatKm(distanceKm);
+}
+
+/** « 5,2 km » : virgule à la française, 2 décimales au plus (une moyenne peut tomber sur 5,3333…).
+ *  Sans toLocaleString, pour la même raison que formatLoad (séparateur des milliers). */
+export function formatKm(distanceKm: number): string {
+  const [whole, decimals] = String(Math.round(distanceKm * 100) / 100).split('.');
+  return `${formatLoad(Number(whole))}${decimals ? `,${decimals}` : ''} km`;
 }
 
 function toMinutesAndSeconds(totalMinutes: number): { m: number; s: number } {

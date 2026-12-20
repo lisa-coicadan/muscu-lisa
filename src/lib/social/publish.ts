@@ -6,6 +6,7 @@ import { comparisonKey } from '@/lib/statsPage';
 import { ratesEachSet } from '@/lib/strengthStandards';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { formatLoad } from '@/lib/formatLoad';
+import { formatKm } from '@/lib/cardio';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
 import { sessionMuscles } from '@/lib/muscles';
@@ -221,9 +222,9 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
     gain && gain[1] > 0 && ['Progression sur 3 mois', `${gain[0]} · +${formatLoad(Math.round(gain[1] * 100) / 100)} kg`, true],
     sbd.every(Boolean) && ['Total SBD', `${formatLoad(sbd.reduce((a, b) => a! + b!, 0)!)} kg`],
     programLabel !== undefined && ['Programme en cours', programLabel],
-    longest && ['Plus longue sortie', `${longest.activityType} · ${formatLoad(longest.distanceKm!)} km`],
-    pace && ['Meilleure allure', `${Math.floor(pace.sec / 60)}:${String(pace.sec % 60).padStart(2, '0')} / km sur ${formatLoad(pace.km)} km`],
-    month > 0 && ['Distance ce mois-ci', `${formatLoad(Math.round(month * 10) / 10)} km`],
+    longest && ['Plus longue sortie', `${longest.activityType} · ${formatKm(longest.distanceKm!)}`],
+    pace && ['Meilleure allure', `${Math.floor(pace.sec / 60)}:${String(pace.sec % 60).padStart(2, '0')} / km sur ${formatKm(pace.km)}`],
+    month > 0 && ['Distance ce mois-ci', formatKm(Math.round(month * 10) / 10)],
   ];
   return pins.filter(Boolean) as Pin[];
 }

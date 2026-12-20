@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculatePaceMinPerKm, formatCardioDuration, formatCardioDistance, formatPace, compareCardioSession } from './cardio';
+import { calculatePaceMinPerKm, formatCardioDuration, formatCardioDistance, formatKm, formatPace, compareCardioSession } from './cardio';
 
 describe('calculatePaceMinPerKm', () => {
   it('computes minutes per km from duration and distance', () => {
@@ -30,11 +30,13 @@ describe('formatCardioDistance', () => {
 
   it('shows km for every other activity type', () => {
     expect(formatCardioDistance(5, 'Course à pied')).toBe('5 km');
-    expect(formatCardioDistance(21.1, 'Vélo')).toBe('21.1 km');
+    expect(formatCardioDistance(21.1, 'Vélo')).toBe('21,1 km');
   });
 
   it('rounds a km value to 2 decimals (e.g. an averaged distance)', () => {
-    expect(formatCardioDistance(5.333333333333, 'Course à pied')).toBe('5.33 km');
+    expect(formatCardioDistance(5.333333333333, 'Course à pied')).toBe('5,33 km');
+    expect(formatKm(1234.5)).toBe('1\u00a0234,5 km');
+    expect(formatKm(5.2)).toBe('5,2 km');
   });
 
   it('actually rounds (not truncates) a swim distance that lands mid-meter', () => {

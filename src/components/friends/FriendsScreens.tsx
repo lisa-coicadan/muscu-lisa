@@ -1,7 +1,7 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
-import { formatCardioDuration } from '@/lib/cardio';
+import { formatCardioDuration, formatKm } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
@@ -197,6 +197,8 @@ export interface FriendsScreensProps {
 const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe }: FriendsScreensProps) => {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
+  // J'aime affiché tout de suite, sans attendre la réponse du serveur (retiré si l'envoi échoue).
+  const [likeNow, setLikeNow] = useState<Record<string, boolean>>({});
   const [stack, setStack] = useState<View[]>(startOnAccount ? [{ name: 'account' }] : []);
   const go = (v: View) => setStack((s) => [...s, v]);
   // Me toucher moi-même ramène sur mon profil (onglet Moi), jamais sur une page d'ami.
@@ -348,20 +350,34 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     );
   };
 
+  const likedBy = (post: Post) => {
+    const want = likeNow[postKey(post)];
+    if (want === undefined || want === post.likedBy.includes(me.id)) return post.likedBy;
+    return want ? [...post.likedBy, me.id] : post.likedBy.filter((u) => u !== me.id);
+  };
+  const toggleLike = (post: Post) => {
+    const key = postKey(post);
+    const before = likedBy(post);
+    const next = !before.includes(me.id);
+    setLikeNow((o) => ({ ...o, [key]: next }));
+    setPopped(next ? key : '');
+    void run(actions.like({ ...post, likedBy: before })).then(() =>
+      setLikeNow((o) => { if (o[key] !== next) return o; const { [key]: _, ...rest } = o; return rest; }));
+  };
   const likers = (post: Post) => {
-    const names = post.likedBy.map((u) => (u === me.id ? 'toi' : person(u).name));
+    const names = likedBy(post).map((u) => (u === me.id ? 'toi' : person(u).name));
     if (!names.length) return '';
     return `Aimé par ${names.length > 2 ? `${names[0]} et ${names.length - 1} autres` : names.join(' et ')}`;
   };
   // Fonction et non composant : le bouton reste en place, l'animation ne joue qu'à l'appui.
   // Comme Instagram ou Strava : cœur et bulle sans fond, alignés à gauche, puis « Aimé par … » juste en dessous.
   const like = (post: Post, commentField: string) => {
-    const on = post.likedBy.includes(me.id);
+    const on = likedBy(post).includes(me.id);
     const icon = 'inline-flex h-11 min-w-11 items-center justify-center gap-1.5 px-2.5 text-foreground transition-transform active:scale-90';
     return (
       <div className="mt-2">
         <div className="-ml-2.5 flex items-center">
-          <button type="button" aria-label="J’aime" aria-pressed={on} onClick={() => { setPopped(on ? '' : postKey(post)); run(actions.like(post)); }} className={`${icon} ${on ? 'text-primary' : ''}`}>
+          <button type="button" aria-label="J’aime" aria-pressed={on} onClick={() => toggleLike(post)} className={`${icon} ${on ? 'text-primary' : ''}`}>
             <Heart size={24} strokeWidth={1.8} className={`${on ? 'fill-current' : ''} ${on && popped === postKey(post) ? 'motion-safe:animate-like' : ''}`} />
           </button>
           <button type="button" aria-label="Commentaires" onClick={() => document.getElementById(commentField)?.focus()} className={icon}>
@@ -369,7 +385,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             {post.comments.length > 0 && <span className="text-sm font-semibold tabular-nums">{post.comments.length}</span>}
           </button>
         </div>
-        {post.likedBy.length > 0 && (
+        {likedBy(post).length > 0 && (
           <button type="button" onClick={() => setLikersOf(postKey(post))} className="-my-2 flex min-h-11 w-full items-center text-left text-[13px] font-semibold text-foreground">{likers(post)}</button>
         )}
       </div>
@@ -385,18 +401,19 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className={`min-h-11 ${small}`}>Voir les {visible.length} commentaires</button>
         )}
         {shown.length > 0 && (
-          <ul aria-label="Commentaires" className="mt-3 space-y-2 border-t border-border/60 pt-3">
+          <ul aria-label="Commentaires" className="mt-1 space-y-3">
             {shown.map((c, i) => {
               const who = person(c.userId);
               return (
                 <li key={i} className="flex items-start gap-2 animate-slide-up">
-                  <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="flex min-w-0 items-start gap-2 text-left">
-                    <Avatar who={who} small />
-                    <div className="min-w-0 rounded-2xl rounded-tl-md bg-foreground/10 px-3 py-2">
-                      <p className="text-[13px]"><b className="text-foreground">{who.name}</b> <span className="text-muted-foreground">· {timeAgo(c.at)}</span></p>
-                      <p className="break-words text-sm text-foreground">« {c.text} »</p>
-                    </div>
-                  </button>
+                  {/* Comme Instagram : pas de bulle ni de guillemets, le nom en gras suivi du texte, l'heure en gris dessous. */}
+                  <button type="button" aria-hidden tabIndex={-1} onClick={() => openProfile(who)} className="shrink-0"><Avatar who={who} small /></button>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <p className="break-words text-sm leading-snug text-foreground">
+                      <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="font-semibold">{who.name}</button> <span>{c.text}</span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{timeAgo(c.at)}</p>
+                  </div>
                   {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
                     <button type="button" aria-label="Supprimer ce commentaire" onClick={() => removeLater(post, c)}
                       className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>
@@ -444,7 +461,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
 
   const PostStats = ({ post }: { post: Post }) => {
     const d = post.data;
-    if (d.kind === 'c') return <Stats items={[[d.distanceKm ? `${d.distanceKm} km` : '—', 'distance'], [formatCardioDuration(d.duration ?? 0), 'durée']]} />;
+    if (d.kind === 'c') return <Stats items={[[d.distanceKm ? formatKm(d.distanceKm) : '—', 'distance'], [formatCardioDuration(d.duration ?? 0), 'durée']]} />;
     // Les séries ; une séance publiée par une ancienne version n'a que ses répétitions.
     const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
     return <Stats items={[[d.duration ? formatCardioDuration(d.duration) : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
@@ -491,7 +508,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           onClose={() => setAvatarOpen(false)}
         />
       )}
-      {mine && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(mine.sessions), 'séances'], [tonnes(mine.tonnage), 'soulevées'], [`${mine.distanceKm} km`, 'parcourus']]} /></div>}
+      {mine && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(mine.sessions), 'séances'], [tonnes(mine.tonnage), 'soulevées'], [formatKm(mine.distanceKm), 'parcourus']]} /></div>}
       <div className="mt-6 mb-2 flex items-center justify-between px-1">
         <h2 className="text-lg font-bold text-foreground">Épinglé</h2>
         <button type="button" className="min-h-11 px-2 text-sm font-semibold text-accent-blue" onClick={() => go({ name: 'pins' })}>Modifier</button>
@@ -661,7 +678,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     </button>
                   </div>
                 )}
-                {stats && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(stats.sessions), 'séances'], [tonnes(stats.tonnage), 'soulevées'], [`${stats.distanceKm} km`, 'parcourus']]} /></div>}
+                {stats && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(stats.sessions), 'séances'], [tonnes(stats.tonnage), 'soulevées'], [formatKm(stats.distanceKm), 'parcourus']]} /></div>}
                 <button type="button" className={`${PINK} mt-3 w-full`} onClick={() => motivate(who)}>Motiver</button>
                 {!!stats?.pins.length && (
                   <>
