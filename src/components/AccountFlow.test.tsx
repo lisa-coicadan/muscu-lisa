@@ -479,11 +479,18 @@ describe('parcours de compte', () => {
     expect(glance).toHaveTextContent('1actifs cette semaine');
     expect(glance).toHaveTextContent('1réguliers');
     expect(glance).toHaveTextContent('1décrochent');
-    // versions, sauvegardes et erreurs : en haut de la page, la version de chacun visible sans rien ouvrir
-    const tech = screen.getByRole('region', { name: 'Technique' });
-    expect(tech).toHaveTextContent('1sauvegarde à vérifier');
-    expect(tech).toHaveTextContent('Version de chacun');
-    expect(tech.compareDocumentPosition(glance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // version : un carré dans le coup d'œil, sa pop-up donne la version de chacun
+    expect(glance).toHaveTextContent('3/3sur la dernière version');
+    expect(glance).toHaveTextContent('1 sauvegarde à vérifier : détail tout en bas.');
+    fireEvent.click(within(glance).getByRole('button', { name: /sur la dernière version/ }));
+    const versions = within(within(screen.getByRole('dialog')).getByRole('list', { name: 'Personnes de la tuile' })).getAllByRole('listitem');
+    expect(versions).toHaveLength(3);
+    expect(versions[0]).toHaveTextContent('v2.43 · à jour');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // sauvegardes et erreurs en détail : tout en bas, après la liste des personnes
+    const tech = screen.getByRole('group', { name: 'Technique' });
+    expect(screen.getByRole('region', { name: 'Personnes' }).compareDocumentPosition(tech) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Nouveaux inscrits' })).toHaveTextContent('1cette semaine');
     const list = screen.getByRole('region', { name: 'Personnes' });
     const rows = within(list).getAllByRole('listitem');

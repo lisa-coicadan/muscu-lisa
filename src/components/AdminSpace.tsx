@@ -282,14 +282,19 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
   };
   const on = (f: Partial<AdminFilters>) => JSON.stringify({ ...NO_FILTERS, ...f }) === JSON.stringify(filters);
   // Toucher une tuile ouvre une pop-up : qui est derrière le chiffre, et pourquoi. De là, une fiche ou le filtre de la page.
-  const [popup, setPopup] = useState<{ kind: TileKind; f: Partial<AdminFilters>; n: number; title: string; sub?: ReactNode } | null>(null);
-  const Tile = ({ kind, f, n, color, label, sub }: { kind: TileKind; f: Partial<AdminFilters>; n: number; color: string; label: string; sub?: ReactNode }) => (
-    <button type="button" aria-haspopup="dialog" aria-pressed={Object.keys(f).length > 0 && on(f)} onClick={() => setPopup({ kind, f, n, title: `${n} ${label}`, sub })} className={`${tileBtn} ${Object.keys(f).length > 0 && on(f) ? tileOn : ''}`}>
+  const [popup, setPopup] = useState<{ kind: TileKind | 'version'; f: Partial<AdminFilters>; n: number | string; title: string; sub?: ReactNode } | null>(null);
+  const Tile = ({ kind, f, n, color, label, sub, className = '' }: { kind: TileKind | 'version'; f: Partial<AdminFilters>; n: number | string; color: string; label: string; sub?: ReactNode; className?: string }) => (
+    <button type="button" aria-haspopup="dialog" aria-pressed={Object.keys(f).length > 0 && on(f)} onClick={() => setPopup({ kind, f, n, title: `${n} ${label}`, sub })} className={`${tileBtn} ${className} ${Object.keys(f).length > 0 && on(f) ? tileOn : ''}`}>
       <span className={`${tileNumber} ${color}`}>{n}</span>{label}{sub && <><br /><span className="text-[11px]">{sub}</span></>}
       <span className="mt-1 block text-[11px] text-accent-blue">Voir qui ›</span>
     </button>
   );
-  const popupRows = popup ? tileRows(popup.kind, all, today) : [];
+  // Version de chacun : les retards d'abord, puis les versions inconnues, puis les personnes à jour.
+  const versionRank = (p: AdminPerson) => (behind.includes(p) ? 0 : !p.appVersion ? 1 : 2);
+  const versionRows = () => [...all].sort((a, b) => versionRank(a.person) - versionRank(b.person)).map((s) => ({
+    s, detail: !s.person.appVersion ? 'version inconnue (app jamais ouverte avec le compte)' : `v${s.person.appVersion} · ${behind.includes(s.person) ? 'en retard' : 'à jour'}`,
+  }));
+  const popupRows = !popup ? [] : popup.kind === 'version' ? versionRows() : tileRows(popup.kind, all, today);
   const tileDialog = popup && (
     <Dialog open onOpenChange={(open) => { if (!open) setPopup(null); }}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
@@ -340,45 +345,20 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
         </div>
       </details>
 
-      <Section title="Versions, sauvegardes, erreurs" label="Technique" help="Qui a la dernière version de l’app, si les sauvegardes sont complètes, et les erreurs rencontrées.">
-        <div className="grid grid-cols-3 gap-2">
-          <div className={tile}><span className={`${tileNumber} ${behind.length ? 'text-warning' : 'text-success'}`}>{people.length - behind.length - unknownVersion}/{people.length}</span>sur la dernière version{latest && <><br /><span className="text-[11px]">v{latest}{behind.length > 0 && ` · ${behind.length} en retard`}{unknownVersion > 0 && ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''}`}</span></>}</div>
-          <div className={tile}><span className={`${tileNumber} ${toCheck.length ? 'text-warning' : 'text-success'}`}>{toCheck.length}</span>sauvegarde{toCheck.length > 1 ? 's' : ''} à vérifier</div>
-          <div className={tile}><span className={`${tileNumber} ${(errors?.total30d ?? 0) > 0 ? 'text-warning' : 'text-success'}`}>{errors ? errors.total30d : '—'}</span>erreur{(errors?.total30d ?? 0) > 1 ? 's' : ''} sur 30 j</div>
-        </div>
-        <h3 className={sectionTitle}>Version de chacun</h3>
-        <p className={helpText}>{latest ? `Dernière version : v${latest} · ${behind.length === 0 ? 'tout le monde est à jour' : `${plural(behind.length, 'personne')} en retard (l’app n’a pas été rouverte depuis)`}${unknownVersion ? ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''} (app jamais ouverte avec le compte)` : ''}` : 'Aucune version connue.'}</p>
-        <div className={group}>{[...people].sort((a, b) => Number(behind.includes(b)) - Number(behind.includes(a))).map((p) => <Line key={p.userId} label={p.pseudo} warn={isOutdated(p.appVersion, latest) && !!p.appVersion}>{p.appVersion ? `v${p.appVersion}` : 'inconnue'}{isOutdated(p.appVersion, latest) && p.appVersion ? ' · en retard' : ''}</Line>)}</div>
-        <details className="glass-card overflow-hidden text-xs">
-          <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Sauvegardes et erreurs en détail{(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && <span className="ml-2 text-warning">●</span>}</summary>
-          <div className="flex flex-col gap-3 border-t border-border px-1 py-3">
-            <h3 className={sectionTitle}>Sauvegardes</h3>
-            <p className={helpText}>« à vérifier » : le compte a moins de séances que le téléphone n’en annonçait.</p>
-            <div className={group}>{people.map((p) => <Line key={p.userId} label={p.pseudo} warn={saveStatus(p) === 'à vérifier'}>{saveStatus(p)} · {formatDay(p.lastSyncAt)}</Line>)}</div>
-            <section aria-label="Erreurs" className="flex flex-col gap-2">
-              <h3 className={sectionTitle}>Erreurs · 30 derniers jours</h3>
-              {!errors ? <p className={helpText}>Journal indisponible.</p> : errors.total30d === 0 ? <p className={helpText}>Aucune erreur enregistrée.</p> : (
-                <div className={group}>
-                  {errors.groups.map((e) => (
-                    <div key={e.message} className="flex flex-col gap-1 px-4 py-3">
-                      <p className="break-words font-medium text-foreground">{e.message}</p>
-                      <p className="text-muted-foreground">{e.times} fois · {e.people.join(', ')} · dernière : {formatWhen(e.lastSeen)}{e.versions.length > 0 && ` · v${e.versions.join(', v')}`}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-        </details>
-      </Section>
-
       <Section title="En un coup d’œil" label="En un coup d’œil">
         <div className="grid grid-cols-2 gap-3">
           <Tile kind="active7" f={{ quick: 'active7' }} n={active7} color="text-accent-blue" label="actifs cette semaine" sub={`au moins une séance sur 7 jours, sur ${all.length}`} />
           <Tile kind="regulier" f={{ segment: 'regulier' }} n={everyone.segments.find((x) => x.value === 'regulier')!.count} color="text-success" label="réguliers" sub="3 semaines actives sur 4" />
           <Tile kind="decroche" f={{ segment: 'decroche' }} n={everyone.segments.find((x) => x.value === 'decroche')!.count} color={everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'} label="décrochent" sub="rien depuis 14 jours ou plus" />
           <Tile kind="active30" f={{ quick: 'active30' }} n={everyone.sessions30d} color="text-accent-blue" label="séances sur 30 jours" sub={<>30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /> · {plural(all.filter((x) => x.sessions30d > 0).length, 'personne')}</>} />
+          <Tile kind="version" f={{}} className="col-span-2" n={`${people.length - behind.length - unknownVersion}/${people.length}`} color={behind.length + unknownVersion ? 'text-warning' : 'text-success'} label="sur la dernière version"
+            sub={latest ? `v${latest}${behind.length ? ` · ${behind.length} en retard` : ''}${unknownVersion ? ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''}` : ''}` : 'aucune version connue'} />
         </div>
+        {(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && (
+          <p className="px-1 text-xs text-warning">
+            {[toCheck.length > 0 && `${plural(toCheck.length, 'sauvegarde')} à vérifier`, (errors?.total30d ?? 0) > 0 && plural(errors!.total30d, 'erreur') + ' sur 30 jours'].filter(Boolean).join(' · ')} : détail tout en bas.
+          </p>
+        )}
       </Section>
 
       <Section title="Nouveaux inscrits" label="Nouveaux inscrits">
@@ -510,6 +490,28 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
         </Section>
       )}
 
+
+      <details className="glass-card overflow-hidden text-xs" aria-label="Technique">
+        <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Sauvegardes et erreurs en détail{(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && <span className="ml-2 text-warning">●</span>}</summary>
+        <div className="flex flex-col gap-3 border-t border-border px-1 py-3">
+          <h3 className={sectionTitle}>Sauvegardes</h3>
+          <p className={helpText}>« à vérifier » : le compte a moins de séances que le téléphone n’en annonçait.</p>
+          <div className={group}>{people.map((p) => <Line key={p.userId} label={p.pseudo} warn={saveStatus(p) === 'à vérifier'}>{saveStatus(p)} · {formatDay(p.lastSyncAt)}</Line>)}</div>
+          <section aria-label="Erreurs" className="flex flex-col gap-2">
+            <h3 className={sectionTitle}>Erreurs · 30 derniers jours</h3>
+            {!errors ? <p className={helpText}>Journal indisponible.</p> : errors.total30d === 0 ? <p className={helpText}>Aucune erreur enregistrée.</p> : (
+              <div className={group}>
+                {errors.groups.map((e) => (
+                  <div key={e.message} className="flex flex-col gap-1 px-4 py-3">
+                    <p className="break-words font-medium text-foreground">{e.message}</p>
+                    <p className="text-muted-foreground">{e.times} fois · {e.people.join(', ')} · dernière : {formatWhen(e.lastSeen)}{e.versions.length > 0 && ` · v${e.versions.join(', v')}`}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </details>
 
       <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => { setDemo((v) => !v); setFilters(NO_FILTERS); setWho(null); }}>
         {demo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}
