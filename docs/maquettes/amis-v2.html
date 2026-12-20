@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette Amis v2</title>
+<meta name="claude:search" content="Maquette cliquable d'un onglet Amis pour une application de musculation : fil des séances, profils, demandes d'amis, semaine, relances et notifications. Données inventées, thème sombre néon, style iOS.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:hsl(240 18% 5%);--fg:hsl(0 0% 96%);--card:hsl(240 14% 9%);--sec:hsl(0 0% 100%/.08);--mut:hsl(240 8% 64%);--line:hsl(0 0% 100%/.09);--pink:hsl(322 100% 60%);--vio:hsl(262 83% 66%);--cyan:hsl(189 94% 55%);--ok:hsl(145 85% 50%);--ink:hsl(240 18% 8%);--spring:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{color-scheme:dark}
+body{background:#000;color:var(--fg);font:15px/1.4 'Space Grotesk',-apple-system,system-ui,sans-serif;display:flex;justify-content:center;gap:28px;padding:20px}
+#phone{width:390px;height:780px;background:var(--bg);border-radius:44px;border:1px solid var(--line);position:relative;overflow:hidden;flex:none;isolation:isolate}
+#scroll{position:absolute;inset:0;overflow:hidden auto;padding:24px 16px 104px}
+button,input,textarea{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer;min-height:44px;transition:transform .1s ease-out,background .2s}
+button:active,button.press{transform:scale(.97)}
+h1{font-size:32px;line-height:1.08;letter-spacing:-.025em}
+h2{font-size:19px;letter-spacing:-.015em;margin:26px 4px 2px}
+h3{font-size:18px;letter-spacing:-.012em;margin-top:12px}
+.row{display:flex;align-items:center;gap:12px}.grow{flex:1;min-width:0}.left{text-align:left;width:100%;display:block}
+.sm{font-size:13px;color:var(--mut);letter-spacing:.005em}
+.card{background:var(--card);border-radius:22px;padding:16px;margin-top:12px;box-shadow:inset 0 1px 0 var(--line)}
+.list{background:var(--card);border-radius:22px;margin-top:10px;box-shadow:inset 0 1px 0 var(--line);overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:64px;width:100%;text-align:left}
+.li+.li{border-top:1px solid var(--line)}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--ink);flex:none;background:var(--cyan);overflow:hidden}
+.av.v{background:var(--vio)}.av.p{background:var(--pink)}.av.xl{width:84px;height:84px;font-size:32px}
+.av svg{width:100%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px;gap:8px}
+.stat b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.stat span{font-size:12px;color:var(--mut)}
+.pill{padding:0 16px;border-radius:99px;background:var(--sec);font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.pill.tint{background:var(--pink);color:var(--ink)}
+.heart.on{background:hsl(322 100% 60%/.18);color:var(--pink)}
+.heart.pop i{animation:pop .35s var(--spring)}.heart i{font-style:normal;display:inline-block}
+@keyframes pop{40%{transform:scale(1.5)}}
+.cta{width:100%;min-height:52px;border-radius:18px;background:var(--pink);color:var(--ink);font-weight:700;margin-top:14px}
+.soft{width:100%;min-height:52px;border-radius:18px;background:var(--sec);font-weight:600;margin-top:10px}
+.quiet{color:var(--mut);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.badge{color:var(--ok);font-size:13px;font-weight:600}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--cyan);border-radius:9px}
+.ex{display:flex;justify-content:space-between;gap:10px;padding:12px 0}.ex+.ex{border-top:1px solid var(--line)}
+input[type=text],textarea{width:100%;min-height:48px;border-radius:14px;background:var(--sec);padding:12px 14px;resize:none}
+label.t{display:block;font-weight:600;margin:0 0 8px}
+.back{color:var(--cyan);margin-left:-4px;padding-right:12px;font-weight:600}
+nav,.glass{background:hsl(240 14% 10%/.68);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--line)}
+nav{position:absolute;bottom:10px;left:12px;right:12px;display:grid;grid-template-columns:repeat(4,1fr);border-radius:32px;padding:6px;z-index:2}
+nav span{text-align:center;font-size:11px;font-weight:600;color:var(--mut);padding:12px 0;border-radius:26px}
+nav span.on{color:var(--cyan);background:var(--sec)}
+.push{animation:push .38s var(--spring)}.pop{animation:popin .38s var(--spring)}
+@keyframes push{from{transform:translateX(100%)}}@keyframes popin{from{transform:translateX(-28%);opacity:0}}
+#veil{position:absolute;inset:0;background:#000a;z-index:3;opacity:0;pointer-events:none;transition:opacity .3s}
+#sheet{position:absolute;left:6px;right:6px;bottom:6px;z-index:4;border-radius:36px;padding:10px 18px 20px;transform:translateY(110%);transition:transform .42s var(--spring);visibility:hidden}
+.open #veil{opacity:1;pointer-events:auto}.open #sheet{transform:none;visibility:visible}
+#grab{width:100%;min-height:26px;touch-action:none;cursor:grab;display:grid;place-items:start center}
+#grab::before{content:'';width:38px;height:5px;border-radius:5px;background:hsl(0 0% 100%/.3)}
+.sw{width:51px;height:31px;min-height:31px;border-radius:99px;background:var(--sec);position:relative;flex:none}
+.sw::before{content:'';position:absolute;inset:-7px 0}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .3s var(--spring)}
+.sw[aria-checked=true]{background:var(--ok)}.sw[aria-checked=true]::after{transform:translateX(20px)}
+aside{width:210px;padding-top:12px}
+aside button{display:block;width:100%;text-align:left;padding:0 14px;border-radius:12px;color:var(--mut)}
+aside button.on{background:var(--sec);color:var(--fg)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(max-width:700px){body{display:block;padding:0}aside{width:100%;height:52px;padding:4px 8px;display:flex;overflow-x:auto}aside p{display:none}aside button{width:auto;white-space:nowrap}#phone{width:100%;height:calc(100vh - 52px);height:calc(100dvh - 52px);border:0;border-radius:0}}
+@media(prefers-reduced-motion:reduce){.push,.pop,.heart.pop i{animation:none}#sheet{transition:opacity .2s;transform:none;opacity:0}.open #sheet{opacity:1}}
+@media(prefers-reduced-transparency:reduce){nav,.glass{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
+</style>
+</head>
+<body>
+<aside id="menu"><p class="sm" style="padding:0 14px 8px">Maquette, données inventées :</p></aside>
+<div id="phone">
+<div id="scroll"></div>
+<nav><span>Calendrier</span><span>Séance</span><span>Stats</span><span class="on">Amis</span></nav>
+<div id="veil"></div>
+<div id="sheet" class="glass" role="dialog" aria-label="Relancer un ami">
+<button id="grab" aria-label="Fermer (glisser vers le bas)"></button>
+<b style="font-size:19px" id="who"></b><p class="sm" style="margin:2px 0 14px" id="since"></p>
+<textarea id="msg" rows="3" placeholder="Écris ton message" aria-label="Ton message"></textarea>
+<button class="cta" id="send">Envoyer</button>
+</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+let liked={},comments=[['Alix','Le développé couché monte bien !']],priv=false,photo=false,view='fil',notif=[true,true,true,true],allowed=false;
+const sent=new Set(['Max']),friends=new Set(['Sam','Noa','Alix','Lou']),requests=new Set(['Charlie']);
+const C={Sam:'v',Noa:'p',Alix:'',Lou:'v',Charlie:'p',Max:'',Robin:'v',Toi:'p'};
+const pic='<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#f2a65a"/><stop offset="1" stop-color="#4b5fa8"/></linearGradient></defs><rect width="40" height="40" fill="url(#g)"/><circle cx="20" cy="16" r="7" fill="#1a1a24"/><path d="M6 40c1-11 7-15 14-15s13 4 14 15z" fill="#1a1a24"/></svg>';
+const av=(n,xl='')=>`<span class="av ${C[n]} ${xl}" aria-hidden="true">${photo&&n=='Sam'?pic:n[0]}</span>`;
+const stats=a=>`<div class="stats">${a.map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+const head=(n,sub)=>`<button class="row left" style="display:flex" data-go="profil">${av(n)}<span class="grow"><b>${n}</b><br><span class="sm">${sub}</span></span></button>`;
+const heart=(id,n)=>`<button class="pill heart ${liked[id]?'on':''}" data-like="${id}" data-n="${n}" aria-pressed="${!!liked[id]}" aria-label="J’aime"><i>♥</i><span>${n+(liked[id]?1:0)}</span></button>`;
+const acts=(id,n,c)=>`<div class="row" style="margin-top:14px">${heart(id,n)}<button class="pill" data-go="seance">💬 ${c}</button></div>`;
+const back=(to='fil')=>`<button class="back" data-go="${to}" data-back>‹ Retour</button>`;
+const esc=s=>s.replace(/</g,'&lt;');
+const addBtn=n=>friends.has(n)?'<span class="sm">Amis ✓</span>':requests.has(n)?`<button class="pill tint" data-accept="${n}">Accepter</button>`:sent.has(n)?`<button class="pill" data-add="${n}">Demandé</button>`:`<button class="pill tint" data-add="${n}">Ajouter</button>`;
+const person=(n,sub,right)=>`<div class="li">${av(n)}<span class="grow"><b>${n}</b><br><span class="sm">${sub}</span></span>${right}</div>`;
+const screens={
+fil:['Le fil',()=>`<div class="row"><h1 class="grow">Amis</h1><button class="pill" data-go="amis">👥 ${friends.size}${requests.size?` <b style="color:var(--pink)">+${requests.size}</b>`:''}</button></div>
+<button class="card left" data-go="semaine"><span class="row"><b class="grow">Cette semaine, ensemble</b><span class="badge">8 / 12 séances</span></span><span class="bar" style="display:block"><i style="width:66%"></i></span></button>
+<div class="card">${head('Sam','Aujourd’hui à 18:42')}<button class="left" data-go="seance"><h3>Push · pecs et épaules</h3><p>Enfin les 80 au couché</p>${stats([['58 min','durée'],['5','exercices'],['94','répétitions']])}<p class="badge" style="margin-top:12px">★ Record au développé couché</p></button>${acts('a',3,comments.length)}</div>
+<div class="card">${head('Noa','Hier · course')}<h3>Footing du soir</h3>${stats([['5,2 km','distance'],['31 min','durée'],['5:58','min/km']])}${acts('b',2,0)}</div>
+<div class="card">${head('Alix','Lundi à 12:15')}<h3>Full body</h3>${stats([['42 min','durée'],['6','exercices'],['110','répétitions']])}${acts('c',1,0)}</div>`],
+seance:['Une séance',()=>`${back()}${head('Sam','Aujourd’hui à 18:42')}<h1 style="margin-top:16px">Push</h1><p style="margin-top:6px">Enfin les 80 au couché</p>${stats([['58 min','durée'],['94','répétitions'],['6 240 kg','soulevés']])}
+<div class="card">${[['Développé couché ★','4 séries · max 80 kg × 3'],['Incliné haltères','3 × 10 · 26 kg'],['Développé militaire','3 × 8 · 40 kg'],['Élévations latérales','3 × 15 · 10 kg'],['Triceps poulie','3 × 12 · 25 kg']].map(([a,b])=>`<div class="ex"><b>${a}</b><span class="sm" style="text-align:right">${b}</span></div>`).join('')}</div>
+<div class="row" style="margin-top:14px">${heart('a',3)}</div>
+<h2>Commentaires</h2><p class="sm" style="margin:0 4px">Visibles par tous les amis de Sam</p>
+<div class="list">${comments.map(([n,t])=>person(n,t,'')).join('')}</div>
+<form class="row" id="f" style="margin-top:10px"><input type="text" id="c" placeholder="Écrire un commentaire" aria-label="Commentaire"><button class="pill tint" aria-label="Envoyer">↑</button></form>`],
+profil:['Un profil',()=>`${back()}<div style="text-align:center">${av('Sam','xl').replace('class="','style="margin:auto" class="')}<h1 style="margin-top:10px">Sam</h1><p class="sm">Sur l’app depuis mars 2026</p><button class="pill" style="margin-top:8px" data-go="liste"><b>7</b> amis ›</button></div>
+<div class="card" style="margin-top:14px">${stats([['127','séances'],['412 t','soulevées'],['86 km','courus']]).replace('margin-top','x')}</div>
+<button class="soft" data-relance="Sam">Relancer</button>
+<h2>Épinglé</h2><div class="card">${[['Développé couché','80 kg × 3'],['Squat','1RM estimé 122 kg'],['Régularité','12 semaines de suite']].map(([a,b])=>`<div class="ex"><b>★ ${a}</b><span>${b}</span></div>`).join('')}</div>
+<h2>Séances</h2><div class="list">${[['Push','aujourd’hui'],['Jambes','dimanche'],['Pull','vendredi']].map(([a,b])=>`<button class="li" data-go="seance"><b class="grow">${a}</b><span class="sm">${b} ›</span></button>`).join('')}</div>
+<p class="sm" style="text-align:center;margin-top:20px">À comparer dans la maquette :</p><button class="soft" data-photo>${photo?'Voir avec les initiales':'Voir avec une photo'}</button>`],
+liste:['Les amis d’un profil',()=>`${back('profil')}<h1>Amis de Sam</h1><div class="list">${person('Toi','C’est toi','')}${['Alix','Noa','Charlie','Max','Robin','Lou'].map(n=>person(n,'sur l’app',addBtn(n))).join('')}</div>`],
+amis:['Amis et demandes',()=>`${back()}<h1>Amis</h1>
+${requests.size?`<h2>Demandes reçues</h2><div class="list">${[...requests].map(n=>person(n,'veut devenir ton ami',`<button class="pill" data-refuse="${n}" aria-label="Refuser">✕</button>${addBtn(n)}`)).join('')}</div>`:''}
+<h2>Mes amis (${friends.size})</h2><div class="list">${[...friends].map(n=>person(n,n=='Lou'?'rien depuis 16 jours':'actif cette semaine',n=='Lou'?'<button class="pill" data-relance="Lou">Relancer</button>':'<button class="pill" data-go="profil">Voir</button>')).join('')}</div>
+<h2>Tous les utilisateurs</h2><input type="text" id="q" placeholder="Rechercher" aria-label="Rechercher" style="margin-top:8px"><div class="list" id="all">${['Max','Robin','Charlie'].filter(n=>!friends.has(n)&&!requests.has(n)).map(n=>person(n,'sur l’app',addBtn(n))).join('')||'<p class="li sm">Tout le monde est déjà ton ami.</p>'}</div>`],
+semaine:['La semaine',()=>`${back()}<h1>Cette semaine</h1><p class="sm">Chacun face à son propre objectif</p>
+<div class="list">${[['Sam',3,3],['Toi',2,3],['Alix',2,2],['Noa',1,2],['Lou',0,2]].map(([n,a,o])=>`<div class="li">${av(n)}<div class="grow"><div class="row"><b class="grow">${n}</b><span class="${a>=o?'badge':'sm'}">${a} / ${o}${a>=o?' ✓':''}</span></div><div class="bar"><i style="width:${a/o*100}%"></i></div></div></div>`).join('')}</div>
+<div class="card"><b>Objectif de groupe : 12 séances</b><p class="sm">Encore 4 avant dimanche soir</p></div>`],
+fin:['Fin de ma séance',()=>`<h1>Séance terminée</h1>${stats([['47 min','durée'],['5','exercices'],['82','répétitions']])}
+<div class="card"><label class="t" for="n">🔒 Ma note <span class="sm">· pour moi seulement</span></label><textarea id="n" rows="2">Épaule un peu raide</textarea></div>
+<div class="card"><label class="t" for="l">📣 Légende <span class="sm">· pour les amis, facultatif</span></label><textarea id="l" rows="2" placeholder="Un mot pour tes potes" ${priv?'disabled':''}></textarea></div>
+<button class="cta" data-go="fil">Enregistrer</button>
+<div style="text-align:center"><button class="quiet" data-priv aria-pressed="${priv}">${priv?'🔒 Privée · changer':'👥 Visible par mes amis · changer'}</button></div>`],
+notifs:['Notifications',()=>`${back()}<h1>Réglages avancés</h1><h2>Notifications</h2><p class="sm" style="margin:0 4px">Tout est activé au départ</p>
+<div class="list">${['Demandes d’ami','J’aime sur mes séances','Commentaires','Relances'].map((a,i)=>`<div class="li"><b class="grow">${a}</b><button class="sw" role="switch" aria-checked="${notif[i]}" aria-label="${a}" data-sw="${i}"></button></div>`).join('')}</div>
+<div class="card"><b>Une seule fois, au premier ami</b><p class="sm">L’iPhone oblige à demander ton accord.</p><button class="cta" data-allow>${allowed?'Autorisé ✓':'Autoriser les notifications'}</button></div>`]
+};
+const depth={fil:0,fin:0,seance:1,profil:1,amis:1,semaine:1,notifs:1,liste:2};
+function show(v,dir){const s=$('#scroll'),y=s.scrollTop,same=v==view;view=v;s.innerHTML=screens[v][1]();s.scrollTop=same?y:0;
+s.classList.remove('push','pop');if(dir){void s.offsetWidth;s.classList.add(dir)}
+document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on',b.dataset.go==v))}
+for(const [k,[t]] of Object.entries(screens))$('#menu').insertAdjacentHTML('beforeend',`<button data-go="${k}">${t}</button>`);
+const phone=$('#phone'),sheet=$('#sheet');
+const openSheet=o=>{phone.classList.toggle('open',o);$('#scroll').inert=o;if(o){$('#send').textContent='Envoyer';$('#msg').value=''}};
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){b.classList.add('press');const up=()=>{b.classList.remove('press');removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.like){liked[d.like]=!liked[d.like];b.classList.toggle('on',liked[d.like]);b.classList.toggle('pop',liked[d.like]);b.setAttribute('aria-pressed',liked[d.like]);b.querySelector('span').textContent=+d.n+(liked[d.like]?1:0)}
+else if(d.relance){$('#who').textContent='Relancer '+d.relance;$('#since').textContent=d.relance=='Lou'?'16 jours sans séance':'Dernière séance aujourd’hui';openSheet(true)}
+else if('photo' in d){photo=!photo;show(view);$('#scroll').scrollTop=0}
+else if('priv' in d){priv=!priv;show(view)}
+else if(d.add){sent.has(d.add)?sent.delete(d.add):sent.add(d.add);show(view)}
+else if(d.accept){requests.delete(d.accept);friends.add(d.accept);show(view)}
+else if(d.refuse){requests.delete(d.refuse);show(view)}
+else if(d.sw){notif[d.sw]=!notif[d.sw];b.setAttribute('aria-checked',notif[d.sw])}
+else if('allow' in d){allowed=true;b.textContent='Autorisé ✓'}
+else if(d.go){openSheet(false);const inMenu=b.closest('#menu');show(d.go,inMenu?'':'back' in d?'pop':depth[d.go]>depth[view]?'push':'')}});
+document.addEventListener('submit',e=>{e.preventDefault();const v=$('#c').value.trim();if(v){comments.push(['Toi',esc(v)]);show(view)}});
+document.addEventListener('input',e=>{if(e.target.id=='q'){const q=e.target.value.toLowerCase();document.querySelectorAll('#all .li').forEach(l=>l.style.display=l.textContent.toLowerCase().includes(q)?'':'none')}});
+$('#veil').onclick=()=>openSheet(false);
+$('#send').onclick=()=>{if(!$('#msg').value.trim()){$('#msg').focus();return}$('#send').textContent='Envoyé ✓';setTimeout(()=>openSheet(false),700)};
+document.addEventListener('keydown',e=>{if(e.key=='Escape')openSheet(false)});
+// La feuille suit le doigt, puis part ou revient selon l'élan.
+let drag;const grab=$('#grab');
+grab.onpointerdown=e=>{grab.setPointerCapture(e.pointerId);drag={y0:e.clientY,y:e.clientY,t:e.timeStamp,v:0,moved:0};sheet.style.transition='none'};
+grab.onpointermove=e=>{if(!drag)return;const dt=e.timeStamp-drag.t||16;drag.v=(e.clientY-drag.y)/dt;drag.y=e.clientY;drag.t=e.timeStamp;const dy=e.clientY-drag.y0;drag.moved=Math.max(drag.moved,Math.abs(dy));sheet.style.transform=`translateY(${dy>0?dy:dy/6}px)`};
+grab.onpointerup=grab.onpointercancel=e=>{if(!drag)return;const close=drag.y-drag.y0+drag.v*200>110||drag.moved<6;drag=null;sheet.style.transition=sheet.style.transform='';if(close)openSheet(false)};
+grab.onclick=e=>{if(!e.detail)openSheet(false)};
+show(location.hash.slice(1) in screens?location.hash.slice(1):'fil');
+</script>
+</body>
+</html>

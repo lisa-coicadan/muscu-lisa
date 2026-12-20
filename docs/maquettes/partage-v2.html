@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image de séance partagée : v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--card:#14141c;--bd:#2a2a37;--tx:#f4f4f8;--mu:#9d9db3;--cy:#22d3ee;--vi:#a78bfa;--mg:#ff4db8;--ok:#3ee07f;--grad:linear-gradient(100deg,#22d3ee,#8b5cf6 52%,#ff1fa9)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 'Space Grotesk',-apple-system,sans-serif;padding:24px 16px 50px}
+h1{text-align:center;font-size:22px}
+.intro{text-align:center;color:var(--mu);margin:4px 0 22px}
+.row{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+.slot{width:360px}
+.slot h3{font-size:15px;margin-bottom:2px}
+.slot p{color:var(--mu);font-size:12.5px;margin-bottom:8px;min-height:34px}
+.frame{width:360px;height:640px;overflow:hidden;border-radius:22px;border:1px solid #2c2c3a}
+.card{width:1080px;height:1920px;transform:scale(.3333);transform-origin:0 0;position:relative;overflow:hidden;background:var(--bg)}
+.mono{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace}
+.brand{display:flex;align-items:center;gap:18px;font-weight:600;font-size:30px;letter-spacing:.08em;color:var(--vi)}
+.brand i{width:46px;height:46px;border-radius:14px;background:var(--grad);display:block;box-shadow:0 0 30px #8b5cf688}
+.foot{position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--grad)}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* A : le gros chiffre */
+.A{background:radial-gradient(900px 700px at 80% 12%,#8b5cf655,transparent 70%),radial-gradient(800px 700px at 0% 70%,#22d3ee22,transparent 70%),var(--bg)}
+.A .in{position:absolute;inset:0;padding:110px 80px 100px;display:flex;flex-direction:column}
+.A .tag{margin-top:90px;display:flex;align-items:center;gap:20px;font-size:84px;font-weight:700;letter-spacing:-.03em}
+.A .tag b{width:30px;height:30px;border-radius:50%;background:var(--vi);box-shadow:0 0 34px var(--vi)}
+.A .date{color:var(--mu);font-size:36px;margin-top:10px}
+.A .big{margin-top:120px;font-size:34px;letter-spacing:.2em;color:var(--mu);font-weight:600}
+.A .num{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-weight:800;font-size:250px;white-space:nowrap;line-height:1;letter-spacing:-.06em;margin-top:10px}
+.A .num small{font-size:90px;letter-spacing:0;margin-left:14px;color:var(--vi);-webkit-text-fill-color:var(--vi)}
+.A .vs{display:inline-flex;gap:14px;align-items:center;margin-top:34px;padding:16px 30px;border-radius:99px;background:#3ee07f22;border:2px solid #3ee07f66;color:var(--ok);font-size:38px;font-weight:600;align-self:flex-start}
+.A .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:90px}
+.A .k{background:#ffffff0a;border:2px solid #ffffff14;border-radius:44px;padding:40px 34px}
+.A .k b{display:block;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:88px;font-weight:700;letter-spacing:-.04em}
+.A .k span{color:var(--mu);font-size:30px}
+.A .top{margin-top:auto;padding-top:60px}
+.A .top h4{font-size:30px;letter-spacing:.2em;color:var(--mu);margin-bottom:24px}
+.A .ex{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0;border-top:2px solid #ffffff14;font-size:46px;font-weight:600}
+.A .ex span{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-weight:700;color:var(--cy);font-size:44px}
+
+/* B : l'affiche */
+.B{background:#07070c}
+.B .rib{position:absolute;left:-200px;width:1500px;height:210px;transform:rotate(-24deg);background:var(--grad);filter:saturate(1.1)}
+.B .r1{top:240px;opacity:.95}.B .r2{top:520px;height:90px;opacity:.55;background:linear-gradient(100deg,#ff1fa9,#8b5cf6)}
+.B .in{position:absolute;inset:0;padding:110px 80px 100px;display:flex;flex-direction:column}
+.B .brand{color:#fff}
+.B .name{margin-top:auto;font-size:260px;font-weight:700;line-height:.86;letter-spacing:-.06em;text-transform:uppercase}
+.B .date{font-size:38px;color:var(--mu);margin:26px 0 70px}
+.B .stats{display:grid;grid-template-columns:1fr 1fr;gap:56px 40px}
+.B .s b{display:block;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:130px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.B .s b u{text-decoration:none;font-size:56px;color:var(--cy);margin-left:8px;letter-spacing:0}
+.B .s span{color:var(--mu);font-size:32px;letter-spacing:.12em;text-transform:uppercase}
+.B .pr{gap:20px;margin-top:70px;border-radius:40px;padding:36px 44px;background:#0a0a0fcc;border:2px solid #ffffff22;backdrop-filter:blur(20px);display:flex;justify-content:space-between;align-items:center;font-size:44px;font-weight:600}
+.B .pr em{font-style:normal;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;color:var(--mg);font-weight:800;font-size:56px}
+
+/* C : l'exercice star */
+.C{background:radial-gradient(1000px 900px at 50% 38%,#8b5cf633,transparent 70%),var(--bg)}
+.C .in{position:absolute;inset:0;padding:110px 80px 100px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.C .brand{align-self:flex-start}
+.C .chip{margin-top:80px;padding:16px 34px;border-radius:99px;background:#8b5cf622;border:2px solid #8b5cf666;font-size:34px;font-weight:600;color:var(--vi)}
+.C .ring{position:relative;width:760px;height:760px;margin-top:60px}
+.C .ring svg{position:absolute;inset:0}
+.C .ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.C .ring .c small{font-size:34px;letter-spacing:.2em;color:var(--mu);font-weight:600}
+.C .ring .c b{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:230px;font-weight:800;letter-spacing:-.07em;line-height:1.05}
+.C .ring .c em{font-style:normal;font-size:60px;color:var(--vi);font-weight:600;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace}
+.C h2{font-size:78px;letter-spacing:-.03em;margin-top:46px}
+.C .sub{color:var(--mu);font-size:36px;margin-top:8px}
+.C .tri{display:flex;gap:0;margin-top:auto;width:100%;border-top:2px solid #ffffff14;padding-top:56px}
+.C .tri div{flex:1}
+.C .tri b{display:block;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:84px;font-weight:700;letter-spacing:-.04em}
+.C .tri span{color:var(--mu);font-size:30px}
+.C .tri div+div{border-left:2px solid #ffffff14}
+</style>
+<style>
+.logo{width:78px;height:78px;display:block}
+.brand i{display:none}
+.brand{gap:16px}
+.A .pill{display:inline-flex;gap:12px;align-items:center;margin-left:18px;padding:6px 20px;border-radius:99px;background:#f5b13d22;border:2px solid #f5b13d66;color:#f5b13d;font-size:28px;font-weight:600;font-family:'Space Grotesk',sans-serif;letter-spacing:0}
+.A .ex{align-items:center}
+.A .ex div{display:flex;align-items:center}
+.B .hero{margin-top:64px;border-radius:40px;padding:38px 44px;background:#0a0a0fcc;border:2px solid #ffffff22}
+.B .hero small{display:block;font-size:28px;letter-spacing:.16em;color:var(--mu);font-weight:600;text-transform:uppercase}
+.B .hero .l{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px}
+.B .hero .l span{font-size:52px;font-weight:600}
+.B .hero .l b{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:62px;font-weight:800;color:var(--cy);letter-spacing:-.04em}
+.B .hero .l b u{text-decoration:none;font-size:34px;margin-left:6px}
+.B .hero .d{margin-top:8px;color:var(--mu);font-size:30px}
+.B .hero .d i{font-style:normal;color:#f5b13d;font-weight:600}
+</style><style>.A .ex,.A .ex div,.A .ex span{white-space:nowrap}.A .ex{font-size:44px}.A .pill{padding:4px 16px;font-size:34px}.B .r1{top:170px}.B .r2{top:440px}</style></head>
+<body>
+<h1>Image de séance à partager : v2</h1>
+<p class="intro">Pas de record obligatoire : le héros du bas est toujours le meilleur exercice de la séance. Le 🏆 n'apparaît que s'il y a vraiment un record. Données d'exemple.</p>
+<div class="row">
+<div class="slot"><h3>A · Le gros chiffre</h3><p>Le « record » est remplacé par le total de répétitions, toujours présent. Un petit 🏆 se glisse sur la ligne de l'exercice concerné, seulement si record.</p>
+<div class="frame"><div class="card A"><div class="in">
+ <div class="brand"><svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="fla" x1="12" y1="50" x2="88" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="hsl(189,94%,55%)"/><stop offset=".5" stop-color="hsl(262,83%,66%)"/><stop offset="1" stop-color="hsl(322,100%,60%)"/></linearGradient></defs><g transform="rotate(-38 50 50)" fill="url(#fla)"><rect x="28" y="45.5" width="44" height="9" rx="4.5"/><rect x="12" y="36" width="9" height="28" rx="4.5"/><rect x="23" y="27" width="13" height="46" rx="6.5"/><rect x="64" y="27" width="13" height="46" rx="6.5"/><rect x="79" y="36" width="9" height="28" rx="4.5"/></g></svg>MUSCU LISA</div>
+ <div class="tag"><b></b>PECS</div>
+ <div class="date">samedi 5 décembre</div>
+ <div class="big">TONNAGE TOTAL</div>
+ <div class="num grad">4 820<small>kg</small></div>
+ <div class="vs">▲ +12 % vs séance précédente</div>
+ <div class="kpis">
+  <div class="k"><b>54</b><span>minutes</span></div>
+  <div class="k"><b>16</b><span>séries</span></div>
+  <div class="k"><b>124</b><span>répétitions</span></div>
+ </div>
+ <div class="top"><h4>LES TEMPS FORTS</h4>
+  <div class="ex"><div>Développé couché<span class="pill">🏆</span></div><span>80 kg × 5</span></div>
+  <div class="ex"><div>Dips lestés</div><span>+20 kg × 8</span></div>
+  <div class="ex"><div>Écarté poulie</div><span>18 kg × 12</span></div>
+ </div>
+</div><div class="foot"></div></div></div></div>
+
+<div class="slot"><h3>B · L'affiche</h3><p>La carte du bas dit de quel exercice on parle : meilleure série + 1RM estimé. Un bandeau doré « Record » seulement si c'est le cas.</p>
+<div class="frame"><div class="card B">
+ <div class="rib r1"></div><div class="rib r2"></div>
+ <div class="in">
+ <div class="brand"><svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="flb" x1="12" y1="50" x2="88" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="hsl(189,94%,55%)"/><stop offset=".5" stop-color="hsl(262,83%,66%)"/><stop offset="1" stop-color="hsl(322,100%,60%)"/></linearGradient></defs><g transform="rotate(-38 50 50)" fill="url(#flb)"><rect x="28" y="45.5" width="44" height="9" rx="4.5"/><rect x="12" y="36" width="9" height="28" rx="4.5"/><rect x="23" y="27" width="13" height="46" rx="6.5"/><rect x="64" y="27" width="13" height="46" rx="6.5"/><rect x="79" y="36" width="9" height="28" rx="4.5"/></g></svg>MUSCU LISA</div>
+ <div class="name">Pecs</div>
+ <div class="date">samedi 5 décembre 2026 · Programme kiné</div>
+ <div class="stats">
+  <div class="s"><b>4 820<u>kg</u></b><span>Tonnage</span></div>
+  <div class="s"><b>54<u>min</u></b><span>Durée</span></div>
+  <div class="s"><b>16</b><span>Séries</span></div>
+  <div class="s"><b>124</b><span>Répétitions</span></div>
+ </div>
+ <div class="hero"><small>Exercice phare</small>
+  <div class="l"><span>Développé couché</span><b>80 kg × 5</b></div>
+  <div class="d">1RM estimé 96 kg · <i>🏆 Record</i></div>
+ </div>
+</div><div class="foot"></div></div></div></div>
+</div></body></html>

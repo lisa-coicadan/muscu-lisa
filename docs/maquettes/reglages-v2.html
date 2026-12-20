@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réglages v2 : A, B et nouveau programme</title>
+<style>
+:root{--bg:#0a0a0f;--card:#16161e;--card2:#1f1f2a;--bd:#2a2a37;--tx:#f4f4f8;--mu:#a2a2b5;--cy:#22d3ee;--vi:#a78bfa;--mg:#ff4db8;--ok:#3ee07f;--ko:#ff6b74;--warn:#f5b13d;--cta:linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#ff1fa9);--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 -apple-system,system-ui,sans-serif;padding:28px 16px 70px}
+h1{font-size:26px;letter-spacing:-.03em;text-align:center}
+.intro{color:var(--mu);text-align:center;max-width:600px;margin:6px auto 0}
+h2{font-size:20px;letter-spacing:-.02em;text-align:center;margin:44px 0 18px}
+.row{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.col{width:340px}
+.col>h3{font-size:15px}
+.col>p{color:var(--mu);font-size:12.5px;min-height:54px;margin:2px 0 8px}
+.phone{height:700px;border-radius:38px;border:1px solid #2c2c3a;background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.body{flex:1;overflow-y:auto;padding:18px 16px 24px;scrollbar-width:none}
+.dock{padding:10px 14px 18px;border-top:1px solid var(--bd);background:#101017}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left}
+button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.top{display:flex;align-items:center;gap:4px;min-height:44px;margin-bottom:6px}
+.ib{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--cy);border-radius:12px}
+.ib svg{width:20px;height:20px}
+.ib.mu{color:var(--mu)}
+.t{font-size:28px;font-weight:800;letter-spacing:-.03em}
+.h{font-size:15px;font-weight:700;margin:22px 2px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.h small{color:var(--mu);font-weight:400;font-size:12px}
+.mut{color:var(--mu);font-size:13px}
+.group{background:var(--card);border-radius:16px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 14px;border-top:1px solid var(--bd)}
+.li:first-child{border-top:0}
+.li .n{flex:1;min-width:0}
+.li small{display:block;color:var(--mu);font-size:12px}
+.li .v{color:var(--mu);font-size:13px;white-space:nowrap}
+.li>svg{width:19px;height:19px;color:var(--cy);flex:none}
+.li>.chev{width:15px;height:15px;color:var(--mu)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.prog{border-radius:20px;padding:16px;background:linear-gradient(150deg,#12303a,#1c1833 75%);box-shadow:0 10px 24px -14px #000}
+.prog .name{font-size:22px;font-weight:800;letter-spacing:-.025em}
+.prog p{color:#bcd3dc;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.cta,.ghost{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;border-radius:14px;font-weight:700;text-align:center}
+.cta{background:var(--cta);color:#fff}
+.ghost{background:#ffffff14}
+.stack>*+*{margin-top:8px}
+.week{display:flex;gap:5px;margin-top:10px}
+.week i{flex:1;height:5px;border-radius:9px;background:#ffffff22}
+.week i.k{background:var(--cy)}
+.alert{display:flex;gap:10px;align-items:center;background:#33270f;border-radius:16px;padding:10px 10px 10px 14px;margin-top:10px;width:100%;color:#ffd58a}
+.alert span{flex:1}
+.alert svg{width:18px;height:18px;flex:none}
+.seg{display:flex;gap:4px;background:var(--card2);border-radius:14px;padding:4px}
+.seg button{flex:1;text-align:center;min-height:44px;border-radius:11px;color:var(--mu);font-weight:700;transition:background .25s var(--ease),color .25s}
+.seg button[aria-pressed=true]{background:var(--mg);color:#1c0612}
+.pane{animation:in .3s var(--ease)}
+@keyframes in{from{transform:translateX(14px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.sess{background:var(--card);border-radius:16px;margin-bottom:8px}
+.sess summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;cursor:pointer;font-weight:700}
+.sess summary span:nth-child(2){flex:1}
+.sess ul{list-style:none;padding:0 14px 8px 36px;color:var(--mu);font-size:13px}
+.sess li{padding:3px 0}
+.dots{display:flex;gap:5px;flex:1;margin-right:44px}
+.dots i{flex:1;height:4px;border-radius:9px;background:#ffffff24}
+.dots i.k{background:var(--ok)}
+.tc{font-size:23px;font-weight:800;letter-spacing:-.03em;text-align:center;text-wrap:balance}
+.sub{color:var(--mu);font-size:13px;text-align:center;margin:4px 0 18px}
+.choice{display:block;width:100%;background:var(--card);border-radius:20px;padding:16px;margin-bottom:10px}
+.choice.main{background:linear-gradient(150deg,#12303a,#1c1833 75%)}
+.choice b{display:block;font-size:17px;margin-bottom:3px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.sum button{background:var(--card);border-radius:12px;min-height:56px;text-align:center;font-size:11.5px;color:var(--mu)}
+.sum b{display:block;font-size:19px;color:var(--tx)}
+.sum button[aria-pressed=true]{background:var(--card2);box-shadow:inset 0 0 0 2px var(--cy);color:var(--tx)}
+.v-up{color:var(--ok)!important}.v-flat{color:var(--warn)!important}.v-down{color:var(--ko)!important}.v-skip{color:var(--vi)!important}
+.ex{display:flex;align-items:center;gap:2px;background:var(--card);border-radius:14px;margin-bottom:6px;padding:4px 2px 4px 0;position:relative}
+.ex.drag{z-index:2;background:var(--card2);box-shadow:0 14px 26px -10px #000}
+.ex.out .n{opacity:.45;text-decoration:line-through}
+.grip{touch-action:none;cursor:grab;color:var(--mu)!important}
+.ex .n{flex:1;min-width:0}
+.ex .n b{display:block;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ex .n span{font-size:12px;color:var(--mu);display:block}
+.edit{background:var(--card2);border-radius:14px;padding:12px;margin:-2px 0 8px}
+.edit label{display:block;font-size:12px;color:var(--mu);margin-bottom:8px}
+.edit input{display:block;width:100%;min-height:44px;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:0 10px;font-size:16px;color:var(--tx)}
+textarea{width:100%;height:260px;resize:none;background:var(--card);border:1px solid var(--bd);border-radius:14px;color:var(--tx);padding:12px;font:13px/1.6 ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>Réglages, deuxième tour</h1>
+<p class="intro">Trois versions de A, trois versions de B, puis « Nouveau programme ». Les téléphones se touchent : onglets, séances, glisser par la poignée, stylo, filtres. Les chiffres sont des exemples.</p>
+
+<h2>A · La liste rangée</h2>
+<div class="row" id="a"></div>
+<h2>B · Les onglets</h2>
+<div class="row" id="b"></div>
+<h2>Nouveau programme</h2>
+<div class="row" id="p"></div>
+
+<script>
+const I={back:'<path d="m15 18-6-6 6-6"/>',chev:'<path d="m9 18 6-6-6-6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',bar:'<path d="M3 12h18M6 7v10M18 7v10M3 10v4M21 10v4"/>',down:'<path d="m3 7 6 6 4-4 8 8M21 11v6h-6"/>',save:'<path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/>',phone:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',grip:'<path d="M8 6h8M8 12h8M8 18h8"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',undo:'<path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12"/>'};
+const ic=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const li=(i,n,v='',s='')=>`<button class="li">${i?ic(i):''}<span class="n">${n}${s?`<small>${s}</small>`:''}</span><span class="v">${v}</span>${ic('chev','chev')}</button>`;
+const sli=(c,n,s)=>`<button class="li"><span class="dot" style="background:var(--${c})"></span><span class="n">${n}<small>${s}</small></span>${ic('chev','chev')}</button>`;
+const head=t=>`<div class="top"><button class="ib" aria-label="Retour">${ic('back')}</button></div><div class="t">${t}</div>`;
+const me=`<div class="group">${li('user','Profil','Femme · 61 kg')}${li('target','Objectifs','4 muscu · 1 cardio')}${li('sliders',"Mode d'utilisation",'Complet')}</div>`;
+const train=(dl=true)=>`<div class="group">${li('bar','Exercices en Force','4')}${dl?li('down','Semaine de deload','Pas besoin'):''}</div>`;
+const app=`<div class="group">${li('save','Sauvegarde et mise à jour')}${li('phone',"Installer l'app")}</div>`;
+const sessions=`<div class="group">${sli('cy','Push','6 exercices · dernière : lundi')}${sli('vi','Pull','6 exercices · dernière : mercredi')}${sli('mg','Legs','5 exercices · dernière : samedi')}</div>`;
+const add=`<div class="two"><button class="ghost">+ Séance</button><button class="ghost">Depuis des notes</button></div>`;
+const prog=extra=>`<div class="prog"><div class="name">Push Pull Legs</div><p>Programme actif depuis 11 semaines</p>${extra}</div>`;
+const newBtn='<button class="cta" style="margin-top:12px">Nouveau programme</button>';
+const fold=(c,n,x)=>`<details class="sess"><summary><span class="dot" style="background:var(--${c})"></span><span>${n}<small class="mut" style="display:block;font-weight:400">${x.length} exercices · voir ▾</small></span><button class="ib" aria-label="Modifier ${n}">${ic('pen')}</button></summary><ul>${x.map(e=>`<li>${e}</li>`).join('')}</ul></details>`;
+const folds=fold('cy','Push',['Développé couché · 4 × 6','Développé militaire · 3 × 10','Dips · 3 × max'])+fold('vi','Pull',['Tractions · 4 × 8','Rowing barre · 3 × 10'])+fold('mg','Legs',['Squat · 5 × 5','Leg curl · 3 × 12']);
+const seg=(names,on=0)=>`<div class="seg">${names.map((n,i)=>`<button data-tab="${i}" aria-pressed="${i==on}">${n}</button>`).join('')}</div>`;
+
+function phone(row,title,desc,html){
+  const c=document.createElement('div');c.className='col';
+  c.innerHTML=`<h3>${title}</h3><p>${desc}</p><div class="phone">${html}</div>`;
+  document.getElementById(row).append(c);return c.querySelector('.phone');
+}
+const page=h=>`<div class="body">${h}</div>`;
+
+phone('a','A1 · Épurée','Le programme, puis trois groupes. La version la plus calme.',page(head('Réglages')+'<div style="margin-top:14px">'+prog('<div class="two"><button class="ghost">Mes séances</button><button class="cta">Nouveau programme</button></div>')+'</div><div class="h">Moi</div>'+me+'<div class="h">Entraînement</div>'+train()+'<div class="h">Application</div>'+app));
+phone('a','A2 · Séances visibles','Les séances sont sur la première page, sans toucher en plus.',page(head('Réglages')+'<div style="margin-top:14px">'+prog('<div class="week" aria-label="11 semaines sur 12"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i><i></i></div>'+newBtn)+'</div><div class="h">Mes séances</div>'+sessions+add+'<div class="h">Entraînement</div>'+train()+'<div class="h">Moi</div>'+me+'<div class="h">Application</div>'+app));
+phone('a','A3 · L’app te prévient','Ce qui demande une action remonte en haut : deload, fin de programme.',page(head('Réglages')+`<button class="alert"><span><b>Deload conseillé</b><br>6 semaines sans pause</span>${ic('chev')}</button><button class="alert" style="background:#0f2c35;color:#9eeafa"><span><b>11 semaines sur ce programme</b><br>Faire le bilan</span>${ic('chev')}</button><div class="h">Mon entraînement</div><div class="group">${li('','Push Pull Legs','3 séances','Programme actif')}${li('bar','Exercices en Force','4')}${li('down','Semaine de deload','Conseillée')}</div><div class="h">Moi</div>${me}<div class="h">Application</div>${app}`));
+
+const B1=[`<div style="margin-top:14px">${prog(newBtn)}</div><div class="h">Mes séances</div>${sessions}${add}<div class="h">Avancé</div>${train()}`,`<div style="margin-top:14px">${me}</div>`,`<div style="margin-top:14px">${app}</div>`];
+const b1=phone('b','B1 · Onglets en bas','Les onglets sont sous le pouce, pour une main à la salle.',page(head('Réglages')+'<div data-pane></div>')+`<div class="dock">${seg(['Programme','Moi','Appli'])}</div>`);
+const B2=[`<div class="h">Push Pull Legs <small>11 semaines</small></div>${folds}${add}${newBtn}<div class="h">Avancé</div>${train()}`,`<div style="margin-top:14px">${me}</div>`,`<div style="margin-top:14px">${app}</div>`];
+const b2=phone('b','B2 · Séances dépliables','On lit son programme sur place. Le stylo ouvre la modification.',page(head('Réglages')+'<div style="margin-top:12px">'+seg(['Programme','Moi','Appli'])+'</div><div data-pane></div>'));
+const B3=[`<div style="margin-top:14px">${prog(newBtn)}</div><div class="h">Mes séances</div>${folds}${add}`,`<div class="h">Moi</div>${me}<div class="h">Entraînement</div>${train()}<div class="h">Application</div>${app}`];
+const b3=phone('b','B3 · Deux onglets (mon préféré)','Mélange de A et B : ton programme d’un côté, tous les réglages rangés de l’autre.',page(head('Réglages')+'<div style="margin-top:12px">'+seg(['Mon programme','Réglages'])+'</div><div data-pane></div>'));
+[[b1,B1],[b2,B2],[b3,B3]].forEach(([el,p])=>{
+  const show=i=>{el.querySelector('[data-pane]').innerHTML=`<div class="pane">${p[i]}</div>`;el.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab==i))};
+  el.addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t)show(+t.dataset.tab)});show(0);
+});
+
+/* Nouveau programme */
+const nav=n=>`<div class="top"><button class="ib" aria-label="Retour">${ic('back')}</button><span class="dots">${[1,2,3,4].map(i=>`<i class="${i<=n?'k':''}"></i>`).join('')}</span></div>`;
+phone('p','1. D’où partir ?','Partir de zéro, c’est coller ses notes. Sinon on fait évoluer l’actuel.',page(nav(1)+`<div class="tc">Nouveau programme</div><p class="sub">Ton historique reste intact.</p><button class="choice main"><b>Faire évoluer l’actuel</b><span class="mut">Avec le bilan de chaque exercice sous les yeux.</span></button><button class="choice"><b>Partir de zéro, avec mes notes</b><span class="mut">Je colle mon programme, l’app crée les séances.</span></button><div class="h">Reprendre un ancien</div><div class="group">${li('','Full body','','2 séances · jusqu’en septembre')}</div>`));
+
+const V={up:['▲ Progressé','up'],flat:['= Stagné','flat'],down:['▼ Régressé','down']};
+const data=[
+ {n:'Développé couché',s:'4 × 6',v:'up',d:'+5 kg',done:11,of:11},
+ {n:'Développé militaire',s:'3 × 10',v:'flat',d:'30 kg depuis 6 sem.',done:10,of:11},
+ {n:'Écarté poulie',s:'3 × 12',v:'flat',d:'12,5 kg',done:4,of:11},
+ {n:'Dips',s:'3 × max',v:'up',d:'+3 reps',done:9,of:11},
+ {n:'Extension triceps',s:'3 × 12',v:'down',d:'−2,5 kg',done:8,of:11}];
+const skipped=e=>e.done/e.of<.6;
+
+phone('p','2. Le bilan','Ce qui a marché, stagné, baissé, et ce que tu as souvent sauté.',page(nav(2)+'<div class="tc">11 semaines de Push Pull Legs</div><p class="sub">Touche un chiffre pour filtrer.</p><div class="sum"></div><div id="bilan"></div><button class="cta" style="margin-top:12px">Construire la suite</button>'));
+const sum=document.querySelector('.sum');let f=null;
+const F=[['up','progressés',e=>e.v=='up'],['flat','stagnés',e=>e.v=='flat'],['down','en baisse',e=>e.v=='down'],['skip','sautés',skipped]];
+function bilan(){
+  sum.innerHTML=F.map(([k,l,t])=>`<button data-f="${k}" aria-pressed="${f==k}"><b class="v-${k}">${data.filter(t).length}</b>${l}</button>`).join('');
+  const t=f&&F.find(x=>x[0]==f)[2];
+  document.getElementById('bilan').innerHTML=data.filter(e=>!t||t(e)).map(e=>`<div class="ex" style="padding:8px 14px"><span class="n"><b>${e.n}</b><span><em style="font-style:normal" class="v-${V[e.v][1]}">${V[e.v][0]}</em> · ${e.d}</span></span><span class="mut ${skipped(e)?'v-skip':''}" style="text-align:right">${e.done}/${e.of}<br>${skipped(e)?'souvent sauté':'faits'}</span></div>`).join('');
+}
+sum.onclick=e=>{const b=e.target.closest('[data-f]');if(b){f=f==b.dataset.f?null:b.dataset.f;bilan()}};bilan();
+
+const ed=phone('p','3. Modifier','Glisser par la poignée, stylo pour changer, croix pour retirer. Le bilan reste affiché.',page(nav(3)+'<div class="tc">Ta nouvelle séance Push</div><p class="sub">1 sur 3 · Push, puis Pull, puis Legs</p><div id="list"></div><button class="ghost" id="addex">+ Ajouter un exercice</button><button class="cta" style="margin-top:8px">Séance suivante</button>'));
+const list=ed.querySelector('#list');let items=data.map(e=>({...e})),open=null;
+function draw(){
+  list.innerHTML=items.map((e,i)=>`<div class="ex ${e.out?'out':''}" data-i="${i}"><button class="ib grip" aria-label="Déplacer ${e.n} (flèches haut et bas)">${ic('grip')}</button><span class="n"><b>${e.n}</b><span>${e.s} · ${e.v?`<em style="font-style:normal" class="v-${V[e.v][1]}">${V[e.v][0]}</em>`:'nouveau'}${e.v&&skipped(e)?' · <span class="v-skip" style="display:inline">sauté</span>':''}</span></span><button class="ib" data-pen aria-label="Modifier ${e.n}" aria-expanded="${open==i}">${ic('pen')}</button><button class="ib mu" data-out aria-label="${e.out?'Remettre':'Retirer'} ${e.n}">${ic(e.out?'undo':'x')}</button></div>${open==i?`<div class="edit"><label>Exercice<input data-k="n" value="${e.n}"></label><label>Séries × répétitions<input data-k="s" value="${e.s}"></label><button class="ghost" data-ok>Valider</button></div>`:''}`).join('');
+}
+const move=(i,j)=>{if(j<0||j>=items.length)return;items.splice(j,0,items.splice(i,1)[0]);open=null;draw()};
+list.addEventListener('click',e=>{
+  if(e.target.closest('[data-ok]')){list.querySelectorAll('[data-k]').forEach(x=>items[open][x.dataset.k]=x.value.replace(/[<>"&]/g,''));open=null;return draw()}
+  const r=e.target.closest('.ex');if(!r)return;const i=+r.dataset.i;
+  if(e.target.closest('[data-pen]')){open=open==i?null:i;draw()}
+  if(e.target.closest('[data-out]')){items[i].out=!items[i].out;draw()}
+});
+list.addEventListener('keydown',e=>{if(!e.target.closest('.grip')||!/Arrow(Up|Down)/.test(e.key))return;e.preventDefault();const i=+e.target.closest('.ex').dataset.i,j=i+(e.key=='ArrowUp'?-1:1);move(i,j);list.querySelector(`[data-i="${j}"] .grip`)?.focus()});
+list.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g)return;const r=g.closest('.ex'),i=+r.dataset.i,y=e.clientY,h=r.offsetHeight+6;let to=i;
+  const rows=[...list.querySelectorAll('.ex')];r.classList.add('drag');g.setPointerCapture(e.pointerId);
+  g.onpointermove=m=>{const d=m.clientY-y;r.style.transform=`translateY(${d}px)`;to=Math.max(0,Math.min(items.length-1,i+Math.round(d/h)));
+    rows.forEach((o,k)=>{if(o===r)return;o.style.transition='transform .25s var(--ease)';o.style.transform=k>i&&k<=to?`translateY(${-h}px)`:k<i&&k>=to?`translateY(${h}px)`:''})};
+  g.onpointerup=g.onpointercancel=()=>{to==i?draw():move(i,to)};
+});
+ed.querySelector('#addex').onclick=()=>{items.push({n:'Nouvel exercice',s:'3 × 10'});open=items.length-1;draw()};
+draw();
+
+phone('p','4. Ce qui change','Un résumé avant d’activer. Rien ne bouge avant ce bouton.',page(nav(4)+`<div class="tc">C’est prêt.</div><p class="sub">Push Pull Legs, version 2</p><div class="group"><div class="li"><span class="n">Écarté poulie<small>Retiré · fait 4 fois sur 11</small></span></div><div class="li"><span class="n">Développé militaire<small>3 × 10 devient 4 × 8</small></span></div><div class="li"><span class="n">Élévations latérales<small>Ajouté</small></span></div><div class="li"><span class="n">14 exercices<small>Inchangés</small></span></div></div><p class="sub" style="margin-top:12px">L’ancien programme est gardé, avec tout son historique.</p><button class="cta">Activer ce programme</button><button class="ghost" style="margin-top:8px">Revenir à la modification</button>`));
+phone('p','Variante « depuis zéro »','Le même écran de notes qu’au premier démarrage, puis vérification et activation.',page(nav(2)+'<div class="tc">Colle tes notes</div><p class="sub">Telles qu’elles sont, tu corrigeras ensuite.</p><textarea aria-label="Tes notes">Haut du corps\nDéveloppé couché 4x6\nTractions 4x8\n\nBas du corps\nSquat 5x5</textarea><p class="sub" style="margin:10px 0">2 séances · 3 exercices détectés</p><button class="cta">Voir mes séances</button>'));
+</script>
+</body>
+</html>

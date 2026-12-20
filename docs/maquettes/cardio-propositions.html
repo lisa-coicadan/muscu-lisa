@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cardio : enregistrement et bilan</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{--bg:240 18% 5%;--fg:0 0% 96%;--card:240 14% 9%;--sec:240 12% 15%;--mut:240 8% 62%;--line:240 12% 20%;--pink:322 100% 60%;--cyan:189 94% 55%;--violet:262 83% 66%;--ok:145 85% 50%;--ko:356 88% 58%}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#050507;color:hsl(var(--fg));font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;padding:20px;display:flex;flex-direction:column;align-items:center}
+button,input,textarea{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer;transition:transform .35s cubic-bezier(.32,.72,0,1),background-color .2s,border-color .2s}
+button:active{transform:scale(.97);transition-duration:.08s}
+:focus-visible{outline:2px solid hsl(var(--cyan));outline-offset:2px}
+h1{font-size:20px}.intro{color:hsl(var(--mut));font-size:13px;margin:4px 0 16px;text-align:center;max-width:640px;line-height:1.45}
+.modes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:18px}
+.row{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+.col{width:375px}.col>h2{font-size:15px}.col>p{font-size:12px;color:hsl(var(--mut));margin:2px 0 10px;line-height:1.4;min-height:34px}
+.phone{width:375px;height:812px;background:hsl(var(--bg));border:1px solid hsl(var(--line));border-radius:44px;overflow:hidden;position:relative}
+.scroll{height:100%;overflow-y:auto;padding:30px 16px 116px;scrollbar-width:none}
+.nav{display:flex;justify-content:space-between;margin-bottom:10px}
+.round{width:44px;height:44px;border-radius:50%;background:hsl(var(--sec));display:grid;place-items:center}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h3{font-size:30px;letter-spacing:-.025em;line-height:1.08}
+.sub{font-size:13px;color:hsl(var(--mut));margin-top:4px}
+.card{background:hsl(var(--card));border-radius:20px;padding:16px;margin-top:12px}
+.label{font-size:13px;color:hsl(var(--mut));margin:22px 4px 0;font-weight:500}
+.num{font-variant-numeric:tabular-nums}.ok{color:hsl(var(--ok))}.ko{color:hsl(var(--ko))}.mut{color:hsl(var(--mut))}
+.seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:16px -16px 0;padding:0 16px}
+.chip{min-height:44px;padding:0 16px;border-radius:99px;background:hsl(var(--sec));border:1px solid transparent;font-size:14px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:hsl(var(--cyan));background:hsl(var(--cyan)/.15);color:hsl(var(--cyan))}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{background:hsl(var(--sec));border-radius:16px;padding:10px 14px 8px;min-height:78px;display:flex;flex-direction:column;justify-content:center}
+.field.full{grid-column:1/-1}
+.field small{font-size:12px;color:hsl(var(--mut))}
+.field .in{display:flex;align-items:baseline;gap:4px}
+.field input{width:100%;font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-width:0}
+.field input::placeholder{color:hsl(var(--mut)/.5)}
+.field .u{font-size:14px;color:hsl(var(--mut));font-weight:500}
+.field.opt small::after{content:" (facultatif)"}
+.live{margin-top:10px;border-radius:20px;padding:16px;text-align:center;background:linear-gradient(160deg,hsl(var(--cyan)/.14),hsl(var(--card)) 70%);border:1px solid hsl(var(--cyan)/.35)}
+.live small{font-size:12px;color:hsl(var(--mut))}.live b{display:block;font-size:40px;letter-spacing:-.03em;line-height:1.1;color:hsl(var(--cyan))}
+.live.idle b{color:hsl(var(--mut)/.5)}
+.hint{font-size:12px;color:hsl(var(--mut));margin:8px 4px 0;line-height:1.4}
+.faces{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+.face{min-height:62px;border-radius:12px;background:hsl(var(--sec));border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:hsl(var(--mut));font-size:10px}
+.face span{font-size:22px}.face.on{border-color:hsl(var(--cyan));background:hsl(var(--cyan)/.15);color:hsl(var(--cyan))}
+.q{font-size:13px;color:hsl(var(--mut))}
+textarea{width:100%;min-height:76px;background:hsl(var(--sec));border-radius:12px;padding:10px 12px;font-size:16px;resize:none;margin-top:8px}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:28px 16px 22px;background:linear-gradient(transparent,hsl(var(--bg)) 45%);z-index:2}
+.cta{width:100%;min-height:54px;border-radius:99px;background:hsl(var(--pink));color:hsl(240 18% 8%);font-weight:700;font-size:17px;box-shadow:0 8px 22px -10px hsl(var(--pink)/.7)}
+.cta:disabled{background:hsl(var(--sec));color:hsl(var(--mut));box-shadow:none;cursor:default}
+/* bilan */
+.hero{text-align:center}.hero h3{font-size:28px;text-wrap:balance}
+.big{padding:22px 0 0}.big b{display:block;font-size:64px;letter-spacing:-.04em;line-height:.95}
+.big span{display:block;font-size:14px;color:hsl(var(--mut));margin-top:8px}
+.pills{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 10px}
+.pill{border-radius:99px;padding:10px 8px;background:hsl(var(--c)/.13);border:1px solid hsl(var(--c)/.35);line-height:1.25;text-align:center}
+.pill b{display:block;font-size:20px;color:hsl(var(--c))}.pill span{display:block;font-size:11px;color:hsl(var(--fg)/.82)}.pill small{display:block;font-size:11px;color:hsl(var(--mut))}
+.up{--c:var(--ok)}.down{--c:var(--ko)}.flat{--c:var(--mut)}
+.record{background:linear-gradient(160deg,hsl(var(--pink)/.2),hsl(var(--card)) 70%);border:1px solid hsl(var(--pink)/.45);display:flex;gap:12px;align-items:center;text-align:left}
+.record svg{width:28px;height:28px;color:hsl(var(--pink))}.record b{display:block;font-size:15px;line-height:1.3;margin-bottom:3px}.record small{font-size:12px;color:hsl(var(--fg)/.72);line-height:1.45}
+h2.label{font-size:17px;color:hsl(var(--fg));font-weight:700;margin:26px 4px 2px}
+.stats{display:flex;text-align:center}.stats div{flex:1}.stats div+div{border-left:1px solid hsl(var(--line))}
+.stats b{display:block;font-size:22px;letter-spacing:-.02em}.stats small{font-size:11px;color:hsl(var(--mut))}
+.hist{display:flex;align-items:center;gap:10px;min-height:52px}.hist+.hist{border-top:1px solid hsl(var(--line)/.6)}
+.hist .t{flex:1}.hist b{display:block;font-size:14px}.hist small{font-size:12px;color:hsl(var(--mut))}
+.hist.me b{color:hsl(var(--cyan))}
+.bars{display:flex;align-items:flex-end;gap:6px;height:84px;margin-top:12px}
+.bars i{flex:1;border-radius:6px 6px 2px 2px;background:hsl(var(--sec));min-height:8px;position:relative}
+.bars i.me{background:hsl(var(--cyan))}
+.barlab{display:flex;gap:6px;font-size:10px;color:hsl(var(--mut));margin-top:4px}.barlab span{flex:1;text-align:center}
+.t-ok{color:hsl(var(--ok))}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<h1>Cardio : enregistrer et bilan</h1>
+<p class="intro">Choisis un type de cardio : l'écran de gauche s'adapte (tape des chiffres, l'allure se calcule en direct) et le bilan de droite ressemble à celui d'une séance de muscu.</p>
+<div class="modes" id="acts"></div>
+<div class="row">
+ <div class="col"><h2>1. Enregistrer</h2><p id="expl"></p><main class="phone"><div class="scroll" id="form"></div><div class="dock"><button class="cta" id="save" disabled>Enregistrer la séance</button></div></main></div>
+ <div class="col"><h2>2. Bilan de séance</h2><p>Même structure que le bilan muscu : gros chiffre, pastilles, record, comparaison, puis ressenti et notes.</p><main class="phone"><div class="scroll" id="recap"></div><div class="dock"><button class="cta">Terminé</button></div></main></div>
+</div>
+<script>
+const I={back:'<svg viewBox="0 0 24 24"><path d="M19 12H5m6 7-7-7 7-7"/></svg>',share:'<svg viewBox="0 0 24 24"><path d="M4 12v8h16v-8M12 15V3M8 7l4-4 4 4"/></svg>',cup:'<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 5m8-5h4a4 4 0 0 1-4 5m-4 3v6m-4 0h8"/></svg>'};
+// Une fiche par type : quelles données, quelle métrique principale
+const A={
+ course:{n:'Course à pied',e:'🏃',expl:'Distance + durée obligatoires : l\'allure (min/km) est calculée pour toi.',dist:{u:'km',ph:'5,0',req:1},time:1,pace:'course',
+  ex:{d:5.2,t:'27:30'},prev:{d:5,t:'28:40',lab:'Course du 2 déc.'},rec:'Meilleure allure sur 5 km',hist:[[5.0,28.7],[8.1,46.2],[5.2,27.5]],unit:'/km'},
+ velo:{n:'Vélo',e:'🚴',expl:'Distance + durée obligatoires : vitesse moyenne (km/h) calculée pour toi.',dist:{u:'km',ph:'32,0',req:1},time:1,pace:'velo',
+  ex:{d:32,t:'1:12:00'},prev:{d:28,t:'1:08:00',lab:'Sortie du 29 nov.'},rec:'Sortie la plus longue',hist:[[28,68],[45,102],[32,72]],unit:'km/h'},
+ nata:{n:'Natation',e:'🏊',expl:'Distance en mètres (plus naturel en piscine) + durée : allure aux 100 m calculée.',dist:{u:'m',ph:'1500',req:1},time:1,pace:'nata',
+  ex:{d:1500,t:'35:00'},prev:{d:1200,t:'30:00',lab:'Séance du 1 déc.'},rec:'Plus longue distance nagée',hist:[[1000,26],[1200,30],[1500,35]],unit:'/100 m'},
+ hyrox:{n:'Hyrox',e:'🔥',expl:'Seul le temps total est obligatoire : c\'est LA mesure d\'un Hyrox. Option : format (Solo, Double…) pour comparer ce qui est comparable.',dist:null,time:1,pace:'hyrox',
+  ex:{t:'1:18:42'},prev:{t:'1:22:10',lab:'Hyrox du 14 nov.'},rec:'Meilleur temps Hyrox',hist:[[0,84.5],[0,82.2],[0,78.7]],unit:''},
+ autre:{n:'Autre',e:'✨',expl:'Un nom + une durée suffisent. La distance est facultative (rame, marche, ski de fond…).',dist:{u:'km',ph:'—',req:0},time:1,pace:null,custom:1,
+  ex:{t:'45:00'},prev:null,rec:null,hist:null,unit:''}
+};
+let cur='course', val={d:'',t:''};
+const parseT=s=>{const p=s.split(':').map(Number);if(p.some(isNaN)||!s)return 0;return p.length==3?p[0]*60+p[1]+p[2]/60:p.length==2?p[0]+p[1]/60:p[0]};
+const fmtMin=m=>{const s=Math.round(m*60),h=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;return h?`${h}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${mm}:${String(ss).padStart(2,'0')}`};
+function pace(k,d,tMin){ if(!d||!tMin)return null;
+ if(k=='course')return fmtMin(tMin/d)+' /km';
+ if(k=='velo')return (d/(tMin/60)).toFixed(1).replace('.',',')+' km/h';
+ if(k=='nata')return fmtMin(tMin/(d/100))+' /100 m';
+ return null}
+function chips(){document.getElementById('acts').innerHTML=Object.entries(A).map(([k,a])=>`<button class="chip ${k==cur?'on':''}" data-k="${k}">${a.e} ${a.n}</button>`).join('');
+ document.querySelectorAll('#acts .chip').forEach(b=>b.onclick=()=>{cur=b.dataset.k;val={d:'',t:''};render()})}
+function form(){const a=A[cur];
+ document.getElementById('expl').textContent=a.expl;
+ const done=a.time&&(!a.dist||!a.dist.req||val.d)&&val.t;
+ document.getElementById('form').innerHTML=`
+ <div class="nav"><span class="round">${I.back}</span></div>
+ <h3>Séance cardio</h3><div class="sub">Mercredi 9 décembre</div>
+ <div class="seg">${Object.entries(A).map(([k,x])=>`<button class="chip ${k==cur?'on':''}" data-k="${k}">${x.e} ${x.n}</button>`).join('')}</div>
+ ${a.custom?`<div class="fields" style="margin-top:12px"><div class="field full"><small>Nom de l'activité</small><div class="in"><input id="lab" style="font-size:20px" placeholder="Rameur, marche, ski de fond…"></div></div></div>`:''}
+ ${cur=='hyrox'?`<div class="seg" style="margin-top:12px">${['Solo','Double','Relais'].map((f,i)=>`<button class="chip ${i==0?'on':''}">${f}</button>`).join('')}</div>`:''}
+ <div class="fields" style="margin-top:12px">
+  ${a.dist?`<div class="field ${a.dist.req?'':'opt'}"><small>Distance</small><div class="in"><input id="d" inputmode="decimal" placeholder="${a.dist.ph}" value="${val.d}"><span class="u">${a.dist.u}</span></div></div>`:''}
+  <div class="field ${a.dist?'':'full'}"><small>${cur=='hyrox'?'Temps total':'Durée'}</small><div class="in"><input id="t" inputmode="numeric" placeholder="${cur=='hyrox'?'1:20:00':'45:00'}" value="${val.t}"></div></div>
+ </div>
+ ${a.pace&&a.pace!='hyrox'?(()=>{const p=pace(cur,parseFloat((val.d||'').replace(',','.')),parseT(val.t));return `<div class="live ${p?'':'idle'}"><small>${cur=='velo'?'Vitesse moyenne':'Allure moyenne'}</small><b class="num">${p||'—'}</b></div>`})():''}
+ ${cur=='hyrox'?`<p class="hint">Pas de distance ni d'allure : on compare simplement ton temps total d'un Hyrox à l'autre.</p>`:''}
+ ${cur=='autre'?`<p class="hint">Sans distance, on ne calcule pas d'allure.</p>`:''}
+ <div class="label">Comment c'était ?</div>
+ <div class="faces">${[['😣','Dur'],['😕','Bof'],['🙂','Bien'],['😄','Super'],['🔥','Top']].map((f,i)=>`<button class="face ${i==2?'on':''}"><span>${f[0]}</span>${f[1]}</button>`).join('')}</div>
+ <div class="label">Notes</div><textarea placeholder="Météo, parcours, sensations…"></textarea>`;
+ document.querySelectorAll('#form .seg .chip[data-k]').forEach(b=>b.onclick=()=>{cur=b.dataset.k;val={d:'',t:''};render()});
+ const bind=(id,key)=>{const el=document.getElementById(id);if(!el)return;el.oninput=()=>{val[key]=el.value;const pos=el.selectionStart;form();recap();const n=document.getElementById(id);n.focus();n.setSelectionRange(pos,pos)}};
+ bind('d','d');bind('t','t');
+ const sv=document.getElementById('save');sv.disabled=!done;
+ document.querySelectorAll('#form .face').forEach(f=>f.onclick=()=>{document.querySelectorAll('#form .face').forEach(x=>x.classList.remove('on'));f.classList.add('on')})}
+function recap(){const a=A[cur];
+ const d=a.dist?(parseFloat((val.d||'').replace(',','.'))||a.ex.d):null, tm=parseT(val.t)||parseT(a.ex.t);
+ const tTxt=fmtMin(tm), p=pace(cur,d,tm);
+ // métrique héros
+ let big,cap;
+ if(cur=='hyrox'){big=tTxt;cap='temps total · Solo'}
+ else if(cur=='autre'){big=Math.round(tm)+' min';cap='de mouvement'}
+ else {big=p.split(' ')[0];cap=(cur=='velo'?'vitesse moyenne':'allure moyenne')+' '+(p.split(' ').slice(1).join(' ')||'')}
+ const dTxt=d?(cur=='nata'?d+' m':String(d).replace('.',',')+' km'):null;
+ // comparaison avec la séance précédente du même type
+ let pills='';
+ if(a.prev){
+  const pm=parseT(a.prev.t);
+  let main,sec;
+  if(cur=='hyrox'){const diff=tm-pm;main=[diff<=0?'up':'down',(diff<=0?'−':'+')+fmtMin(Math.abs(diff)),'de temps total']}
+  else {const pp=pace(cur,a.prev.d,pm);const cp=cur=='velo'?d/(tm/60):tm/(cur=='nata'?d/100:d);const op=cur=='velo'?a.prev.d/(pm/60):pm/(cur=='nata'?a.prev.d/100:a.prev.d);
+   const better=cur=='velo'?cp>=op:cp<=op;const dd=Math.abs(cp-op);
+   main=[better?'up':'down',(better?'':'')+(cur=='velo'?dd.toFixed(1).replace('.',',')+' km/h':fmtMin(dd)+(cur=='nata'?' /100 m':' /km')),better?'plus rapide':'plus lent']}
+  pills=`<div class="pills"><div class="pill ${main[0]}"><b class="num">${main[1]}</b><span>${main[2]}</span><small>vs ${a.prev.lab}</small></div>
+  <div class="pill flat"><b class="num">${dTxt||tTxt}</b><span>${dTxt?'distance':'durée'}</span><small>${dTxt?tTxt+' au total':'chrono'}</small></div></div>`}
+ else pills=`<div class="pills"><div class="pill flat"><b class="num">${tTxt}</b><span>durée</span></div><div class="pill flat"><b class="num">1</b><span>séance cette semaine</span></div></div>`;
+ const recCard=a.rec?`<div class="card record">${I.cup}<div><b>${cur=='hyrox'?'Nouveau record : '+tTxt:'Record : '+a.rec.toLowerCase()}</b><small>${cur=='hyrox'?'Ton meilleur Hyrox jusqu\'ici : 1:22:10':'Tu fais mieux que toutes tes séances précédentes'}</small></div></div>`:'';
+ // historique des dernières séances du même type
+ let hist='';
+ if(a.hist){const vals=a.hist.map(h=>cur=='hyrox'?h[1]:cur=='velo'?h[0]/(h[1]/60):h[1]/(cur=='nata'?h[0]/100:h[0]));
+  const best=cur=='velo'?Math.max(...vals):Math.min(...vals), norm=vals.map(v=>cur=='velo'?v/best:best/v);
+  hist=`<h2 class="label">Tes dernières séances</h2><div class="card"><div class="bars">${norm.map((n,i)=>`<i class="${i==norm.length-1?'me':''}" style="height:${Math.max(24,Math.round(n*100))}%"></i>`).join('')}</div><div class="barlab">${['il y a 2 sem.','sem. dernière','Aujourd\'hui'].map(x=>`<span>${x}</span>`).join('')}</div><p class="hint" style="margin-top:10px">${cur=='hyrox'?'Plus la barre est haute, plus le temps est court.':'Plus la barre est haute, plus tu es rapide.'}</p></div>`}
+ const week=`<h2 class="label">Cette semaine</h2><div class="card stats"><div><b class="num">2</b><small>séances cardio</small></div><div><b class="num">${cur=='hyrox'||cur=='autre'?tTxt:dTxt}</b><small>${cur=='hyrox'||cur=='autre'?'ce jour':'aujourd\'hui'}</small></div><div><b class="num">2/2</b><small class="t-ok">objectif atteint</small></div></div>`;
+ document.getElementById('recap').innerHTML=`
+ <div class="nav"><span class="round">${I.back}</span><span class="round">${I.share}</span></div>
+ <div class="hero"><h3>${a.e} ${a.n} terminé${cur=='nata'||cur=='autre'?'e':''}</h3><div class="sub">Mercredi 9 décembre</div>
+ <div class="big"><b class="num">${big}</b><span>${cap}</span></div>${pills}</div>
+ ${recCard}${week}${hist}
+ <div class="card" style="margin-top:22px"><div class="q">Ton ressenti</div><div class="faces"><div class="face on"><span>🙂</span>Bien</div></div>
+ <div class="q" style="margin-top:14px">Notes</div><p style="font-size:14px;margin-top:6px;line-height:1.4">Beau temps, parcours le long du canal.</p></div>`}
+function render(){chips();form();recap()}
+render();
+</script></body></html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon compte : maquette harmonisée</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--surf:hsl(240 12% 13%);--line:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 8% 64%);
+--pink:hsl(322 100% 60%);--cyan:hsl(189 94% 55%);--violet:hsl(262 83% 70%);--red:hsl(356 88% 58%);--ok:hsl(145 85% 50%);--warn:hsl(38 92% 52%)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--fg);font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;padding:28px}
+h1{font-size:28px;letter-spacing:-.02em}h2{font-size:20px;margin-top:30px}
+p.d{color:var(--mut);font-size:14px;margin-top:6px;max-width:780px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:24px;padding-top:16px}
+figcaption{font-size:13px;color:var(--mut);margin-bottom:8px}
+.phone{width:320px;height:660px;border:1px solid var(--line);border-radius:40px;background:var(--bg) radial-gradient(hsl(240 12% 24%/.3) 1px,transparent 1px) 0 0/36px 36px;overflow:hidden;position:relative;display:flex;flex-direction:column;padding:14px 16px 12px;gap:10px;font-size:14px}
+.nav{min-height:44px;display:flex;align-items:center;color:var(--cyan);font-size:15px;flex:none}
+.title{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.mut{color:var(--mut);font-size:12.5px;line-height:1.45}
+.lab{color:var(--mut);font-size:12.5px;margin:6px 4px -4px}
+/* panneau de l'app : filet cyan -> violet sur l'arête */
+.panel{position:relative;background:var(--card);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;flex:none}
+.panel::before,.group::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,hsl(189 94% 55%/.45),var(--line) 38%,var(--line) 65%,hsl(262 83% 66%/.4));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.group{position:relative;background:var(--card);border-radius:14px;flex:none}
+.item{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 14px}
+.item+.item{border-top:1px solid var(--line)}
+.ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.grow{flex:1;min-width:0}.chev{color:var(--mut)}
+.btn{min-height:48px;border-radius:10px;border:1px solid transparent;font:600 14.5px/1.25 'Space Grotesk',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 12px;flex:none;cursor:pointer;transition:transform .1s ease-out}
+.btn:active,.item:active,.tile:active{transform:scale(.97)}
+.main{background:var(--pink);color:hsl(240 18% 8%);box-shadow:0 6px 20px hsl(322 100% 60%/.3)}
+.ghost{background:var(--surf);color:var(--fg);border-color:var(--line)}
+.danger{background:var(--red);color:#fff}
+.txt{min-height:44px;background:none;color:var(--cyan);font-weight:500}.txt.r{color:hsl(356 90% 68%)}
+.state{display:flex;gap:14px;align-items:center}
+.ring{width:64px;height:64px;border-radius:50%;flex:none;padding:3px;background:conic-gradient(var(--cyan),var(--violet),var(--pink),var(--cyan))}
+.ring>div{width:100%;height:100%;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--c,var(--ok))}
+.ring svg{width:28px;height:28px;stroke-width:3}
+.ring.w{background:var(--warn)}
+.state b{font-size:18px;line-height:1.2;display:block;margin-bottom:3px}
+.spacer{margin-top:auto}
+.dim{position:absolute;inset:0;background:#000b}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:hsl(240 14% 11%);border-top:1px solid hsl(262 83% 66%/.45);border-radius:26px 26px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto}
+.chips{display:flex;gap:8px}
+.chip{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:13px}
+.chip.on{border-color:var(--cyan);color:var(--cyan);background:hsl(189 94% 55%/.1)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tile b{font-size:26px;display:block;color:var(--c)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,var(--ok));margin-right:6px}
+.bar{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--cyan)}
+.between{display:flex;justify-content:space-between;gap:8px}
+</style>
+</head>
+<body>
+<h1>Mon compte : maquette harmonisée</h1>
+<p class="d">Les mêmes règles partout : magenta pour l'action principale, cyan pour la navigation, violet en second, vert seulement pour « c'est fait », ambre pour « à vérifier », rouge pour ce qui efface. Données fictives.</p>
+<div id="app"></div>
+<script>
+const P={check:'<path d="M20 6 9 17l-5-5"/>',alert:'<path d="M12 8v5M12 17h.01"/>',history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',down:'<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',up:'<path d="M12 21V9m-5 5 5-5 5 5M5 3h14"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.700 3.600 3 8 3s8-1.300 8-3V5M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/>',pin:'<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',right:'<path d="m9 6 6 6-6 6"/>'};
+const i=n=>`<svg viewBox="0 0 24 24">${P[n]}</svg>`;
+const item=(c,ic,t,s,chev=true)=>`<div class="item"><div class="ic" style="--c:var(--${c})">${i(ic)}</div><div class="grow">${t}${s?`<div class="mut">${s}</div>`:''}</div>${chev?`<span class="chev">${i('right')}</span>`:''}</div>`;
+const group=(...x)=>`<div class="group">${x.join('')}</div>`;
+const btn=(t,k)=>`<button class="btn ${k}">${t}</button>`;
+const nav=(t,back='Mon compte')=>`<div class="nav">‹ ${back}</div><div class="title">${t}</div>`;
+const state=ok=>`<div class="panel"><div class="state"><div class="ring ${ok?'':'w'}"><div style="--c:var(--${ok?'ok':'warn'})">${i(ok?'check':'alert')}</div></div><div><b>${ok?'Tout est sauvegardé':'À vérifier'}</b><div class="mut">${ok?'48 séances · aujourd’hui à 18:42':'1 séance n’est pas encore dans ton compte'}<br>Lisa · lisa@exemple.fr</div></div></div>${btn('Sauvegarder maintenant','main')}</div>`;
+const home=({ok=true,admin=true,restore=true}={})=>`<div class="nav">‹ Amis<b style="margin-left:auto;color:var(--fg);font-size:20px">Mon compte</b></div>${state(ok)}
+${group(...[restore&&item('violet','history','Sauvegarde et restauration'),item('cyan','down','Exporter mes données'),item('violet','up','Importer un fichier','Muscu DEV seulement'),item('cyan','shield','Mes données personnelles'),admin&&item('pink','star','Espace admin')].filter(Boolean))}
+<div class="spacer"></div>${btn('Me déconnecter','ghost')}${btn('Supprimer mon compte','txt r')}`;
+const sheet=(t,body)=>`${home()}<div class="dim"></div><div class="sheet"><div class="grab"></div><div class="title" style="font-size:21px">${t}</div>${body}</div>`;
+const restore=`${nav('Sauvegardes')}
+<div class="panel"><b>Garder un fichier</b><div class="mut">Ne change rien sur ton téléphone.</div>${btn('Préparer le fichier','main')}</div>
+<div class="panel"><b>Revenir à une copie</b><div class="chips"><div class="chip on">Actuelle</div><div class="chip">1 déc.</div><div class="chip">24 nov.</div></div>${btn('Comparer avec ce téléphone','ghost')}</div>
+<div class="panel"><div class="mut">Copie : 48 séances · ce téléphone : 47</div>${btn('Remplacer les données de ce téléphone par cette copie','danger')}</div>`;
+const privacy=`${nav('Mes données')}${group(
+item('cyan','db','Ce qui est enregistré','E-mail, pseudo, séances (muscu et cardio), pesées, objectifs, réglages.',false),
+item('violet','pin','Où','Dans l’Union européenne, chez Supabase. Seule ta connexion permet de lire tes données.',false),
+item('pink','eye','Qui voit quoi','Lisa voit uniquement ton e-mail et ton pseudo. Tes amis : plus tard, avec ton accord, jamais tes pesées.',false),
+item('cyan','history','À quoi ça sert','Retrouver tes séances si ton téléphone casse ou change. Ton compte fait référence.',false),
+item('violet','check','Tes droits','Télécharger ta sauvegarde, supprimer ton compte. Une question : écris à Lisa.',false))}`;
+const user=(n,m,a,b)=>{const ok=a===b;return `<div class="panel"><div class="between"><div><b>${n}</b><div class="mut">${m}</div></div><div class="mut"><span class="dot" style="--c:var(--${ok?'ok':'warn'})"></span>${ok?'à jour':'à vérifier'}</div></div><div class="bar"><i style="width:${b/a*100}%${ok?'':';background:var(--warn)'}"></i></div><div class="mut">${b} séances en ligne sur ${a}</div></div>`};
+const admin=`${nav('Espace admin')}<div class="mut">Jamais le contenu des séances.</div><div class="tiles"><div class="tile" style="--c:var(--cyan)"><b>3</b>inscrits</div><div class="tile" style="--c:var(--warn)"><b>1</b>à vérifier</div></div>${user('Lisa','lisa@exemple.fr',48,48)}${user('Sam','sam@exemple.fr',12,12)}${user('Alex','alex@exemple.fr',30,27)}`;
+const sec=(id,t,d,list)=>`<section id="${id}"><h2>${t}</h2><p class="d">${d}</p><div class="row">${list.map(([n,h])=>`<figure><figcaption>${n}</figcaption><div class="phone">${h}</div></figure>`).join('')}</div></section>`;
+document.getElementById('app').innerHTML=
+sec('s1','L’accueil et ses états','Un seul écran, sans défiler. Les amis n’ont pas « Espace admin » : la liste raccourcit, rien d’autre ne bouge.',[['Toi',home()],['Un ami (sans admin)',home({admin:false})],['Quand quelque chose cloche',home({ok:false})],['Si on retire la restauration',home({restore:false})]])+
+sec('s2','Les pages et les feuilles','Pages entières pour lire ou comparer, feuilles du bas pour confirmer.',[['Restauration',restore],['Données personnelles',privacy],['Espace admin',admin],['Déconnexion',sheet('Te déconnecter ?',`<div class="mut">On vérifie que tout est dans ton compte, puis ce téléphone est effacé.</div>${btn('Oui, me déconnecter','main')}${btn('Annuler','ghost')}`)],['Suppression',sheet('Supprimer mon compte ?',`<div class="mut">Ton compte et tes données en ligne seront effacés. Cette action est définitive.</div>${btn('Télécharger mes données d’abord','ghost')}${btn('Supprimer définitivement mon compte','danger')}${btn('Annuler','txt')}`)]]);
+</script>
+</body>
+</html>

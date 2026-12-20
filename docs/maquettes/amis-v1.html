@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maquette Amis v1</title>
+<style>
+:root{--bg:hsl(240 18% 5%);--fg:hsl(0 0% 96%);--card:hsl(240 14% 9%);--sec:hsl(240 12% 15%);--mut:hsl(240 8% 62%);--line:hsl(240 12% 20%);--pink:hsl(322 100% 60%);--vio:hsl(262 83% 66%);--cyan:hsl(189 94% 55%);--ok:hsl(145 85% 50%);--ink:hsl(240 18% 8%)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{color-scheme:dark}
+body{background:#000;color:var(--fg);font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;font-size:15px;line-height:1.4;display:flex;justify-content:center;gap:28px;padding:20px;min-height:100vh}
+#phone{width:390px;height:780px;background:var(--bg);border-radius:40px;border:1px solid var(--line);position:relative;overflow:hidden;flex:none}
+#scroll{position:absolute;inset:0;overflow-y:auto;padding:22px 16px 100px}
+nav{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:hsl(240 14% 7% / .96);border-top:1px solid var(--line);padding:6px 0 12px}
+nav span{text-align:center;font-size:11px;color:var(--mut);padding:10px 0}
+nav span.on{color:var(--cyan);font-weight:700}
+button,input{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer;min-height:44px}
+h1{font-size:24px;letter-spacing:-.02em}
+h2{font-size:13px;color:var(--mut);margin:20px 2px 8px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}
+.sm{font-size:13px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:10px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--ink);flex:none;background:var(--cyan)}
+.av.v{background:var(--vio)}.av.p{background:var(--pink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;gap:8px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{font-size:12px;color:var(--mut)}
+.pill{padding:0 14px;border-radius:99px;background:var(--sec);font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pill.on{background:hsl(322 100% 60% / .18);color:var(--pink)}
+.cta{width:100%;min-height:52px;border-radius:16px;background:var(--pink);color:var(--ink);font-weight:700;margin-top:12px}
+.soft{width:100%;min-height:52px;border-radius:16px;background:var(--sec);font-weight:700;margin-top:8px}
+.badge{color:var(--ok);font-size:13px;font-weight:600}
+.seg{display:flex;gap:6px;margin-top:14px}.seg .pill{flex:1}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--cyan)}
+.ex{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+input[type=text]{width:100%;min-height:46px;border-radius:14px;background:var(--sec);padding:0 14px}
+.back{color:var(--mut);margin-left:-4px;padding-right:12px}
+.sheet{position:absolute;inset:0;background:#000b;display:flex;align-items:flex-end;padding:8px;z-index:3}
+.sheet>div{width:100%;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px}
+aside{width:210px;padding-top:12px}
+aside button{display:block;width:100%;text-align:left;padding:0 14px;border-radius:12px;color:var(--mut)}
+aside button.on{background:var(--sec);color:var(--fg)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(max-width:700px){body{display:block;padding:0}#phone{width:100%;height:100dvh;border:0;border-radius:0}#scroll{top:52px}aside{width:100%;padding:4px 8px;display:flex;overflow-x:auto;height:52px}aside p{display:none}aside button{white-space:nowrap;width:auto}#phone{height:calc(100dvh - 52px)}#scroll{top:0}}
+</style>
+</head>
+<body>
+<aside id="menu"><p class="sm" style="padding:0 14px 8px">Maquette, données inventées. Choisis un écran :</p></aside>
+<div id="phone"><div id="scroll"></div>
+<nav><span>Calendrier</span><span>Séance</span><span>Stats</span><span class="on">Amis</span></nav></div>
+<script>
+const $=s=>document.querySelector(s);
+let liked={},comments=['<b>Sam</b> Le développé couché monte bien !'],priv=false,view='fil';
+const av=(n,c='')=>`<span class="av ${c}" aria-hidden="true">${n[0]}</span>`;
+const stats=a=>`<div class="stats">${a.map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
+const head=(n,c,sub,go)=>`<button class="row" style="width:100%;text-align:left" data-go="${go||'profil'}">${av(n,c)}<span class="grow"><b>${n}</b><br><span class="sm">${sub}</span></span></button>`;
+const acts=(id,n,c)=>`<div class="row" style="margin-top:12px"><button class="pill ${liked[id]?'on':''}" data-like="${id}" aria-pressed="${!!liked[id]}">♥ ${n+(liked[id]?1:0)}</button><button class="pill" data-go="seance">💬 ${c}</button></div>`;
+const back=t=>`<button class="back" data-go="fil">‹ ${t||'Retour'}</button>`;
+const screens={
+fil:['Le fil',()=>`<div class="row"><h1 class="grow">Amis</h1><button class="pill" data-go="amis">Mes amis · 1 demande</button></div>
+<button class="card" style="width:100%;text-align:left" data-go="semaine"><div class="row"><b class="grow">Cette semaine, à nous 5</b><span class="badge">8 / 12 séances</span></div><div class="bar"><i style="width:66%"></i></div></button>
+<div class="card">${head('Sam','v','Aujourd’hui · 18:42','profil')}<button style="display:block;width:100%;text-align:left" data-go="seance"><b style="display:block;margin-top:10px;font-size:17px">Push · pecs et épaules</b><span>« Enfin les 80 au couché »</span>${stats([['58 min','durée'],['5','exercices'],['94','répétitions']])}<span class="badge" style="display:block;margin-top:10px">★ Nouveau record au développé couché</span></button>${acts('a',3,comments.length)}</div>
+<div class="card">${head('Noa','p','Hier · course')}<b style="display:block;margin-top:10px;font-size:17px">Footing du soir</b>${stats([['5,2 km','distance'],['31 min','durée'],['5:58','min/km']])}${acts('b',2,0)}</div>
+<div class="card">${head('Alix','','Lundi · 12:15')}<b style="display:block;margin-top:10px;font-size:17px">Full body</b>${stats([['42 min','durée'],['6','exercices'],['110','répétitions']])}${acts('c',1,0)}</div>`],
+seance:['Une séance',()=>`${back()}${head('Sam','v','Aujourd’hui · 18:42')}<h1 style="margin-top:12px">Push</h1><p>« Enfin les 80 au couché »</p>${stats([['58 min','durée'],['94','répétitions'],['6 240 kg','soulevés']])}
+<div class="card">${[['Développé couché ★','4 séries · max 80 kg × 3'],['Développé incliné haltères','3 × 10 · 26 kg'],['Développé militaire','3 × 8 · 40 kg'],['Élévations latérales','3 × 15 · 10 kg'],['Triceps à la poulie','3 × 12 · 25 kg']].map(([a,b])=>`<div class="ex"><b>${a}</b><span class="sm" style="text-align:right">${b}</span></div>`).join('')}</div>${acts('a',3,comments.length)}
+<div class="card">${comments.map(c=>`<p style="margin-bottom:8px">${c}</p>`).join('')}<form class="row" id="f"><input type="text" id="c" placeholder="Écrire un commentaire" aria-label="Commentaire"><button class="pill">Envoyer</button></form></div>`],
+profil:['Un profil',()=>`${back()}<div class="row">${av('Sam','v')}<div class="grow"><h1>Sam</h1><span class="sm">Sur l’app depuis mars 2026</span></div><button class="pill on">✓ Amis</button></div>
+${stats([['127','séances'],['412 t','soulevées'],['86 km','courus']])}
+<h2>Épinglé par Sam</h2><div class="card">${[['Développé couché','80 kg × 3'],['Squat','1RM estimé 122 kg'],['Régularité','12 semaines de suite']].map(([a,b])=>`<div class="ex"><b>★ ${a}</b><span>${b}</span></div>`).join('')}</div>
+<h2>Dernières séances (anciennes comprises)</h2>${[['Push','aujourd’hui'],['Jambes','dimanche'],['Pull','vendredi']].map(([a,b])=>`<button class="card row" style="width:100%" data-go="seance"><b class="grow" style="text-align:left">${a}</b><span class="sm">${b} ›</span></button>`).join('')}
+<button class="soft" data-go="relance">Envoyer un petit coup de pression</button>`],
+amis:['Amis et demandes',()=>`${back()}<h1>Mes amis</h1><h2>Demande reçue</h2><div class="card">${head('Charlie','p','veut devenir ton ami')}<div class="row"><button class="cta grow" id="ok" style="margin:8px 0 0">Accepter</button><button class="pill" style="margin-top:8px">Refuser</button></div></div>
+<h2>Ajouter quelqu’un</h2><input type="text" placeholder="Chercher un pseudo exact" aria-label="Chercher un pseudo"><button class="soft">Partager mon lien d’invitation</button>
+<h2>4 amis</h2>${[['Sam','v','séance aujourd’hui'],['Noa','p','sortie hier'],['Alix','','séance lundi'],['Lou','v','rien depuis 16 jours']].map(([n,c,s])=>`<div class="card row">${av(n,c)}<span class="grow"><b>${n}</b><br><span class="sm">${s}</span></span>${n=='Lou'?'<button class="pill on" data-go="relance">Relancer</button>':'<button class="pill" data-go="profil">Voir</button>'}</div>`).join('')}`],
+semaine:['La semaine',()=>`${back()}<h1>Cette semaine</h1><p class="sm">Chacun contre son propre objectif. Pas de dernière place.</p>
+${[['Sam','v',3,3],['Toi','p',2,3],['Alix','',2,2],['Noa','p',1,2],['Lou','v',0,2]].map(([n,c,a,o])=>`<div class="card row">${av(n,c)}<div class="grow"><div class="row"><b class="grow">${n}</b><span class="${a>=o?'badge':'sm'}">${a} / ${o}${a>=o?' ✓':''}</span></div><div class="bar"><i style="width:${a/o*100}%"></i></div></div></div>`).join('')}
+<div class="card"><b>Objectif de groupe : 12 séances</b><p class="sm">Encore 4 avant dimanche soir.</p></div>`],
+fin:['Fin de ma séance',()=>`<h1>Séance terminée</h1>${stats([['47 min','durée'],['5','exercices'],['82','répétitions']])}
+<div class="card"><h2 style="margin-top:0">Ma note (pour moi seulement) 🔒</h2><input type="text" value="Épaule un peu raide" aria-label="Note privée"><h2>Légende pour les amis (facultatif)</h2><input type="text" placeholder="Un mot pour tes potes" aria-label="Légende publique" ${priv?'disabled':''}></div>
+<div class="seg"><button class="pill ${priv?'':'on'}" data-priv="0" aria-pressed="${!priv}">Visible par mes amis</button><button class="pill ${priv?'on':''}" data-priv="1" aria-pressed="${priv}">Privée</button></div>
+<button class="cta" data-go="fil">Enregistrer</button>`],
+relance:['Relancer un ami',()=>screens.amis[1]()+`<div class="sheet"><div><b>Coup de pression à Lou</b><p class="sm">16 jours sans séance. 1 message par semaine au maximum.</p>${['Tes haltères s’ennuient 🥲','On y va ensemble cette semaine ?','Alerte : muscles en hibernation 🐻'].map(m=>`<button class="soft" data-sent>${m}</button>`).join('')}<button class="soft" data-go="amis" style="background:none;color:var(--mut)">Annuler</button></div></div>`],
+notifs:['Notifications',()=>`${back()}<h1>Notifications</h1><p class="sm">Demandé une seule fois, quand tu ajoutes ton premier ami.</p>
+<div class="card">${[['Demandes d’ami',1],['Commentaires',1],['Coups de pression',1],['J’aime',0],['Nouvelle séance d’un ami',0]].map(([a,on])=>`<div class="ex" style="align-items:center"><b>${a}</b><button class="pill ${on?'on':''}" aria-pressed="${!!on}" onclick="this.classList.toggle('on');const o=this.classList.contains('on');this.textContent=o?'Oui':'Non';this.setAttribute('aria-pressed',o)">${on?'Oui':'Non'}</button></div>`).join('')}</div><button class="cta">Activer les notifications</button>`]
+};
+function show(v,keep){const y=keep?$('#scroll').scrollTop:0;view=v;$('#scroll').innerHTML=screens[v][1]();$('#scroll').scrollTop=y;
+document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on',b.dataset.go==v))}
+for(const [k,[t]] of Object.entries(screens))$('#menu').insertAdjacentHTML('beforeend',`<button data-go="${k}">${t}</button>`);
+document.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.like){liked[b.dataset.like]^=1;show(view,true)}
+else if(b.dataset.priv){priv=b.dataset.priv=='1';show(view,true)}
+else if('sent' in b.dataset){b.textContent='Envoyé ✓';setTimeout(()=>show('amis'),700)}
+else if(b.id=='ok')b.textContent='Vous êtes amis ✓';
+else if(b.dataset.go)show(b.dataset.go)});
+document.body.addEventListener('submit',e=>{e.preventDefault();const v=$('#c').value.trim();if(v){comments.push('<b>Toi</b> '+v.replace(/</g,'&lt;'));show(view,true)}});
+show(location.hash.slice(1) in screens?location.hash.slice(1):'fil');
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendrier — propositions</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--sec:hsl(240 12% 15%);--line:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 8% 62%);--pink:hsl(322 100% 60%);--cyan:hsl(189 94% 55%);--violet:hsl(262 83% 66%);--green:hsl(145 85% 50%);--warn:hsl(38 92% 52%);--red:hsl(356 88% 62%)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050507;color:var(--fg);font-family:'Space Grotesk',system-ui,sans-serif;padding:28px;-webkit-tap-highlight-color:transparent}
+h1{font-size:24px;letter-spacing:-.02em}
+h2{font-size:18px;margin:36px 0 4px}
+.intro{color:var(--mut);font-size:14px;max-width:70ch;margin-top:6px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:26px;margin-top:16px;align-items:flex-start}
+figure{width:375px}
+figcaption{font-size:14px;margin-bottom:10px;line-height:1.45;min-height:62px}
+figcaption span{display:block;color:var(--mut);font-size:13px}
+.phone{position:relative;width:375px;height:760px;background:var(--bg);border:1px solid var(--line);border-radius:44px;overflow:hidden}
+.scroll{position:absolute;inset:0 0 64px;overflow-y:auto;padding:34px 16px 20px;scrollbar-width:none}
+.title{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-bottom:14px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:transform .1s ease-out}
+button:active{transform:scale(.96)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+.mut{color:var(--mut);font-size:12px}
+.flex{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.month{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.month b{font-size:17px}
+.ico{width:44px;height:44px;color:var(--mut);font-size:22px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.dow{font-size:11px;color:var(--mut);padding:4px 0}
+.day{height:46px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;gap:3px;border:1px solid transparent}
+.day.today{box-shadow:0 0 0 1.5px var(--pink);color:var(--pink);font-weight:700}
+.day.sel{background:var(--fg)!important;color:var(--bg);font-weight:700}
+.day.plan{border:1px dashed color-mix(in srgb,var(--c) 70%,transparent)}
+.dots{display:flex;gap:3px;height:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.dot.hollow{background:none;border:1.5px solid var(--c)}
+.A .day.done{background:color-mix(in srgb,var(--c) 26%,transparent)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--c)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:14px}
+.legend span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mut)}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;background:hsl(240 14% 9% / .9);backdrop-filter:blur(20px);border-top:1px solid var(--line);font-size:10px;color:var(--mut)}
+.tabs div{flex:1;display:flex;align-items:center;justify-content:center}
+.tabs .on{color:var(--cyan);font-weight:700}.tabs .p{color:var(--pink)}
+.scrim{position:absolute;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:90%;display:flex;flex-direction:column;background:hsl(240 14% 10% / .96);backdrop-filter:blur(24px);border-top:1px solid #ffffff22;border-radius:28px 28px 44px 44px;transform:translateY(105%);transition:transform .38s cubic-bezier(.32,.72,0,1);z-index:3}
+.phone.open .scrim{opacity:1;pointer-events:auto}.phone.open .sheet{transform:none}
+.grab{padding:10px 0 6px;touch-action:none;cursor:grab}.grab i{display:block;width:38px;height:5px;border-radius:3px;background:var(--line);margin:auto}
+.body{overflow-y:auto;padding:0 16px 22px;scrollbar-width:none}
+.head{display:flex;align-items:center;gap:4px;min-height:44px;margin-bottom:8px}
+.head h3{font-size:18px;flex:1;letter-spacing:-.01em}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--sec);border-radius:14px;padding:3px;margin-bottom:12px}
+.seg button{height:44px;border-radius:11px;font-weight:600;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--bg);color:var(--fg)}
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;text-align:left;background:var(--sec);border:1.5px solid transparent;border-radius:14px;padding:8px 14px;margin-bottom:8px;font-size:15px;font-weight:600}
+.pick small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.pick.on{border-color:var(--c,var(--pink));background:color-mix(in srgb,var(--c,var(--pink)) 14%,transparent)}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.acts .pick{justify-content:center;margin:0;font-size:13px;padding:8px 4px;--c:var(--cyan)}
+.cta{width:100%;height:50px;border-radius:16px;background:var(--pink);color:hsl(240 18% 8%);font-weight:700;font-size:15px;margin-top:6px;box-shadow:0 0 18px hsl(322 100% 60% / .35)}
+.ghost{width:100%;min-height:44px;border-radius:14px;background:var(--sec);font-weight:600;font-size:14px;margin-top:8px}
+.link{min-height:44px;padding:0 8px;font-size:13px;color:var(--mut);text-decoration:underline}
+.danger{color:var(--red);background:none}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stats div{background:var(--sec);border-radius:12px;padding:8px;text-align:center;font-weight:700}
+.stats small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+.set{display:grid;grid-template-columns:22px 1fr 1fr 44px;gap:8px;align-items:center;margin-top:6px;font-size:14px}
+.set input,.field input{width:100%;height:44px;background:var(--sec);border:0;border-radius:11px;color:var(--fg);font:inherit;text-align:center}
+.set .val{height:34px;display:flex;align-items:center;justify-content:center;background:var(--sec);border-radius:10px}
+.field{display:block;margin-bottom:10px;font-size:12px;color:var(--mut)}.field input{margin-top:4px;font-size:15px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+.wk button{height:64px;border-radius:14px;background:var(--card);font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.wk b{font-size:16px;color:var(--fg)}
+.wk .today{box-shadow:0 0 0 1.5px var(--pink)}
+.ag{width:100%;text-align:left;min-height:62px}
+.when{width:38px;text-align:center;font-size:11px;color:var(--mut);flex:none}.when b{display:block;font-size:18px;color:var(--fg)}
+.compact .day{height:40px}
+@media (prefers-reduced-motion:reduce){.sheet{transition:opacity .2s;opacity:0}.phone.open .sheet{opacity:1}button:active{transform:none}}
+</style>
+</head>
+<body>
+<h1>Calendrier : 3 propositions</h1>
+<p class="intro">Les trois téléphones du haut sont cliquables : touche un jour. Dans la maquette, « aujourd'hui » est le jeudi 17 décembre et les séances sont inventées. Essaie le 14 (séance passée), le 15 (cardio passé), le 16 (jour vide), le 18 (déjà prévu) et le 22 (à planifier).</p>
+
+<h2>La page</h2>
+<div class="row" id="top"></div>
+
+<h2>Quand on touche un jour</h2>
+<p class="intro">Le contenu est le même dans les trois propositions. Dans A et B il monte dans un volet ; dans C, l'aperçu s'affiche sous le mois et le volet ne s'ouvre que pour agir.</p>
+<div class="row" id="states"></div>
+
+<script>
+const C={haut:'var(--pink)',bas:'var(--violet)',full:'var(--green)',cardio:'var(--cyan)'};
+const W={haut:['Haut du corps','5 exercices · dernière fois : lundi 14'],bas:['Bas du corps','4 exercices · dernière fois : jeudi 10'],full:['Full body','6 exercices · dernière fois : samedi 12']};
+const TODAY=17;
+const DB={1:{s:'haut'},3:{s:'bas'},5:{c:'Course'},7:{s:'haut'},8:{c:'Natation'},10:{s:'bas'},12:{s:'full'},14:{s:'haut'},15:{c:'Course'},18:{p:'bas'},19:{p:'cardio'},21:{p:'haut'}};
+const NAMES=['lun','mar','mer','jeu','ven','sam','dim'];
+const dow=d=>(d)%7; /* 1er décembre 2026 = mardi */
+const long=d=>['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'][dow(d)]+' '+d+' décembre';
+const label=x=>x.s?W[x.s][0]:x.c?x.c:x.p==='cardio'?'Course · 30 min':x.p?W[x.p][0]:'';
+const col=x=>x.c||x.p==='cardio'?C.cardio:C[x.s||x.p];
+const dot=(c,h)=>`<i class="dot${h?' hollow':''}" style="--c:${c}"></i>`;
+
+function grid(sel,compact){
+ let h=`<div class="month"><button class="ico" aria-label="Mois précédent">‹</button><b>Décembre 2026</b><button class="ico" aria-label="Mois suivant">›</button></div><div class="grid${compact?' compact':''}">`;
+ h+=['L','M','M','J','V','S','D'].map(x=>`<div class="dow">${x}</div>`).join('')+'<div></div>';
+ for(let d=1;d<=31;d++){const x=DB[d]||{};const cls=['day',x.s||x.c?'done':'',x.p?'plan':'',d===TODAY?'today':'',d===sel?'sel':''].join(' ');
+  h+=`<button class="${cls}" data-day="${d}" style="--c:${x.s||x.c||x.p?col(x):'transparent'}">${d}<span class="dots">${x.s||x.c?dot(col(x)):x.p?dot(col(x),1):''}</span></button>`}
+ return h+'</div>';
+}
+const legend=`<div class="legend">${[['Haut',C.haut],['Bas',C.bas],['Full',C.full],['Cardio',C.cardio]].map(a=>`<span>${dot(a[1])}${a[0]}</span>`).join('')}<span>${dot('var(--mut)',1)}Prévu</span></div>`;
+const goals=`<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div><div class="flex"><span class="mut grow">Muscu cette semaine</span><b>1/3</b></div><div class="bar"><i style="width:33%;--c:var(--pink)"></i></div></div>
+<div><div class="flex"><span class="mut grow">Cardio</span><b>1/2</b></div><div class="bar"><i style="width:50%;--c:var(--cyan)"></i></div></div></div>`;
+
+function row(d){const x=DB[d]||{};const future=d>=TODAY;
+ const has=x.s||x.c||x.p;
+ return `<button class="card ag flex" data-day="${d}"><span class="when">${NAMES[dow(d)]}<b>${d}</b></span>${has?dot(col(x),x.p):''}<span class="grow"><b>${has?label(x):future?'Rien de prévu':'Repos'}</b><br><span class="mut">${x.s?'52 min · 18/18 séries':x.c?'5,2 km · 31 min':x.p?'Prévu':future?'Planifier':'Ajouter une séance'}</span></span><span class="mut">${has?'›':'＋'}</span></button>`}
+
+const PAGES={
+ A:()=>`<div class="title">Calendrier</div>${goals}${grid()}${legend}<p class="mut" style="margin-top:14px">12 séances ce mois-ci · 9 en novembre à la même date</p>`,
+ B:(st)=>`<div class="title">Calendrier</div>${goals}<div class="wk">${[14,15,16,17,18,19,20].map(d=>{const x=DB[d]||{};return `<button data-day="${d}" class="${d===TODAY?'today':''}">${NAMES[dow(d)]}<b>${d}</b><span class="dots">${x.s||x.c||x.p?dot(col(x),x.p):''}</span></button>`}).join('')}</div>
+  <button class="ghost" data-month style="margin:0 0 12px">${st.month?'Revenir à la semaine':'Voir tout le mois'}</button>
+  ${st.month?grid()+legend:[17,18,19,20].map(row).join('')+'<p class="mut" style="margin:12px 0 8px">Déjà fait cette semaine</p>'+[15,14].map(row).join('')}`,
+ C:(st)=>`<div class="title" style="margin-bottom:2px">Calendrier</div><p class="mut">Semaine : <b style="color:var(--pink)">muscu 1/3</b> · <b style="color:var(--cyan)">cardio 1/2</b></p>${grid(st.sel,true)}<p style="font-weight:700;margin:14px 0 8px">${long(st.sel)}</p>${row(st.sel)}`
+};
+
+const head=(t,back)=>`<div class="head">${back?'<button class="ico" data-back="'+back+'" aria-label="Retour">‹</button>':''}<h3>${t}</h3><button class="ico" data-close aria-label="Fermer">✕</button></div>`;
+const stats=(a)=>`<div class="stats">${a.map(s=>`<div>${s[0]}<small>${s[1]}</small></div>`).join('')}</div>`;
+const SETS=[['Développé couché',[[40,8],[40,8],[40,7]]],['Tractions lestées',[[5,6],[5,5],[5,5]]]];
+
+function sheet(st){const d=st.day,x=DB[d]||{};
+ const seg=`<div class="seg"><button data-tab="muscu" class="${st.tab!=='cardio'?'on':''}">Musculation</button><button data-tab="cardio" class="${st.tab==='cardio'?'on':''}">Cardio</button></div>`;
+ const acts=`<div class="acts">${['Course','Vélo','Natation','Marche','Rameur','Autre'].map((a,i)=>`<button class="pick ${i===0?'on':''}" data-one>${a}</button>`).join('')}</div>`;
+ const list=Object.entries(W).map(([k,v])=>`<button class="pick ${k===(st.pick||'haut')?'on':''}" style="--c:${C[k]}" data-pick="${k}">${dot(C[k])}<span class="grow">${v[0]}<small>${v[1]}</small></span></button>`).join('');
+ if(st.view==='plan'){const past=d<TODAY;
+  return head((past?'Ajouter · ':'Planifier · ')+long(d))+seg+(st.tab==='cardio'
+   ?acts+`<label class="field">Durée ${past?'(min)':'visée (min), facultatif'}<input inputmode="numeric" value="30"></label><label class="field">Distance (km), facultatif<input inputmode="decimal"></label><button class="cta" data-done>${past?'Enregistrer le cardio':'Prévoir ce cardio'}</button>`
+   :list+(past?'':'<button class="ghost" style="color:var(--warn)">🎯 En faire un jour de test 1RM</button>')+`<button class="cta" data-done>${past?'Saisir cette séance':'Prévoir cette séance'}</button>`)}
+ if(st.view==='planned') return head(long(d))+`<div class="card flex">${dot(col(x),1)}<span class="grow"><b>${label(x)}</b><br><span class="mut">Prévu · aucune série enregistrée</span></span></div>${d===TODAY?'<button class="cta">Démarrer la séance</button>':''}<button class="ghost" data-go="plan">Changer de séance</button><button class="ghost danger" data-done>Retirer du calendrier</button><p class="mut" style="margin-top:8px">Si elle n'est pas faite le jour venu, elle disparaît toute seule.</p>`;
+ if(st.view==='past'){if(x.c) return head(long(d))+`<p style="font-weight:700;margin-bottom:10px;color:var(--cyan)">${x.c}</p>`+stats([['31:00','durée'],['5,2 km','distance'],['5:58','min/km']])+`<div class="card"><span class="mut">Forme</span><br>Bonne · bien dormi</div><button class="cta" data-go="editC">Modifier</button><button class="ghost" data-go="plan">＋ Ajouter une autre séance</button>`;
+  return head(long(d))+`<p style="font-weight:700;margin-bottom:10px;color:${col(x)}">${label(x)}</p>`+stats([['52 min','durée'],['18/18','séries'],['4 280 kg','soulevés']])+SETS.map(e=>`<div class="card flex"><span class="grow"><b>${e[0]}</b><br><span class="mut">${e[1].map(s=>s[0]+' kg × '+s[1]).join(' · ')}</span></span></div>`).join('')+`<button class="cta" data-go="edit">Modifier la séance</button><button class="ghost" data-go="plan">＋ Ajouter une autre séance</button>`}
+ if(st.view==='edit') return head('Modifier · '+label(x),'past')+`<label class="field">Date<input type="date" value="2026-12-${String(d).padStart(2,'0')}"></label>`+SETS.map(e=>`<div class="card"><b>${e[0]}</b><div class="set mut"><span></span><span style="text-align:center">kg</span><span style="text-align:center">reps</span><span></span></div>${e[1].map((s,i)=>`<div class="set"><span class="mut">${i+1}</span><input inputmode="decimal" aria-label="Poids série ${i+1}" value="${s[0]}"><input inputmode="numeric" aria-label="Répétitions série ${i+1}" value="${s[1]}"><button class="ico" aria-label="Supprimer la série ${i+1}">🗑</button></div>`).join('')}<button class="link">＋ Ajouter une série</button></div>`).join('')+`<button class="cta" data-go="past">Enregistrer</button><button class="ghost danger">Supprimer la séance</button>`;
+ return head('Modifier le cardio','past')+acts+`<label class="field">Date<input type="date" value="2026-12-${d}"></label><label class="field">Durée (min)<input value="31"></label><label class="field">Distance (km)<input value="5,2"></label><button class="cta" data-go="past">Enregistrer</button><button class="ghost danger">Supprimer l'activité</button>`;
+}
+const viewFor=d=>{const x=DB[d]||{};return x.s||x.c?'past':x.p?'planned':'plan'};
+
+function phone(kind,st,live){
+ const f=document.createElement('div');f.className='phone '+kind;
+ f.innerHTML=`<div class="scroll"></div><div class="tabs"><div class="on">Calendrier</div><div class="p">Séance</div><div>Stats</div><div>Amis</div></div><div class="scrim" data-close></div><div class="sheet" role="dialog"><div class="grab"><i></i></div><div class="body"></div></div>`;
+ const q=s=>f.querySelector(s);
+ const draw=()=>{q('.scroll').innerHTML=PAGES[kind](st);q('.body').innerHTML=st.day?sheet(st):q('.body').innerHTML;f.classList.toggle('open',!!st.day)};
+ const open=d=>{Object.assign(st,{day:d,view:viewFor(d),tab:'muscu',pick:null})};
+ f.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-close],[data-tab],[data-pick],[data-one],[data-go],[data-back],[data-done],[data-month]');if(!b)return;const D=b.dataset;
+  if(D.day){const n=+D.day;if(kind==='C'&&!(b.classList.contains('ag'))){st.sel=n}else open(n)}
+  else if('close' in D||'done' in D)st.day=null;
+  else if(D.tab)st.tab=D.tab;else if(D.pick)st.pick=D.pick;
+  else if('one' in D){b.parentNode.querySelectorAll('.pick').forEach(p=>p.classList.remove('on'));b.classList.add('on');return}
+  else if(D.go)st.view=D.go;else if(D.back)st.view=D.back;else if('month' in D)st.month=!st.month;
+  draw();if(D.go||D.back||D.day)q('.body').scrollTop=0});
+ /* volet : suit le doigt, se ferme si on le lance vers le bas */
+ const g=q('.grab'),s=q('.sheet');let y0=null,t0;
+ g.onpointerdown=e=>{y0=e.clientY;t0=e.timeStamp;g.setPointerCapture(e.pointerId);s.style.transition='none'};
+ g.onpointermove=e=>{if(y0===null)return;const dy=e.clientY-y0;s.style.transform=`translateY(${dy>0?dy:dy/6}px)`};
+ g.onpointerup=g.onpointercancel=e=>{if(y0===null)return;const dy=e.clientY-y0,v=dy/Math.max(1,e.timeStamp-t0);y0=null;s.style.transition='';s.style.transform='';if(dy+v*200>140){st.day=null;draw()}};
+ draw();return f;
+}
+function add(to,title,sub,el){const g=document.createElement('figure');g.innerHTML=`<figcaption><b>${title}</b><span>${sub}</span></figcaption>`;g.appendChild(el);document.getElementById(to).appendChild(g)}
+
+add('top','A · Le mois, en mieux','Ta page actuelle allégée. Le jour s’ouvre dans un volet, le calendrier reste visible derrière. Le plus petit changement.',phone('A',{sel:17}));
+add('top','B · La semaine d’abord','Ce qui vient et ce qui est fait, écrit en clair. Le mois entier est à un toucher.',phone('B',{sel:17}));
+add('top','C · Mois + aperçu','Toucher un jour montre son contenu dessous sans quitter le mois ; toucher l’aperçu ouvre le détail.',phone('C',{sel:14}));
+[['1 · Planifier : séance du programme','Jour à venir vide.',{day:22,view:'plan',tab:'muscu'}],
+ ['2 · Planifier : cardio','Nouveau : aujourd’hui on ne peut pas prévoir de cardio.',{day:22,view:'plan',tab:'cardio'}],
+ ['3 · Jour déjà prévu','Changer ou retirer.',{day:18,view:'planned'}],
+ ['4 · Voir une séance passée','Le résumé et les séries.',{day:14,view:'past'}],
+ ['5 · Modifier cette séance','Poids, reps, date, suppression.',{day:14,view:'edit'}],
+ ['6 · Voir un cardio passé','',{day:15,view:'past'}],
+ ['7 · Modifier un cardio','',{day:15,view:'editC'}],
+ ['8 · Jour passé vide','Pour ajouter une séance oubliée.',{day:16,view:'plan',tab:'muscu'}]
+].forEach(a=>add('states',a[0],a[1],phone('A',Object.assign({sel:17},a[2]))));
+</script>
+</body>
+</html>

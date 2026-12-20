@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réglages v3 : B3 et nouveau programme</title>
+<style>
+:root{--bg:#0a0a0f;--card:#16161e;--card2:#1f1f2a;--bd:#2a2a37;--tx:#f4f4f8;--mu:#a2a2b5;--cy:#22d3ee;--vi:#a78bfa;--mg:#ff4db8;--ok:#3ee07f;--ko:#ff6b74;--warn:#f5b13d;--cta:linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#ff1fa9);--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 -apple-system,system-ui,sans-serif;padding:28px 16px 70px}
+h1{font-size:26px;letter-spacing:-.03em;text-align:center}
+.intro{color:var(--mu);text-align:center;max-width:600px;margin:6px auto 0}
+h2{font-size:20px;letter-spacing:-.02em;text-align:center;margin:44px 0 18px}
+.row{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.col{width:340px}
+.col>h3{font-size:15px}
+.col>p{color:var(--mu);font-size:12.5px;min-height:54px;margin:2px 0 8px}
+.phone{height:700px;border-radius:38px;border:1px solid #2c2c3a;background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.body{flex:1;overflow-y:auto;padding:18px 16px 24px;scrollbar-width:none}
+.dock{padding:10px 14px 18px;border-top:1px solid var(--bd);background:#101017}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left}
+button:active{transform:scale(.98)}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.top{display:flex;align-items:center;gap:4px;min-height:44px;margin-bottom:6px}
+.ib{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--cy);border-radius:12px}
+.ib svg{width:20px;height:20px}
+.ib.mu{color:var(--mu)}
+.t{font-size:28px;font-weight:800;letter-spacing:-.03em}
+.h{font-size:15px;font-weight:700;margin:22px 2px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.h small{color:var(--mu);font-weight:400;font-size:12px}
+.mut{color:var(--mu);font-size:13px}
+.group{background:var(--card);border-radius:16px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:7px 14px;border-top:1px solid var(--bd)}
+.li:first-child{border-top:0}
+.li .n{flex:1;min-width:0}
+.li small{display:block;color:var(--mu);font-size:12px}
+.li .v{color:var(--mu);font-size:13px;white-space:nowrap}
+.li>svg{width:19px;height:19px;color:var(--cy);flex:none}
+.li>.chev{width:15px;height:15px;color:var(--mu)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.prog{border-radius:20px;padding:16px;background:linear-gradient(150deg,#12303a,#1c1833 75%);box-shadow:0 10px 24px -14px #000}
+.prog .name{font-size:22px;font-weight:800;letter-spacing:-.025em}
+.prog p{color:#bcd3dc;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.cta,.ghost{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;border-radius:14px;font-weight:700;text-align:center}
+.cta{background:var(--cta);color:#fff}
+.ghost{background:#ffffff14}
+.stack>*+*{margin-top:8px}
+.week{display:flex;gap:5px;margin-top:10px}
+.week i{flex:1;height:5px;border-radius:9px;background:#ffffff22}
+.week i.k{background:var(--cy)}
+.alert{display:flex;gap:10px;align-items:center;background:#33270f;border-radius:16px;padding:10px 10px 10px 14px;margin-top:10px;width:100%;color:#ffd58a}
+.alert span{flex:1}
+.alert svg{width:18px;height:18px;flex:none}
+.seg{display:flex;gap:4px;background:var(--card2);border-radius:14px;padding:4px}
+.seg button{flex:1;text-align:center;min-height:44px;border-radius:11px;color:var(--mu);font-weight:700;transition:background .25s var(--ease),color .25s}
+.seg button[aria-pressed=true]{background:var(--mg);color:#1c0612}
+.pane{animation:in .3s var(--ease)}
+@keyframes in{from{transform:translateX(14px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.sess{background:var(--card);border-radius:16px;margin-bottom:8px}
+.sess summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;cursor:pointer;font-weight:700}
+.sess summary span:nth-child(2){flex:1}
+.sess ul{list-style:none;padding:0 14px 8px 36px;color:var(--mu);font-size:13px}
+.sess li{padding:3px 0}
+.dots{display:flex;gap:5px;flex:1;margin-right:44px}
+.dots i{flex:1;height:4px;border-radius:9px;background:#ffffff24}
+.dots i.k{background:var(--ok)}
+.tc{font-size:23px;font-weight:800;letter-spacing:-.03em;text-align:center;text-wrap:balance}
+.sub{color:var(--mu);font-size:13px;text-align:center;margin:4px 0 18px}
+.choice{display:block;width:100%;background:var(--card);border-radius:20px;padding:16px;margin-bottom:10px}
+.choice.main{background:linear-gradient(150deg,#12303a,#1c1833 75%)}
+.choice b{display:block;font-size:17px;margin-bottom:3px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.sum button{background:var(--card);border-radius:12px;min-height:56px;text-align:center;font-size:11.5px;color:var(--mu)}
+.sum b{display:block;font-size:19px;color:var(--tx)}
+.sum button[aria-pressed=true]{background:var(--card2);box-shadow:inset 0 0 0 2px var(--cy);color:var(--tx)}
+.v-up{color:var(--ok)!important}.v-flat{color:var(--warn)!important}.v-down{color:var(--ko)!important}.v-skip{color:var(--vi)!important}
+.ex{display:flex;align-items:center;gap:2px;background:var(--card);border-radius:14px;margin-bottom:6px;padding:4px 2px 4px 0;position:relative}
+.ex.drag{z-index:2;background:var(--card2);box-shadow:0 14px 26px -10px #000}
+.ex.out .n{opacity:.45;text-decoration:line-through}
+.grip{touch-action:none;cursor:grab;color:var(--mu)!important}
+.ex .n{flex:1;min-width:0}
+.ex .n b{display:block;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ex .n span{font-size:12px;color:var(--mu);display:block}
+.edit{background:var(--card2);border-radius:14px;padding:12px;margin:-2px 0 8px}
+.edit label{display:block;font-size:12px;color:var(--mu);margin-bottom:8px}
+.edit input{display:block;width:100%;min-height:44px;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:0 10px;font-size:16px;color:var(--tx)}
+textarea{width:100%;height:260px;resize:none;background:var(--card);border:1px solid var(--bd);border-radius:14px;color:var(--tx);padding:12px;font:13px/1.6 ui-monospace,monospace}
+</style>
+</head>
+<body>
+<style>
+.tbl{width:100%;border-collapse:collapse;table-layout:fixed}
+.tbl th{font-size:11px;font-weight:500;color:var(--mu);text-align:right;padding:0 0 4px}
+.tbl th:first-child{text-align:left}
+.tbl th:nth-child(n+2){width:52px}
+.tbl td{border-top:1px solid var(--bd);height:48px;vertical-align:middle}
+.tbl td.num{text-align:right;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.tbl tr[data-ex]{cursor:pointer}
+.tbl .nm{display:block;font-size:14px}
+.tag{display:inline-block;font-size:10.5px;border-radius:6px;padding:1px 6px;margin:3px 4px 0 0;background:#ffffff12;color:var(--mu)}
+.tag.m531{background:#ff4db826;color:#ff8fd0}.tag.mcl{background:#a78bfa2b;color:#c9b8ff}.tag.mem{background:#22d3ee24;color:#7fe6f7}
+.ss td:first-child{padding-left:10px;box-shadow:inset 2px 0 0 var(--mg)}
+.sh{background:var(--card);border-radius:16px;margin-bottom:8px;padding:0 14px}
+.sh>.hd{display:flex;align-items:center;gap:10px;min-height:58px}
+.sh>.hd .tg{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;font-weight:700}
+.sh>.hd small{display:block;font-weight:400;color:var(--mu);font-size:12px}
+.sh .more{padding-bottom:10px}
+.sheet{position:absolute;inset:auto 0 0 0;max-height:88%;overflow-y:auto;background:#17171f;border-radius:26px 26px 0 0;padding:16px 16px 22px;box-shadow:0 -18px 40px -10px #000;animation:up .35s var(--ease);scrollbar-width:none}
+@keyframes up{from{transform:translateY(40%);opacity:.4}}
+.sheet h4{font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.chips button{min-height:44px;padding:0 13px;border-radius:12px;background:var(--card2);color:var(--mu)}
+.chips button[aria-pressed=true]{background:#12333d;color:#9eeafa;box-shadow:inset 0 0 0 1.5px var(--cy)}
+.field{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-top:1px solid var(--bd);gap:10px}
+.field b{font-variant-numeric:tabular-nums}
+.q{font-size:13px;font-weight:700}
+.opt{display:flex;gap:12px;align-items:center;width:100%;min-height:58px;background:var(--card2);border-radius:14px;padding:8px 12px;margin-top:8px}
+.opt[aria-checked=true]{background:#12333d;box-shadow:inset 0 0 0 1.5px var(--cy)}
+.opt small{display:block;color:var(--mu);font-size:12px}
+.kpi{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-top:1px solid var(--bd)}
+.kpi:first-child{border:0}.kpi b{white-space:nowrap}.kpi small{display:block;color:var(--mu);font-size:12px}
+</style>
+<h1>Réglages, troisième tour</h1>
+<p class="intro">B3 retravaillée et le parcours revu avec les réponses du coach. Touche une séance, un exercice, le RPE, un exercice du bilan. Les chiffres sont des exemples.</p>
+<h2>La page (B3)</h2><div class="row" id="a"></div>
+<h2>Nouveau programme</h2><div class="row" id="p"></div>
+<script>
+const I={back:'<path d="m15 18-6-6 6-6"/>',chev:'<path d="m9 18 6-6-6-6"/>',pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',x:'<path d="M6 6l12 12M18 6 6 18"/>',grip:'<path d="M8 6h8M8 12h8M8 18h8"/>'};
+const ic=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const li=(n,v='',s='',a='')=>`<button class="li" ${a}><span class="n">${n}${s?`<small>${s}</small>`:''}</span><span class="v">${v}</span>${ic('chev','chev')}</button>`;
+function phone(row,title,desc,html){const c=document.createElement('div');c.className='col';c.innerHTML=`<h3>${title}</h3><p>${desc}</p><div class="phone"><div class="body">${html}</div></div>`;document.getElementById(row).append(c);return c.querySelector('.phone')}
+const chips=(o,on)=>`<div class="chips">${o.map(x=>`<button data-chip aria-pressed="${[].concat(on).includes(x)}">${x}</button>`).join('')}</div>`;
+const sheet=(ph,title,html)=>{ph.querySelector('.sheet')?.remove();ph.insertAdjacentHTML('beforeend',`<div class="sheet" role="dialog" aria-label="${title}"><h4>${title}<button class="ib mu" data-close aria-label="Fermer">${ic('x')}</button></h4>${html}</div>`)};
+
+/* Séances */
+const S={Push:['cy',[['Développé couché',4,6,['5/3/1','m531','TM 62,5'],['Barre']],['Développé militaire',4,8,['Cluster','mcl','TM 35'],['Barre']],['Développé incliné',3,10,null,['Haltères','Drop set']],['Élévations latérales',3,15,null,['Superset A','Unilatéral'],1],['Extension triceps',3,12,null,['Superset B','Poulie'],1],['Dips',3,'max',null,['Poids du corps']]]],
+ Pull:['vi',[['Tractions',10,3,['EMOM','mem','10 min'],['Poids du corps']],['Rowing barre',4,8,null,['Barre']],['Gainage',3,'45 s',null,['Au temps']]]],
+ Legs:['mg',[['Squat',5,5,['5/3/1','m531','TM 80'],['Barre']],['Leg curl',3,12,null,['Machine']]]]};
+const table=n=>`<table class="tbl"><thead><tr><th>Exercice</th><th>Séries</th><th>Reps</th></tr></thead><tbody>${S[n][1].map((e,i)=>`<tr data-ex="${n}.${i}" tabindex="0" class="${e[5]?'ss':''}"><td><span class="nm">${e[0]}</span>${e[3]?`<span class="tag ${e[3][1]}">${e[3][0]} · ${e[3][2]}</span>`:''}${e[4].map(t=>`<span class="tag">${t}</span>`).join('')}</td><td class="num">${e[1]}</td><td class="num">${e[2]}</td></tr>`).join('')}</tbody></table>`;
+const sess=(n,open)=>`<div class="sh"><div class="hd"><button class="tg" data-s="${n}" aria-expanded="${open}"><span class="dot" style="background:var(--${S[n][0]})"></span><span>${n}<small>${S[n][1].length} exercices · ${open?'replier ▴':'voir ▾'}</small></span></button><button class="ib" data-edit="${n}" aria-label="Modifier la séance ${n}">${ic('pen')}</button></div><div class="more" ${open?'':'hidden'}>${table(n)}</div></div>`;
+const fields=(a)=>a.map(([k,v])=>`<div class="field"><span>${k}</span><b>${v}</b></div>`).join('');
+const method={'Aucune':fields([['Séries','3'],['Répétitions','10']]),
+ '5/3/1':fields([['Training Max · calculer','62,5 kg'],['Incrément par cycle','+2,5 kg'],['Cycle actuel','− 3 +']])+chips(['S1','S2','S3','Deload'],'S2'),
+ 'Cluster':fields([['Training Max','35 kg'],['Nombre de séries','4'],['Mini-série 1','2 reps · 85 % · 30 kg'],['Mini-série 2','2 reps · 85 % · 30 kg'],['+ Ajouter une mini-série',''],['Repos mini-séries','20 s'],['Repos séries','120 s']])+'<div class="q" style="margin-top:8px">Formats de référence</div>'+chips(['2+2+2','3+2+1','4+4'],'2+2+2'),
+ 'EMOM':fields([['Training Max','40 kg'],['Durée','10 min'],['Reps par minute','3'],['% du TM (suggéré)','65 %'],['Chaque minute','27,5 kg × 3']])};
+function exSheet(ph,id){
+  const [n,i]=id.split('.'),e=S[n][1][i],m=e[3]?e[3][0]:'Aucune';
+  sheet(ph,e[0],`<div class="q">Méthode</div><div class="chips" data-method>${Object.keys(method).map(k=>`<button aria-pressed="${k==m}">${k}</button>`).join('')}</div><div data-panel style="margin-bottom:14px">${method[m]}</div><div class="q">Options</div>${chips(['Drop set','Max de reps','Au temps','Unilatéral'],e[4])}<div class="q">Équipement</div>${chips(['Barre','Haltères','Machine','Poulie','Poids du corps'],e[4])}${li('Superset avec…',e[5]?'Dissocier':'')}<button class="ghost" style="margin:10px 0 8px;color:var(--ko)">Supprimer l’exercice</button><button class="cta" data-close>Valider</button>`);
+}
+function editSheet(ph,n){sheet(ph,'Séance '+n,`${S[n][1].map(e=>`<div class="field"><span style="color:var(--mu)">${ic('grip')}</span><span style="flex:1">${e[0]}</span><button class="ib mu" aria-label="Retirer ${e[0]}">${ic('x')}</button></div>`).join('')}<div class="two"><button class="ghost">+ Exercice</button><button class="ghost">Depuis des notes</button></div><div class="group" style="margin:10px 0">${li('Nom et couleur',n)}${li('Programme','Push Pull Legs')}</div><button class="ghost" style="color:var(--ko);margin-bottom:8px">Supprimer la séance</button><button class="cta" data-close>Valider</button>`)}
+
+/* RPE */
+const RPE=[['Aucun RPE','Rien à noter'],['Meilleure série','Une note par exercice'],['Force : chaque série','Ailleurs : meilleure série'],['Chaque série','Sur tous les exercices']];
+let mode='Complet',chosen=null;const rpe=()=>chosen??(mode=='Simple'?0:2);
+const prog=locked=>`<div class="prog"><div class="name">Push Pull Legs</div><p>${locked?'Programme actif depuis 9 jours':'Programme actif depuis 11 semaines'}</p><button class="cta" style="margin-top:12px">Nouveau programme</button><button class="ghost" style="margin-top:8px;${locked?'color:var(--mu)':''}" ${locked?'disabled':''}>${locked?'Bilan disponible dans 12 jours':'Voir le bilan du programme'}</button></div>`;
+const seg=on=>`<div class="seg" style="margin-top:12px">${['Mon programme','Moi et l’appli'].map((n,i)=>`<button data-tab="${i}" aria-pressed="${i==on}">${n}</button>`).join('')}</div>`;
+const pane=(i,locked,open)=>i==0?`<div style="margin-top:14px">${prog(locked)}</div><div class="h">Mes séances</div>${['Push','Pull','Legs'].map(n=>sess(n,n==open)).join('')}<div class="two"><button class="ghost">+ Séance</button><button class="ghost">Depuis des notes</button></div>`
+ :`<div class="h">Moi</div><div class="group">${li('Profil','Femme · 61 kg')}${li('Objectifs','4 muscu · 1 cardio')}${li('Mode d’utilisation',mode,'','data-mode')}${li('Effort (RPE)','',RPE[rpe()][0],'data-rpe')}</div><div class="h">Entraînement</div><div class="group">${li('Exercices en Force','4')}${mode=='Complet'?li('Semaine de deload','Pas besoin'):''}</div><div class="h">Application</div><div class="group">${li('Sauvegarde et mise à jour')}${li('Installer l’app')}</div>`;
+function page(title,desc,tab,locked,open){
+  const ph=phone('a',title,desc,`<div class="top"><button class="ib" aria-label="Retour">${ic('back')}</button></div><div class="t">Réglages</div><div data-seg></div><div data-pane></div>`);
+  ph.show=i=>{ph.tab=i;ph.querySelector('[data-seg]').innerHTML=seg(i);ph.querySelector('[data-pane]').innerHTML=pane(i,locked,open)};ph.show(tab);return ph;
+}
+const rpeSheet=ph=>sheet(ph,'Noter l’effort (RPE)',`<p class="mut">Préréglé selon ton mode ${mode}. Change-le quand tu veux.</p><div role="radiogroup">${RPE.map((r,i)=>`<button class="opt" role="radio" aria-checked="${i==rpe()}" data-r="${i}"><b>${i+1}</b><span>${r[0]}<small>${r[1]}</small></span></button>`).join('')}</div>`);
+page('Mon programme','Séances dépliables, colonnes alignées. Toucher un exercice ouvre ses réglages.',0,false,'Push');
+exSheet(page('Réglages d’un exercice','Tout ce qui existe aujourd’hui, dans un seul volet.',0,false,'Push'),'Push.1');
+page('Moi et l’appli','Avec la nouvelle ligne « Effort (RPE) ».',1,false);
+rpeSheet(page('Choix du RPE','4 possibilités, en Simple comme en Complet.',1,false));
+page('Avant 3 semaines','Le bilan est visible mais verrouillé, avec le temps restant.',0,true);
+
+/* Parcours */
+const nav=n=>`<div class="top"><button class="ib" aria-label="Retour">${ic('back')}</button><span class="dots">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'k':''}"></i>`).join('')}</span></div>`;
+const tc=(t,s)=>`<div class="tc">${t}</div><p class="sub">${s}</p>`;
+phone('p','1. La structure','La question qui choisit le chemin.',nav(1)+tc('Tu gardes la même structure ?','Aujourd’hui : Push, Pull, Legs.')+`<button class="choice main"><b>Oui, je l’ajuste</b><span class="mut">Mêmes séances. Je change des exercices, des séries ou des méthodes.</span></button><button class="choice"><b>Non, je change de découpage</b><span class="mut">Par exemple 2 half body. Je repars de mes notes.</span></button><div class="h">Reprendre un ancien</div><div class="group">${li('Full body','','2 séances · jusqu’en septembre')}</div>`);
+phone('p','2. Ton contexte','Les questions du coach, déjà remplies avec tes dernières réponses. Demandées pour les deux chemins.',nav(2)+tc('Qu’est-ce qui a changé ?','Vérifie, puis continue.')+`<div class="q">Objectif prioritaire</div>${chips(['Force','Muscle','Figures','Forme'],'Force')}<div class="q">Jours par semaine</div>${chips(['2','3','4','5+'],'4')}<div class="q">Durée d’une séance</div>${chips(['45 min','1 h','1 h 30'],'1 h')}<div class="q">En ce moment</div>${chips(['Prise de masse','Maintien','Perte de poids'],'Maintien')}<div class="group">${li('Douleurs ou blessures','Aucune')}${li('Exercices aimés ou à éviter','2')}${li('Matériel et récupération','Salle complète')}</div><button class="cta" style="margin-top:12px">Continuer</button>`);
+const E={a:['Développé couché','▲ Progresse','up','+5 kg à répétitions égales','11/11',['Garde-le : il avance et tu le fais à chaque fois.'],['Le garder tel quel']],
+ b:['Développé militaire','= Stagne','flat','5 séances sans progrès','10/11',['30 kg × 8 sur les 5 dernières séances comparables, effort stable. Deload exclu.'],['Changer les répétitions : 4 × 8','Alléger une semaine','Essayer une variante']],
+ c:['Écarté poulie','Souvent sauté','skip','fait 4 fois sur 11','4/11',['Il est en dernière position. La raison des sauts n’est pas enregistrée : dis-la-moi.'],['Pas le temps : le remonter','Inconfortable : le remplacer','Pas utile : le retirer']],
+ d:['Extension triceps','▼ En baisse','down','3 séances de suite','8/11',['−2,5 kg. Avant de changer : sommeil, matériel, séance précédente chargée ? Une douleur qui dure se montre à un professionnel.'],['Patienter','Alléger une semaine','Remplacer']],
+ e:['Dips','Trop tôt','mu','2 séances comparables','2/3',['Il faut au moins 3 séances comparables pour juger.'],['Le garder tel quel']]};
+const bilan=phone('p','3. Le bilan','3 indicateurs du coach, puis chaque exercice. Disponible aussi depuis la page.',nav(3)+tc('Bilan : 11 semaines','Des tendances, pas un verdict.')+`<div class="group"><div class="kpi"><span>Exercices prioritaires<small>charge et reps à effort comparable</small></span><b class="v-up">3 sur 4 ▲</b></div><div class="kpi"><span>Séances faites<small>sur 44 prévues</small></span><b>38</b></div><div class="kpi"><span>Récupération<small>effort moyen en hausse, aucune douleur notée</small></span><b class="v-flat">à surveiller</b></div></div><div class="h">Exercices <small>touche pour comprendre</small></div><div class="group">${Object.entries(E).map(([k,e])=>`<button class="li" data-b="${k}"><span class="n">${e[0]}<small><span class="v-${e[2]}" style="display:inline">${e[1]}</span> · ${e[3]}</small></span><span class="v">${e[4]}</span></button>`).join('')}</div><button class="cta" style="margin-top:12px">Ajuster mon programme</button>`);
+const why=(ph,k)=>{const e=E[k];sheet(ph,e[0],`<p class="v-${e[2]}">${e[1]}</p><p class="q" style="margin-top:10px">Sur quoi je me base</p><p class="mut">${e[5][0]}</p><p class="q" style="margin-top:12px">Tu décides</p>${e[6].map(o=>`<button class="opt" role="radio" aria-checked="false" data-pick><span>${o}</span></button>`).join('')}<button class="cta" style="margin-top:12px" data-close>Noter pour la suite</button>`)};
+why(phone('p','Détail d’un exercice','L’app explique et propose. Elle ne change rien seule.',nav(3)+tc('Bilan : 11 semaines','Des tendances, pas un verdict.')),'b');
+phone('p','4. Ajuster','Ton écran « Modifier » : poignée, stylo, croix, avec ce que tu as noté au bilan.',nav(4)+tc('Ta nouvelle séance Push','1 sur 3')+[['Développé couché','4 × 6 · gardé',''],['Développé militaire','4 × 8 · au lieu de 3 × 10','flat'],['Écarté poulie','3 × 12 · remonté en 3e','skip'],['Extension triceps','3 × 12 · on patiente','down']].map(e=>`<div class="ex"><button class="ib grip" aria-label="Déplacer ${e[0]}">${ic('grip')}</button><span class="n"><b>${e[0]}</b><span class="v-${e[2]}">${e[1]}</span></span><button class="ib" aria-label="Modifier ${e[0]}">${ic('pen')}</button><button class="ib mu" aria-label="Retirer ${e[0]}">${ic('x')}</button></div>`).join('')+'<button class="ghost">+ Ajouter un exercice</button><p class="sub" style="margin:12px 0">2 changements. En changer peu à la fois permet de voir ce qui aide.</p><button class="cta">Séance suivante</button>');
+phone('p','5. Tes charges','Seulement s’il y a du 5/3/1, Cluster ou EMOM. Aucun test 1RM imposé.',nav(5)+tc('Training Max','Développé couché : 62,5 kg')+`<div class="q">Ton cycle 5/3/1 est terminé ?</div>${chips(['Oui','Non'],'Oui')}<div class="q">Tu reviens d’une pause ?</div>${chips(['Oui','Non'],'Non')}<div class="q">Tes dernières séries reflètent ton niveau ?</div>${chips(['Oui','Trop dures','Pas sûre'],'Oui')}<div class="group">${li('Garder 62,5 kg','Conseillé','Les charges prévues passent')}${li('Ajuster','','1RM estimé sur tes séries récentes')}</div><button class="cta" style="margin-top:12px">Voir ce qui change</button>`);
+phone('p','6. Activer','Rien ne bouge avant ce bouton.',nav(5)+tc('C’est prêt.','Push Pull Legs, version 2')+`<div class="group"><div class="li"><span class="n">Développé militaire<small>3 × 10 devient 4 × 8</small></span></div><div class="li"><span class="n">Écarté poulie<small>Déplacé en 3e position</small></span></div><div class="li"><span class="n">Training Max et cycle<small>Conservés</small></span></div></div><p class="sub" style="margin-top:12px">L’ancien programme est gardé, avec son historique.</p><button class="cta">Activer ce programme</button>`);
+
+document.addEventListener('click',e=>{
+  const ph=e.target.closest('.phone');if(!ph)return;const q=s=>e.target.closest(s);let t;
+  if(q('[data-close]'))return ph.querySelector('.sheet').remove();
+  if(t=q('[data-tab]'))return ph.show(+t.dataset.tab);
+  if(t=q('[data-s]')){const c=t.closest('.sh'),m=c.querySelector('.more');m.hidden=!m.hidden;t.setAttribute('aria-expanded',!m.hidden);t.querySelector('small').textContent=`${S[t.dataset.s][1].length} exercices · ${m.hidden?'voir ▾':'replier ▴'}`;return}
+  if(t=q('[data-edit]'))return editSheet(ph,t.dataset.edit);
+  if(t=q('[data-ex]'))return exSheet(ph,t.dataset.ex);
+  if(q('[data-rpe]'))return rpeSheet(ph);
+  if(q('[data-mode]')){mode=mode=='Simple'?'Complet':'Simple';return ph.show(1)}
+  if(t=q('[data-r]')){chosen=+t.dataset.r;ph.querySelector('.sheet').remove();return ph.show(1)}
+  if(t=q('[data-b]'))return why(ph,t.dataset.b);
+  if(t=q('[data-pick]'))return t.parentNode.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-checked',b==t));
+  if(t=q('[data-method] button')){t.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b==t));ph.querySelector('[data-panel]').innerHTML=method[t.textContent];return}
+  if(t=q('[data-chip]'))t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!='true');
+});
+</script>
+</body>
+</html>

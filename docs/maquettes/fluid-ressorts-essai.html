@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Essai : ressorts et gras animé</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0b14; --card:#12142200; --surface:#14172a; --surface2:#1b1f38;
+  --fg:#eaf0ff; --muted:#7f88aa; --cyan:#22e3ff; --violet:#a46bff; --magenta:#ff4fd8; --ok:#3ddc97;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#05060c;color:var(--fg);font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px}
+.top{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:420px;text-align:center}
+.top h1{font-size:15px;margin:0;font-weight:600}
+.top p{margin:0;color:var(--muted);font-size:12px;line-height:1.4}
+.cmp{display:inline-flex;background:var(--surface);border-radius:999px;padding:3px;border:1px solid #23284a}
+.cmp button{all:unset;cursor:pointer;padding:9px 18px;border-radius:999px;font-size:13px;color:var(--muted);min-height:20px}
+.cmp button[aria-pressed=true]{background:linear-gradient(135deg,var(--cyan),var(--violet));color:#05060c;font-weight:600}
+.phone{width:390px;max-width:100%;height:760px;background:var(--bg);border-radius:38px;border:1px solid #23284a;
+  position:relative;overflow:hidden;box-shadow:0 0 60px #22e3ff14, 0 30px 80px #000a;display:flex;flex-direction:column}
+.screen{flex:1;overflow-y:auto;padding:54px 18px 110px;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.hide{display:none}
+h2{margin:0 0 4px;font-size:24px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid #20254a;border-radius:20px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.card h3 small{color:var(--cyan);font-weight:400;font-size:12px}
+.set{display:grid;grid-template-columns:24px 1fr 1fr 52px;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+.set .n{color:var(--muted);font-size:12px}
+.fld{background:var(--surface2);border-radius:12px;padding:10px 8px;text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center;gap:4px}
+.fld b{font-weight:600}.fld span{color:var(--muted);font-size:11px}
+.valid{all:unset;box-sizing:border-box;width:52px;height:44px;border-radius:14px;background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  color:var(--muted);will-change:transform}
+.valid svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.valid.done{background:linear-gradient(135deg,var(--cyan),var(--violet));color:#05060c}
+.big{all:unset;box-sizing:border-box;width:100%;min-height:52px;border-radius:16px;text-align:center;font-weight:600;font-size:15px;cursor:pointer;
+  background:linear-gradient(135deg,var(--cyan),var(--violet) 60%,var(--magenta));color:#05060c;display:flex;align-items:center;justify-content:center;will-change:transform;margin-top:6px}
+/* segmented */
+.seg{position:relative;display:flex;background:var(--surface2);border-radius:16px;padding:4px}
+.seg .pill{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:12px;background:#2a2f58;box-shadow:0 0 0 1px #3a4180 inset}
+.seg button{all:unset;position:relative;flex:1;text-align:center;padding:12px 6px;min-height:20px;cursor:pointer;font-size:14px;z-index:1;color:var(--muted)}
+.seg button[aria-selected=true]{color:var(--fg)}
+/* rows + switch */
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 2px;border-bottom:1px solid #1f2447;cursor:pointer;user-select:none}
+.row:last-child{border-bottom:0}
+.row .l{display:flex;flex-direction:column;gap:2px}.row .l small{color:var(--muted);font-size:12px}
+.sw{position:relative;width:52px;height:32px;border-radius:999px;background:#2a2f58;flex:none;touch-action:pan-y}
+.sw i{position:absolute;top:4px;left:0;height:24px;width:24px;border-radius:999px;background:#fff;box-shadow:0 2px 6px #0008;will-change:transform,width}
+/* tab bar */
+.tabbar{position:absolute;left:12px;right:12px;bottom:14px;background:#12152aee;backdrop-filter:blur(14px);border:1px solid #262c58;border-radius:26px;
+  display:flex;padding:6px}
+.tabbar .pill{position:absolute;top:6px;bottom:6px;left:0;width:0;border-radius:20px;background:linear-gradient(135deg,#22e3ff26,#a46bff33);box-shadow:0 0 0 1px #22e3ff44 inset,0 0 18px #22e3ff22}
+.tab{all:unset;position:relative;flex:1;z-index:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 8px;min-height:44px;cursor:pointer;color:var(--muted)}
+.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;will-change:transform}
+.tab[aria-selected=true]{color:var(--cyan)}
+.lab{font-size:11.5px;display:inline-grid;text-align:center}
+.lab::after{content:attr(data-t);font-variation-settings:'wght' 700;font-weight:700;height:0;visibility:hidden;overflow:hidden;user-select:none;pointer-events:none}
+.legend{font-size:12px;color:var(--muted);max-width:390px;line-height:1.5}
+.legend b{color:var(--fg)}
+.timer{display:flex;align-items:center;justify-content:space-between}
+.timer .t{font-size:34px;font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:-.02em;color:var(--cyan)}
+.mini{all:unset;box-sizing:border-box;min-height:44px;padding:0 16px;border-radius:14px;background:var(--surface2);display:flex;align-items:center;font-size:14px;cursor:pointer;will-change:transform}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>Essai : ressorts + gras animé (style Fluid Functionalism)</h1>
+  <p>Touche le bouton « Standard » puis « Fluide » et compare : barre d'onglets, Valider, interrupteurs, Simple/Complet. Le survol à la souris n'est pas montré, car il n'existe pas sur iPhone.</p>
+  <div class="cmp" role="group" aria-label="Comparer">
+    <button id="m-std" aria-pressed="false">Standard (actuel)</button>
+    <button id="m-flu" aria-pressed="true">Fluide (ressorts)</button>
+  </div>
+</div>
+
+<div class="phone">
+  <!-- SÉANCE -->
+  <section class="screen" id="s-seance">
+    <h2>Séance du jour</h2>
+    <div class="sub">Push · Haut du corps</div>
+    <div class="card timer">
+      <div><div style="color:var(--muted);font-size:12px">Repos</div><div class="t" id="chrono">1:30</div></div>
+      <button class="mini" data-press>+ 30 s</button>
+    </div>
+    <div class="card">
+      <h3>Développé couché <small>5 × 5</small></h3>
+      <div class="set"><span class="n">1</span><div class="fld"><b>60</b><span>kg</span></div><div class="fld"><b>5</b><span>reps</span></div><button class="valid" data-valid aria-label="Valider la série 1"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
+      <div class="set"><span class="n">2</span><div class="fld"><b>60</b><span>kg</span></div><div class="fld"><b>5</b><span>reps</span></div><button class="valid" data-valid aria-label="Valider la série 2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
+      <div class="set"><span class="n">3</span><div class="fld"><b>62.5</b><span>kg</span></div><div class="fld"><b>5</b><span>reps</span></div><button class="valid" data-valid aria-label="Valider la série 3"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
+    </div>
+    <div class="card">
+      <h3>Tractions lestées <small>4 × 6</small></h3>
+      <div class="set"><span class="n">1</span><div class="fld"><b>10</b><span>kg</span></div><div class="fld"><b>6</b><span>reps</span></div><button class="valid" data-valid aria-label="Valider la série 1"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
+      <div class="set"><span class="n">2</span><div class="fld"><b>10</b><span>kg</span></div><div class="fld"><b>6</b><span>reps</span></div><button class="valid" data-valid aria-label="Valider la série 2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
+    </div>
+    <button class="big" data-press>Terminer la séance</button>
+  </section>
+
+  <!-- RÉGLAGES -->
+  <section class="screen hide" id="s-reglages">
+    <h2>Réglages</h2>
+    <div class="sub">Mode d'affichage et options</div>
+    <div class="card">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px">Mode</div>
+      <div class="seg" id="seg" role="tablist">
+        <div class="pill"></div>
+        <button role="tab" aria-selected="true" data-i="0"><span class="lab" data-t="Simple">Simple</span></button>
+        <button role="tab" aria-selected="false" data-i="1"><span class="lab" data-t="Complet">Complet</span></button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" data-sw><div class="l"><span>Bips de fin de repos</span><small>Sonne à 0 seconde</small></div><div class="sw" role="switch" aria-checked="true"><i></i></div></div>
+      <div class="row" data-sw><div class="l"><span>Afficher le RPE</span><small>Mode Complet</small></div><div class="sw" role="switch" aria-checked="false"><i></i></div></div>
+      <div class="row" data-sw><div class="l"><span>Garder l'écran allumé</span><small>Pendant la séance</small></div><div class="sw" role="switch" aria-checked="true"><i></i></div></div>
+    </div>
+    <div class="legend">Astuce : essaie de <b>faire glisser</b> la pastille d'un interrupteur au doigt au lieu de simplement toucher.</div>
+  </section>
+
+  <!-- AUTRES -->
+  <section class="screen hide" id="s-calendrier"><h2>Calendrier</h2><div class="sub">Écran non maquetté ici</div></section>
+  <section class="screen hide" id="s-stats"><h2>Statistiques</h2><div class="sub">Écran non maquetté ici</div></section>
+
+  <nav class="tabbar" id="tabs" role="tablist">
+    <div class="pill"></div>
+    <button class="tab" role="tab" aria-selected="false" data-s="calendrier"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><span class="lab" data-t="Calendrier">Calendrier</span></button>
+    <button class="tab" role="tab" aria-selected="true" data-s="seance"><svg viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg><span class="lab" data-t="Séance">Séance</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-s="stats"><svg viewBox="0 0 24 24"><path d="M4 19V10M10 19V5M16 19v-7M21 19H3"/></svg><span class="lab" data-t="Stats">Stats</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-s="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span class="lab" data-t="Réglages">Réglages</span></button>
+  </nav>
+</div>
+
+<div class="legend">
+  <b>Ce qui change en mode Fluide :</b> la pastille de l'onglet glisse avec un ressort et dépasse légèrement avant de se poser ; le libellé actif passe en gras sans bouger les voisins ; l'icône rebondit ; Valider s'écrase puis rebondit ; l'interrupteur s'étire sous le doigt et se laisse glisser.
+</div>
+
+<script>
+/* ---------- Moteur de ressort minimal (sans dépendance) ---------- */
+let fluid = true;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SPR = { soft:{k:260,c:22}, moderate:{k:420,c:28}, snappy:{k:620,c:30}, bouncy:{k:520,c:17} };
+
+class Val {
+  constructor(v, apply){ this.v=v; this.t=v; this.vel=0; this.apply=apply; this.raf=0; this.tween=null; apply(v); }
+  to(t, kind='moderate'){
+    this.t=t;
+    if(reduce){ this.v=t; this.vel=0; this.apply(t); return; }
+    cancelAnimationFrame(this.raf);
+    if(!fluid){ // Standard : simple transition de 160 ms, sans élan
+      const from=this.v, t0=performance.now(), D=160;
+      const step=n=>{ const p=Math.min(1,(n-t0)/D), e=1-Math.pow(1-p,3);
+        this.v=from+(t-from)*e; this.apply(this.v); if(p<1) this.raf=requestAnimationFrame(step); };
+      this.raf=requestAnimationFrame(step); return;
+    }
+    const {k,c}=SPR[kind]; let last=performance.now();
+    const step=n=>{
+      let dt=Math.min(.032,(n-last)/1000); last=n;
+      const sub=4; for(let i=0;i<sub;i++){ const h=dt/sub; const a=-k*(this.v-this.t)-c*this.vel; this.vel+=a*h; this.v+=this.vel*h; }
+      this.apply(this.v);
+      if(Math.abs(this.v-this.t)>.0005||Math.abs(this.vel)>.002) this.raf=requestAnimationFrame(step);
+      else { this.v=this.t; this.apply(this.v); }
+    };
+    this.raf=requestAnimationFrame(step);
+  }
+  set(v){ cancelAnimationFrame(this.raf); this.v=this.t=v; this.vel=0; this.apply(v); }
+}
+
+/* ---------- Gras animé (axe wght, la largeur est réservée par ::after) ---------- */
+function weightFor(el, selected){
+  const lab = el.querySelector('.lab');
+  if(!lab._w) lab._w = new Val(selected?650:420, w=>{ lab.style.fontVariationSettings=`'wght' ${w.toFixed(0)}`; lab.style.fontWeight=w.toFixed(0); });
+  lab._w.to(fluid ? (selected?650:420) : (selected?500:500), 'soft');
+}
+
+/* ---------- Pastille glissante (onglets + Simple/Complet) ---------- */
+function makePillGroup(root, itemSel, withIcon){
+  const items=[...root.querySelectorAll(itemSel)], pill=root.querySelector('.pill');
+  const x=new Val(0,v=>pill.style.transform=`translateX(${v}px)`), w=new Val(0,v=>pill.style.width=v+'px');
+  let init=false;
+  function layout(sel, animate=true){
+    const it=items[sel], r=it.getBoundingClientRect(), pr=root.getBoundingClientRect();
+    const left=r.left-pr.left, width=r.width;
+    if(!init||!animate){ x.set(left); w.set(width); init=true; }
+    else { x.to(left,'moderate'); w.to(width,'moderate'); }
+    items.forEach((b,i)=>{ b.setAttribute('aria-selected', i===sel); weightFor(b,i===sel);
+      if(withIcon){ const s=b.querySelector('svg'); if(i===sel && animate){ s._y?.to(0); } } });
+  }
+  return {items, layout};
+}
+/* icônes qui rebondissent */
+function bounceIcon(btn){
+  const s=btn.querySelector('svg'); if(!s) return;
+  if(!s._y){ s._y=new Val(0,v=>s.style.transform=`translateY(${v}px) scale(${1+(-v/40)})`); }
+  if(!fluid) return;
+  s._y.set(-6); s._y.to(0,'bouncy');
+}
+
+/* ---------- Barre d'onglets ---------- */
+const tabsEl=document.getElementById('tabs');
+const tabs=makePillGroup(tabsEl,'.tab',true);
+let cur=1;
+const screens={calendrier:'s-calendrier',seance:'s-seance',stats:'s-stats',reglages:'s-reglages'};
+tabs.items.forEach((b,i)=>b.addEventListener('click',()=>{
+  if(i===cur) return; cur=i;
+  Object.values(screens).forEach(id=>document.getElementById(id).classList.add('hide'));
+  document.getElementById(screens[b.dataset.s]).classList.remove('hide');
+  tabs.layout(i); bounceIcon(b);
+  if(b.dataset.s==='reglages') requestAnimationFrame(()=>seg.layout(segSel,false));
+}));
+
+/* ---------- Simple / Complet ---------- */
+const seg=makePillGroup(document.getElementById('seg'),'button');
+let segSel=0;
+seg.items.forEach((b,i)=>b.addEventListener('click',()=>{ segSel=i; seg.layout(i); }));
+
+/* ---------- Boutons : écrasement au toucher ---------- */
+function pressable(el, depth=.94){
+  const s=new Val(1,v=>el.style.transform=`scale(${v})`);
+  const down=()=>{ s.to(depth,'snappy'); }, up=()=>{ s.to(1,'bouncy'); };
+  el.addEventListener('pointerdown',down); ['pointerup','pointerleave','pointercancel'].forEach(e=>el.addEventListener(e,up));
+  return s;
+}
+document.querySelectorAll('[data-press]').forEach(b=>pressable(b,.95));
+
+/* ---------- Valider une série ---------- */
+document.querySelectorAll('[data-valid]').forEach(b=>{
+  const s=pressable(b,.86);
+  b.addEventListener('click',()=>{
+    b.classList.toggle('done');
+    const done=b.classList.contains('done');
+    if(fluid){ const sc=new Val(.8,v=>b.firstElementChild.style.transform=`scale(${v})`); sc.to(1,'bouncy'); }
+    if(done) startRest();
+  });
+});
+let restT=null;
+function startRest(){
+  clearInterval(restT); let n=90; const el=document.getElementById('chrono');
+  el.textContent='1:30';
+  restT=setInterval(()=>{ n--; if(n<0){clearInterval(restT);return;} el.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0'); },1000);
+}
+
+/* ---------- Interrupteur déplaçable ---------- */
+document.querySelectorAll('[data-sw]').forEach(row=>{
+  const sw=row.querySelector('.sw'), thumb=sw.firstElementChild;
+  const W=52, REST=24, PAD=4, TRAVEL=W-REST-2*PAD; // 20 px de course
+  let on=sw.getAttribute('aria-checked')==='true';
+  let width=REST, pos=on?PAD+TRAVEL:PAD;
+  const px=new Val(pos,v=>thumb.style.transform=`translateX(${v}px)`);
+  const wd=new Val(REST,v=>thumb.style.width=v+'px');
+  const bg=new Val(on?1:0,v=>{ const m=Math.max(0,Math.min(1,v)); sw.style.background=`color-mix(in srgb, var(--cyan) ${m*100}%, #2a2f58)`; });
+  function rest(){ px.to(on?PAD+TRAVEL:PAD,'moderate'); wd.to(REST,'bouncy'); bg.to(on?1:0,'soft'); sw.setAttribute('aria-checked',on); }
+  rest();
+  let drag=null, moved=false;
+  sw.addEventListener('pointerdown',e=>{ sw.setPointerCapture(e.pointerId); drag={x:e.clientX,p:px.v}; moved=false;
+    if(fluid) wd.to(REST+6,'snappy'); });
+  sw.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x; if(Math.abs(dx)>2) moved=true;
+    if(moved){ const p=Math.max(PAD,Math.min(PAD+TRAVEL,drag.p+dx)); px.set(p); bg.set((p-PAD)/TRAVEL); } });
+  const end=()=>{ if(!drag) return; if(moved){ on=px.v>PAD+TRAVEL/2; } else { on=!on; } drag=null; rest(); };
+  sw.addEventListener('pointerup',end); sw.addEventListener('pointercancel',()=>{drag=null;rest();});
+  row.addEventListener('click',e=>{ if(e.target.closest('.sw')) return; on=!on; rest(); });
+});
+
+/* ---------- Bascule Standard / Fluide ---------- */
+function setMode(f){
+  fluid=f;
+  document.getElementById('m-std').setAttribute('aria-pressed',!f);
+  document.getElementById('m-flu').setAttribute('aria-pressed',f);
+  tabs.layout(cur,false); seg.layout(segSel,false);
+}
+document.getElementById('m-std').onclick=()=>setMode(false);
+document.getElementById('m-flu').onclick=()=>setMode(true);
+
+document.fonts.ready.then(()=>{ tabs.layout(cur,false); });
+addEventListener('resize',()=>{ tabs.layout(cur,false); seg.layout(segSel,false); });
+tabs.layout(cur,false);
+</script>
+</body>
+</html>

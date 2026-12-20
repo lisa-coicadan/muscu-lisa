@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poids et RPE : maquette</title>
+<style>
+  body { margin:0; background:#0b0a0f; color:#eee; font:14px -apple-system,system-ui,sans-serif; }
+  main { max-width:375px; margin:0 auto; padding:16px; }
+  h2 { font-size:13px; color:#8d8a99; margin:28px 0 8px; font-weight:600; }
+  .card { background:#14131a; border:1px solid #26242f; border-radius:16px; padding:14px; margin-bottom:10px; }
+  .title { display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+  .dots { color:#8d8a99; }
+  .grey { color:#8d8a99; font-size:11px; }
+  .row { display:flex; align-items:center; gap:8px; background:#1d1b25; border-radius:12px; padding:0 12px; min-height:44px; margin-top:6px; }
+  .row .n { width:52px; color:#8d8a99; font-size:12px; }
+  .row .v { font-family:ui-monospace,monospace; flex:1; }
+  .row .ok { color:#8d8a99; font-size:18px; }
+  .done { background:#122419; } .done .ok { color:#4ade80; }
+  .warn { display:block; color:#f5b942; font:11px -apple-system,system-ui,sans-serif; }
+  .new { color:#5ad1ee; font-weight:700; }
+  .sugg { display:flex; align-items:center; gap:8px; margin-top:10px; border:1px solid #2b5a68; border-radius:12px; padding:4px 4px 4px 12px; }
+  .sugg p { flex:1; margin:0; font-size:12px; }
+  button { min-height:44px; min-width:44px; border:0; border-radius:10px; font-weight:600; font-size:13px; background:transparent; color:#8d8a99; cursor:pointer; }
+  button.go { background:#ec48b0; color:#160510; padding:0 14px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mini { font-family:ui-monospace,monospace; text-align:center; line-height:1.9; }
+</style>
+</head>
+<body>
+<main>
+  <h2>1. Au démarrage : d'où viennent les poids</h2>
+  <div class="card">
+    <div class="title">Développé couché <span class="dots">•••</span></div>
+    <div class="grey">Charges du 10 déc.</div>
+    <div class="row"><span class="n">Série 1</span><span class="v">60 kg × 8</span><span class="ok">✓</span></div>
+    <div class="row"><span class="n">Série 2</span><span class="v">60 kg × 8</span><span class="ok">✓</span></div>
+    <div class="row"><span class="n">Série 3</span><span class="v">60 kg × 8<span class="warn">dernière fois : ratée (6 reps)</span></span><span class="ok">✓</span></div>
+  </div>
+
+  <h2>2. Proposition (touche les boutons)</h2>
+  <div class="card">
+    <div class="title">Rowing barre <span class="dots">•••</span></div>
+    <div class="grey">Charges du 10 déc.</div>
+    <div class="row done"><span class="n">Série 1</span><span class="v">50 kg × 8</span><span class="ok">✓</span></div>
+    <div class="row"><span class="n">Série 2</span><span class="v"><span class="w">50</span> kg × 8</span><span class="ok">✓</span></div>
+    <div class="row"><span class="n">Série 3</span><span class="v"><span class="w">50</span> kg × 8</span><span class="ok">✓</span></div>
+    <div class="sugg" id="s">
+      <p id="t">Tout réussi, RPE 7 : <b>+2,5 kg ?</b></p>
+      <button class="go" id="a">Appliquer</button>
+      <button id="x" aria-label="Ignorer">✕</button>
+    </div>
+  </div>
+
+  <h2>3. Modifier la série 1 : qui suit ?</h2>
+  <div class="two">
+    <div class="card mini"><div class="grey">Séries identiques</div>60 → <span class="new">65</span><br>60 → <span class="new">65</span><br>60 → <span class="new">65</span></div>
+    <div class="card mini"><div class="grey">Pyramide</div>60 → <span class="new">65</span><br>70 → 70<br>80 → 80</div>
+  </div>
+  <div class="grey">« Les séries qui avaient le même poids suivent. »</div>
+</main>
+<script>
+  const t = document.getElementById('t'), a = document.getElementById('a'), x = document.getElementById('x');
+  let applied = false;
+  const set = v => document.querySelectorAll('.w').forEach(e => { e.textContent = v; e.classList.toggle('new', v !== '50'); });
+  a.onclick = () => {
+    applied = !applied;
+    set(applied ? '52,5' : '50');
+    t.innerHTML = applied ? '+2,5 kg appliqué' : 'Tout réussi, RPE 7 : <b>+2,5 kg ?</b>';
+    a.textContent = applied ? 'Annuler' : 'Appliquer';
+    a.className = applied ? '' : 'go';
+    x.hidden = applied;
+  };
+  x.onclick = () => document.getElementById('s').remove();
+</script>
+</body>
+</html>

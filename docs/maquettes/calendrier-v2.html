@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendrier — V2</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--sec:hsl(240 12% 15%);--line:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 10% 66%);--pink:hsl(322 100% 60%);--cyan:hsl(189 94% 55%);--violet:hsl(262 83% 66%);--orange:hsl(18 92% 58%);--green:hsl(145 85% 50%);--red:hsl(356 90% 66%);--ink:hsl(240 18% 8%);--out:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050507;color:var(--fg);font-family:'Space Grotesk',system-ui,sans-serif;padding:28px;-webkit-tap-highlight-color:transparent;color-scheme:dark}
+h1{font-size:24px;letter-spacing:-.02em}
+.intro{color:var(--mut);font-size:14px;max-width:68ch;margin-top:8px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:26px;margin-top:24px;align-items:flex-start}
+figure{width:375px}figcaption{font-size:14px;font-weight:700;margin-bottom:10px}
+.phone{position:relative;width:375px;height:760px;background:var(--bg);border:1px solid var(--line);border-radius:44px;overflow:hidden;isolation:isolate}
+.scroll{position:absolute;inset:0 0 64px;overflow-y:auto;padding:34px 14px 20px;scrollbar-width:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:transform .1s ease-out}
+button:active{transform:scale(.95)}button:disabled{opacity:.35;cursor:default;transform:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.title{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:0 2px 16px}
+/* objectif du mois : un cran par séance */
+.goal{margin:0 2px 18px}
+.goal .line{display:flex;align-items:flex-end;gap:12px;margin-bottom:10px}
+.pct{font-size:52px;line-height:.9;font-weight:700;letter-spacing:-.04em;color:var(--green);font-variant-numeric:tabular-nums}
+.pct small{font-size:24px;margin-left:3px;letter-spacing:0}
+.goal p{font-size:13px;line-height:1.35;color:var(--mut)}.goal p b{display:block;color:var(--fg);font-size:14px}
+.ticks{display:flex;gap:3px}
+.ticks i{flex:1;height:10px;border-radius:3px;background:var(--line)}
+.ticks i.on{background:var(--green)}
+.ticks i.new{animation:light .6s var(--out)}
+@keyframes light{from{transform:scaleY(2.6);filter:brightness(1.8)}}
+.month{display:flex;align-items:center;justify-content:space-between}
+.month b{font-size:17px}
+.ico{width:44px;height:44px;display:grid;place-items:center;color:var(--mut);font-size:20px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.dow{font-size:11px;color:var(--mut);padding:4px 0 6px}
+.day{height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;border-radius:12px}
+.day>b{font-size:14px;font-weight:500}.day small{font-size:10px;font-weight:700;line-height:1}
+.day.today>b{background:var(--fg);color:var(--ink);border-radius:9px;min-width:22px;line-height:19px;font-weight:700}
+/* muscu : pavé plein de la couleur de la séance */
+.day.m{background:var(--c);color:var(--ink)}.day.m>b{font-weight:700}
+/* cardio : pastille ronde cerclée, avec le sport */
+.day.k{border-radius:999px;border:2px solid var(--cyan);color:var(--cyan)}.day.k>b{color:var(--fg)}.day.k svg{font-size:14px}.day.k small,.day.pk small{font-size:9px;letter-spacing:-.01em}
+/* prévu : mêmes formes, en pointillés */
+.day.pm{border:2px dashed var(--c);color:var(--c)}
+.day.pk{border:2px dashed var(--cyan);border-radius:999px;color:var(--cyan)}.day.pk svg{font-size:14px}
+.day.pm>b,.day.pk>b{color:var(--fg)}.day.today.pm>b,.day.today.pk>b{color:var(--ink)}
+.badge{position:absolute;right:-3px;top:-4px;width:20px;height:20px;border-radius:50%;background:var(--cyan);color:var(--ink);display:grid;place-items:center;border:2px solid var(--bg);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:16px 2px 0;font-size:12px;color:var(--mut)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:13px;height:13px;border-radius:4px;background:var(--mut)}
+.legend .r{background:none;border:2px solid var(--cyan);border-radius:50%}
+.legend .d{background:none;border:2px dashed var(--mut)}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;background:var(--card);border-top:1px solid var(--line);font-size:10px;color:var(--mut)}
+.tabs div{flex:1;display:flex;align-items:center;justify-content:center}.tabs .on{color:var(--cyan);font-weight:700}.tabs .p{color:var(--pink)}
+.scrim{position:absolute;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;display:flex;flex-direction:column;background:var(--card);border-top:1px solid #ffffff26;border-radius:28px 28px 43px 43px;box-shadow:0 -12px 40px #000a;transform:translateY(110%);visibility:hidden;transition:transform .38s var(--out),visibility 0s .38s;z-index:3}
+.phone.sheeted .scrim{opacity:1;pointer-events:auto}.phone.sheeted .sheet{transform:none;visibility:visible;transition:transform .38s var(--out)}
+.grab{padding:10px 0 4px;touch-action:none;cursor:grab}.grab i{display:block;width:38px;height:5px;border-radius:3px;background:var(--line);margin:auto}
+.body{overflow-y:auto;padding:0 16px 22px;scrollbar-width:none}
+.head{display:flex;align-items:center;gap:4px;min-height:48px;margin-bottom:8px}.head h3{font-size:18px;flex:1;letter-spacing:-.01em}
+/* séance passée : page entière, arrive de la droite */
+.page{position:absolute;inset:0 0 64px;background:var(--bg);overflow-y:auto;padding:34px 16px 20px;transform:translateX(102%);visibility:hidden;transition:transform .38s var(--out),visibility 0s .38s;scrollbar-width:none;z-index:1}
+.phone.paged .page{transform:none;visibility:visible;transition:transform .38s var(--out)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:14px;padding:3px;margin-bottom:12px}
+.seg button{height:44px;border-radius:11px;font-weight:600;font-size:14px;color:var(--mut)}.seg button.on{background:var(--sec);color:var(--fg)}
+.pick{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;text-align:left;background:var(--sec);border:2px solid transparent;border-radius:14px;padding:8px 14px;margin-bottom:8px;font-size:15px;font-weight:600}
+.pick i{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none}
+.pick small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.pick.on{border-color:var(--c)}
+.acts{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.acts .pick{--c:var(--cyan);grid-column:span 2;flex-direction:column;justify-content:center;gap:5px;margin:0;font-size:12px;padding:10px 4px;min-height:68px}
+.acts .pick:nth-child(n+4){grid-column:span 3}
+.acts .pick svg{font-size:20px}.acts .pick.on{color:var(--cyan)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.field{font-size:12px;color:var(--mut)}.field input{width:100%;height:48px;margin-top:5px;background:var(--sec);border:0;border-radius:12px;color:var(--fg);font:inherit;font-size:17px;font-weight:600;text-align:center}
+.field input::placeholder{color:var(--mut);font-weight:400}
+.cta{width:100%;height:50px;border-radius:16px;background:var(--pink);color:var(--ink);font-weight:700;font-size:15px;margin-top:8px;box-shadow:0 6px 20px hsl(322 100% 60% / .3)}
+.ghost{width:100%;min-height:46px;border-radius:14px;background:var(--sec);font-weight:600;font-size:14px;margin-top:8px}
+.danger{color:var(--red);background:none}
+.item{display:flex;align-items:center;gap:12px;background:var(--sec);border-radius:14px;padding:14px;margin-bottom:8px;font-size:17px;font-weight:700}
+.item i{width:16px;height:16px;border-radius:5px;background:var(--c)}.item svg{font-size:20px;color:var(--cyan)}
+.note{font-size:12px;color:var(--mut);margin-top:8px;text-align:center}
+.ex{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 0;border-top:1px solid var(--line);font-size:15px;font-weight:600}
+.ex span{font-size:13px;font-weight:400;color:var(--mut);text-align:right}
+@media (prefers-reduced-motion:reduce){.sheet,.page{transition:visibility 0s}.ticks i.new{animation:none}button:active{transform:none}}
+</style>
+</head>
+<body>
+<h1>Calendrier V2</h1>
+<p class="intro">Le premier téléphone est cliquable. « Aujourd'hui » est le jeudi 17 décembre, les séances sont inventées. Ajoute une séance oubliée (le 16, par exemple) et regarde le compteur vert monter.</p>
+<div class="row" id="row"></div>
+<svg style="display:none">
+ <symbol id="run" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.8"/><path d="M6 10.5l4-2.500 4 1.500 2 3.500 3.500.5M12 11l-2.500 4 4 2.500-1 4.500M9.500 15l-2.500 3H3"/></symbol>
+ <symbol id="swim" viewBox="0 0 24 24"><path d="M2 17c2 0 2-1.500 4-1.500s2 1.500 4 1.500 2-1.500 4-1.500 2 1.500 4 1.500 2-1.500 4-1.500M6 13l5-3.500-3-3 6-1.500 3 5"/><circle cx="18.500" cy="6" r="1.800"/></symbol>
+ <symbol id="bike" viewBox="0 0 24 24"><circle cx="5.500" cy="17" r="3.800"/><circle cx="18.500" cy="17" r="3.800"/><path d="M5.500 17L9 10h7l2.500 7M9 10l3.500 7L16 10l-1.500-3.500H17"/></symbol>
+ <symbol id="hyrox" viewBox="0 0 24 24"><path d="M6.500 6v12M17.500 6v12M3.500 9v6M20.500 9v6M6.500 12h11"/></symbol>
+ <symbol id="other" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+</svg>
+
+<script>
+const W={haut:['Haut du corps','Haut','var(--pink)','5 exercices · dernière fois lundi 14'],bas:['Bas du corps','Bas','var(--violet)','4 exercices · dernière fois jeudi 10'],full:['Full body','Full','var(--orange)','6 exercices · dernière fois samedi 12']};
+const A={run:['Course à pied','Course'],swim:['Natation','Nage'],bike:['Vélo','Vélo'],hyrox:['Hyrox','Hyrox'],other:['Autre','Autre']};
+const TODAY=17, TARGET=22; /* (3 muscu + 2 cardio) × 31 jours / 7 = 22 */
+const seed=()=>({1:{s:'haut'},3:{s:'bas'},5:{c:'run'},7:{s:'haut'},8:{c:'swim'},10:{s:'bas'},12:{s:'full',c:'bike'},14:{s:'haut'},15:{c:'run'},18:{p:'bas'},19:{pc:'run'},21:{p:'haut'},23:{pc:'swim'}});
+const ic=n=>`<svg aria-hidden="true"><use href="#${n}"/></svg>`;
+const chev=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const L=chev('M15 5l-7 7 7 7'),R=chev('M9 5l7 7-7 7'),X=chev('M6 6l12 12M18 6L6 18');
+const long=d=>['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'][d%7]+' '+d+' décembre';
+const count=db=>Object.values(db).reduce((n,x)=>n+(x.s?1:0)+(x.c?1:0),0);
+
+function page(db,fresh){const n=count(db),pct=Math.round(n/TARGET*100);
+ let h=`<div class="title">Calendrier</div>
+ <div class="goal" aria-label="Objectif de décembre : ${pct} %, ${n} séances sur ${TARGET}"><div class="line"><div class="pct"><span>${pct}</span><small>%</small></div><p><b>de l'objectif de décembre</b>${n} séances sur ${TARGET}</p></div>
+ <div class="ticks">${Array.from({length:TARGET},(_,i)=>`<i class="${i<n?'on':''}${fresh&&i===n-1?' new':''}"></i>`).join('')}</div></div>
+ <div class="month"><button class="ico" disabled aria-label="Mois précédent">${L}</button><b>Décembre 2026</b><button class="ico" disabled aria-label="Mois suivant">${R}</button></div>
+ <div class="grid">${['L','M','M','J','V','S','D'].map(x=>`<div class="dow">${x}</div>`).join('')}<div></div>`;
+ for(let d=1;d<=31;d++){const x=db[d]||{};let cls='day',inner='',c='';
+  if(x.s){cls+=' m';c=W[x.s][2];inner=`<small>${W[x.s][1]}</small>`+(x.c?`<span class="badge">${ic(x.c)}</span>`:'')}
+  else if(x.c){cls+=' k';inner=ic(x.c)+`<small>${A[x.c][1]}</small>`}
+  else if(x.p){cls+=' pm';c=W[x.p][2];inner=`<small>${W[x.p][1]}</small>`}
+  else if(x.pc){cls+=' pk';inner=ic(x.pc)+`<small>${A[x.pc][1]}</small>`}
+  if(d===TODAY)cls+=' today';
+  const what=[x.s&&W[x.s][0],x.c&&A[x.c][0],x.p&&'prévu '+W[x.p][0],x.pc&&'prévu '+A[x.pc][0]].filter(Boolean).join(', ')||'rien';
+  h+=`<button class="${cls}" style="--c:${c}" data-day="${d}" aria-label="${long(d)} : ${what}"><b>${d}</b>${inner}</button>`}
+ return h+`</div><div class="legend"><span><i></i>Muscu</span><span><i class="r"></i>Cardio</span><span><i class="d"></i>Prévu</span></div>`;
+}
+
+function sheet(db,st){const d=st.day,x=db[d]||{},past=d<TODAY,cardio=st.tab==='cardio';
+ const head=t=>`<div class="head"><h3>${t}</h3><button class="ico" data-close aria-label="Fermer">${X}</button></div>`;
+ if(st.view==='planned'){const k=x.pc;
+  return head(long(d))+`<div class="item" style="--c:${k?'':W[x.p][2]}">${k?ic(k):'<i></i>'}${k?A[k][0]+' · 30 min · 5 km':W[x.p][0]}</div>${d===TODAY?'<button class="cta">Démarrer la séance</button>':''}<button class="ghost" data-change>Changer de séance</button><button class="ghost danger" data-remove>Retirer du calendrier</button><p class="note">Pas faite ce jour-là ? Elle s'efface.</p>`}
+ const swim=st.act==='swim';
+ return head((past?'Ajouter · ':'Planifier · ')+long(d))+`<div class="seg"><button data-tab="muscu" class="${cardio?'':'on'}">Musculation</button><button data-tab="cardio" class="${cardio?'on':''}">Cardio</button></div>`+
+ (cardio?`<div class="acts">${Object.entries(A).map(([k,v])=>`<button class="pick ${st.act===k?'on':''}" data-act="${k}" aria-pressed="${st.act===k}">${ic(k)}${v[0]}</button>`).join('')}</div>
+  <div class="two"><label class="field">Durée ${past?'':'visée '}(min)<input inputmode="numeric" placeholder="30"></label><label class="field">Distance ${past?'':'visée '}(${swim?'m':'km'})<input inputmode="decimal" placeholder="${swim?1000:5}"></label></div>`
+ :Object.entries(W).map(([k,v])=>`<button class="pick ${st.pick===k?'on':''}" style="--c:${v[2]}" data-pick="${k}" aria-pressed="${st.pick===k}"><i></i><span>${v[0]}<small>${v[3]}</small></span></button>`).join(''))+
+ `<button class="cta" data-save>${past?(cardio?'Enregistrer le cardio':'Saisir cette séance'):(cardio?'Prévoir ce cardio':'Prévoir cette séance')}</button>`;
+}
+function detail(db,st){const x=db[st.day]||{},name=x.s?W[x.s][0]:x.c?A[x.c][0]:'';
+ const rows=x.s?[['Développé couché','3 × 8 · 40 kg'],['Tractions lestées','3 × 5 · 5 kg'],['Développé militaire','3 × 8 · 25 kg'],['Rowing barre','4 × 10 · 35 kg'],['Dips lestés','3 × 6 · 10 kg']]:[['Durée','31:00'],['Distance','5,2 km'],['Allure','5:58 min/km']];
+ return `<div class="head"><button class="ico" data-close aria-label="Retour au calendrier">${L}</button><h3>${long(st.day)}</h3></div><div class="item" style="--c:${x.s?W[x.s][2]:''}">${x.s?'<i></i>':x.c?ic(x.c):''}${name}</div>${x.s&&x.c?`<div class="item">${ic(x.c)}${A[x.c][0]} · 40 min</div>`:''}${rows.map(r=>`<div class="ex">${r[0]}<span>${r[1]}</span></div>`).join('')}<button class="ghost">Modifier</button><button class="ghost" data-change>Ajouter une autre séance</button><p class="note">Écran provisoire : la fiche récap sera retravaillée plus tard.</p>`;
+}
+
+function phone(init){
+ const db=seed(),st=Object.assign({tab:'muscu',pick:'haut',act:'run'},init);
+ const f=document.createElement('div');f.className='phone';
+ f.innerHTML=`<div class="scroll"></div><div class="page"></div><div class="tabs"><div class="on">Calendrier</div><div class="p">Séance</div><div>Stats</div><div>Amis</div></div><div class="scrim" data-close></div><div class="sheet" role="dialog" aria-label="Planifier"><div class="grab"><i></i></div><div class="body"></div></div>`;
+ const q=s=>f.querySelector(s);
+ const draw=fresh=>{q('.scroll').innerHTML=page(db,fresh);const p=st.view==='past',s=st.view&&!p;
+  if(p)q('.page').innerHTML=detail(db,st);if(s)q('.body').innerHTML=sheet(db,st);
+  f.classList.toggle('paged',p);f.classList.toggle('sheeted',!!s)};
+ f.addEventListener('click',e=>{const b=e.target.closest('[data-day],[data-close],[data-tab],[data-pick],[data-act],[data-change],[data-remove],[data-save]');if(!b)return;const D=b.dataset;let fresh=false;
+  if(D.day){st.day=+D.day;const x=db[st.day]||{};st.view=x.s||x.c?'past':x.p||x.pc?'planned':'add'}
+  else if('close' in D)st.view=null;else if(D.tab)st.tab=D.tab;else if(D.pick)st.pick=D.pick;else if(D.act)st.act=D.act;
+  else if('change' in D)st.view='add';
+  else if('remove' in D){delete db[st.day];st.view=null}
+  else{const x=db[st.day]=db[st.day]||{},k=st.tab==='cardio';delete x.p;delete x.pc;
+   if(st.day<TODAY){fresh=!(k?x.c:x.s);k?x.c=st.act:x.s=st.pick}else k?x.pc=st.act:x.p=st.pick;st.view=null}
+  draw(fresh);if(D.day){q('.body').scrollTop=0;q('.page').scrollTop=0}});
+ const g=q('.grab'),s=q('.sheet');let y0=null,t0;
+ g.onpointerdown=e=>{y0=e.clientY;t0=e.timeStamp;g.setPointerCapture(e.pointerId);s.style.transition='none'};
+ g.onpointermove=e=>{if(y0===null)return;const dy=e.clientY-y0;s.style.transform=`translateY(${dy>0?dy:dy/6}px)`};
+ g.onpointerup=g.onpointercancel=e=>{if(y0===null)return;const dy=e.clientY-y0,v=dy/Math.max(1,e.timeStamp-t0);y0=null;s.style.transition='';s.style.transform='';if(dy+v*200>140){st.view=null;draw()}};
+ draw();return f;
+}
+[['La page',{}],['Planifier une séance du programme',{day:22,view:'add'}],['Planifier un cardio',{day:22,view:'add',tab:'cardio'}],['Jour déjà prévu',{day:18,view:'planned'}],['Séance passée : page entière',{day:14,view:'past'}]]
+.forEach(([t,s])=>{const g=document.createElement('figure');g.innerHTML=`<figcaption>${t}</figcaption>`;g.appendChild(phone(s));document.getElementById('row').appendChild(g)});
+</script>
+</body>
+</html>

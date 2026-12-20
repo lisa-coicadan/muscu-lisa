@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image de séance partagée : 3 propositions</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--card:#14141c;--bd:#2a2a37;--tx:#f4f4f8;--mu:#9d9db3;--cy:#22d3ee;--vi:#a78bfa;--mg:#ff4db8;--ok:#3ee07f;--grad:linear-gradient(100deg,#22d3ee,#8b5cf6 52%,#ff1fa9)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 'Space Grotesk',-apple-system,sans-serif;padding:24px 16px 50px}
+h1{text-align:center;font-size:22px}
+.intro{text-align:center;color:var(--mu);margin:4px 0 22px}
+.row{display:flex;gap:26px;justify-content:center;flex-wrap:wrap}
+.slot{width:360px}
+.slot h3{font-size:15px;margin-bottom:2px}
+.slot p{color:var(--mu);font-size:12.5px;margin-bottom:8px;min-height:34px}
+.frame{width:360px;height:640px;overflow:hidden;border-radius:22px;border:1px solid #2c2c3a}
+.card{width:1080px;height:1920px;transform:scale(.3333);transform-origin:0 0;position:relative;overflow:hidden;background:var(--bg)}
+.mono{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace}
+.brand{display:flex;align-items:center;gap:18px;font-weight:600;font-size:30px;letter-spacing:.08em;color:var(--vi)}
+.brand i{width:46px;height:46px;border-radius:14px;background:var(--grad);display:block;box-shadow:0 0 30px #8b5cf688}
+.foot{position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--grad)}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* A : le gros chiffre */
+.A{background:radial-gradient(900px 700px at 80% 12%,#8b5cf655,transparent 70%),radial-gradient(800px 700px at 0% 70%,#22d3ee22,transparent 70%),var(--bg)}
+.A .in{position:absolute;inset:0;padding:110px 80px 100px;display:flex;flex-direction:column}
+.A .tag{margin-top:90px;display:flex;align-items:center;gap:20px;font-size:84px;font-weight:700;letter-spacing:-.03em}
+.A .tag b{width:30px;height:30px;border-radius:50%;background:var(--vi);box-shadow:0 0 34px var(--vi)}
+.A .date{color:var(--mu);font-size:36px;margin-top:10px}
+.A .big{margin-top:120px;font-size:34px;letter-spacing:.2em;color:var(--mu);font-weight:600}
+.A .num{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-weight:800;font-size:250px;white-space:nowrap;line-height:1;letter-spacing:-.06em;margin-top:10px}
+.A .num small{font-size:90px;letter-spacing:0;margin-left:14px;color:var(--vi);-webkit-text-fill-color:var(--vi)}
+.A .vs{display:inline-flex;gap:14px;align-items:center;margin-top:34px;padding:16px 30px;border-radius:99px;background:#3ee07f22;border:2px solid #3ee07f66;color:var(--ok);font-size:38px;font-weight:600;align-self:flex-start}
+.A .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:90px}
+.A .k{background:#ffffff0a;border:2px solid #ffffff14;border-radius:44px;padding:40px 34px}
+.A .k b{display:block;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:88px;font-weight:700;letter-spacing:-.04em}
+.A .k span{color:var(--mu);font-size:30px}
+.A .top{margin-top:auto;padding-top:60px}
+.A .top h4{font-size:30px;letter-spacing:.2em;color:var(--mu);margin-bottom:24px}
+.A .ex{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0;border-top:2px solid #ffffff14;font-size:46px;font-weight:600}
+.A .ex span{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-weight:700;color:var(--cy);font-size:44px}
+
+/* B : l'affiche */
+.B{background:#07070c}
+.B .rib{position:absolute;left:-200px;width:1500px;height:210px;transform:rotate(-24deg);background:var(--grad);filter:saturate(1.1)}
+.B .r1{top:240px;opacity:.95}.B .r2{top:520px;height:90px;opacity:.55;background:linear-gradient(100deg,#ff1fa9,#8b5cf6)}
+.B .in{position:absolute;inset:0;padding:110px 80px 100px;display:flex;flex-direction:column}
+.B .brand{color:#fff}
+.B .name{margin-top:auto;font-size:260px;font-weight:700;line-height:.86;letter-spacing:-.06em;text-transform:uppercase}
+.B .date{font-size:38px;color:var(--mu);margin:26px 0 70px}
+.B .stats{display:grid;grid-template-columns:1fr 1fr;gap:56px 40px}
+.B .s b{display:block;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:130px;font-weight:800;letter-spacing:-.05em;line-height:1}
+.B .s b u{text-decoration:none;font-size:56px;color:var(--cy);margin-left:8px;letter-spacing:0}
+.B .s span{color:var(--mu);font-size:32px;letter-spacing:.12em;text-transform:uppercase}
+.B .pr{gap:20px;margin-top:70px;border-radius:40px;padding:36px 44px;background:#0a0a0fcc;border:2px solid #ffffff22;backdrop-filter:blur(20px);display:flex;justify-content:space-between;align-items:center;font-size:44px;font-weight:600}
+.B .pr em{font-style:normal;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;color:var(--mg);font-weight:800;font-size:56px}
+
+/* C : l'exercice star */
+.C{background:radial-gradient(1000px 900px at 50% 38%,#8b5cf633,transparent 70%),var(--bg)}
+.C .in{position:absolute;inset:0;padding:110px 80px 100px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.C .brand{align-self:flex-start}
+.C .chip{margin-top:80px;padding:16px 34px;border-radius:99px;background:#8b5cf622;border:2px solid #8b5cf666;font-size:34px;font-weight:600;color:var(--vi)}
+.C .ring{position:relative;width:760px;height:760px;margin-top:60px}
+.C .ring svg{position:absolute;inset:0}
+.C .ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.C .ring .c small{font-size:34px;letter-spacing:.2em;color:var(--mu);font-weight:600}
+.C .ring .c b{font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:230px;font-weight:800;letter-spacing:-.07em;line-height:1.05}
+.C .ring .c em{font-style:normal;font-size:60px;color:var(--vi);font-weight:600;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace}
+.C h2{font-size:78px;letter-spacing:-.03em;margin-top:46px}
+.C .sub{color:var(--mu);font-size:36px;margin-top:8px}
+.C .tri{display:flex;gap:0;margin-top:auto;width:100%;border-top:2px solid #ffffff14;padding-top:56px}
+.C .tri div{flex:1}
+.C .tri b{display:block;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;font-size:84px;font-weight:700;letter-spacing:-.04em}
+.C .tri span{color:var(--mu);font-size:30px}
+.C .tri div+div{border-left:2px solid #ffffff14}
+</style>
+</head>
+<body>
+<h1>Image de séance à partager : 3 propositions</h1>
+<p class="intro">Format story 9:16 (1080 × 1920). Données d'exemple (une séance Pecs avec un record) : ce ne sont pas des vraies séances.</p>
+<div class="row">
+
+<div class="slot"><h3>A · Le gros chiffre</h3><p>Le tonnage écrase tout, puis 3 KPI et les 3 exercices clés.</p>
+<div class="frame"><div class="card A"><div class="in">
+ <div class="brand"><i></i>MUSCU LISA</div>
+ <div class="tag"><b></b>PECS</div>
+ <div class="date">samedi 5 décembre</div>
+ <div class="big">TONNAGE TOTAL</div>
+ <div class="num grad">4 820<small>kg</small></div>
+ <div class="vs">▲ +12 % vs séance précédente</div>
+ <div class="kpis">
+  <div class="k"><b>54</b><span>minutes</span></div>
+  <div class="k"><b>16</b><span>séries</span></div>
+  <div class="k"><b>1</b><span>record</span></div>
+ </div>
+ <div class="top"><h4>LES TEMPS FORTS</h4>
+  <div class="ex">Développé couché<span>80 kg × 5</span></div>
+  <div class="ex">Dips lestés<span>+20 kg × 8</span></div>
+  <div class="ex">Écarté poulie<span>18 kg × 12</span></div>
+ </div>
+</div><div class="foot"></div></div></div></div>
+
+<div class="slot"><h3>B · L'affiche</h3><p>Le nom de la séance en énorme, un ruban néon (clin d'œil Strava), 4 chiffres.</p>
+<div class="frame"><div class="card B">
+ <div class="rib r1"></div><div class="rib r2"></div>
+ <div class="in">
+ <div class="brand"><i></i>MUSCU LISA</div>
+ <div class="name">Pecs</div>
+ <div class="date">samedi 5 décembre 2026 · Programme kiné</div>
+ <div class="stats">
+  <div class="s"><b>4 820<u>kg</u></b><span>Tonnage</span></div>
+  <div class="s"><b>54<u>min</u></b><span>Durée</span></div>
+  <div class="s"><b>16</b><span>Séries</span></div>
+  <div class="s"><b>96<u>kg</u></b><span>1RM estimé max</span></div>
+ </div>
+ <div class="pr"><span>🏆 Record · Développé couché</span><em>96 kg</em></div>
+</div><div class="foot"></div></div></div></div>
+
+<div class="slot"><h3>C · L'exercice star</h3><p>Un anneau avec la meilleure série en héros, résumé en 3 chiffres dessous.</p>
+<div class="frame"><div class="card C"><div class="in">
+ <div class="brand"><i></i>MUSCU LISA</div>
+ <div class="chip">🏆 NOUVEAU RECORD</div>
+ <div class="ring">
+  <svg viewBox="0 0 760 760"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff1fa9"/></linearGradient></defs>
+  <circle cx="380" cy="380" r="340" fill="none" stroke="#ffffff10" stroke-width="30"/>
+  <circle cx="380" cy="380" r="340" fill="none" stroke="url(#g)" stroke-width="30" stroke-linecap="round" stroke-dasharray="2136" stroke-dashoffset="520" transform="rotate(-90 380 380)"/></svg>
+  <div class="c"><small>MEILLEURE SÉRIE</small><b>80</b><em>kg × 5</em></div>
+ </div>
+ <h2>Développé couché</h2>
+ <div class="sub">Pecs · samedi 5 décembre</div>
+ <div class="tri">
+  <div><b>4 820</b><span>kg soulevés</span></div>
+  <div><b>54</b><span>minutes</span></div>
+  <div><b>16</b><span>séries</span></div>
+ </div>
+</div><div class="foot"></div></div></div></div>
+
+</div>
+</body>
+</html>

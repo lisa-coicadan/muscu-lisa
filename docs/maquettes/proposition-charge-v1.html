@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proposition de charge : 4 pistes</title>
+<style>
+:root{--bg:#0b0b12;--card:#13131c;--row:#191924;--line:#2a2a3a;--tx:#f2f2f7;--mu:#8b8ba0;--cy:#5fd4f4;--mg:#ec4899;--or:#f0a640}
+*{box-sizing:border-box}body{margin:0;background:#050508;color:var(--tx);font:15px/1.4 -apple-system,system-ui,sans-serif;padding:24px 12px}
+h1{font-size:18px;text-align:center;margin:0 0 20px}.grid{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.v{width:340px}.v>h2{font-size:14px;margin:0 0 4px}.v>p{font-size:12px;color:var(--mu);margin:0 0 10px;min-height:48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.head{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px}.meta{color:var(--mu);font-size:12px;margin:10px 0 8px}.meta b{color:#6ee7a0;font-weight:500}
+.set{background:var(--row);border-radius:14px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:8px;color:var(--mu)}
+.in{background:#0e0e15;border-radius:9px;padding:8px 12px;color:var(--tx);font-family:ui-monospace,monospace;font-size:17px}
+.set .ok{margin-left:auto;color:var(--mg)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;min-height:36px}
+.chip.m{background:var(--mg);color:#1a0a14}.chip.c{background:rgba(95,212,244,.14);color:var(--cy)}
+.line{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--mu)}.line .chip{margin-left:auto}
+.tag{font-size:11px;color:var(--cy);margin-left:auto;font-weight:600}
+.ghost{color:var(--cy)}.sheet{margin-top:10px;background:#1b1b28;border:1px solid var(--line);border-radius:22px 22px 14px 14px;padding:14px}
+.sheet h3{margin:0 0 4px;font-size:15px}.sheet p{margin:0 0 12px;color:var(--mu);font-size:13px}.sheet .chip{width:100%;justify-content:center;margin-bottom:8px;padding:12px}
+.sheet .txt{display:block;text-align:center;color:var(--mu);font-size:13px;padding:6px}
+.pill{background:rgba(95,212,244,.14);color:var(--cy);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;margin-left:auto}
+</style>
+<h1>Proposition de charge : 4 pistes sans encadré</h1>
+<div class="grid">
+
+<div class="v"><h2>A · Une ligne sous les séries</h2><p>Une seule ligne de texte, un seul bouton rond à droite. Pour « adapter le programme », le bouton ouvre le choix.</p>
+<div class="card"><div class="head">Rowing barre</div><div class="meta">Dernière: <b>50kg × 8</b></div>
+<div class="set">Série 1 <span class="in">50</span> kg × <span class="in">8</span><span class="ok">✓</span></div>
+<div class="set">Série 2 <span class="in">50</span> kg × <span class="in">8</span><span class="ok">✓</span></div>
+<div class="line">Tout réussi, RPE 7<span class="chip m">+2,5 kg</span></div></div></div>
+
+<div class="v"><h2>B · Pastille dans l'en-tête, détail au toucher</h2><p>Une petite pastille à côté du nom. Rien ne bouge dans la carte tant qu'on ne touche pas ; le choix s'ouvre dans une feuille.</p>
+<div class="card"><div class="head">Curl poulie <span class="pill">Conseil</span></div><div class="meta">Dernière: <b>20kg × 8</b></div>
+<div class="set">Série 1 <span class="in">20</span> kg × <span class="in">10</span><span class="ok">✓</span></div>
+<div class="sheet"><h3>Sous la cible 2 séances de suite</h3><p>Tu fais 8 reps au lieu de 10.</p>
+<span class="chip m">Passer le programme à 8 reps</span><span class="chip c" style="width:100%;justify-content:center">Baisser de 2,5 kg</span><span class="txt">Ne rien changer</span></div></div></div>
+
+<div class="v"><h2>C · Dans la ligne « Dernière »</h2><p>La proposition prolonge la ligne qui existe déjà. Touche la valeur bleue pour l'appliquer : les poids se remplissent.</p>
+<div class="card"><div class="head">Rowing barre</div><div class="meta">Dernière: <b>50kg × 8</b> &nbsp; → <span class="ghost">conseil 52,5 kg ›</span></div>
+<div class="set">Série 1 <span class="in">50</span> kg × <span class="in">8</span><span class="ok">✓</span></div>
+<div class="set">Série 2 <span class="in">50</span> kg × <span class="in">8</span><span class="ok">✓</span></div></div></div>
+
+<div class="v"><h2>D · Déjà appliqué, à défaire</h2><p>Le poids conseillé est déjà dans les séries, avec une mention discrète sur la première. Un toucher sur « Annuler » remet l'ancien. Rien à accepter.</p>
+<div class="card"><div class="head">Rowing barre</div><div class="meta">Dernière: <b>50kg × 8</b></div>
+<div class="set">Série 1 <span class="in">52,5</span> kg × <span class="in">8</span><span class="tag">+2,5 kg · Annuler</span></div>
+<div class="set">Série 2 <span class="in">52,5</span> kg × <span class="in">8</span><span class="ok">✓</span></div></div></div>
+
+</div></html>

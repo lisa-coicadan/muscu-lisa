@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Réglages : propositions</title>
+<style>
+:root{--bg:#0a0a0f;--card:rgba(255,255,255,.055);--bd:rgba(255,255,255,.09);--tx:#f4f4f8;--mu:#8e8ea3;--cy:#22d3ee;--vi:#8b5cf6;--mg:#ff33ad;--ok:#4ade80;--warn:#f5a524;--cta:linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#ff1fa9)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--tx);font:14px/1.4 -apple-system,system-ui,sans-serif;padding:24px 16px 60px}
+h1.page{font-size:26px;letter-spacing:-.03em;text-align:center}
+.intro{color:var(--mu);text-align:center;max-width:560px;margin:6px auto 20px}
+h2.part{font-size:19px;letter-spacing:-.02em;margin:34px auto 4px;max-width:1180px}
+.sub{color:var(--mu);max-width:1180px;margin:0 auto 14px}
+.row{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.col{width:340px}
+.col>h3{font-size:15px;margin-bottom:2px}
+.col>p{color:var(--mu);font-size:12.5px;min-height:56px;margin-bottom:8px}
+.phone{height:700px;border-radius:38px;border:1px solid #2a2a38;background:var(--bg);overflow:hidden;position:relative}
+.scr{position:absolute;inset:0;overflow-y:auto;padding:20px 16px 28px;display:none;scrollbar-width:none}
+.scr.on{display:block;animation:in .35s cubic-bezier(.32,.72,0,1)}
+@keyframes in{from{transform:translateX(26px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.scr.on{animation:none}}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:active{transform:scale(.98)}
+.nav{display:flex;align-items:center;min-height:44px;gap:6px;margin-bottom:8px}
+.back{color:var(--cy);font-size:26px;width:44px;height:44px}
+.t{font-size:28px;font-weight:800;letter-spacing:-.03em;margin-bottom:14px}
+.tc{font-size:23px;font-weight:800;letter-spacing:-.03em;text-align:center}
+.s{color:var(--mu);font-size:13px;text-align:center;margin:4px 0 18px}
+.card{display:block;width:100%;background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:14px;margin-bottom:12px}
+.group{background:var(--card);border:1px solid var(--bd);border-radius:20px;margin-bottom:16px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border-top:1px solid var(--bd)}
+.li:first-child{border-top:0}
+.li .n{flex:1;min-width:0}
+.li small{display:block;color:var(--mu);font-size:12px}
+.li .v{color:var(--mu);font-size:13px;white-space:nowrap}
+.li .c{color:var(--mu)}
+.ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(34,211,238,.12);font-size:15px;flex:none}
+.lab{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--mu);margin:0 4px 6px}
+.hero{border-color:var(--cy);background:linear-gradient(135deg,rgba(34,211,238,.14),rgba(139,92,246,.1));box-shadow:0 0 22px -8px rgba(34,211,238,.55)}
+.chip{display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--cy);background:rgba(34,211,238,.12);border-radius:99px;padding:4px 10px;margin-bottom:8px}
+.big{display:block;font-size:17px;font-weight:700}
+.mu{color:var(--mu);font-size:13px}
+.cta{display:block;width:100%;text-align:center;background:var(--cta);color:#fff;border-radius:16px;min-height:52px;font-size:16px;font-weight:600;margin-top:8px}
+.ghost{display:block;width:100%;text-align:center;border:1px solid var(--bd);background:var(--card);border-radius:16px;min-height:48px;font-weight:600;margin-top:8px}
+.link{display:block;margin:6px auto 0;min-height:44px;color:var(--mu);font-size:12px;text-decoration:underline;text-underline-offset:3px;text-align:center}
+.dots{display:flex;gap:5px;flex:1;margin:0 14px 0 8px;padding-right:44px}
+.dots i{flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.14)}
+.dots i.k{background:var(--ok);box-shadow:0 0 8px rgba(74,222,128,.55)}
+textarea{width:100%;height:250px;resize:none;background:var(--card);border:1px solid var(--bd);border-radius:14px;color:var(--tx);padding:12px;font:13px/1.6 ui-monospace,monospace;margin-bottom:10px}
+.live{width:fit-content;margin:0 auto 8px;font-size:12px;color:var(--cy);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25);border-radius:12px;padding:8px 12px}
+.live:before{content:"● ";color:var(--ok)}
+.ex{display:flex;justify-content:space-between;padding:6px 0;gap:10px}
+.ex span:last-child{color:var(--mu)}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:14px;padding:4px;margin-bottom:16px}
+.seg button{flex:1;text-align:center;min-height:44px;border-radius:11px;color:var(--mu);font-weight:600}
+.seg button.on{background:var(--mg);color:#14060e}
+.pane{display:none}.pane.on{display:block}
+.sw{width:10px;height:10px;border-radius:50%;flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiles .card{margin:0;min-height:108px}
+.tiles b{display:block;margin-top:10px}
+.tiles .wide{grid-column:1/-1;min-height:0}
+.note{max-width:720px;margin:26px auto 0;background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:18px 20px}
+.note li{margin:6px 0 0 18px}
+</style>
+</head>
+<body>
+<h1 class="page">Réorganiser les Réglages</h1>
+<p class="intro">Tout est cliquable dans les téléphones. D'abord 3 façons de ranger la page, ensuite « Changer de programme » façon premier démarrage.</p>
+
+<h2 class="part">1. La page Réglages</h2>
+<p class="sub">Aucune fonction ne disparaît. « Enregistrer » apparaît sur les pages où l'on modifie quelque chose. En mode Simple, Force et deload restent masqués.</p>
+<div class="row">
+
+<div class="col">
+<h3>A · Liste rangée (conseillée)</h3>
+<p>Comme les Réglages de l'iPhone : le programme en haut, puis des lignes courtes qui ouvrent chacune leur page.</p>
+<div class="phone" data-p="a">
+ <div class="scr on" data-s="home">
+  <div class="nav"><button class="back">‹</button></div>
+  <div class="t">Réglages</div>
+  <div class="card hero">
+   <span class="chip">Programme actif</span>
+   <span class="big">Push Pull Legs</span>
+   <span class="mu">3 séances · 17 exercices</span>
+   <button class="cta" data-go="seances">Modifier mes séances</button>
+   <button class="ghost" data-go="prog">Changer de programme</button>
+  </div>
+  <p class="lab">Moi</p>
+  <div class="group">
+   <button class="li" data-go="detail"><span class="ic">👤</span><span class="n">Profil</span><span class="v">Femme · 61 kg</span><span class="c">›</span></button>
+   <button class="li" data-go="detail"><span class="ic">🎯</span><span class="n">Objectifs</span><span class="v">4 muscu · 1 cardio</span><span class="c">›</span></button>
+   <button class="li" data-go="detail"><span class="ic">⚙️</span><span class="n">Mode d'utilisation</span><span class="v">Complet</span><span class="c">›</span></button>
+  </div>
+  <p class="lab">Entraînement</p>
+  <div class="group">
+   <button class="li" data-go="detail"><span class="ic">🏋️</span><span class="n">Exercices en Force</span><span class="v">4</span><span class="c">›</span></button>
+   <button class="li" data-go="detail"><span class="ic">📉</span><span class="n">Semaine de deload</span><span class="v">Pas besoin</span><span class="c">›</span></button>
+  </div>
+  <p class="lab">Application</p>
+  <div class="group">
+   <button class="li" data-go="detail"><span class="ic">💾</span><span class="n">Sauvegarde et mise à jour</span><span class="c">›</span></button>
+   <button class="li" data-go="detail"><span class="ic">📲</span><span class="n">Installer l'app</span><span class="c">›</span></button>
+  </div>
+ </div>
+</div>
+</div>
+
+<div class="col">
+<h3>B · Trois onglets</h3>
+<p>Un sélecteur en haut : Programme, Moi, Application. On voit moins de choses à la fois.</p>
+<div class="phone" data-p="b">
+ <div class="scr on" data-s="home">
+  <div class="nav"><button class="back">‹</button></div>
+  <div class="t">Réglages</div>
+  <div class="seg"><button class="on" data-tab="0">Programme</button><button data-tab="1">Moi</button><button data-tab="2">Appli</button></div>
+  <div class="pane on">
+   <div class="card hero"><span class="chip">Programme actif</span><span class="big">Push Pull Legs</span><button class="ghost" data-go="prog">Changer de programme</button></div>
+   <p class="lab">Mes séances</p>
+   <div class="group">
+    <button class="li" data-go="seances"><span class="sw" style="background:var(--cy)"></span><span class="n">Push<small>6 exercices</small></span><span class="c">›</span></button>
+    <button class="li" data-go="seances"><span class="sw" style="background:var(--vi)"></span><span class="n">Pull<small>6 exercices</small></span><span class="c">›</span></button>
+    <button class="li" data-go="seances"><span class="sw" style="background:var(--mg)"></span><span class="n">Legs<small>5 exercices</small></span><span class="c">›</span></button>
+   </div>
+   <button class="ghost">+ Ajouter une séance</button>
+   <button class="ghost">Créer depuis des notes</button>
+   <p class="lab" style="margin-top:18px">Avancé</p>
+   <div class="group"><button class="li" data-go="detail"><span class="n">Exercices en Force</span><span class="c">›</span></button><button class="li" data-go="detail"><span class="n">Semaine de deload</span><span class="c">›</span></button></div>
+  </div>
+  <div class="pane"><div class="group"><button class="li" data-go="detail"><span class="n">Profil</span><span class="v">Femme · 61 kg</span><span class="c">›</span></button><button class="li" data-go="detail"><span class="n">Objectifs</span><span class="v">4 · 1</span><span class="c">›</span></button><button class="li" data-go="detail"><span class="n">Mode d'utilisation</span><span class="v">Complet</span><span class="c">›</span></button></div></div>
+  <div class="pane"><div class="group"><button class="li" data-go="detail"><span class="n">Sauvegarde et mise à jour</span><span class="c">›</span></button><button class="li" data-go="detail"><span class="n">Installer l'app</span><span class="c">›</span></button></div></div>
+ </div>
+</div>
+</div>
+
+<div class="col">
+<h3>C · Tuiles</h3>
+<p>De grandes cases tactiles, très visuel et rapide au pouce. Moins de détails affichés d'un coup d'œil.</p>
+<div class="phone" data-p="c">
+ <div class="scr on" data-s="home">
+  <div class="nav"><button class="back">‹</button></div>
+  <div class="t">Réglages</div>
+  <div class="tiles">
+   <div class="card hero wide"><span class="chip">Programme actif</span><span class="big">Push Pull Legs</span><button class="ghost" data-go="prog">Changer de programme</button></div>
+   <button class="card wide" data-go="seances">📋<b>Mes séances</b><span class="mu">Push · Pull · Legs</span></button>
+   <button class="card" data-go="detail">👤<b>Profil</b><span class="mu">61 kg</span></button>
+   <button class="card" data-go="detail">🎯<b>Objectifs</b><span class="mu">4 + 1 / semaine</span></button>
+   <button class="card" data-go="detail">⚙️<b>Mode</b><span class="mu">Complet</span></button>
+   <button class="card" data-go="detail">🏋️<b>Force</b><span class="mu">4 exercices</span></button>
+   <button class="card" data-go="detail">📉<b>Deload</b><span class="mu">Pas besoin</span></button>
+   <button class="card" data-go="detail">💾<b>Sauvegarde</b><span class="mu">Mise à jour</span></button>
+   <button class="card wide" data-go="detail">📲 <span>Installer l'app</span></button>
+  </div>
+ </div>
+</div>
+</div>
+</div>
+
+<h2 class="part">2. « Changer de programme », comme au premier démarrage</h2>
+<p class="sub">Mêmes écrans que l'arrivée dans l'app : barres de progression, deux grandes cartes, notes avec compteur, vérification, « C'est prêt ». Ce parcours s'ouvre depuis A, B ou C.</p>
+<div class="row" id="flow"></div>
+
+<div class="note">
+<b>Ce que le parcours promet (comportement à construire)</b>
+<ul>
+<li>Rien ne change avant le dernier bouton « Activer ce programme ». Revenir en arrière ne touche à rien.</li>
+<li>L'ancien programme est gardé, avec son historique et ses stats. On peut y revenir en une touche.</li>
+<li>Renommer et supprimer un programme restent possibles (⋯ à côté de chacun).</li>
+</ul>
+</div>
+
+<template id="steps">
+ <div class="scr" data-s="prog">
+  <div class="nav"><button class="back" data-go="home">‹</button><span class="dots"><i class="k"></i><i></i><i></i><i></i></span></div>
+  <div class="tc">Change de programme</div>
+  <p class="s">Ton historique reste intact.</p>
+  <button class="card hero" data-go="notes"><span class="chip">Nouveau</span><span class="big">📄 Partir de mes notes</span><span class="mu">Je colle mon programme, l'app crée les séances.</span></button>
+  <button class="card" data-go="verif"><span class="chip">À la main</span><span class="big">✏️ Programme vide</span><span class="mu">Je nomme mes séances et j'ajoute les exercices.</span></button>
+  <p class="lab" style="margin-top:18px">Reprendre un ancien programme</p>
+  <div class="group">
+   <div class="li"><button class="n" data-go="pret">Full body<small>2 séances · utilisé jusqu'en septembre</small></button><button class="back" aria-label="Renommer ou supprimer Full body">⋯</button></div>
+   <div class="li"><span class="n">Push Pull Legs<small style="color:var(--ok)">En cours</small></span><button class="back" aria-label="Renommer ou supprimer Push Pull Legs">⋯</button></div>
+  </div>
+ </div>
+ <div class="scr" data-s="notes">
+  <div class="nav"><button class="back" data-go="prog">‹</button><span class="dots"><i class="k"></i><i class="k"></i><i></i><i></i></span></div>
+  <div class="tc">Colle tes notes</div>
+  <p class="s">Telles qu'elles sont, tu corrigeras ensuite.</p>
+  <textarea aria-label="Tes notes">Haut du corps
+Développé couché 4x6
+Tractions 4x8
+Élévations latérales 3x15
+
+Bas du corps
+Squat 5x5
+Soulevé de terre roumain 3x8</textarea>
+  <div class="live">2 séances · 5 exercices détectés</div>
+  <button class="cta" data-go="verif">Voir mes séances ›</button>
+  <button class="link">Comment écrire mes notes ?</button>
+ </div>
+ <div class="scr" data-s="verif">
+  <div class="nav"><button class="back" data-go="notes">‹</button><span class="dots"><i class="k"></i><i class="k"></i><i class="k"></i><i></i></span></div>
+  <div class="tc">Une dernière vérification</div>
+  <p class="s">Vérifie, tu pourras tout modifier ensuite.</p>
+  <div class="card"><b>Haut du corps</b><div class="ex"><span>Développé couché</span><span>4 × 6</span></div><div class="ex"><span>Tractions</span><span>4 × 8</span></div><div class="ex"><span>Élévations latérales</span><span>3 × 15</span></div></div>
+  <div class="card"><b>Bas du corps</b><div class="ex"><span>Squat</span><span>5 × 5</span></div><div class="ex"><span>Soulevé de terre roumain</span><span>3 × 8</span></div></div>
+  <button class="cta" data-go="pret">Continuer ›</button>
+ </div>
+ <div class="scr" data-s="pret">
+  <div class="nav"><button class="back" data-go="verif">‹</button><span class="dots"><i class="k"></i><i class="k"></i><i class="k"></i><i class="k"></i></span></div>
+  <div class="tc" style="margin:30px 0 20px">C'est prêt.</div>
+  <div class="card"><span class="mu">Nom du programme</span><span class="big">Haut / Bas ✎</span><div class="ex"><b>Haut du corps</b><span>3 exercices</span></div><div class="ex"><b>Bas du corps</b><span>2 exercices</span></div></div>
+  <p class="s">« Push Pull Legs » est gardé de côté, avec tout son historique.</p>
+  <button class="cta" data-go="home">Activer ce programme</button>
+  <button class="link" data-go="home">Annuler, garder l'ancien</button>
+ </div>
+</template>
+<template id="extra">
+ <div class="scr" data-s="seances">
+  <div class="nav"><button class="back" data-go="home">‹</button></div>
+  <div class="t">Mes séances</div>
+  <div class="group">
+   <button class="li"><span class="c">≡</span><span class="sw" style="background:var(--cy)"></span><span class="n">Push<small>6 exercices</small></span><span class="c">›</span></button>
+   <button class="li"><span class="c">≡</span><span class="sw" style="background:var(--vi)"></span><span class="n">Pull<small>6 exercices</small></span><span class="c">›</span></button>
+   <button class="li"><span class="c">≡</span><span class="sw" style="background:var(--mg)"></span><span class="n">Legs<small>5 exercices</small></span><span class="c">›</span></button>
+  </div>
+  <p class="mu" style="margin:0 4px 8px">Une séance s'ouvre sur sa page : exercices, couleur, méthodes, suppression.</p>
+  <button class="ghost">+ Ajouter une séance</button>
+  <button class="ghost">Créer depuis des notes</button>
+  <button class="cta" data-go="home">Enregistrer</button>
+ </div>
+ <div class="scr" data-s="detail">
+  <div class="nav"><button class="back" data-go="home">‹</button></div>
+  <p class="s">Page de détail : les mêmes contrôles qu'aujourd'hui.</p>
+  <button class="cta" data-go="home">Enregistrer</button>
+ </div>
+</template>
+
+<script>
+const steps=document.getElementById('steps').content, extra=document.getElementById('extra').content;
+// Parcours vu à plat, étape par étape
+[['prog','1. Choisir'],['notes','2. Coller'],['verif','3. Vérifier'],['pret','4. Activer']].forEach(([s,t])=>{
+  const col=document.createElement('div');col.className='col';col.style.width='300px';
+  col.innerHTML='<h3 style="margin-bottom:8px">'+t+'</h3><div class="phone" style="height:640px"></div>';
+  const scr=steps.querySelector('[data-s="'+s+'"]').cloneNode(true);scr.classList.add('on');scr.style.pointerEvents='none';
+  col.querySelector('.phone').append(scr);document.getElementById('flow').append(col);
+});
+document.querySelectorAll('[data-p]').forEach(p=>p.append(steps.cloneNode(true),extra.cloneNode(true)));
+document.addEventListener('click',e=>{
+  const tab=e.target.closest('[data-tab]');
+  if(tab){const sc=tab.closest('.scr');sc.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b===tab));sc.querySelectorAll('.pane').forEach((x,i)=>x.classList.toggle('on',i==tab.dataset.tab));return}
+  const go=e.target.closest('[data-go]'),p=go&&go.closest('[data-p]');
+  if(p)p.querySelectorAll('.scr').forEach(s=>{s.classList.toggle('on',s.dataset.s===go.dataset.go);s.scrollTop=0});
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon compte : 3 propositions</title>
+<style>
+:root{--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--card2:hsl(240 12% 13%);--line:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 8% 62%);--pink:hsl(322 100% 60%);--cyan:hsl(189 94% 55%);--violet:hsl(262 83% 70%);--red:hsl(356 88% 62%);--ok:hsl(145 70% 52%)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:var(--fg);font-family:-apple-system,system-ui,sans-serif;padding:28px}
+h1{font-size:28px;letter-spacing:-.02em}
+h2{font-size:21px;letter-spacing:-.01em;margin-top:34px}
+p.d{color:var(--mut);font-size:14px;margin-top:6px;max-width:760px;line-height:1.5}
+.row{display:flex;gap:22px;overflow-x:auto;padding:18px 2px 8px}
+figure{flex:none}
+figcaption{font-size:13px;color:var(--mut);margin-bottom:8px}
+.phone{width:300px;height:620px;border:1px solid var(--line);border-radius:38px;background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column;padding:22px 16px 16px;gap:12px;font-size:14px;overflow-y:auto}
+.nav{display:flex;align-items:center;min-height:30px;color:var(--cyan);font-size:15px}
+.title{font-size:27px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.mut{color:var(--mut);font-size:12.5px;line-height:1.45}
+.lab{color:var(--mut);font-size:12px;padding:4px 12px -2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;flex:none}
+.group{background:var(--card);border-radius:14px;flex:none;overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;position:relative;cursor:pointer}
+.item+.item::before{content:"";position:absolute;top:0;left:52px;right:0;height:1px;background:var(--line)}
+.item.noic+.item.noic::before{left:12px}
+.ic{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;flex:none;font-size:15px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.grow{flex:1;min-width:0}
+.chev{color:var(--mut);font-size:18px}
+.btn{min-height:48px;border-radius:14px;border:0;font:600 15px/1.2 inherit;font-family:inherit;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 12px;background:var(--pink);color:#12060d;box-shadow:0 0 18px hsl(322 100% 60%/.35);cursor:pointer;flex:none}
+.btn.ghost{background:var(--card2);color:var(--fg);box-shadow:none}
+.btn.red{background:var(--red);color:#fff;box-shadow:none}
+.btn.txt{background:none;box-shadow:none;color:var(--cyan);font-weight:500}
+.btn.txt.red{color:var(--red)}
+.btn,.item,.tile{transition:transform .1s ease-out,filter .1s}
+.btn:active,.item:active,.tile:active{transform:scale(.97);filter:brightness(1.25)}
+.av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--violet),var(--pink));color:#10060f;flex:none}
+.h{display:flex;align-items:center;gap:12px}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}
+.radio.on{border:6px solid var(--cyan)}
+.spacer{margin-top:auto}
+.ring{width:132px;height:132px;border-radius:50%;margin:4px auto;display:grid;place-items:center;background:conic-gradient(var(--cyan),var(--violet),var(--pink),var(--cyan));box-shadow:0 0 34px hsl(262 83% 66%/.35);flex:none}
+.ring>div{width:118px;height:118px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:44px;color:var(--ok)}
+.center{text-align:center}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;font-weight:600;cursor:pointer}
+.tile span{color:var(--c);font-size:22px}
+.step{display:flex;gap:10px;align-items:flex-start}
+.num{width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--cyan);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.dim{position:absolute;inset:0;background:#000a}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:hsl(240 14% 11%/.94);backdrop-filter:blur(20px);border-top:1px solid #fff2;border-radius:26px 26px 0 0;padding:10px 16px 18px;display:flex;flex-direction:column;gap:11px;max-height:92%;overflow-y:auto}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto;flex:none}
+.sheet h3,.card h3{font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 14px;display:flex;align-items:center;font-size:13px}
+.chip.on{border-color:var(--cyan);color:var(--cyan)}
+.bar{height:6px;border-radius:3px;background:var(--line)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+.dot.w{background:hsl(40 95% 60%)}
+</style>
+</head>
+<body>
+<h1>Mon compte : 3 propositions</h1>
+<p class="d">Mêmes couleurs que l'app, mêmes fonctions partout (aucun bouton retiré). Données fictives. Tu peux mélanger : par exemple l'accueil du B avec les listes du A.</p>
+<div id="app"></div>
+<script>
+const item=(c,i,t,s,end='›')=>`<div class="item">${i?`<div class="ic" style="--c:var(--${c})">${i}</div>`:''}<div class="grow">${t}${s?`<div class="mut">${s}</div>`:''}</div><div class="chev">${end}</div></div>`;
+const group=(...x)=>`<div class="group">${x.join('')}</div>`;
+const nav=(b,t)=>`<div class="nav">‹ ${b}</div><div class="title">${t}</div>`;
+const btn=(t,k='')=>`<button class="btn ${k}">${t}</button>`;
+const mut=t=>`<div class="mut">${t}</div>`;
+const lab=t=>`<div class="mut" style="padding:2px 12px 0">${t}</div>`;
+const me=`<div class="h"><div class="av">L</div><div><b style="font-size:17px">Lisa</b>${mut('lisa@exemple.fr')}</div></div>`;
+const copies=group(
+ `<div class="item noic"><div class="radio on"></div><div class="grow">Copie en ligne actuelle</div></div>`,
+ `<div class="item noic"><div class="radio"></div><div class="grow">Instantané du 1 décembre</div></div>`,
+ `<div class="item noic"><div class="radio"></div><div class="grow">Instantané du 24 novembre</div></div>`);
+const compare=`<div class="card">${mut('Copie : <b style="color:var(--fg)">48 séances</b> · ce téléphone : <b style="color:var(--fg)">47 séances</b>')}${btn('Remplacer les données de ce téléphone par cette copie','red')}</div>`;
+const privacy=[['cyan','▤','Ce qui est enregistré','E-mail, pseudo, séances, pesées, objectifs, réglages.'],['violet','⌂','Où','Dans l’Union européenne, chez Supabase.'],['pink','◉','Qui voit quoi','Lisa voit seulement ton e-mail et ton pseudo.'],['cyan','↻','À quoi ça sert','Retrouver tes séances si ton téléphone casse.'],['violet','✓','Tes droits','Télécharger tes données, supprimer ton compte.']];
+const delTxt='Ton compte et tes données en ligne seront effacés. Cette action est définitive.';
+const users=[['Lisa','lisa@exemple.fr','à jour','48 / 48',''],['Sam','sam@exemple.fr','à jour','12 / 12',''],['Alex','alex@exemple.fr','à vérifier','30 / 27','w']];
+
+/* A : Réglages iPhone */
+const A=[
+['Accueil',`<div class="nav">‹ Amis</div><div class="title">Mon compte</div><div class="card">${me}</div>
+${group(item('cyan','↑','Sauvegarder maintenant','<span class="dot"></span>aujourd’hui à 18:42',''),item('violet','↺','Sauvegarde et restauration'))}
+${group(item('cyan','⇩','Exporter mes données'),item('violet','⇧','Importer un fichier','visible sur Muscu DEV seulement'))}
+${group(item('cyan','⛨','Mes données personnelles'),item('pink','★','Espace admin'))}
+${group(`<div class="item noic" style="justify-content:center;color:var(--cyan)">Me déconnecter</div>`)}
+${btn('Supprimer mon compte','txt red')}`],
+['Sauvegarde et restauration',`${nav('Mon compte','Sauvegardes')}
+${lab('Télécharger (ne change rien sur le téléphone)')}${group(item('cyan','⇩','Préparer le fichier'))}
+${lab('Restaurer sur ce téléphone')}${copies}${btn('Comparer avec ce téléphone','ghost')}${compare}`],
+['Mes données personnelles',`${nav('Mon compte','Mes données')}${group(...privacy.map(p=>item(p[0],p[1],p[2],p[3],'')))}`],
+['Déconnexion',`${nav('Mon compte','Te déconnecter ?')}${mut('On vérifie d’abord que tout est bien dans ton compte, puis ce téléphone est effacé.')}<div class="spacer"></div>${btn('Oui, me déconnecter')}${btn('Annuler','ghost')}`],
+['Suppression',`${nav('Mon compte','Supprimer mon compte')}<div class="card">${delTxt}</div>${group(item('cyan','⇩','Télécharger mes données d’abord'))}<div class="spacer"></div>${btn('Supprimer définitivement mon compte','red')}${btn('Annuler','ghost')}`],
+['Espace admin',`${nav('Mon compte','Admin')}${mut('3 inscrits. Jamais le contenu des séances.')}${group(...users.map(u=>`<div class="item noic"><div class="grow"><b>${u[0]}</b>${mut(u[1]+' · séances '+u[3])}</div><div class="mut"><span class="dot ${u[4]}"></span>${u[2]}</div></div>`))}`]];
+
+/* B : la sauvegarde au centre */
+const tile=(c,i,t)=>`<div class="tile" style="--c:var(--${c})"><span>${i}</span>${t}</div>`;
+const B=[
+['Accueil',`<div class="nav">‹ Amis<span style="margin-left:auto;color:var(--mut)">Lisa</span></div>
+<div class="ring"><div>✓</div></div><div class="center"><div class="title">Tout est sauvegardé</div>${mut('48 séances · aujourd’hui à 18:42<br>lisa@exemple.fr')}</div>
+${btn('Sauvegarder maintenant')}
+<div class="tiles">${tile('cyan','↺','Sauvegarde et restauration')}${tile('violet','⇩','Exporter mes données')}${tile('pink','⛨','Mes données personnelles')}${tile('cyan','★','Espace admin')}</div>
+${btn('Importer un fichier (DEV)','txt')}${btn('Me déconnecter','ghost')}${btn('Supprimer mon compte','txt red')}`],
+['Sauvegarde et restauration',`${nav('Retour','Sauvegardes')}
+<div class="card"><h3>1. Garder un fichier</h3>${mut('Ne change rien sur ton téléphone.')}${btn('Préparer le fichier')}</div>
+<div class="card"><h3>2. Revenir à une copie</h3><div class="chips"><div class="chip on">Actuelle</div><div class="chip">1 déc.</div><div class="chip">24 nov.</div></div>${btn('Comparer avec ce téléphone','ghost')}</div>${compare}`],
+['Mes données personnelles',`${nav('Retour','Tes données')}${privacy.map(p=>`<div class="card"><b style="color:var(--${p[0]})">${p[1]} ${p[2]}</b>${mut(p[3])}</div>`).join('')}`],
+['Déconnexion',`<div class="nav">‹ Retour</div><div class="spacer"></div><div class="center"><div class="title">Te déconnecter ?</div></div>
+<div class="card"><div class="step"><div class="num">1</div>On vérifie que tout est dans ton compte</div><div class="step"><div class="num">2</div>Ce téléphone est effacé</div><div class="step"><div class="num">3</div>Tu retrouves tout en te reconnectant</div></div><div class="spacer"></div>${btn('Oui, me déconnecter')}${btn('Annuler','ghost')}`],
+['Suppression',`<div class="nav">‹ Retour</div><div class="spacer"></div><div class="center"><div style="font-size:48px;color:var(--red)">⚠</div><div class="title">Supprimer mon compte</div><p class="mut">${delTxt}</p></div><div class="spacer"></div>${btn('Télécharger mes données d’abord','ghost')}${btn('Supprimer définitivement mon compte','red')}${btn('Annuler','txt')}`],
+['Espace admin',`${nav('Retour','Espace admin')}<div class="tiles">${tile('cyan','3','inscrits')}${tile('pink','1','à vérifier')}</div>${users.map(u=>`<div class="card"><div class="h"><div class="grow"><b>${u[0]}</b>${mut(u[1])}</div><div class="mut"><span class="dot ${u[4]}"></span>${u[2]}</div></div><div class="bar" style="background:var(--${u[4]?'line':'cyan'})"></div>${mut(u[3]+' séances (téléphone / cloud)')}</div>`).join('')}`]];
+
+/* C : une page + feuilles du bas */
+const base=`<div class="nav">‹ Amis</div><div class="card">${me}<div class="mut"><span class="dot"></span>Sauvegardé aujourd’hui à 18:42</div>${btn('Sauvegarder maintenant')}</div>
+${group(item('violet','↺','Mes sauvegardes','restaurer, télécharger, exporter'),item('cyan','⛨','Confidentialité'),item('pink','★','Espace admin'))}
+<div class="spacer"></div>${btn('Me déconnecter','ghost')}${btn('Supprimer mon compte','txt red')}`;
+const sheet=(t,body)=>`${base}<div class="dim"></div><div class="sheet"><div class="grab"></div><h3>${t}</h3>${body}</div>`;
+const C=[
+['Accueil',base],
+['Feuille : sauvegardes',sheet('Mes sauvegardes',`${group(item('cyan','⇩','Télécharger la copie en ligne'),item('violet','⇪','Exporter mes données'),item('pink','⇧','Importer un fichier (DEV)'))}${mut('Restaurer sur ce téléphone')}<div class="chips"><div class="chip on">Actuelle</div><div class="chip">1 déc.</div><div class="chip">24 nov.</div></div>${btn('Comparer avec ce téléphone','ghost')}`)],
+['Feuille : confidentialité',sheet('Tes données',privacy.map(p=>`<div><b style="color:var(--${p[0]})">${p[2]}</b>${mut(p[3])}</div>`).join('')+btn('Fermer','ghost'))],
+['Feuille : déconnexion',sheet('Te déconnecter ?',`${mut('On vérifie que tout est dans ton compte, puis ce téléphone est effacé.')}${btn('Oui, me déconnecter')}${btn('Annuler','ghost')}`)],
+['Feuille : suppression',sheet('Supprimer mon compte',`${mut(delTxt)}${btn('Télécharger mes données d’abord','ghost')}${btn('Supprimer définitivement mon compte','red')}${btn('Annuler','txt')}`)],
+['Feuille : admin',sheet('3 inscrits',`${mut('Jamais le contenu des séances.')}${group(...users.map(u=>`<div class="item noic"><div class="grow"><b>${u[0]}</b>${mut(u[1]+' · '+u[3])}</div><div class="mut"><span class="dot ${u[4]}"></span>${u[2]}</div></div>`))}`)]];
+
+const sets=[['a','A · « Réglages iPhone »','Des listes groupées, une ligne par action. Le plus familier et le plus calme. Moins de néon.',A],
+['b','B · « Sauvegarde au centre »','On voit d’abord si les séances sont en sécurité, puis de grandes tuiles faciles à toucher d’une main. Le plus visuel ; l’accueil demande de défiler un peu.',B],
+['c','C · « Une page + feuilles du bas »','On ne quitte jamais l’accueil : tout s’ouvre depuis le bas, près du pouce, et se referme en glissant. Le plus rapide, mais le plus de travail à construire.',C]];
+document.getElementById('app').innerHTML=sets.map(([id,t,d,s])=>`<section id="${id}"><h2>${t}</h2><p class="d">${d}</p><div class="row">${s.map(([n,h])=>`<figure><figcaption>${n}</figcaption><div class="phone">${h}</div></figure>`).join('')}</div></section>`).join('');
+</script>
+</body>
+</html>
