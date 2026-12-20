@@ -84,6 +84,12 @@ describe('onglet Amis en essai', () => {
     expect(heart.parentElement!.nextElementSibling).toBe(likers);
   });
 
+  it('une durée de cardio à virgule (31,333… min) s’affiche en minutes et secondes', () => {
+    render(<FriendsDemo />);
+    expect(screen.getByText('31min20')).toBeInTheDocument();
+    expect(screen.queryByText(/31\.3/)).not.toBeInTheDocument();
+  });
+
   it('le tonnage du fil tient sur une ligne (« 10 848 kg » jamais coupé)', () => {
     render(<FriendsDemo />);
     expect(screen.getAllByText(/^10\s?848 kg$/)[0]).toHaveClass('whitespace-nowrap');

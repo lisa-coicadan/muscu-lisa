@@ -1,6 +1,7 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
+import { formatCardioDuration } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
@@ -115,6 +116,7 @@ const Row = ({ who, sub, title, children, onOpen, onAvatar }: { who: Person; sub
   </div>
 );
 
+// Durées en minutes et secondes (« 33min20 »), jamais de minute à virgule.
 const Stats = ({ items }: { items: [string, string][] }) => (
   // La dernière colonne prend la largeur de son chiffre (« 10 848 kg ») : jamais coupé sur deux lignes.
   <div className={`mt-3 grid gap-2 ${items.length === 3 ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-3'}`}>
@@ -442,10 +444,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
 
   const PostStats = ({ post }: { post: Post }) => {
     const d = post.data;
-    if (d.kind === 'c') return <Stats items={[[d.distanceKm ? `${d.distanceKm} km` : '—', 'distance'], [`${d.duration ?? 0} min`, 'durée']]} />;
+    if (d.kind === 'c') return <Stats items={[[d.distanceKm ? `${d.distanceKm} km` : '—', 'distance'], [formatCardioDuration(d.duration ?? 0), 'durée']]} />;
     // Les séries ; une séance publiée par une ancienne version n'a que ses répétitions.
     const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
-    return <Stats items={[[d.duration ? `${d.duration} min` : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
+    return <Stats items={[[d.duration ? formatCardioDuration(d.duration) : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
   };
 
   // Le fil montre les séances du dernier mois, huit au plus ; « Voir tout » ouvre le reste.
