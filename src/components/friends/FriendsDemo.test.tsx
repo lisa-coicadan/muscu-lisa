@@ -74,6 +74,11 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText('répétitions')).not.toBeInTheDocument();
   });
 
+  it('le tonnage du fil tient sur une ligne (« 10 848 kg » jamais coupé)', () => {
+    render(<FriendsDemo />);
+    expect(screen.getAllByText(/^10\s?848 kg$/)[0]).toHaveClass('whitespace-nowrap');
+  });
+
   it('accepter une demande retire le bouton des demandes', () => {
     render(<FriendsDemo />);
     click(/Demandes d’ami/);

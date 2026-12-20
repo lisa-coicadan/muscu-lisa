@@ -116,10 +116,11 @@ const Row = ({ who, sub, title, children, onOpen, onAvatar }: { who: Person; sub
 );
 
 const Stats = ({ items }: { items: [string, string][] }) => (
-  <div className="mt-3 grid grid-cols-3 gap-2">
+  // La dernière colonne prend la largeur de son chiffre (« 10 848 kg ») : jamais coupé sur deux lignes.
+  <div className={`mt-3 grid gap-2 ${items.length === 3 ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-3'}`}>
     {items.map(([v, l]) => (
       <div key={l}>
-        <b className="block text-xl tabular-nums text-foreground">{v}</b>
+        <b className="block whitespace-nowrap text-xl tabular-nums text-foreground">{v}</b>
         <span className="text-xs text-muted-foreground">{l}</span>
       </div>
     ))}
