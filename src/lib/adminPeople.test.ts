@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   summarize, trend, sortByActivity, applyFilters, groupStats, signups, completionLabel, parseAdminPeople, demoPeople,
-  NO_FILTERS, activeFilterCount, cleanName, daysBetween, type AdminPerson,
+  NO_FILTERS, activeFilterCount, cleanName, daysBetween, type AdminPerson, type AdminFilters,
 } from './adminPeople';
 
 const TODAY = '2026-12-20'; // un dimanche
@@ -95,6 +95,17 @@ describe('adminPeople : filtres croisés et répartitions', () => {
     expect(g.avgOpens30d).toBe(4.7);
     expect(g.sessions30d).toBe(4);
     expect(g.abandoned30d).toBe(1);
+  });
+
+  it('raccourcis des tuiles : actifs cette semaine, sur 30 jours, inscrits cette semaine et ce mois', () => {
+    const at = (pseudo: string, created: string, ago: number[]) => summarize(person({ pseudo, createdAt: `${created}T08:00:00Z`, sessionsTotal: ago.length, days: days(...ago) }), TODAY);
+    const l = [at('Lundi', '2026-12-14', [2]), at('Debut', '2026-12-01', [10]), at('Vieux', '2026-10-01', [])];
+    const names = (q: AdminFilters['quick']) => applyFilters(l, { ...NO_FILTERS, quick: q }, TODAY).map((s) => s.person.pseudo);
+    expect(names('active7')).toEqual(['Lundi']);
+    expect(names('active30')).toEqual(['Lundi', 'Debut']);
+    expect(names('joinedWeek')).toEqual(['Lundi']);
+    expect(names('joinedMonth')).toEqual(['Lundi', 'Debut']);
+    expect(activeFilterCount({ ...NO_FILTERS, quick: 'active7' })).toBe(1);
   });
 
   it('nom d’exercice nettoyé', () => {

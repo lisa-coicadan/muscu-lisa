@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AdminUser, ErrorLog } from '@/lib/cloudSync/account';
 import {
   summarize, sortByActivity, applyFilters, groupStats, signups, trend, completionLabel, demoPeople, cleanName,
-  segmentLabel, rpeLabel, modeLabel, activeFilterCount, NO_FILTERS, SEGMENTS, TABS,
+  segmentLabel, rpeLabel, modeLabel, activeFilterCount, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
   type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
 import { latestVersion, isOutdated, featureLabel } from '@/lib/adminHabits';
@@ -23,6 +23,9 @@ const sectionTitle = 'px-1 text-xs font-semibold uppercase tracking-wider text-m
 const helpText = 'px-1 text-xs leading-snug text-muted-foreground';
 const group = 'glass-card divide-y divide-border overflow-hidden text-xs';
 const tile = 'rounded-2xl border border-border bg-card px-3 py-3 text-xs leading-tight text-muted-foreground';
+// Tuile touchable : montre qui est derrière le chiffre.
+const tileBtn = `${tile} touch-target w-full text-left transition-colors active:bg-border/40`;
+const tileOn = '!border-accent-blue/70 !bg-accent-blue/10';
 const tileNumber = 'mb-1 block text-2xl font-bold tabular-nums tracking-tight';
 const selectCls = 'touch-target h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground';
 
@@ -232,7 +235,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
   const today = data?.today ?? todayIso();
   const people = demo ? demoPeople(today) : data ? data.people : users.map(personFromUser);
   const all = sortByActivity(people.map((p) => summarize(p, today)));
-  const shown = applyFilters(all, filters);
+  const shown = applyFilters(all, filters, today);
   const g = groupStats(shown);
   const everyone = groupStats(all);
   const latest = latestVersion(people.map((p) => p.appVersion));
@@ -244,6 +247,22 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
   const set = (k: keyof AdminFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters((f) => ({ ...f, [k]: e.target.value }));
   const nFilters = activeFilterCount(filters);
   const of = (n: number) => `${n} sur ${g.people}`;
+
+  const listRef = useRef<HTMLDivElement>(null);
+  // Toucher une tuile : ses personnes s'affichent dans la liste (les autres filtres sont remis à zéro).
+  const pick = (f: Partial<AdminFilters>) => {
+    const next = { ...NO_FILTERS, ...f };
+    const same = JSON.stringify(next) === JSON.stringify(filters);
+    setFilters(same ? NO_FILTERS : next);
+    if (!same) requestAnimationFrame(() => listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }));
+  };
+  const on = (f: Partial<AdminFilters>) => JSON.stringify({ ...NO_FILTERS, ...f }) === JSON.stringify(filters);
+  const Tile = ({ f, n, color, label, sub }: { f: Partial<AdminFilters>; n: number; color: string; label: string; sub?: ReactNode }) => (
+    <button type="button" aria-pressed={Object.keys(f).length > 0 && on(f)} onClick={() => pick(f)} className={`${tileBtn} ${Object.keys(f).length > 0 && on(f) ? tileOn : ''}`}>
+      <span className={`${tileNumber} ${color}`}>{n}</span>{label}{sub && <><br /><span className="text-[11px]">{sub}</span></>}
+      <span className="mt-1 block text-[11px] text-accent-blue">Voir qui ›</span>
+    </button>
+  );
 
   const selected = who ? all.find((s) => s.person.userId === who) : null;
   if (selected) return <PersonCard s={selected} latest={latest} onClose={() => setWho(null)} />;
@@ -266,19 +285,19 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
 
       <Section title="En un coup d’œil" label="En un coup d’œil">
         <div className="grid grid-cols-2 gap-3">
-          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{active7}</span>actifs cette semaine<br /><span className="text-[11px]">au moins une séance sur 7 jours, sur {all.length}</span></p>
-          <p className={tile}><span className={`${tileNumber} text-success`}>{everyone.segments.find((x) => x.value === 'regulier')!.count}</span>réguliers<br /><span className="text-[11px]">3 semaines actives sur 4</span></p>
-          <p className={tile}><span className={`${tileNumber} ${everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'}`}>{everyone.segments.find((x) => x.value === 'decroche')!.count}</span>décrochent<br /><span className="text-[11px]">rien depuis 14 jours ou plus</span></p>
-          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{everyone.sessions30d}</span>séances sur 30 jours<br /><span className="text-[11px]">30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /></span></p>
+          <Tile f={{ quick: 'active7' }} n={active7} color="text-accent-blue" label="actifs cette semaine" sub={`au moins une séance sur 7 jours, sur ${all.length}`} />
+          <Tile f={{ segment: 'regulier' }} n={everyone.segments.find((x) => x.value === 'regulier')!.count} color="text-success" label="réguliers" sub="3 semaines actives sur 4" />
+          <Tile f={{ segment: 'decroche' }} n={everyone.segments.find((x) => x.value === 'decroche')!.count} color={everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'} label="décrochent" sub="rien depuis 14 jours ou plus" />
+          <Tile f={{ quick: 'active30' }} n={everyone.sessions30d} color="text-accent-blue" label="séances sur 30 jours" sub={<>30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /> · {plural(all.filter((x) => x.sessions30d > 0).length, 'personne')}</>} />
         </div>
         {toCheck.length > 0 && <p className="px-1 text-xs text-warning">{plural(toCheck.length, 'sauvegarde')} à vérifier : voir « Technique » en bas.</p>}
       </Section>
 
       <Section title="Nouveaux inscrits" label="Nouveaux inscrits">
         <div className="grid grid-cols-3 gap-2">
-          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{joined.week}</span>cette semaine<br /><span className="text-[11px]">depuis lundi</span></p>
-          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{joined.month}</span>ce mois-ci</p>
-          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{joined.total}</span>au total</p>
+          <Tile f={{ quick: 'joinedWeek' }} n={joined.week} color="text-accent-blue" label="cette semaine" sub="depuis lundi" />
+          <Tile f={{ quick: 'joinedMonth' }} n={joined.month} color="text-accent-blue" label="ce mois-ci" />
+          <Tile f={{}} n={joined.total} color="text-accent-blue" label="au total" />
         </div>
       </Section>
 
@@ -310,13 +329,26 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
             </select>
           </label>
         </div>
+        {filters.quick !== 'all' && (
+          <p className="flex items-center justify-between gap-3 rounded-xl border border-accent-blue/60 bg-accent-blue/10 px-3 py-2 text-xs text-foreground">
+            <span>Tuile choisie : {QUICK_LABELS[filters.quick]}</span>
+            <button type="button" className={linkBtn} onClick={() => setFilters((f) => ({ ...f, quick: 'all' }))} aria-label="Retirer le filtre de la tuile">✕</button>
+          </p>
+        )}
         <p className="flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
           <span>{nFilters === 0 ? `Tout le monde : ${plural(all.length, 'personne')}` : `${plural(shown.length, 'personne')} sur ${all.length} correspond${shown.length > 1 ? 'ent' : ''}`}</span>
           {nFilters > 0 && <button type="button" className={linkBtn} onClick={() => setFilters(NO_FILTERS)}>Effacer les filtres</button>}
         </p>
       </Section>
 
-      <Section title="Tout le monde" label="Personnes" help="Triés par dernière séance. Les petites barres : séances par semaine sur 8 semaines. Touche une personne pour sa fiche.">
+      <div ref={listRef} className="scroll-mt-4" />
+      <Section title={nFilters ? 'Personnes choisies' : 'Tout le monde'} label="Personnes" help="Triés par dernière séance. Les petites barres : séances par semaine sur 8 semaines. Touche une personne pour sa fiche.">
+        {nFilters > 0 && (
+          <p className="flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
+            <span>{plural(shown.length, 'personne')} sur {all.length}{filters.quick !== 'all' ? ` · ${QUICK_LABELS[filters.quick]}` : ''}{filters.segment !== 'all' ? ` · ${segmentLabel(filters.segment)}` : ''}</span>
+            <button type="button" className={linkBtn} onClick={() => setFilters(NO_FILTERS)}>Voir tout le monde</button>
+          </p>
+        )}
         <ul className={group}>
           {shown.length === 0 && <li className="px-4 py-3 text-muted-foreground">Personne ne correspond.</li>}
           {shown.map((s) => (

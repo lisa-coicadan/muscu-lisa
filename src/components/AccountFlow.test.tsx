@@ -489,6 +489,16 @@ describe('parcours de compte', () => {
     expect(rows[0]).toHaveTextContent('12 ouvertures sur 30 j');
     expect(rows[1]).toHaveTextContent('Décroche');
     expect(rows[2]).toHaveTextContent('Nouveau');
+    // chaque tuile est touchable : elle montre qui est derrière le chiffre ; la retoucher remet tout le monde
+    fireEvent.click(within(glance).getByRole('button', { name: /décrochent/ }));
+    expect(within(list).getAllByRole('listitem').map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Paul']);
+    fireEvent.click(within(screen.getByRole('region', { name: 'Nouveaux inscrits' })).getByRole('button', { name: /cette semaine/ }));
+    expect(within(list).getAllByRole('listitem').map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Nina']);
+    expect(screen.getByText('Tuile choisie : Inscrits cette semaine')).toBeInTheDocument();
+    fireEvent.click(within(glance).getByRole('button', { name: /actifs cette semaine/ }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(within(glance).getByRole('button', { name: /actifs cette semaine/ }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées', async () => {

@@ -149,17 +149,44 @@ export interface AdminFilters {
   tab: 'all' | string;
   rpe: 'all' | RpeLevel;
   force: 'all' | string;
+  /** Raccourcis des tuiles du haut : qui est derrière chaque chiffre. */
+  quick: 'all' | QuickFilter;
 }
 
-export const NO_FILTERS: AdminFilters = { segment: 'all', mode: 'all', tab: 'all', rpe: 'all', force: 'all' };
+export type QuickFilter = 'active7' | 'active30' | 'joinedWeek' | 'joinedMonth';
+export const QUICK_LABELS: Record<QuickFilter, string> = {
+  active7: 'Actifs cette semaine',
+  active30: 'Au moins une séance sur 30 jours',
+  joinedWeek: 'Inscrits cette semaine',
+  joinedMonth: 'Inscrits ce mois-ci',
+};
+
+export const NO_FILTERS: AdminFilters = { segment: 'all', mode: 'all', tab: 'all', rpe: 'all', force: 'all', quick: 'all' };
+
+/** Début de la semaine (lundi) et du mois de « today », au format YYYY-MM-DD. */
+function periodStarts(today: string) {
+  const t = new Date(`${today}T00:00:00Z`);
+  const monday = new Date(t); monday.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+  return { week: monday.toISOString().slice(0, 10), month: `${today.slice(0, 7)}-01` };
+}
+
+function matchesQuick(s: PersonSummary, q: AdminFilters['quick'], today: string): boolean {
+  if (q === 'all') return true;
+  if (q === 'active7') return s.daysSinceLast != null && s.daysSinceLast < 7;
+  if (q === 'active30') return s.sessions30d > 0;
+  const day = s.person.createdAt.slice(0, 10);
+  const { week, month } = periodStarts(today);
+  return day <= today && day >= (q === 'joinedWeek' ? week : month);
+}
 
 const norm = (s: string) => s.trim().toLowerCase();
 /** Nom d'exercice lisible : espaces en trop retirés, première lettre en majuscule. */
 export const cleanName = (s: string) => { const t = s.trim().replace(/\s+/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 
-export function applyFilters(list: PersonSummary[], f: AdminFilters): PersonSummary[] {
+export function applyFilters(list: PersonSummary[], f: AdminFilters, today = new Date().toISOString().slice(0, 10)): PersonSummary[] {
   return list.filter((s) =>
-    (f.segment === 'all' || s.segment === f.segment)
+    matchesQuick(s, f.quick ?? 'all', today)
+    && (f.segment === 'all' || s.segment === f.segment)
     && (f.mode === 'all' || (f.mode === 'unset' ? !s.modeChosen : s.modeChosen && s.mode === f.mode))
     && (f.tab === 'all' || (s.person.tabs30d[f.tab] ?? 0) > 0)
     && (f.rpe === 'all' || s.rpe === f.rpe)
@@ -247,10 +274,7 @@ export function groupStats(list: PersonSummary[]): GroupStats {
 
 /** Nouveaux comptes : cette semaine (depuis lundi), ce mois (depuis le 1er) et au total. */
 export function signups(people: AdminPerson[], today: string): { week: number; month: number; total: number } {
-  const t = new Date(`${today}T00:00:00Z`);
-  const monday = new Date(t); monday.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
-  const weekStart = monday.toISOString().slice(0, 10);
-  const monthStart = `${today.slice(0, 7)}-01`;
+  const { week: weekStart, month: monthStart } = periodStarts(today);
   const day = (p: AdminPerson) => p.createdAt.slice(0, 10);
   return {
     week: people.filter((p) => day(p) >= weekStart && day(p) <= today).length,
