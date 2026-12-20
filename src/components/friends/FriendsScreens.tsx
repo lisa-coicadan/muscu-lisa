@@ -763,10 +763,14 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               {ranked.map((r, i) => (
                 <li key={r.id} className={`flex items-center gap-3 py-3 ${r.id === me.id ? 'font-semibold' : ''}`}>
                   <Medal place={i + 1} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex justify-between gap-2"><span className="text-foreground">{r.id === me.id ? `${r.name} (moi)` : r.name}</span><span className={small}>{r.reached && '✓ '}{r.total}/{r.goal}</span></div>
-                    <Gauge r={r} />
-                  </div>
+                  {/* Rang (médaille), puis la personne : icône + nom + jauge forment un seul bouton vers son profil. */}
+                  <button type="button" aria-label={`Profil de ${person(r.id).name}`} onClick={() => openProfile(person(r.id))} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+                    <Avatar who={person(r.id)} small />
+                    <span className="block min-w-0 flex-1">
+                      <span className="flex justify-between gap-2"><span className="truncate text-foreground">{r.id === me.id ? `${r.name} (moi)` : r.name}</span><span className={`shrink-0 ${small}`}>{r.reached && '✓ '}{r.total}/{r.goal}</span></span>
+                      <Gauge r={r} />
+                    </span>
+                  </button>
                   {!past && !r.reached && r.id !== me.id && <Motivate who={person(r.id)} />}
                 </li>
               ))}

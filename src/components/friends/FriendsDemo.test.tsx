@@ -108,15 +108,16 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
   });
 
-  it('classement épuré : jours restants avec les dates, Motiver en texte rose sans fond, pas de pastilles dans la liste', () => {
+  it('classement épuré : jours restants avec les dates, Motiver en texte rose sans fond, une icône par personne dans la liste', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);
     expect(screen.getByText(/j restants/).previousElementSibling?.textContent).toMatch(/^Cette semaine · /);
     const motiver = screen.getAllByRole('button', { name: /^Motiver / });
     expect(motiver.length).toBeGreaterThan(0);
     for (const b of motiver) { expect(b.className).toContain('text-primary'); expect(b.className).not.toContain('bg-primary'); }
+    // Décision de Lisa (20/12) : chaque ligne a maintenant l'icône de la personne, qui ouvre son profil.
     const rows = document.querySelectorAll('ol > li');
-    for (const r of rows) expect(r.querySelector('span.rounded-full[aria-hidden="true"]')).toBeNull();
+    for (const r of rows) expect(r.querySelector('button[aria-label^="Profil de"]')).not.toBeNull();
   });
 
   it('classement : médailles gardées, rien de répétitif au-dessus du gagnant, Motiver aussi sur le mois', () => {
@@ -244,6 +245,15 @@ describe('podium : toucher une personne ouvre son profil', () => {
     render(<FriendsDemo />);
     click(/^Profil de Sam, 1er/);
     expect(screen.getByRole('heading', { name: 'Sam' })).toBeInTheDocument();
+  });
+
+  it('dans le classement, toucher l’icône ou le nom ouvre le profil', () => {
+    render(<FriendsDemo />);
+    click(/Voir qui mène/);
+    const row = screen.getAllByRole('button', { name: 'Profil de Alix' })[0];
+    expect(row.textContent).toContain('Alix');
+    fireEvent.click(row);
+    expect(screen.getByRole('heading', { name: 'Alix' })).toBeInTheDocument();
   });
 
   it('« Voir qui mène » ouvre toujours le classement', () => {
