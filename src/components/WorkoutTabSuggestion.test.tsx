@@ -37,12 +37,20 @@ describe('conseil sur la carte', () => {
     expect(values(/^Poids .*Rowing/)).toEqual(['50', '50']);
   });
 
-  it('« Ne rien changer » fait disparaître la pastille sans toucher aux séries', () => {
+  it('plus de « Ne rien changer » : la croix ferme la fenêtre et la pastille reste', () => {
     start([past('2026-01-01', 8, 7)]);
     click(/Conseil pour Rowing/);
-    click('Ne rien changer');
-    expect(screen.queryByRole('button', { name: /Conseil pour/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ne rien changer' })).not.toBeInTheDocument();
+    click('Close');
+    expect(screen.getByRole('button', { name: /Conseil pour Rowing/ })).toBeInTheDocument();
     expect(values(/^Poids .*Rowing/)).toEqual(['50', '50']);
+  });
+
+  it('les champs de répétitions ouvrent le pavé numérique', () => {
+    start([past('2026-01-01', 8, 7)]);
+    const reps = screen.getAllByLabelText(/^Répétitions .*Rowing/);
+    expect(reps.length).toBeGreaterThan(0);
+    reps.forEach(r => expect(r).toHaveAttribute('inputmode', 'numeric'));
   });
 
   it('« Passer le programme à 6 reps » modifie le programme, avec « Annuler » en bas', () => {

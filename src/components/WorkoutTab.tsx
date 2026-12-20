@@ -691,7 +691,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 ) : (
                   <button type="button" className={`${choice} btn-neon`} onClick={() => apply(0, 1)}>Ajouter 1 rep</button>
                 )}
-                <button type="button" className={`${choice} text-muted-foreground`} onClick={() => { setIgnored(prev => ({ ...prev, [exerciseId]: true })); setAdviceOpen(null); }}>Ne rien changer</button>
               </div>
             </DialogContent>
           </Dialog>
@@ -1854,6 +1853,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             <span className="text-muted-foreground text-xs shrink-0 whitespace-nowrap">kg ×</span>
             <input
               type="number"
+              inputMode="numeric"
               value={repsDraft[s.globalIdx] ?? (sets[s.globalIdx].reps || '')}
               onChange={e => updateSet(s.globalIdx, 'reps', e.target.value)}
               onFocus={e => e.target.select()}
@@ -1965,6 +1965,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   <span className="text-muted-foreground text-xs">×</span>
                   <input
                     type="number"
+                    inputMode="numeric"
                     value={repsDraft[globalIdx] ?? (set.failed ? set.reps : (set.reps || ''))}
                     onChange={e => updateSet(globalIdx, 'reps', e.target.value)}
                     onFocus={e => e.target.select()}
@@ -3245,6 +3246,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                             <div className="flex w-12 flex-col items-center">
                               <input
                                 type="number"
+                                inputMode="numeric"
                                 // Les reps sont rangées dans la série elle-même : elles la
                                 // suivent quand d'autres séries sont ajoutées, et le
                                 // brouillon les conserve.
@@ -3268,6 +3270,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                             // la proposition de Training Max vient en fin de séance.
                             <input
                               type="number"
+                              inputMode="numeric"
                               value={repsDraft[globalIdx] ?? sets[globalIdx].reps}
                               min={0}
                               max={Math.max(0, (parseInt(weekSetsForDisplay[localIdx]?.reps, 10) || 1) - 1)}
@@ -3750,7 +3753,19 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   )}
                 </div>
 
-                <div className="space-y-3">
+                {/* Pastilles une seule fois par exercice (A et B), plus répétées dans chaque série. */}
+                {(templateAEx || templateBEx) && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
+                    {[{ r: 'A', ex: templateAEx }, { r: 'B', ex: templateBEx }].map(({ r, ex }) => ex && (getEffectiveTags(ex).unilateral || getEffectiveTags(ex).equipment) && (
+                      <div key={r} className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-muted-foreground">{r}</span>
+                        {renderTagChips(ex)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-2">
                   {block.series.map((serie, localIdx, rounds) => {
                     const nextRound = nextPosition(rounds.map(r => [r.aIdx, ...r.aDropIdxs, r.bIdx, ...r.bDropIdxs].every(i => sets[i].completed)));
                     const allIdxs = [serie.aIdx, ...serie.aDropIdxs, serie.bIdx, ...serie.bDropIdxs];
@@ -3758,11 +3773,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                     return (
                       <div
                         key={localIdx}
-                        className={`rounded-xl p-2.5 border transition-all ${
+                        className={`rounded-xl px-2.5 py-1.5 border transition-all ${
                           allDone ? 'bg-success/15 border-success/40' : 'bg-secondary/40 border-transparent'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1.5">
+                        <div className="flex items-center justify-between">
                           <span className="text-[11px] font-semibold text-muted-foreground">Série {localIdx + 1}</span>
                           <div className="flex items-center gap-1">
                             <button
@@ -3791,7 +3806,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                         ].map(row => (
                           <div key={row.role}>
                             {renderLastTime(row.name, localIdx, row.idx)}
-                            <div className="flex items-center gap-2 py-1">
+                            <div className="flex items-center gap-2">
                               <span className="text-[10px] font-bold text-muted-foreground w-4">{row.role}</span>
                               <button
                                 onClick={() => { setHistoryExercise(row.name); setMode('history'); }}
@@ -3834,6 +3849,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                               <span className="text-muted-foreground text-xs">×</span>
                               <input
                                 type="number"
+                                inputMode="numeric"
                                 value={repsDraft[row.idx] ?? (sets[row.idx].reps || '')}
                                 onChange={e => updateSet(row.idx, 'reps', e.target.value)}
                                 onFocus={e => e.target.select()}
@@ -3846,7 +3862,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                               />
                               <span className="text-[10px] text-muted-foreground -ml-1 shrink-0">{repsUnit(sets[row.idx])}</span>
                             </div>
-                            {row.templateEx && renderTagChips(row.templateEx, 'mb-2')}
                             {row.dropIdxs.map((dropIdx, dropI) => (
                               <div key={dropIdx} className="flex items-center gap-2 py-1 ml-4">
                                 <span className="text-[10px] font-bold text-accent-blue w-4">Δ</span>
@@ -3865,6 +3880,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                                 <span className="text-muted-foreground text-xs">×</span>
                                 <input
                                   type="number"
+                                  inputMode="numeric"
                                   value={repsDraft[dropIdx] ?? (sets[dropIdx].reps || '')}
                                   onChange={e => updateSet(dropIdx, 'reps', e.target.value)}
                                   onFocus={e => e.target.select()}
@@ -4149,6 +4165,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                               <span className="text-muted-foreground text-[10px] shrink-0 whitespace-nowrap">kg ×</span>
                               <input
                                 type="number"
+                                inputMode="numeric"
                                 value={repsDraft[globalIdx] ?? (sets[globalIdx].reps || '')}
                                 onChange={e => updateSet(globalIdx, 'reps', e.target.value)}
                                 onFocus={e => e.target.select()}
