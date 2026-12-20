@@ -1,12 +1,15 @@
 import { cloudAccountsAvailable, cloudConfig, getSupabase } from './client';
 import { createCloudAccountService, type CloudAccountService } from './account';
 import { browserStorage } from './syncState';
+import { readAppVersion } from '../appVersion';
+import { currentChannel } from '../appChannel';
 
 // Un seul service de compte pour toute l'appli (page du compte + envoi automatique) : ils partagent ainsi
 // la file « un envoi à la fois ».
 export const AUTH_STORAGE_KEY = 'fitness-tracker-cloud-auth';
 
-const appVersion = () => (typeof document === 'undefined' ? undefined : document.querySelector('meta[name="app-version"]')?.getAttribute('content') ?? undefined);
+// Version notée sur le compte, dans la forme que Lisa lit : « 2.P.N » en production, « 2.N » sur dev (src/lib/appVersion.ts).
+const appVersion = () => (typeof document === 'undefined' ? undefined : readAppVersion(currentChannel()) || undefined);
 
 let shared: CloudAccountService | null = null;
 

@@ -7,7 +7,7 @@ import {
   segmentLabel, rpeLabel, modeLabel, activeFilterCount, tileRows, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
   type TileKind, type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
-import { latestVersion, isOutdated } from '@/lib/adminHabits';
+import { latestVersion, isOutdated, displayVersion as dv } from '@/lib/adminHabits';
 import { usageLabel as featureLabel, SCREEN_LABELS } from '@/lib/usageFeatures';
 import { RPE_LEVELS } from '@/lib/rpeLevel';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -147,7 +147,7 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
           <Pill segment={s.segment} />
         </div>
         <p className="mt-0.5 break-all text-xs text-muted-foreground">{p.email}</p>
-        <p className={`mt-1 text-xs font-medium ${late ? 'text-warning' : 'text-foreground'}`}>App : {p.appVersion ? `v${p.appVersion}` : 'version inconnue'}{late && p.appVersion ? ` · en retard (dernière : v${latest})` : p.appVersion && latest ? ' · à jour' : ''}</p>
+        <p className={`mt-1 text-xs font-medium ${late ? 'text-warning' : 'text-foreground'}`}>App : {p.appVersion ? `v${dv(p.appVersion)}` : 'version inconnue'}{late && p.appVersion ? ` · en retard (dernière : v${latest})` : p.appVersion && latest ? ' · à jour' : ''}</p>
         <p className="mt-1 text-xs text-muted-foreground">Inscrit le {formatDay(p.createdAt)} ({s.accountAgeDays === 0 ? 'aujourd’hui' : `il y a ${plural(s.accountAgeDays, 'jour')}`})</p>
         <p className="mt-2 text-[11px] text-muted-foreground">{SEGMENTS.find((x) => x.value === s.segment)!.label} : {SEGMENTS.find((x) => x.value === s.segment)!.help}.</p>
       </div>
@@ -238,7 +238,7 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
         <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Compte et sauvegarde</summary>
         <div className="divide-y divide-border border-t border-border">
           <Line label="E-mail">{p.email}</Line>
-          <Line label="Version" warn={late}>{p.appVersion ? `v${p.appVersion}` : 'inconnue'}{late && p.appVersion && ` · en retard (dernière : v${latest})`}</Line>
+          <Line label="Version" warn={late}>{p.appVersion ? `v${dv(p.appVersion)}` : 'inconnue'}{late && p.appVersion && ` · en retard (dernière : v${latest})`}</Line>
           <Line label="Sauvegarde" warn={saveStatus(p) === 'à vérifier'}>{saveStatus(p)}</Line>
           <Line label="Dernière sauvegarde">{formatWhen(p.lastSyncAt)}</Line>
         </div>
@@ -292,7 +292,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
   // Version de chacun : les retards d'abord, puis les versions inconnues, puis les personnes à jour.
   const versionRank = (p: AdminPerson) => (behind.includes(p) ? 0 : !p.appVersion ? 1 : 2);
   const versionRows = () => [...all].sort((a, b) => versionRank(a.person) - versionRank(b.person)).map((s) => ({
-    s, detail: !s.person.appVersion ? 'version inconnue (app jamais ouverte avec le compte)' : `v${s.person.appVersion} · ${behind.includes(s.person) ? 'en retard' : 'à jour'}`,
+    s, detail: !s.person.appVersion ? 'version inconnue (app jamais ouverte avec le compte)' : `v${dv(s.person.appVersion)} · ${behind.includes(s.person) ? 'en retard' : 'à jour'}`,
   }));
   const popupRows = !popup ? [] : popup.kind === 'version' ? versionRows() : tileRows(popup.kind, all, today);
   const tileDialog = popup && (
@@ -352,7 +352,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
           <Tile kind="decroche" f={{ segment: 'decroche' }} n={everyone.segments.find((x) => x.value === 'decroche')!.count} color={everyone.segments.find((x) => x.value === 'decroche')!.count ? 'text-warning' : 'text-success'} label="décrochent" sub="rien depuis 14 jours ou plus" />
           <Tile kind="active30" f={{ quick: 'active30' }} n={everyone.sessions30d} color="text-accent-blue" label="séances sur 30 jours" sub={<>30 jours d’avant : {everyone.sessionsPrev30d} <Trend now={everyone.sessions30d} before={everyone.sessionsPrev30d} /> · {plural(all.filter((x) => x.sessions30d > 0).length, 'personne')}</>} />
           <Tile kind="version" f={{}} className="col-span-2" n={`${people.length - behind.length - unknownVersion}/${people.length}`} color={behind.length + unknownVersion ? 'text-warning' : 'text-success'} label="sur la dernière version"
-            sub={latest ? `v${latest}${behind.length ? ` · ${behind.length} en retard` : ''}${unknownVersion ? ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''}` : ''}` : 'aucune version connue'} />
+            sub={latest ? `v${dv(latest)}${behind.length ? ` · ${behind.length} en retard` : ''}${unknownVersion ? ` · ${unknownVersion} inconnue${unknownVersion > 1 ? 's' : ''}` : ''}` : 'aucune version connue'} />
         </div>
         {(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && (
           <p className="px-1 text-xs text-warning">
@@ -427,7 +427,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
                   <span className="mt-0.5 block text-muted-foreground">
                     {s.lastSession ? `dernière séance ${agoDays(s.daysSinceLast)}` : s.person.sessionsTotal > 0 ? 'dernière séance il y a plus de 4 mois' : 'aucune séance'} · {s.sessions30d} sur 30 j <Trend now={s.sessions30d} before={s.sessionsPrev30d} />
                   </span>
-                  <span className="block text-muted-foreground">{modeLabel(s.mode)}{!s.modeChosen && ' (défaut)'} · {plural(s.person.opens30d, 'ouverture')} sur 30 j · <span className={isOutdated(s.person.appVersion, latest) && s.person.appVersion ? 'text-warning' : ''}>{s.person.appVersion ? `v${s.person.appVersion}` : 'version ?'}</span></span>
+                  <span className="block text-muted-foreground">{modeLabel(s.mode)}{!s.modeChosen && ' (défaut)'} · {plural(s.person.opens30d, 'ouverture')} sur 30 j · <span className={isOutdated(s.person.appVersion, latest) && s.person.appVersion ? 'text-warning' : ''}>{s.person.appVersion ? `v${dv(s.person.appVersion)}` : 'version ?'}</span></span>
                 </span>
                 <WeekBars weeks={s.weeks8} />
                 <span aria-hidden="true" className="text-muted-foreground">›</span>
@@ -504,7 +504,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
                 {errors.groups.map((e) => (
                   <div key={e.message} className="flex flex-col gap-1 px-4 py-3">
                     <p className="break-words font-medium text-foreground">{e.message}</p>
-                    <p className="text-muted-foreground">{e.times} fois · {e.people.join(', ')} · dernière : {formatWhen(e.lastSeen)}{e.versions.length > 0 && ` · v${e.versions.join(', v')}`}</p>
+                    <p className="text-muted-foreground">{e.times} fois · {e.people.join(', ')} · dernière : {formatWhen(e.lastSeen)}{e.versions.length > 0 && ` · v${e.versions.map(dv).join(', v')}`}</p>
                   </div>
                 ))}
               </div>
