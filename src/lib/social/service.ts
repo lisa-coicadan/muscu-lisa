@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
 import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
+import { trackUsage } from '../usageLog';
 
 type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'> & Partial<Pick<SupabaseClient, 'functions'>>;
 const must = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw r.error; return r.data; };
@@ -95,7 +96,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
   }
 
   const actions: SocialActions = {
-    async ask(userId) { const { c, id } = await mine(); must(await c.from('friendships').insert({ user_a: id, user_b: userId })); void notify(c, { kind: 'request', to: userId }); },
+    async ask(userId) { const { c, id } = await mine(); must(await c.from('friendships').insert({ user_a: id, user_b: userId })); void notify(c, { kind: 'request', to: userId }); trackUsage('feature_use', 'friend_request'); },
     async accept(userId) { const { c, id } = await mine(); must(await c.from('friendships').update({ accepted: true }).eq('user_a', userId).eq('user_b', id)); },
     // Refuser, annuler ou retirer : la ligne disparaît, quel que soit le sens.
     async remove(userId) {
@@ -109,11 +110,13 @@ export function createSocialService(getClient: () => Promise<Client>) {
       if (post.likedBy.includes(id)) { must(await c.from('likes').delete().match(row)); return; }
       must(await c.from('likes').insert(row));
       void notify(c, { kind: 'like', postUser: post.userId, postId: post.id });
+      trackUsage('feature_use', 'friend_like');
     },
     async comment(post, text) {
       const { c, id } = await mine();
       must(await c.from('comments').insert({ post_user: post.userId, post_id: post.id, user_id: id, body: text.slice(0, 500) }));
       void notify(c, { kind: 'comment', postUser: post.userId, postId: post.id });
+      trackUsage('feature_use', 'friend_comment');
     },
     async removeComment(_post, comment) {
       const { c } = await mine();
@@ -123,6 +126,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       const { c, id } = await mine();
       must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: text.slice(0, 300), reply_to: replyTo ?? null }));
       void notify(c, { kind: 'motivation', to: userId });
+      trackUsage('feature_use', 'friend_motivate');
     },
     async bell(userId, on) {
       const { c, id } = await mine();

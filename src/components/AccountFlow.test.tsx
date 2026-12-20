@@ -438,7 +438,7 @@ describe('parcours de compte', () => {
     userId: 'u', email: 'u@ex.fr', pseudo: 'U', createdAt: '2026-10-01T10:00:00Z', appVersion: '2.43', lastSeenAt: '2026-12-19T18:00:00Z',
     lastSyncAt: '2026-12-19T19:00:00Z', importCompletedAt: '2026-10-01T10:05:00Z', declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0,
     mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [], programs: [], exercises30d: [],
-    opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0,
+    opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0,
     ...over,
   });
   const peopleData = () => ({ today: '2026-12-20', people: [

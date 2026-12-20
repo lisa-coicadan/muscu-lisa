@@ -1,5 +1,5 @@
 import { onTarget } from '@/lib/notifOpen';
-import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import NotifPrompt from '@/components/friends/NotifPrompt';
 import { AppData, SessionLog, CardioSession, PlannedSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
@@ -22,6 +22,7 @@ import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
 import { advancedSections } from '@/lib/settingsSections';
 import { trackUsage, setUsageLogEnabled } from '@/lib/usageLog';
+import { sessionFeatures } from '@/lib/usageFeatures';
 
 
 const Index = () => {
@@ -58,7 +59,14 @@ const Index = () => {
   // Journal d'usage (comptes seulement, jamais en démo) : ouverture de l'appli et onglet consulté.
   useEffect(() => { setUsageLogEnabled(!isDemoMode); }, [isDemoMode]);
   useEffect(() => { trackUsage('app_open'); }, []);
-  useEffect(() => { trackUsage('tab_view', ['calendrier', 'seance', 'stats', 'amis', 'moi'][activeTab]); }, [activeTab]);
+  // L'onglet affiché au lancement n'est pas compté : seul un vrai changement d'onglet l'est (sinon « Séance » était gonflé).
+  const firstTab = useRef(true);
+  useEffect(() => {
+    if (firstTab.current) { firstTab.current = false; return; }
+    trackUsage('tab_view', ['calendrier', 'seance', 'stats', 'amis', 'moi'][activeTab]);
+  }, [activeTab]);
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
   useEffect(() => {
     if (isDemoMode) return;
@@ -109,6 +117,7 @@ const Index = () => {
 
   const handleSaveSession = useCallback((session: SessionLog) => {
     trackUsage('session_saved');
+    for (const f of sessionFeatures(session, dataRef.current.workoutTypes)) trackUsage('feature_use', f);
     setData(prev => ({
       ...prev,
       sessions: [...prev.sessions, session],
@@ -164,6 +173,10 @@ const Index = () => {
   }, []);
 
   const handleUpdateData = useCallback((partial: Partial<AppData>) => {
+    const before = dataRef.current;
+    if (partial.bodyWeightLogs && partial.bodyWeightLogs.length > (before.bodyWeightLogs?.length ?? 0)) trackUsage('feature_use', 'weigh_in');
+    if (partial.weeklyGoal != null && partial.weeklyGoal !== before.weeklyGoal) trackUsage('feature_use', 'goal_change');
+    if (partial.cardioSessions && partial.cardioSessions.length > (before.cardioSessions?.length ?? 0)) trackUsage('feature_use', 'cardio_saved');
     setData(prev => ({ ...prev, ...partial }));
   }, []);
 

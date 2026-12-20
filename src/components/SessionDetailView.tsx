@@ -89,6 +89,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
   const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
   const [showConfirm, setShowConfirm] = useState(false);
+  useEffect(() => { trackUsage('screen_view', 'session_detail'); }, [session.id]); // journal d'usage
   const resolveMethod = useMemo(() => buildSetMethodResolver(data.workoutTypes), [data.workoutTypes]);
   const [editing, setEditing] = useState(false);
   useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);

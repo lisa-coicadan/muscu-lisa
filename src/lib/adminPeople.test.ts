@@ -11,7 +11,7 @@ const person = (over: Partial<AdminPerson> = {}): AdminPerson => ({
   userId: 'u', email: 'u@ex.fr', pseudo: 'U', createdAt: `${shift(100)}T10:00:00Z`, appVersion: '2.43', lastSeenAt: null,
   lastSyncAt: null, importCompletedAt: null, declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0,
   mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [], programs: [], exercises30d: [],
-  opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0,
+  opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0,
   ...over,
 });
 const days = (...ago: number[]) => ago.map((n) => ({ d: shift(n), min: 60, sets: 18 }));
@@ -133,8 +133,23 @@ describe('adminPeople : inscriptions, taux, lecture SQL, exemple', () => {
       opens_30d: 11, tabs_30d: { stats: '5' }, features_30d: [], sessions_started_30d: 4, sessions_saved_30d: 3, sessions_abandoned_30d: 1,
     }] });
     expect(r.today).toBe('2026-12-20');
-    expect(r.people[0]).toMatchObject({ userId: 'x', mode: null, rpeLevel: 'best', forceExercises: ['Squat'], opens30d: 11, tabs30d: { stats: 5 }, started30d: 4, abandoned30d: 1 });
+    expect(r.people[0]).toMatchObject({ userId: 'x', mode: null, rpeLevel: 'best', forceExercises: ['Squat'], opens30d: 11, tabs30d: { stats: 5 }, started30d: 4 });
+    // Ancienne fonction SQL : son « abandon » (règle des 6 heures) devient « sans suite ».
+    expect(r.people[0]).toMatchObject({ abandoned30d: 0, unfinished30d: 1, resumes30d: 0, screens30d: {} });
     expect(parseAdminPeople(null).people).toEqual([]);
+  });
+
+  it('lit les champs des lots 2 et 3 (retours, écrans, abandons, brouillons)', () => {
+    const r = parseAdminPeople({ today: '2026-12-20', people: [{
+      user_id: 'y', created_at: '2026-12-01T10:00:00Z', opens_30d: 9, resumes_30d: 4, screens_30d: { summary: 3, history: '2' },
+      sessions_abandoned_30d: 2, sessions_unfinished_30d: 1, sessions_drafted_30d: 3, sessions_resumed_30d: 2,
+      features_30d: [{ name: 'feature_use', detail: 'warmup', count: 5 }],
+    }] });
+    expect(r.people[0]).toMatchObject({ opens30d: 9, resumes30d: 4, screens30d: { summary: 3, history: 2 }, abandoned30d: 2, unfinished30d: 1, drafted30d: 3, resumed30d: 2 });
+    const g = groupStats([summarize(r.people[0], '2026-12-20'), summarize(person({ screens30d: { summary: 1 } }), '2026-12-20')]);
+    expect(g.screens[0]).toEqual({ value: 'summary', people: 2, views: 4 });
+    expect(g.features[0]).toMatchObject({ name: 'feature_use', detail: 'warmup', people: 1, count: 5 });
+    expect([g.abandoned30d, g.unfinished30d, g.drafted30d]).toEqual([2, 1, 3]);
   });
 
   it('l’exemple fictif couvre chaque statut sauf « occasionnel » au moins', () => {

@@ -33,7 +33,16 @@ export interface AdminPerson {
   features30d: { name: string; detail: string | null; count: number }[];
   started30d: number;
   saved30d: number;
+  /** « Supprimer la séance » ou brouillon abandonné (noté depuis le 21 décembre). */
   abandoned30d: number;
+  /** Dont retours dans l'app après au moins une minute ailleurs (depuis le 21 décembre). */
+  resumes30d: number;
+  /** Écrans secondaires ouverts (récap, historique d'exercice, réglages de séance, cardio…). */
+  screens30d: Record<string, number>;
+  /** Commencées puis ni enregistrées, ni abandonnées, ni gardées en brouillon dans les 6 heures. */
+  unfinished30d: number;
+  drafted30d: number;
+  resumed30d: number;
 }
 
 export type Segment = 'regulier' | 'occasionnel' | 'decroche' | 'nouveau' | 'jamais';
@@ -206,6 +215,7 @@ export interface GroupStats {
   force: { name: string; people: number }[];
   exercises: { name: string; sets: number; people: number; rpe: number | null }[];
   features: { name: string; detail: string | null; people: number; count: number }[];
+  screens: { value: string; people: number; views: number }[];
   avgSessions30d: number | null;
   avgMinutes: number | null;
   avgSets: number | null;
@@ -216,6 +226,8 @@ export interface GroupStats {
   started30d: number;
   saved30d: number;
   abandoned30d: number;
+  unfinished30d: number;
+  drafted30d: number;
 }
 
 export function groupStats(list: PersonSummary[]): GroupStats {
@@ -243,6 +255,7 @@ export function groupStats(list: PersonSummary[]): GroupStats {
       cur.people += 1; cur.count += f.count; feats.set(k, cur);
     }
   }
+  const screenKeys = [...new Set(list.flatMap((s) => Object.keys(s.person.screens30d ?? {})))];
   const mean = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); const a = avg(v); return a == null ? null : round1(a); };
   const sum = (pick: (s: PersonSummary) => number) => list.reduce((a, s) => a + pick(s), 0);
   return {
@@ -259,6 +272,8 @@ export function groupStats(list: PersonSummary[]): GroupStats {
     exercises: [...ex.values()].sort((a, b) => b.sets - a.sets).slice(0, 12)
       .map((e) => ({ name: e.name, sets: e.sets, people: e.people, rpe: e.rpeSets ? round1(e.rpeSum / e.rpeSets) : null })),
     features: [...feats.values()].sort((a, b) => b.people - a.people || b.count - a.count),
+    screens: screenKeys.map((k) => ({ value: k, people: count((s) => (s.person.screens30d?.[k] ?? 0) > 0), views: sum((s) => s.person.screens30d?.[k] ?? 0) }))
+      .sort((a, b) => b.people - a.people || b.views - a.views),
     avgSessions30d: n ? round1(sum((s) => s.sessions30d) / n) : null,
     avgMinutes: mean(list.map((s) => s.avgMinutes)),
     avgSets: mean(list.map((s) => s.avgSets)),
@@ -269,6 +284,8 @@ export function groupStats(list: PersonSummary[]): GroupStats {
     started30d: sum((s) => s.person.started30d),
     saved30d: sum((s) => s.person.saved30d),
     abandoned30d: sum((s) => s.person.abandoned30d),
+    unfinished30d: sum((s) => s.person.unfinished30d ?? 0),
+    drafted30d: sum((s) => s.person.drafted30d ?? 0),
   };
 }
 
@@ -317,7 +334,12 @@ export function parseAdminPeople(raw: unknown): { today: string; people: AdminPe
       opens30d: num(r.opens_30d), opensPrev30d: num(r.opens_prev_30d), activeDays30d: num(r.active_days_30d),
       tabs30d: Object.fromEntries(Object.entries((r.tabs_30d ?? {}) as Record<string, unknown>).map(([k, v]) => [k, num(v)])),
       features30d: arr(r.features_30d).map((f) => ({ name: String(f.name), detail: f.detail ?? null, count: num(f.count) })),
-      started30d: num(r.sessions_started_30d), saved30d: num(r.sessions_saved_30d), abandoned30d: num(r.sessions_abandoned_30d),
+      started30d: num(r.sessions_started_30d), saved30d: num(r.sessions_saved_30d), abandoned30d: r.sessions_unfinished_30d == null ? 0 : num(r.sessions_abandoned_30d),
+      resumes30d: num(r.resumes_30d),
+      screens30d: Object.fromEntries(Object.entries((r.screens_30d ?? {}) as Record<string, unknown>).map(([k, v]) => [k, num(v)])),
+      // Ancienne fonction SQL (sans ces champs) : les abandons étaient déduits de la règle des 6 heures.
+      unfinished30d: r.sessions_unfinished_30d == null ? num(r.sessions_abandoned_30d) : num(r.sessions_unfinished_30d),
+      drafted30d: num(r.sessions_drafted_30d), resumed30d: num(r.sessions_resumed_30d),
     })),
   };
 }
@@ -333,7 +355,7 @@ export function demoPeople(today: string): AdminPerson[] {
     lastSeenAt: `${shift(today, 1)}T18:00:00Z`, lastSyncAt: `${shift(today, 1)}T19:00:00Z`, importCompletedAt: `${shift(today, 60)}T10:05:00Z`,
     declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0, mode: null, rpeLevel: null, forceExercises: null,
     days: [], cardioDays: [], programs: [], exercises30d: [], opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {},
-    features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0, ...over,
+    features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0, ...over,
   });
   function withDeclared(p: AdminPerson): AdminPerson { return { ...p, declaredSessionCount: p.sessionsTotal + p.cardioTotal }; }
   const every = (step: number, until: number, from = 0, min = 60, sets = 18) =>
@@ -344,17 +366,22 @@ export function demoPeople(today: string): AdminPerson[] {
       programs: [{ name: '5/3/1', total: 70, last30: 12 }, { name: 'Haut du corps', total: 22, last30: 3 }],
       exercises30d: [{ name: 'Squat', sets: 40, rpe: 8.1 }, { name: 'Développé couché', sets: 36, rpe: 8.4 }, { name: 'Tractions', sets: 30, rpe: 7.5 }],
       opens30d: 44, opensPrev30d: 39, activeDays30d: 21, tabs30d: { seance: 40, stats: 18, calendrier: 6, amis: 9, moi: 3 },
-      features30d: [{ name: 'share_image', detail: null, count: 6 }], started30d: 16, saved30d: 15, abandoned30d: 1 }),
+      features30d: [{ name: 'feature_use', detail: 'rest_timer', count: 20 }, { name: 'feature_use', detail: 'warmup', count: 12 }, { name: 'feature_use', detail: 'method_531', count: 12 },
+        { name: 'feature_use', detail: 'rpe', count: 15 }, { name: 'share_image', detail: null, count: 6 }, { name: 'feature_use', detail: 'friend_like', count: 9 }],
+      screens30d: { summary: 15, history: 11, session_detail: 7 }, resumes30d: 18, drafted30d: 2, resumed30d: 2,
+      started30d: 16, saved30d: 15, abandoned30d: 1 }),
     base({ userId: 'demo-theo', pseudo: 'Théo (exemple)', mode: 'simple', days: every(9, 100, 3, 45, 12), sessionsTotal: 25,
       programs: [{ name: 'Full body', total: 25, last30: 3 }], exercises30d: [{ name: 'Squat', sets: 9, rpe: null }, { name: 'Pompes', sets: 9, rpe: null }],
-      opens30d: 8, opensPrev30d: 12, activeDays30d: 5, tabs30d: { seance: 8, calendrier: 2 }, started30d: 5, saved30d: 3, abandoned30d: 2 }),
+      opens30d: 8, opensPrev30d: 12, activeDays30d: 5, tabs30d: { seance: 8, calendrier: 2 }, features30d: [{ name: 'feature_use', detail: 'rest_timer', count: 3 }],
+      screens30d: { summary: 3 }, started30d: 5, saved30d: 3, abandoned30d: 1, unfinished30d: 1 }),
     base({ userId: 'demo-ines', pseudo: 'Inès (exemple)', mode: 'complete', rpeLevel: 'all', forceExercises: ['Squat', 'Tractions lestées'],
       days: every(3, 110, 20, 75, 24), sessionsTotal: 40, programs: [{ name: 'PPL', total: 40, last30: 4 }],
       exercises30d: [{ name: 'Tractions lestées', sets: 12, rpe: 8.8 }], lastSeenAt: `${shift(today, 18)}T09:00:00Z`,
       opens30d: 5, opensPrev30d: 30, activeDays30d: 3, tabs30d: { seance: 5, stats: 4 }, started30d: 3, saved30d: 3 }),
     base({ userId: 'demo-sam', pseudo: 'Sam (exemple)', createdAt: `${shift(today, 5)}T10:00:00Z`, mode: 'simple', rpeLevel: 'none',
       days: [{ d: shift(today, 2), min: 40, sets: 10 }], sessionsTotal: 1, programs: [{ name: 'Débutant', total: 1, last30: 1 }],
-      opens30d: 6, activeDays30d: 4, tabs30d: { seance: 6, amis: 3, moi: 2 }, started30d: 2, saved30d: 1, abandoned30d: 1 }),
+      opens30d: 6, activeDays30d: 4, tabs30d: { seance: 6, amis: 3, moi: 2 }, features30d: [{ name: 'feature_use', detail: 'friend_like', count: 4 }, { name: 'feature_use', detail: 'feeling', count: 1 }],
+      screens30d: { summary: 1 }, started30d: 2, saved30d: 1, abandoned30d: 0, unfinished30d: 1 }),
     base({ userId: 'demo-lou', pseudo: 'Lou (exemple)', appVersion: null, lastSeenAt: null, opens30d: 0 }),
   ];
 }

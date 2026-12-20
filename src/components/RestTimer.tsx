@@ -6,6 +6,7 @@ import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
+import { trackUsageOnce } from '@/lib/usageLog';
 
 interface RestTimerProps {
   defaultSeconds?: number;
@@ -254,6 +255,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   }, []);
 
   const start = () => {
+    trackUsageOnce('feature_use', 'rest_timer'); // journal d'usage : une fois par lancement de l'app
     const runFor = seconds === 0 ? total : seconds;
     if (seconds === 0) setSeconds(total);
     beginCountdown(runFor);

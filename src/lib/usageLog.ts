@@ -51,10 +51,31 @@ export const trackUsage = shared.track;
 export const flushUsage = shared.flush;
 export const setUsageLogEnabled = shared.setEnabled;
 
-/** Envoie ce qui reste quand l'appli passe en arrière-plan (sinon l'ouverture serait perdue). */
-export function startUsageLog(target: Document | undefined = typeof document === 'undefined' ? undefined : document): () => void {
+/** Une seule fois par lancement de l'app (ex. le chrono de repos, qui sert à chaque série). */
+const once = new Set<string>();
+export function trackUsageOnce(name: string, detail?: string) {
+  const key = `${name}|${detail ?? ''}`;
+  if (once.has(key)) return;
+  once.add(key);
+  trackUsage(name, detail);
+}
+
+/** Au-delà de ce temps en arrière-plan, revenir dans l'app compte comme une ouverture (« app_resume »). */
+export const RESUME_AFTER_MS = 60_000;
+
+/**
+ * Envoie ce qui reste quand l'appli passe en arrière-plan (sinon l'ouverture serait perdue), et note un retour
+ * dans l'app après au moins une minute ailleurs : sur iPhone, une PWA rouverte depuis l'arrière-plan ne relance
+ * pas l'app, donc sans cela ces ouvertures n'étaient pas comptées.
+ */
+export function startUsageLog(target: Document | undefined = typeof document === 'undefined' ? undefined : document, now: () => number = Date.now): () => void {
   if (!target) return () => {};
-  const onHide = () => { if (target.visibilityState === 'hidden') flushUsage(); };
-  target.addEventListener('visibilitychange', onHide);
-  return () => target.removeEventListener('visibilitychange', onHide);
+  let hiddenAt: number | null = null;
+  const onChange = () => {
+    if (target.visibilityState === 'hidden') { hiddenAt = now(); flushUsage(); return; }
+    if (hiddenAt != null && now() - hiddenAt >= RESUME_AFTER_MS) trackUsage('app_resume');
+    hiddenAt = null;
+  };
+  target.addEventListener('visibilitychange', onChange);
+  return () => target.removeEventListener('visibilitychange', onChange);
 }

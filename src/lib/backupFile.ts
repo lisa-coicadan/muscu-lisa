@@ -1,5 +1,6 @@
 import { AppData } from './types';
 import { currentChannel } from './appChannel';
+import { trackUsage } from './usageLog';
 
 // Partagé entre SettingsPanel (import depuis Réglages) et SetupWizard (import direct dès
 // l'écran d'accueil, pour sauter l'initialisation quand on a déjà une sauvegarde).
@@ -69,6 +70,7 @@ function downloadFile(file: File): void {
 // toucher (même piège que le partage d'image, voir SessionDetailView.tsx).
 export async function exportBackup(data: AppData, now = new Date()): Promise<ExportOutcome> {
   const file = buildBackupFile(data, now);
+  trackUsage('feature_use', 'export'); // journal d'usage (comptes seulement)
   if (typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

@@ -581,6 +581,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [applied, setApplied] = useState<Record<string, { label: string; weight: number; reps: number }>>({});
   const [ignored, setIgnored] = useState<Record<string, boolean>>({});
   const [adviceOpen, setAdviceOpen] = useState<string | null>(null);
+  // Journal d'usage (comptes seulement) : écrans secondaires ouverts et fenêtre Conseil.
+  useEffect(() => { if (['summary', 'history', 'settings', 'cardio', 'testMaxSetup'].includes(mode)) trackUsage('screen_view', mode); }, [mode]);
+  useEffect(() => { if (adviceOpen) trackUsage('feature_use', 'advice'); }, [adviceOpen]);
   const [programUndo, setProgramUndo] = useState<{ exerciseId: string; reps: number; plan?: PlannedExercise[] } | null>(null);
   const programUndoTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(programUndoTimer.current), []);
@@ -874,6 +877,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const resumeDraftSession = () => {
     const draft = data.draftSession;
     if (!draft) return;
+    trackUsage('session_resume');
     const type = data.workoutTypes.find(t => t.id === draft.workoutTypeId);
     // The workout type itself was deleted since the draft was written — nothing sane to
     // resume into, so just clear the stale draft instead of silently doing nothing.
@@ -902,6 +906,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setDraftDiscardPending(true);
     clearTimeout(draftDiscardTimer.current);
     draftDiscardTimer.current = setTimeout(() => {
+      trackUsage('session_abandon', 'draft_discard');
       setDraftDiscardPending(false);
       onUpdateData({ draftSession: undefined });
     }, 6000);
@@ -3059,8 +3064,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     if (deleteDraft) onUpdateData({ draftSession: undefined });
   };
 
-  const doAbandon = () => leaveSession(true);
-  const leaveAsDraft = () => leaveSession(false);
+  const doAbandon = () => { trackUsage('session_abandon', 'delete'); leaveSession(true); };
+  const leaveAsDraft = () => { trackUsage('session_draft'); leaveSession(false); };
 
   return (
     <>

@@ -7,7 +7,8 @@ import {
   segmentLabel, rpeLabel, modeLabel, activeFilterCount, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
   type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
-import { latestVersion, isOutdated, featureLabel } from '@/lib/adminHabits';
+import { latestVersion, isOutdated } from '@/lib/adminHabits';
+import { usageLabel as featureLabel, SCREEN_LABELS } from '@/lib/usageFeatures';
 import { RPE_LEVELS } from '@/lib/rpeLevel';
 
 interface Props {
@@ -55,7 +56,7 @@ function personFromUser(u: AdminUser): AdminPerson {
     lastSeenAt: u.lastSeenAt, lastSyncAt: u.lastSyncAt, importCompletedAt: u.importCompletedAt, declaredSessionCount: u.declaredSessionCount,
     sessionsTotal: u.cloudSessionCount, cardioTotal: 0, mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [],
     programs: [], exercises30d: [], opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [],
-    started30d: 0, saved30d: 0, abandoned30d: 0,
+    started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0,
   };
 }
 
@@ -162,20 +163,24 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
         </div>
       </Section>
 
-      <Section title="Ouvertures de l’app" help="Chaque lancement de l’app compte, même sans séance. Revenir dans l’app déjà ouverte ne compte pas encore (correction prévue).">
+      <Section title="Ouvertures de l’app" help="Chaque lancement compte, et aussi chaque retour dans l’app après au moins une minute ailleurs (noté depuis le 21 décembre : avant, ces retours n’étaient pas comptés).">
         <div className={group}>
           <Line label="Nombre d’ouvertures (30 j)">{`${p.opens30d} fois`}</Line>
+          <Line label="Dont retours dans l’app déjà ouverte">{`${p.resumes30d} fois`}</Line>
           <Line label="Jours différents avec l’app ouverte">{p.activeDays30d} jour{p.activeDays30d > 1 ? 's' : ''} sur 30</Line>
           <Line label="Ouvertures, 30 jours d’avant">{p.opensPrev30d} <Trend now={p.opens30d} before={p.opensPrev30d} /></Line>
           <Line label="Dernière ouverture">{p.lastSeenAt ? formatWhen(p.lastSeenAt) : 'pas encore notée'}</Line>
         </div>
       </Section>
 
-      <Section title="Séances menées au bout · 30 jours" help="Une séance « abandonnée » a été commencée sans être enregistrée dans les 6 heures. Beaucoup d’abandons = quelque chose gêne pendant la séance.">
+      <Section title="Séances menées au bout · 30 jours" help="« Abandonnées » : la personne a touché « Supprimer la séance » ou abandonné son brouillon. « Sans suite » : commencée, puis ni enregistrée, ni abandonnée, ni gardée en brouillon dans les 6 heures (app fermée, oubli…). Beaucoup d’abandons = quelque chose gêne pendant la séance.">
         <div className={group}>
           <Line label="Commencées">{p.started30d}</Line>
           <Line label="Enregistrées">{p.saved30d}</Line>
           <Line label="Abandonnées" warn={p.abandoned30d > 0}>{p.abandoned30d}</Line>
+          <Line label="Sans suite" warn={p.unfinished30d > 0}>{p.unfinished30d}</Line>
+          <Line label="Gardées en brouillon">{p.drafted30d}</Line>
+          <Line label="Brouillons repris">{p.resumed30d}</Line>
           <Line label="Menées au bout">{completionLabel(p.started30d, p.saved30d)}</Line>
         </div>
       </Section>
@@ -205,10 +210,23 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
         </div>
       </Section>
 
-      <Section title="Écrans ouverts · 30 jours" help="Nombre de fois où chaque onglet a été affiché. L’onglet Séance s’affiche aussi au lancement de l’app : son chiffre est gonflé.">
+      <Section title="Onglets ouverts · 30 jours" help="Nombre de fois où la personne est allée sur chaque onglet. Depuis le 21 décembre, l’onglet affiché au lancement n’est plus compté (avant, Séance était gonflé).">
         <div className={group}>
           {TABS.map((t) => <BarLine key={t.value} label={t.label} value={`${p.tabs30d[t.value] ?? 0} fois`} ratio={tabsTotal ? (p.tabs30d[t.value] ?? 0) / tabsTotal : 0} />)}
-          {p.features30d.map((f) => <Line key={`${f.name}-${f.detail}`} label={featureLabel(f.name, f.detail)}>{`${f.count} fois`}</Line>)}
+        </div>
+      </Section>
+
+      <Section title="Autres écrans · 30 jours" help="Écrans ouverts depuis un onglet : récap de fin de séance, historique d’un exercice, détail d’une séance passée… (noté depuis le 21 décembre).">
+        <div className={group}>
+          {Object.keys(p.screens30d).length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Rien de noté.</p>
+            : Object.entries(p.screens30d).sort((a, b) => b[1] - a[1]).map(([k, n]) => <Line key={k} label={SCREEN_LABELS[k] ?? k}>{`${n} fois`}</Line>)}
+        </div>
+      </Section>
+
+      <Section title="Fonctions utilisées · 30 jours" help="Lues dans chaque séance enregistrée (échauffement, méthodes, RPE, superset…) ou notées au moment où la fonction sert (chrono de repos : une fois par lancement de l’app, Conseil, pesée, export, Amis…). Noté depuis le 21 décembre.">
+        <div className={group}>
+          {p.features30d.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Rien de noté.</p>
+            : p.features30d.map((f) => <Line key={`${f.name}-${f.detail}`} label={featureLabel(f.name, f.detail)}>{`${f.count} fois`}</Line>)}
         </div>
       </Section>
 
@@ -385,8 +403,14 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
           <p className={helpText}>Combien de personnes ont ouvert chaque onglet au moins une fois, et le nombre total d’ouvertures.</p>
           <div className={group}>{g.tabs.map((t) => <BarLine key={t.value} label={t.label} value={`${of(t.people)} · ${t.views} fois`} ratio={t.people / g.people} />)}</div>
 
+          {g.screens.length > 0 && (<>
+            <h3 className={sectionTitle}>Autres écrans · 30 jours</h3>
+            <div className={group}>{g.screens.map((x) => <BarLine key={x.value} label={SCREEN_LABELS[x.value] ?? x.value} value={`${of(x.people)} · ${x.views} fois`} ratio={x.people / g.people} />)}</div>
+          </>)}
+
           {g.features.length > 0 && (<>
-            <h3 className={sectionTitle}>Autres fonctions · 30 jours</h3>
+            <h3 className={sectionTitle}>Fonctions utilisées · 30 jours</h3>
+            <p className={helpText}>Combien de personnes ont utilisé chaque fonction au moins une fois, et combien de fois en tout.</p>
             <div className={group}>{g.features.map((f) => <BarLine key={`${f.name}-${f.detail}`} label={featureLabel(f.name, f.detail)} value={`${of(f.people)} · ${f.count} fois`} ratio={f.people / g.people} />)}</div>
           </>)}
 
@@ -411,7 +435,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
             <Line label="Jours avec l’app ouverte">{g.avgActiveDays30d ?? '—'}</Line>
             <Line label="Durée d’une séance">{g.avgMinutes != null ? `${Math.round(g.avgMinutes)} min` : '—'}</Line>
             <Line label="Séries par séance">{g.avgSets ?? '—'}</Line>
-            <Line label="Séances menées au bout" warn={g.abandoned30d > 0} help="Commencées puis enregistrées (abandonnées : pas enregistrées dans les 6 heures).">{completionLabel(g.started30d, g.saved30d)}</Line>
+            <Line label="Séances menées au bout" warn={g.abandoned30d + g.unfinished30d > 0} help={`Commencées puis enregistrées. Abandonnées : ${g.abandoned30d} ; sans suite (ni enregistrées, ni abandonnées, ni en brouillon dans les 6 heures) : ${g.unfinished30d}.`}>{completionLabel(g.started30d, g.saved30d)}</Line>
           </div>
         </Section>
       )}
