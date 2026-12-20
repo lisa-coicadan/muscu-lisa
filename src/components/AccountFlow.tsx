@@ -1,5 +1,5 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
-import { latestVersion, isOutdated, usagePattern, featureLabel, demoHabits, programsLabel } from '@/lib/adminHabits';
+import { latestVersion, isOutdated, usagePattern, featureLabel, demoHabits } from '@/lib/adminHabits';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
@@ -274,6 +274,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const [adminHabits, setAdminHabits] = useState<UserHabits[] | null>(null);
   const [habitsDemo, setHabitsDemo] = useState(false);
+  const [adminWho, setAdminWho] = useState('all');
   const [adminStats, setAdminStats] = useState<UsageStats | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
   const uploadRunning = useRef(false);
@@ -672,13 +673,21 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const toCheck = users.filter((u) => u.status === 'à vérifier').length;
     const latest = latestVersion(users.map((u) => u.appVersion));
     const behind = users.filter((u) => isOutdated(u.appVersion, latest)).length;
+    const habitsShown = habitsDemo ? demoHabits() : adminHabits ?? [];
+    // Choix de la personne : « tout le monde » ou une seule, pour les cartes, les habitudes et l'usage.
+    const pseudos = Array.from(new Set([...users.map((u) => u.pseudo || '(sans pseudo)'), ...(habitsDemo ? habitsShown.map((h) => h.pseudo) : [])]));
+    const only = (name: string) => adminWho === 'all' || adminWho === name;
     // Mise en page « liste groupée » : titres de section discrets, cartes à rangées séparées par un filet fin,
-    // chiffres alignés à droite. Mêmes informations qu'avant, mieux rangées.
+    // intitulé à gauche et valeur à droite. Mêmes informations qu'avant, mieux rangées.
     const sectionTitle = 'px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground';
     const group = 'glass-card divide-y divide-border text-sm';
-    const row = 'flex items-baseline justify-between gap-3 px-4 py-2.5';
+    const row = 'flex items-baseline justify-between gap-4 px-4 py-2.5';
+    const subRow = 'flex items-baseline justify-between gap-4 py-2 pl-8 pr-4';
     const tile = 'rounded-2xl border border-border bg-card px-3 py-3 text-xs leading-tight text-muted-foreground';
     const tileNumber = 'mb-1 block text-2xl font-bold tabular-nums tracking-tight';
+    const Line = ({ label, children, warn = false }: { label: string; children: React.ReactNode; warn?: boolean }) => (
+      <p className={row}><span className="shrink-0 text-muted-foreground">{label}</span><span className={`text-right ${warn ? 'text-warning' : 'text-foreground'}`}>{children}</span></p>
+    );
     return (
       <Shell title="Espace admin" plain>
         <p className="px-1 text-sm text-muted-foreground">Jamais le contenu des séances.</p>
@@ -693,36 +702,46 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           </p>
         )}
 
-        <ul className="flex flex-col gap-3">
-          {users.map((u) => {
-            const ok = u.status === 'sauvegarde à jour';
-            const late = isOutdated(u.appVersion, latest);
-            const pct = u.declaredSessionCount ? Math.min(100, Math.round((u.cloudSessionCount / u.declaredSessionCount) * 100)) : ok ? 100 : 0;
-            return (
-              <li key={u.userId} className="glass-card overflow-hidden text-sm">
-                <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-3">
-                  <div className="min-w-0">
-                    <p className="text-base font-semibold tracking-tight text-foreground">{u.pseudo || '(sans pseudo)'}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground break-all">{u.email}</p>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="admin-who" className={sectionTitle}>Personne</label>
+          <select id="admin-who" value={pseudos.includes(adminWho) ? adminWho : 'all'} onChange={(e) => setAdminWho(e.target.value)}
+            className="touch-target h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground">
+            <option value="all">Voir tout le monde</option>
+            {pseudos.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
+
+        <section aria-label="Inscrits" className="flex flex-col gap-2">
+          <h2 className={sectionTitle}>Inscrits</h2>
+          <ul className="flex flex-col gap-3">
+            {users.filter((u) => only(u.pseudo || '(sans pseudo)')).map((u) => {
+              const ok = u.status === 'sauvegarde à jour';
+              const late = isOutdated(u.appVersion, latest);
+              const pct = u.declaredSessionCount ? Math.min(100, Math.round((u.cloudSessionCount / u.declaredSessionCount) * 100)) : ok ? 100 : 0;
+              return (
+                <li key={u.userId} className="glass-card overflow-hidden text-sm">
+                  <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-3">
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold tracking-tight text-foreground">{u.pseudo || '(sans pseudo)'}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground break-all">{u.email}</p>
+                    </div>
+                    <p className="shrink-0 flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground">
+                      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
+                    </p>
                   </div>
-                  <p className="shrink-0 flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground">
-                    <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
-                  </p>
-                </div>
-                <div aria-hidden="true" className="mx-4 mb-3 h-1 rounded-full bg-border overflow-hidden"><div className={`h-full rounded-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
-                <div className="divide-y divide-border border-t border-border text-xs text-muted-foreground">
-                  <p className={row}><span>Séances enregistrées : {u.cloudSessionCount}</span></p>
-                  <p className={`${row} ${late ? 'text-warning' : ''}`}>
-                    Version {u.appVersion ? `v${u.appVersion}` : 'inconnue'}{late && ` · en retard (dernière : v${latest})`}
-                  </p>
-                  <p className={row}>Inscrit le {formatWhen(u.createdAt)}</p>
-                  <p className={row}>Dernière ouverture : {u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && <span className="text-foreground"> · {formatAgo(u.lastSeenAt)}</span>}</p>
-                  <p className={row}>Dernière sauvegarde : {formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && <span className="text-foreground"> · {formatAgo(u.lastSyncAt)}</span>}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  <div aria-hidden="true" className="mx-4 mb-3 h-1 rounded-full bg-border overflow-hidden"><div className={`h-full rounded-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
+                  <div className="divide-y divide-border border-t border-border text-xs">
+                    <Line label="Séances enregistrées">{u.cloudSessionCount}</Line>
+                    <Line label="Version" warn={late}>{u.appVersion ? `v${u.appVersion}` : 'inconnue'}{late && ` · en retard (dernière : v${latest})`}</Line>
+                    <Line label="Inscrit le">{formatWhen(u.createdAt)}</Line>
+                    <Line label="Dernière ouverture">{u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && ` · ${formatAgo(u.lastSeenAt)}`}</Line>
+                    <Line label="Dernière sauvegarde">{formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && ` · ${formatAgo(u.lastSyncAt)}`}</Line>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
         {adminHabits && (
           <section aria-label="Habitudes" className="flex flex-col gap-2">
@@ -730,19 +749,29 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             {habitsDemo && <p className="px-1 text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
             {!habitsDemo && adminHabits.length === 0 && <p className="px-1 text-sm text-muted-foreground">Rien d’enregistré pour l’instant.</p>}
             <ul className="flex flex-col gap-3">
-              {(habitsDemo ? demoHabits() : adminHabits).map((h) => (
+              {habitsShown.filter((h) => only(h.pseudo)).map((h) => (
                 <li key={h.pseudo} className="glass-card overflow-hidden text-xs">
-                  <p className="px-4 pt-3.5 pb-2 text-base font-semibold tracking-tight text-foreground">{h.pseudo}{h.appVersion && <span className="text-xs font-normal text-muted-foreground"> · v{h.appVersion}</span>}</p>
-                  <div className="divide-y divide-border border-t border-border text-muted-foreground">
-                    <p className={row}>{h.opens30d} ouverture{h.opens30d > 1 ? 's' : ''} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''} · {usagePattern(h)}</p>
-                    <p className={row}>Séances commencées : {h.sessionsStarted} · enregistrées : {h.sessionsSaved}{h.sessionsAbandoned > 0 && <span className="text-warning"> · abandonnées : {h.sessionsAbandoned}</span>}</p>
-                    <p className={row}>Programmes : {programsLabel(h.programs)}</p>
-                    {h.features.length > 0 && <p className={row}>{h.features.map((f) => `${featureLabel(f.name, f.detail)} ×${f.count}`).join(' · ')}</p>}
+                  <p className="px-4 pt-3.5 pb-2.5 text-base font-semibold tracking-tight text-foreground">{h.pseudo}</p>
+                  <div className="divide-y divide-border border-t border-border">
+                    <Line label="Mode">{h.mode === 'simple' ? 'Simple' : h.mode === 'complete' ? 'Complet' : 'inconnu'}</Line>
+                    <Line label="Ouvertures">{h.opens30d} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''}</Line>
+                    <Line label="Habitude">{usagePattern(h)}</Line>
+                    <Line label="Séances commencées">{h.sessionsStarted}</Line>
+                    <Line label="Séances enregistrées">{h.sessionsSaved}</Line>
+                    {h.sessionsAbandoned > 0 && <Line label="Séances abandonnées" warn>{h.sessionsAbandoned}</Line>}
+                    <Line label="Programmes">{h.programs.length === 0 ? 'aucun' : h.programs.length}</Line>
+                    {h.programs.map((p) => (
+                      <p key={p.name} className={subRow}><span className="text-muted-foreground">{p.name}</span><span className="text-right text-foreground">{p.sessions} séance{p.sessions > 1 ? 's' : ''}</span></p>
+                    ))}
+                    {h.features.length > 0 && <p className="px-4 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fonctions utilisées</p>}
+                    {h.features.map((f) => (
+                      <p key={`${f.name}-${f.detail}`} className={subRow}><span className="text-muted-foreground">{featureLabel(f.name, f.detail)}</span><span className="text-right text-foreground">×{f.count}</span></p>
+                    ))}
                   </div>
                 </li>
               ))}
             </ul>
-            <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => setHabitsDemo((v) => !v)}>{habitsDemo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}</button>
+            <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => { setHabitsDemo((v) => !v); setAdminWho('all'); }}>{habitsDemo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}</button>
           </section>
         )}
 
@@ -760,8 +789,11 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <div className="flex flex-col gap-1.5">
               <h3 className={sectionTitle}>Par personne</h3>
               <div className={`${group} text-xs`}>
-                {adminStats.people.map((p) => (
-                  <p key={p.pseudo} className={row}><span className="font-medium text-foreground">{p.pseudo}</span><span className="text-right text-muted-foreground">{p.sessions} séance{p.sessions > 1 ? 's' : ''} · {p.sessions30d} sur 30 j · dernière : {p.lastSession ? formatWhen(p.lastSession) : 'jamais'}</span></p>
+                {adminStats.people.filter((p) => only(p.pseudo)).map((p) => (
+                  <div key={p.pseudo} className="flex flex-col gap-0.5 px-4 py-2.5">
+                    <p className="font-medium text-foreground">{p.pseudo}</p>
+                    <p className="text-muted-foreground">{p.sessions} séance{p.sessions > 1 ? 's' : ''} · {p.sessions30d} sur 30 j · dernière : {p.lastSession ? formatWhen(p.lastSession) : 'jamais'}</p>
+                  </div>
                 ))}
                 {adminStats.people.length === 0 && <p className={`${row} text-muted-foreground`}>Aucune séance enregistrée.</p>}
               </div>
@@ -774,9 +806,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
                 </div>
               </div>
             )}
-            <p className="px-1 text-xs text-muted-foreground">
-              Mode : {adminStats.modes.map((m) => `${m.mode === 'simple' ? 'Simple' : 'Complet'} ${m.people}`).join(' · ') || '?'} · Versions : {adminStats.versions.map((v) => `${v.version} (${v.people})`).join(', ') || '?'}
-            </p>
           </section>
         )}
 
@@ -801,7 +830,6 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       </Shell>
     );
   }
-
   if (view === 'ready') return null;
 
   if (view === 'privacy') {

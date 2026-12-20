@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsTab from './AccountFlow';
 import { CONSENT_TEXT, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
@@ -472,7 +472,9 @@ describe('parcours de compte', () => {
     expect(usage).toHaveTextContent('9 séances');
     expect(usage).not.toHaveTextContent('Programmes'); // noms de programmes retirés à la demande de Lisa
     expect(usage).toHaveTextContent('Squat');
-    expect(usage).toHaveTextContent('Simple 1 · Complet 2');
+    // versions et modes ne sont plus résumés ici : la version est sur chaque carte, le mode dans les habitudes de chacun
+    expect(usage).not.toHaveTextContent('Versions');
+    expect(usage).not.toHaveTextContent('Simple 1');
     const errors = screen.getByRole('region', { name: 'Erreurs' });
     expect(errors).toHaveTextContent('TypeError: x is undefined');
     expect(errors).toHaveTextContent('3 fois · Marie');
@@ -501,7 +503,7 @@ describe('parcours de compte', () => {
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
-    expect(await screen.findByText('Ami')).toBeInTheDocument();
+    expect(within(await screen.findByRole('region', { name: 'Inscrits' })).getByText('Ami')).toBeInTheDocument();
     expect(screen.getByText('sauvegarde à jour')).toBeInTheDocument();
     expect(screen.getByText('ami@ex.fr')).toBeInTheDocument();
   });
@@ -515,24 +517,41 @@ describe('parcours de compte', () => {
         pseudo: 'Neuve', appVersion: '1.130', accountAgeDays: 12, lastSeen: '2026-12-18T10:00:00Z', opens30d: 10, activeDays30d: 6,
         weekdays: { '2': 5 }, hours: { '18': 6 }, features: [{ name: 'tab_view', detail: 'stats', count: 4 }],
         sessionsStarted: 5, sessionsSaved: 4, sessionsAbandoned: 1,
-        programs: [{ name: '5/3/1', sessions: 9 }, { name: 'Full body', sessions: 2 }],
+        programs: [{ name: '5/3/1', sessions: 9 }, { name: 'Full body', sessions: 2 }], mode: 'simple',
       }] }),
     });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
     expect(await screen.findByText('Dernière version : v1.130 · 2 personnes en retard')).toBeInTheDocument();
-    expect(screen.getByText('Version v1.130')).toBeInTheDocument();
-    expect(screen.getByText(/Version v1\.99 · en retard \(dernière : v1\.130\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Version inconnue · en retard/)).toBeInTheDocument();
+    const inscrits = screen.getByRole('region', { name: 'Inscrits' });
+    const cardOf = (pseudo: string) => within(inscrits).getByText(pseudo).closest('li') as HTMLElement;
+    expect(cardOf('Neuve')).toHaveTextContent('Versionv1.130');
+    expect(cardOf('Vieille')).toHaveTextContent('Versionv1.99 · en retard (dernière : v1.130)');
+    expect(cardOf('Inconnue')).toHaveTextContent('Versioninconnue · en retard');
     const habits = screen.getByRole('region', { name: 'Habitudes' });
-    expect(habits).toHaveTextContent('10 ouvertures sur 6 jours · surtout le mardi, vers 18 h');
-    expect(habits).toHaveTextContent('abandonnées : 1');
-    expect(habits).toHaveTextContent('Onglet Stats ×4');
-    expect(habits).toHaveTextContent('Programmes : 2 programmes : 5/3/1 ×9 · Full body ×2');
+    expect(habits).toHaveTextContent('ModeSimple');
+    expect(habits).toHaveTextContent('Ouvertures10 sur 6 jours');
+    expect(habits).toHaveTextContent('Habitudesurtout le mardi, vers 18 h');
+    expect(habits).toHaveTextContent('Séances abandonnées1');
+    expect(habits).toHaveTextContent('Onglet Stats×4');
+    expect(habits).toHaveTextContent('Programmes2');
+    expect(habits).toHaveTextContent('5/3/19 séances');
+    expect(habits).toHaveTextContent('Full body2 séances');
     // un seul nombre de séances (celui du compte), plus de « sur le téléphone »
-    expect(screen.getAllByText('Séances enregistrées : 1')).toHaveLength(3);
+    expect(within(inscrits).getAllByText('Séances enregistrées')).toHaveLength(3);
     expect(screen.queryByText(/sur le téléphone/)).not.toBeInTheDocument();
+    // menu « Personne » : tout le monde par défaut, ou une seule personne (cartes et habitudes)
+    const who = screen.getByLabelText('Personne') as HTMLSelectElement;
+    expect(within(who).getAllByRole('option').map((o) => o.textContent)).toEqual(['Voir tout le monde', 'Neuve', 'Vieille', 'Inconnue']);
+    expect(within(inscrits).getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.change(who, { target: { value: 'Vieille' } });
+    expect(within(inscrits).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(inscrits).getByText('Vieille')).toBeInTheDocument();
+    expect(habits).not.toHaveTextContent('Neuve'); // les habitudes de Neuve sont masquées
+    fireEvent.change(who, { target: { value: 'all' } });
+    expect(within(inscrits).getAllByRole('listitem')).toHaveLength(3);
+    expect(habits).toHaveTextContent('Neuve');
     // faux logs d'exemple : visibles sur demande, clairement signalés, réversibles
     expect(habits).not.toHaveTextContent('(exemple)');
     click('Voir un exemple avec de faux logs');

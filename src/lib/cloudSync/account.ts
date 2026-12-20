@@ -182,6 +182,8 @@ export interface UserHabits {
   sessionsStarted: number; sessionsSaved: number; sessionsAbandoned: number;
   /** Programmes différents de la personne, avec le nombre de séances de chacun (le plus fait en premier). */
   programs: { name: string; sessions: number }[];
+  /** Mode d'utilisation choisi : « simple » ou « complete » (null si la lecture a échoué). */
+  mode: 'simple' | 'complete' | null;
 }
 
 /** Un événement d'usage : un nom court et un détail court, jamais de contenu de séance. */
@@ -500,12 +502,15 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       if (error || !data) return fail('Habitudes indisponibles.');
       const rows = ((data as Record<string, any>).people ?? []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
       // Programmes par personne : un échec ici n'empêche jamais d'afficher le reste.
-      const programsByPseudo = new Map<string, { name: string; sessions: number }[]>();
+      const programsByPseudo = new Map<string, { programs: { name: string; sessions: number }[]; mode: 'simple' | 'complete' }>();
       try {
         const { data: progs, error: progsError } = await c.rpc('admin_user_programs');
         if (!progsError && Array.isArray(progs)) {
           for (const p of progs as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
-            programsByPseudo.set(String(p.pseudo), ((p.programs ?? []) as Record<string, any>[]).map((g) => ({ name: String(g.name), sessions: Number(g.sessions) }))); // eslint-disable-line @typescript-eslint/no-explicit-any
+            programsByPseudo.set(String(p.pseudo), {
+              mode: p.mode === 'simple' ? 'simple' : 'complete',
+              programs: ((p.programs ?? []) as Record<string, any>[]).map((g) => ({ name: String(g.name), sessions: Number(g.sessions) })), // eslint-disable-line @typescript-eslint/no-explicit-any
+            });
           }
         }
       } catch { /* sans importance */ }
@@ -516,7 +521,8 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         weekdays: nums(r.weekdays), hours: nums(r.hours),
         features: ((r.features ?? []) as Record<string, any>[]).map((f) => ({ name: String(f.name), detail: f.detail ?? null, count: Number(f.count) })), // eslint-disable-line @typescript-eslint/no-explicit-any
         sessionsStarted: Number(r.sessions_started ?? 0), sessionsSaved: Number(r.sessions_saved ?? 0), sessionsAbandoned: Number(r.sessions_abandoned ?? 0),
-        programs: programsByPseudo.get(String(r.pseudo)) ?? [],
+        programs: programsByPseudo.get(String(r.pseudo))?.programs ?? [],
+        mode: programsByPseudo.get(String(r.pseudo))?.mode ?? null,
       })));
     }),
     trackEvents: (events) => guard(async (c) => {

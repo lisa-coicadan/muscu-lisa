@@ -45,15 +45,15 @@ export function demoHabits(): UserHabits[] {
       weekdays: { '1': 9, '3': 8, '5': 10, '6': 6 }, hours: { '18': 21, '19': 9, '7': 5 },
       features: [{ name: 'tab_view', detail: 'seance', count: 41 }, { name: 'tab_view', detail: 'stats', count: 17 }, { name: 'share_image', detail: null, count: 6 }, { name: 'tab_view', detail: 'amis', count: 4 }],
       sessionsStarted: 17, sessionsSaved: 16, sessionsAbandoned: 1,
-      programs: [{ name: '5/3/1', sessions: 12 }, { name: 'Haut du corps', sessions: 4 }] },
+      programs: [{ name: '5/3/1', sessions: 12 }, { name: 'Haut du corps', sessions: 4 }], mode: 'complete' },
     { pseudo: 'Théo (exemple)', appVersion: '2.38', accountAgeDays: 25, lastSeen: new Date(Date.now() - 5 * 86_400_000).toISOString(), opens30d: 7, activeDays30d: 5,
       weekdays: { '2': 4, '7': 3 }, hours: { '12': 4, '21': 3 },
       features: [{ name: 'tab_view', detail: 'seance', count: 9 }, { name: 'tab_view', detail: 'calendrier', count: 3 }],
       sessionsStarted: 6, sessionsSaved: 3, sessionsAbandoned: 3,
-      programs: [{ name: 'Full body', sessions: 3 }] },
+      programs: [{ name: 'Full body', sessions: 3 }], mode: 'simple' },
     { pseudo: 'Inès (exemple)', appVersion: null, accountAgeDays: 4, lastSeen: null, opens30d: 1, activeDays30d: 1,
       weekdays: { '4': 1 }, hours: { '20': 1 }, features: [],
-      sessionsStarted: 0, sessionsSaved: 0, sessionsAbandoned: 0, programs: [] },
+      sessionsStarted: 0, sessionsSaved: 0, sessionsAbandoned: 0, programs: [], mode: 'simple' },
   ];
 }
 

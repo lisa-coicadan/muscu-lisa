@@ -17,6 +17,8 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'pseudo', coalesce(nullif(p.pseudo, ''), '(sans pseudo)'),
+    -- Mode d'utilisation choisi : « simple » ou « complete » (une donnée absente vaut Complet).
+    'mode', coalesce((select a.data->>'experienceMode' from public.app_settings a where a.user_id = p.user_id), 'complete'),
     'programs', coalesce((
       select jsonb_agg(jsonb_build_object('name', g.name, 'sessions', g.n) order by g.n desc)
       from (

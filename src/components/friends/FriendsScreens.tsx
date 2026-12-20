@@ -883,7 +883,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return (
           <>
             {!accountSub && <h1 className={`mb-3 font-bold text-foreground ${withMe ? 'text-center text-2xl' : 'text-3xl'}`}>{withMe ? 'Réglages' : 'Mon compte'}</h1>}
-            {!accountReady && !accountSub && rows}
+            {/* Avant que le compte soit prêt, les lignes ont déjà le style et la place qu'elles auront après (même cadre « .onb »),
+                sinon tout se redessine une seconde plus tard avec d'autres couleurs et un léger décalage. */}
+            {!accountReady && !accountSub && (withMe ? <div className="onb mt-3"><div className="pt-2">{rows}</div></div> : rows)}
             {account?.(accountReady ? rows : null)}
           </>
         );
