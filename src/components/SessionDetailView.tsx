@@ -25,6 +25,8 @@ import { isSimpleMode } from '@/lib/experienceMode';
 import { formatRpe } from '@/lib/effort';
 import FeelingPicker from './FeelingPicker';
 import LegacyDifficulty from './LegacyDifficulty';
+import SessionBody from '@/components/SessionBody';
+import { sessionMuscles } from '@/lib/muscles';
 import { describeFeeling, isWeakSession, FeelingRecord } from '@/lib/feeling';
 
 interface SessionDetailViewProps {
@@ -764,6 +766,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           );
         })()}
       </div>
+      <SessionBody muscles={sessionMuscles(session, data)} female={data.gender === 'F'} />
 
       <div className="pj-sec">Exercices</div>
       {(() => {
