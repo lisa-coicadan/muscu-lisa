@@ -20,6 +20,8 @@ export interface PostData {
   at?: number;
   duration?: number;
   reps?: number;
+  /** Séries faites (les paliers de dropset ne comptent pas comme des séries à part). */
+  sets?: number;
   tonnage?: number;
   distanceKm?: number;
   record?: string | null;

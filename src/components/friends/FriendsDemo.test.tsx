@@ -68,6 +68,12 @@ describe('onglet Amis en essai', () => {
     expect((await screen.findAllByText('« Joli »')).length).toBeGreaterThan(0);
   });
 
+  it('le fil compte les séries de chaque séance, plus les répétitions', () => {
+    render(<FriendsDemo />);
+    expect(screen.getAllByText('séries').length).toBeGreaterThan(0);
+    expect(screen.queryByText('répétitions')).not.toBeInTheDocument();
+  });
+
   it('accepter une demande retire le bouton des demandes', () => {
     render(<FriendsDemo />);
     click(/Demandes d’ami/);

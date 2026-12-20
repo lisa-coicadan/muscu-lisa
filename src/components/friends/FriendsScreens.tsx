@@ -434,7 +434,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const PostStats = ({ post }: { post: Post }) => {
     const d = post.data;
     if (d.kind === 'c') return <Stats items={[[d.distanceKm ? `${d.distanceKm} km` : '—', 'distance'], [`${d.duration ?? 0} min`, 'durée']]} />;
-    return <Stats items={[[d.duration ? `${d.duration} min` : '—', 'durée'], [String(d.reps ?? 0), 'répétitions'], [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
+    // Les séries ; une séance publiée par une ancienne version n'a que ses répétitions.
+    const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
+    return <Stats items={[[d.duration ? `${d.duration} min` : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
   };
 
   // Le fil montre les séances du dernier mois, huit au plus ; « Voir tout » ouvre le reste.

@@ -19,7 +19,7 @@ export const DEMO_PINS: Pin[] = [
 ];
 
 const SESSION: PostData = {
-  kind: 'm', title: 'Full body', caption: 'Enfin les 80 au couché', duration: 58, reps: 264, tonnage: 10848,
+  kind: 'm', title: 'Full body', caption: 'Enfin les 80 au couché', duration: 58, reps: 264, sets: 22, tonnage: 10848,
   record: 'Développé couché', skipped: 1, muscles: { Pectoraux: 5, Triceps: 2.5, Épaules: 2.5, Quadriceps: 3, Dos: 1.5 }, female: false, compare: { verdict: 'better', volume: 6, rm: 2 },
   blocks: [
     { items: [{ name: 'Développé couché', equipment: 'Barre', method: '5/3/1', record: true, lines: ['5 reps à 60 kg', '3 reps à 70 kg', '3 reps à 80 kg'], pct: 4 }] },
@@ -77,7 +77,7 @@ function initial(now: Date): SocialModel {
         { userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
       ] },
       { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
-      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, tonnage: 7400, compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }] },
+      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }] },
     ],
     notes: [
       { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },

@@ -108,6 +108,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     caption: session.friendCaption?.trim().slice(0, 300) || undefined,
     duration: session.duration,
     reps: sets.filter((s) => !s.timed).reduce((n, s) => n + s.reps, 0),
+    sets: sets.filter((s) => !s.dropSetStage).length,
     tonnage: Math.round(tonnage),
     record,
     compare,

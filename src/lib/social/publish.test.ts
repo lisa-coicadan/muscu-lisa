@@ -19,6 +19,11 @@ describe('ce qui est publié aux amis', () => {
     expect(Object.keys(buildStats(data))).not.toContain('icon');
   });
 
+  it('compte les séries faites, sans compter un palier de dropset comme une série à part', () => {
+    const session = { ...data.sessions[1], sets: [set(), set(), set({ completed: false }), set({ reps: 8, weight: 60 }), set({ reps: 6, weight: 40, dropSetStage: 1 })] };
+    expect(sessionPost(session, { ...data, sessions: [session] }).sets).toBe(3);
+  });
+
   it('jamais de notes, ressenti, RPE ni poids du corps', () => {
     const text = JSON.stringify([buildPosts(data), buildStats(data)]);
     expect(text).not.toMatch(/genou|fragile|feeling|difficulty|rpe|61\.7|61,7/i);
