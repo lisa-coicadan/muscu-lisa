@@ -8,6 +8,7 @@ import { checkAllSent } from './leave';
 import { canStartAccount, hasContent, computePlan } from './plan';
 import { countOf, snapshotOf, type CloudSource } from './cloudData';
 import { createRestReader, type RestReader } from './restReader';
+import { parseAdminPeople, type AdminPerson } from '../adminPeople';
 
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
@@ -241,6 +242,8 @@ export interface CloudAccountService {
   adminUsageStats(): Promise<Result<UsageStats>>;
   adminErrorLog(): Promise<Result<ErrorLog>>;
   adminUserHabits?(): Promise<Result<UserHabits[]>>;
+  /** Espace admin : chiffres bruts par personne (fonction admin_people), calculés ensuite par src/lib/adminPeople.ts. */
+  adminPeople?(): Promise<Result<{ today: string; people: AdminPerson[] }>>;
   /** Journal d'usage : envoie des événements, et note la version actuelle de l'appli sur le profil. */
   trackEvents?(events: UsageEvent[]): Promise<Result>;
   /** Enregistre une erreur au nom du compte connecté (échoue sans bruit : un journal ne doit jamais gêner l'app). */
@@ -496,6 +499,11 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         groups: list('groups').map((g) => ({ message: String(g.message), times: Number(g.times), people: (g.people ?? []) as string[], lastSeen: String(g.last_seen), versions: (g.versions ?? []) as string[] })),
         recent: list('recent').map((r) => ({ createdAt: String(r.created_at), pseudo: String(r.pseudo), appVersion: r.app_version ?? null, screen: r.screen ?? null, message: String(r.message), userAgent: String(r.user_agent ?? '') })),
       });
+    }),
+    adminPeople: () => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_people');
+      if (error || !data) return fail('Détails indisponibles.');
+      return ok(parseAdminPeople(data));
     }),
     adminUserHabits: () => guard(async (c) => {
       const { data, error } = await c.rpc('admin_user_habits');

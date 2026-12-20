@@ -433,31 +433,118 @@ describe('parcours de compte', () => {
     expect(svc.deleteAccount).not.toHaveBeenCalled();
   });
 
-  it('espace admin : tri par dernière sauvegarde, avec « il y a »', async () => {
-    const user = (n: string, lastSyncAt: string | null) => ({ userId: n, email: `${n}@ex.fr`, pseudo: n, createdAt: '2026-01-01T10:00:00Z', importCompletedAt: '2026-01-01T10:05:00Z', lastSyncAt, declaredSessionCount: 1, cloudSessionCount: 1 });
+  // Espace admin : une personne telle que la renvoie admin_people (voir src/lib/adminPeople.ts).
+  const adminPerson = (over: Record<string, unknown>) => ({
+    userId: 'u', email: 'u@ex.fr', pseudo: 'U', createdAt: '2026-10-01T10:00:00Z', appVersion: '2.43', lastSeenAt: '2026-12-19T18:00:00Z',
+    lastSyncAt: '2026-12-19T19:00:00Z', importCompletedAt: '2026-10-01T10:05:00Z', declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0,
+    mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [], programs: [], exercises30d: [],
+    opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0,
+    ...over,
+  });
+  const peopleData = () => ({ today: '2026-12-20', people: [
+    adminPerson({ userId: 'm', pseudo: 'Marie', email: 'marie@ex.fr', mode: 'simple', sessionsTotal: 30, declaredSessionCount: 30,
+      days: ['2026-12-19', '2026-12-12', '2026-12-05', '2026-11-28'].map((d) => ({ d, min: 50, sets: 15 })),
+      tabs30d: { seance: 9, stats: 3 }, opens30d: 12, activeDays30d: 8, started30d: 5, saved30d: 4, abandoned30d: 1,
+      programs: [{ name: 'Full body', total: 30, last30: 4 }], exercises30d: [{ name: 'Squat ', sets: 12, rpe: null }] }),
+    adminPerson({ userId: 'p', pseudo: 'Paul', mode: 'complete', rpeLevel: 'all', forceExercises: ['Squat', 'Dips lestés'], sessionsTotal: 8, declaredSessionCount: 8,
+      days: [{ d: '2026-11-20', min: 70, sets: 20 }], tabs30d: { seance: 2 }, opens30d: 2, activeDays30d: 2,
+      exercises30d: [{ name: 'Squat', sets: 6, rpe: 8.5 }] }),
+    adminPerson({ userId: 'n', pseudo: 'Nina', createdAt: '2026-12-15T10:00:00Z', declaredSessionCount: 3, sessionsTotal: 1 }),
+  ] });
+
+  it('espace admin : visible seulement pour une administratrice ; sans les détails, la liste des inscrits s’ouvre quand même', async () => {
+    const plain = signedIn();
+    const { unmount } = render(<FriendsTab data={dataWith(2)} service={plain} />);
+    await screen.findByText('Léa');
+    expect(screen.queryByRole('button', { name: 'Espace admin' })).not.toBeInTheDocument();
+    unmount();
     const svc = signedIn({
       isAdmin: async () => true,
-      adminListUsers: async () => ({ ok: true, value: [user('jamais', null), user('vieux', new Date(Date.now() - 3 * 86_400_000 - 1000).toISOString()), user('recent', new Date(Date.now() - 2 * 3_600_000 - 1000).toISOString())] }),
+      adminListUsers: async () => ({ ok: true, value: [{ userId: 'u2', email: 'ami@ex.fr', pseudo: 'Ami', createdAt: '2026-12-01T10:00:00Z', importCompletedAt: '2026-12-01T10:05:00Z', lastSyncAt: '2026-12-02T10:00:00Z', declaredSessionCount: 5, cloudSessionCount: 5, appVersion: null, lastSeenAt: null }] }),
     });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    const list = await screen.findByRole('region', { name: 'Personnes' });
+    expect(within(list).getByText('Ami')).toBeInTheDocument();
+    expect(screen.getByText(/Détails indisponibles/)).toBeInTheDocument();
+  });
+
+  it('espace admin : coup d’œil, nouveaux inscrits, liste triée par dernière séance avec statut', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
-    const rows = await screen.findAllByRole('listitem');
-    expect(rows.map((r) => r.querySelector('p')!.textContent)).toEqual(['recent', 'vieux', 'jamais']);
-    expect(rows[0]).toHaveTextContent('il y a 2 heures');
-    expect(rows[1]).toHaveTextContent('il y a 3 jours');
+    const glance = await screen.findByRole('region', { name: 'En un coup d’œil' });
+    expect(glance).toHaveTextContent('1actifs cette semaine');
+    expect(glance).toHaveTextContent('1réguliers');
+    expect(glance).toHaveTextContent('1décrochent');
+    expect(glance).toHaveTextContent('1 sauvegarde à vérifier');
+    expect(screen.getByRole('region', { name: 'Nouveaux inscrits' })).toHaveTextContent('1cette semaine');
+    const list = screen.getByRole('region', { name: 'Personnes' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Marie', 'Paul', 'Nina']);
+    expect(rows[0]).toHaveTextContent('Régulier');
+    expect(rows[0]).toHaveTextContent('dernière séance hier');
+    expect(rows[0]).toHaveTextContent('12 ouvertures sur 30 j');
+    expect(rows[1]).toHaveTextContent('Décroche');
+    expect(rows[2]).toHaveTextContent('Nouveau');
   });
 
-  it('espace admin : usage par personne (avec pseudo) et erreurs regroupées', async () => {
+  it('espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    const list = await screen.findByRole('region', { name: 'Personnes' });
+    const repart = screen.getByRole('region', { name: 'Répartition' });
+    expect(repart).toHaveTextContent('Jamais choisi (Complet par défaut)1 sur 3');
+    expect(repart).toHaveTextContent('Stats1 sur 3 · 3 fois');
+    expect(repart).toHaveTextContent('Dips lestés1 sur 3'); // exercices en Force (réglages)
+    expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5');
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'simple' } });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('1 personne sur 3 correspond')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Onglet ouvert'), { target: { value: 'stats' } });
+    expect(within(list).getByText('Marie')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Onglet ouvert'), { target: { value: 'amis' } });
+    expect(within(list).getByText('Personne ne correspond.')).toBeInTheDocument();
+    click('Effacer les filtres');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText('Exercice en Force'), { target: { value: 'Dips lestés' } });
+    fireEvent.change(screen.getByLabelText('RPE'), { target: { value: 'all' } });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list).getByText('Paul')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Répartition' })).toHaveTextContent('Calculée sur 1 personne');
+  });
+
+  it('espace admin : fiche d’une personne (activité, ouvertures explicites, réglages, exercices, écrans), puis retour', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Personnes' })).getByRole('button', { name: /Marie/ }));
+    const card = screen.getByRole('region', { name: 'Fiche de Marie' });
+    expect(card).toHaveTextContent('marie@ex.fr');
+    expect(card).toHaveTextContent('Séances sur 30 jours4');
+    expect(card).toHaveTextContent('Nombre d’ouvertures (30 j)12 fois');
+    expect(card).toHaveTextContent('Jours différents avec l’app ouverte8 jours sur 30');
+    expect(card).toHaveTextContent('Menées au bout4 sur 5 (80 %)');
+    expect(card).toHaveTextContent('ModeSimple');
+    expect(card).toHaveTextContent('RPEAucun RPE (par défaut)');
+    expect(card).toHaveTextContent('Exercices en Forceaucun choisi');
+    expect(card).toHaveTextContent('Full body30 séances · 4 sur 30 j');
+    expect(card).toHaveTextContent('Squat12 séries');
+    expect(card).toHaveTextContent('Stats3 fois');
+    expect(card).not.toHaveTextContent('Habitude'); // « surtout le lundi » retiré : trop vague
+    click('‹ Tout le monde');
+    expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
+  });
+
+  it('espace admin : erreurs regroupées dans « Technique », exemple fictif réversible', async () => {
     const svc = signedIn({
       isAdmin: async () => true,
-      adminListUsers: async () => ({ ok: true, value: [] }),
-      adminUsageStats: async () => ({ ok: true, value: {
-        accounts: 3, withSessions: 2, active7d: 2, active30d: 2, sessionsTotal: 14, cardioTotal: 1, avgSetsPerSession: 18.5, avgMinutesPerSession: 62,
-        perWeek: [], topExercises: [{ name: 'Squat', sets: 40, people: 2 }],
-        modes: [{ mode: 'simple', people: 1 }, { mode: 'complete', people: 2 }], versions: [{ version: '2.30.0', people: 3 }],
-        people: [{ pseudo: 'Marie', sessions: 9, sessions30d: 6, lastSession: '2026-12-17' }],
-      } }),
+      adminPeople: async () => ({ ok: true, value: peopleData() }),
       adminErrorLog: async () => ({ ok: true, value: {
         total30d: 3,
         groups: [{ message: 'TypeError: x is undefined', times: 3, people: ['Marie'], lastSeen: '2026-12-17T10:00:00Z', versions: ['2.30.0'] }],
@@ -467,100 +554,16 @@ describe('parcours de compte', () => {
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
-    const usage = await screen.findByRole('region', { name: 'Usage' });
-    expect(usage).toHaveTextContent('Marie');
-    expect(usage).toHaveTextContent('9 séances');
-    expect(usage).not.toHaveTextContent('Programmes'); // noms de programmes retirés à la demande de Lisa
-    expect(usage).toHaveTextContent('Squat');
-    // versions et modes ne sont plus résumés ici : la version est sur chaque carte, le mode dans les habitudes de chacun
-    expect(usage).not.toHaveTextContent('Versions');
-    expect(usage).not.toHaveTextContent('Simple 1');
-    const errors = screen.getByRole('region', { name: 'Erreurs' });
+    const errors = await screen.findByRole('region', { name: 'Erreurs' });
     expect(errors).toHaveTextContent('TypeError: x is undefined');
     expect(errors).toHaveTextContent('3 fois · Marie');
-  });
-
-  it('espace admin : si usage et erreurs sont indisponibles, la liste des inscrits s’ouvre quand même', async () => {
-    const svc = signedIn({ isAdmin: async () => true, adminListUsers: async () => ({ ok: true, value: [] }) });
-    render(<FriendsTab data={dataWith(1)} service={svc} />);
-    await screen.findByRole('button', { name: 'Espace admin' });
-    click('Espace admin');
-    expect(screen.queryByRole('region', { name: 'Usage' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Erreurs' })).not.toBeInTheDocument();
-    expect(await screen.findByText(/Jamais le contenu des séances/)).toBeInTheDocument();
-  });
-
-  it('espace admin : visible seulement pour une administratrice, avec e-mail et séances sans contenu', async () => {
-    const plain = signedIn();
-    const { unmount } = render(<FriendsTab data={dataWith(2)} service={plain} />);
-    await screen.findByText('Léa');
-    expect(screen.queryByRole('button', { name: 'Espace admin' })).not.toBeInTheDocument();
-    unmount();
-    const svc = signedIn({
-      isAdmin: async () => true,
-      adminListUsers: async () => ({ ok: true, value: [{ userId: 'u2', email: 'ami@ex.fr', pseudo: 'Ami', createdAt: '2026-12-01T10:00:00Z', importCompletedAt: '2026-12-01T10:05:00Z', lastSyncAt: '2026-12-02T10:00:00Z', declaredSessionCount: 5, cloudSessionCount: 5 }] }),
-    });
-    render(<FriendsTab data={dataWith(2)} service={svc} />);
-    await screen.findByRole('button', { name: 'Espace admin' });
-    click('Espace admin');
-    expect(within(await screen.findByRole('region', { name: 'Inscrits' })).getByText('Ami')).toBeInTheDocument();
-    expect(screen.getByText('sauvegarde à jour')).toBeInTheDocument();
-    expect(screen.getByText('ami@ex.fr')).toBeInTheDocument();
-  });
-
-  it('espace admin : version de chacun, retard signalé, habitudes sur 30 jours', async () => {
-    const user = (n: string, appVersion: string | null) => ({ userId: n, email: `${n}@ex.fr`, pseudo: n, createdAt: '2026-12-01T10:00:00Z', importCompletedAt: '2026-12-01T10:05:00Z', lastSyncAt: '2026-12-02T10:00:00Z', declaredSessionCount: 1, cloudSessionCount: 1, appVersion, lastSeenAt: null });
-    const svc = signedIn({
-      isAdmin: async () => true,
-      adminListUsers: async () => ({ ok: true, value: [user('Neuve', '1.130'), user('Vieille', '1.99'), user('Inconnue', null)] }),
-      adminUserHabits: async () => ({ ok: true, value: [{
-        pseudo: 'Neuve', appVersion: '1.130', accountAgeDays: 12, lastSeen: '2026-12-18T10:00:00Z', opens30d: 10, activeDays30d: 6,
-        weekdays: { '2': 5 }, hours: { '18': 6 }, features: [{ name: 'tab_view', detail: 'stats', count: 4 }],
-        sessionsStarted: 5, sessionsSaved: 4, sessionsAbandoned: 1,
-        programs: [{ name: '5/3/1', sessions: 9 }, { name: 'Full body', sessions: 2 }], mode: 'simple',
-      }] }),
-    });
-    render(<FriendsTab data={dataWith(1)} service={svc} />);
-    await screen.findByRole('button', { name: 'Espace admin' });
-    click('Espace admin');
-    expect(await screen.findByText('Dernière version : v1.130 · 2 personnes en retard')).toBeInTheDocument();
-    const inscrits = screen.getByRole('region', { name: 'Inscrits' });
-    const cardOf = (pseudo: string) => within(inscrits).getByText(pseudo).closest('li') as HTMLElement;
-    expect(cardOf('Neuve')).toHaveTextContent('Versionv1.130');
-    expect(cardOf('Vieille')).toHaveTextContent('Versionv1.99 · en retard (dernière : v1.130)');
-    expect(cardOf('Inconnue')).toHaveTextContent('Versioninconnue · en retard');
-    const habits = screen.getByRole('region', { name: 'Habitudes' });
-    expect(habits).toHaveTextContent('ModeSimple');
-    expect(habits).toHaveTextContent('Ouvertures10 sur 6 jours');
-    expect(habits).toHaveTextContent('Habitudesurtout le mardi, vers 18 h');
-    expect(habits).toHaveTextContent('Séances abandonnées1');
-    expect(habits).toHaveTextContent('Onglet Stats×4');
-    expect(habits).toHaveTextContent('Programmes2');
-    expect(habits).toHaveTextContent('5/3/19 séances');
-    expect(habits).toHaveTextContent('Full body2 séances');
-    // un seul nombre de séances (celui du compte), plus de « sur le téléphone »
-    expect(within(inscrits).getAllByText('Séances enregistrées')).toHaveLength(3);
-    expect(screen.queryByText(/sur le téléphone/)).not.toBeInTheDocument();
-    // menu « Personne » : tout le monde par défaut, ou une seule personne (cartes et habitudes)
-    const who = screen.getByLabelText('Personne') as HTMLSelectElement;
-    expect(within(who).getAllByRole('option').map((o) => o.textContent)).toEqual(['Voir tout le monde', 'Neuve', 'Vieille', 'Inconnue']);
-    expect(within(inscrits).getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.change(who, { target: { value: 'Vieille' } });
-    expect(within(inscrits).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(inscrits).getByText('Vieille')).toBeInTheDocument();
-    expect(habits).not.toHaveTextContent('Neuve'); // les habitudes de Neuve sont masquées
-    fireEvent.change(who, { target: { value: 'all' } });
-    expect(within(inscrits).getAllByRole('listitem')).toHaveLength(3);
-    expect(habits).toHaveTextContent('Neuve');
-    // faux logs d'exemple : visibles sur demande, clairement signalés, réversibles
-    expect(habits).not.toHaveTextContent('(exemple)');
+    const list = screen.getByRole('region', { name: 'Personnes' });
     click('Voir un exemple avec de faux logs');
-    expect(habits).toHaveTextContent('Camille (exemple)');
-    expect(habits).toHaveTextContent('Exemple avec des personnes fictives');
-    expect(habits).not.toHaveTextContent('Neuve');
+    expect(within(list).getByText('Camille (exemple)')).toBeInTheDocument();
+    expect(screen.getByText(/Exemple avec des personnes fictives/)).toBeInTheDocument();
+    expect(within(list).queryByText('Marie')).not.toBeInTheDocument();
     click('Revenir aux vraies données');
-    expect(habits).toHaveTextContent('Neuve');
-    expect(habits).not.toHaveTextContent('(exemple)');
+    expect(within(list).getByText('Marie')).toBeInTheDocument();
   });
 
   it('plus d’écran de restauration ; sans envoi noté, jamais « Tout est sauvegardé »', async () => {

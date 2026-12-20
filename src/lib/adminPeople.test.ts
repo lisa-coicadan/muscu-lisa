@@ -1,0 +1,134 @@
+import { describe, it, expect } from 'vitest';
+import {
+  summarize, trend, sortByActivity, applyFilters, groupStats, signups, completionLabel, parseAdminPeople, demoPeople,
+  NO_FILTERS, activeFilterCount, cleanName, daysBetween, type AdminPerson,
+} from './adminPeople';
+
+const TODAY = '2026-12-20'; // un dimanche
+const shift = (n: number) => { const t = new Date(`${TODAY}T00:00:00Z`); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+
+const person = (over: Partial<AdminPerson> = {}): AdminPerson => ({
+  userId: 'u', email: 'u@ex.fr', pseudo: 'U', createdAt: `${shift(100)}T10:00:00Z`, appVersion: '2.43', lastSeenAt: null,
+  lastSyncAt: null, importCompletedAt: null, declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0,
+  mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [], programs: [], exercises30d: [],
+  opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0,
+  ...over,
+});
+const days = (...ago: number[]) => ago.map((n) => ({ d: shift(n), min: 60, sets: 18 }));
+
+describe('adminPeople : résumé d’une personne', () => {
+  it('statut : régulier, occasionnel, décroche, nouveau, jamais lancé', () => {
+    expect(summarize(person({ sessionsTotal: 4, days: days(1, 8, 15, 30) }), TODAY).segment).toBe('regulier');
+    expect(summarize(person({ sessionsTotal: 2, days: days(1, 20) }), TODAY).segment).toBe('occasionnel');
+    expect(summarize(person({ sessionsTotal: 5, days: days(14, 20) }), TODAY).segment).toBe('decroche');
+    expect(summarize(person({ sessionsTotal: 50, days: [] }), TODAY).segment).toBe('decroche'); // dernière séance il y a plus de 120 jours
+    expect(summarize(person({ createdAt: `${shift(3)}T10:00:00Z` }), TODAY).segment).toBe('nouveau');
+    expect(summarize(person(), TODAY).segment).toBe('jamais');
+  });
+
+  it('rythme : 30 jours, 30 jours d’avant, 8 semaines, dernière séance, moyennes', () => {
+    const s = summarize(person({ sessionsTotal: 5, days: [...days(0, 6, 7, 40), { d: shift(29), min: null, sets: 0 }], cardioDays: [shift(2), shift(45)] }), TODAY);
+    expect(s.sessions30d).toBe(4);
+    expect(s.sessionsPrev30d).toBe(1);
+    expect(s.weeks8).toEqual([0, 0, 1, 1, 0, 0, 1, 2]);
+    expect(s.activeWeeks4).toBe(2);
+    expect(s.activeWeeks8).toBe(4);
+    expect(s.lastSession).toBe(TODAY);
+    expect(s.daysSinceLast).toBe(0);
+    expect(s.avgMinutes).toBe(60); // la séance sans durée n'entre pas dans la moyenne
+    expect(s.avgSets).toBe(18);
+    expect(s.cardio30d).toBe(1);
+  });
+
+  it('mode et RPE : valeur appliquée par l’app, et si la personne l’a choisie', () => {
+    expect(summarize(person(), TODAY)).toMatchObject({ mode: 'complete', modeChosen: false, rpe: 'force', rpeChosen: false });
+    expect(summarize(person({ mode: 'simple' }), TODAY)).toMatchObject({ mode: 'simple', modeChosen: true, rpe: 'none', rpeChosen: false });
+    expect(summarize(person({ rpeLevel: 'all' }), TODAY)).toMatchObject({ rpe: 'all', rpeChosen: true });
+  });
+
+  it('dates en UTC pur', () => {
+    expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2); // passage à l'heure d'été
+    expect(daysBetween('2026-12-01T23:30:00Z', '2026-12-02')).toBe(1);
+  });
+
+  it('tendance et tri par dernière séance', () => {
+    expect(trend(5, 3)).toEqual({ label: '+2', dir: 'up' });
+    expect(trend(1, 4)).toEqual({ label: '−3', dir: 'down' });
+    expect(trend(2, 2)).toEqual({ label: '=', dir: 'same' });
+    const list = [person({ pseudo: 'Jamais' }), person({ pseudo: 'Hier', days: days(1) }), person({ pseudo: 'Ancien', days: days(40) })].map((p) => summarize(p, TODAY));
+    expect(sortByActivity(list).map((s) => s.person.pseudo)).toEqual(['Hier', 'Ancien', 'Jamais']);
+  });
+});
+
+describe('adminPeople : filtres croisés et répartitions', () => {
+  const list = [
+    person({ pseudo: 'A', mode: 'simple', tabs30d: { stats: 2 }, sessionsTotal: 4, days: days(1, 8, 15), forceExercises: ['Squat '] ,
+      exercises30d: [{ name: 'squat', sets: 10, rpe: 8 }], features30d: [{ name: 'share_image', detail: null, count: 2 }], opens30d: 10, started30d: 4, saved30d: 3, abandoned30d: 1 }),
+    person({ pseudo: 'B', mode: 'complete', rpeLevel: 'all', tabs30d: { seance: 3 }, sessionsTotal: 1, days: days(20), forceExercises: ['Squat', 'Dips lestés'],
+      exercises30d: [{ name: 'Squat', sets: 30, rpe: 9 }, { name: 'Dips lestés', sets: 6, rpe: null }], opens30d: 4 }),
+    person({ pseudo: 'C', tabs30d: { stats: 1, amis: 4 } }),
+  ].map((p) => summarize(p, TODAY));
+
+  it('chaque filtre, et leur croisement', () => {
+    expect(applyFilters(list, NO_FILTERS)).toHaveLength(3);
+    expect(applyFilters(list, { ...NO_FILTERS, mode: 'simple' }).map((s) => s.person.pseudo)).toEqual(['A']);
+    expect(applyFilters(list, { ...NO_FILTERS, mode: 'unset' }).map((s) => s.person.pseudo)).toEqual(['C']);
+    expect(applyFilters(list, { ...NO_FILTERS, tab: 'stats' }).map((s) => s.person.pseudo)).toEqual(['A', 'C']);
+    expect(applyFilters(list, { ...NO_FILTERS, rpe: 'force' }).map((s) => s.person.pseudo)).toEqual(['C']);
+    expect(applyFilters(list, { ...NO_FILTERS, force: 'squat' }).map((s) => s.person.pseudo)).toEqual(['A', 'B']);
+    expect(applyFilters(list, { ...NO_FILTERS, tab: 'stats', segment: 'jamais' }).map((s) => s.person.pseudo)).toEqual(['C']);
+    expect(activeFilterCount({ ...NO_FILTERS, tab: 'stats', segment: 'jamais' })).toBe(2);
+  });
+
+  it('répartitions : statut, mode, RPE, onglets, Force, exercices avec RPE moyen, moyennes', () => {
+    const g = groupStats(list);
+    expect(g.people).toBe(3);
+    expect(g.segments.find((s) => s.value === 'regulier')!.count).toBe(1);
+    expect(g.modes.map((m) => m.count)).toEqual([1, 1, 1]);
+    expect(g.rpe.find((r) => r.value === 'all')).toMatchObject({ count: 1, chosen: 1 });
+    expect(g.rpe.find((r) => r.value === 'force')).toMatchObject({ count: 1, chosen: 0 });
+    expect(g.tabs.find((t) => t.value === 'stats')).toMatchObject({ people: 2, views: 3 });
+    expect(g.force).toEqual([{ name: 'Squat', people: 2 }, { name: 'Dips lestés', people: 1 }]);
+    expect(g.exercises[0]).toEqual({ name: 'Squat', sets: 40, people: 2, rpe: 8.8 }); // moyenne pondérée par les séries
+    expect(g.exercises[1]).toEqual({ name: 'Dips lestés', sets: 6, people: 1, rpe: null });
+    expect(g.features).toEqual([{ name: 'share_image', detail: null, people: 1, count: 2 }]);
+    expect(g.avgOpens30d).toBe(4.7);
+    expect(g.sessions30d).toBe(4);
+    expect(g.abandoned30d).toBe(1);
+  });
+
+  it('nom d’exercice nettoyé', () => {
+    expect(cleanName('  tractions  lestées ')).toBe('Tractions lestées');
+  });
+});
+
+describe('adminPeople : inscriptions, taux, lecture SQL, exemple', () => {
+  it('nouveaux inscrits cette semaine (depuis lundi) et ce mois', () => {
+    const at = (d: string) => person({ createdAt: `${d}T08:00:00Z` });
+    expect(signups([at('2026-12-14'), at('2026-12-13'), at('2026-12-01'), at('2026-11-30')], TODAY)).toEqual({ week: 1, month: 3, total: 4 });
+  });
+
+  it('séances menées au bout', () => {
+    expect(completionLabel(15, 14)).toBe('14 sur 15 (93 %)');
+    expect(completionLabel(0, 0)).toBe('aucune séance commencée');
+    expect(completionLabel(0, 2)).toBe('2 enregistrées, aucun démarrage noté');
+  });
+
+  it('lit la réponse de admin_people, valeurs inconnues comprises', () => {
+    const r = parseAdminPeople({ today: '2026-12-20', people: [{
+      user_id: 'x', email: 'x@ex.fr', pseudo: 'X', created_at: '2026-12-01T10:00:00Z', mode: 'bizarre', rpe_level: 'best',
+      force_exercises: ['Squat'], days: [{ d: '2026-12-19', min: 61, sets: 17 }], cardio_days: ['2026-12-18'],
+      programs: [{ name: 'PPL', total: 9, last30: 3 }], exercises_30d: [{ name: 'Squat', sets: 8, rpe: 8.5 }],
+      opens_30d: 11, tabs_30d: { stats: '5' }, features_30d: [], sessions_started_30d: 4, sessions_saved_30d: 3, sessions_abandoned_30d: 1,
+    }] });
+    expect(r.today).toBe('2026-12-20');
+    expect(r.people[0]).toMatchObject({ userId: 'x', mode: null, rpeLevel: 'best', forceExercises: ['Squat'], opens30d: 11, tabs30d: { stats: 5 }, started30d: 4, abandoned30d: 1 });
+    expect(parseAdminPeople(null).people).toEqual([]);
+  });
+
+  it('l’exemple fictif couvre chaque statut sauf « occasionnel » au moins', () => {
+    const segs = new Set(demoPeople(TODAY).map((p) => summarize(p, TODAY).segment));
+    for (const s of ['regulier', 'decroche', 'nouveau', 'jamais'] as const) expect(segs.has(s)).toBe(true);
+    expect(demoPeople(TODAY).every((p) => p.pseudo.includes('(exemple)'))).toBe(true);
+  });
+});

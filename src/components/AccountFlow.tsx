@@ -1,5 +1,6 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
-import { latestVersion, isOutdated, usagePattern, featureLabel, demoHabits } from '@/lib/adminHabits';
+import AdminSpace from '@/components/AdminSpace';
+import type { AdminPerson } from '@/lib/adminPeople';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
@@ -18,7 +19,7 @@ import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
-  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type UserHabits, type SignupErrors,
+  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -272,10 +273,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const fileRef = useRef<HTMLInputElement>(null);
   const [admin, setAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
-  const [adminHabits, setAdminHabits] = useState<UserHabits[] | null>(null);
-  const [habitsDemo, setHabitsDemo] = useState(false);
-  const [adminWho, setAdminWho] = useState('all');
-  const [adminStats, setAdminStats] = useState<UsageStats | null>(null);
+  const [adminPeople, setAdminPeople] = useState<{ today: string; people: AdminPerson[] } | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
   const uploadRunning = useRef(false);
   const lastSignup = useRef<{ email: string; password: string; at: number } | null>(null);
@@ -569,9 +567,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!r.ok) { setMessage(errMsg(r)); return; }
     setAdminUsers((r as { value: AdminUser[] }).value);
     // Usage et erreurs : un échec ici n'empêche jamais d'ouvrir la liste des inscrits.
-    const [stats, errors, habits] = await Promise.all([svc.adminUsageStats?.().catch(() => null), svc.adminErrorLog?.().catch(() => null), svc.adminUserHabits?.().catch(() => null)]);
-    setAdminHabits(habits && habits.ok ? (habits as { value: UserHabits[] }).value : null);
-    setAdminStats(stats && stats.ok ? (stats as { value: UsageStats }).value : null);
+    const [people, errors] = await Promise.all([svc.adminPeople?.().catch(() => null), svc.adminErrorLog?.().catch(() => null)]);
+    setAdminPeople(people && people.ok ? (people as { value: { today: string; people: AdminPerson[] } }).value : null);
     setAdminErrors(errors && errors.ok ? (errors as { value: ErrorLog }).value : null);
     setView('admin');
   });
@@ -664,169 +661,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   }
 
   if (view === 'admin') {
-    // Dernière sauvegarde la plus récente en premier ; « jamais » à la fin.
-    const savedAt = (u: AdminUser) => (u.lastSyncAt ? Date.parse(u.lastSyncAt) : 0);
-    const users = [...(adminUsers ?? [])].sort((a, b) => savedAt(b) - savedAt(a)).map((u) => ({
-      ...u,
-      status: !u.importCompletedAt ? 'compte créé' : u.declaredSessionCount != null && u.cloudSessionCount === u.declaredSessionCount ? 'sauvegarde à jour' : 'à vérifier',
-    }));
-    const toCheck = users.filter((u) => u.status === 'à vérifier').length;
-    const latest = latestVersion(users.map((u) => u.appVersion));
-    const behind = users.filter((u) => isOutdated(u.appVersion, latest)).length;
-    const habitsShown = habitsDemo ? demoHabits() : adminHabits ?? [];
-    // Choix de la personne : « tout le monde » ou une seule, pour les cartes, les habitudes et l'usage.
-    const pseudos = Array.from(new Set([...users.map((u) => u.pseudo || '(sans pseudo)'), ...(habitsDemo ? habitsShown.map((h) => h.pseudo) : [])]));
-    const only = (name: string) => adminWho === 'all' || adminWho === name;
-    // Mise en page « liste groupée » : titres de section discrets, cartes à rangées séparées par un filet fin,
-    // intitulé à gauche et valeur à droite. Mêmes informations qu'avant, mieux rangées.
-    const sectionTitle = 'px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground';
-    const group = 'glass-card divide-y divide-border text-sm';
-    const row = 'flex items-baseline justify-between gap-4 px-4 py-2.5';
-    const subRow = 'flex items-baseline justify-between gap-4 py-2 pl-8 pr-4';
-    const tile = 'rounded-2xl border border-border bg-card px-3 py-3 text-xs leading-tight text-muted-foreground';
-    const tileNumber = 'mb-1 block text-2xl font-bold tabular-nums tracking-tight';
-    const Line = ({ label, children, warn = false }: { label: string; children: React.ReactNode; warn?: boolean }) => (
-      <p className={row}><span className="shrink-0 text-muted-foreground">{label}</span><span className={`text-right ${warn ? 'text-warning' : 'text-foreground'}`}>{children}</span></p>
-    );
     return (
       <Shell title="Espace admin" plain>
-        <p className="px-1 text-sm text-muted-foreground">Jamais le contenu des séances.</p>
-
-        <div className="grid grid-cols-2 gap-3">
-          <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{users.length}</span>inscrit{users.length > 1 ? 's' : ''}</p>
-          <p className={tile}><span className={`${tileNumber} ${toCheck > 0 ? 'text-warning' : 'text-success'}`}>{toCheck}</span>à vérifier</p>
-        </div>
-        {latest && (
-          <p className="px-1 text-xs text-muted-foreground">
-            Dernière version : v{latest} · {behind === 0 ? 'tout le monde est à jour' : `${behind} personne${behind > 1 ? 's' : ''} en retard`}
-          </p>
-        )}
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="admin-who" className={sectionTitle}>Personne</label>
-          <select id="admin-who" value={pseudos.includes(adminWho) ? adminWho : 'all'} onChange={(e) => setAdminWho(e.target.value)}
-            className="touch-target h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground">
-            <option value="all">Voir tout le monde</option>
-            {pseudos.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </div>
-
-        <section aria-label="Inscrits" className="flex flex-col gap-2">
-          <h2 className={sectionTitle}>Inscrits</h2>
-          <ul className="flex flex-col gap-3">
-            {users.filter((u) => only(u.pseudo || '(sans pseudo)')).map((u) => {
-              const ok = u.status === 'sauvegarde à jour';
-              const late = isOutdated(u.appVersion, latest);
-              const pct = u.declaredSessionCount ? Math.min(100, Math.round((u.cloudSessionCount / u.declaredSessionCount) * 100)) : ok ? 100 : 0;
-              return (
-                <li key={u.userId} className="glass-card overflow-hidden text-sm">
-                  <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-3">
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold tracking-tight text-foreground">{u.pseudo || '(sans pseudo)'}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground break-all">{u.email}</p>
-                    </div>
-                    <p className="shrink-0 flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-foreground">
-                      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-success' : u.status === 'à vérifier' ? 'bg-warning' : 'bg-muted-foreground'}`} />{u.status}
-                    </p>
-                  </div>
-                  <div aria-hidden="true" className="mx-4 mb-3 h-1 rounded-full bg-border overflow-hidden"><div className={`h-full rounded-full ${u.status === 'à vérifier' ? 'bg-warning' : 'bg-accent-blue'}`} style={{ width: `${pct}%` }} /></div>
-                  <div className="divide-y divide-border border-t border-border text-xs">
-                    <Line label="Séances enregistrées">{u.cloudSessionCount}</Line>
-                    <Line label="Version" warn={late}>{u.appVersion ? `v${u.appVersion}` : 'inconnue'}{late && ` · en retard (dernière : v${latest})`}</Line>
-                    <Line label="Inscrit le">{formatWhen(u.createdAt)}</Line>
-                    <Line label="Dernière ouverture">{u.lastSeenAt ? formatWhen(u.lastSeenAt) : 'pas encore notée'}{formatAgo(u.lastSeenAt) && ` · ${formatAgo(u.lastSeenAt)}`}</Line>
-                    <Line label="Dernière sauvegarde">{formatWhen(u.lastSyncAt)}{formatAgo(u.lastSyncAt) && ` · ${formatAgo(u.lastSyncAt)}`}</Line>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {adminHabits && (
-          <section aria-label="Habitudes" className="flex flex-col gap-2">
-            <h2 className={sectionTitle}>Habitudes · 30 derniers jours</h2>
-            {habitsDemo && <p className="px-1 text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
-            {!habitsDemo && adminHabits.length === 0 && <p className="px-1 text-sm text-muted-foreground">Rien d’enregistré pour l’instant.</p>}
-            <ul className="flex flex-col gap-3">
-              {habitsShown.filter((h) => only(h.pseudo)).map((h) => (
-                <li key={h.pseudo} className="glass-card overflow-hidden text-xs">
-                  <p className="px-4 pt-3.5 pb-2.5 text-base font-semibold tracking-tight text-foreground">{h.pseudo}</p>
-                  <div className="divide-y divide-border border-t border-border">
-                    <Line label="Mode">{h.mode === 'simple' ? 'Simple' : h.mode === 'complete' ? 'Complet' : 'inconnu'}</Line>
-                    <Line label="Ouvertures">{h.opens30d} sur {h.activeDays30d} jour{h.activeDays30d > 1 ? 's' : ''}</Line>
-                    <Line label="Habitude">{usagePattern(h)}</Line>
-                    <Line label="Séances commencées">{h.sessionsStarted}</Line>
-                    <Line label="Séances enregistrées">{h.sessionsSaved}</Line>
-                    {h.sessionsAbandoned > 0 && <Line label="Séances abandonnées" warn>{h.sessionsAbandoned}</Line>}
-                    <Line label="Programmes">{h.programs.length === 0 ? 'aucun' : h.programs.length}</Line>
-                    {h.programs.map((p) => (
-                      <p key={p.name} className={subRow}><span className="text-muted-foreground">{p.name}</span><span className="text-right text-foreground">{p.sessions} séance{p.sessions > 1 ? 's' : ''}</span></p>
-                    ))}
-                    {h.features.length > 0 && <p className="px-4 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Fonctions utilisées</p>}
-                    {h.features.map((f) => (
-                      <p key={`${f.name}-${f.detail}`} className={subRow}><span className="text-muted-foreground">{featureLabel(f.name, f.detail)}</span><span className="text-right text-foreground">×{f.count}</span></p>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => { setHabitsDemo((v) => !v); setAdminWho('all'); }}>{habitsDemo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}</button>
-          </section>
-        )}
-
-        {adminStats && (
-          <section aria-label="Usage" className="flex flex-col gap-3">
-            <h2 className={sectionTitle}>Usage</h2>
-            <div className="grid grid-cols-3 gap-2">
-              <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{adminStats.active7d}</span>actifs sur 7 jours</p>
-              <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{adminStats.active30d}</span>actifs sur 30 jours</p>
-              <p className={tile}><span className={`${tileNumber} text-accent-blue`}>{adminStats.sessionsTotal}</span>séances{adminStats.cardioTotal > 0 && ` + ${adminStats.cardioTotal} cardio`}</p>
-            </div>
-            {(adminStats.avgSetsPerSession != null || adminStats.avgMinutesPerSession != null) && (
-              <p className="px-1 text-xs text-muted-foreground">En moyenne : {adminStats.avgSetsPerSession ?? '?'} séries et {adminStats.avgMinutesPerSession ?? '?'} min par séance.</p>
-            )}
-            <div className="flex flex-col gap-1.5">
-              <h3 className={sectionTitle}>Par personne</h3>
-              <div className={`${group} text-xs`}>
-                {adminStats.people.filter((p) => only(p.pseudo)).map((p) => (
-                  <div key={p.pseudo} className="flex flex-col gap-0.5 px-4 py-2.5">
-                    <p className="font-medium text-foreground">{p.pseudo}</p>
-                    <p className="text-muted-foreground">{p.sessions} séance{p.sessions > 1 ? 's' : ''} · {p.sessions30d} sur 30 j · dernière : {p.lastSession ? formatWhen(p.lastSession) : 'jamais'}</p>
-                  </div>
-                ))}
-                {adminStats.people.length === 0 && <p className={`${row} text-muted-foreground`}>Aucune séance enregistrée.</p>}
-              </div>
-            </div>
-            {adminStats.topExercises.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <h3 className={sectionTitle}>Exercices les plus faits</h3>
-                <div className={`${group} text-xs`}>
-                  {adminStats.topExercises.map((x) => <p key={x.name} className={row}><span className="font-medium text-foreground">{x.name}</span><span className="text-right text-muted-foreground">{x.sets} séries · {x.people} pers.</span></p>)}
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        {adminErrors && (
-          <section aria-label="Erreurs" className="flex flex-col gap-2">
-            <h2 className={sectionTitle}>Erreurs · 30 derniers jours</h2>
-            {adminErrors.total30d === 0 ? (
-              <p className="px-1 text-sm text-muted-foreground">Aucune erreur enregistrée.</p>
-            ) : (
-              <div className={`${group} text-xs`}>
-                {adminErrors.groups.map((g) => (
-                  <div key={g.message} className="flex flex-col gap-1 px-4 py-3">
-                    <p className="break-words font-medium text-foreground">{g.message}</p>
-                    <p className="text-muted-foreground">{g.times} fois · {g.people.join(', ')} · dernière : {formatWhen(g.lastSeen)}{g.versions.length > 0 && ` · v${g.versions.join(', v')}`}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-        <button type="button" className={linkBtn} onClick={() => reset('account')}>Retour</button>
+        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} onBack={() => reset('account')} />
       </Shell>
     );
   }
