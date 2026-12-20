@@ -540,7 +540,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const open = () => go({ name: 'session', post: postKey(post) });
         return (
           <div key={postKey(post)} className={`${card} mt-3 p-4 ${who.relation === 'me' ? '!border-accent-blue/60 !bg-accent-blue/10' : ''}`}>
-            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onOpen={() => openProfile(who)} /></div>
+            <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onAvatar={() => openProfile(who)} onOpen={open} /></div>
             <button type="button" onClick={open} className="w-full text-left">
               <b className="block text-lg text-foreground">{post.data.title}</b>
               {post.data.caption && <span className="text-foreground">« {post.data.caption} »</span>}
@@ -571,7 +571,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const d = post.data;
         return (
           <>
-            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onOpen={() => openProfile(who)} /></div>
+            <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onAvatar={() => openProfile(who)} /></div>
             <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
             {d.caption && <p className="mt-1 text-foreground">« {d.caption} »</p>}
             <PostStats post={post} />
