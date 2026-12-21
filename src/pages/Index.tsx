@@ -177,7 +177,8 @@ const Index = () => {
     if (partial.bodyWeightLogs && partial.bodyWeightLogs.length > (before.bodyWeightLogs?.length ?? 0)) trackUsage('feature_use', 'weigh_in');
     if (partial.weeklyGoal != null && partial.weeklyGoal !== before.weeklyGoal) trackUsage('feature_use', 'goal_change');
     if (partial.cardioSessions && partial.cardioSessions.length > (before.cardioSessions?.length ?? 0)) trackUsage('feature_use', 'cardio_saved');
-    setData(prev => ({ ...prev, ...partial }));
+    // Un nouvel objectif vaut dès cette semaine : les semaines passées gardent le leur.
+    setData(prev => ({ ...prev, ...withGoalHistory(prev, partial, todayIso()) }));
   }, []);
 
   if (!data.setupComplete) {
