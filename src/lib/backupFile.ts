@@ -67,7 +67,7 @@ function downloadFile(file: File): void {
 
 // Feuille de partage d'abord (fiable dans une app installée sur iPhone), téléchargement en
 // secours. Aucun `await` avant navigator.share : iOS ne l'accepte que dans la foulée du
-// toucher (même piège que le partage d'image, voir SessionDetailView.tsx).
+// toucher (même piège que le partage d'image, voir useSessionShare.ts).
 export async function exportBackup(data: AppData, now = new Date()): Promise<ExportOutcome> {
   const file = buildBackupFile(data, now);
   trackUsage('feature_use', 'export'); // journal d'usage (comptes seulement)
