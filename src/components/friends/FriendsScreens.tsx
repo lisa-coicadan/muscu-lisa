@@ -475,7 +475,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       const label = n.kind === 'like' ? `a aimé ta séance « ${n.text} »` : n.kind === 'commentLike' ? `a aimé ton commentaire «\u00a0${n.text}\u00a0»` : n.kind === 'comment' ? `a commenté : « ${n.text} »` : 'veut devenir ton ami';
       return (
         <div className={card}>
-          <Row who={who} title={<span className="font-normal"><b>{who.name}</b> {label}</span>} sub={!n.at ? undefined : n.kind === 'commentLike' ? postAge('', n.at) : timeAgo(n.at)}
+          <Row who={who} title={<span className="font-normal"><b>{who.name}</b> {label}</span>} sub={n.at ? postAge('', n.at) : undefined}
             onAvatar={() => openProfile(who)} onOpen={() => go(n.post ? { name: 'session', post: n.post } : { name: 'requests' })} />
         </div>
       );
@@ -486,7 +486,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <button type="button" aria-label={`Profil de ${who.name}`} onClick={() => openProfile(who)} className="grid min-h-11 min-w-11 shrink-0 place-items-center"><Avatar who={who} /></button>
           <span className="flex-1">
             <b className="block text-foreground">{who.name} {n.kind === 'reply' ? 't’a répondu' : 'te motive'}</b>
-            <span className={small}>{timeAgo(n.at)}</span>
+            <span className={small}>{postAge('', n.at)}</span>
           </span>
         </div>
         <p className="mt-2 break-words text-foreground">« {n.text} »</p>

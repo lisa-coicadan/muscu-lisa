@@ -78,6 +78,15 @@ describe('onglet Amis en essai', () => {
     expect(row.querySelector('button[aria-label^="Aimer"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('Notifications : toutes les lignes écrivent l’heure de la même façon (jour et heure), jamais « il y a … »', () => {
+    render(<FriendsDemo />);
+    click('Notifications');
+    const page = screen.getByRole('heading', { name: 'Notifications' }).parentElement!;
+    // Motivation, réponse, 2 j'aime de séance, 1 commentaire, 1 j'aime de commentaire.
+    expect(page.textContent!.match(/(aujourd’hui|hier|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi) à \d+h/g)).toHaveLength(6);
+    expect(page).not.toHaveTextContent(/il y a|à l’instant/);
+  });
+
   it('Notifications : qui a aimé mon commentaire, et à quelle heure ; toucher ouvre la séance', () => {
     render(<FriendsDemo />);
     click('Notifications');
