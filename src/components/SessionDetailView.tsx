@@ -8,6 +8,8 @@ import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
+import { FREE_SESSION, isFreeSession } from '@/lib/freeSession';
+import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
 import { RPE_TONE_COLOR, rpeTone } from '@/lib/exerciseProgress';
 import EditExerciseMenu from './EditExerciseMenu';
 import MethodDialog from './MethodDialog';
@@ -157,8 +159,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // Toutes les comparaisons de cette vue partent des séances antérieures à celle affichée.
   const earlierSessions = useMemo(() => sessionsBefore(data.sessions, session), [data.sessions, session]);
 
-  const getLastPerformance = useCallback((exerciseName: string, key: string) => {
-    for (const s of earlierSessions) {
+  const getLastPerformance = useCallback((exerciseName: string, key: string, set: SetLog) => {
+    // Séance libre : la même dernière fois que la comparaison affichée dessous.
+    const reference = isFreeSession(session) ? lastTimeFor(earlierSessions, set, data.workoutTypes) : undefined;
+    for (const s of reference ? [reference] : earlierSessions) {
       const matchingSets = s.sets.filter(set => comparisonKey(set) === key && set.completed && !set.failed && !set.isWarmup && (set.weight > 0 || isBodyweightOptionalExercise(exerciseName)));
       if (matchingSets.length > 0) {
         const best = matchingSets.reduce((b, set) => set.weight > b.weight ? set : b, matchingSets[0]);
@@ -166,7 +170,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       }
     }
     return null;
-  }, [earlierSessions]);
+  }, [earlierSessions, session, data.workoutTypes]);
 
   const groupSets = (sets: SetLog[]) => {
     const map: Record<string, SetLog[]> = {};
@@ -205,14 +209,18 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
 
   // Progression vs last session of same type
   const progressions = useMemo(() => {
-    const lastSession = earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
-    if (!lastSession) return {};
+    // Séance libre : chaque exercice se compare à sa dernière fois à lui, dans n'importe quelle séance.
+    const free = isFreeSession(session);
+    const sameType = free ? undefined : earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
+    if (!sameType && !free) return {};
 
-    const lastSessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, lastSession.date);
-    const result: Record<string, { weightDiff: number; repDiff: number; e1rmDiff: number; e1rmPct: number }> = {};
+    const result: Record<string, { weightDiff: number; repDiff: number; e1rmDiff: number; e1rmPct: number; ref?: string }> = {};
     groupedExercises.forEach(([name, sets]) => {
       const bestSet = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
-      const lastSets = lastSession.sets.filter(s => !!bestSet && comparisonKey(s) === comparisonKey(bestSet) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
+      const lastSession = free ? bestSet && lastTimeFor(earlierSessions, bestSet, data.workoutTypes) : sameType;
+      if (!lastSession) return;
+      const lastSessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, lastSession.date);
+      const lastSets = lastSession.sets.filter(s => !!bestSet && (free ? sameExercise(s, bestSet) : comparisonKey(s) === comparisonKey(bestSet)) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
       const lastBest = bestSuccessfulSet(lastSets, s => effectiveE1RM(s, lastSessionBodyWeight));
       if (!bestSet || !lastBest) return;
       const current1RM = effectiveE1RM(bestSet, sessionBodyWeight);
@@ -222,6 +230,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         repDiff: bestSet.reps - lastBest.reps,
         e1rmDiff: Math.round((current1RM - last1RM) * 10) / 10,
         e1rmPct: last1RM > 0 ? Math.round(((current1RM - last1RM) / last1RM) * 1000) / 10 : 0,
+        ...(free ? { ref: sessionRef(lastSession) } : {}),
       };
     });
     return result;
@@ -229,6 +238,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
 
   // Overall session comparison
   const overallComparison = useMemo(() => {
+    if (isFreeSession(session)) return null;
     const lastSession = earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
     if (!lastSession) return null;
 
@@ -256,6 +266,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   });
 
   const getColorForType = () => {
+    if (isFreeSession(session)) return FREE_SESSION.color;
     const wt = data.workoutTypes.find(w => w.id === session.workoutTypeId);
     return wt?.color || '189 94% 55%';
   };
@@ -815,7 +826,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           const best = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
           const e1rm = best ? effectiveE1RM(best, sessionBodyWeight) : 0;
           const prog = progressions[name];
-          const lastPerf = getLastPerformance(name, comparisonKey(sets.find(x => !x.isWarmup) ?? sets[0]));
+          const lastPerf = getLastPerformance(name, comparisonKey(sets.find(x => !x.isWarmup) ?? sets[0]), sets.find(x => !x.isWarmup) ?? sets[0]);
           const rpe = simple ? undefined : session.exerciseDifficulty?.[sets[0].exerciseId];
           return (
             <div key={name}>
@@ -846,7 +857,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                 <div className="flex items-center gap-1.5 mt-2.5">
                   {prog.e1rmDiff > 0 ? <TrendingUp size={13} className="text-success" /> : prog.e1rmDiff < 0 ? <TrendingDown size={13} className="text-destructive" /> : <Minus size={13} className="text-muted-foreground" />}
                   <span className={`text-xs font-semibold ${prog.e1rmPct > 0 ? 'text-success' : prog.e1rmPct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                    {prog.e1rmPct !== 0 ? `${prog.e1rmPct > 0 ? '+' : ''}${prog.e1rmPct}% vs séance précédente` : 'Identique à la séance précédente'}
+                    {prog.e1rmPct !== 0 ? `${prog.e1rmPct > 0 ? '+' : ''}${prog.e1rmPct}% vs ${prog.ref ?? 'séance précédente'}` : prog.ref ? `Comme le ${prog.ref}` : 'Identique à la séance précédente'}
                   </span>
                 </div>
               )}

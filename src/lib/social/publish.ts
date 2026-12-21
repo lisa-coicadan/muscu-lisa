@@ -11,6 +11,8 @@ import { formatKm } from '@/lib/cardio';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
 import { sessionMuscles } from '@/lib/muscles';
+import { isFreeSession } from '@/lib/freeSession';
+import { lastTimeFor, sameExercise } from '@/lib/freeHistory';
 import type { Pin, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
@@ -50,7 +52,8 @@ const pctBetween = (now: number, before: number) => (before > 0 ? Math.round(((n
 export function sessionPost(session: SessionLog, data: AppData): PostData {
   const sets = session.sets.filter(done);
   const earlier = sessionsBefore(data.sessions, session);
-  const previous = earlier.find((s) => s.workoutTypeId === session.workoutTypeId);
+  // Une séance libre ne se compare à aucune autre : seulement exercice par exercice.
+  const previous = isFreeSession(session) ? undefined : earlier.find((s) => s.workoutTypeId === session.workoutTypeId);
   const template = data.workoutTypes.flatMap((w) => w.exercises);
   const pcts: number[] = [];
   const missing = skippedWork(session);
@@ -75,7 +78,9 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     const best = bestSuccessfulSet(group.filter((s) => s.weight > 0), e1rm);
     if (best) {
       const key = comparisonKey(best);
-      const before = previous && bestOf(previous.sets, key);
+      const before = isFreeSession(session)
+        ? bestSuccessfulSet((lastTimeFor(earlier, best, data.workoutTypes)?.sets ?? []).filter((s) => done(s) && s.weight > 0 && sameExercise(s, best)), e1rm)
+        : previous && bestOf(previous.sets, key);
       if (before) { item.pct = pctBetween(e1rm(best), e1rm(before)); pcts.push(item.pct); }
       const all = earlier.flatMap((s) => s.sets).filter((s) => done(s) && s.weight > 0 && comparisonKey(s) === key);
       if (all.length && e1rm(best) > Math.max(...all.map(e1rm))) { item.record = true; record ??= item.name; }

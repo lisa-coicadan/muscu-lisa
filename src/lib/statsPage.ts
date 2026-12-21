@@ -3,6 +3,7 @@
 import { cardioGoalDates } from './sessionCardio';
 import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } from './types';
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
+import { FREE_SESSION, isFreeSession } from './freeSession';
 import { formatWeightDisplay, isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
 import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
@@ -217,6 +218,8 @@ export type VolumePoint = {
   sessionId: string; date: string; tonnage: number; isDeload: boolean; isTest: boolean;
 };
 export type VolumeSegment = { key: string; typeName: string; programName?: string; points: VolumePoint[] };
+// Les séances libres comptent dans le total, mais n'ont pas de courbe : elles ne se comparent pas entre elles.
+export const FREE_SEGMENT = `#${FREE_SESSION.id}`;
 
 // Un segment = une séance, d'un programme à l'autre : « Pull A » d'avant et « pull » d'aujourd'hui se
 // suivent sur la même courbe. Mais deux séances distinctes d'UN programme (Pull A, Pull B) le restent.
@@ -232,14 +235,14 @@ export function volumeSegments(data: AppData): VolumeSegment[] {
     return { s, programName, typeName, program: s.programId ?? programName ?? '' };
   });
   const names = new Map<string, Set<string>>();
-  rows.forEach(r => {
+  rows.filter(r => !isFreeSession(r.s)).forEach(r => {
     const id = `${r.program}|${familyName(r.typeName)}`;
     names.set(id, (names.get(id) ?? new Set()).add(plainName(r.typeName)));
   });
   const split = new Set([...names].filter(([, set]) => set.size > 1).map(([id]) => id.slice(id.indexOf('|') + 1)));
   rows.forEach(({ s, programName, typeName }) => {
     const family = familyName(typeName);
-    const key = split.has(family) ? plainName(typeName) : family;
+    const key = isFreeSession(s) ? FREE_SEGMENT : split.has(family) ? plainName(typeName) : family;
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, s.date);
     const tonnage = computeSessionTonnage(s.sets, bw);
     if (!map.has(key)) map.set(key, { key, typeName, programName, points: [] });
@@ -413,11 +416,11 @@ export function programSplit(data: AppData, period: Period, today: string) {
 
 export type PlannedRow = { session: SessionLog; comparison: PlanComparison };
 
-// Séances ordinaires (ni deload ni test) : celles qui ont la photo du prévu, et le nombre total
+// Séances ordinaires (ni deload, ni test, ni séance libre) : celles qui ont la photo du prévu, et le nombre total
 // pour dire sur combien la comparaison porte.
 export function plannedRows(sessions: SessionLog[], period: Period, today: string, workoutTypes: AppData['workoutTypes'] = []) {
   const ordinary = sessions
-    .filter(s => inPeriod(s.date, period, today) && !s.isDeload && !s.sets.some(x => x.isTestMax))
+    .filter(s => inPeriod(s.date, period, today) && !s.isDeload && !isFreeSession(s) && !s.sets.some(x => x.isTestMax))
     .sort((a, b) => a.date.localeCompare(b.date));
   const rows: PlannedRow[] = ordinary.flatMap(session => {
     const comparison = comparePlan({ sets: session.sets, plan: session.plan ?? planFromProgram(session, workoutTypes) });

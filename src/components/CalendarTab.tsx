@@ -17,6 +17,7 @@ import DaySheet from './DaySheet';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { formatLoad } from '@/lib/formatLoad';
+import { FREE_SESSION, isFreeSession } from '@/lib/freeSession';
 import { monthGoal } from '@/lib/monthGoal';
 import { FeelingRecord } from '@/lib/feeling';
 
@@ -138,6 +139,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   }, [data.cardioSessions]);
 
   const getColorForType = (typeId: string) => {
+    if (typeId === FREE_SESSION.id) return FREE_SESSION.color;
     const wt = data.workoutTypes.find(w => w.id === typeId);
     return wt?.color || '189 94% 55%';
   };
@@ -640,13 +642,15 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               style={strength ? {
                 // La semaine de récupération garde sa couleur propre, quelle que soit la séance.
                 backgroundColor: hasDeload ? 'hsl(var(--warning) / 0.35)' : `hsl(${getColorForType(strength.workoutTypeId)} / 0.3)`,
+                // Séance libre : un contour en plus de la couleur.
+                boxShadow: isFreeSession(strength) ? `inset 0 0 0 1.5px hsl(${FREE_SESSION.color} / 0.8)` : undefined,
               } : planned && !planned.cardio ? { borderColor: `hsl(${plannedColor} / 0.6)`, color: `hsl(${plannedColor})` } : undefined}
             >
               <span className={`text-sm leading-5 ${isToday ? 'min-w-6 rounded-md bg-foreground text-background font-bold' : strength ? 'font-bold' : 'text-foreground'}`}>
                 {dayNum}
               </span>
               {strength ? (
-                <span className="text-[9px] tracking-tight font-bold leading-none">{short(strength.workoutTypeName)}{sessions.length > 1 ? ` +${sessions.length - 1}` : ''}</span>
+                <span className="text-[9px] tracking-tight font-bold leading-none">{isFreeSession(strength) ? 'Libre' : short(strength.workoutTypeName)}{sessions.length > 1 ? ` +${sessions.length - 1}` : ''}</span>
               ) : cardioType ? (
                 <>
                   <CardioIcon size={13} aria-hidden="true" />
@@ -679,6 +683,12 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               <span className="text-xs text-muted-foreground">{wt.name}</span>
             </div>
           ))}
+        {data.sessions.some(isFreeSession) && (
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: `hsl(${FREE_SESSION.color})` }} />
+            <span className="text-xs text-muted-foreground">{FREE_SESSION.name}</span>
+          </div>
+        )}
         <div className="flex items-center gap-1.5">
           <div className="w-2.5 h-2.5 rounded-full border-2 border-accent-blue" />
           <span className="text-xs text-muted-foreground">Cardio</span>

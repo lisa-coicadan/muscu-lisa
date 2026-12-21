@@ -1,4 +1,6 @@
 import SessionBody from '@/components/SessionBody';
+import { isFreeSession } from '@/lib/freeSession';
+import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import SkippedWork from './SkippedWork';
 import SessionCardioLines from './SessionCardioLines';
@@ -64,6 +66,20 @@ const ComparisonPill = ({ pct, label, detail }: { pct: number; label: string; de
     <p className="truncate text-[10px] text-muted-foreground">{detail}</p>
   </div>
 );
+
+// Séance libre : l'exercice face à sa dernière fois, dans n'importe quelle séance.
+const FreeComparison = ({ sets, progress, earlier, workoutTypes }: {
+  sets: SetLog[]; progress?: { weightDiff: number; repDiff: number; e1rmDiff: number }; earlier: SessionLog[]; workoutTypes: WorkoutType[];
+}) => {
+  const last = lastTimeFor(earlier, sets.find(s => !s.isWarmup) ?? sets[0], workoutTypes);
+  if (!last) return <span className="block text-xs font-medium text-accent-blue">Première fois</span>;
+  const signed = (n: number, unit: string) => (n ? `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')} ${unit}` : '');
+  const change = progress && [signed(progress.weightDiff, 'kg'), signed(progress.repDiff, Math.abs(progress.repDiff) > 1 ? 'reps' : 'rep')].filter(Boolean).join(' ');
+  const tone = !progress || !progress.e1rmDiff ? 'text-muted-foreground' : progress.e1rmDiff > 0 ? 'text-success' : 'text-destructive';
+  // Au temps ou sans charge : rien à calculer, on rappelle seulement quand c'était.
+  const text = change ? `${change} vs ${sessionRef(last)}` : progress ? `Comme le ${sessionRef(last)}` : `Dernière fois : ${sessionRef(last)}`;
+  return <span className={`block text-xs font-medium ${tone}`}>{text}</span>;
+};
 
 const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false, muscles }: SessionSummaryProps) => {
   const [duration, setDuration] = useState(session.duration || 0);
@@ -142,6 +158,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // deliberately cuts load/volume, a PR test swaps working sets for a handful of near-max
   // singles) — excluded from the reference pool so a normal session is never silently
   // compared against one, and skipped as the "current" session's own comparison below.
+  const free = isFreeSession(session);
   const isSpecialSession = !!session.isDeload || session.sets.some(s => s.isTestMax);
   const comparableSessions = useMemo(
     () => previousSessions.filter(s => !s.isDeload && !s.sets.some(x => x.isTestMax)),
@@ -151,8 +168,9 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // Celles du même type qui précèdent la séance, la plus récente d'abord — une séance saisie
   // après coup ne se compare pas à une plus récente.
   const pastSameType = useMemo(
-    () => sessionsBefore(comparableSessions.filter(s => s.workoutTypeId === session.workoutTypeId), session),
-    [comparableSessions, session]
+    // Une séance libre ne se compare pas à une autre : seulement exercice par exercice, plus bas.
+    () => free ? [] : sessionsBefore(comparableSessions.filter(s => s.workoutTypeId === session.workoutTypeId), session),
+    [comparableSessions, session, free]
   );
 
   // Last session of same type (for volume comparison and per-exercise progression)
@@ -188,14 +206,17 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
   // Progression vs last session of same type
   const progressions = useMemo(() => {
-    if (!lastSameTypeSession) return {};
+    if (!lastSameTypeSession && !free) return {};
+    const earlier = free ? sessionsBefore(previousSessions, session) : [];
 
     const result: Record<string, { weightDiff: number; repDiff: number; e1rmDiff: number }> = {};
-    const lastBodyWeight = resolveBodyWeightAtDate(bodyWeightLogs, lastSameTypeSession.date);
 
     groupedExercises.forEach(([name, sets]) => {
       const bestSet = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
-      const lastSets = lastSameTypeSession.sets.filter(s => !!bestSet && comparisonKey(s) === comparisonKey(bestSet) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
+      const reference = free ? bestSet && lastTimeFor(earlier, bestSet, workoutTypes) : lastSameTypeSession;
+      if (!reference) return;
+      const lastBodyWeight = resolveBodyWeightAtDate(bodyWeightLogs, reference.date);
+      const lastSets = reference.sets.filter(s => !!bestSet && (free ? sameExercise(s, bestSet) : comparisonKey(s) === comparisonKey(bestSet)) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
       const lastBest = bestSuccessfulSet(lastSets, s => computeBodyweightAdjustedE1RM(s, lastBodyWeight));
       if (!bestSet || !lastBest) return;
 
@@ -206,7 +227,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       };
     });
     return result;
-  }, [lastSameTypeSession, groupedExercises, sessionBodyWeight, bodyWeightLogs]);
+  }, [free, previousSessions, workoutTypes, session, lastSameTypeSession, groupedExercises, sessionBodyWeight, bodyWeightLogs]);
 
   // Level-up detection (amélioration uniquement) — for each of the 5 movements the
   // Record de France / niveau feature recognizes (src/lib/strengthStandards.ts), compare
@@ -261,6 +282,8 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     });
     return results;
   }, [gender, latestBodyweight, session.sets, previousSessions, sessionBodyWeight, bodyWeightLogs]);
+
+  const freeEarlier = useMemo(() => (free ? sessionsBefore(previousSessions, session) : []), [free, previousSessions, session]);
 
   const [openExercises, setOpenExercises] = useState<string[]>([]);
 
@@ -399,13 +422,14 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                     <span className="block text-xs text-muted-foreground">
                       {best ? `${best.reps} × ${formatWeightDisplay(best.weight, name)} · ` : ''}{sets.length} série{sets.length > 1 ? 's' : ''}
                     </span>
+                    {free && <FreeComparison sets={sets} progress={prog} earlier={freeEarlier} workoutTypes={workoutTypes} />}
                     {method && (
                       <span className={`block text-[11px] font-medium ${methodColorClass}`}>
                         {methodDetailLabel(method)}{hasMethod && e1rm > 0 ? ` · 1RM: ${e1rm} kg` : ''}
                       </span>
                     )}
                   </span>
-                {prog && (
+                {prog && !free && (
                   <span className="flex shrink-0 items-center gap-1">
                     {prog.e1rmDiff > 0 ? (
                       <TrendingUp size={12} className="text-success" />

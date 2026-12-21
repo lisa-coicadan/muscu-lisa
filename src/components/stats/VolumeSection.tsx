@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
-import { addDays, inPeriod, Period, PERIOD_LABELS, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
+import { addDays, FREE_SEGMENT, inPeriod, Period, PERIOD_LABELS, shortDate, totalTonnage, volumeSegments } from '@/lib/statsPage';
 import { isSimpleMode } from '@/lib/experienceMode';
 import MuscleSection, { MostWorkedTile } from './MuscleSection';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
@@ -19,7 +19,8 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const [opened, setOpened] = useState<string[]>([]);
   const simple = isSimpleMode(data);
   const segments = volumeSegments(data);
-  const segment = segments.find(s => s.key === key) ?? segments[0];
+  const curves = segments.filter(s => s.key !== FREE_SEGMENT);
+  const segment = curves.find(s => s.key === key) ?? curves[0];
   const comparison = totalTonnage(segments, period, today);
   const points = (segment?.points ?? []).filter(p => inPeriod(p.date, period, today));
   const selected = points.find(p => p.sessionId === picked) ?? points[points.length - 1];
@@ -62,7 +63,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
   const picker = segment && (
     <Picker label="Séance comparée" value={segment.key}
       onChange={k => { setKey(k); setPicked(undefined); }}
-      options={segments.map(s => ({ value: s.key, label: segmentLabel(s) }))} />
+      options={curves.map(s => ({ value: s.key, label: segmentLabel(s) }))} />
   );
 
   return (

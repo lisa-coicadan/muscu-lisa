@@ -1,45 +1,61 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_SESSION, freeHistory, freeSetsToSave, isFreeSession } from './freeSession';
-import type { SessionLog, SetLog } from './types';
+import { FREE_SESSION, freeFinishBlock, freeSetsToSave, isFreeSession } from './freeSession';
+import { FREE_SEGMENT, plannedRows, totalTonnage, volumeSegments } from './statsPage';
+import { failedLastTimeToo } from './trainingMax';
+import { fiveThreeOneMovementKey } from './531';
+import { sessionPost } from './social/publish';
+import { DEFAULT_APP_DATA, type AppData, type SessionLog, type SetLog } from './types';
 
 const set = (exerciseName: string, weight: number, more: Partial<SetLog> = {}): SetLog =>
-  ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 8, weight, completed: true, ...more });
+  ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 10, weight, completed: true, ...more });
 const session = (date: string, sets: SetLog[], more: Partial<SessionLog> = {}): SessionLog =>
   ({ id: date, date, workoutTypeId: 'push', workoutTypeName: 'Push', startTime: 0, sets, ...more });
+const free = { workoutTypeId: FREE_SESSION.id, workoutTypeName: FREE_SESSION.name };
+const appData = (sessions: SessionLog[]): AppData => ({ ...DEFAULT_APP_DATA, sessions });
 
-describe('séance libre', () => {
+describe('séance libre : enregistrement', () => {
   it('se reconnaît à son identifiant', () => {
-    expect(isFreeSession({ workoutTypeId: FREE_SESSION.id })).toBe(true);
+    expect(isFreeSession(free)).toBe(true);
     expect(isFreeSession({ workoutTypeId: 'push' })).toBe(false);
   });
-
-  it('reprend la dernière fois, toutes séances confondues, sans accent ni majuscule', () => {
-    const past = [session('2026-12-17', [set('Développé militaire', 32), set('Développé militaire', 30)]), session('2026-12-01', [set('Développé militaire', 28)], { workoutTypeId: 'libre' })];
-    expect(freeHistory(past, [], { exerciseName: 'dev militaire' })).toMatchObject({ date: '2026-12-17', typeName: 'Push', weights: [32, 30], reps: [8, 8] });
-  });
-
-  it('ne mélange pas les matériels', () => {
-    const past = [session('2026-12-17', [set('Rowing', 24, { equipment: 'halteres' })]), session('2026-12-10', [set('Rowing', 60, { equipment: 'barre' })])];
-    expect(freeHistory(past, [], { exerciseName: 'Rowing', equipment: 'barre' })?.weights).toEqual([60]);
-  });
-
-  it('ignore deload, méthode et test de 1RM, sauf s’il n’y a rien d’autre', () => {
-    const special = [
-      session('2026-12-20', [set('Squat', 100, { isTestMax: true })]),
-      session('2026-12-19', [set('Squat', 90, { methodUsed: '531' })]),
-      session('2026-12-18', [set('Squat', 50)], { isDeload: true }),
-    ];
-    expect(freeHistory([...special, session('2026-12-01', [set('Squat', 70)])], [], { exerciseName: 'Squat' })?.weights).toEqual([70]);
-    expect(freeHistory(special, [], { exerciseName: 'Squat' })?.weights).toEqual([100]);
-  });
-
-  it('reconnaît un exercice au temps, même sans charge', () => {
-    expect(freeHistory([session('2026-12-17', [set('Gainage', 0, { reps: 45, timed: true })])], [], { exerciseName: 'gainage' })).toMatchObject({ timed: true, reps: [45] });
-  });
-
-  it('n’enregistre que les séries validées et nommées', () => {
+  it('ne garde que les séries validées et nommées', () => {
     const ok = set('Curl', 10);
-    expect(freeSetsToSave([ok, set('Curl', 10, { completed: false }), set('Nouvel exercice', 0)], 'Nouvel exercice')).toEqual([ok]);
-    expect(freeSetsToSave([set('Curl', 5, { isWarmup: true })], 'Nouvel exercice')).toEqual([]);
+    expect(freeSetsToSave([ok, set('Curl', 10, { completed: false }), set('Nouvel exercice', 0)])).toEqual([ok]);
+    expect(freeSetsToSave([set('Curl', 5, { isWarmup: true })])).toEqual([]);
+  });
+  it('se termine avec une série validée et tous les exercices nommés', () => {
+    expect(freeFinishBlock([set('Curl', 10, { completed: false })])).toMatch(/première série validée/);
+    expect(freeFinishBlock([set('Curl', 10), set('Nouvel exercice', 0, { completed: false })])).toMatch(/nom/);
+    expect(freeFinishBlock([set('Curl', 10)])).toBeNull();
+  });
+});
+
+describe('séance libre : statistiques', () => {
+  const data = appData([session('2026-12-10', [set('Curl', 10)]), session('2026-12-17', [set('Curl', 20)], free)]);
+
+  it('compte dans le tonnage total, sans se mêler à une courbe du programme', () => {
+    const segments = volumeSegments(data);
+    expect(segments.map(s => [s.key, s.points.length])).toEqual([[FREE_SEGMENT, 1], ['push', 1]]);
+    expect(totalTonnage(segments, 'all', '2026-12-21')?.total).toBe(300);
+  });
+  it('ne compte pas dans « prévu / réalisé »', () => {
+    expect(plannedRows(data.sessions, 'all', '2026-12-21').total).toBe(1);
+  });
+  it('un échec en séance libre ne fait pas baisser le Training Max', () => {
+    const failed = [set('Squat', 80, { failed: true })];
+    const key = fiveThreeOneMovementKey({ name: 'Squat' } as never);
+    const now = session('2026-12-20', failed);
+    expect(failedLastTimeToo([session('2026-12-10', failed)], now, key)).toBe(true);
+    expect(failedLastTimeToo([session('2026-12-10', failed, free)], now, key)).toBe(false);
+  });
+});
+
+describe('séance libre : amis', () => {
+  it('compare chaque exercice à sa dernière fois, jamais la séance entière', () => {
+    const now = session('2026-12-20', [set('Curl', 22), set('Dips machine', 30)], free);
+    const post = sessionPost(now, appData([session('2026-12-17', [set('Curl', 20)]), session('2026-12-18', [set('Squat', 90)], free), now]));
+    expect(post.title).toBe('Séance libre');
+    expect(post.compare).toBeNull();
+    expect(post.blocks!.flatMap(b => b.items).map(i => i.pct)).toEqual([9.7, undefined]);
   });
 });
