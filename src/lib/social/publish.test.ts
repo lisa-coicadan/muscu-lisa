@@ -59,7 +59,7 @@ describe('ce qui est publié aux amis', () => {
   });
 });
 
-describe('légende et les 12 épingles', () => {
+describe('légende et les 13 épingles', () => {
   const run = { id: 'c', date: '2026-12-09', activityType: 'Course à pied' as const, durationMinutes: 26, distanceKm: 5 };
   const full: AppData = {
     ...data, weeklyGoal: 1, programs: [{ id: 'p', name: 'Full body', startedAt: '2026-11-30' }], activeProgramId: 'p', cardioSessions: [run],
@@ -69,9 +69,9 @@ describe('légende et les 12 épingles', () => {
     ],
   };
 
-  it('les 12 épingles sont calculées', () => {
+  it('les 13 épingles sont calculées', () => {
     const pins = availablePins(full, '2026-12-10');
-    expect(pins).toHaveLength(12);
+    expect(pins).toHaveLength(13);
     expect(Object.fromEntries(pins.map((p) => [p[0], p[1]]))).toMatchObject({
       'Semaines d’objectif d’affilée': '2 semaines', 'Total SBD': '290 kg', 'Progression sur 3 mois': 'Squat · +20 kg',
       'Meilleure allure': '5:12 / km sur 5 km', 'Programme en cours': 'Full body · semaine 2',
@@ -86,6 +86,14 @@ describe('légende et les 12 épingles', () => {
     expect(favorite([...old, bench('a', '2026-12-01'), bench('b', '2026-12-30')])).toBe('Développé couché · 2 fois en 30 jours');
     // Le 30 novembre est le 31e jour : plus compté.
     expect(favorite([squat('x', '2026-11-30')])).toBeUndefined();
+  });
+
+  it('muscle le plus travaillé : les 30 derniers jours seulement', () => {
+    const many = (id: string, date: string, exerciseName: string, n: number) => session(id, date, Array.from({ length: n }, () => set({ exerciseName })));
+    const muscle = (sessions: SessionLog[]) => availablePins({ ...data, sessions }, '2026-12-30').find((p) => p[0] === 'Muscle le plus travaillé')?.[1];
+    // Le 1er décembre est le 30e jour (compté), le 30 novembre ne l'est plus.
+    expect(muscle([many('a', '2026-11-30', 'Mollets debout', 40), many('b', '2026-12-01', 'Crunch', 3)])).toBe('Abdos · sur 30 jours');
+    expect(muscle([many('a', '2026-11-30', 'Mollets debout', 40)])).toBeUndefined();
   });
 
   it('distances des épingles avec une virgule (« 10,4 km »), jamais un point ni un arrondi à l’unité', () => {

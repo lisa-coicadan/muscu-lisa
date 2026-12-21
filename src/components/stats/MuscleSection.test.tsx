@@ -40,14 +40,12 @@ describe('Muscles à l’écran', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('Muscle le plus travaillé : toujours les 30 derniers jours, quel que soit le filtre', () => {
-    const at = (date: string, sets: SetLog[]) => ({ id: date, date, workoutTypeId: 't', workoutTypeName: 'T', sets, startTime: 0 });
-    const many = (name: string, n: number) => Array.from({ length: n }, () => set(name));
-    // Le 17/12 : le 18/11 est le 30e jour (compté), le 17/11 ne l'est plus.
-    show({ ...data([]), sessions: [at('2026-12-15', many('Crunch', 1)), at('2026-11-18', many('Curl biceps', 4)), at('2026-11-17', many('Mollets debout', 40))] });
-    for (const filter of ['1 sem', '1 mois', '3 mois', 'Tout']) {
+  it('Muscle le plus travaillé : suit le filtre de temps du haut', () => {
+    const at = (date: string, name: string, n: number) => ({ id: date, date, workoutTypeId: 't', workoutTypeName: 'T', sets: Array.from({ length: n }, () => set(name)), startTime: 0 });
+    show({ ...data([]), sessions: [at('2026-12-15', 'Crunch', 1), at('2026-12-01', 'Curl biceps', 4), at('2026-10-15', 'Mollets debout', 40)] });
+    for (const [filter, muscle] of [['1 sem', 'Abdos'], ['1 mois', 'Biceps'], ['3 mois', 'Mollets'], ['Tout', 'Mollets']]) {
       fireEvent.click(screen.getByRole('button', { name: filter }));
-      expect(screen.getByRole('button', { name: /^Muscle le plus travaillé\s*Biceps\s*30 jours/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: new RegExp(`^Muscle le plus travaillé\\s*${muscle}\\s*${filter}`) })).toBeInTheDocument();
     }
   });
 

@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { AppData } from '@/lib/types';
 import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, lastActiveWeek, plannedVolume, unknownExercises } from '@/lib/muscles';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
-import { addDays, Period, shortDate } from '@/lib/statsPage';
+import { Period, PERIOD_LABELS, shortDate } from '@/lib/statsPage';
 import BodyMap from './BodyMap';
 import ClassifyExercises from './ClassifyExercises';
 import { focusPopup, POPUP } from './popup';
@@ -141,18 +141,17 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
   );
 };
 
-/** Case « Muscle le plus travaillé » : toujours les 30 derniers jours, quel que soit le filtre du haut. En Simple elle ouvre les deux corps ;
+/** Case « Muscle le plus travaillé » : suit le filtre de temps du haut (choix de Lisa). En Simple elle ouvre les deux corps ;
  *  en Complet elle descend jusqu'au corps de la page. */
-export const MostWorkedTile = ({ data, today, simple, onUpdateData }: { data: AppData; today: string; simple: boolean; onUpdateData: Save }) => {
+export const MostWorkedTile = ({ data, today, period, simple, onUpdateData }: { data: AppData; today: string; period: Period; simple: boolean; onUpdateData: Save }) => {
   const [open, setOpen] = useState(false);
-  // Sans rien sur 30 jours : la dernière semaine d'entraînement, avec sa date.
+  // La période du filtre ; sans rien dedans, la dernière semaine d'entraînement, avec sa date.
   const volume = useMemo(() => {
-    const from = addDays(today, -29);
-    const chosen = muscleVolume({ ...data, sessions: data.sessions.filter(s => s.date >= from) }, today, 'all');
+    const chosen = muscleVolume(data, today, DAYS[period]);
     return mostWorked(chosen.sets).length ? { ...chosen, until: today } : lastActiveWeek(data, today);
-  }, [data, today]);
+  }, [data, today, period]);
   const current = volume.until === today;
-  const label = current ? '30 jours' : `au ${shortDate(volume.until)}`;
+  const label = current ? PERIOD_LABELS[period] : `au ${shortDate(volume.until)}`;
   const best = mostWorked(volume.sets);
   // Des exercices tous inconnus : la fenêtre doit quand même s'ouvrir pour les classer.
   const openable = best.length > 0 || unknownExercises(data).length > 0;
@@ -166,7 +165,7 @@ export const MostWorkedTile = ({ data, today, simple, onUpdateData }: { data: Ap
         onClick={!simple ? goDown : openable ? () => setOpen(true) : undefined} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent onOpenAutoFocus={focusPopup} className={POPUP}>
-          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{current ? 'Muscles : 30 derniers jours' : `Ta dernière semaine, au ${shortDate(volume.until)}`}</DialogTitle>
+          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{current ? `Muscles : ${PERIOD_LABELS[period]}` : `Ta dernière semaine, au ${shortDate(volume.until)}`}</DialogTitle>
           <DialogDescription className="sr-only">Les muscles les plus travaillés sont les plus foncés.</DialogDescription>
           <BodyMap female={data.gender === 'F'} fill={fill} />
           <div>

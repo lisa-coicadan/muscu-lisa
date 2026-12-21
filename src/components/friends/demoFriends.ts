@@ -7,6 +7,7 @@ export const DEMO_PINS: Pin[] = [
   ['Meilleur 1RM estimé', 'Squat · 122 kg'],
   ['Dernier record', 'Couché · 80 kg × 3', true],
   ['Exercice favori', 'Développé couché · 9 fois en 30 jours'],
+  ['Muscle le plus travaillé', 'Dos · sur 30 jours'],
   ['Semaines d’objectif d’affilée', '12 semaines'],
   ['Charge la plus lourde', 'Soulevé de terre · 140 kg'],
   ['Records battus ce mois-ci', '4 records', true],

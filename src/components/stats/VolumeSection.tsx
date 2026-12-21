@@ -75,7 +75,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
             hint={comparison && period !== 'all' ? `${trend}\u00a0›` : trend}
             onClick={comparison && period !== 'all' ? () => setDetail(true) : undefined}
             tone={comparison?.deltaPct == null || Math.round(comparison.deltaPct) === 0 ? undefined : comparison.deltaPct > 0 ? 'success' : 'danger'} />
-          <MostWorkedTile data={data} today={today} simple={simple} onUpdateData={onUpdateData} />
+          <MostWorkedTile period={period} data={data} today={today} simple={simple} onUpdateData={onUpdateData} />
         </Tiles>
       </div>
 
