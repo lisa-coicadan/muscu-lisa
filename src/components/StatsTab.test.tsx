@@ -439,6 +439,14 @@ describe('Stats — onglet Force sans exercice choisi', () => {
     expect(onUpdateData).toHaveBeenCalledWith({ forceExercises: ['Squat', 'Presse à cuisses'] });
   });
 
+  it('mode Simple : jamais de pop-up, même sans exercice choisi', () => {
+    const demo = generateDemoData();
+    render(<StatsTab data={{ ...demo, sessions: demo.sessions.slice(-12), forceExercises: [], experienceMode: 'simple' }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    expect(tabs()).toEqual(['Volume', 'Cardio', 'Régularité']);
+    expect(popup()).not.toBeInTheDocument();
+    expect(screen.queryByText('Les records à suivre')).not.toBeInTheDocument();
+  });
+
   it('avec au moins un exercice choisi, pas de pop-up', () => {
     demoStats();
     expect(popup()).not.toBeInTheDocument();
