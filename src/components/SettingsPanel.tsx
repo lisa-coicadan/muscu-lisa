@@ -8,10 +8,9 @@ import { getEmomConfig, getEmomWeight, getDefaultEmomPercentage } from '@/lib/em
 import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cluster';
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { withNameDetectedTags, detectEquipmentFromName, detectUnilateralFromName } from '@/lib/exerciseNormalize';
-import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { ExperienceMode, disableMethods, restoreMethods } from '@/lib/experienceMode';
 import { RPE_LEVELS, getRpeLevel } from '@/lib/rpeLevel';
-import { ArrowLeft, Plus, Scale, Download, Upload, Database, AlertTriangle, FileText, TrendingDown, TrendingUp, User, RefreshCw, ChevronDown, Target, Dumbbell, Undo2, Share, Check, X, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Scale, Download, Upload, Database, AlertTriangle, FileText, TrendingDown, TrendingUp, User, RefreshCw, ChevronDown, Target, Dumbbell, Undo2, Share, Check, X, Pencil, Trash2 } from 'lucide-react';
 import SessionList, { hasBlankCells } from './SessionList';
 import { buildWorkoutTypes, chooseAlternative, draftsFromNotes, type DraftSession } from '@/lib/onboardingProgram';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -26,6 +25,7 @@ import { toast } from '@/hooks/use-toast';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 import './onboarding.css';
 import SwipeBackScreen from './SwipeBackScreen';
+import ForceExercisesPicker from './ForceExercisesPicker';
 import SimpleModeDialog from './SimpleModeDialog';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
@@ -916,42 +916,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
 
           </>)}
           {section === 'force' && (
-            <>
-              <h2 className="text-2xl font-bold text-foreground text-center mb-5">Les records à suivre</h2>
-              <p className="text-sm text-foreground mb-2 px-1">Pour chaque exercice coché :</p>
-              <ul className="space-y-1.5 mb-4 px-1">
-                {['Suivi détaillé du RPE', 'Accompagnement au test 1RM', 'Statistiques à part'].map(t => (
-                  <li key={t} className="flex gap-2 text-sm text-foreground/90"><Check size={14} className="text-success mt-0.5 shrink-0" />{t}</li>
-                ))}
-              </ul>
-              <div className="onb space-y-2 mb-3" role="group" aria-label="Exercices en Force">
-                {[...FORCE_ELIGIBLE_MOVEMENTS, ...forceExercises.filter(m => !FORCE_ELIGIBLE_MOVEMENTS.some(f => f === m))].map(m => {
-                  const on = forceExercises.includes(m);
-                  return (
-                    <button key={m} role="checkbox" aria-checked={on}
-                      onClick={() => setForceExercises(prev => (on ? prev.filter(x => x !== m) : [...prev, m]))}
-                      className="w-full glass-card px-4 py-3 touch-target flex items-center justify-between text-left text-foreground">
-                      {m}
-                      <span className={`onb-box ${on ? 'on' : ''}`}>{on && <Check size={16} />}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                onClick={() => {
-                  setNamePromptValue('');
-                  setNamePrompt({
-                    title: 'Nom de l’exercice à suivre en Force',
-                    placeholder: 'ex. Presse à cuisses',
-                    onSubmit: name => setForceExercises(prev => (prev.includes(name) ? prev : [...prev, name])),
-                  });
-                }}
-                className="flex items-center gap-1.5 text-sm font-medium text-accent-blue touch-target px-1 mb-4"
-              >
-                <Plus size={14} /> Autre
-              </button>
-              <button onClick={closeSection} className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg">Terminé</button>
-            </>
+            <ForceExercisesPicker value={forceExercises} onChange={setForceExercises} onDone={closeSection} />
           )}
         </div>
         </SwipeBackScreen>

@@ -403,3 +403,44 @@ describe('Stats — le vrai 1RM se lit comme le reste de l\'app', () => {
     expect(screen.getByText('87,5 kg', { selector: 'strong' }).className).toContain('text-foreground');
   });
 });
+
+describe('Stats — onglet Force sans exercice choisi', () => {
+  const noForce = (onUpdateData = vi.fn()) => {
+    const demo = generateDemoData();
+    render(<StatsTab data={{ ...demo, sessions: demo.sessions.slice(-12), forceExercises: [] }} onUpdateSession={vi.fn()} onUpdateData={onUpdateData} />);
+    return onUpdateData;
+  };
+  const popup = () => screen.queryByRole('region', { name: 'Choisir les exercices en Force' });
+
+  it('une pop-up sans croix demande les exercices, comme dans Réglages ; les autres onglets restent ouverts', () => {
+    noForce();
+    const box = popup()!;
+    expect(within(box).getByText('Les records à suivre')).toBeInTheDocument();
+    expect(within(box).getAllByRole('checkbox').length).toBeGreaterThanOrEqual(6);
+    expect(within(box).queryByRole('button', { name: /Close|Fermer|Annuler/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Records Force')).not.toBeInTheDocument();
+    // Rien de coché : « Terminé » ne fait rien.
+    expect(within(box).getByRole('button', { name: 'Terminé' })).toBeDisabled();
+    openTab('Volume');
+    expect(popup()).not.toBeInTheDocument();
+    openTab('Force');
+    expect(popup()).toBeInTheDocument();
+  });
+
+  it('« Terminé » enregistre les exercices cochés, « Autre » compris', () => {
+    const onUpdateData = noForce();
+    const box = popup()!;
+    fireEvent.click(within(box).getByRole('checkbox', { name: /^Squat/ }));
+    fireEvent.click(within(box).getByRole('button', { name: /Autre/ }));
+    fireEvent.change(screen.getByPlaceholderText('ex. Presse à cuisses'), { target: { value: 'Presse à cuisses' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }));
+    expect(within(box).getByRole('checkbox', { name: /Presse à cuisses/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(box).getByRole('button', { name: 'Terminé' }));
+    expect(onUpdateData).toHaveBeenCalledWith({ forceExercises: ['Squat', 'Presse à cuisses'] });
+  });
+
+  it('avec au moins un exercice choisi, pas de pop-up', () => {
+    demoStats();
+    expect(popup()).not.toBeInTheDocument();
+  });
+});

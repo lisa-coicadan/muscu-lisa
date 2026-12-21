@@ -4,7 +4,7 @@ import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExerc
 import { resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
-import { Trophy, Scale, Crown, Search, X, Dumbbell } from 'lucide-react';
+import { Trophy, Scale, Crown, Search, X } from 'lucide-react';
 import ExerciseHistory from './ExerciseHistory';
 import RememberedScreen from './RememberedScreen';
 import { clearRevealed, rememberScreen } from '@/lib/screenMemory';
@@ -12,6 +12,7 @@ import SessionDetailView from './SessionDetailView';
 import SwipeBackScreen from './SwipeBackScreen';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import ForceSection from './stats/ForceSection';
+import ForceSetupPopup from './stats/ForceSetupPopup';
 import VolumeSection from './stats/VolumeSection';
 import CardioSection from './stats/CardioSection';
 import RegularitySection from './stats/RegularitySection';
@@ -331,13 +332,19 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
       </div>
 
       <div key={view} role="tabpanel" aria-label={view} className="stats-enter space-y-3">
-        {view === 'Force' && (
-          <ForceSection data={data} movements={trackedMovements} onOpenSession={openSession} onOpenExercise={openExercise}
-            gainTile={<Tile label="Évolution moyenne"
-              value={gain ? <span className={gainTone(gain.kg)}>{signedKg(gain.kg)}</span> : '—'}
-              hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''} ›` : 'pas encore comparable'}
-              onClick={gain ? () => setGainOpen(true) : undefined} />} />
-        )}
+        {view === 'Force' && (() => {
+          const force = (
+            <ForceSection data={data} movements={trackedMovements} onOpenSession={openSession} onOpenExercise={openExercise}
+              gainTile={<Tile label="Évolution moyenne"
+                value={gain ? <span className={gainTone(gain.kg)}>{signedKg(gain.kg)}</span> : '—'}
+                hint={gain ? `30 j · ${gain.count} exo${gain.count > 1 ? 's' : ''} ›` : 'pas encore comparable'}
+                onClick={gain ? () => setGainOpen(true) : undefined} />} />
+          );
+          // Rien de choisi : la page floue derrière la pop-up de choix, qu'on ne peut pas fermer.
+          return trackedMovements.length === 0
+            ? <ForceSetupPopup onSave={list => onUpdateData({ forceExercises: list })}>{force}</ForceSetupPopup>
+            : force;
+        })()}
         {view === 'Volume' && (
           <VolumeSection onUpdateData={onUpdateData} data={data} today={today} period={period} onPeriod={setPeriod} onOpenSession={openSession}
             recordsTile={period === 'all' ? <Tile label="Nouveaux records" value={<span className="text-success">{olderPRs.length}</span>}
@@ -362,17 +369,8 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           the only place a Force movement's record shows, always in the same neon style as any
           other Record card. Empty state points back to Réglages instead of just disappearing,
           so the section stays discoverable even after the one-time onboarding nudge is gone. */}
-      {view !== 'Force' ? null : trackedMovements.length === 0 ? (
-        <div className="glass-card p-4 mb-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Dumbbell size={16} className="text-muted-foreground" />
-            <h3 className="text-sm font-semibold text-foreground">Records Force</h3>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Va dans Réglages choisir les exercices à suivre en Force pour voir leurs 1RM ici.
-          </p>
-        </div>
-      ) : (
+      {/* Sans exercice choisi, la pop-up de l'onglet Force (plus haut) remplace cette carte. */}
+      {view !== 'Force' || trackedMovements.length === 0 ? null : (
         <div className="glass-card record-card px-4 pt-4 pb-1 mb-4">
           <div className="flex items-center gap-2 mb-1">
             <span className="relative inline-flex w-4 h-4 items-center justify-center shrink-0">
