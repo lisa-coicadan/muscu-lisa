@@ -54,8 +54,10 @@ import { FREE_SESSION, freeFinishBlock, freeSetsToSave, isFreeSession, UNNAMED_E
 import { ExerciseTags, FreeHistory, freeHistory } from '@/lib/freeHistory';
 import FreeExerciseName from './FreeExerciseName';
 import CardioSummary from './CardioSummary';
+import { isEmptyReading } from '@/lib/activityCapture';
+import { readCaptureImage } from '@/lib/captureOcr';
 import SettingsPanel from './SettingsPanel';
-import { Check, ClipboardList, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
+import { Check, ClipboardList, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles, ImageUp, Loader2 } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
@@ -352,6 +354,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [cardioNotes, setCardioNotes] = useState('');
   const [cardioRecapOpen, setCardioRecapOpen] = useState(false);
   const [confirmLeaveCardio, setConfirmLeaveCardio] = useState(false);
+  // « Depuis une capture » : date lue sur l'image (sinon le jour choisi) et état de la lecture.
+  const [cardioDate, setCardioDate] = useState<string | null>(null);
+  const [captureStatus, setCaptureStatus] = useState<'idle' | 'reading' | 'done' | 'empty' | 'error'>('idle');
+  const captureInputRef = useRef<HTMLInputElement>(null);
 
   const resetCardioForm = () => {
     setCardioActivityType('Course à pied');
@@ -362,10 +368,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setCardioMood({});
     setCardioNotes('');
     setCardioRecapOpen(false);
+    setCardioDate(null);
+    setCaptureStatus('idle');
   };
 
   // Quelque chose a été saisi ou changé dans le formulaire cardio, et pas encore enregistré.
-  const isCardioDirty = cardioActivityType !== 'Course à pied' || cardioMood.feeling !== undefined
+  const isCardioDirty = cardioActivityType !== 'Course à pied' || cardioMood.feeling !== undefined || cardioDate !== null
     || [cardioCustomLabel, cardioDurationMin, cardioDurationSec, cardioDistance, cardioNotes].some(v => v.trim() !== '');
   const leaveCardio = () => { setConfirmLeaveCardio(false); resetCardioForm(); setMode('select'); };
   const requestLeaveCardio = () => { if (isCardioDirty) setConfirmLeaveCardio(true); else leaveCardio(); };
@@ -374,11 +382,42 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const cardioDistanceRaw = cardioDistance.trim() === '' ? undefined : parseFloat(cardioDistance) || undefined;
   const cardioDistanceKm = cardioDistanceRaw === undefined ? undefined : cardioActivityType === 'Natation' ? cardioDistanceRaw / 1000 : cardioDistanceRaw;
 
+  const todayIso = new Date().toISOString().split('T')[0];
+  const cardioSessionDate = cardioDate || selectedDate || todayIso;
+
+  // Lit une capture d'activité (Strava, Garmin…) et remplit le formulaire, sans rien enregistrer.
+  const importCardioCapture = async (file: File) => {
+    setCaptureStatus('reading');
+    try {
+      const reading = await readCaptureImage(file, todayIso);
+      if (isEmptyReading(reading)) { setCaptureStatus('empty'); return; }
+      const type = reading.activityType ?? cardioActivityType;
+      if (reading.activityType) setCardioActivityType(reading.activityType);
+      if (reading.durationMinutes !== undefined) {
+        const total = Math.round(reading.durationMinutes * 60);
+        setCardioDurationMin(total >= 60 ? String(Math.floor(total / 60)) : '');
+        setCardioDurationSec(total % 60 ? String(total % 60) : '');
+      }
+      if (reading.distanceKm !== undefined) {
+        setCardioDistance(String(type === 'Natation' ? Math.round(reading.distanceKm * 1000) : reading.distanceKm));
+      }
+      if (reading.date) setCardioDate(reading.date);
+      setCaptureStatus('done');
+      trackUsage('cardio_capture', reading.activityType ?? 'inconnu');
+    } catch {
+      setCaptureStatus('error');
+    }
+  };
+
+  // Même sport, même jour, même durée à la minute près : sans doute déjà importée.
+  const cardioLooksDuplicate = captureStatus === 'done' && cardioDurationMinutes > 0 && (data.cardioSessions || []).some(s =>
+    s.date === cardioSessionDate && s.activityType === cardioActivityType && Math.abs(s.durationMinutes - cardioDurationMinutes) < 1);
+
   const saveCardioSession = () => {
     if (cardioDurationMinutes <= 0) return;
     const session: CardioSession = {
       id: `cardio-${Date.now()}`,
-      date: selectedDate || new Date().toISOString().split('T')[0],
+      date: cardioSessionDate,
       activityType: cardioActivityType,
       customActivityLabel: cardioActivityType === 'Autre' ? cardioCustomLabel.trim() || undefined : undefined,
       durationMinutes: cardioDurationMinutes,
@@ -2907,7 +2946,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       <CardioSummary
         activityType={cardioActivityType}
         label={activityLabel}
-        date={selectedDate || new Date().toISOString().split('T')[0]}
+        date={cardioSessionDate}
         durationMinutes={cardioDurationMinutes}
         distanceKm={cardioDistanceKm}
         previousSessions={(data.cardioSessions || []).filter(s => s.activityType === cardioActivityType)}
@@ -2945,6 +2984,55 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           </button>
           <h1 className="text-xl font-bold text-foreground">Activité cardio</h1>
         </div>
+
+        <input
+          ref={captureInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          data-testid="cardio-capture-input"
+          onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) importCardioCapture(file);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => captureInputRef.current?.click()}
+          disabled={captureStatus === 'reading'}
+          className="glass-card w-full p-4 mb-4 flex items-center gap-3 text-left touch-target transition-transform active:scale-[0.98] disabled:opacity-60"
+        >
+          <span aria-hidden className="w-11 h-11 rounded-full bg-accent-blue/20 text-accent-blue ring-1 ring-accent-blue/60 flex items-center justify-center shrink-0">
+            {captureStatus === 'reading' ? <Loader2 size={20} className="animate-spin" /> : <ImageUp size={20} />}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold text-foreground">{captureStatus === 'reading' ? 'Lecture de la capture…' : 'Depuis une capture'}</span>
+            <span className="block text-xs text-muted-foreground">Une capture de Strava ou de ta montre : distance, durée et date sont remplies.</span>
+          </span>
+        </button>
+        {captureStatus !== 'idle' && captureStatus !== 'reading' && (
+          <p role="status" className={`text-xs mb-4 px-1 ${captureStatus === 'done' ? 'text-accent-blue' : 'text-muted-foreground'}`}>
+            {captureStatus === 'done' && 'Capture lue. Vérifie les valeurs avant d\'enregistrer.'}
+            {captureStatus === 'empty' && 'Je n\'ai trouvé ni distance ni durée sur cette image. Remplis à la main.'}
+            {captureStatus === 'error' && 'Impossible de lire l\'image (connexion nécessaire la première fois). Remplis à la main.'}
+            {cardioLooksDuplicate && <span className="block mt-1 text-foreground">Une sortie identique est déjà enregistrée ce jour-là.</span>}
+          </p>
+        )}
+
+        {cardioDate && (
+          <div className="glass-card p-4 mb-4">
+            <label htmlFor="cardio-date" className="text-xs text-muted-foreground mb-1.5 block">Date de la sortie</label>
+            <input
+              id="cardio-date"
+              type="date"
+              value={cardioDate}
+              max={todayIso}
+              onChange={e => setCardioDate(e.target.value || null)}
+              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none text-center min-h-[44px]"
+            />
+          </div>
+        )}
 
         <div className="glass-card p-4 mb-4">
           <label className="text-xs text-muted-foreground mb-2 block">Type d'activité</label>
