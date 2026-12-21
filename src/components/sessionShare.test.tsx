@@ -105,8 +105,11 @@ describe.each(screens)('Partager — %s, quand l’iPhone refuse ou qu’on annu
     expect(download).toHaveBeenCalledWith('Jambes-2026-12-21.png');
   });
 
-  it('ne fait rien de plus si on referme la fenêtre de partage', async () => {
-    share.mockRejectedValue(new DOMException('annulé', 'AbortError'));
+  it.each([
+    ['on referme la fenêtre de partage', 'AbortError'],
+    ['on touche deux fois : la fenêtre est déjà ouverte', 'InvalidStateError'],
+  ])('ne télécharge rien si %s', async (_cas, name) => {
+    share.mockRejectedValue(new DOMException('', name));
     await openAndSettle(open, make());
     await act(async () => press());
     expect(download).not.toHaveBeenCalled();

@@ -15,6 +15,8 @@ export interface SessionShareInput {
   simple: boolean;
 }
 
+const isSpecial = (s: SessionLog) => !!s.isDeload || s.sets.some(x => x.isTestMax);
+
 export function sessionShareCard({ session, sessions, bodyWeightLogs, simple }: SessionShareInput): ShareCardData {
   const bodyWeight = resolveBodyWeightAtDate(bodyWeightLogs, session.date);
   const earlierSessions = sessionsBefore(sessions, session);
@@ -23,8 +25,11 @@ export function sessionShareCard({ session, sessions, bodyWeightLogs, simple }: 
   const groups: Record<string, SetLog[]> = {};
   session.sets.filter(s => s.completed).forEach(s => { (groups[s.exerciseName] ||= []).push(s); });
 
-  // Une séance libre ne se compare à aucune autre.
-  const last = isFreeSession(session) ? undefined : earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
+  // Une séance libre ne se compare à aucune autre. Un deload ou un test de PR non plus, et on ne
+  // se compare pas à eux : même règle que l'écran de fin de séance (SessionSummary).
+  const last = isFreeSession(session) || isSpecial(session)
+    ? undefined
+    : earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId && !isSpecial(s));
   const lastVolume = last ? computeSessionTonnage(last.sets, resolveBodyWeightAtDate(bodyWeightLogs, last.date)) : 0;
 
   return buildShareCard({

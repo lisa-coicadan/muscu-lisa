@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { SessionCardio } from '@/lib/types';
 import { finishCardio, secondsLeft } from '@/lib/sessionCardio';
 import { cancelBeep, getSharedAudioContext, onAudioRenewed, ringMissedBeep, scheduleBeep } from '@/lib/beep';
+import { armed, keyOf } from '@/lib/cardioBeep';
 
 interface Props {
   cardio: SessionCardio;
@@ -15,7 +16,15 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
   latest.current = { cardio, onChange };
 
   useEffect(() => {
-    let beeps: OscillatorNode[] = [];
+    const id = latest.current.cardio.id;
+    const key = keyOf(latest.current.cardio);
+    const kept = armed.get(id);
+    if (kept) clearTimeout(kept.drop);
+    // Bips déjà programmés par le toucher (ou par ce même chrono avant un changement d'écran) : on les garde.
+    const reuse = kept?.key === key;
+    if (kept && !reuse) cancelBeep(kept.beeps);
+    let beeps: OscillatorNode[] = reuse ? kept.beeps : [];
+    const store = () => armed.set(id, { key, beeps });
     let ended = false;
     let missed = false; // moteur audio endormi pendant le compte : le bip programmé n'est plus sûr
     const plan = () => {
@@ -23,6 +32,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       const ctx = getSharedAudioContext();
       const remaining = secondsLeft(latest.current.cardio, Date.now());
       beeps = ctx && remaining > 0 ? scheduleBeep(ctx.currentTime + remaining) : [];
+      store();
       missed = false;
     };
     const tick = (first = false) => {
@@ -62,7 +72,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
     };
 
     tick(true);
-    if (!ended) { plan(); keepAwake(); }
+    if (!ended) { if (reuse) store(); else plan(); keepAwake(); }
     const timer = setInterval(() => tick(), 500);
     const off = onAudioRenewed(plan);
     document.addEventListener('visibilitychange', onVisible);
@@ -72,7 +82,11 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       off();
       document.removeEventListener('visibilitychange', onVisible);
       lock?.release().catch(() => {});
-      if (!ended) cancelBeep(beeps); // arrivé à zéro : le bip doit sonner jusqu'au bout
+      if (ended) { armed.delete(id); return; } // arrivé à zéro : le bip doit sonner jusqu'au bout
+      // Démonté sans être fini : arrêté, retiré… ou simple changement d'écran, où il est remonté
+      // tout de suite. On n'annule le bip que s'il n'est pas repris aussitôt.
+      const entry = armed.get(id);
+      if (entry) entry.drop = setTimeout(() => { cancelBeep(entry.beeps); armed.delete(id); }, 0);
     };
   }, [cardio.startedAt, cardio.durationMinutes]);
 

@@ -5,9 +5,15 @@ import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
 import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
 import { trackUsage } from '../usageLog';
+import { withTimeout } from './withTimeout';
 
-type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'> & Partial<Pick<SupabaseClient, 'functions'>>;
+type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'> & Partial<Pick<SupabaseClient, 'functions' | 'channel' | 'removeChannel' | 'realtime'>>;
 const must = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw r.error; return r.data; };
+
+// Un seul canal à la fois pour toute l'app (Amis et Moi) : on finit de fermer l'ancien avant d'ouvrir le nouveau.
+let lastChannel: Promise<unknown> = Promise.resolve();
+// Une seule publication à la fois, dans l'ordre des demandes : une ancienne ne peut pas réécrire par-dessus une plus récente.
+let lastPublish: Promise<unknown> = Promise.resolve();
 
 export function createSocialService(getClient: () => Promise<Client>) {
   const me = async () => {
@@ -24,17 +30,54 @@ export function createSocialService(getClient: () => Promise<Client>) {
   // La notification est un plus : son échec ne doit jamais faire échouer l'action.
   const notify = async (c: Client, body: object) => { try { await c.functions?.invoke('notify', { body }); } catch { /* fonction absente ou hors ligne */ } };
 
-  /** Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées. */
-  async function publish(data: AppData, pins?: string[]): Promise<void> {
+  /**
+   * Direct : la base m'envoie un signal vide sur mon canal privé dès qu'une séance, un commentaire ou un j'aime
+   * change chez moi ou mes amis. `onChange` relit alors tout, avec les règles d'accès habituelles. Appelé aussi à
+   * chaque (re)connexion, pour rattraper ce qui est passé pendant une coupure. Rend la fonction qui arrête.
+   */
+  function watch(onChange: () => void): () => void {
+    let stopped = false;
+    const opened = lastChannel.then(async () => {
+      if (stopped) return undefined;
+      const { c, id } = await mine();
+      if (stopped || !c.channel || !c.realtime) return undefined;
+      await c.realtime.setAuth();
+      if (stopped) return undefined;
+      const channel = c.channel(`amis:${id}`, { config: { private: true } });
+      channel.on('broadcast', { event: 'change' }, () => { if (!stopped) onChange(); })
+        .subscribe((status) => { if (status === 'SUBSCRIBED' && !stopped) onChange(); });
+      return () => c.removeChannel!(channel);
+    }).catch(() => undefined);
+    let done: () => void = () => {};
+    lastChannel = new Promise<void>((r) => { done = r; });
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      void opened.then((close) => close?.()).catch(() => {}).then(done);
+    };
+  }
+
+  /**
+   * Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées.
+   * `removed` donné : ne retire que celles-là (un autre téléphone a pu publier une séance que celui-ci ne connaît pas).
+   */
+  function publish(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
+    const mine = lastPublish.then(() => withTimeout(publishNow(data, pins, removed)));
+    lastPublish = mine.catch(() => {});
+    return mine;
+  }
+  async function publishNow(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
     const { c, id } = await mine();
     const created = (await c.auth.getSession()).data.session?.user.created_at;
     const posts = buildPosts(data);
     // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
     must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
+    if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
     if (!posts.length) return;
     must(await c.from('posts').upsert(posts.map((p) => ({ user_id: id, ...p })), { onConflict: 'user_id,id' }));
     const latest = posts.reduce((a, b) => (b.post_date > a.post_date ? b : a));
     if (Date.now() - Date.parse(latest.post_date) < 2 * 86400000) void notify(c, { kind: 'post', postId: latest.id });
+    if (removed) return;
     const known = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map((s) => s.id));
     const published = must(await c.from('posts').select('id').eq('user_id', id)) as { id: string }[] | null;
     const gone = (published ?? []).map((p) => p.id).filter((p) => !known.has(p));
@@ -158,6 +201,6 @@ export function createSocialService(getClient: () => Promise<Client>) {
     },
   };
 
-  return { publish, load, actions, client: getClient, signedIn: async () => !!(await me()).id };
+  return { publish, watch, load, actions, client: getClient, signedIn: async () => !!(await me()).id };
 }
 export type SocialService = ReturnType<typeof createSocialService>;
