@@ -120,17 +120,33 @@ describe('cardio en fin de séance', () => {
     expect(live.workoutTypes[0].cardio?.[0]).toMatchObject({ durationMinutes: 10 });
   }, 20000);
 
-  it('historique ouvert pendant le chrono : le bip reste prévu et le cardio se termine', () => {
-    vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue({ currentTime: 100, state: 'running' } as AudioContext);
-    const ring = vi.spyOn(beep, 'scheduleBeep').mockReturnValue([]);
+  it('bip programmé dans le toucher « Démarrer », comme le chrono de repos, et gardé sous l\'historique', () => {
+    const ctx = { currentTime: 100, state: 'running' } as AudioContext;
+    vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue(ctx);
+    const tap = vi.spyOn(beep, 'wakeAudioForTap').mockReturnValue(ctx);
+    const scheduled = [{ stop: vi.fn() }] as unknown as OscillatorNode[];
+    const ring = vi.spyOn(beep, 'scheduleBeep').mockReturnValue(scheduled);
+    const cancel = vi.spyOn(beep, 'cancelBeep');
     render(<App start={{ ...base, workoutTypes: [{ ...base.workoutTypes[0], cardio: [{ id: 'e', machine: 'Escaliers', durationMinutes: 1 }] }] }} />);
     click('Démarrer la séance');
-    click('Démarrer');
+    // Rien d'autre ne doit avoir programmé de bip avant le toucher.
+    ring.mockClear();
+    const button = screen.getByRole('button', { name: 'Démarrer' });
+    let inTap = 0;
+    const after = () => { inTap = ring.mock.calls.length; };
+    document.addEventListener('click', after); // après React, toujours dans le même toucher
+    fireEvent.click(button);
+    document.removeEventListener('click', after);
+    expect(tap).toHaveBeenCalled();
+    expect(inTap).toBe(1); // programmé pendant le toucher lui-même
+    expect(ring.mock.calls).toEqual([[160]]);
     fireEvent.click(screen.getAllByRole('button', { name: /historique/i })[0]);
     expect(screen.queryByRole('region', { name: 'Cardio : Escaliers' })).toBeNull();
-    expect(ring).toHaveBeenLastCalledWith(160); // reprogrammé sous l'historique, au lieu d'être coupé
-    act(() => { vi.advanceTimersByTime(61_000); });
-    expect(ring).toHaveBeenCalledTimes(2);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(ring.mock.calls).toEqual([[160]]); // ni reprogrammé…
+    expect(cancel.mock.calls.some(([b]) => b === scheduled)).toBe(false); // …ni coupé
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(ring).toHaveBeenCalledTimes(1);
     click(/retour/i);
     act(() => { vi.advanceTimersByTime(1000); });
     expect(live.draftSession?.cardio?.[0]).toMatchObject({ done: true, durationMinutes: 1 });

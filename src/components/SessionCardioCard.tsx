@@ -3,8 +3,8 @@ import { Check, Pencil, Play, Trash2 } from 'lucide-react';
 import type { SessionCardio } from '@/lib/types';
 import { cardioDetail, finishCardio, machineLabel, secondsLeft } from '@/lib/sessionCardio';
 import { formatCardioDuration } from '@/lib/cardio';
-import { wakeAudioForTap } from '@/lib/beep';
 import { MACHINE_ICONS } from './SessionCardioSheet';
+import { startCardio } from '@/lib/cardioBeep';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -55,7 +55,7 @@ const SessionCardioCard = ({ cardio, last, onChange, onEdit, onRemove }: Props) 
       ) : (
         <div className="mt-3 flex gap-2">
           {!running && (
-            <button type="button" onClick={() => { wakeAudioForTap(); onChange({ ...cardio, startedAt: Date.now() }); }}
+            <button type="button" onClick={() => onChange(startCardio(cardio))}
               className="btn-secondary-outline flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold">
               <Play size={15} /> Démarrer
             </button>
