@@ -65,7 +65,12 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const outings = (n: number, w = word) => `${n} ${w}${n > 1 ? 's' : ''}`;
   const mixed = !active && !onlyFinishers && stats.list.some(s => s.finisher);
   const nextStart = (start: string) => durations.find(b => b.start > start)?.start ?? '9999';
-  const extraOf = (start: string) => (active ? 0 : finishers.filter(f => f.date >= start && f.date < nextStart(start)).reduce((n, f) => n + f.durationMinutes, 0));
+  // Part d'une barre faite en fin de séance de muscu : en minutes, ou en kilomètres.
+  const partOf = (start: string, value: (f: CardioEntry) => number) => (active ? 0 : finishers.filter(f => f.date >= start && f.date < nextStart(start)).reduce((n, f) => n + value(f), 0));
+  const extraOf = (start: string) => partOf(start, f => f.durationMinutes);
+  const extraKmOf = (start: string) => partOf(start, f => f.distanceKm ?? 0);
+  const mixedKm = mixed && stats.withDistance.some(s => s.finisher);
+  const legend = <Legend items={[{ label: 'Sorties cardio', tone: 'blue' }, { label: 'En fin de séance muscu', tone: 'strength' }]} />;
 
   return (
     <div className="space-y-3">
@@ -92,7 +97,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
           <>
             <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')} shortFormat={v => formatHours(v).replace(' min', '')}
               data={durations.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.value, extra: extraOf(b.start), aria: `${bucketTitle(b.start)} : ${b.count ? formatHours(b.value) : `aucune ${word}`}${mixed && extraOf(b.start) ? `, dont ${formatHours(extraOf(b.start))} en fin de séance muscu` : ''}` }))} />
-            {mixed && <Legend items={[{ label: 'Sorties cardio', tone: 'blue' }, { label: 'En fin de séance muscu', tone: 'strength' }]} />}
+            {mixed && legend}
             <Readout average={{ value: formatHours(mean(durations)), source: perBar }} date={bucketTitle(duration.start)} value={duration.count ? formatHours(duration.value) : '—'} tone="blue"
               source={duration.count ? `${outings(duration.count)}${mixed && extraOf(duration.start) ? ` · dont ${formatHours(extraOf(duration.start))} en fin de séance` : ''}` : `Aucune ${word}`} />
           </>
@@ -104,9 +109,10 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
         {!distance || !stats.withDistance.length ? <Empty>Pas de distance renseignée sur cette période.</Empty> : (
           <>
             <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')} shortFormat={v => km(v).replace(' km', '')}
-              data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied').replace('.', ',') : 'aucune distance'}` }))} />
+              data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, extra: extraKmOf(b.start), aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied').replace('.', ',') : 'aucune distance'}${mixedKm && extraKmOf(b.start) ? `, dont ${km(extraKmOf(b.start))} en fin de séance muscu` : ''}` }))} />
+            {mixedKm && legend}
             <Readout average={{ value: km(mean(distances)), source: perBar }} date={bucketTitle(distance.start)} value={distance.count ? km(distance.value) : '—'} tone="blue"
-              source={distance.count ? outings(distance.count) : 'Aucune distance renseignée'} />
+              source={distance.count ? `${outings(distance.count)}${mixedKm && extraKmOf(distance.start) ? ` · dont ${km(extraKmOf(distance.start))} en fin de séance` : ''}` : 'Aucune distance renseignée'} />
           </>
         )}
       </ChartCard>

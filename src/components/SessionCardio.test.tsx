@@ -128,6 +128,15 @@ describe('cardio en fin de séance', () => {
     expect(screen.getAllByText('En fin de séance muscu').length).toBeGreaterThan(0);
   });
 
+  it('dans les Stats Cardio : la distance de fin de séance a aussi sa part de barre', () => {
+    const tapis = { ...past('s', '2026-12-10', 20), cardio: [{ id: 't', machine: 'Tapis' as const, durationMinutes: 20, distanceKm: 2 }] };
+    render(<CardioSection today="2026-12-16" data={{ ...base, sessions: [tapis], cardioSessions: [{ id: 'r', date: '2026-12-10', activityType: 'Course à pied', durationMinutes: 30, distanceKm: 6 }] }} />);
+    const parts = screen.getAllByTestId('part-muscu');
+    expect(parts).toHaveLength(2); // durée et distance
+    expect(parts[1]).toHaveStyle({ height: '25%' });
+    expect(screen.getByText('2 activités · dont 2 km en fin de séance')).toBeInTheDocument();
+  });
+
   it('chez les amis et sur l’image partagée', () => {
     const data = { ...base, sessions: [past('s', '2026-12-10', 25)] };
     const posts = buildPosts(data);
