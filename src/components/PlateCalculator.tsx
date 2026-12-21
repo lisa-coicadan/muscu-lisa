@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BAR_KG, platesPerSide } from '@/lib/plates';
+import { BAR_KG, balancedRows, platesPerSide } from '@/lib/plates';
 
 export interface PlateTarget {
   name: string;
@@ -113,22 +113,21 @@ const PlateCalculator = ({ targets }: { targets: PlateTarget[] }) => {
               </div>
             )}
             <Barbell perSide={load.perSide} />
-            {load.perSide.length > 0 ? (
-              <>
-                <p className="mt-2 text-center text-xs text-muted-foreground">De chaque côté</p>
-                <p className="text-center text-xl font-bold font-mono">{load.perSide.map(p => `${kg(p)} kg`).join(' + ')}</p>
-              </>
-            ) : (
+            {load.perSide.length === 0 && (
               <p className="mt-2 text-center text-xl font-bold">{load.belowBar ? 'Moins lourd que la barre' : 'Barre seule'}</p>
             )}
             {load.missingPerSide > 0 && (
               <p className="popup-text">Il manque {kg(load.missingPerSide)} kg par côté avec ces disques.</p>
             )}
             {target.weights.length > 1 && (
-              <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label="Charges de la séance">
-                {target.weights.map(w => (
-                  <button key={w} type="button" className={chip(w === weight)} aria-pressed={w === weight}
-                    onClick={() => setPicked(w)}>{kg(w)} kg</button>
+              <div className="mt-4 flex flex-col gap-2" role="group" aria-label="Charges de la séance">
+                {balancedRows(target.weights).map(row => (
+                  <div key={row[0]} className="flex flex-wrap justify-center gap-2">
+                    {row.map(w => (
+                      <button key={w} type="button" className={chip(w === weight)} aria-pressed={w === weight}
+                        onClick={() => setPicked(w)}>{kg(w)} kg</button>
+                    ))}
+                  </div>
                 ))}
               </div>
             )}

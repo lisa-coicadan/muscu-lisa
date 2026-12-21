@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { platesPerSide, RARE_PLATES_KG } from './plates';
+import { balancedRows, platesPerSide, RARE_PLATES_KG } from './plates';
 
 describe('platesPerSide', () => {
   it('70 kg sur une barre de 20 : 20 + 5 par côté', () => {
@@ -38,5 +38,13 @@ describe('platesPerSide', () => {
   it('dit ce qui ne tombe pas juste', () => {
     expect(platesPerSide(71.2, 20)).toEqual({ perSide: [20, 5, 0.5], missingPerSide: 0.1, belowBar: false });
     expect(platesPerSide(20.5, 20)).toEqual({ perSide: [], missingPerSide: 0.25, belowBar: false });
+  });
+});
+
+describe('balancedRows', () => {
+  it('lignes de 3 au plus, équilibrées', () => {
+    const sizes = (n: number) => balancedRows(Array.from({ length: n }, (_, i) => i)).map(r => r.length);
+    expect([0, 1, 3, 4, 5, 6, 7, 8].map(sizes)).toEqual([[], [1], [3], [2, 2], [3, 2], [3, 3], [3, 2, 2], [3, 3, 2]]);
+    expect(balancedRows([30, 35, 40, 45, 73])).toEqual([[30, 35, 40], [45, 73]]);
   });
 });
