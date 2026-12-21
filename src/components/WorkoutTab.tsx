@@ -1177,9 +1177,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       // Échauffements, test 1RM et méthodes ont leurs propres reps : rien à répercuter.
       if (before === undefined || row.isWarmup || row.isTestMax || (template && getEffectiveMethod(template))) return;
       const rule = dropRuleFor(row.exerciseId, row.exerciseName);
-      // Séance libre : chaque série attend ses propres reps ; seuls ses drop sets suivent.
-      if (free) setSets(row.dropSetStage ? sets.map((s, i) => (i === index ? { ...s, manualReps: true } : s)) : refreshDrops(sets, row.exerciseId, rule, new Set([index])));
-      else setSets(propagateEdit(sets, index, 'reps', before, rule));
+      setSets(propagateEdit(sets, index, 'reps', before, rule));
       setRepsDraft({});
       return;
     }
@@ -1207,8 +1205,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     }
   };
 
-  // Séance libre : la série suivante d'un exercice. Reps à écrire ; la charge est celle de la même
-  // série la dernière fois, sauf si elle vient de changer de charge aujourd'hui.
+  // Séance libre : la série suivante d'un exercice. Les reps sont celles de la série d'avant (vides
+  // si elle l'est encore) ; la charge est celle de la même série la dernière fois, sauf si elle
+  // vient de changer de charge aujourd'hui.
   const nextFreeSet = (own: SetLog[]): SetLog => {
     const work = own.filter(s => !s.isWarmup && !s.dropSetStage);
     const last = work[work.length - 1] ?? own[own.length - 1];
@@ -1217,7 +1216,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const changed = weights[work.length - 1] !== undefined && last.weight !== weights[work.length - 1];
     return {
       exerciseId: last.exerciseId, exerciseName: last.exerciseName, setNumber: work.length + 1,
-      reps: 0, weight: planned === undefined || changed ? last.weight : planned, completed: false,
+      reps: work.length ? last.reps : 0, weight: planned === undefined || changed ? last.weight : planned, completed: false,
       timed: last.timed, equipment: last.equipment, unilateral: last.unilateral,
       supersetGroupId: last.supersetGroupId, supersetRole: last.supersetRole,
     };
