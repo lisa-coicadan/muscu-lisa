@@ -81,7 +81,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
     const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => { await fn(...args); await refresh(); };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
-      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell), notifPref: a.notifPref,
+      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell), notifPref: a.notifPref,
     };
   }, [service, refresh]);
 

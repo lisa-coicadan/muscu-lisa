@@ -47,7 +47,7 @@ import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import CardioSummary from './CardioSummary';
 import SettingsPanel from './SettingsPanel';
-import { Check, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
+import { Check, ClipboardList, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
@@ -2445,7 +2445,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             className={`touch-target p-2 text-muted-foreground ${settingsSplit ? 'flex items-center gap-1.5 text-sm font-semibold' : ''}`}
             aria-label={settingsSplit ? 'Mon programme' : 'Réglages'}
           >
-            <Settings size={20} />{settingsSplit && 'Programme'}
+            {settingsSplit ? <><ClipboardList size={20} aria-hidden />Programme</> : <Settings size={20} />}
           </button>
         </div>
 

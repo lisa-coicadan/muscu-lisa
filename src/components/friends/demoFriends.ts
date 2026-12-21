@@ -6,7 +6,7 @@ import { periodRange, type Person, type Pin, type Post, type PostData, type Rela
 export const DEMO_PINS: Pin[] = [
   ['Meilleur 1RM estimé', 'Squat · 122 kg'],
   ['Dernier record', 'Couché · 80 kg × 3', true],
-  ['Exercice favori', 'Développé couché · fait 64 fois'],
+  ['Exercice favori', 'Développé couché · 9 fois en 30 jours'],
   ['Semaines d’objectif d’affilée', '12 semaines'],
   ['Charge la plus lourde', 'Soulevé de terre · 140 kg'],
   ['Records battus ce mois-ci', '4 records', true],
@@ -72,7 +72,7 @@ function initial(now: Date): SocialModel {
     ],
     posts: [
       { userId: 'Sam', id: 's', date: today, data: { ...SESSION, at: now.getTime() - 65 * 60000 }, likedBy: ['Alix', 'Noa', 'Lou'], comments: [
-        { userId: 'Lou', text: 'Tu me motives à y retourner.', at: now.getTime() - 50 * 60000 },
+        { userId: 'Lou', text: 'Tu me motives à y retourner.', at: now.getTime() - 50 * 60000, likedBy: ['Sam', 'Alix'] },
         { userId: 'Noa', text: 'Les 80, enfin 🔥', at: now.getTime() - 30 * 60000 },
         { userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
       ] },
@@ -98,6 +98,10 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async like(post) { change(post, (p) => ({ ...p, likedBy: p.likedBy.includes('Toi') ? p.likedBy.filter((u) => u !== 'Toi') : [...p.likedBy, 'Toi'] })); },
       async comment(post, text) { change(post, (p) => ({ ...p, comments: [...p.comments, { userId: 'Toi', text, at: Date.now() }] })); },
       async removeComment(post, c) { change(post, (p) => ({ ...p, comments: p.comments.filter((x) => !(x.userId === c.userId && x.at === c.at)) })); },
+      async likeComment(post, c) {
+        const likedBy = c.likedBy?.includes('Toi') ? c.likedBy.filter((u) => u !== 'Toi') : [...(c.likedBy ?? []), 'Toi'];
+        change(post, (p) => ({ ...p, comments: p.comments.map((x) => (x.userId === c.userId && x.at === c.at ? { ...x, likedBy } : x)) }));
+      },
       async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
       async friendsOf(id) { return ['Toi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
     };

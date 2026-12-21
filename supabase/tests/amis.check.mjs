@@ -51,6 +51,10 @@ check('B ne lit toujours PAS le profil complet de A', (await rows(`select 1 from
 check('B voit les chiffres de A', (await rows(`select 1 from friend_stats`)).length === 1);
 await db.query(`insert into likes (post_user,post_id,user_id) values ('${A}','s1','${B}')`);
 await db.query(`insert into comments (post_user,post_id,user_id,body) values ('${A}','s1','${B}','Bravo')`);
+const com = (await rows(`select id from comments`))[0].id;
+await db.query(`insert into comment_likes (comment_id,user_id) values ('${com}','${B}')`);
+await denied('B ne peut pas aimer un commentaire au nom de A', `insert into comment_likes (comment_id,user_id) values ('${com}','${A}')`);
+await denied('B ne peut pas aimer deux fois le même commentaire', `insert into comment_likes (comment_id,user_id) values ('${com}','${B}')`);
 await denied('B ne peut pas aimer la séance privée', `insert into likes (post_user,post_id,user_id) values ('${A}','s2','${B}')`);
 await denied('B ne peut pas signer un commentaire au nom de A', `insert into comments (post_user,post_id,user_id,body) values ('${A}','s1','${A}','faux')`);
 await denied('B ne peut pas modifier la séance de A', `update posts set data='{"x":1}' where user_id='${A}'`);
@@ -62,6 +66,8 @@ check('C (pas amie) ne voit ni séance, ni chiffres, ni cœur, ni commentaire, n
   (await rows(`select 1 from posts union all select 1 from friend_stats union all select 1 from likes union all select 1 from comments union all select 1 from motivations union all select 1 from friendships`)).length === 0);
 check('C voit seulement pseudo et nombre d’amis', (await rows(`select * from people()`)).find((r) => r.pseudo === 'Ana').friend_count == 1);
 check('C ne voit pas la liste des amis de A', (await rows(`select * from friends_of('${A}')`)).length === 0);
+check('C ne voit pas le cœur du commentaire', (await rows(`select 1 from comment_likes`)).length === 0);
+await denied('C ne peut pas aimer un commentaire qu’elle ne voit pas', `insert into comment_likes (comment_id,user_id) values ('${com}','${C}')`);
 await denied('C ne peut pas commenter', `insert into comments (post_user,post_id,user_id,body) values ('${A}','s1','${C}','x')`);
 await denied('C ne peut pas motiver une non-amie', `insert into motivations (from_user,to_user,body) values ('${C}','${A}','x')`);
 
@@ -69,6 +75,8 @@ await as(A);
 const m = (await rows(`select id from motivations`))[0].id;
 await db.query(`insert into motivations (from_user,to_user,body,reply_to) values ('${A}','${B}','Ok','${m}')`);
 await denied('Une seule réponse par motivation', `insert into motivations (from_user,to_user,body,reply_to) values ('${A}','${B}','Encore','${m}')`);
+check('A voit le cœur du commentaire', (await rows(`select 1 from comment_likes`)).length === 1);
+await denied('A ne peut pas retirer le cœur de B', `delete from comment_likes where user_id='${B}'`);
 check('A voit le cœur et le commentaire', (await rows(`select 1 from likes union all select 1 from comments`)).length === 2);
 
 await as(B);
@@ -78,6 +86,7 @@ await db.query(`delete from friendships`);
 check('Retiré des amis, B ne voit plus rien de A', (await rows(`select 1 from posts union all select 1 from friend_stats union all select 1 from likes`)).length === 0);
 
 await as(null, 'anon');
+await denied('Un visiteur sans compte est refusé sur les cœurs des commentaires', `select * from comment_likes`);
 await denied('Un visiteur sans compte est refusé sur l’annuaire', `select * from people()`);
 await denied('Un visiteur sans compte est refusé sur les séances', `select * from posts`);
 

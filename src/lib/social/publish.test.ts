@@ -45,6 +45,9 @@ describe('ce qui est publié aux amis', () => {
   it('semaine du lundi au dimanche, et jours depuis la dernière séance', () => {
     const jeudi = new Date(2026, 11, 17);
     expect(periodRange('week', jeudi)).toEqual(['2026-12-14', '2026-12-20']);
+    // Le dimanche soir appartient encore à la semaine ; le lundi à minuit en commence une nouvelle.
+    expect(periodRange('week', new Date(2026, 11, 20, 23, 59))).toEqual(['2026-12-14', '2026-12-20']);
+    expect(periodRange('week', new Date(2026, 11, 21, 0, 0))).toEqual(['2026-12-21', '2026-12-27']);
     expect(periodRange('last', jeudi)).toEqual(['2026-12-07', '2026-12-13']);
     expect(periodRange('month', jeudi)).toEqual(['2026-12-01', '2026-12-31']);
     expect(periodRange('lastMonth', jeudi)).toEqual(['2026-11-01', '2026-11-30']);
@@ -73,6 +76,16 @@ describe('légende et les 12 épingles', () => {
       'Semaines d’objectif d’affilée': '2 semaines', 'Total SBD': '290 kg', 'Progression sur 3 mois': 'Squat · +20 kg',
       'Meilleure allure': '5:12 / km sur 5 km', 'Programme en cours': 'Full body · semaine 2',
     });
+  });
+
+  it('exercice favori : les 30 derniers jours seulement, aujourd’hui compris', () => {
+    const bench = (id: string, date: string) => session(id, date, [set({ exerciseName: 'Développé couché', weight: 60 })]);
+    const squat = (id: string, date: string) => session(id, date, [set()]);
+    const favorite = (sessions: SessionLog[]) => availablePins({ ...data, sessions }, '2026-12-30').find((p) => p[0] === 'Exercice favori')?.[1];
+    const old = ['01', '02', '03'].map((d) => squat(`o${d}`, `2026-11-${d}`));
+    expect(favorite([...old, bench('a', '2026-12-01'), bench('b', '2026-12-30')])).toBe('Développé couché · 2 fois en 30 jours');
+    // Le 30 novembre est le 31e jour : plus compté.
+    expect(favorite([squat('x', '2026-11-30')])).toBeUndefined();
   });
 
   it('distances des épingles avec une virgule (« 10,4 km »), jamais un point ni un arrondi à l’unité', () => {

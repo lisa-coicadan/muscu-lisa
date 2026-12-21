@@ -222,6 +222,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     setLeavingTop(true);
     setTimeout(() => { setLeavingTop(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
   };
+  // App laissée ouverte puis reprise un autre jour : on redessine, pour que la semaine reparte bien le lundi.
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const wake = () => { if (document.visibilityState === 'visible') redraw((n) => n + 1); };
+    document.addEventListener('visibilitychange', wake);
+    return () => document.removeEventListener('visibilitychange', wake);
+  }, []);
   const [query, setQuery] = useState('');
   const [likersOf, setLikersOf] = useState<string>();
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
@@ -364,6 +371,21 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     void run(actions.like({ ...post, likedBy: before })).then(() =>
       setLikeNow((o) => { if (o[key] !== next) return o; const { [key]: _, ...rest } = o; return rest; }));
   };
+  // Même principe pour le cœur d'un commentaire : affiché tout de suite, retiré si l'envoi échoue.
+  const commentKey = (post: Post, c: Comment) => `${postKey(post)}#${c.id ?? `${c.userId}-${c.at}`}`;
+  const commentLikes = (post: Post, c: Comment) => {
+    const others = (c.likedBy ?? []).filter((u) => u !== me.id);
+    return (likeNow[commentKey(post, c)] ?? c.likedBy?.includes(me.id)) ? [...others, me.id] : others;
+  };
+  const toggleCommentLike = (post: Post, c: Comment) => {
+    const key = commentKey(post, c);
+    const before = commentLikes(post, c);
+    const next = !before.includes(me.id);
+    setLikeNow((o) => ({ ...o, [key]: next }));
+    setPopped(next ? key : '');
+    void run(actions.likeComment!(post, { ...c, likedBy: before })).then(() =>
+      setLikeNow((o) => { if (o[key] !== next) return o; const { [key]: _, ...rest } = o; return rest; }));
+  };
   const likers = (post: Post) => {
     const names = likedBy(post).map((u) => (u === me.id ? 'toi' : person(u).name));
     if (!names.length) return '';
@@ -404,6 +426,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <ul aria-label="Commentaires" className="mt-1 space-y-2">
             {shown.map((c, i) => {
               const who = person(c.userId);
+              const hearts = commentLikes(post, c);
+              const loved = hearts.includes(me.id);
               return (
                 <li key={i} className="flex items-start gap-2 animate-slide-up">
                   {/* Bulle grise (choix de Lisa) : nom et heure en haut, le texte dessous, sans guillemets. */}
@@ -414,10 +438,20 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                       <p className="break-words text-sm text-foreground">{c.text}</p>
                     </div>
                   </button>
+                  <span className="ml-auto flex shrink-0">
+                  {actions.likeComment && (
+                    <button type="button" aria-pressed={loved} aria-label={`Aimer le commentaire de ${who.name}${hearts.length ? `, ${hearts.length} j’aime` : ''}`}
+                      onClick={() => toggleCommentLike(post, c)}
+                      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 transition-transform active:scale-90 ${loved ? 'text-primary' : 'text-muted-foreground'}`}>
+                      <Heart size={16} className={`${loved ? 'fill-current' : ''} ${loved && popped === commentKey(post, c) ? 'motion-safe:animate-like' : ''}`} />
+                      {hearts.length > 0 && <span className="text-xs font-semibold tabular-nums">{hearts.length}</span>}
+                    </button>
+                  )}
                   {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
                     <button type="button" aria-label="Supprimer ce commentaire" onClick={() => removeLater(post, c)}
-                      className="ml-auto grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>
+                      className="grid min-h-11 min-w-11 shrink-0 place-items-center text-muted-foreground"><Trash2 size={16} /></button>
                   )}
+                  </span>
                 </li>
               );
             })}
@@ -789,7 +823,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <button type="button" aria-label="Période précédente" disabled={ago >= oldest} onClick={() => setAgo(ago + 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/30"><ChevronLeft size={22} /></button>
               <span className="text-center">
                 <span className="block text-[15px] font-semibold text-foreground">{rangeLabel}</span>
-                {!past && <span className={`block ${small}`}>{left} j restants{unit === 'month' ? ' dans ce mois' : ''}</span>}
+                {(unit === 'week' || !past) && (
+                  <span className={`block ${small}`}>{[unit === 'week' && 'du lundi au dimanche', !past && `${left} j restants${unit === 'month' ? ' dans ce mois' : ''}`].filter(Boolean).join(' · ')}</span>
+                )}
               </span>
               <button type="button" aria-label="Période suivante" disabled={ago === 0} onClick={() => setAgo(ago - 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/30"><ChevronRight size={22} /></button>
             </div>

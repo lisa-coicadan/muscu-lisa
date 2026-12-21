@@ -43,6 +43,34 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText('Ça reste solide !')).toBeInTheDocument();
   });
 
+  it('aimer un commentaire : le cœur se remplit et le compteur monte, un second appui le retire', async () => {
+    render(<FriendsDemo />);
+    // Sous « Jambes », personne n'a encore aimé son commentaire.
+    const row = screen.getByText('Ça reste solide !').closest('li')!;
+    const button = () => row.querySelector('button[aria-label^="Aimer le commentaire"]')!;
+    expect(button()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(button());
+    await waitFor(() => expect(button()).toHaveAccessibleName('Aimer le commentaire de Noa, 1 j’aime'));
+    expect(button()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button());
+    await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'));
+    expect(button()).toHaveAccessibleName('Aimer le commentaire de Noa');
+  });
+
+  it('classement : la semaine va du lundi au dimanche, et repart le lundi même si l’app est restée ouverte', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 20, 22, 0)); // dimanche soir
+      render(<FriendsDemo />);
+      click(/Classement de la semaine/);
+      expect(screen.getByText(/^Cette semaine · 14 au 20 déc/)).toBeInTheDocument();
+      expect(screen.getByText(/^du lundi au dimanche · 0 j restants/)).toBeInTheDocument();
+      vi.setSystemTime(new Date(2026, 11, 21, 8, 0)); // lundi matin, app reprise
+      fireEvent(document, new Event('visibilitychange'));
+      expect(screen.getByText(/^Cette semaine · 21 au 27 déc/)).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('refermer une séance ramène le fil là où on en était, pas tout en haut', async () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     render(<FriendsDemo />);

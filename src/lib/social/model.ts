@@ -53,7 +53,7 @@ export interface Stats {
 
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
 export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Toi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats; /** Icône de profil (comptes d'essai pour l'instant). */ icon?: string; iconColor?: string }
-export interface Comment { id?: string; userId: string; text: string; at: number }
+export interface Comment { id?: string; userId: string; text: string; at: number; /** Personnes qui aiment ce commentaire. */ likedBy?: string[] }
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {
   id: string; userId: string; text: string; at: number; answered?: boolean;
@@ -71,6 +71,8 @@ export interface SocialActions {
   comment(post: Post, text: string): Promise<void>;
   /** Retirer un commentaire : le sien, ou n'importe lequel sous sa propre séance. */
   removeComment?(post: Post, comment: Comment): Promise<void>;
+  /** Aimer un commentaire, ou retirer son j'aime. */
+  likeComment?(post: Post, comment: Comment): Promise<void>;
   motivate(userId: string, text: string, replyTo?: string): Promise<void>;
   friendsOf(userId: string): Promise<string[]>;
   bell?(userId: string, on: boolean): Promise<void>;

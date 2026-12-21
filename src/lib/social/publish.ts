@@ -2,7 +2,7 @@
 // Rien d'autre ne sort : ni ressenti, ni RPE, ni notes, ni poids du corps.
 import { EQUIPMENT_LABELS, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage } from '@/lib/tonnage';
-import { comparisonKey } from '@/lib/statsPage';
+import { addDays, comparisonKey } from '@/lib/statsPage';
 import { ratesEachSet } from '@/lib/strengthStandards';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { formatLoad } from '@/lib/formatLoad';
@@ -170,8 +170,10 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   const ranked = forceOnly ? sets.filter((s) => ratesEachSet(s.exerciseName, data.forceExercises)) : sets;
   const top = bestSuccessfulSet(ranked, e1rm);
   const heavy = ranked.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);
+  // Exercice favori : le plus souvent fait sur les 30 derniers jours (aujourd'hui compris).
+  const month30 = addDays(today, -29);
   const count = new Map<string, number>();
-  data.sessions.forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
+  data.sessions.filter((s) => s.date >= month30 && s.date <= today).forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
   const favorite = [...count].sort((a, b) => b[1] - a[1])[0];
 
   const recent = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS);
@@ -215,7 +217,7 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   const pins: (Pin | false | undefined)[] = [
     top && ['Meilleur 1RM estimé', `${top.exerciseName} · ${formatLoad(Math.round(e1rm(top)))} kg`],
     last !== undefined && ['Dernier record', last, true],
-    favorite && ['Exercice favori', `${favorite[0]} · ${favorite[1]} fois`],
+    favorite && ['Exercice favori', `${favorite[0]} · ${favorite[1]} fois en 30 jours`],
     streak > 0 && ['Semaines d’objectif d’affilée', `${streak} semaine${streak > 1 ? 's' : ''}`],
     heavy && ['Charge la plus lourde', `${heavy.exerciseName} · ${formatLoad(heavy.weight)} kg`],
     monthRecords > 0 && ['Records battus ce mois-ci', `${monthRecords} record${monthRecords > 1 ? 's' : ''}`, true],
