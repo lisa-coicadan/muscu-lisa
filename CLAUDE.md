@@ -62,5 +62,6 @@ Application mobile-first (PWA, thème sombre « Cyber-Performance », néon cyan
 
 ## Données utilisateur : ne jamais les risquer
 - Stockage local (`localStorage`) ; les données de Lisa et de ses amis vivent sur leurs iPhone (PWA). Avec un compte (en cours de validation), la copie en ligne Supabase fait référence : ne jamais risquer ni l'une ni l'autre.
+- **Le compte fait foi** (décision du 03/12/2026, `docs/PLAN-COMPTES-CLOUD.md` §13) : le téléphone est mis à jour depuis le compte à l'ouverture, avec ses garde-fous : jamais si des séances attendent d'être envoyées, si la lecture échoue ou si le téléphone y perdrait. Ne jamais retirer ces garde-fous.
 - Tout changement touchant `AppData`, `SessionLog`, `storage.ts`, `types.ts` ou une migration : rappeler l'export JSON de sauvegarde (plus aucun hook ne le fait : rester vigilant).
 - Les séances sont liées à l'adresse du site : les amis migrent par export → import sur `muscu-lisa.fr` → création du compte.

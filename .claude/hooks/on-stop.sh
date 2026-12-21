@@ -4,8 +4,17 @@
 [ "$CLAUDE_CODE_REMOTE" = "true" ] || exit 0
 cd "$CLAUDE_PROJECT_DIR" || exit 2
 
+# Aucun fichier changé depuis le début de la session (ou depuis le dernier contrôle réussi) :
+# rien à vérifier, par exemple après une simple question. En cas de doute, on vérifie.
+repere="$(git rev-parse --absolute-git-dir)/claude-derniere-empreinte"
+actuelle=$(bash .claude/hooks/empreinte.sh)
+if [ -n "$actuelle" ] && [ "$actuelle" = "$(cat "$repere" 2>/dev/null)" ]; then
+  rm -f /tmp/check.tries; exit 0
+fi
+
 # Les contrôles passent : Claude peut s'arrêter
 if bash scripts/check.sh > /tmp/check.log 2>&1 < /dev/null; then
+  [ -n "$actuelle" ] && echo "$actuelle" > "$repere"
   rm -f /tmp/check.tries; exit 0
 fi
 

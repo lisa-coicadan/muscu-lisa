@@ -19,7 +19,6 @@ C'est toujours **Important**, même si le changement semble petit.
 ## Points sensibles, à vérifier quand ils changent
 
 - `src/lib/storage.ts`, `src/lib/types.ts`, `src/lib/cloudSync/`, `supabase/` : les migrations existantes sont intactes (aucune retirée), les anciennes données se chargent toujours, rappeler l'export de sauvegarde.
-- `src/lib/migration.ts` : `MIGRATION_NOTICE_ENABLED` reste `false` sauf accord écrit de Lisa.
 - Mode démo (`demoData.ts`) : il ne touche jamais au `localStorage` réel ni au cloud.
 - `SortableBlock.tsx` : vérifier Séance (`WorkoutTab`), Réglages (`SettingsPanel`) et l'assistant (`SetupWizard`).
 - Image de séance partagée (`SessionDetailView.tsx`) : transparence en `hsl(x / 0.12)`, jamais `hsla(x, 0.12)`.
