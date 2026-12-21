@@ -9,7 +9,7 @@ import { formatLoad } from '@/lib/formatLoad';
 import { formatKm } from '@/lib/cardio';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
-import { mostWorked, muscleVolume, sessionMuscles } from '@/lib/muscles';
+import { sessionMuscles } from '@/lib/muscles';
 import type { Pin, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
@@ -173,10 +173,7 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   // Exercice favori : le plus souvent fait sur les 30 derniers jours (aujourd'hui compris).
   const month30 = addDays(today, -29);
   const count = new Map<string, number>();
-  const last30 = data.sessions.filter((s) => s.date >= month30 && s.date <= today);
-  // Muscle le plus travaillé sur ces mêmes 30 jours (même calcul de séries que les statistiques).
-  const muscles = mostWorked(muscleVolume({ ...data, sessions: last30 }, today, 'all').sets);
-  last30.forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
+  data.sessions.filter((s) => s.date >= month30 && s.date <= today).forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
   const favorite = [...count].sort((a, b) => b[1] - a[1])[0];
 
   const recent = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS);
@@ -221,7 +218,6 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
     top && ['Meilleur 1RM estimé', `${top.exerciseName} · ${formatLoad(Math.round(e1rm(top)))} kg`],
     last !== undefined && ['Dernier record', last, true],
     favorite && ['Exercice favori', `${favorite[0]} · ${favorite[1]} fois en 30 jours`],
-    muscles.length > 0 && ['Muscle le plus travaillé', `${muscles.length < 3 ? muscles.join(' et ') : `${muscles.length} muscles à égalité`} · sur 30 jours`],
     streak > 0 && ['Semaines d’objectif d’affilée', `${streak} semaine${streak > 1 ? 's' : ''}`],
     heavy && ['Charge la plus lourde', `${heavy.exerciseName} · ${formatLoad(heavy.weight)} kg`],
     monthRecords > 0 && ['Records battus ce mois-ci', `${monthRecords} record${monthRecords > 1 ? 's' : ''}`, true],

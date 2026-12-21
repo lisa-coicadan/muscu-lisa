@@ -230,7 +230,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     return () => document.removeEventListener('visibilitychange', wake);
   }, []);
   const [query, setQuery] = useState('');
-  const [likersOf, setLikersOf] = useState<string>();
+  const [likersOf, setLikersOf] = useState<string[]>();
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
   // Classement : Semaine ou Mois, et les flèches pour reculer d'une période.
   const [unit, setUnit] = useState<'week' | 'month'>('week');
@@ -408,7 +408,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </button>
         </div>
         {likedBy(post).length > 0 && (
-          <button type="button" onClick={() => setLikersOf(postKey(post))} className="-my-2 flex min-h-11 w-full items-center text-left text-[13px] font-semibold text-foreground">{likers(post)}</button>
+          <button type="button" onClick={() => setLikersOf(likedBy(post))} className="-my-2 flex min-h-11 w-full items-center text-left text-[13px] font-semibold text-foreground">{likers(post)}</button>
         )}
       </div>
     );
@@ -439,18 +439,19 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     </div>
                   </button>
                   <span className="ml-auto flex shrink-0">
-                  {/* Mon propre commentaire ne s'aime pas : je vois seulement combien de personnes l'aiment. */}
-                  {c.userId === model.me && hearts.length > 0 && (
-                    <span role="img" aria-label={`${hearts.length} j’aime`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-muted-foreground">
-                      <Heart size={16} className="fill-current" /><span className="text-xs font-semibold tabular-nums">{hearts.length}</span>
-                    </span>
+                  {/* Le nombre (à gauche, pour que le cœur ne bouge pas sous le doigt) ouvre la liste de qui a aimé.
+                      Mon propre commentaire ne s'aime pas : nombre et cœur gris forment ce seul bouton. */}
+                  {hearts.length > 0 && (
+                    <button type="button" aria-label={`Voir qui a aimé le commentaire de ${who.name}, ${hearts.length} j’aime`} onClick={() => setLikersOf(hearts)}
+                      className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 text-xs font-semibold tabular-nums active:opacity-60 ${c.userId === model.me ? 'justify-center text-muted-foreground' : 'justify-end pl-2 text-foreground'}`}>
+                      {hearts.length}{c.userId === model.me && <Heart size={16} className="fill-current" />}
+                    </button>
                   )}
                   {actions.likeComment && c.userId !== model.me && (
-                    <button type="button" aria-pressed={loved} aria-label={`Aimer le commentaire de ${who.name}${hearts.length ? `, ${hearts.length} j’aime` : ''}`}
+                    <button type="button" aria-pressed={loved} aria-label={`Aimer le commentaire de ${who.name}`}
                       onClick={() => toggleCommentLike(post, c)}
-                      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 transition-transform active:scale-90 ${loved ? 'text-primary' : 'text-muted-foreground'}`}>
+                      className={`grid min-h-11 min-w-11 place-items-center transition-transform active:scale-90 ${loved ? 'text-primary' : 'text-muted-foreground'}`}>
                       <Heart size={16} className={`${loved ? 'fill-current' : ''} ${loved && popped === commentKey(post, c) ? 'motion-safe:animate-like' : ''}`} />
-                      {hearts.length > 0 && <span className="text-xs font-semibold tabular-nums">{hearts.length}</span>}
                     </button>
                   )}
                   {actions.removeComment && (c.userId === model.me || post.userId === model.me) && (
@@ -1009,7 +1010,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <div role="dialog" aria-modal="true" aria-label="Qui a aimé" className="popup-card" onClick={(e) => e.stopPropagation()}>
             <h3 className="popup-title">Qui a aimé</h3>
             <div className="max-h-[50dvh] overflow-y-auto">
-              {model.posts.find((p) => postKey(p) === likersOf)?.likedBy.map((u) => <Row key={u} who={person(u)} onOpen={() => { setLikersOf(undefined); openProfile(person(u)); }} />)}
+              {likersOf.map((u) => <Row key={u} who={person(u)} onOpen={() => { setLikersOf(undefined); openProfile(person(u)); }} />)}
             </div>
             <div className="popup-actions"><button type="button" className="popup-quiet" onClick={() => setLikersOf(undefined)}>Fermer</button></div>
           </div>

@@ -50,18 +50,32 @@ describe('onglet Amis en essai', () => {
     const button = () => row.querySelector('button[aria-label^="Aimer le commentaire"]')!;
     expect(button()).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(button());
-    await waitFor(() => expect(button()).toHaveAccessibleName('Aimer le commentaire de Noa, 1 j’aime'));
-    expect(button()).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'true'));
+    expect(row.querySelector('button[aria-label^="Voir qui a aimé"]')).toHaveTextContent('1');
     fireEvent.click(button());
     await waitFor(() => expect(button()).toHaveAttribute('aria-pressed', 'false'));
-    expect(button()).toHaveAccessibleName('Aimer le commentaire de Noa');
+    expect(row.querySelector('button[aria-label^="Voir qui a aimé"]')).toBeNull();
   });
 
-  it('mon propre commentaire ne s’aime pas : pas de bouton, seulement le nombre de j’aime reçus', () => {
+  it('mon propre commentaire ne s’aime pas : pas de bouton cœur ; le nombre de j’aime reçus ouvre la liste', () => {
     render(<FriendsDemo />);
     const row = screen.getByText('Merci Noa !').closest('li')!;
     expect(row.querySelector('button[aria-label^="Aimer le commentaire"]')).toBeNull();
-    expect(row.querySelector('[aria-label="1 j’aime"]')).not.toBeNull();
+    fireEvent.click(row.querySelector('button[aria-label^="Voir qui a aimé"]')!);
+    const list = screen.getByRole('dialog', { name: 'Qui a aimé' });
+    expect(list).toHaveTextContent('Noa');
+    expect(list).not.toHaveTextContent('Sam');
+  });
+
+  it('commentaire d’un ami : le nombre de j’aime montre qui a aimé, sans aimer à ma place', () => {
+    render(<FriendsDemo />);
+    click(/Full body/);
+    const row = screen.getAllByText('Tu me motives à y retourner.')[0].closest('li')!;
+    fireEvent.click(row.querySelector('button[aria-label^="Voir qui a aimé"]')!);
+    const list = screen.getByRole('dialog', { name: 'Qui a aimé' });
+    expect(list).toHaveTextContent('Sam');
+    expect(list).toHaveTextContent('Alix');
+    expect(row.querySelector('button[aria-label^="Aimer"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('Notifications : qui a aimé mon commentaire, et à quelle heure ; toucher ouvre la séance', () => {
