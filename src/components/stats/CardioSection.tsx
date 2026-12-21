@@ -63,13 +63,14 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   // Dès qu'une fin de séance entre dans le compte, « sortie » ne serait plus juste.
   const word = stats.list.some(s => s.finisher) ? 'activité' : 'sortie';
   const outings = (n: number, w = word) => `${n} ${w}${n > 1 ? 's' : ''}`;
-  const mixed = !active && !onlyFinishers && stats.list.some(s => s.finisher);
   const nextStart = (start: string) => durations.find(b => b.start > start)?.start ?? '9999';
   // Part d'une barre faite en fin de séance de muscu : en minutes, ou en kilomètres.
   const partOf = (start: string, value: (f: CardioEntry) => number) => (active ? 0 : finishers.filter(f => f.date >= start && f.date < nextStart(start)).reduce((n, f) => n + value(f), 0));
   const extraOf = (start: string) => partOf(start, f => f.durationMinutes);
   const extraKmOf = (start: string) => partOf(start, f => f.distanceKm ?? 0);
-  const mixedKm = mixed && stats.withDistance.some(s => s.finisher);
+  // Légende dès qu'une part rose est visible, même dans la première semaine entamée avant la période.
+  const mixed = !onlyFinishers && durations.some(b => extraOf(b.start) > 0);
+  const mixedKm = !onlyFinishers && distances.some(b => extraKmOf(b.start) > 0);
   const legend = <Legend items={[{ label: 'Sorties cardio', tone: 'blue' }, { label: 'En fin de séance muscu', tone: 'strength' }]} />;
 
   return (

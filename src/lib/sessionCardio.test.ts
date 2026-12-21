@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cardioDetail, cardioGoalDates, cardioPhrase, finishCardio, finisherEntries, includedCardio, isInTemplate, keepInTemplate,
+  cardioDetail, cardioGoalDates, cardioPhrase, finishCardio, finisherEntries, fromTemplate, includedCardio, isInTemplate, keepInTemplate,
   lastSameMachine, savedCardio, secondsLeft, vsLast,
 } from './sessionCardio';
 import { cardioStats, weekCounts } from './statsPage';
@@ -45,6 +45,8 @@ describe('chrono', () => {
     expect(secondsLeft(run, 9e9)).toBe(0);
     expect(finishCardio(run, 7 * 60_000 + 1000)).toMatchObject({ durationMinutes: 7, done: true });
     expect(finishCardio(run, 9e9)).toMatchObject({ durationMinutes: 10, done: true });
+    // Mené au bout, une durée avec des secondes n'est pas arrondie (19 min 30 ne passe pas à 20).
+    expect(finishCardio(c({ startedAt: 1000, durationMinutes: 19.5 }), 9e9).durationMinutes).toBe(19.5);
     expect(finishCardio(c(), 0)).toMatchObject({ durationMinutes: 10, done: true });
   });
   it('n’enregistre que ce qui est fait ou lancé, sans l’état du chrono', () => {
@@ -63,6 +65,11 @@ describe('proposer à chaque séance', () => {
     expect(two[0].durationMinutes).toBe(12);
     expect(isInTemplate(two, c())).toBe(true);
     expect(keepInTemplate(two, c(), false)).toBeUndefined();
+  });
+  it('ne repropose jamais la distance, même venue d\'un ancien modèle', () => {
+    const tapis = c({ machine: 'Tapis', distanceKm: 1.8 });
+    expect(keepInTemplate(undefined, tapis, true)![0]).not.toHaveProperty('distanceKm');
+    expect(fromTemplate([tapis], 5)).toEqual([{ id: 'cardio-5-0', machine: 'Tapis', durationMinutes: 10 }]);
   });
 });
 

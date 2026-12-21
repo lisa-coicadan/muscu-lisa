@@ -47,7 +47,8 @@ import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import SessionCardioCard from './SessionCardioCard';
 import SessionCardioSheet from './SessionCardioSheet';
-import { cardioPhrase, finishCardio, isInTemplate, keepInTemplate, lastSameMachine, savedCardio } from '@/lib/sessionCardio';
+import SessionCardioTimer from './SessionCardioTimer';
+import { cardioPhrase, finishCardio, fromTemplate, isInTemplate, keepInTemplate, lastSameMachine, savedCardio } from '@/lib/sessionCardio';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { FREE_SESSION, freeFinishBlock, freeSetsToSave, isFreeSession, UNNAMED_EXERCISE } from '@/lib/freeSession';
 import { ExerciseTags, FreeHistory, freeHistory } from '@/lib/freeHistory';
@@ -891,7 +892,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(prefilled);
     // Photo du prévu, pour le « prévu / réalisé » des Statistiques.
     setSessionPlan(buildSessionPlan(prefilled));
-    setSessionCardio((type.cardio ?? []).map((c, i) => ({ ...c, id: `cardio-${Date.now()}-${i}` })));
+    setSessionCardio(fromTemplate(type.cardio, Date.now()));
   };
 
   const startFreeSession = () => {
@@ -2506,6 +2507,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     );
   }
 
+  // Rendus aussi sous l'historique d'un exercice : sinon l'ouvrir pendant le cardio coupait le bip de fin.
+  const cardioTimers = sessionCardio.filter(c => c.startedAt && !c.done).map(c => (
+    <SessionCardioTimer key={c.id} cardio={c} onChange={next => setSessionCardio(prev => prev.map(x => (x.id === next.id ? next : x)))} />
+  ));
+
   if (mode === 'history' && historyExercise) {
     return (
       <>
@@ -2523,6 +2529,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           } : undefined}
         />
         {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />}
+        {selectedType && cardioTimers}
       </>
     );
   }
@@ -3200,10 +3207,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const cardioHistory = sessionsBefore(data.sessions, { id: '', date: selectedDate || new Date().toISOString().split('T')[0], startTime } as SessionLog);
   const saveSessionCardio = (c: SessionCardio, keep: boolean) => {
     const editing = cardioSheet !== 'new' ? cardioSheet : null;
-    // Modifié : le chrono repart de zéro, mais ce qui était fait le reste.
-    setSessionCardio(prev => (editing ? prev.map(x => (x.id === editing.id ? { ...c, ...(x.done ? { done: true } : {}) } : x)) : [...prev, c]));
+    // Ce qui était fait le reste, et un chrono lancé continue (il ne repart de zéro que si la durée change).
+    setSessionCardio(prev => (editing ? prev.map(x => (x.id === editing.id ? { ...c, ...(x.done ? { done: true } : x.startedAt && x.durationMinutes === c.durationMinutes ? { startedAt: x.startedAt } : {}) } : x)) : [...prev, c]));
     setCardioSheet(null);
     if (!selectedType) return;
+    // Corriger un cardio déjà fait ne change que cette séance, pas ce qui est proposé la prochaine fois.
+    if (editing?.done && keep && isInTemplate(cardioTemplate, c)) return;
     // La machine a pu changer : l'ancienne ne doit pas rester proposée à côté de la nouvelle.
     let template = editing && isInTemplate(cardioTemplate, editing) ? keepInTemplate(cardioTemplate, editing, false) : cardioTemplate;
     template = keepInTemplate(template, c, keep);
@@ -4498,6 +4507,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     {mode === 'recap' && (
       <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />
     )}
+    {mode === 'recap' && cardioTimers}
 
     {methodSwitchConfirm && (
       <div

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Pencil, Play, Trash2 } from 'lucide-react';
 import type { SessionCardio } from '@/lib/types';
 import { cardioDetail, finishCardio, machineLabel, secondsLeft } from '@/lib/sessionCardio';
 import { formatCardioDuration } from '@/lib/cardio';
-import { cancelBeep, getSharedAudioContext, onAudioRenewed, scheduleFinalBeep, wakeAudioForTap } from '@/lib/beep';
+import { wakeAudioForTap } from '@/lib/beep';
 import { MACHINE_ICONS } from './SessionCardioSheet';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -22,38 +22,14 @@ const SessionCardioCard = ({ cardio, last, onChange, onEdit, onRemove }: Props) 
   const [now, setNow] = useState(Date.now());
   const running = !!cardio.startedAt && !cardio.done;
   const left = secondsLeft(cardio, now);
-  const latest = useRef({ cardio, onChange });
-  latest.current = { cardio, onChange };
 
-  const rang = useRef(false); // arrivé à zéro tout seul : le bip doit sonner jusqu'au bout
-
+  // Seulement l'affichage : la fin et le bip sont dans SessionCardioTimer.
   useEffect(() => {
     if (!running) return;
-    rang.current = false;
-    const tick = () => {
-      const { cardio: c, onChange: change } = latest.current;
-      const t = Date.now();
-      setNow(t);
-      if (secondsLeft(c, t) <= 0) { rang.current = true; change(finishCardio(c, t)); }
-    };
-    let beeps: OscillatorNode[] = [];
-    // Bip de fin programmé d'avance : il part même si l'écran s'est mis en veille.
-    const plan = () => {
-      cancelBeep(beeps);
-      const ctx = getSharedAudioContext();
-      const remaining = secondsLeft(latest.current.cardio, Date.now());
-      beeps = ctx && remaining > 0 ? scheduleFinalBeep(ctx.currentTime + remaining) : [];
-    };
-    tick();
-    plan();
-    const timer = setInterval(tick, 500);
-    const off = onAudioRenewed(plan);
-    return () => {
-      clearInterval(timer);
-      off();
-      if (!rang.current) cancelBeep(beeps);
-    };
-  }, [running, cardio.startedAt, cardio.durationMinutes]);
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [running, cardio.startedAt]);
 
   const label = machineLabel(cardio);
   const Icon = MACHINE_ICONS[cardio.machine];
