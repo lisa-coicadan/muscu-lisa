@@ -143,6 +143,7 @@ describe('cardio en fin de séance', () => {
     Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
     vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue({ currentTime: 100, state: 'running' } as AudioContext);
     const ring = vi.spyOn(beep, 'scheduleFinalBeep').mockReturnValue([]);
+    const again = vi.spyOn(beep, 'ringMissedFinalBeep').mockReturnValue();
     const change = vi.fn();
     const run = { id: 'e', machine: 'Escaliers' as const, durationMinutes: 1, startedAt: Date.now() };
     const { unmount } = render(<SessionCardioTimer cardio={run} onChange={change} />);
@@ -151,7 +152,8 @@ describe('cardio en fin de séance', () => {
     expect(ring.mock.calls).toEqual([[160]]);
     vi.setSystemTime(Date.now() + 5 * 60_000); // téléphone verrouillé pendant toute la fin
     fireEvent(document, new Event('visibilitychange'));
-    expect(ring.mock.calls).toEqual([[160], [100]]);
+    expect(ring.mock.calls).toEqual([[160]]);
+    expect(again).toHaveBeenCalledTimes(1);
     expect(change).toHaveBeenCalledTimes(1);
     unmount();
     expect(release).toHaveBeenCalled();

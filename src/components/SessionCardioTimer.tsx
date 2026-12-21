@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { SessionCardio } from '@/lib/types';
 import { finishCardio, secondsLeft } from '@/lib/sessionCardio';
-import { cancelBeep, getSharedAudioContext, onAudioRenewed, scheduleFinalBeep } from '@/lib/beep';
+import { cancelBeep, getSharedAudioContext, onAudioRenewed, ringMissedFinalBeep, scheduleFinalBeep } from '@/lib/beep';
 
 interface Props {
   cardio: SessionCardio;
@@ -38,7 +38,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       const late = now - (c.startedAt! + c.durationMinutes * 60_000) > 2000;
       if (!first && (late || missed)) {
         cancelBeep(beeps);
-        if (ctx) scheduleFinalBeep(ctx.currentTime);
+        ringMissedFinalBeep();
       }
       change(finishCardio(c, now));
     };

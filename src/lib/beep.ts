@@ -117,6 +117,19 @@ export const scheduleFinalBeep = (when: number): OscillatorNode[] =>
     0.35,
   );
 
+/** Bip de fin manqué (téléphone verrouillé, autre app) : tout de suite si le moteur audio tourne,
+ *  sinon au premier toucher. Au retour, l'iPhone le laisse « interrupted », et seul un toucher le remplace. */
+export const ringMissedFinalBeep = () => {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'running') { scheduleFinalBeep(ctx.currentTime); return; }
+  const off = onAudioRenewed(() => {
+    off();
+    const fresh = getSharedAudioContext();
+    if (fresh) scheduleFinalBeep(fresh.currentTime);
+  });
+};
+
 // Cancels oscillators scheduled via scheduleBeep, whether or not they've started yet.
 export const cancelBeep = (oscillators: OscillatorNode[]) => {
   oscillators.forEach(osc => {
