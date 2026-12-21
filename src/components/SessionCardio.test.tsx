@@ -122,7 +122,7 @@ describe('cardio en fin de séance', () => {
 
   it('historique ouvert pendant le chrono : le bip reste prévu et le cardio se termine', () => {
     vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue({ currentTime: 100, state: 'running' } as AudioContext);
-    const ring = vi.spyOn(beep, 'scheduleFinalBeep').mockReturnValue([]);
+    const ring = vi.spyOn(beep, 'scheduleBeep').mockReturnValue([]);
     render(<App start={{ ...base, workoutTypes: [{ ...base.workoutTypes[0], cardio: [{ id: 'e', machine: 'Escaliers', durationMinutes: 1 }] }] }} />);
     click('Démarrer la séance');
     click('Démarrer');
@@ -142,8 +142,8 @@ describe('cardio en fin de séance', () => {
     const request = vi.fn(() => Promise.resolve({ release }));
     Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
     vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue({ currentTime: 100, state: 'running' } as AudioContext);
-    const ring = vi.spyOn(beep, 'scheduleFinalBeep').mockReturnValue([]);
-    const again = vi.spyOn(beep, 'ringMissedFinalBeep').mockReturnValue();
+    const ring = vi.spyOn(beep, 'scheduleBeep').mockReturnValue([]);
+    const again = vi.spyOn(beep, 'ringMissedBeep').mockReturnValue();
     const change = vi.fn();
     const run = { id: 'e', machine: 'Escaliers' as const, durationMinutes: 1, startedAt: Date.now() };
     const { unmount } = render(<SessionCardioTimer cardio={run} onChange={change} />);

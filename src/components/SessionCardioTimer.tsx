@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import type { SessionCardio } from '@/lib/types';
 import { finishCardio, secondsLeft } from '@/lib/sessionCardio';
-import { cancelBeep, getSharedAudioContext, onAudioRenewed, ringMissedFinalBeep, scheduleFinalBeep } from '@/lib/beep';
+import { cancelBeep, getSharedAudioContext, onAudioRenewed, ringMissedBeep, scheduleBeep } from '@/lib/beep';
 
 interface Props {
   cardio: SessionCardio;
   onChange: (c: SessionCardio) => void;
 }
 
-// Le moteur du chrono cardio, sans rien à l'écran : fin à l'heure réelle, bip, écran gardé allumé.
+// Le moteur du chrono cardio, sans rien à l'écran : fin à l'heure réelle, même bip que le chrono de repos, écran gardé allumé.
 // Séparé de la carte pour tourner aussi quand l'historique d'un exercice est ouvert (comme RestTimer).
 const SessionCardioTimer = ({ cardio, onChange }: Props) => {
   const latest = useRef({ cardio, onChange });
@@ -22,7 +22,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       cancelBeep(beeps);
       const ctx = getSharedAudioContext();
       const remaining = secondsLeft(latest.current.cardio, Date.now());
-      beeps = ctx && remaining > 0 ? scheduleFinalBeep(ctx.currentTime + remaining) : [];
+      beeps = ctx && remaining > 0 ? scheduleBeep(ctx.currentTime + remaining) : [];
       missed = false;
     };
     const tick = (first = false) => {
@@ -38,8 +38,10 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       const late = now - (c.startedAt! + c.durationMinutes * 60_000) > 2000;
       if (!first && (late || missed)) {
         cancelBeep(beeps);
-        ringMissedFinalBeep();
+        ringMissedBeep();
       }
+      // Même signal que le chrono de repos, vibration comprise là où le téléphone la permet.
+      if (!first) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* vibration refusée */ } }
       change(finishCardio(c, now));
     };
 

@@ -19,7 +19,7 @@ describe('bip de fin manqué, téléphone verrouillé', () => {
     vi.resetModules();
     const m = await import('./beep');
     m.getSharedAudioContext();
-    m.ringMissedFinalBeep();
+    m.ringMissedBeep();
     expect(start).not.toHaveBeenCalled();
     state = 'running';
     document.dispatchEvent(new Event('pointerdown'));
