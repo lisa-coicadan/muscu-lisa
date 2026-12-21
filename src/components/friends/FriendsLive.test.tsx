@@ -8,7 +8,7 @@ import type { SocialModel } from '@/lib/social/model';
 const model: SocialModel = {
   me: 'me',
   people: [
-    { id: 'me', name: 'Toi', friendCount: 0, relation: 'me', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 0, tonnage: 0, distanceKm: 0, done: [], pins: [] } },
+    { id: 'me', name: 'Moi', friendCount: 0, relation: 'me', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 0, tonnage: 0, distanceKm: 0, done: [], pins: [] } },
     { id: 'c', name: 'Charlie', friendCount: 1, relation: 'incoming' },
   ],
   posts: [], notes: [],

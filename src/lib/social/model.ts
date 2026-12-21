@@ -55,7 +55,7 @@ export interface Stats {
 }
 
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
-export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Toi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats; /** Icône de profil (comptes d'essai pour l'instant). */ icon?: string; iconColor?: string }
+export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Moi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats; /** Icône de profil (comptes d'essai pour l'instant). */ icon?: string; iconColor?: string }
 export interface Comment { id?: string; userId: string; text: string; at: number; /** Personnes qui aiment ce commentaire. */ likedBy?: string[]; likedAt?: Record<string, number> }
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {

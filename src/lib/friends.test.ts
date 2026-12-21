@@ -4,14 +4,14 @@ import { groupTotals, myChallenge, needsMotivation, postAge, rank, timeAgo, togg
 const week: PeriodEntry[] = [
   { name: 'Lou', done: [], muscuGoal: 2, cardioGoal: 1 },
   { name: 'Alix', done: ['m', 'm', 'm'], muscuGoal: 3, cardioGoal: 0 },
-  { name: 'Toi', done: ['m', 'c', 'm'], muscuGoal: 3, cardioGoal: 1 },
+  { name: 'Moi', done: ['m', 'c', 'm'], muscuGoal: 3, cardioGoal: 1 },
   { name: 'Sam', done: ['m', 'c', 'm', 'm', 'c', 'm'], muscuGoal: 4, cardioGoal: 2 },
   { name: 'Noa', done: ['c', 'm'], muscuGoal: 2, cardioGoal: 2 },
 ];
 
 describe('classement entre amis', () => {
   it('objectif atteint d’abord, le plus gros devant, puis la part accomplie', () => {
-    expect(rank(week).map((r) => r.name)).toEqual(['Sam', 'Alix', 'Toi', 'Noa', 'Lou']);
+    expect(rank(week).map((r) => r.name)).toEqual(['Sam', 'Alix', 'Moi', 'Noa', 'Lou']);
   });
 
   it('un surplus de cardio ne compense pas la muscu manquante', () => {
@@ -23,17 +23,17 @@ describe('classement entre amis', () => {
   it('objectif de groupe : ce qui manque, et à qui', () => {
     const g = groupTotals(rank(week));
     expect(g).toMatchObject({ goal: 20, done: 14, missing: 6 });
-    expect(g.lagging).toEqual([{ name: 'Lou', missing: 3 }, { name: 'Noa', missing: 2 }, { name: 'Toi', missing: 1 }]);
+    expect(g.lagging).toEqual([{ name: 'Lou', missing: 3 }, { name: 'Noa', missing: 2 }, { name: 'Moi', missing: 1 }]);
   });
 
   it('mon défi : ce qu’il reste et qui je dépasse', () => {
-    expect(myChallenge(week, 'Toi')).toEqual({
+    expect(myChallenge(week, 'Moi')).toEqual({
       place: 3, title: 'Encore 1 séance de muscu', detail: 'pour passer devant Alix.',
     });
     expect(myChallenge(week, 'Sam').title).toBe('Objectif atteint');
     // Il me manque 3 séances, mais une seule suffit pour doubler.
-    const duo: PeriodEntry[] = [{ name: 'A', done: ['m'], muscuGoal: 4, cardioGoal: 0 }, { name: 'Toi', done: ['m'], muscuGoal: 4, cardioGoal: 0 }];
-    expect(myChallenge(duo, 'Toi')).toEqual({ place: 2, title: 'Encore 1 séance de muscu', detail: 'pour passer devant A.' });
+    const duo: PeriodEntry[] = [{ name: 'A', done: ['m'], muscuGoal: 4, cardioGoal: 0 }, { name: 'Moi', done: ['m'], muscuGoal: 4, cardioGoal: 0 }];
+    expect(myChallenge(duo, 'Moi')).toEqual({ place: 2, title: 'Encore 1 séance de muscu', detail: 'pour passer devant A.' });
   });
 });
 

@@ -29,7 +29,7 @@ const writeCache = (model: SocialModel | null) => {
 type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null; /** Version d'essai : personnes inventées hors connexion. */ invented?: boolean };
 
 // Vraie app, hors connexion ou base muette : un écran vide, jamais de personnes inventées.
-const EMPTY: SocialModel = { me: 'me', people: [{ id: 'me', name: 'Toi', friendCount: 0, relation: 'me' }], posts: [], notes: [] };
+const EMPTY: SocialModel = { me: 'me', people: [{ id: 'me', name: 'Moi', friendCount: 0, relation: 'me' }], posts: [], notes: [] };
 const nothing = async () => {};
 const NO_ACTIONS: SocialActions = { ask: nothing, accept: nothing, remove: nothing, like: nothing, comment: nothing, motivate: nothing, friendsOf: async () => [] };
 

@@ -389,7 +389,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       setLikeNow((o) => { if (o[key] !== next) return o; const { [key]: _, ...rest } = o; return rest; }));
   };
   const likers = (post: Post) => {
-    const names = likedBy(post).map((u) => (u === me.id ? 'toi' : person(u).name));
+    const names = likedBy(post).map((u) => (u === me.id ? 'moi' : person(u).name));
     if (!names.length) return '';
     return `Aimé par ${names.length > 2 ? `${names[0]} et ${names.length - 1} autres` : names.join(' et ')}`;
   };
@@ -543,7 +543,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             </span>
           </button>
         ) : <Avatar who={{ ...me, name: myName }} big />}
-        <h2 className="text-3xl font-bold text-foreground">{myName}</h2>
+        {/* Sans pseudo (pas connectée), le titre « Moi » suffit. */}
+        {me.pseudo && <h2 className="text-3xl font-bold text-foreground">{me.pseudo}</h2>}
         <button type="button" className={GREY} onClick={() => go({ name: 'friends' })}>{friends.length} amis ›</button>
       </div>
       {avatarOpen && myAvatar && (
@@ -863,7 +864,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                   <button type="button" aria-label={`Profil de ${person(r.id).name}`} onClick={() => openProfile(person(r.id))} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
                     <Avatar who={person(r.id)} small />
                     <span className="block min-w-0 flex-1">
-                      <span className="flex justify-between gap-2"><span className="truncate text-foreground">{r.id === me.id ? `${r.name} (moi)` : r.name}</span><span className={`shrink-0 ${small}`}>{r.reached && '✓ '}{r.total}/{r.goal}</span></span>
+                      <span className="flex justify-between gap-2"><span className="truncate text-foreground">{r.name}</span><span className={`shrink-0 ${small}`}>{r.reached && '✓ '}{r.total}/{r.goal}</span></span>
                       <Gauge r={r} />
                     </span>
                   </button>

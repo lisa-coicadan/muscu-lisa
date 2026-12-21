@@ -172,6 +172,26 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByRole('button', { name: /Demandes d’ami/ })).not.toBeInTheDocument();
   });
 
+  it('me désigner s’écrit toujours « Moi » : podium, classement et j’aime, jamais « Toi » ni « (moi) »', () => {
+    const { container } = render(<FriendsDemo />);
+    const never = () => {
+      expect(container.textContent).not.toMatch(/\bToi\b|\(moi\)/);
+      expect(screen.queryByRole('button', { name: /\bToi\b/ })).not.toBeInTheDocument();
+    };
+    expect(screen.getByRole('button', { name: /^Profil de Moi, \de/ })).toHaveTextContent('Moi');
+    fireEvent.click(screen.getAllByRole('button', { name: 'J’aime', pressed: false })[1]); // séance de Noa, aimée par Sam et Alix
+    never();
+    click(/Classement de la semaine/);
+    expect(screen.getAllByRole('button', { name: 'Profil de Moi' }).some((b) => b.closest('ol') && /Moi\d+\/\d+/.test(b.textContent!))).toBe(true);
+    never();
+  });
+
+  it('j’aime : une séance que j’aime seule affiche « Aimé par moi »', () => {
+    render(<FriendsDemo />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'J’aime' }).find((b) => !b.closest('.mt-2')!.textContent!.includes('Aimé par'))!);
+    expect(screen.getByRole('button', { name: 'Aimé par moi' })).toBeInTheDocument();
+  });
+
   it('semaine dernière : le nom de la personne qui a gagné', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);

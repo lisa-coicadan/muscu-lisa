@@ -125,7 +125,7 @@ describe('ce qui n’a pas été fait, côté amis', () => {
   it('périodes disponibles : jusqu’à la plus ancienne séance de moi et de mes amis', () => {
     const now = new Date(2026, 11, 17); // jeudi
     const model = (d: string): SocialModel => ({ me: 'a', posts: [], notes: [], people: [
-      { id: 'a', name: 'Toi', friendCount: 0, relation: 'me', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 1, tonnage: 0, distanceKm: 0, pins: [], done: [{ d, k: 'm' }] } },
+      { id: 'a', name: 'Moi', friendCount: 0, relation: 'me', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 1, tonnage: 0, distanceKm: 0, pins: [], done: [{ d, k: 'm' }] } },
       { id: 'b', name: 'Sam', friendCount: 0, relation: 'friend', stats: { muscuGoal: 3, cardioGoal: 0, sessions: 0, tonnage: 0, distanceKm: 0, pins: [], done: [] } },
     ] });
     expect(periodsBack(model('2026-12-15'), 'week', now)).toBe(0);
@@ -141,7 +141,7 @@ describe('classement : personne avant son arrivée', () => {
   const model = (a: ReturnType<typeof stats>) => ({
     me: 'me', posts: [], notes: [],
     people: [
-      { id: 'me', name: 'Toi', friendCount: 1, relation: 'me' as const, stats: stats('2026-01-01', ['2026-12-01']) },
+      { id: 'me', name: 'Moi', friendCount: 1, relation: 'me' as const, stats: stats('2026-01-01', ['2026-12-01']) },
       { id: 'a', name: 'Arrivé tard', friendCount: 1, relation: 'friend' as const, stats: a },
     ],
   });

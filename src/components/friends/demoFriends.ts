@@ -63,9 +63,9 @@ function initial(now: Date): SocialModel {
   const today = periodRange('week', now)[0];
   const before = (days: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   return {
-    me: 'Toi',
+    me: 'Moi',
     people: [
-      person('Toi', 'me', 4, 3, 1, 'mcm', 'mmcm'),
+      person('Moi', 'me', 4, 3, 1, 'mcm', 'mmcm'),
       person('Sam', 'friend', 7, 4, 2, 'mcmmcm', 'mmcmm'),
       person('Noa', 'friend', 5, 2, 2, 'cm', 'ccmm'),
       person('Alix', 'friend', 4, 3, 0, 'mmm', 'mm'),
@@ -85,7 +85,7 @@ function initial(now: Date): SocialModel {
       { userId: 'Alix', id: 'a', date: today, data: { ...PLAIN, title: 'Haut du corps', duration: 74, cardio: [{ machine: 'Rameur', durationMinutes: 8, distanceKm: 2 }] }, likedBy: ['Sam'], comments: [{ userId: 'Sam', text: 'Le rameur après, chapeau.', at: now.getTime() - 70 * 60000 }] },
       { userId: 'Noa', id: 'n2', date: before(1), data: { ...PLAIN, title: 'Jambes', duration: 81, cardio: [{ machine: 'Tapis', durationMinutes: 15, distanceKm: 1.9 }, { machine: 'Escaliers', durationMinutes: 10, level: 5 }] }, likedBy: [], comments: [] },
       { userId: 'Lou', id: 'l', date: before(6), data: { ...PLAIN, title: 'Reprise', duration: 40, cardio: [{ machine: 'Autre', customLabel: 'Corde à sauter', durationMinutes: 5 }] }, likedBy: ['Noa'], comments: [] },
-      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, cardio: [{ machine: 'Escaliers', durationMinutes: 10, level: 7 }], compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Toi', text: 'Merci Noa !', at: now.getTime() - 90 * 60000, likedBy: ['Noa'], likedAt: { Noa: now.getTime() - 45 * 60000 } }] },
+      { userId: 'Moi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, cardio: [{ machine: 'Escaliers', durationMinutes: 10, level: 7 }], compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Moi', text: 'Merci Noa !', at: now.getTime() - 90 * 60000, likedBy: ['Noa'], likedAt: { Noa: now.getTime() - 45 * 60000 } }] },
     ],
     notes: [
       { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },
@@ -103,15 +103,15 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async ask(id) { relation(id, 'sent'); },
       async accept(id) { relation(id, 'friend'); },
       async remove(id) { relation(id, 'none'); },
-      async like(post) { change(post, (p) => ({ ...p, likedBy: p.likedBy.includes('Toi') ? p.likedBy.filter((u) => u !== 'Toi') : [...p.likedBy, 'Toi'] })); },
-      async comment(post, text) { change(post, (p) => ({ ...p, comments: [...p.comments, { userId: 'Toi', text, at: Date.now() }] })); },
+      async like(post) { change(post, (p) => ({ ...p, likedBy: p.likedBy.includes('Moi') ? p.likedBy.filter((u) => u !== 'Moi') : [...p.likedBy, 'Moi'] })); },
+      async comment(post, text) { change(post, (p) => ({ ...p, comments: [...p.comments, { userId: 'Moi', text, at: Date.now() }] })); },
       async removeComment(post, c) { change(post, (p) => ({ ...p, comments: p.comments.filter((x) => !(x.userId === c.userId && x.at === c.at)) })); },
       async likeComment(post, c) {
-        const likedBy = c.likedBy?.includes('Toi') ? c.likedBy.filter((u) => u !== 'Toi') : [...(c.likedBy ?? []), 'Toi'];
+        const likedBy = c.likedBy?.includes('Moi') ? c.likedBy.filter((u) => u !== 'Moi') : [...(c.likedBy ?? []), 'Moi'];
         change(post, (p) => ({ ...p, comments: p.comments.map((x) => (x.userId === c.userId && x.at === c.at ? { ...x, likedBy } : x)) }));
       },
       async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
-      async friendsOf(id) { return ['Toi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
+      async friendsOf(id) { return ['Moi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
     };
   }, []);
   return { model, actions };

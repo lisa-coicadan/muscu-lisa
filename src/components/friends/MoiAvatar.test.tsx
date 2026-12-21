@@ -64,7 +64,7 @@ describe('onglet Moi : icône de profil', () => {
   it('me toucher moi-même mène à l\'onglet Moi', () => {
     const onOpenMe = vi.fn();
     render(<FriendsDemo withMe onOpenMe={onOpenMe} myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Profil de Toi' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Profil de Moi' })[0]);
     expect(onOpenMe).toHaveBeenCalled();
   });
 
