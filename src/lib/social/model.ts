@@ -53,12 +53,12 @@ export interface Stats {
 
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
 export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Toi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats; /** Icône de profil (comptes d'essai pour l'instant). */ icon?: string; iconColor?: string }
-export interface Comment { id?: string; userId: string; text: string; at: number; /** Personnes qui aiment ce commentaire. */ likedBy?: string[] }
+export interface Comment { id?: string; userId: string; text: string; at: number; /** Personnes qui aiment ce commentaire. */ likedBy?: string[]; likedAt?: Record<string, number> }
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {
   id: string; userId: string; text: string; at: number; answered?: boolean;
-  kind: 'motivation' | 'reply' | 'like' | 'comment' | 'request';
-  /** Séance concernée (« auteur/id ») pour un j'aime ou un commentaire. */
+  kind: 'motivation' | 'reply' | 'like' | 'commentLike' | 'comment' | 'request';
+  /** Séance concernée (« auteur/id ») pour un j'aime (séance ou commentaire) ou un commentaire. */
   post?: string;
 }
 export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; /** Amis dont je veux être averti des séances. */ bells?: string[]; /** Types de notifications que je veux recevoir (gardés sur mon compte). */ prefs?: Record<'requests' | 'likes' | 'comments' | 'motivation', boolean> }
@@ -140,7 +140,7 @@ export function daysSinceLast(p: Person, now = new Date()): number | null {
   return Math.max(0, Math.round((Date.parse(iso(now)) - Date.parse(last)) / 86400000));
 }
 
-/** Tout ce qui me concerne, le plus récent d'abord : motivations, réponses, j'aime et commentaires sur mes séances, demandes. */
+/** Tout ce qui me concerne, le plus récent d'abord : motivations, réponses, j'aime et commentaires sur mes séances, j'aime sur mes commentaires, demandes. */
 export function notifications(model: SocialModel): Note[] {
   const mine = model.posts.filter((p) => p.userId === model.me);
   const social: Note[] = mine.flatMap((p) => {
@@ -150,7 +150,12 @@ export function notifications(model: SocialModel): Note[] {
       ...p.comments.filter((c) => c.userId !== model.me).map((c, i): Note => ({ id: `c-${key}-${i}`, userId: c.userId, kind: 'comment', post: key, text: c.text, at: c.at })),
     ];
   });
-  return [...model.notes, ...social].sort((a, b) => b.at - a.at);
+  // Mes commentaires, sous n'importe quelle séance.
+  const loved: Note[] = model.posts.flatMap((p) => p.comments.filter((c) => c.userId === model.me).flatMap((c) =>
+    (c.likedBy ?? []).filter((u) => u !== model.me).map((u): Note => ({
+      id: `cl-${p.userId}/${p.id}-${c.id ?? c.at}-${u}`, userId: u, kind: 'commentLike', post: `${p.userId}/${p.id}`, text: c.text, at: c.likedAt?.[u] ?? c.at,
+    }))));
+  return [...model.notes, ...social, ...loved].sort((a, b) => b.at - a.at);
 }
 
 /** Objectif du mois d'une personne, calculé comme dans son Calendrier : séances du mois (muscu + cardio)

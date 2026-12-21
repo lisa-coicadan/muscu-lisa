@@ -78,7 +78,7 @@ function initial(now: Date): SocialModel {
         { userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
       ] },
       { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31 + 1 / 3, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
-      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }] },
+      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Toi', text: 'Merci Noa !', at: now.getTime() - 90 * 60000, likedBy: ['Noa'], likedAt: { Noa: now.getTime() - 45 * 60000 } }] },
     ],
     notes: [
       { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },

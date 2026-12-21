@@ -57,6 +57,23 @@ describe('onglet Amis en essai', () => {
     expect(button()).toHaveAccessibleName('Aimer le commentaire de Noa');
   });
 
+  it('mon propre commentaire ne s’aime pas : pas de bouton, seulement le nombre de j’aime reçus', () => {
+    render(<FriendsDemo />);
+    const row = screen.getByText('Merci Noa !').closest('li')!;
+    expect(row.querySelector('button[aria-label^="Aimer le commentaire"]')).toBeNull();
+    expect(row.querySelector('[aria-label="1 j’aime"]')).not.toBeNull();
+  });
+
+  it('Notifications : qui a aimé mon commentaire, et à quelle heure ; toucher ouvre la séance', () => {
+    render(<FriendsDemo />);
+    click('Notifications');
+    const line = screen.getByText(/a aimé ton commentaire « Merci Noa ! »/).closest('button')!;
+    expect(line).toHaveTextContent(/^Noa a aimé ton commentaire/);
+    expect(line).toHaveTextContent(/(aujourd’hui|hier) à \d+h/);
+    fireEvent.click(line);
+    expect(screen.getByRole('heading', { name: 'Jambes' })).toBeInTheDocument();
+  });
+
   it('classement : la semaine va du lundi au dimanche, et repart le lundi même si l’app est restée ouverte', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -64,7 +81,7 @@ describe('onglet Amis en essai', () => {
       render(<FriendsDemo />);
       click(/Classement de la semaine/);
       expect(screen.getByText(/^Cette semaine · 14 au 20 déc/)).toBeInTheDocument();
-      expect(screen.getByText(/^du lundi au dimanche · 0 j restants/)).toBeInTheDocument();
+      expect(screen.getByText(/^0 j restants/)).toBeInTheDocument();
       vi.setSystemTime(new Date(2026, 11, 21, 8, 0)); // lundi matin, app reprise
       fireEvent(document, new Event('visibilitychange'));
       expect(screen.getByText(/^Cette semaine · 21 au 27 déc/)).toBeInTheDocument();

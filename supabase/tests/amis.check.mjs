@@ -52,9 +52,14 @@ check('B voit les chiffres de A', (await rows(`select 1 from friend_stats`)).len
 await db.query(`insert into likes (post_user,post_id,user_id) values ('${A}','s1','${B}')`);
 await db.query(`insert into comments (post_user,post_id,user_id,body) values ('${A}','s1','${B}','Bravo')`);
 const com = (await rows(`select id from comments`))[0].id;
-await db.query(`insert into comment_likes (comment_id,user_id) values ('${com}','${B}')`);
+await denied('B ne peut pas aimer son propre commentaire', `insert into comment_likes (comment_id,user_id) values ('${com}','${B}')`);
+await as(A);
+await db.query(`insert into comment_likes (comment_id,user_id) values ('${com}','${A}')`);
+await denied('A ne peut pas aimer deux fois le même commentaire', `insert into comment_likes (comment_id,user_id) values ('${com}','${A}')`);
+await as(B);
 await denied('B ne peut pas aimer un commentaire au nom de A', `insert into comment_likes (comment_id,user_id) values ('${com}','${A}')`);
-await denied('B ne peut pas aimer deux fois le même commentaire', `insert into comment_likes (comment_id,user_id) values ('${com}','${B}')`);
+check('B voit qui aime son commentaire, et quand', (await rows(`select user_id, created_at from comment_likes`)).filter((r) => r.user_id === A && r.created_at).length === 1);
+await denied('B ne peut pas retirer le cœur de A', `delete from comment_likes where user_id='${A}'`);
 await denied('B ne peut pas aimer la séance privée', `insert into likes (post_user,post_id,user_id) values ('${A}','s2','${B}')`);
 await denied('B ne peut pas signer un commentaire au nom de A', `insert into comments (post_user,post_id,user_id,body) values ('${A}','s1','${A}','faux')`);
 await denied('B ne peut pas modifier la séance de A', `update posts set data='{"x":1}' where user_id='${A}'`);
@@ -76,7 +81,6 @@ const m = (await rows(`select id from motivations`))[0].id;
 await db.query(`insert into motivations (from_user,to_user,body,reply_to) values ('${A}','${B}','Ok','${m}')`);
 await denied('Une seule réponse par motivation', `insert into motivations (from_user,to_user,body,reply_to) values ('${A}','${B}','Encore','${m}')`);
 check('A voit le cœur du commentaire', (await rows(`select 1 from comment_likes`)).length === 1);
-await denied('A ne peut pas retirer le cœur de B', `delete from comment_likes where user_id='${B}'`);
 check('A voit le cœur et le commentaire', (await rows(`select 1 from likes union all select 1 from comments`)).length === 2);
 
 await as(B);

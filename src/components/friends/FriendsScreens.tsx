@@ -439,7 +439,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                     </div>
                   </button>
                   <span className="ml-auto flex shrink-0">
-                  {actions.likeComment && (
+                  {/* Mon propre commentaire ne s'aime pas : je vois seulement combien de personnes l'aiment. */}
+                  {c.userId === model.me && hearts.length > 0 && (
+                    <span role="img" aria-label={`${hearts.length} j’aime`} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 text-muted-foreground">
+                      <Heart size={16} className="fill-current" /><span className="text-xs font-semibold tabular-nums">{hearts.length}</span>
+                    </span>
+                  )}
+                  {actions.likeComment && c.userId !== model.me && (
                     <button type="button" aria-pressed={loved} aria-label={`Aimer le commentaire de ${who.name}${hearts.length ? `, ${hearts.length} j’aime` : ''}`}
                       onClick={() => toggleCommentLike(post, c)}
                       className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 transition-transform active:scale-90 ${loved ? 'text-primary' : 'text-muted-foreground'}`}>
@@ -464,11 +470,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
 
   const NoteCard = ({ n, onClose }: { n: Note; onClose?: () => void }) => {
     const who = person(n.userId);
-    if (n.kind === 'like' || n.kind === 'comment' || n.kind === 'request') {
-      const label = n.kind === 'like' ? `a aimé ta séance « ${n.text} »` : n.kind === 'comment' ? `a commenté : « ${n.text} »` : 'veut devenir ton ami';
+    if (n.kind === 'like' || n.kind === 'commentLike' || n.kind === 'comment' || n.kind === 'request') {
+      const label = n.kind === 'like' ? `a aimé ta séance « ${n.text} »` : n.kind === 'commentLike' ? `a aimé ton commentaire «\u00a0${n.text}\u00a0»` : n.kind === 'comment' ? `a commenté : « ${n.text} »` : 'veut devenir ton ami';
       return (
         <div className={card}>
-          <Row who={who} title={<span className="font-normal"><b>{who.name}</b> {label}</span>} sub={n.at ? timeAgo(n.at) : undefined}
+          <Row who={who} title={<span className="font-normal"><b>{who.name}</b> {label}</span>} sub={!n.at ? undefined : n.kind === 'commentLike' ? postAge('', n.at) : timeAgo(n.at)}
             onAvatar={() => openProfile(who)} onOpen={() => go(n.post ? { name: 'session', post: n.post } : { name: 'requests' })} />
         </div>
       );
@@ -823,9 +829,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <button type="button" aria-label="Période précédente" disabled={ago >= oldest} onClick={() => setAgo(ago + 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/30"><ChevronLeft size={22} /></button>
               <span className="text-center">
                 <span className="block text-[15px] font-semibold text-foreground">{rangeLabel}</span>
-                {(unit === 'week' || !past) && (
-                  <span className={`block ${small}`}>{[unit === 'week' && 'du lundi au dimanche', !past && `${left} j restants${unit === 'month' ? ' dans ce mois' : ''}`].filter(Boolean).join(' · ')}</span>
-                )}
+                {!past && <span className={`block ${small}`}>{left} j restants{unit === 'month' ? ' dans ce mois' : ''}</span>}
               </span>
               <button type="button" aria-label="Période suivante" disabled={ago === 0} onClick={() => setAgo(ago - 1)} className="grid h-11 w-11 place-items-center text-accent-blue disabled:text-muted-foreground/30"><ChevronRight size={22} /></button>
             </div>

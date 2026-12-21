@@ -46,7 +46,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
   type Ref = { post_user: string; post_id: string; user_id: string };
   type LikeRow = Ref & { created_at: string };
   type CommentRow = Ref & { id: string; body: string; created_at: string };
-  type CommentLikeRow = { comment_id: string; user_id: string };
+  type CommentLikeRow = { comment_id: string; user_id: string; created_at: string };
   type NoteRow = { id: string; from_user: string; to_user: string; body: string; reply_to: string | null; created_at: string };
   type StatsRow = { user_id: string; data: Person['stats'] };
   type PostRow = { user_id: string; id: string; post_date: string; data: Post['data'] };
@@ -67,7 +67,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       // Pas encore de ligne (ou table pas encore créée) : tout est activé.
       c.from('notif_prefs').select('requests,likes,comments,motivation').maybeSingle(),
       // Table pas encore créée : aucun j'aime sur les commentaires, le reste s'affiche.
-      c.from('comment_likes').select('comment_id,user_id').gte('created_at', recent),
+      c.from('comment_likes').select('comment_id,user_id,created_at').gte('created_at', recent),
     ]).then((all) => all.map((r, i) => (i >= 7 ? (r as { data: unknown }).data ?? [] : must(r as { data: unknown; error: unknown }) ?? []))) as [PersonRow[], Link[], StatsRow[], PostRow[], LikeRow[], CommentRow[], NoteRow[], { friend_id: string }[], SocialModel['prefs'] | never[], CommentLikeRow[]];
 
     const relation = (other: string): Relation => {
@@ -87,7 +87,14 @@ export function createSocialService(getClient: () => Promise<Client>) {
         userId: p.user_id, id: p.id, date: p.post_date, data: p.data,
         likedBy: hearts.map((h) => h.user_id),
         likedAt: Object.fromEntries(hearts.map((h) => [h.user_id, Date.parse(h.created_at)])),
-        comments: comments.filter(same(p)).map((x) => ({ id: x.id, userId: x.user_id, text: x.body, at: Date.parse(x.created_at), likedBy: commentLikes.filter((l) => l.comment_id === x.id).map((l) => l.user_id) })),
+        comments: comments.filter(same(p)).map((x) => {
+          const loves = commentLikes.filter((l) => l.comment_id === x.id);
+          return {
+            id: x.id, userId: x.user_id, text: x.body, at: Date.parse(x.created_at),
+            likedBy: loves.map((l) => l.user_id),
+            likedAt: Object.fromEntries(loves.map((l) => [l.user_id, Date.parse(l.created_at)])),
+          };
+        }),
       };
     });
     const answered = new Set(notes.filter((n) => n.reply_to).map((n) => n.reply_to));
