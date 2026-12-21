@@ -39,7 +39,7 @@ describe('Séance libre dans l’onglet Séance', () => {
     expect(finish()).toBeDisabled();
   });
 
-  it('propose le nom, remplit la charge série par série et laisse les reps vides', () => {
+  it('propose le nom, remplit la charge série par série, laisse les premières reps vides puis les recopie', () => {
     setup();
     start();
     pickBench();
@@ -47,7 +47,22 @@ describe('Séance libre dans l’onglet Séance', () => {
     expect([field(/^Poids Série 1/).value, field(/^Répétitions Série 1/).value, field(/^Répétitions Série 1/).placeholder]).toEqual(['24', '', '10']);
     reps(1, '11');
     click(/Ajouter une série/);
-    expect([field(/^Poids Série 2/).value, field(/^Répétitions Série 2/).value, field(/^Répétitions Série 2/).placeholder]).toEqual(['22', '', '9']);
+    expect([field(/^Poids Série 2/).value, field(/^Répétitions Série 2/).value]).toEqual(['22', '11']);
+  });
+
+  it('des reps écrites descendent sur les séries suivantes, sauf validées ou écrites à la main', () => {
+    setup();
+    start();
+    pickBench();
+    for (let i = 0; i < 3; i++) click(/Ajouter une série/);
+    const all = () => [1, 2, 3, 4].map(n => field(new RegExp(`^Répétitions Série ${n},`)).value);
+    expect(all()).toEqual(['', '', '', '']);
+    reps(1, '10');
+    expect(all()).toEqual(['10', '10', '10', '10']);
+    click('Valider Série 1');
+    reps(3, '6');
+    reps(2, '12');
+    expect(all()).toEqual(['10', '12', '6', '6']);
   });
 
   it('refuse une série sans reps, puis enregistre seulement les séries validées, sans toucher au programme', () => {
@@ -130,7 +145,7 @@ describe('Séance libre dans l’onglet Séance', () => {
     expect(screen.getByLabelText('Matériel : Haltères, modifier')).toBeInTheDocument();
   });
 
-  it('en superset, chaque nouvelle série attend ses reps', () => {
+  it('en superset, une série encore vide reste vide et ne se valide pas', () => {
     setup();
     start();
     pickBench();
