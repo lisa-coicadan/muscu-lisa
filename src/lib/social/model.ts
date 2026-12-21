@@ -1,5 +1,6 @@
 // Ce que les écrans Amis affichent, qu'il vienne des vrais comptes ou des personnes inventées.
 import type { Kind, PeriodEntry } from '@/lib/friends';
+import type { SessionCardio } from '@/lib/types';
 import { monthGoal } from '@/lib/monthGoal';
 
 export interface PostExercise {
@@ -25,6 +26,8 @@ export interface PostData {
   sets?: number;
   tonnage?: number;
   distanceKm?: number;
+  /** Cardio fait à la fin de la séance de muscu (`duration` le comprend). */
+  cardio?: Pick<SessionCardio, 'machine' | 'customLabel' | 'durationMinutes' | 'distanceKm' | 'level'>[];
   record?: string | null;
   compare?: { verdict: 'better' | 'similar' | 'below'; volume: number; rm: number } | null;
   blocks?: { superset?: boolean; items: PostExercise[] }[];

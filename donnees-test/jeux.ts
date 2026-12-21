@@ -3,7 +3,7 @@
 // du test garde les séances « prévues aujourd'hui », le rappel de pesée et le deload actifs.
 // Rien ici n'est embarqué dans l'application.
 import {
-  AppData, BodyWeightLog, CardioSession, Exercise, PlannedSession, Program, SessionLog, SetLog,
+  AppData, BodyWeightLog, CardioSession, Exercise, PlannedSession, Program, SessionCardio, SessionLog, SetLog,
   TrueOneRepMax, WorkoutType, WORKOUT_COLORS,
 } from '../src/lib/types';
 import { getWeekSets } from '../src/lib/531';
@@ -584,6 +584,48 @@ export function jeuStatistiques(now: Date = new Date()): AppData {
   };
 }
 
+// ------------------------------------------------------- 09 · Cardio en fin de séance
+
+// Le jeu Statistiques, où une partie des séances de muscu finit par du cardio. Chaque cas à
+// regarder a sa séance ; plus on remonte, plus le motif est régulier (courbes et barres).
+export function jeuCardioFinDeSeance(now: Date = new Date()): AppData {
+  const { jour } = outils(now);
+  const data = jeuStatistiques(now);
+  type Bloc = Omit<SessionCardio, 'id'>;
+  const escaliers = (durationMinutes: number, level?: number): Bloc => ({ machine: 'Escaliers', durationMinutes, ...(level ? { level } : {}) });
+  // [jour, type] → cardio. Le cardio est compris dans la durée, sauf pour la séance notée après coup (-10).
+  const recents: Record<string, Bloc[]> = {
+    '0 t-squat': [escaliers(10, 7)],                                            // +2 min vs dernière ; sous 20 min : hors objectif
+    '-1 t-street': [{ machine: 'Tapis', durationMinutes: 25, distanceKm: 3.4 }], // compte dans l'objectif cardio
+    '-3 t-bench': [{ machine: 'Rameur', durationMinutes: 8, distanceKm: 2 }],    // distance en mètres
+    '-5 t-squat': [escaliers(8, 6)],
+    '-8 t-street': [{ machine: 'Tapis', durationMinutes: 12, distanceKm: 1.5 }, escaliers(10)], // deux machines : 22 min
+    '-8 t-squat': [escaliers(8)],                                               // sans niveau
+    '-10 t-dead': [{ machine: 'Elliptique', durationMinutes: 20, level: 9 }],   // pile 20 min ; durée de séance trop courte
+    '-12 t-full': [{ machine: 'Autre', customLabel: 'Corde à sauter', durationMinutes: 5 }], // première fois, nom libre
+    // -13 t-squat : aucun cardio
+  };
+  const motif: (Bloc[] | null)[] = [
+    [escaliers(6, 5)], null, [{ machine: 'Vélo', durationMinutes: 15 }], [{ machine: 'Tapis', durationMinutes: 20, distanceKm: 2.6 }], null, [{ machine: 'Rameur', durationMinutes: 6, distanceKm: 1.4 }],
+  ];
+  const decalage = (date: string) => Math.round((Date.parse(date) - Date.parse(jour(0))) / 86_400_000);
+  const sessions = data.sessions.map((s, i) => {
+    const d = decalage(s.date);
+    const blocs = d >= -13 ? recents[`${d} ${s.workoutTypeId}`] : d >= -120 ? motif[i % motif.length] : null;
+    if (!blocs) return s;
+    const cardio = blocs.map((b, j) => ({ id: `fin-${j}`, ...b }));
+    if (d === -10) return { ...s, cardio, duration: 15, endTime: s.startTime + 15 * 60_000 };
+    const minutes = blocs.reduce((n, b) => n + b.durationMinutes, 0);
+    return { ...s, cardio, duration: s.duration! + minutes, endTime: s.endTime! + minutes * 60_000 };
+  });
+  return {
+    ...data,
+    sessions,
+    // « Squat lourd » propose déjà 10 min d'escaliers au démarrage.
+    workoutTypes: data.workoutTypes.map(t => (t.id === 't-squat' ? { ...t, cardio: [{ id: 'Escaliers', ...escaliers(10, 7) }] } : t)),
+  };
+}
+
 export function fichiersDeTest(now: Date = new Date()): Record<string, string> {
   return {
     '01-complet.json': enveloppe(jeuComplet(now), now),
@@ -595,5 +637,6 @@ export function fichiersDeTest(now: Date = new Date()): Record<string, string> {
     '06-fichier-abime.json': '{ “workoutTypes”: [], “sessions”: [] }\n',
     '07-mauvais-fichier.json': '{ "recette": "crêpes", "oeufs": 3 }\n',
     '08-statistiques.json': enveloppe(jeuStatistiques(now), now),
+    '09-cardio-fin-de-seance.json': enveloppe(jeuCardioFinDeSeance(now), now),
   };
 }

@@ -1,5 +1,6 @@
 // Ce que mes amis pourront lire : un résumé, fabriqué ici à partir de mes données.
 // Rien d'autre ne sort : ni ressenti, ni RPE, ni notes, ni poids du corps.
+import { cardioGoalDates, finisherEntries } from '@/lib/sessionCardio';
 import { EQUIPMENT_LABELS, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage } from '@/lib/tonnage';
 import { addDays, comparisonKey } from '@/lib/statsPage';
@@ -114,6 +115,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     record,
     compare,
     skipped: missing.exercises.length || undefined,
+    ...(session.cardio?.length ? { cardio: session.cardio.map(({ machine, customLabel, durationMinutes, distanceKm, level }) => ({ machine, customLabel, durationMinutes, distanceKm, level })) } : {}),
     ...(Object.keys(muscles).length ? { muscles, female: data.gender === 'F' } : {}),
     blocks,
   };
@@ -208,7 +210,7 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   }
 
   const cardio = data.cardioSessions ?? [];
-  const month = cardio.filter((c) => c.date.startsWith(today.slice(0, 7))).reduce((n, c) => n + (c.distanceKm ?? 0), 0);
+  const month = [...cardio, ...finisherEntries(data.sessions)].filter((c) => c.date.startsWith(today.slice(0, 7))).reduce((n, c) => n + (c.distanceKm ?? 0), 0);
   const longest = cardio.reduce<(typeof cardio)[number] | undefined>((a, b) => ((b.distanceKm ?? 0) > (a?.distanceKm ?? 0) ? b : a), undefined);
   const pace = cardio.filter((c) => c.activityType === 'Course à pied' && (c.distanceKm ?? 0) >= 1 && c.durationMinutes > 0)
     .map((c) => ({ km: c.distanceKm!, sec: Math.round((c.durationMinutes * 60) / c.distanceKm!) })).sort((a, b) => a.sec - b.sec)[0];
@@ -242,8 +244,8 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joine
     ...(data.profileColor ? { iconColor: data.profileColor } : {}),
     sessions: data.sessions.length + cardio.length,
     tonnage: Math.round(tonnage),
-    distanceKm: Math.round(cardio.reduce((n, c) => n + (c.distanceKm ?? 0), 0) * 10) / 10,
-    done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const, t: s.endTime })), ...cardio.map((c) => ({ d: c.date, k: 'c' as const }))]
+    distanceKm: Math.round([...cardio, ...finisherEntries(data.sessions)].reduce((n, c) => n + (c.distanceKm ?? 0), 0) * 10) / 10,
+    done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const, t: s.endTime })), ...cardioGoalDates(data).map((d) => ({ d, k: 'c' as const }))]
       .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 80),
     pins: availablePins(data).filter((p) => chosen.includes(p[0])).slice(0, 3),
   };

@@ -1,3 +1,5 @@
+import { cardioGoalDates, cardioPhrase, includedCardio } from '@/lib/sessionCardio';
+import { MACHINE_ICONS } from './SessionCardioSheet';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
@@ -178,8 +180,10 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
 
   // `?? 2` (not `||`) — 0 is a deliberate "no cardio goal" choice, not a missing value.
   const cardioWeeklyGoal = data.cardioWeeklyGoal ?? 2;
-  const thisWeekCardioSessions = (data.cardioSessions || []).filter(s => {
-    const d = new Date(s.date);
+  // Sorties cardio, et séances de muscu finies par assez de cardio (voir lib/sessionCardio.ts).
+  const cardioDates = cardioGoalDates(data);
+  const thisWeekCardioSessions = cardioDates.filter(date => {
+    const d = new Date(date);
     return d >= startOfWeek && d < endOfWeek;
   });
   const cardioWeekProgress = cardioWeeklyGoal > 0 ? Math.min(thisWeekCardioSessions.length / cardioWeeklyGoal, 1) : 0;
@@ -187,7 +191,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   // Compteur du mois affiché : muscu et cardio ensemble.
   const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
   const monthDone = data.sessions.filter(s => s.date.startsWith(monthKey)).length
-    + (data.cardioSessions || []).filter(s => s.date.startsWith(monthKey)).length;
+    + cardioDates.filter(date => date.startsWith(monthKey)).length;
   // Prévues et pas encore faites : crans cerclés de vert, hors pourcentage.
   const monthPlanned = (data.plannedSessions || []).filter(p => p.date.startsWith(monthKey) && p.date >= new Date().toISOString().split('T')[0]).length;
   const monthTarget = monthGoal(data.weeklyGoal, cardioWeeklyGoal, year, month);
@@ -501,7 +505,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
                   <div className="n">
                     {session.workoutTypeName}
                     <small>
-                      {session.duration ? `${session.duration} min · ` : ''}{session.sets.filter(s => s.completed).length}/{session.sets.length} séries
+                      {session.duration ? `${session.duration} min · ` : ''}{session.cardio ? `${includedCardio(session.cardio, session.duration)} · ` : ''}{session.sets.filter(s => s.completed).length}/{session.sets.length} séries
                       {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) ? ` · ${resolveProgramName(session, data)}` : ''}
                     </small>
                     <FeelingLine record={session} className="mt-0.5" />
@@ -612,6 +616,9 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             ? (planned ? `${planned.testMaxMode ? 'test 1RM prévu' : 'séance prévue'} : ${plannedName}` : 'aucune séance')
             : `${sessions.length} séance${sessions.length > 1 ? 's' : ''} : ${sessions.map(s => s.workoutTypeName).join(', ')}`;
           const cardioLabel = cardioSessions.length > 0 ? `, ${cardioSessions.length} activité${cardioSessions.length > 1 ? 's' : ''} cardio` : '';
+          // Cardio fait à la fin de la muscu : une seule séance, avec une petite icône de sa machine.
+          const finisher = sessions.flatMap(s => s.cardio ?? []);
+          const FinisherIcon = finisher[0] && (MACHINE_ICONS[finisher[0].machine] ?? Activity);
 
           // Muscu : pavé plein. Cardio : rond cerclé avec le sport. Prévu : pointillés.
           const cardioType = cardioSessions[0]?.activityType ?? planned?.cardio?.activityType;
@@ -628,7 +635,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             <button
               key={dayNum}
               onClick={() => handleDayClick(dateStr)}
-              aria-label={`${dayLabel}${isToday ? ' (aujourd\'hui)' : ''} — ${sessionsLabel}${cardioLabel}`}
+              aria-label={`${dayLabel}${isToday ? ' (aujourd\'hui)' : ''} — ${sessionsLabel}${finisher.length ? `, avec ${cardioPhrase(finisher)}` : ''}${cardioLabel}`}
               className={`relative h-[62px] flex flex-col items-center justify-center gap-0.5 touch-target ${shape}`}
               style={strength ? {
                 // La semaine de récupération garde sa couleur propre, quelle que soit la séance.
@@ -648,6 +655,11 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               ) : planned ? (
                 <span className="text-[9px] tracking-tight font-bold leading-none">{short(plannedName)}</span>
               ) : null}
+              {FinisherIcon && cardioSessions.length === 0 && (
+                <span data-testid="cardio-fin" className="absolute -top-1 -right-0.5 w-5 h-5 rounded-full bg-card border border-accent-blue flex items-center justify-center text-accent-blue">
+                  <FinisherIcon size={10} strokeWidth={2.5} aria-hidden="true" />
+                </span>
+              )}
               {strength && cardioSessions.length > 0 && (
                 <span className="absolute -top-1 -right-0.5 w-5 h-5 rounded-full bg-accent-blue border-2 border-background flex items-center justify-center text-background">
                   <CardioIcon size={10} strokeWidth={2.5} aria-hidden="true" />

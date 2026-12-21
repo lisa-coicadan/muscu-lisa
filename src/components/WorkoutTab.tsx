@@ -4,7 +4,7 @@ import { currentChannel } from '@/lib/appChannel';
 import { readAppVersion } from '@/lib/appVersion';
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
 import { comparisonKey } from '@/lib/statsPage';
-import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise } from '@/lib/types';
+import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise, SessionCardio } from '@/lib/types';
 import { buildSessionPlan, replanExercise } from '@/lib/sessionPlan';
 import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovementKey } from '@/lib/531';
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
@@ -45,6 +45,10 @@ import RestTimer, { RestTimerHandle } from './RestTimer';
 import EmomTimer from './EmomTimer';
 import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
+import SessionCardioCard from './SessionCardioCard';
+import SessionCardioSheet from './SessionCardioSheet';
+import { cardioPhrase, finishCardio, isInTemplate, keepInTemplate, lastSameMachine, savedCardio } from '@/lib/sessionCardio';
+import { sessionsBefore } from '@/lib/sessionOrder';
 import CardioSummary from './CardioSummary';
 import SettingsPanel from './SettingsPanel';
 import { Check, ClipboardList, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, Link2, Unlink2, Flame, Sparkles } from 'lucide-react';
@@ -199,6 +203,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const [selectedWeeks, setSelectedWeeks] = useState<Record<string, number>>({});
   // Photo du prévu, prise au démarrage (voir lib/sessionPlan.ts).
   const [sessionPlan, setSessionPlan] = useState<PlannedExercise[] | undefined>();
+  // Cardio de fin de séance (voir lib/sessionCardio.ts) : ce qui est proposé, en cours ou fait.
+  const [sessionCardio, setSessionCardio] = useState<SessionCardio[]>([]);
+  const [cardioSheet, setCardioSheet] = useState<'new' | SessionCardio | null>(null);
+  const [askCardioDone, setAskCardioDone] = useState(false);
   // Raw text of a weight field while she's actively typing it (keyed by set index),
   // decoupled from the committed numeric sets[i].weight. Without this, a controlled
   // <input value={sets[i].weight}> gets reformatted back to a bare number on every
@@ -496,9 +504,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       selectedWeeks,
       exerciseDifficulty,
       plan: sessionPlan,
+      ...(sessionCardio.length ? { cardio: sessionCardio } : {}),
     };
     onUpdateData({ draftSession: draft });
-  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, onUpdateData]);
+  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, onUpdateData]);
 
   const activeProgramId = data.activeProgramId ?? null;
   const activeTypes = data.workoutTypes.filter(t =>
@@ -865,6 +874,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(prefilled);
     // Photo du prévu, pour le « prévu / réalisé » des Statistiques.
     setSessionPlan(buildSessionPlan(prefilled));
+    setSessionCardio((type.cardio ?? []).map((c, i) => ({ ...c, id: `cardio-${Date.now()}-${i}` })));
   };
 
   // Rehydrates a session AppData.draftSession left behind by a previous visit that never
@@ -888,6 +898,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setSets(draft.sets);
     // Un brouillon d'avant n'a pas de photo : on ne la fabrique pas après coup.
     setSessionPlan(draft.plan);
+    setSessionCardio(draft.cardio ?? []);
     setStartTime(draft.startTime);
     setSelectedWeeks(draft.selectedWeeks || {});
     setExerciseDifficulty(draft.exerciseDifficulty || {});
@@ -2183,9 +2194,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     );
   };
 
-  const finishWorkout = () => {
+  // `cardio` : la réponse à « Et ton cardio ? », quand il en restait un ni fait ni lancé.
+  const finishWorkout = (cardio: SessionCardio[] = sessionCardio) => {
     if (!selectedType) return;
     const endTime = Date.now();
+    const doneCardio = savedCardio(cardio, endTime);
+    // Un chrono encore en route s'arrête ici, pour retrouver la même durée en revenant à la séance.
+    setSessionCardio(cardio.map(c => (c.startedAt && !c.done ? finishCardio(c, endTime) : c)));
 
     // Chaque série garde la méthode réellement suivie (« Normal » compris) : l'historique ne la
     // déduit plus des Réglages d'aujourd'hui.
@@ -2222,6 +2237,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       programName: data.programs?.find(p => p.id === selectedType.programId)?.name,
       sets: finalSets.map(({ manualWeight, manualReps, ...set }) => set),
       plan: sessionPlan,
+      ...(doneCardio ? { cardio: doneCardio } : {}),
       startTime,
       endTime,
       duration: Math.round((endTime - startTime) / 60000) || 60,
@@ -2304,6 +2320,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setMode('select');
     setSelectedType(null);
     setSets([]);
+    setSessionCardio([]);
     setPendingSession(null);
     setMethodOverrides({});
     setTagOverrides({});
@@ -3054,6 +3071,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setMode('select');
     setSelectedType(null);
     setSets([]);
+    setSessionCardio([]);
     setMethodOverrides({});
     setTagOverrides({});
     setTestDaySelected({});
@@ -3062,6 +3080,22 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     setExerciseDifficulty({});
     resetSuggestions();
     if (deleteDraft) onUpdateData({ draftSession: undefined });
+  };
+
+  const cardioTemplate = data.workoutTypes.find(t => t.id === selectedType?.id)?.cardio;
+  const cardioHistory = sessionsBefore(data.sessions, { id: '', date: selectedDate || new Date().toISOString().split('T')[0], startTime } as SessionLog);
+  const saveSessionCardio = (c: SessionCardio, keep: boolean) => {
+    const editing = cardioSheet !== 'new' ? cardioSheet : null;
+    // Modifié : le chrono repart de zéro, mais ce qui était fait le reste.
+    setSessionCardio(prev => (editing ? prev.map(x => (x.id === editing.id ? { ...c, ...(x.done ? { done: true } : {}) } : x)) : [...prev, c]));
+    setCardioSheet(null);
+    if (!selectedType) return;
+    // La machine a pu changer : l'ancienne ne doit pas rester proposée à côté de la nouvelle.
+    let template = editing && isInTemplate(cardioTemplate, editing) ? keepInTemplate(cardioTemplate, editing, false) : cardioTemplate;
+    template = keepInTemplate(template, c, keep);
+    if (keep || cardioTemplate) {
+      onUpdateData({ workoutTypes: data.workoutTypes.map(t => (t.id === selectedType.id ? { ...t, cardio: template } : t)) });
+    }
   };
 
   const doAbandon = () => { trackUsage('session_abandon', 'delete'); leaveSession(true); };
@@ -4259,13 +4293,30 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
       {/* Add exercise button */}
       <button
         onClick={addExerciseToSession}
-        className="btn-secondary-outline w-full rounded-xl p-3 flex items-center justify-center gap-2 text-sm font-medium mb-6 transition-transform active:scale-95"
+        className="btn-secondary-outline w-full rounded-xl p-3 flex items-center justify-center gap-2 text-sm font-medium mb-3 transition-transform active:scale-95"
       >
         <Plus size={16} /> Ajouter un exercice
       </button>
 
+      {sessionCardio.map(c => (
+        <SessionCardioCard
+          key={c.id}
+          cardio={c}
+          last={lastSameMachine(cardioHistory, c)}
+          onChange={next => setSessionCardio(prev => prev.map(x => (x.id === next.id ? next : x)))}
+          onEdit={() => setCardioSheet(c)}
+          onRemove={() => setSessionCardio(prev => prev.filter(x => x.id !== c.id))}
+        />
+      ))}
       <button
-        onClick={finishWorkout}
+        onClick={() => setCardioSheet('new')}
+        className="btn-secondary-outline w-full rounded-xl p-3 flex items-center justify-center gap-2 text-sm font-medium mb-6 transition-transform active:scale-95"
+      >
+        <Activity size={16} /> {sessionCardio.length ? 'Ajouter un autre cardio' : 'Finir par du cardio'}
+      </button>
+
+      <button
+        onClick={() => (sessionCardio.some(c => !c.done && !c.startedAt) ? setAskCardioDone(true) : finishWorkout())}
         className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
       >
         Terminer la séance <ChevronRight size={20} />
@@ -4310,6 +4361,32 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
             >
               Oui, changer
             </button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {cardioSheet && selectedType && (
+      <SessionCardioSheet
+        initial={cardioSheet === 'new' ? undefined : cardioSheet}
+        earlier={cardioHistory}
+        template={{ sessionName: selectedType.name, has: c => isInTemplate(cardioTemplate, c) }}
+        submitLabel={cardioSheet === 'new' ? 'Ajouter à la séance' : 'Enregistrer'}
+        onSubmit={saveSessionCardio}
+        onClose={() => setCardioSheet(null)}
+      />
+    )}
+
+    {askCardioDone && (
+      <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setAskCardioDone(false)}>
+        <div role="dialog" aria-modal="true" aria-labelledby="cardio-done-title" className="popup-card" onClick={e => e.stopPropagation()}>
+          <h3 id="cardio-done-title" className="popup-title">Et ton cardio ?</h3>
+          <p className="popup-text">{cardioPhrase(sessionCardio.filter(c => !c.done && !c.startedAt))} : tu l’as fait ?</p>
+          <div className="popup-actions">
+            <button onClick={() => { setAskCardioDone(false); finishWorkout(sessionCardio.map(c => (c.done || c.startedAt ? c : { ...c, done: true }))); }} className="popup-main btn-neon">
+              Oui, c’est fait
+            </button>
+            <button onClick={() => { setAskCardioDone(false); finishWorkout(); }} className="popup-soft">Non, pas cette fois</button>
           </div>
         </div>
       </div>

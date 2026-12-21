@@ -33,6 +33,9 @@ const SESSION: PostData = {
   ],
 };
 
+/** Une séance ordinaire, sans record : la base des séances d'amis qui finissent par du cardio. */
+const PLAIN: PostData = { ...SESSION, caption: undefined, record: null, skipped: undefined, compare: null, blocks: SESSION.blocks!.slice(2, 4) };
+
 /** n séances réparties depuis le début d'une période. */
 const spread = (now: Date, period: 'week' | 'last', kinds: string) => {
   const start = new Date(`${periodRange(period, now)[0]}T12:00:00`);
@@ -58,6 +61,7 @@ function initial(now: Date): SocialModel {
     },
   });
   const today = periodRange('week', now)[0];
+  const before = (days: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   return {
     me: 'Toi',
     people: [
@@ -77,7 +81,11 @@ function initial(now: Date): SocialModel {
         { userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
       ] },
       { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31 + 1 / 3, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
-      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Toi', text: 'Merci Noa !', at: now.getTime() - 90 * 60000, likedBy: ['Noa'], likedAt: { Noa: now.getTime() - 45 * 60000 } }] },
+      // Cardio en fin de séance : une distance, deux machines, et un nom libre.
+      { userId: 'Alix', id: 'a', date: today, data: { ...PLAIN, title: 'Haut du corps', duration: 74, cardio: [{ machine: 'Rameur', durationMinutes: 8, distanceKm: 2 }] }, likedBy: ['Sam'], comments: [{ userId: 'Sam', text: 'Le rameur après, chapeau.', at: now.getTime() - 70 * 60000 }] },
+      { userId: 'Noa', id: 'n2', date: before(1), data: { ...PLAIN, title: 'Jambes', duration: 81, cardio: [{ machine: 'Tapis', durationMinutes: 15, distanceKm: 1.9 }, { machine: 'Escaliers', durationMinutes: 10, level: 5 }] }, likedBy: [], comments: [] },
+      { userId: 'Lou', id: 'l', date: before(6), data: { ...PLAIN, title: 'Reprise', duration: 40, cardio: [{ machine: 'Autre', customLabel: 'Corde à sauter', durationMinutes: 5 }] }, likedBy: ['Noa'], comments: [] },
+      { userId: 'Toi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, cardio: [{ machine: 'Escaliers', durationMinutes: 10, level: 7 }], compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Toi', text: 'Merci Noa !', at: now.getTime() - 90 * 60000, likedBy: ['Noa'], likedAt: { Noa: now.getTime() - 45 * 60000 } }] },
     ],
     notes: [
       { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },

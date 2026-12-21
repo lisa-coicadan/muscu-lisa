@@ -1,6 +1,9 @@
 import SessionBody from '@/components/SessionBody';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import SkippedWork from './SkippedWork';
+import SessionCardioLines from './SessionCardioLines';
+import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio';
+import { formatCardioDuration } from '@/lib/cardio';
 import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
@@ -285,6 +288,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         if (!best) return `${name}: ${sets.every(s => s.isWarmup) ? 'échauffement' : 'raté'}`;
         return `${name}: ${best.reps} × ${formatWeightDisplay(best.weight, name)} (1RM: ${computeBodyweightAdjustedE1RM(best, sessionBodyWeight)}kg)`;
       }).join('\n') +
+      (session.cardio ?? []).map(c => `\n${[`${machineLabel(c)}: ${formatCardioDuration(c.durationMinutes)}`, cardioDetail(c)].filter(Boolean).join(' · ')}`).join('') +
       `\n\nDurée : ${duration || session.duration || 60} min` +
       (form ? ` | ${mood.feeling ? `Forme : ${form}` : form}` : '') +
       (notes ? `\n${notes}` : '');
@@ -327,6 +331,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         <p className="mt-2 text-sm text-muted-foreground">
           kg soulevés · {logicalSetsCount} série{logicalSetsCount > 1 ? 's' : ''} · {(readOnly ? session.duration : duration) || '—'} min
         </p>
+        {session.cardio && <p className="mt-1 text-sm text-accent-blue">{includedCardio(session.cardio, readOnly ? session.duration : duration)}</p>}
 
         {/* Deload/PR-test sessions skip the tonnage comparisons entirely — the number means
             something different by design, comparing it would just be misleading. */}
@@ -437,6 +442,13 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             );
           })}
         </div>
+        </>
+      )}
+
+      {session.cardio && (
+        <>
+          <h2 className="mb-2 px-1 text-base font-bold text-foreground">Cardio</h2>
+          <div className="glass-card mb-6 p-4"><SessionCardioLines list={session.cardio} earlier={sessionsBefore(previousSessions, session)} /></div>
         </>
       )}
 

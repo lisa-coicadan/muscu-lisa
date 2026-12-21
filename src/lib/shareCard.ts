@@ -4,6 +4,8 @@ import { SetLog, SessionLog } from './types';
 import { formatLoad } from './formatLoad';
 import { formatWeightDisplay } from './exerciseNormalize';
 import { formatRepsOrTime } from './timedExercise';
+import { machineLabel } from './sessionCardio';
+import { formatCardioDuration } from './cardio';
 
 export interface ShareHighlight {
   name: string;
@@ -65,6 +67,14 @@ export function buildShareCard(input: BuildShareCardInput): ShareCardData {
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map(h => h.item);
+  // Le cardio de fin de séance, sous les trois meilleurs mouvements.
+  if (session.cardio?.length) {
+    highlights.push({
+      name: session.cardio.map(machineLabel).join(' + '),
+      label: formatCardioDuration(session.cardio.reduce((n, c) => n + c.durationMinutes, 0)),
+      record: false,
+    });
+  }
 
   const gain = input.volDiff !== null && Math.round(input.volDiff) >= 1 ? Math.round(input.volDiff) : null;
 

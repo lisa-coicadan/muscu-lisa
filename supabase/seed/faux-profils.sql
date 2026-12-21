@@ -32,6 +32,14 @@ select f.uid, 'faux-' || d.day, current_date - d.day,
   else
     jsonb_build_object('kind', 'm', 'title', 'Full body', 'duration', 58, 'reps', 126, 'tonnage', 6240,
       'record', case when d.i = 1 then 'Développé couché' end,
+      -- Cardio en fin de séance (duration le comprend) : une machine différente par ami, sans rien une fois sur trois.
+      'cardio', case when d.i % 3 = 2 then null else case f.name
+        when 'Sam' then jsonb_build_array(jsonb_build_object('machine', 'Escaliers', 'durationMinutes', 10 + d.i, 'level', 7))
+        when 'Alix' then jsonb_build_array(jsonb_build_object('machine', 'Rameur', 'durationMinutes', 8, 'distanceKm', 2))
+        when 'Noa' then jsonb_build_array(jsonb_build_object('machine', 'Tapis', 'durationMinutes', 15, 'distanceKm', 1.9), jsonb_build_object('machine', 'Escaliers', 'durationMinutes', 10, 'level', 5))
+        when 'Lou' then jsonb_build_array(jsonb_build_object('machine', 'Autre', 'customLabel', 'Corde à sauter', 'durationMinutes', 5))
+        when 'Max' then jsonb_build_array(jsonb_build_object('machine', 'Vélo', 'durationMinutes', 25, 'distanceKm', 9.5))
+        else jsonb_build_array(jsonb_build_object('machine', 'Elliptique', 'durationMinutes', 20, 'level', 9)) end end,
       'compare', jsonb_build_object('verdict', 'better', 'volume', 6, 'rm', 2),
       'blocks', jsonb_build_array(
         jsonb_build_object('items', jsonb_build_array(jsonb_build_object('name', 'Développé couché', 'equipment', 'Barre', 'method', '5/3/1',
@@ -47,7 +55,12 @@ from faux f, lateral unnest(f.days) with ordinality as d(day, i);
 insert into public.friend_stats (user_id, data)
 select f.uid, jsonb_build_object('muscuGoal', f.muscu, 'cardioGoal', f.cardio, 'sessions', 40 + f.muscu * 20,
   'tonnage', 120000 + f.muscu * 60000, 'distanceKm', f.cardio * 40,
-  'done', (select jsonb_agg(jsonb_build_object('d', p.post_date, 'k', p.data ->> 'kind')) from public.posts p where p.user_id = f.uid),
+  -- Comme dans l'app : à partir de 20 min, le cardio de fin de séance compte aussi comme une activité cardio.
+  'done', (select jsonb_agg(jsonb_build_object('d', x.post_date, 'k', x.k)) from (
+    select p.post_date, p.data ->> 'kind' as k from public.posts p where p.user_id = f.uid
+    union all
+    select p.post_date, 'c' from public.posts p where p.user_id = f.uid and jsonb_typeof(p.data -> 'cardio') = 'array'
+      and (select sum((c ->> 'durationMinutes')::numeric) from jsonb_array_elements(p.data -> 'cardio') c) >= 20) x),
   'pins', jsonb_build_array(
     jsonb_build_array('Meilleur 1RM estimé', 'Squat · 122 kg'),
     jsonb_build_array('Dernier record', 'Développé couché · 80 kg × 3', true),

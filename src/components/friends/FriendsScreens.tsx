@@ -1,5 +1,7 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
+import SessionCardioLines from '@/components/SessionCardioLines';
+import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { formatCardioDuration, formatKm } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -505,7 +507,12 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     if (d.kind === 'c') return <Stats items={[[d.distanceKm ? formatKm(d.distanceKm) : '—', 'distance'], [formatCardioDuration(d.duration ?? 0), 'durée']]} />;
     // Les séries ; une séance publiée par une ancienne version n'a que ses répétitions.
     const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
-    return <Stats items={[[d.duration ? formatCardioDuration(d.duration) : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />;
+    return (
+      <>
+      <Stats items={[[d.duration ? formatCardioDuration(d.duration) : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />
+      {d.cardio?.length ? <p className="mt-2 text-sm font-semibold text-accent-blue">+ {cardioPhrase(d.cardio)}</p> : null}
+      </>
+    );
   };
 
   // Le fil montre les séances du dernier mois, huit au plus ; « Voir tout » ouvre le reste.
@@ -671,6 +678,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 ))}
               </div>
             ))}
+            {!!d.cardio?.length && (
+              <div className={`${card} mt-2 p-4`}>
+                <SessionCardioLines list={d.cardio.map((c, i) => ({ ...c, id: String(i) }))} />
+              </div>
+            )}
             {!!d.skipped && <p className={`mt-3 text-center ${small}`}>{d.skipped > 1 ? `${d.skipped} exercices non faits` : '1 exercice non fait'}</p>}
           </>
         );

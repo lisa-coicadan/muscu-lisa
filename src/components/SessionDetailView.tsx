@@ -1,5 +1,10 @@
 import { trackUsage } from '@/lib/usageLog';
 import SkippedWork from './SkippedWork';
+import SessionCardioLines from './SessionCardioLines';
+import SessionCardioSheet, { MACHINE_ICONS } from './SessionCardioSheet';
+import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio';
+import { formatCardioDuration } from '@/lib/cardio';
+import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
@@ -125,6 +130,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // committing it, forcing a full select-all to overwrite instead of just deleting.
   const [editRepsDraft, setEditRepsDraft] = useState<Record<number, string>>({});
   const [editDuration, setEditDuration] = useState(0);
+  const [editCardio, setEditCardio] = useState<SessionCardio[]>([]);
+  const [cardioSheet, setCardioSheet] = useState<'new' | SessionCardio | null>(null);
   const [editMood, setEditMood] = useState<FeelingRecord>({});
   const [editDifficulty, setEditDifficulty] = useState<number | undefined>(undefined);
   const [editNotes, setEditNotes] = useState('');
@@ -261,6 +268,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     // and then hitting "Annuler" would leave the change applied anyway.
     setEditSets(completedSets.map(s => ({ ...s })));
     setEditDuration(session.duration || 0);
+    setEditCardio(session.cardio ?? []);
+    setCardioSheet(null);
     setEditMood({ feeling: session.feeling, feelingReasons: session.feelingReasons });
     setEditDifficulty(session.difficulty);
     setEditNotes(session.notes || '');
@@ -272,7 +281,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     setLeavingSets([]);
     setConfirmLeaveEdit(false);
     editInitial.current = JSON.stringify({
-      editSets: completedSets.map(s => ({ ...s })), editDuration: session.duration || 0,
+      editSets: completedSets.map(s => ({ ...s })), editDuration: session.duration || 0, editCardio: session.cardio ?? [],
       editMood: { feeling: session.feeling, feelingReasons: session.feelingReasons },
       editDifficulty: session.difficulty, editNotes: session.notes || '', editDate: session.date,
       editExerciseDifficulty: session.exerciseDifficulty || {}, editMethods: {}, editMethodSettings: {},
@@ -300,6 +309,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       date: editDate,
       sets: editSets.map(st => editMethods[st.exerciseId] !== undefined ? { ...st, methodUsed: editMethods[st.exerciseId] } : st),
       duration: editDuration || 60,
+      cardio: editCardio.length ? editCardio : undefined,
       ...editMood,
       difficulty: editDifficulty,
       exerciseDifficulty: mergedExerciseDifficulty,
@@ -471,7 +481,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // =========== EDIT LAYER (page qui arrive par-dessus le récap) ===========
   const editLayer = editing ? (() => {
     const editGrouped = groupSets(editSets);
-    const currentSnapshot = JSON.stringify({ editSets, editDuration, editMood, editDifficulty, editNotes, editDate, editExerciseDifficulty, editMethods, editMethodSettings });
+    const currentSnapshot = JSON.stringify({ editSets, editDuration, editCardio, editMood, editDifficulty, editNotes, editDate, editExerciseDifficulty, editMethods, editMethodSettings });
     const dirty = currentSnapshot !== editInitial.current;
     const requestCancel = () => { if (dirty) setConfirmLeaveEdit(true); else cancelEdit(); };
     const patchExercise = (exerciseId: string, patch: Partial<SetLog>, onlyWorking = false) =>
@@ -667,6 +677,23 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         })}
         <button onClick={addNewExercise} className="pj-add"><Plus size={16} /> Ajouter un exercice</button>
 
+        <div className="pj-sec">Cardio en fin de séance</div>
+        {editCardio.map(c => {
+          const Icon = MACHINE_ICONS[c.machine] ?? MACHINE_ICONS.Autre;
+          return (
+            <div key={c.id} className="pj-exo flex items-center gap-3 !py-2">
+              <Icon size={18} className="shrink-0 text-accent-blue" aria-hidden="true" />
+              <button type="button" onClick={() => setCardioSheet(c)} aria-label={`Modifier ${machineLabel(c)}`} className="min-h-11 min-w-0 flex-1 text-left">
+                <span className="block truncate font-bold text-foreground">{machineLabel(c)}</span>
+                <span className="block text-xs text-muted-foreground">{[formatCardioDuration(c.durationMinutes), cardioDetail(c)].filter(Boolean).join(' · ')}</span>
+              </button>
+              <button type="button" onClick={() => setEditCardio(prev => prev.filter(x => x.id !== c.id))} aria-label={`Retirer ${machineLabel(c)}`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center text-destructive"><Trash2 size={18} /></button>
+            </div>
+          );
+        })}
+        <button onClick={() => setCardioSheet('new')} className="pj-add"><Plus size={16} /> Ajouter du cardio</button>
+
         <div className="pj-sec">Pour finir</div>
         <div className="pj-info" style={{ display: 'block' }}>
           <FeelingPicker value={editMood} onChange={setEditMood} />
@@ -683,6 +710,18 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <button onClick={saveEdit} className="btn-neon">Enregistrer</button>
         </div>
       </SwipeBackScreen>
+      {cardioSheet && (
+        <SessionCardioSheet
+          initial={cardioSheet === 'new' ? undefined : cardioSheet}
+          earlier={earlierSessions}
+          submitLabel={cardioSheet === 'new' ? 'Ajouter à la séance' : 'Valider'}
+          onSubmit={c => {
+            setEditCardio(prev => (prev.some(x => x.id === c.id) ? prev.map(x => (x.id === c.id ? c : x)) : [...prev, c]));
+            setCardioSheet(null);
+          }}
+          onClose={() => setCardioSheet(null)}
+        />
+      )}
       {methodDlg && (
         <MethodDialog
           open
@@ -751,6 +790,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <div><small>Séries</small><strong>{completedSets.length}</strong></div>
           <div><small>Durée</small><strong>{session.duration ? `${session.duration} min` : '—'}</strong></div>
         </div>
+        {session.cardio && <p className="mt-2 text-sm font-semibold text-accent-blue">{includedCardio(session.cardio, session.duration)}</p>}
         {overallComparison && (() => {
           const tone = (n: number) => n > 0 ? 'hsl(var(--success))' : n < 0 ? 'hsl(var(--destructive))' : 'hsl(var(--muted-foreground))';
           const sign = (n: number) => `${n > 0 ? '+' : ''}${n} %`;
@@ -828,6 +868,13 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           );
         });
       })()}
+
+      {session.cardio && (
+        <>
+          <div className="pj-sec">Cardio</div>
+          <div className="pj-exo"><SessionCardioLines list={session.cardio} earlier={earlierSessions} /></div>
+        </>
+      )}
 
       <SkippedWork session={session} />
 

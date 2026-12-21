@@ -110,6 +110,20 @@ export interface Exercise {
   reminderNote?: string;
 }
 
+// Cardio fait à la fin d'une séance de muscu, rangé dans la séance (voir src/lib/sessionCardio.ts).
+export type SessionMachine = 'Tapis' | 'Escaliers' | 'Rameur' | 'Vélo' | 'Elliptique' | 'Autre';
+export interface SessionCardio {
+  id: string;
+  machine: SessionMachine;
+  customLabel?: string; // seulement pour « Autre »
+  durationMinutes: number;
+  distanceKm?: number;
+  level?: number;
+  // Séance en cours seulement (retirés à l'enregistrement).
+  done?: boolean;
+  startedAt?: number; // chrono lancé, en ms
+}
+
 export interface WorkoutType {
   id: string;
   name: string;
@@ -117,6 +131,8 @@ export interface WorkoutType {
   exercises: Exercise[];
   hidden?: boolean;
   programId?: string; // multi-program grouping; migrated on load if absent
+  // Cardio proposé à la fin de chaque séance de ce type. Absent = rien à proposer.
+  cardio?: SessionCardio[];
 }
 
 // A training program groups workout types together so switching program shows only
@@ -217,6 +233,8 @@ export interface SessionLog {
   programId?: string;
   programName?: string; // snapshot at log time, mirrors workoutTypeName's pattern
   sets: SetLog[];
+  // Cardio de fin de séance ; `duration` le comprend. Absent = pas de cardio.
+  cardio?: SessionCardio[];
   startTime: number;
   endTime?: number;
   duration?: number; // minutes
@@ -260,6 +278,7 @@ export interface DraftSession {
   selectedWeeks?: Record<string, number>;
   exerciseDifficulty?: Record<string, number>;
   plan?: PlannedExercise[];
+  cardio?: SessionCardio[];
 }
 
 // @deprecated legacy global 5/3/1 config, replaced by Exercise.method. Kept only so

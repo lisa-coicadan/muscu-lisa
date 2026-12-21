@@ -1,7 +1,7 @@
 // Vérifie que les jeux de données de donnees-test/ se chargent dans l'app et provoquent bien
 // les situations que SUIVI-TESTS.md demande de contrôler.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fichiersDeTest, jeuAncienFormat, jeuCasLimites, jeuComplet, jeuDebut, jeuSeanceEnCours } from '../../donnees-test/jeux';
+import { fichiersDeTest, jeuAncienFormat, jeuCardioFinDeSeance, jeuCasLimites, jeuComplet, jeuDebut, jeuSeanceEnCours, jeuStatistiques } from '../../donnees-test/jeux';
 import { parseBackupFile } from './backupFile';
 import { loadData, saveData, clearStoredData } from './storage';
 import { getActiveDeload, shouldShowDeloadRecommendation } from './deload';
@@ -14,6 +14,7 @@ import { resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
 import { AppData } from './types';
 import * as stats from './statsPage';
 
+const stats08 = () => jeuStatistiques(NOW).sessions;
 const NOW = new Date('2026-11-30T12:00:00Z');
 const fichier = (contenu: string) => ({ text: async () => contenu }) as unknown as File;
 
@@ -45,7 +46,7 @@ describe('jeux de données de test', () => {
 
   it.each([
     '01-complet.json', '02-seance-en-cours-et-deload.json', '03-cas-limites.json',
-    '04-ancien-format.json', '05-debut-sans-historique.json', '08-statistiques.json',
+    '04-ancien-format.json', '05-debut-sans-historique.json', '08-statistiques.json', '09-cardio-fin-de-seance.json',
   ])('%s s’importe sans perdre une seule séance', async nom => {
     const source = await parseBackupFile(fichier(fichiersDeTest(NOW)[nom]));
     const charge = await importe(nom);
@@ -64,6 +65,17 @@ describe('jeux de données de test', () => {
     const depose = import.meta.glob('../../donnees-test/0[1-5]*.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
     expect(Object.keys(depose)).toHaveLength(5);
     for (const contenu of Object.values(depose)) await expect(parseBackupFile(fichier(contenu))).resolves.toBeTruthy();
+  });
+
+  it('09 : toutes les machines, des deux côtés des 20 min, et rien ne change pour la force', async () => {
+    const data = await importe('09-cardio-fin-de-seance.json');
+    const cardio = data.sessions.flatMap(x => x.cardio ?? []);
+    expect(new Set(cardio.map(x => x.machine))).toEqual(new Set(['Tapis', 'Escaliers', 'Rameur', 'Vélo', 'Elliptique', 'Autre']));
+    expect(cardio.some(x => x.durationMinutes < 20) && cardio.some(x => x.durationMinutes >= 20)).toBe(true);
+    expect(data.sessions.some(x => (x.cardio?.length ?? 0) > 1)).toBe(true);
+    expect(data.sessions.some(x => !x.cardio)).toBe(true);
+    expect(data.workoutTypes.find(t => t.id === 't-squat')!.cardio).toHaveLength(1);
+    expect(jeuCardioFinDeSeance(NOW).sessions.map(x => x.sets)).toEqual(stats08().map(x => x.sets));
   });
 
   it('chaque séance suit l’ordre chronologique et ne tombe jamais dans le futur', () => {

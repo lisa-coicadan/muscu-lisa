@@ -1,5 +1,6 @@
 // Calculs de la page Statistiques (purs, sans React). Règle commune : une donnée absente
 // n'est jamais comptée comme zéro — les fonctions renvoient null et l'écran l'explique.
+import { cardioGoalDates } from './sessionCardio';
 import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } from './types';
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
 import { formatWeightDisplay, isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
@@ -56,7 +57,7 @@ export function weekCounts(data: AppData, today: string) {
   const thisWeek = (s: { date: string }) => s.date >= mondayOf(today) && s.date <= today;
   return {
     strength: data.sessions.filter(thisWeek).length,
-    cardio: (data.cardioSessions ?? []).filter(thisWeek).length,
+    cardio: cardioGoalDates(data).filter(date => thisWeek({ date })).length,
   };
 }
 
@@ -302,7 +303,7 @@ export function equipmentChanges(session: SessionLog, previous: SessionLog): str
 // Allure comparable seulement à activité égale ; Hyrox et « Autre » mélangent des formats.
 const PACE_TYPES: CardioActivityType[] = ['Course à pied', 'Natation', 'Vélo'];
 
-export function cardioStats(sessions: CardioSession[], filter: CardioActivityType | null, period: Period, today: string) {
+export function cardioStats<T extends CardioSession>(sessions: T[], filter: CardioActivityType | null, period: Period, today: string) {
   const list = sessions
     .filter(s => inPeriod(s.date, period, today) && (!filter || s.activityType === filter))
     .sort((a, b) => a.date.localeCompare(b.date));

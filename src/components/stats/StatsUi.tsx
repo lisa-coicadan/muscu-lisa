@@ -6,10 +6,10 @@ import { PERIOD_LABELS, Period } from '@/lib/statsPage';
 
 // Couleurs : bleu = la donnée, vert = réussi ou en progrès, rouge = en baisse, orange = sauté,
 // incomplet ou deload. Le magenta reste à « où je suis ».
-export type Tone = 'blue' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
+export type Tone = 'blue' | 'strength' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
 
 const TONE_VAR: Record<Tone, string> = {
-  blue: '--accent-blue', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
+  blue: '--accent-blue', strength: '--primary', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
 };
 // « prévu » est le même bleu, en retrait, derrière le réalisé.
 const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${tone === 'planned' ? alpha * 0.45 : alpha})`;
@@ -135,7 +135,7 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
   </div>
 );
 
-export type Datum = { key: string; label: string; value: number | null; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record battu : une étoile à la place du point. */ star?: boolean };
+export type Datum = { key: string; label: string; value: number | null; /** Barre : part de la valeur faite en fin de séance de muscu, empilée en haut. */ extra?: number; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record battu : une étoile à la place du point. */ star?: boolean };
 
 // Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
 const DENSE = 7;
@@ -221,8 +221,12 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
                           <span className={`absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap tabular-nums text-foreground ${dense ? 'text-[8px] leading-none [writing-mode:vertical-rl] rotate-180' : 'text-[9px] leading-3'}`}
                             style={{ bottom: `calc(${Math.max((d.value / (max || 1)) * (dense ? 70 : 82), 4)}% + 2px)` }}>{(dense && shortFormat ? shortFormat : format)(d.value)}</span>
                         )}
-                        <span className="absolute bottom-0 left-1/2 w-[70%] max-w-3.5 -translate-x-1/2 rounded-t-md group-active:brightness-125"
-                          style={{ height: `${Math.max((d.value / (max || 1)) * (dense ? 70 : 82), 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }} />
+                        <span className="absolute bottom-0 left-1/2 w-[70%] max-w-3.5 -translate-x-1/2 rounded-t-md overflow-hidden group-active:brightness-125"
+                          style={{ height: `${Math.max((d.value / (max || 1)) * (dense ? 70 : 82), 4)}%`, background: color(own, active || !selected ? 1 : 0.6) }}>
+                          {!!d.extra && <span data-testid="part-muscu" className="absolute inset-x-0 top-0 bg-card" style={{ height: `${(d.extra / d.value) * 100}%` }}>
+                            <span className="absolute inset-0" style={{ background: color('strength', active || !selected ? 1 : 0.6) }} />
+                          </span>}
+                        </span>
                       </>
                     )}
                     {d.value !== null && kind === 'line' && (
