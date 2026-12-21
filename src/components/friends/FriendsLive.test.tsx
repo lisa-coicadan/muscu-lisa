@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import FriendsLive from './FriendsLive';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 import type { SocialService } from '@/lib/social/service';
@@ -99,6 +99,36 @@ describe('en direct', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));
     expect(watch).toHaveBeenCalledTimes(2);
+  });
+
+  it('réglage de notification changé pendant une lecture : l’interrupteur ne revient pas en arrière', async () => {
+    const on = { ...model, prefs: { requests: true, likes: true, comments: true, motivation: true } };
+    const answers: ((m: SocialModel) => void)[] = [];
+    let signal = () => {};
+    const service = fake({ publish: vi.fn(() => new Promise<void>(() => {})), load: () => new Promise<SocialModel>((r) => { answers.push(r); }), watch: (cb) => { signal = cb; return () => {}; } });
+    service.actions.notifPref = async () => {};
+    render(<FriendsLive data={DEFAULT_APP_DATA} service={service} accountReady account={(extra) => <div>{extra}</div>} />);
+    await act(async () => {}); await act(async () => { answers[0](on); });
+    fireEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
+    fireEvent.click(screen.getByText('Notifications', { selector: 'span' }).closest('button')!);
+    await act(async () => { signal(); });
+    const likes = () => screen.getByRole('switch', { name: 'J’aime sur mes séances' });
+    fireEvent.click(likes());
+    await act(async () => { answers[1](on); });
+    expect(likes()).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('une lecture sans réponse ne bloque pas les suivantes', async () => {
+    vi.useFakeTimers();
+    try {
+      let signal = () => {};
+      let calls = 0;
+      view(fake({ load: () => (++calls === 1 ? new Promise<SocialModel>(() => {}) : Promise.resolve(post([]))), watch: (cb) => { signal = cb; return () => {}; } }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      signal();
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByText('Séance de Sam')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it('une lecture lente ne remplace jamais une plus récente', async () => {

@@ -7,8 +7,9 @@ import type { AppData } from '@/lib/types';
 export interface AutoPublishDeps {
   /** null = pas de compte sur ce téléphone : rien à publier. */
   getService: () => { signedIn: () => Promise<boolean>; publish: (data: AppData, removed: string[]) => Promise<void> } | null;
-  readPending: () => boolean;
-  writePending: (on: boolean) => void;
+  /** null = rien en attente ; sinon les séances supprimées qui restent à retirer (liste souvent vide). */
+  readPending: () => string[] | null;
+  writePending: (removed: string[] | null) => void;
 }
 /** Une correction peut arriver en plusieurs fois (légende tapée) : on attend la fin. Une nouvelle séance part tout de suite. */
 export const EDIT_DELAY_MS = 1500;
@@ -30,19 +31,21 @@ export function createAutoPublish(deps: AutoPublishDeps) {
     if (running) { again = true; return; }
     running = true; again = false;
     const gone = [...removed];
+    const sent = latest;
     try {
       const service = deps.getService();
       if (service) {
         // Compte gardé mais pas joignable (jeton à renouveler sans réseau) : on réessaiera.
         if (!(await service.signedIn())) throw new Error('not signed in');
-        await service.publish(latest, gone);
+        await service.publish(sent, gone);
       }
       gone.forEach((id) => removed.delete(id));
       failures = 0; waiting = false;
-      if (!again) deps.writePending(false);
+      // Un changement arrivé pendant l'envoi reste en attente : il n'est pas encore parti.
+      if (latest === sent && !removed.size) deps.writePending(null);
     } catch {
       waiting = true;
-      if (!again) schedule(PUBLISH_RETRY_MS[Math.min(failures, PUBLISH_RETRY_MS.length - 1)]);
+      if (!again && !timer) schedule(PUBLISH_RETRY_MS[Math.min(failures, PUBLISH_RETRY_MS.length - 1)]);
       failures += 1;
     } finally {
       running = false;
@@ -56,15 +59,22 @@ export function createAutoPublish(deps: AutoPublishDeps) {
       if (isDemo) { latest = null; clear(); return; }
       const before = latest;
       latest = data;
-      if (!before) { if (deps.readPending()) schedule(0); return; }
+      if (!before) {
+        const left = deps.readPending();
+        if (left) { left.forEach((id) => removed.add(id)); schedule(0); }
+        return;
+      }
       if (before.sessions === data.sessions && before.cardioSessions === data.cardioSessions) return;
       const was = ids(before), now = ids(data);
-      was.forEach((id) => { if (!now.has(id)) removed.add(id); });
-      now.forEach((id) => removed.delete(id)); // suppression annulée
-      deps.writePending(true);
+      // Seules les séances supprimées une à une (voir `remove`) sont retirées chez mes amis. Des séances qui
+      // disparaissent autrement (app réinitialisée, sauvegarde importée) n'effacent rien, ni leurs commentaires.
+      now.forEach((id) => removed.delete(id));
+      deps.writePending([...removed]);
       failures = 0;
       schedule([...now].some((id) => !was.has(id)) ? 0 : EDIT_DELAY_MS);
     },
+    /** Séance que je viens de supprimer moi-même. À appeler avant le changement des données. */
+    remove(id: string) { if (latest) removed.add(id); },
     /** Réseau revenu ou app de nouveau au premier plan. */
     retryNow() { if (waiting && !running) { failures = 0; schedule(0); } },
     stop() { stopped = true; clear(); },

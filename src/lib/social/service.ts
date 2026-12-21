@@ -5,12 +5,15 @@ import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
 import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
 import { trackUsage } from '../usageLog';
+import { withTimeout } from './withTimeout';
 
 type Client = Pick<SupabaseClient, 'from' | 'rpc' | 'auth'> & Partial<Pick<SupabaseClient, 'functions' | 'channel' | 'removeChannel' | 'realtime'>>;
 const must = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw r.error; return r.data; };
 
 // Un seul canal à la fois pour toute l'app (Amis et Moi) : on finit de fermer l'ancien avant d'ouvrir le nouveau.
 let lastChannel: Promise<unknown> = Promise.resolve();
+// Une seule publication à la fois, dans l'ordre des demandes : une ancienne ne peut pas réécrire par-dessus une plus récente.
+let lastPublish: Promise<unknown> = Promise.resolve();
 
 export function createSocialService(getClient: () => Promise<Client>) {
   const me = async () => {
@@ -58,7 +61,12 @@ export function createSocialService(getClient: () => Promise<Client>) {
    * Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées.
    * `removed` donné : ne retire que celles-là (un autre téléphone a pu publier une séance que celui-ci ne connaît pas).
    */
-  async function publish(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
+  function publish(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
+    const mine = lastPublish.then(() => withTimeout(publishNow(data, pins, removed)));
+    lastPublish = mine.catch(() => {});
+    return mine;
+  }
+  async function publishNow(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
     const { c, id } = await mine();
     const created = (await c.auth.getSession()).data.session?.user.created_at;
     const posts = buildPosts(data);

@@ -6,6 +6,7 @@ import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { readPins, writePins } from '@/lib/social/pinChoice';
 import { availablePins } from '@/lib/social/publish';
 import { enablePush, pushState, type PushState } from '@/lib/social/push';
+import { withTimeout } from '@/lib/social/withTimeout';
 import { createSocialService, type SocialService } from '@/lib/social/service';
 import type { SocialActions, SocialModel } from '@/lib/social/model';
 import FriendsDemo, { type AccountProps } from './FriendsDemo';
@@ -53,11 +54,15 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
 
   // Une seule lecture à la fois : une demande qui arrive pendant une lecture en déclenche une autre juste après,
   // pour qu'une réponse ancienne ne remplace jamais une plus récente.
+  const prefWrites = useRef(0);
   const reading = useRef<{ now: Promise<void>; next?: Promise<void> } | null>(null);
   const refresh = useCallback((): Promise<void> => {
     if (!service) return Promise.resolve();
     const read = async () => {
-      const next = await service.load();
+      const writes = prefWrites.current;
+      let next = await withTimeout(service.load());
+      // Réglage de notification touché pendant la lecture : la réponse date d'avant, on garde le choix à l'écran.
+      if (writes !== prefWrites.current) next = { ...next, prefs: undefined };
       writeCache(next);
       setModel(next);
       setState('ready');
@@ -111,7 +116,11 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
     const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => { await fn(...args); await refresh(); };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
-      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell), notifPref: a.notifPref,
+      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell), 
+      notifPref: a.notifPref && (async (kind, on) => {
+        prefWrites.current++;
+        try { await a.notifPref!(kind, on); } finally { prefWrites.current++; }
+      }),
     };
   }, [service, refresh]);
 

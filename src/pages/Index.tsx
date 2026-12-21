@@ -77,7 +77,7 @@ const Index = () => {
   // Envoi automatique vers le compte en ligne (s'il y en a un), après l'enregistrement local ci-dessus.
   const autoSyncState = useAutoSync(data, isDemoMode);
   // Séance validée : publiée aux amis tout de suite, sans passer par l'onglet Amis.
-  useAutoPublish(data, isDemoMode);
+  const unpublish = useAutoPublish(data, isDemoMode);
   // À l'ouverture, le compte met le téléphone à jour (jamais tant que des séances attendent d'être envoyées).
   const pulledFromAccount = useStartupPull(data, isDemoMode, setData);
 
@@ -155,18 +155,20 @@ const Index = () => {
   }, []);
 
   const handleDeleteSession = useCallback((sessionId: string) => {
+    unpublish(sessionId);
     setData(prev => ({
       ...prev,
       sessions: prev.sessions.filter(s => s.id !== sessionId),
     }));
-  }, []);
+  }, [unpublish]);
 
   const handleDeleteCardioSession = useCallback((cardioSessionId: string) => {
+    unpublish(cardioSessionId);
     setData(prev => ({
       ...prev,
       cardioSessions: (prev.cardioSessions || []).filter(s => s.id !== cardioSessionId),
     }));
-  }, []);
+  }, [unpublish]);
 
   const handleUpdateCardioSession = useCallback((updated: CardioSession) => {
     setData(prev => ({

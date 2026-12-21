@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { AppData } from '@/lib/types';
 import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
@@ -9,7 +9,8 @@ import { createSocialService } from '@/lib/social/service';
 
 const PENDING_KEY = 'friends-publish-pending';
 
-/** Séance validée, corrigée ou supprimée : mes amis le voient tout de suite. Sans compte ou en démo : rien. */
+/** Séance validée, corrigée ou supprimée : mes amis le voient tout de suite. Sans compte ou en démo : rien.
+ *  Rend la fonction à appeler quand je supprime une séance. */
 export function useAutoPublish(data: AppData, isDemoMode: boolean) {
   const ctl = useRef<ReturnType<typeof createAutoPublish> | null>(null);
   useEffect(() => {
@@ -19,8 +20,8 @@ export function useAutoPublish(data: AppData, isDemoMode: boolean) {
         const s = createSocialService(() => getSupabase());
         return { signedIn: s.signedIn, publish: (d, removed) => s.publish(d, readPins(), removed) };
       },
-      readPending: () => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch { return false; } },
-      writePending: (on) => { try { if (on) localStorage.setItem(PENDING_KEY, '1'); else localStorage.removeItem(PENDING_KEY); } catch { /* stockage plein */ } },
+      readPending: () => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as string[] | null; } catch { return null; } },
+      writePending: (removed) => { try { if (removed) localStorage.setItem(PENDING_KEY, JSON.stringify(removed)); else localStorage.removeItem(PENDING_KEY); } catch { /* stockage plein */ } },
     });
     ctl.current = c;
     const wake = () => { if (document.visibilityState !== 'hidden') c.retryNow(); };
@@ -34,4 +35,5 @@ export function useAutoPublish(data: AppData, isDemoMode: boolean) {
     };
   }, []);
   useEffect(() => { ctl.current?.notify(data, isDemoMode); }, [data, isDemoMode]);
+  return useCallback((id: string) => ctl.current?.remove(id), []);
 }
