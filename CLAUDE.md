@@ -56,7 +56,7 @@ Application mobile-first (PWA, thème sombre « Cyber-Performance », néon cyan
 
 **`SortableBlock.tsx`** (`DragHandle`, `SortableList`) est partagé par `WorkoutTab`, `SettingsPanel` et `SetupWizard` : vérifier les trois avant de le modifier.
 
-**Image de séance partagée** (`SessionDetailView.tsx`, `handleShare`, `<canvas>`) : couleurs lues via `getComputedStyle(...).getPropertyValue('--xxx')` ; pour l'alpha utiliser `` `hsl(${color} / 0.12)` `` (slash), jamais `hsla(${color}, 0.12)` (exception silencieuse). Tester en cliquant Partager après toute modif.
+**Image de séance partagée** (`useSessionShare.ts` + `sessionShareCard.ts` + `shareCard.ts`, `<canvas>`) : seul chemin de partage d'une séance, pour le bouton de fin de séance ET celui d'une séance enregistrée, jamais `navigator.share({ text })` (tests `sessionShare.test.tsx` et `e2e/partage.spec.ts`) ; couleurs lues via `getComputedStyle(...).getPropertyValue('--xxx')` ; pour l'alpha utiliser `` `hsl(${color} / 0.12)` `` (slash), jamais `hsla(${color}, 0.12)` (exception silencieuse). Tester en cliquant Partager après toute modif.
 
 **UI** : `src/components/ui/` = shadcn vendored. Couleurs en HSL dans `src/index.css` (`--success`/`--destructive` réservés à progression/régression). `:focus-visible` est volontairement hors de tout `@layer` en tête de `src/index.css` (sinon `outline-none` de Tailwind l'emporte). PWA via `vite-plugin-pwa` (manifest dans `vite.config.ts`). Design via le skill `impeccable` (hook de détection dans `.impeccable/config.json`, ses ignores sont des faux positifs tranchés). Lisa aime le look néon actuel : réorganiser les fonctions et réutiliser les micro-interactions existantes, pas de nouvelle palette.
 

@@ -8,7 +8,7 @@ import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
-import { FREE_SESSION, isFreeSession } from '@/lib/freeSession';
+import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
 import { RPE_TONE_COLOR, rpeTone } from '@/lib/exerciseProgress';
 import EditExerciseMenu from './EditExerciseMenu';
@@ -23,8 +23,7 @@ import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { Trash2, Share2, Plus, TrendingUp, TrendingDown, Minus, ChevronLeft, Pencil } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatLoad } from '@/lib/formatLoad';
-import { brandMarkSvg } from '@/lib/brandMark';
-import { buildShareCard, drawShareCard } from '@/lib/shareCard';
+import { useSessionShare } from '@/hooks/useSessionShare';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { getPlannedReps, isAllowedReps } from '@/lib/missedReps';
 import RpeSlider from './RpeSlider';
@@ -50,28 +49,7 @@ interface SessionDetailViewProps {
   onAddAnother?: () => void;
 }
 
-// Logo dessiné sur l'image partagée : même source que l'écran d'accueil (brandMark.ts).
-const BRAND_MARK_SVG = brandMarkSvg();
-
-const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
-  const img = new Image();
-  img.onload = () => resolve(img);
-  img.onerror = reject;
-  img.src = src;
-});
-
-// Turns a data: URL (from canvas.toDataURL, itself synchronous) into a Blob without any
-// async step — see the `logoImgRef` comment in the component for why this matters.
-function dataUrlToBlob(dataUrl: string): Blob {
-  const [header, base64] = dataUrl.split(',');
-  const mime = header.match(/:(.*?);/)?.[1] ?? 'image/png';
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-
-// The "1RM" shown per exercise (recap card + shared PNG) needs the bodyweight-adjusted
+// The "1RM" shown per exercise (recap card) needs the bodyweight-adjusted
 // formula for tractions/dips lestés — plain calculate1RM(weight, reps) guards weight<=0
 // to 0, which is right for a barbell lift (0kg = "not filled in") but wrong here: 0kg is a
 // real bodyweight-only rep and a negative weight is a real assisted rep, both of which
@@ -80,15 +58,6 @@ function dataUrlToBlob(dataUrl: string): Blob {
 // most of her actual dips/tractions sets.
 function effectiveE1RM(set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 'timed'>, bodyWeightKg: number | undefined): number {
   return computeBodyweightAdjustedE1RM(set, bodyWeightKg); // 0 pour une série au temps
-}
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange, backLabel = 'Retour', onAddAnother }: SessionDetailViewProps) => {
@@ -105,19 +74,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     window.scrollTo(0, 0);
   }, [editing, session.id]);
   const recapRef = useRef<HTMLDivElement>(null);
-  // Pre-loaded ahead of the share click (see the effect below) so handleShare has zero
-  // `await` before it can call navigator.share — iOS Safari only allows the Web Share API
-  // within the synchronous tail of a user gesture; any real async wait first (an image
-  // load, canvas.toBlob's callback) silently expires that window, and the code's own
-  // catch-all then reads the resulting rejection as "she cancelled the share sheet" even
-  // though she never saw a share sheet at all. This was the actual bug behind "ça ne
-  // marche pas" — no error ever surfaced because the failure looked identical to a cancel.
-  const logoImgRef = useRef<HTMLImageElement | null>(null);
-  useEffect(() => {
-    loadImage(`data:image/svg+xml;base64,${btoa(BRAND_MARK_SVG)}`)
-      .then(img => { logoImgRef.current = img; })
-      .catch(() => { /* share falls back to loading it inline if this never resolved */ });
-  }, []);
+  const shareSession = useSessionShare();
 
   // Edit state
   const [editSets, setEditSets] = useState<SetLog[]>([]);
@@ -264,12 +221,6 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   const sessionDate = new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
   });
-
-  const getColorForType = () => {
-    if (isFreeSession(session)) return FREE_SESSION.color;
-    const wt = data.workoutTypes.find(w => w.id === session.workoutTypeId);
-    return wt?.color || '189 94% 55%';
-  };
 
   // --- Edit mode helpers ---
   const enterEditMode = () => {
@@ -434,60 +385,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     setEditSets(prev => prev.filter(s => s.exerciseId !== exerciseId));
   };
 
-  // --- Share as image via canvas ---
-  // Dessin et calculs dans src/lib/shareCard.ts (story 9:16 : gros tonnage, 3 chiffres, temps forts).
-  const handleShare = async () => {
-    trackUsage('share_image');
-    const raw = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    // Prefer the pre-loaded logo (see the mount effect above) so there is no `await` at
-    // all before the canvas is built — only fall back to loading it here (a real async
-    // wait) on the rare chance the mount effect hasn't resolved yet.
-    const logoImg = logoImgRef.current ?? await loadImage(`data:image/svg+xml;base64,${btoa(BRAND_MARK_SVG)}`);
-    // Same reasoning — skip the await entirely when fonts are already loaded.
-    if (document.fonts.status !== 'loaded') await document.fonts.ready;
-
-    const card = buildShareCard({
-      session,
-      dateLabel: sessionDate,
-      groupedExercises,
-      earlierSessions,
-      totalVolume,
-      volDiff: overallComparison ? overallComparison.volDiff : null,
-      e1rm: set => effectiveE1RM(set, sessionBodyWeight),
-      simple,
-    });
-    const canvas = document.createElement('canvas');
-    drawShareCard(canvas, card, {
-      background: raw('--background'),
-      foreground: raw('--foreground'),
-      muted: raw('--muted-foreground'),
-      success: raw('--success'),
-      accent: getColorForType(),
-    }, logoImg);
-
-    // toDataURL is SYNCHRONOUS (unlike canvas.toBlob's callback) — combined with the
-    // pre-loaded logo and skipped font wait above, navigator.share below now runs with
-    // zero real async gap since the click, which is what iOS Safari requires to honor it
-    // as still within the user gesture.
-    const blob = dataUrlToBlob(canvas.toDataURL('image/png'));
-    const file = new File([blob], `${session.workoutTypeName}-${session.date}.png`, { type: 'image/png' });
-
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-      } catch (err) {
-        // AbortError = she dismissed the share sheet herself, nothing to do. Anything
-        // else (e.g. iOS refusing because the gesture window had already lapsed) falls
-        // back to a direct download instead of silently doing nothing — see the
-        // logoImgRef comment above for the bug this used to cause.
-        if (err instanceof Error && err.name !== 'AbortError') {
-          downloadBlob(blob, file.name);
-        }
-      }
-    } else {
-      downloadBlob(blob, file.name);
-    }
-  };
+  // --- Share as image (même image que le bouton de fin de séance) ---
+  const handleShare = () => shareSession({
+    session, sessions: data.sessions, workoutTypes: data.workoutTypes, bodyWeightLogs: data.bodyWeightLogs, simple,
+  });
 
   // =========== EDIT LAYER (page qui arrive par-dessus le récap) ===========
   const editLayer = editing ? (() => {

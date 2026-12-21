@@ -4,8 +4,7 @@ import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import SkippedWork from './SkippedWork';
 import SessionCardioLines from './SessionCardioLines';
-import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio';
-import { formatCardioDuration } from '@/lib/cardio';
+import { includedCardio } from '@/lib/sessionCardio';
 import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
@@ -19,6 +18,7 @@ import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
+import { useSessionShare } from '@/hooks/useSessionShare';
 import LevelUpSparks from './LevelUpSparks';
 import EffortPicker from './EffortPicker';
 import { topSet } from '@/lib/effort';
@@ -82,6 +82,7 @@ const FreeComparison = ({ sets, progress, earlier, workoutTypes }: {
 };
 
 const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false, muscles }: SessionSummaryProps) => {
+  const shareSession = useSessionShare();
   const [duration, setDuration] = useState(session.duration || 0);
   const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
@@ -302,26 +303,11 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     });
   };
 
-  const handleShare = async () => {
-    // Le partage donne la forme, jamais ses raisons (sommeil, douleur… restent privées).
-    const form = describeFeeling({ feeling: mood.feeling, difficulty: simple ? undefined : session.difficulty });
-    const text = `${session.workoutTypeName} — ${new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'long', day: 'numeric', year: 'numeric' })}\n\n` +
-      groupedExercises.map(([name, sets]) => {
-        const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
-        if (!best) return `${name}: ${sets.every(s => s.isWarmup) ? 'échauffement' : 'raté'}`;
-        return `${name}: ${best.reps} × ${formatWeightDisplay(best.weight, name)} (1RM: ${computeBodyweightAdjustedE1RM(best, sessionBodyWeight)}kg)`;
-      }).join('\n') +
-      (session.cardio ?? []).map(c => `\n${[`${machineLabel(c)}: ${formatCardioDuration(c.durationMinutes)}`, cardioDetail(c)].filter(Boolean).join(' · ')}`).join('') +
-      `\n\nDurée : ${duration || session.duration || 60} min` +
-      (form ? ` | ${mood.feeling ? `Forme : ${form}` : form}` : '') +
-      (notes ? `\n${notes}` : '');
-
-    if (navigator.share) {
-      try { await navigator.share({ text }); } catch { /* user cancelled the share sheet */ }
-    } else {
-      try { await navigator.clipboard.writeText(text); } catch { /* clipboard permission denied */ }
-    }
-  };
+  // Même image que depuis une séance enregistrée. Ni la forme, ni les notes n'y figurent.
+  const handleShare = () => shareSession({
+    session: { ...session, duration: duration || 60 },
+    sessions: previousSessions, workoutTypes, bodyWeightLogs, simple,
+  });
 
   const sessionDate = new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
