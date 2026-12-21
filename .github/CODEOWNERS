@@ -1,0 +1,9 @@
+# Fichiers qui contrôlent le travail de Claude : la relecture de Lisa est demandée
+# quand un changement passe par une pull request.
+/.github/          @lisa-coicadan
+/.claude/          @lisa-coicadan
+/scripts/check.sh  @lisa-coicadan
+/e2e/              @lisa-coicadan
+/REVIEW.md         @lisa-coicadan
+/package.json      @lisa-coicadan
+/tsconfig*.json    @lisa-coicadan

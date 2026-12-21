@@ -4,7 +4,7 @@ description: Use after any code change touching multiple files or multiple featu
 user-invocable: true
 allowed-tools:
   - Bash(npx tsc -p tsconfig.app.json*)
-  - Bash(npm test*)
+  - Bash(npx vitest related*)
   - Bash(npm run build*)
   - Bash(node .claude/skills/verification/scripts/*)
 ---
@@ -20,21 +20,24 @@ Run the **full pass** if any of these is true:
 
 Otherwise run the **light pass**. When in doubt, prefer the light pass — the full pass is the expensive one.
 
-## 2. Always: the three fast commands
+## 2. Always: the fast commands
 
 Run regardless of pass type, in this order, and stop to fix before continuing on any failure:
 
 ```bash
 npx tsc -p tsconfig.app.json --noEmit
-npm test
-npm run build
+npx vitest related --run --maxWorkers=2 <fichiers modifiés>
 ```
+
+`npm run build` : seulement si la vérification complète est demandée.
+
+La suite complète et Playwright : seulement dans le cloud (`bash scripts/check.sh`) ou par la CI, jamais sur le Mac de Lisa sans qu'elle le demande.
 
 Do not substitute `npm run lint` or a root `tsc --noEmit` — per [CLAUDE.md](../../../CLAUDE.md), both are configured permissively on this project and silently miss real type errors.
 
 ## 3. Light pass
 
-After the three commands pass: pick **one** random item from the checklist in [reference.md](reference.md) (technique or screen) and manually re-verify just that one in the browser preview. Report pass/fail in 1-2 sentences. This is the default for everyday edits — keep it cheap.
+After these commands pass: pick **one** random item from the checklist in [reference.md](reference.md) (technique or screen) and manually re-verify just that one in the browser preview. Report pass/fail in 1-2 sentences. This is the default for everyday edits — keep it cheap.
 
 ## 4. Full pass
 
