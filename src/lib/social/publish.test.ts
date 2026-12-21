@@ -104,6 +104,23 @@ describe('légende et les 12 épingles', () => {
     expect(value({ ...mixed, forceExercises: ['Squat'], experienceMode: 'simple' }, 'Charge la plus lourde')).toBe('Leg press · 300 kg');
   });
 
+  it('meilleur 1RM : un exercice assisté s’affiche en négatif, avec l’aide la plus faible, et jamais devant une vraie charge', () => {
+    const value = (sets: SetLog[], more: Partial<AppData> = {}) =>
+      availablePins({ ...data, forceExercises: [], ...more, sessions: [session('9', '2026-12-09', sets)] }, '2026-12-10').find((p) => p[0] === 'Meilleur 1RM estimé')?.[1];
+    const dips = (weight: number, o: Partial<SetLog> = {}) => set({ exerciseName: 'dips assistée', reps: 12, weight, ...o });
+    // Aide saisie en positif, ou en négatif avec le bouton « − » : même lecture.
+    expect(value([dips(35), dips(20), dips(10, { failed: true })])).toBe('dips assistée · -20 kg');
+    expect(value([dips(-35, { exerciseName: 'Dips' }), dips(-12.5, { exerciseName: 'Dips' })])).toBe('Dips · -12,5 kg');
+    expect(value([dips(30, { exerciseName: 'Tractions', equipment: 'elastique' })])).toBe('Tractions · -30 kg');
+    expect(value([dips(35), set({ exerciseName: 'Curl biceps', weight: 10, reps: 1 })])).toBe('Curl biceps · 10 kg');
+    expect(value([dips(35), set()], { forceExercises: ['Dips lestés'] })).toBe('dips assistée · -35 kg');
+    // Déjà réussi sans aide : pas d'épingle « assistée ».
+    expect(value([dips(-20, { exerciseName: 'Dips' }), dips(0, { exerciseName: 'Dips' })])).toBeUndefined();
+    // Lesté, et élastique qui durcit des pompes : inchangés, toujours en positif.
+    expect(value([dips(20, { exerciseName: 'Dips lestés', reps: 1 })])).toBe('Dips lestés · 20 kg');
+    expect(value([dips(15, { exerciseName: 'Pompes lestées', equipment: 'elastique', reps: 1 })])).toBe('Pompes lestées · 15 kg');
+  });
+
   it('la légende part avec la séance, pas la note', () => {
     const one: AppData = { ...full, sessions: [{ ...full.sessions[2], notes: 'secret', friendCaption: ' Enfin ! ' }] };
     expect(buildPosts(one)[0]).toMatchObject({ data: { caption: 'Enfin !' } });

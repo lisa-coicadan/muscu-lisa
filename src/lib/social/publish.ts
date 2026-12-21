@@ -10,6 +10,8 @@ import { formatLoad } from '@/lib/formatLoad';
 import { formatKm } from '@/lib/cardio';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
+import { equipmentKind } from '@/lib/equipment';
+import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { sessionMuscles } from '@/lib/muscles';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise } from '@/lib/freeHistory';
@@ -47,6 +49,14 @@ const byExercise = (sets: SetLog[]) => {
 const e1rm = (s: SetLog) => computeBodyweightAdjustedE1RM(s, undefined);
 const bestOf = (sets: SetLog[], key: string) =>
   bestSuccessfulSet(sets.filter((s) => done(s) && s.weight > 0 && comparisonKey(s) === key), e1rm);
+// Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
+// (bouton « − ») ou en positif sur un exercice « assisté ».
+const HELPED = ['assisté', "à l'élastique", 'à la machine'];
+const isAssisted = (s: SetLog): boolean => {
+  const label = splitEquipmentVariant(s.exerciseName).variantLabel ?? '';
+  return label === 'assisté' || (s.weight < 0 && isBodyweightOptionalExercise(s.exerciseName))
+    || (equipmentKind(s.exerciseName) === 'assist' && (s.equipment === 'elastique' || s.equipment === 'machine' || HELPED.includes(label)));
+};
 const pctBetween = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : 0);
 
 export function sessionPost(session: SessionLog, data: AppData): PostData {
@@ -175,7 +185,13 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   // Sinon (mode Simple, ou aucun exercice en Force) : tous les exercices.
   const forceOnly = data.experienceMode !== 'simple' && !!data.forceExercises?.length;
   const ranked = forceOnly ? sets.filter((s) => ratesEachSet(s.exerciseName, data.forceExercises)) : sets;
-  const top = bestSuccessfulSet(ranked, e1rm);
+  // Un exercice assisté ne passe jamais devant une vraie charge. S'il n'y a que lui : l'aide la plus faible
+  // réussie, en négatif. Pas de formule de 1RM dessus : il faudrait le poids du corps, qui n'est jamais partagé.
+  const top = bestSuccessfulSet(ranked.filter((s) => !isAssisted(s)), e1rm);
+  const doneAll = data.sessions.flatMap((s) => s.sets).filter((s) => done(s) && !s.timed && (!forceOnly || ratesEachSet(s.exerciseName, data.forceExercises)));
+  const helped = top ? undefined : bestSuccessfulSet(doneAll.filter((s) => s.weight !== 0 && isAssisted(s)), (s) => -Math.abs(s.weight));
+  // Déjà fait sans aide : ce serait faux d'afficher l'aide comme son meilleur niveau.
+  const unaided = helped && doneAll.some((s) => s.weight === 0 && !isAssisted(s) && splitEquipmentVariant(s.exerciseName).base === splitEquipmentVariant(helped.exerciseName).base);
   const heavy = ranked.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);
   // Exercice favori : le plus souvent fait sur les 30 derniers jours (aujourd'hui compris).
   const month30 = addDays(today, -29);
@@ -223,6 +239,7 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
 
   const pins: (Pin | false | undefined)[] = [
     top && ['Meilleur 1RM estimé', `${top.exerciseName} · ${formatLoad(Math.round(e1rm(top)))} kg`],
+    helped && !unaided && ['Meilleur 1RM estimé', `${helped.exerciseName} · -${String(Math.abs(helped.weight)).replace('.', ',')} kg`],
     last !== undefined && ['Dernier record', last, true],
     favorite && ['Exercice favori', `${favorite[0]} · ${favorite[1]} fois en 30 jours`],
     streak > 0 && ['Semaines d’objectif d’affilée', `${streak} semaine${streak > 1 ? 's' : ''}`],
