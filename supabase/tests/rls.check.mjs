@@ -20,6 +20,13 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+  -- Imitation minimale de Supabase Realtime (canaux privés).
+  create schema realtime; grant usage on schema realtime to authenticated;
+  create table realtime.messages (id uuid default gen_random_uuid(), topic text, extension text, payload jsonb, event text, private boolean);
+  alter table realtime.messages enable row level security; grant select, insert on realtime.messages to authenticated;
+  create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
+    $$ insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast') $$;
 `);
 for (const f of readdirSync(migDir).filter((n) => n.endsWith('.sql')).sort()) {
   await db.exec(readFileSync(path.join(migDir, f), 'utf8'));

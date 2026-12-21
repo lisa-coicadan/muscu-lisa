@@ -55,6 +55,66 @@ describe('onglet Amis relié aux comptes', () => {
   });
 });
 
+describe('en direct', () => {
+  beforeEach(() => localStorage.clear());
+  const post = (texts: string[]): SocialModel => ({
+    ...model, people: [...model.people, { id: 's', name: 'Sam', friendCount: 1, relation: 'friend' }],
+    posts: [{ userId: 's', id: 'p', date: '2026-12-21', likedBy: [], comments: texts.map((text, i) => ({ id: `${i}`, userId: 's', text, at: i })),
+      data: { kind: 'm', title: 'Séance de Sam', duration: 40 } }],
+  });
+
+  it('un signal affiche la nouvelle séance sans rien toucher, et l’écoute s’arrête en quittant l’onglet', async () => {
+    let now: SocialModel = model;
+    let signal = () => {};
+    const stop = vi.fn();
+    const screenView = view(fake({ load: async () => now, watch: (cb) => { signal = cb; return stop; } }));
+    await screen.findByRole('button', { name: /Demandes d’ami/ });
+    expect(screen.queryByText('Séance de Sam')).not.toBeInTheDocument();
+    now = post([]);
+    signal();
+    expect(await screen.findByText('Séance de Sam')).toBeInTheDocument();
+    screenView.unmount();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('un commentaire reçu pendant que j’écris le mien n’efface pas ma saisie', async () => {
+    let now = post([]);
+    let signal = () => {};
+    view(fake({ load: async () => now, watch: (cb) => { signal = cb; return () => {}; } }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /omment/ }))[0]);
+    const field = await screen.findByLabelText('Commentaire');
+    fireEvent.change(field, { target: { value: 'Bien jou' } });
+    now = post(['Merci à tous']);
+    signal();
+    expect(await screen.findByText('Merci à tous')).toBeInTheDocument();
+    expect(screen.getByLabelText('Commentaire')).toHaveValue('Bien jou');
+  });
+
+  it('retour dans l’app : relit tout de suite et rouvre l’écoute', async () => {
+    const load = vi.fn(async () => model);
+    const watch = vi.fn(() => () => {});
+    view(fake({ load, watch }));
+    await screen.findByRole('button', { name: /Demandes d’ami/ });
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));
+    expect(watch).toHaveBeenCalledTimes(2);
+  });
+
+  it('une lecture lente ne remplace jamais une plus récente', async () => {
+    let signal = () => {};
+    const answers: ((m: SocialModel) => void)[] = [];
+    view(fake({ publish: vi.fn(() => new Promise<void>(() => {})), load: () => new Promise<SocialModel>((r) => { answers.push(r); }), watch: (cb) => { signal = cb; return () => {}; } }));
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    signal(); signal();
+    expect(answers).toHaveLength(1);
+    answers[0](model);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1](post([]));
+    expect(await screen.findByText('Séance de Sam')).toBeInTheDocument();
+  });
+});
+
 describe('onglet Amis sur la vraie app', () => {
   beforeEach(() => localStorage.clear());
   it('déconnecté : aucune personne inventée', async () => {

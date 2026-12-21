@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppData } from '@/lib/types';
 import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
+import { readPins, writePins } from '@/lib/social/pinChoice';
 import { availablePins } from '@/lib/social/publish';
 import { enablePush, pushState, type PushState } from '@/lib/social/push';
 import { createSocialService, type SocialService } from '@/lib/social/service';
@@ -10,11 +11,6 @@ import type { SocialActions, SocialModel } from '@/lib/social/model';
 import FriendsDemo, { type AccountProps } from './FriendsDemo';
 import FriendsScreens from './FriendsScreens';
 
-const PINS_KEY = 'friends-pins';
-const DEFAULT_PINS = ['Meilleur 1RM estimé', 'Dernier record', 'Exercice favori'];
-const readPins = (): string[] => {
-  try { return JSON.parse(localStorage.getItem(PINS_KEY) ?? '') as string[]; } catch { return DEFAULT_PINS; }
-};
 const defaultService = () => (cloudAccountsAvailable() && hasStoredAccountSession() ? createSocialService(() => getSupabase()) : null);
 
 // Dernier affichage gardé sur le téléphone : l'onglet s'ouvre tout de suite, puis se met à jour.
@@ -55,13 +51,47 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const dataRef = useRef(data);
   dataRef.current = data;
 
-  const refresh = useCallback(async () => {
-    if (!service) return;
-    const next = await service.load();
-    writeCache(next);
-    setModel(next);
-    setState('ready');
+  // Une seule lecture à la fois : une demande qui arrive pendant une lecture en déclenche une autre juste après,
+  // pour qu'une réponse ancienne ne remplace jamais une plus récente.
+  const reading = useRef<{ now: Promise<void>; next?: Promise<void> } | null>(null);
+  const refresh = useCallback((): Promise<void> => {
+    if (!service) return Promise.resolve();
+    const read = async () => {
+      const next = await service.load();
+      writeCache(next);
+      setModel(next);
+      setState('ready');
+    };
+    const start = (): Promise<void> => {
+      const slot: { now: Promise<void>; next?: Promise<void> } = { now: read().finally(() => { if (reading.current === slot && !slot.next) reading.current = null; }) };
+      reading.current = slot;
+      return slot.now;
+    };
+    const slot = reading.current;
+    if (!slot) return start();
+    slot.next ??= slot.now.catch(() => {}).then(start);
+    return slot.next;
   }, [service]);
+
+  // En direct tant que l'onglet est à l'écran. App en arrière-plan : on coupe. Retour ou réseau revenu : on relit et on rouvre.
+  const connected = state !== 'out';
+  useEffect(() => {
+    if (!service?.watch || !connected) return;
+    let stop: (() => void) | undefined;
+    const pull = () => { void refresh().catch(() => {}); };
+    const sync = (catchUp: boolean) => {
+      stop?.();
+      stop = undefined;
+      if (document.visibilityState === 'hidden') return;
+      if (catchUp) pull();
+      stop = service.watch(pull);
+    };
+    const wake = () => sync(true);
+    sync(false);
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
+    return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); stop?.(); };
+  }, [service, refresh, connected]);
 
   useEffect(() => {
     let live = true;
@@ -97,7 +127,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   return (
     <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps} bells
       push={push && { state: push, enable: async () => setPush(await enablePush(() => service!.client())) }}
-      onPins={(next) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(next)); } catch { /* stockage plein */ } setPins(next); }} />
+      onPins={(next) => { writePins(next); setPins(next); }} />
   );
 };
 

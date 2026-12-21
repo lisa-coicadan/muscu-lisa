@@ -17,6 +17,7 @@ import SettingsPanel from '@/components/SettingsPanel';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import AutoSyncBadge from '@/components/AutoSyncBadge';
 import { useAutoSync } from '@/hooks/useAutoSync';
+import { useAutoPublish } from '@/hooks/useAutoPublish';
 import { useStartupPull } from '@/hooks/useStartupPull';
 import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
@@ -75,6 +76,8 @@ const Index = () => {
 
   // Envoi automatique vers le compte en ligne (s'il y en a un), après l'enregistrement local ci-dessus.
   const autoSyncState = useAutoSync(data, isDemoMode);
+  // Séance validée : publiée aux amis tout de suite, sans passer par l'onglet Amis.
+  useAutoPublish(data, isDemoMode);
   // À l'ouverture, le compte met le téléphone à jour (jamais tant que des séances attendent d'être envoyées).
   const pulledFromAccount = useStartupPull(data, isDemoMode, setData);
 

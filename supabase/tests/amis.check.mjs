@@ -13,6 +13,13 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
+  -- Imitation minimale de Supabase Realtime (canaux privés).
+  create schema realtime; grant usage on schema realtime to authenticated;
+  create table realtime.messages (id uuid default gen_random_uuid(), topic text, extension text, payload jsonb, event text, private boolean);
+  alter table realtime.messages enable row level security; grant select, insert on realtime.messages to authenticated;
+  create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
+    $$ insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast') $$;
 `);
 for (const f of readdirSync(path.join(root, 'migrations')).filter((n) => n.endsWith('.sql')).sort()) {
   await db.exec(readFileSync(path.join(root, 'migrations', f), 'utf8'));
@@ -102,6 +109,41 @@ await as(B);
 check('B ne voit pas l’abonnement de A', (await rows('select 1 from push_subscriptions')).length === 0);
 await denied('B ne peut pas écrire une cloche au nom de A', `insert into bells values ('${A}', '${B}')`);
 await denied('Le journal d’envoi est fermé aux comptes', `select * from push_log`);
+
+// Direct : un signal vide à l'auteur et à ses amis, à personne d'autre.
+const signals = async (user, sql) => {
+  await db.exec('reset role; delete from realtime.messages');
+  await as(user); await db.query(sql);
+  await db.exec('reset role');
+  return (await rows('select topic, payload, private from realtime.messages order by topic'));
+};
+await db.exec(`reset role; insert into friendships (user_a,user_b,accepted) values ('${A}','${B}',true)`);
+const topics = (r) => r.map((x) => x.topic).join();
+const both = `amis:${A},amis:${B}`;
+const added = await signals(A, `insert into posts (user_id,id,post_date,data) values ('${A}','d1','2026-12-20','{"t":1}'), ('${A}','d2','2026-12-20','{"t":1}')`);
+check('Séance publiée : un seul signal pour A et pour son amie B, pas pour C', topics(added) === both);
+check('Le signal est privé et ne contient rien', added.every((x) => x.private && JSON.stringify(x.payload) === '{}'));
+const upsert = (t) => `insert into posts (user_id,id,post_date,data) values ('${A}','d1','2026-12-20','{"t":${t}}') on conflict (user_id,id) do update set data = excluded.data, post_date = excluded.post_date`;
+check('Séance renvoyée à l’identique : aucun signal', (await signals(A, upsert(1))).length === 0);
+check('Séance corrigée : signal', topics(await signals(A, upsert(2))) === both);
+check('Commentaire de B : signal', topics(await signals(B, `insert into comments (post_user,post_id,user_id,body) values ('${A}','d1','${B}','Top')`)) === both);
+check('J’aime de B : signal', topics(await signals(B, `insert into likes (post_user,post_id,user_id) values ('${A}','d1','${B}')`)) === both);
+check('J’aime sur le commentaire : signal', topics(await signals(A, `insert into comment_likes (comment_id,user_id) select id,'${A}' from comments where body='Top'`)) === both);
+check('Commentaire effacé : signal', topics(await signals(B, `delete from comments where body='Top'`)) === both);
+check('Séance effacée : signal', topics(await signals(A, `delete from posts where id='d2'`)).includes(both));
+const hears = async (user, topic) => {
+  await as(user); await db.exec(`select set_config('realtime.topic','${topic}', false)`);
+  return (await rows('select 1 from realtime.messages')).length > 0;
+};
+check('B entend son canal', await hears(B, `amis:${B}`));
+check('B ne peut pas écouter le canal de A', !(await hears(B, `amis:${A}`)));
+check('C ne peut pas écouter le canal de A', !(await hears(C, `amis:${A}`)));
+await denied('Un compte ne peut rien émettre sur un canal', `insert into realtime.messages (topic,extension) values ('amis:${A}','broadcast')`);
+await denied('Un compte ne peut pas appeler la fonction de signal', `select ping_friends(array['${A}']::uuid[])`);
+await db.exec(`reset role; create or replace function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language plpgsql as $$ begin raise exception 'panne'; end $$`);
+await as(B); await db.query(`insert into comments (post_user,post_id,user_id,body) values ('${A}','d1','${B}','Malgré la panne')`);
+check('Direct en panne : le commentaire est quand même enregistré', (await rows(`select 1 from comments where body='Malgré la panne'`)).length === 1);
+await db.exec(`reset role; delete from posts where id in ('d1','d2'); delete from friendships where user_a='${A}' and user_b='${B}'`);
 
 // Les faux profils s'installent sans erreur et deux fois de suite.
 await db.exec('reset role');

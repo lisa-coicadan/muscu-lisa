@@ -1,0 +1,37 @@
+import { useEffect, useRef } from 'react';
+import type { AppData } from '@/lib/types';
+import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
+import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
+import { friendsEnabled } from '@/lib/friendsLaunch';
+import { createAutoPublish } from '@/lib/social/autoPublish';
+import { readPins } from '@/lib/social/pinChoice';
+import { createSocialService } from '@/lib/social/service';
+
+const PENDING_KEY = 'friends-publish-pending';
+
+/** Séance validée, corrigée ou supprimée : mes amis le voient tout de suite. Sans compte ou en démo : rien. */
+export function useAutoPublish(data: AppData, isDemoMode: boolean) {
+  const ctl = useRef<ReturnType<typeof createAutoPublish> | null>(null);
+  useEffect(() => {
+    const c = createAutoPublish({
+      getService: () => {
+        if (!friendsEnabled() || !cloudAccountsAvailable() || !hasStoredAccountSession()) return null;
+        const s = createSocialService(() => getSupabase());
+        return { signedIn: s.signedIn, publish: (d, removed) => s.publish(d, readPins(), removed) };
+      },
+      readPending: () => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch { return false; } },
+      writePending: (on) => { try { if (on) localStorage.setItem(PENDING_KEY, '1'); else localStorage.removeItem(PENDING_KEY); } catch { /* stockage plein */ } },
+    });
+    ctl.current = c;
+    const wake = () => { if (document.visibilityState !== 'hidden') c.retryNow(); };
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
+      c.stop();
+      ctl.current = null;
+    };
+  }, []);
+  useEffect(() => { ctl.current?.notify(data, isDemoMode); }, [data, isDemoMode]);
+}
