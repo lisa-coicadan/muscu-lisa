@@ -77,9 +77,10 @@ export function useSessionShare() {
       try {
         await navigator.share({ files: [file] });
       } catch (err) {
-        // AbortError = she dismissed the share sheet herself, nothing to do. Anything else
-        // falls back to a direct download instead of silently doing nothing.
-        if ((err as { name?: string })?.name !== 'AbortError') downloadBlob(blob, file.name);
+        // AbortError = she dismissed the share sheet herself; InvalidStateError = the sheet is
+        // already open (double tap). Nothing to do for either. Anything else falls back to a
+        // direct download instead of silently doing nothing.
+        if (!['AbortError', 'InvalidStateError'].includes((err as { name?: string })?.name ?? '')) downloadBlob(blob, file.name);
       }
     } else {
       downloadBlob(blob, file.name);
