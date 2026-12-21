@@ -42,6 +42,10 @@ export function formatPace(paceMinPerKm: number): string {
   return `${m}min${s.toString().padStart(2, '0')}/km`;
 }
 
+/** Allure dans l'unité du sport : aux 100 m en natation, au kilomètre sinon. */
+export const formatPaceFor = (paceMinPerKm: number, activityType: CardioActivityType): string =>
+  (activityType === 'Natation' ? formatPace(paceMinPerKm / 10).replace('/km', '/100 m') : formatPace(paceMinPerKm));
+
 export interface CardioComparisonMetric {
   current: number;
   last: number | null;
