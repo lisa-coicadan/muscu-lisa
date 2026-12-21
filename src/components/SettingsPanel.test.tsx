@@ -169,6 +169,16 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     expect(saved.methodsBackup).toBeUndefined();
   });
 
+  it('« Exercices en Force » s\'ouvre en Complet et disparaît en Simple', () => {
+    renderPanel();
+    row(/^Exercices en Force/);
+    expect(screen.getByText('Les records à suivre')).toBeInTheDocument();
+    closeSheet();
+    pickMode('Simple');
+    expect(screen.queryByRole('button', { name: /^Exercices en Force/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Les records à suivre')).not.toBeInTheDocument();
+  });
+
   it('un compte en Complet qui enregistre sans toucher au mode garde ses méthodes', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);

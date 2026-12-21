@@ -13,7 +13,9 @@ const ADVANCED = [
 ];
 // Briques d'affichage elles-mêmes (le mode est décidé par l'écran qui les place) et écrans
 // volontairement identiques dans les deux modes.
-const EXEMPT = new Set(['EffortPicker', 'RpeSlider', 'LegacyDifficulty', 'ProgramCard']);
+const EXEMPT = new Set(['EffortPicker', 'RpeSlider', 'LegacyDifficulty', 'ProgramCard',
+  // Caché en Simple par Réglages et par Stats : vérifié dans SettingsPanel.test.tsx et StatsTab.test.tsx.
+  'ForceExercisesPicker']);
 
 describe('mode Simple / Complet — couverture de tous les écrans', () => {
   const screens = Object.entries(sources)
