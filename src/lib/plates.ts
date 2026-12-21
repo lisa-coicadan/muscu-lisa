@@ -41,3 +41,15 @@ function fill(rest: number, plates: number[]): number[] {
   }
   return out;
 }
+
+/** Range en lignes de 3 au plus, équilibrées, les plus longues en haut : 5 → 3 + 2, 4 → 2 + 2. */
+export function balancedRows<T>(items: T[], max = 3): T[][] {
+  const rows: T[][] = [];
+  const count = Math.ceil(items.length / max);
+  for (let i = 0; rows.length < count;) {
+    const size = Math.ceil((items.length - i) / (count - rows.length));
+    rows.push(items.slice(i, i + size));
+    i += size;
+  }
+  return rows;
+}

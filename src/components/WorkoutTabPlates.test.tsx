@@ -16,7 +16,8 @@ describe('calculateur de disques en séance', () => {
     expect(screen.queryByRole('dialog', { name: 'Disques à mettre' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Disques à mettre, Développé couché' }));
     const dialog = () => screen.getByRole('dialog', { name: 'Disques à mettre' });
-    expect(dialog()).toHaveTextContent('20 kg + 5 kg');
+    expect(screen.getByRole('img', { name: 'Barre chargée de 20 et 5 kg de chaque côté' })).toBeInTheDocument();
+    expect(dialog()).not.toHaveTextContent(/de chaque côté|kg \+/i);
     expect(screen.queryByRole('button', { name: /barre de/i })).not.toBeInTheDocument();
 
     // Un petit glissement ne ferme pas, un grand oui.
@@ -40,6 +41,16 @@ describe('calculateur de disques en séance', () => {
       bar.querySelectorAll('[data-plate] rect').forEach(r => expect(Number(r.getAttribute('height'))).toBeGreaterThan(0));
       fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
     }
+  }, 20_000);
+
+  it('cinq charges : une ligne de 3 puis une ligne de 2', () => {
+    start([{ id: 'ex1', name: 'Développé couché', sets: 5, reps: 5, equipment: 'barre' }]);
+    ['30', '35', '40', '45', '73'].forEach((value, i) =>
+      fireEvent.change(screen.getAllByLabelText(/poids/i)[i], { target: { value } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Disques à mettre, Développé couché' }));
+    const group = screen.getByRole('group', { name: 'Charges de la séance' });
+    expect([...group.children].map(row => [...row.children].map(b => b.textContent)))
+      .toEqual([['30 kg', '35 kg', '40 kg'], ['45 kg', '73 kg']]);
   }, 20_000);
 
   it('barre seule : montre la barre vide', () => {
