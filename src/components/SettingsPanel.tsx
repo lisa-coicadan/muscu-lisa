@@ -932,7 +932,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
 
           </>)}
           {section === 'force' && (
-            <ForceExercisesPicker value={forceExercises} onChange={list => { setForceExercises(list); onUpdateData({ forceExercises: list }); }} onDone={closeSection} />
+            <ForceExercisesPicker value={forceExercises} onChange={list => { setForceExercises(list); onUpdateData({ forceExercises: list }); }} />
           )}
         </div>
         </SwipeBackScreen>

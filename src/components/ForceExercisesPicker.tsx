@@ -10,7 +10,8 @@ import './onboarding.css';
 const ForceExercisesPicker = ({ value, onChange, onDone, doneDisabled = false }: {
   value: string[];
   onChange: (next: string[]) => void;
-  onDone: () => void;
+  /** Absent (Réglages) : chaque case s'enregistre toute seule, pas de bouton « Terminé ». */
+  onDone?: () => void;
   doneDisabled?: boolean;
 }) => {
   const [otherOpen, setOtherOpen] = useState(false);
@@ -48,10 +49,12 @@ const ForceExercisesPicker = ({ value, onChange, onDone, doneDisabled = false }:
         className="flex items-center gap-1.5 text-sm font-medium text-accent-blue touch-target px-1 mb-4">
         <Plus size={14} /> Autre
       </button>
-      <button type="button" onClick={onDone} disabled={doneDisabled}
-        className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg disabled:opacity-40">
-        Terminé
-      </button>
+      {onDone && (
+        <button type="button" onClick={onDone} disabled={doneDisabled}
+          className="w-full btn-neon font-semibold py-4 rounded-2xl touch-target text-lg disabled:opacity-40">
+          Terminé
+        </button>
+      )}
 
       {/* window.prompt() ne s'affiche pas dans une PWA iOS installée : petite fenêtre maison. */}
       {otherOpen && (

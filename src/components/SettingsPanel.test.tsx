@@ -308,13 +308,13 @@ describe('Réglages avancés — chaque page enregistre tout de suite, sans bout
     left();
   };
 
-  it('Exercices en Force : tout décocher puis « Terminé » reste décoché en revenant', () => {
+  it('Exercices en Force : tout décocher puis partir reste décoché en revenant, sans aucun bouton en bas', () => {
     const saved = start({ forceExercises: ['Squat', 'Presse à cuisses'] });
     open('force');
     screen.getAllByRole('checkbox', { checked: true }).forEach(b => fireEvent.click(b));
     expect(saved().forceExercises).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
-    left();
+    expect(screen.queryByRole('button', { name: 'Terminé' })).not.toBeInTheDocument();
+    leave();
     open('force');
     expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
     expect(saved().sessions).toHaveLength(1);
