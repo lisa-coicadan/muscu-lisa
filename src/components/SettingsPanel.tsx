@@ -54,21 +54,42 @@ interface SettingsPanelProps {
   startSection?: string;
 }
 
+// Le poids s'enregistre quand on quitte le champ ou la page, pas à chaque chiffre tapé
+// (« 62,5 » ferait trois pesées). La sortie de page compte aussi : sur iPhone, toucher
+// « Retour » ne fait pas toujours perdre le focus au champ.
+const WeightInput = ({ placeholder, onSave }: { placeholder: string; onSave: (weight: number) => void }) => {
+  const [text, setText] = useState('');
+  const pending = useRef('');
+  const saveRef = useRef(onSave);
+  saveRef.current = onSave;
+  const commit = () => {
+    const weight = parseDecimalInput(pending.current);
+    pending.current = '';
+    if (weight !== null && weight > 0) saveRef.current(weight);
+  };
+  useEffect(() => commit, []);
+  return (
+    <input type="text" inputMode="decimal" aria-label="Bodyweight (kg)" className="min-w-0 flex-1 text-center" value={text} placeholder={placeholder}
+      onChange={e => { pending.current = sanitizeDecimalInput(e.target.value); setText(pending.current); }}
+      onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+  );
+};
+
 const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: SettingsPanelProps) => {
   const [savedPulse, setSavedPulse] = useState(false);
   const [workoutTypes, setWorkoutTypes] = useState<WorkoutType[]>([...data.workoutTypes]);
   const [programs, setPrograms] = useState<Program[]>(data.programs && data.programs.length > 0 ? [...data.programs] : []);
   const [activeProgramId, setActiveProgramId] = useState<string | null>(data.activeProgramId ?? (programs[0]?.id ?? null));
-  const [bodyWeight, setBodyWeight] = useState('');
-  // Shown as the field's placeholder (not pre-filled as its value — typing nothing and
-  // saving must stay a no-op, not silently re-log today's date with an old number) and in
-  // the "Dernier : X kg" caption below it.
+  // Affiché en grisé dans le champ Poids et dans « Dernière pesée ».
   const lastBodyWeightLog = useMemo(() => {
     const logs = data.bodyWeightLogs || [];
-    return logs.length > 0 ? [...logs].sort((a, b) => b.date.localeCompare(a.date))[0] : undefined;
+    // Deux pesées le même jour : la dernière notée compte, comme dans resolveBodyWeightAtDate.
+    return [...logs].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   }, [data.bodyWeightLogs]);
   const [gender, setGender] = useState<Gender | undefined>(data.gender);
-  // Simple / Complet (src/lib/experienceMode.ts) — appliqué à l'enregistrement, comme le reste.
+  // Réglages avancés (profil, objectifs, mode, RPE, Force) : chaque choix est enregistré dès qu'on
+  // le fait, sans bouton. L'état local ne sert qu'à l'affichage. Seul « Mon programme » a encore
+  // un bouton « Enregistrer les réglages ».
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>(data.experienceMode ?? 'complete');
   const simple = experienceMode === 'simple';
   const [rpeLevel, setRpeLevel] = useState(data.rpeLevel);
@@ -99,19 +120,32 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
     // Le choix s'applique tout de suite dans toute l'app (écran Séance compris), sans attendre
     // « Enregistrer » : on transforme à la fois ce qui est déjà enregistré et ce qui est en cours
     // de modification ici.
+    const markSaved = (types: WorkoutType[]) =>
+      setSavedProgram(prev => JSON.stringify({ ...JSON.parse(prev), workoutTypes: types }));
     if (mode === 'simple') {
       const off = disableMethods(workoutTypes, methodsBackup);
       const saved = disableMethods(data.workoutTypes, data.methodsBackup);
       setWorkoutTypes(off.workoutTypes);
       setMethodsBackup(off.backup);
       onUpdateData({ experienceMode: mode, workoutTypes: saved.workoutTypes, methodsBackup: saved.backup });
+      markSaved(saved.workoutTypes);
     } else {
+      const saved = restoreMethods(data.workoutTypes, data.methodsBackup);
       setWorkoutTypes(restoreMethods(workoutTypes, methodsBackup));
       setMethodsBackup({});
-      onUpdateData({ experienceMode: mode, workoutTypes: restoreMethods(data.workoutTypes, data.methodsBackup), methodsBackup: undefined });
+      onUpdateData({ experienceMode: mode, workoutTypes: saved, methodsBackup: undefined });
+      markSaved(saved);
     }
     setExperienceMode(mode);
     trackUsage('mode_change', mode);
+  };
+  // Pesée du jour : la corriger remplace celle qu'on vient de noter ici, sans en ajouter une autre.
+  const weighedHere = useRef<BodyWeightLog | null>(null);
+  const saveBodyWeight = (weight: number) => {
+    const log: BodyWeightLog = { date: new Date().toISOString().split('T')[0], weight };
+    const others = (data.bodyWeightLogs || []).filter(l => l !== weighedHere.current);
+    weighedHere.current = log;
+    onUpdateData({ bodyWeightLogs: [...others, log] });
   };
   const [weeklyGoal, setWeeklyGoal] = useState(data.weeklyGoal);
   const [cardioWeeklyGoal, setCardioWeeklyGoal] = useState(data.cardioWeeklyGoal ?? 2);
@@ -139,11 +173,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   }, [newlyAddedTypeId]);
   const [supersetPickerFor, setSupersetPickerFor] = useState<string | null>(null);
   const [showUnsavedConfirm, setShowUnsavedConfirm] = useState(false);
-  // useRef's initial value is only ever read on the very first render — freezes exactly
-  // what save() would have produced if nothing changed, so isDirty below is a plain diff
-  // against it instead of needing every one of the many mutators (updateExercise,
-  // linkExerciseSuperset, toggleHide, ...) to separately flag a "dirty" flag by hand.
-  const initialSnapshot = useRef(JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel })).current;
+  // Ce qui est déjà enregistré de « Mon programme » : isDirty compare à ça, sans que chaque
+  // modification ait à se signaler. Le changement de mode, enregistré tout de suite, le met à jour.
+  const [savedProgram, setSavedProgram] = useState(() => JSON.stringify({ workoutTypes, programs, activeProgramId }));
   const blank = hasBlankCells(workoutTypes);
   // Clavier ouvert : la barre « Enregistrer » se cache (sinon elle flotte au milieu de la page).
   const [typing, setTyping] = useState(false);
@@ -154,10 +186,10 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
     document.addEventListener('focusout', off);
     return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
   }, []);
-  const isDirty = useMemo(() => {
-    const current = JSON.stringify({ workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel });
-    return current !== initialSnapshot || bodyWeight.trim() !== '';
-  }, [workoutTypes, programs, activeProgramId, gender, weeklyGoal, cardioWeeklyGoal, forceExercises, experienceMode, rpeLevel, bodyWeight, initialSnapshot]);
+  const isDirty = useMemo(
+    () => JSON.stringify({ workoutTypes, programs, activeProgramId }) !== savedProgram,
+    [workoutTypes, programs, activeProgramId, savedProgram],
+  );
   // window.prompt() is silently disabled by iOS Safari in standalone (home-screen) PWAs —
   // it never shows anything and returns null, so "Nouveau"/"Renommer" would do nothing on
   // her phone. This in-app modal replaces it for both flows.
@@ -418,22 +450,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
     const modeTypes = simple
       ? disableMethods(workoutTypes, methodsBackup)
       : { workoutTypes: restoreMethods(workoutTypes, methodsBackup), backup: undefined };
-    const partial: Partial<AppData> = {
-      workoutTypes: modeTypes.workoutTypes, weeklyGoal, cardioWeeklyGoal, programs, activeProgramId,
-      gender, forceExercises, experienceMode, methodsBackup: modeTypes.backup, rpeLevel,
-    };
-
-    // Add body weight log if entered
-    const enteredBodyWeight = parseDecimalInput(bodyWeight);
-    if (enteredBodyWeight !== null && enteredBodyWeight > 0) {
-      const newLog: BodyWeightLog = {
-        date: new Date().toISOString().split('T')[0],
-        weight: enteredBodyWeight,
-      };
-      partial.bodyWeightLogs = [...(data.bodyWeightLogs || []), newLog];
-    }
-
-    onUpdateData(partial);
+    onUpdateData({ workoutTypes: modeTypes.workoutTypes, programs, activeProgramId, methodsBackup: modeTypes.backup });
     // Petit pulse du bouton pour confirmer, puis la page se referme.
     setSavedPulse(true);
     setTimeout(onClose, 450);
@@ -663,7 +680,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
             <section className="glass-card p-4 mb-3">
               <div className="grid grid-cols-2 gap-2 mb-3">
                 {(['F', 'H'] as const).map(g => (
-                  <button key={g} aria-pressed={gender === g} onClick={() => setGender(gender === g ? undefined : g)}
+                  <button key={g} aria-pressed={gender === g} onClick={() => { const next = gender === g ? undefined : g; setGender(next); onUpdateData({ gender: next }); }}
                     className={`touch-target rounded-full text-sm border ${gender === g ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}>
                     {g === 'F' ? 'Femme' : 'Homme'}
                   </button>
@@ -671,8 +688,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
               </div>
               <label className="onb-field !flex items-center gap-3">
                 <span className="text-sm text-muted-foreground">Poids</span>
-                <input type="text" inputMode="decimal" aria-label="Bodyweight (kg)" className="min-w-0 flex-1 text-center" value={bodyWeight}
-                  placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : '75'} onChange={e => setBodyWeight(sanitizeDecimalInput(e.target.value))} />
+                <WeightInput placeholder={lastBodyWeightLog ? String(lastBodyWeightLog.weight) : '75'} onSave={saveBodyWeight} />
                 <span className="text-sm text-muted-foreground">kg</span>
               </label>
             </section>
@@ -683,8 +699,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           {section === 'goals' && (<>
             <h2 className="text-2xl font-bold text-foreground text-center mb-5">Objectifs par semaine</h2>
             <section className="glass-card p-4">
-              <GoalSlider label="Musculation" tone="text-[#ff1fa9]" accent="accent-[#ff1fa9]" name="Objectif hebdomadaire de séances" min={1} value={weeklyGoal} unit="séance" onChange={setWeeklyGoal} />
-              <GoalSlider label="Cardio" tone="text-[#22d3ee]" accent="accent-[#22d3ee]" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioWeeklyGoal} unit="activité" onChange={setCardioWeeklyGoal} />
+              <GoalSlider label="Musculation" tone="text-[#ff1fa9]" accent="accent-[#ff1fa9]" name="Objectif hebdomadaire de séances" min={1} value={weeklyGoal} unit="séance" onChange={v => { setWeeklyGoal(v); onUpdateData({ weeklyGoal: v }); }} />
+              <GoalSlider label="Cardio" tone="text-[#22d3ee]" accent="accent-[#22d3ee]" name="Objectif hebdomadaire d’activités cardio" min={0} value={cardioWeeklyGoal} unit="activité" onChange={v => { setCardioWeeklyGoal(v); onUpdateData({ cardioWeeklyGoal: v }); }} />
             </section>
           </>)}
           {section === 'rpe' && (<>
@@ -697,7 +713,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
               key={level.value}
               role="radio"
               aria-checked={shownRpe === level.value}
-              onClick={() => setRpeLevel(level.value)}
+              onClick={() => { setRpeLevel(level.value); onUpdateData({ rpeLevel: level.value }); }}
               className={`w-full glass-card flex items-center gap-3 p-4 text-left transition-all active:scale-[0.99] ${shownRpe === level.value ? 'border-primary/60 ring-1 ring-primary/40' : ''}`}
             >
               <span className="flex items-end gap-0.5 h-5 shrink-0" aria-hidden="true">
@@ -916,7 +932,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
 
           </>)}
           {section === 'force' && (
-            <ForceExercisesPicker value={forceExercises} onChange={setForceExercises} onDone={closeSection} />
+            <ForceExercisesPicker value={forceExercises} onChange={list => { setForceExercises(list); onUpdateData({ forceExercises: list }); }} onDone={closeSection} />
           )}
         </div>
         </SwipeBackScreen>

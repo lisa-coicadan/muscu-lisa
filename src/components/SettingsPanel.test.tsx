@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { Toaster } from '@/components/ui/toaster';
-import { DEFAULT_APP_DATA } from '@/lib/types';
+import { AppData, DEFAULT_APP_DATA } from '@/lib/types';
 
 const data = {
   ...DEFAULT_APP_DATA,
@@ -73,7 +74,6 @@ describe('Réglages — séances repliées', () => {
     row(/^Profil/);
     fireEvent.change(screen.getByLabelText('Bodyweight (kg)'), { target: { value: '62,5' } });
     closeSheet();
-    fireEvent.click(screen.getByRole('button', { name: /enregistrer les réglages/i }));
     expect(onUpdateData.mock.calls.at(-1)[0].bodyWeightLogs.at(-1).weight).toBe(62.5);
   });
 });
@@ -128,7 +128,7 @@ describe('Réglages — mode Simple / Complet', () => {
     pickMode('Simple');
     expect(screen.queryByText('Exercices en Force')).not.toBeInTheDocument();
     expect(screen.queryByText('Semaine de deload')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).not.toBeInTheDocument();
     expect(onUpdateData).toHaveBeenCalledWith(expect.objectContaining({ experienceMode: 'simple' }));
   });
 });
@@ -147,8 +147,6 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     render(<SettingsPanel data={d as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
     pickMode(clickMode);
-    if (!screen.queryByRole('button', { name: /Enregistrer/ })) { row(/^Objectifs/); fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '6' } }); closeSheet(); }
-    fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
     return onUpdateData.mock.calls.at(-1)[0];
   };
 
@@ -183,11 +181,13 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     const onUpdateData = vi.fn();
     render(<SettingsPanel data={methodData as unknown as typeof data} onUpdateData={onUpdateData} onClose={vi.fn()} />);
     advanced();
-    row(/^Objectifs/);
-    fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '6' } });
-    closeSheet();
+    program();
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Jambes' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de l’exercice : Mollets' }), { target: { value: 'Mollets assis' } });
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer/ }));
-    expect(onUpdateData.mock.calls.at(-1)[0].workoutTypes[0].exercises[0].method).toEqual(M531);
+    const saved = onUpdateData.mock.calls.at(-1)[0];
+    expect(saved.workoutTypes[0].exercises.map((e: { name: string }) => e.name)).toEqual(['Squat', 'Mollets assis']);
+    expect(saved.workoutTypes[0].exercises[0].method).toEqual(M531);
   });
 
   it('cliquer Simple efface tout de suite les méthodes dans les séances, recliquer Complet les remet', () => {
@@ -258,10 +258,7 @@ describe('Réglages — onglets et choix du RPE', () => {
     row(/^Effort/);
     expect(screen.getByRole('radio', { name: /force : chaque série/i })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('radio', { name: /sur tous les exercices/i }));
-    closeSheet();
-    pickMode('Simple');
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les réglages' }));
-    expect(onUpdateData).toHaveBeenLastCalledWith(expect.objectContaining({ rpeLevel: 'all' }));
+    expect(onUpdateData).toHaveBeenLastCalledWith({ rpeLevel: 'all' });
   });
 });
 
@@ -269,11 +266,9 @@ describe('Réglages — enregistrement', () => {
   it('fait pulser le bouton puis referme la page', () => {
     vi.useFakeTimers();
     const onClose = vi.fn();
-    render(<SettingsPanel data={DEFAULT_APP_DATA} onUpdateData={vi.fn()} onClose={onClose} />);
-    advanced();
-    row(/^Effort/);
-    fireEvent.click(screen.getByRole('radio', { name: /sur tous les exercices/i }));
-    closeSheet();
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de l’exercice : Développé couché' }), { target: { value: 'Développé incliné' } });
     const btn = screen.getByRole('button', { name: 'Enregistrer les réglages' });
     fireEvent.click(btn);
     expect(btn.className).toContain('animate-btn-pulse');
@@ -281,6 +276,136 @@ describe('Réglages — enregistrement', () => {
     vi.advanceTimersByTime(500);
     expect(onClose).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+});
+
+// Le vrai parcours depuis l'onglet Moi : ouvrir une page, changer, partir, revenir.
+describe('Réglages avancés — chaque page enregistre tout de suite, sans bouton', () => {
+  afterEach(() => vi.useRealTimers());
+  const start = (initial: Partial<AppData> = {}) => {
+    vi.useFakeTimers();
+    let current = { ...data, sessions: [{ id: 's1', date: '2026-01-05', workoutTypeId: 'wt1', sets: [] }], ...initial } as unknown as AppData;
+    const Me = () => {
+      const [d, setD] = useState(current);
+      const [open, setOpen] = useState<string | null>(null);
+      current = d;
+      return open
+        ? <SettingsPanel data={d} onUpdateData={p => setD(prev => ({ ...prev, ...p }))} only="advanced" startSection={open} onClose={() => setOpen(null)} />
+        : <>{['profile', 'goals', 'mode', 'rpe', 'force', 'deload'].map(k => <button key={k} onClick={() => setOpen(k)}>{`page ${k}`}</button>)}</>;
+    };
+    render(<Me />);
+    return () => current;
+  };
+  const open = (key: string) => fireEvent.click(screen.getByRole('button', { name: `page ${key}` }));
+  const left = () => {
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(screen.queryByText(/sans enregistrer|non enregistr/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'page profile' })).toBeInTheDocument();
+  };
+  const leave = () => {
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).not.toBeInTheDocument();
+    closeSheet();
+    left();
+  };
+
+  it('Exercices en Force : tout décocher puis « Terminé » reste décoché en revenant', () => {
+    const saved = start({ forceExercises: ['Squat', 'Presse à cuisses'] });
+    open('force');
+    screen.getAllByRole('checkbox', { checked: true }).forEach(b => fireEvent.click(b));
+    expect(saved().forceExercises).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));
+    left();
+    open('force');
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0);
+    expect(saved().sessions).toHaveLength(1);
+  });
+
+  it('Effort (RPE) : le choix est gardé en revenant', () => {
+    const saved = start();
+    open('rpe');
+    fireEvent.click(screen.getByRole('radio', { name: /sur tous les exercices/i }));
+    expect(saved().rpeLevel).toBe('all');
+    leave();
+    open('rpe');
+    expect(screen.getByRole('radio', { name: /sur tous les exercices/i })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('Objectifs : muscu et cardio sont gardés', () => {
+    const saved = start();
+    open('goals');
+    fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' }), { target: { value: '6' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Objectif hebdomadaire d’activités cardio' }), { target: { value: '0' } });
+    leave();
+    expect(saved()).toMatchObject({ weeklyGoal: 6, cardioWeeklyGoal: 0 });
+    open('goals');
+    expect(screen.getByRole('slider', { name: 'Objectif hebdomadaire de séances' })).toHaveValue('6');
+  });
+
+  it('Mode d’utilisation : Simple après confirmation, puis Complet', () => {
+    const saved = start();
+    open('mode');
+    fireEvent.click(screen.getByRole('radio', { name: 'Simple' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Passer en Simple' }));
+    leave();
+    expect(saved().experienceMode).toBe('simple');
+    open('mode');
+    fireEvent.click(screen.getByRole('radio', { name: 'Complet' }));
+    leave();
+    expect(saved().experienceMode).toBe('complete');
+  });
+
+  it('Profil : Femme / Homme est gardé', () => {
+    const saved = start();
+    open('profile');
+    fireEvent.click(screen.getByRole('button', { name: 'Homme' }));
+    leave();
+    expect(saved().gender).toBe('H');
+  });
+
+  it('Profil : une seule pesée par saisie, corrigée sans doublon, les anciennes restent', () => {
+    const old = { date: '2026-01-01', weight: 60 };
+    const saved = start({ bodyWeightLogs: [old] });
+    open('profile');
+    const field = screen.getByLabelText('Bodyweight (kg)');
+    for (const value of ['6', '62', '62,', '62,5']) fireEvent.change(field, { target: { value } });
+    expect(saved().bodyWeightLogs).toEqual([old]);
+    fireEvent.blur(field);
+    expect(saved().bodyWeightLogs?.map(l => l.weight)).toEqual([60, 62.5]);
+    expect(screen.getByText(/Dernière pesée : 62.5 kg/)).toBeInTheDocument();
+    // Correction, puis départ sans quitter le champ (iPhone).
+    fireEvent.change(field, { target: { value: '63' } });
+    leave();
+    expect(saved().bodyWeightLogs?.map(l => l.weight)).toEqual([60, 63]);
+    open('profile');
+    leave();
+    expect(saved().bodyWeightLogs).toHaveLength(2);
+  });
+
+  it('Semaine de deload : l’activation est gardée', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
+    const saved = start();
+    open('deload');
+    fireEvent.click(screen.getByRole('button', { name: /Activer un deload/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmer' }));
+    expect(saved().deload).toBeTruthy();
+    leave();
+    open('deload');
+    expect(screen.getByRole('button', { name: 'Désactiver le deload' })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it('« Mon programme » garde son bouton : une modification non enregistrée demande confirmation', () => {
+    const onClose = vi.fn();
+    render(<SettingsPanel data={data} onUpdateData={vi.fn()} onClose={onClose} />);
+    advanced();
+    pickMode('Simple');
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).not.toBeInTheDocument();
+    program();
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Push' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nom de l’exercice : Développé couché' }), { target: { value: 'Développé incliné' } });
+    expect(screen.getByRole('button', { name: 'Enregistrer les réglages' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer les réglages' }));
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
