@@ -3,7 +3,7 @@ import { MACHINE_ICONS } from './SessionCardioSheet';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
-import { formatCardioDuration, calculatePaceMinPerKm, formatPace, formatCardioDistance } from '@/lib/cardio';
+import { formatCardioDuration, calculatePaceMinPerKm, formatKm, formatPaceFor, formatCardioDistance } from '@/lib/cardio';
 import { isSimpleMode } from '@/lib/experienceMode';
 import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
@@ -486,11 +486,33 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             (n, x) => n + computeSessionTonnage(x.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, x.date)),
             0,
           );
+          const totalText = totalMin >= 60 ? `${Math.floor(totalMin / 60)} h ${String(totalMin % 60).padStart(2, '0')}` : totalMin > 0 ? `${totalMin} min` : '—';
+          // Que du cardio : ni tonnage ni nombre de séances, mais la distance et l'allure quand elles existent.
+          if (daySessions.length === 0) {
+            const type = dayCardioSessions[0].activityType;
+            const sameType = dayCardioSessions.every(x => x.activityType === type);
+            const far = dayCardioSessions.reduce((n, x) => n + (x.distanceKm || 0), 0);
+            // Deux sports, ou une distance manquante : une allure moyenne ne voudrait rien dire.
+            const pace = sameType && dayCardioSessions.every(x => x.distanceKm)
+              ? calculatePaceMinPerKm(dayCardioSessions.reduce((n, x) => n + x.durationMinutes, 0), far) : null;
+            const figures = [
+              ['Durée totale', totalText],
+              ...(far > 0 ? [['Distance', sameType ? formatCardioDistance(far, type) : formatKm(far)]] : []),
+              ...(pace !== null ? [['Allure', formatPaceFor(pace, type)]] : []),
+            ];
+            return (
+              <div className="pj-hero">
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-2">
+                  {figures.map(([label, value]) => <div key={label}><small>{label}</small><strong className="whitespace-nowrap">{value.split('/')[0]}{value.includes('/') && <span className="text-xs font-medium text-muted-foreground">/{value.split('/')[1]}</span>}</strong></div>)}
+                </div>
+              </div>
+            );
+          }
           return (
             <div className="pj-hero">
               <div className="pj-hero-g">
                 <div><small>Tonnage musculation</small><strong>{formatLoad(tonnage)} kg</strong></div>
-                <div><small>Durée totale</small><strong>{totalMin >= 60 ? `${Math.floor(totalMin / 60)} h ${String(totalMin % 60).padStart(2, '0')}` : totalMin > 0 ? `${totalMin} min` : '—'}</strong></div>
+                <div><small>Durée totale</small><strong>{totalText}</strong></div>
                 <div><small>Séances</small><strong>{daySessions.length + dayCardioSessions.length}</strong></div>
               </div>
             </div>
@@ -537,7 +559,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
                       </small>
                       <FeelingLine record={cardio} className="mt-0.5" />
                     </button>
-                    {pace !== null && <div className="v">{formatPace(pace)}</div>}
+                    {pace !== null && <div className="v">{formatPaceFor(pace, cardio.activityType)}</div>}
                     <button
                       onClick={() => setConfirmDeleteCardioId(cardio.id)}
                       aria-label={`Supprimer l'activité ${cardio.activityType}`}

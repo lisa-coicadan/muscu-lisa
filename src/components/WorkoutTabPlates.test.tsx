@@ -31,6 +31,17 @@ describe('calculateur de disques en séance', () => {
     expect(screen.queryByRole('dialog', { name: 'Disques à mettre' })).not.toBeInTheDocument();
   }, 20_000);
 
+  it('dessine les petits disques de 2, 1 et 0,5 kg', () => {
+    start([{ id: 'ex1', name: 'Développé couché', sets: 2, reps: 5, equipment: 'barre' }]);
+    for (const [weight, plates] of [['74', '20 et 5 et 2'], ['73', '20 et 5 et 1 et 0,5']]) {
+      fireEvent.change(screen.getAllByLabelText(/poids/i)[0], { target: { value: weight } });
+      fireEvent.click(screen.getByRole('button', { name: 'Disques à mettre, Développé couché' }));
+      const bar = screen.getByRole('img', { name: `Barre chargée de ${plates} kg de chaque côté` });
+      bar.querySelectorAll('[data-plate] rect').forEach(r => expect(Number(r.getAttribute('height'))).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+    }
+  }, 20_000);
+
   it('barre seule : montre la barre vide', () => {
     start([{ id: 'ex1', name: 'Développé couché', sets: 2, reps: 5, equipment: 'barre' }]);
     fireEvent.change(screen.getAllByLabelText(/poids/i)[0], { target: { value: '20' } });

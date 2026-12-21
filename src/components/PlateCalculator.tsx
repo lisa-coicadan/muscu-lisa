@@ -21,7 +21,7 @@ const chip = (on: boolean) =>
   `min-h-11 min-w-11 whitespace-nowrap rounded-full px-4 text-sm font-mono border ${on ? 'border-accent-blue bg-accent-blue/15 text-accent-blue' : 'border-border text-muted-foreground'}`;
 
 // Plus le disque est lourd, plus il est haut.
-const HEIGHT: Record<number, number> = { 20: 104, 15: 90, 10: 74, 5: 56, 2.5: 44, 1.25: 36 };
+const HEIGHT: Record<number, number> = { 20: 104, 15: 90, 10: 74, 5: 56, 2.5: 44, 2: 40, 1.25: 36, 1: 32, 0.5: 28 };
 /** Glisser d'au moins cette distance (px) referme la fenêtre. */
 const CLOSE_AFTER = 80;
 

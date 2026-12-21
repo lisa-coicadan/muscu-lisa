@@ -39,6 +39,24 @@ describe('Page du jour', () => {
     // 8 × 40 + 8 × 50 = 720 kg, le cardio n'y compte pas
     expect(screen.getByText('Tonnage musculation').nextSibling).toHaveTextContent('720');
   });
+
+  it('que du cardio : durée, distance et allure, sans tonnage ni nombre de séances', () => {
+    showCal({ cardioSessions: [{ id: 'c', date: today, activityType: 'Natation', durationMinutes: 30, distanceKm: 1 }] });
+    expect(screen.getByText('Durée totale').nextSibling).toHaveTextContent('30 min');
+    expect(screen.getByText('Distance').nextSibling).toHaveTextContent('1000 m');
+    expect(screen.getByText('Allure').nextSibling).toHaveTextContent('3min00/100 m');
+    expect(screen.queryByText('Tonnage musculation')).toBeNull();
+    expect(screen.queryByText('Séances')).toBeNull();
+  });
+
+  it('deux sports le même jour : distance additionnée, mais pas d\'allure mélangée', () => {
+    showCal({ cardioSessions: [
+      { id: 'c', date: today, activityType: 'Course à pied', durationMinutes: 30, distanceKm: 5 },
+      { id: 'd', date: today, activityType: 'Vélo', durationMinutes: 60, distanceKm: 20 },
+    ] });
+    expect(screen.getByText('Distance').nextSibling).toHaveTextContent('25 km');
+    expect(screen.queryByText('Allure')).toBeNull();
+  });
 });
 
 describe('Récap : bandeau de comparaison et boutons', () => {
