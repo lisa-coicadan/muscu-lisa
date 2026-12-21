@@ -81,11 +81,14 @@ export const secondsLeft = (c: SessionCardio, now: number): number => {
   return c.startedAt ? Math.min(total, Math.max(0, total - Math.floor((now - c.startedAt) / 1000))) : total;
 };
 
-/** Marque le cardio comme fait. Chrono arrêté avant la fin : on garde le temps réellement passé, à la minute près. */
+/** Marque le cardio comme fait. Chrono arrêté avant la fin : on garde le temps réellement passé, à la minute près.
+ *  Mené au bout : la durée choisie, sans arrondi. */
 export function finishCardio(c: SessionCardio, now: number): SessionCardio {
   const { startedAt, ...rest } = c;
   if (!startedAt) return { ...rest, done: true };
-  const spent = Math.round(c.durationMinutes * 60) - secondsLeft(c, now);
+  const left = secondsLeft(c, now);
+  if (left <= 0) return { ...rest, done: true };
+  const spent = Math.round(c.durationMinutes * 60) - left;
   return { ...rest, durationMinutes: Math.max(1, Math.round(spent / 60)), done: true };
 }
 
@@ -98,13 +101,17 @@ export function savedCardio(list: SessionCardio[], now: number): SessionCardio[]
   return done.length ? done : undefined;
 }
 
-/** « Proposer à chaque séance » : garde (ou retire) cet appareil dans le modèle de la séance. */
+/** « Proposer à chaque séance » : garde (ou retire) cet appareil dans le modèle de la séance.
+ *  Jamais la distance : c'est un résultat du jour, elle serait enregistrée sans avoir été parcourue. */
 export function keepInTemplate(template: SessionCardio[] | undefined, c: SessionCardio, keep: boolean): SessionCardio[] | undefined {
-  const { done: _done, startedAt: _startedAt, id: _id, ...clean } = c;
+  const { done: _done, startedAt: _startedAt, id: _id, distanceKm: _distanceKm, ...clean } = c;
   const others = (template ?? []).filter(x => !sameMachine(x, c));
   const next = keep ? [...others, { ...clean, id: machineLabel(c) }] : others;
   return next.length ? next : undefined;
 }
+/** Le cardio proposé au départ de la séance (un modèle enregistré avant la règle peut porter une distance). */
+export const fromTemplate = (template: SessionCardio[] | undefined, stamp: number): SessionCardio[] =>
+  (template ?? []).map(({ distanceKm: _distanceKm, ...c }, i) => ({ ...c, id: `cardio-${stamp}-${i}` }));
 export const isInTemplate = (template: SessionCardio[] | undefined, c: SessionCardio): boolean =>
   !!template?.some(x => sameMachine(x, c));
 

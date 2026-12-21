@@ -8,6 +8,8 @@ import CardioSection from './stats/CardioSection';
 import { AppData, DEFAULT_APP_DATA, SessionLog } from '@/lib/types';
 import { buildPosts, buildStats } from '@/lib/social/publish';
 import { buildShareCard } from '@/lib/shareCard';
+import SessionCardioTimer from './SessionCardioTimer';
+import * as beep from '@/lib/beep';
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const NOW = new Date('2026-12-16T17:00:00');
@@ -99,6 +101,63 @@ describe('cardio en fin de séance', () => {
     click('C’est fait');
     expect(live.draftSession?.cardio?.[0]).toMatchObject({ done: true, durationMinutes: 4 });
   }, 20000);
+
+  it('modifié pendant le chrono, il continue ; corrigé une fois fait, la proposition ne change pas', () => {
+    const template = [{ id: 'Escaliers', machine: 'Escaliers' as const, durationMinutes: 10 }];
+    render(<App start={{ ...base, workoutTypes: [{ ...base.workoutTypes[0], cardio: template }] }} />);
+    click('Démarrer la séance');
+    click('Démarrer');
+    act(() => { vi.advanceTimersByTime(4 * 60_000); });
+    click('Modifier Escaliers');
+    fireEvent.change(screen.getByLabelText(/Niveau/), { target: { value: '7' } });
+    click('Enregistrer');
+    expect(screen.getByRole('timer', { name: 'Temps restant' })).toHaveTextContent('6:00');
+    click('C’est fait');
+    click('Modifier Escaliers');
+    fireEvent.change(screen.getByLabelText(/Niveau/), { target: { value: '8' } });
+    click('Enregistrer');
+    expect(live.draftSession?.cardio?.[0]).toMatchObject({ done: true, durationMinutes: 4, level: 8 });
+    expect(live.workoutTypes[0].cardio?.[0]).toMatchObject({ durationMinutes: 10 });
+  }, 20000);
+
+  it('historique ouvert pendant le chrono : le bip reste prévu et le cardio se termine', () => {
+    vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue({ currentTime: 100, state: 'running' } as AudioContext);
+    const ring = vi.spyOn(beep, 'scheduleFinalBeep').mockReturnValue([]);
+    render(<App start={{ ...base, workoutTypes: [{ ...base.workoutTypes[0], cardio: [{ id: 'e', machine: 'Escaliers', durationMinutes: 1 }] }] }} />);
+    click('Démarrer la séance');
+    click('Démarrer');
+    fireEvent.click(screen.getAllByRole('button', { name: /historique/i })[0]);
+    expect(screen.queryByRole('region', { name: 'Cardio : Escaliers' })).toBeNull();
+    expect(ring).toHaveBeenLastCalledWith(160); // reprogrammé sous l'historique, au lieu d'être coupé
+    act(() => { vi.advanceTimersByTime(61_000); });
+    expect(ring).toHaveBeenCalledTimes(2);
+    click(/retour/i);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(live.draftSession?.cardio?.[0]).toMatchObject({ done: true, durationMinutes: 1 });
+    vi.restoreAllMocks();
+  }, 20000);
+
+  it('bip : programmé pour la fin, rejoué si on revient après, et écran gardé allumé', async () => {
+    const release = vi.fn(() => Promise.resolve());
+    const request = vi.fn(() => Promise.resolve({ release }));
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+    vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue({ currentTime: 100, state: 'running' } as AudioContext);
+    const ring = vi.spyOn(beep, 'scheduleFinalBeep').mockReturnValue([]);
+    const change = vi.fn();
+    const run = { id: 'e', machine: 'Escaliers' as const, durationMinutes: 1, startedAt: Date.now() };
+    const { unmount } = render(<SessionCardioTimer cardio={run} onChange={change} />);
+    await act(async () => {});
+    expect(request).toHaveBeenCalledWith('screen');
+    expect(ring.mock.calls).toEqual([[160]]);
+    vi.setSystemTime(Date.now() + 5 * 60_000); // téléphone verrouillé pendant toute la fin
+    fireEvent(document, new Event('visibilitychange'));
+    expect(ring.mock.calls).toEqual([[160], [100]]);
+    expect(change).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(release).toHaveBeenCalled();
+    delete (navigator as unknown as { wakeLock?: unknown }).wakeLock;
+    vi.restoreAllMocks();
+  });
 
   it('se corrige dans une séance passée', () => {
     const onUpdate = vi.fn();
