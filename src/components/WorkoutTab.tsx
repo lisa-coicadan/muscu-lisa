@@ -200,24 +200,35 @@ const SessionElapsedBadge = ({ startTime }: { startTime: number }) => {
   );
 };
 
-const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSelectedDate, onProgressChange, startRequest, settingsSplit }: WorkoutTabProps) => {
+const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarDate, onClearSelectedDate, onProgressChange, startRequest, settingsSplit }: WorkoutTabProps) => {
   const [mode, setMode] = useState<Mode>('select');
   const [settingsOnly, setSettingsOnly] = useState<'program' | undefined>();
   const [selectedType, setSelectedType] = useState<WorkoutType | null>(null);
+  // Séance reprise : son jour à elle (null = aujourd'hui), pas celui choisi dans le Calendrier depuis.
+  const [resumedDate, setResumedDate] = useState<string | null | undefined>();
+  const selectedDate = resumedDate !== undefined ? resumedDate : calendarDate;
+  // Démarrer alors qu'une séance est en cours la supprimerait : on demande d'abord.
+  const [pendingStart, setPendingStart] = useState<(() => void) | null>(null);
   const [sets, setSets] = useState<SetLog[]>([]);
   const [startTime, setStartTime] = useState(Date.now());
   const [selectedWeeks, setSelectedWeeks] = useState<Record<string, number>>({});
   // Séance libre (voir lib/freeSession.ts) : hors programme, exercices ajoutés un par un.
   const free = selectedType?.id === FREE_SESSION.id;
   const [repsMissing, setRepsMissing] = useState<number | null>(null);
-  const freeCache = useMemo(() => new Map<string, FreeHistory | undefined>(), [data.sessions, data.workoutTypes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Pour un jour passé, seulement les séances d'avant ce jour, comme le récap.
+  const freeSource = useMemo(
+    () => (selectedDate ? sessionsBefore(data.sessions, { id: '', date: selectedDate, startTime: Number.MAX_SAFE_INTEGER }) : data.sessions),
+    [data.sessions, selectedDate],
+  );
+  const freeCache = useMemo(() => new Map<string, FreeHistory | undefined>(), [freeSource, data.workoutTypes]); // eslint-disable-line react-hooks/exhaustive-deps
   /** La dernière fois de cet exercice, charges allégées pendant une semaine de deload. */
   const freeLast = (tags: ExerciseTags): FreeHistory | undefined => {
     const key = `${tags.exerciseName}|${tags.equipment ?? ''}|${tags.unilateral ?? ''}`;
-    if (!freeCache.has(key)) freeCache.set(key, freeHistory(data.sessions, data.workoutTypes, tags));
+    if (!freeCache.has(key)) freeCache.set(key, freeHistory(freeSource, data.workoutTypes, tags));
     const last = freeCache.get(key);
     const deload = getActiveDeload(data);
-    if (!last || !deload || deload.type === 'volume') return last;
+    // Charges venant d'un deload : déjà allégées, on ne les allège pas une deuxième fois.
+    if (!last || !deload || deload.type === 'volume' || last.deload) return last;
     return { ...last, weights: last.weights.map(w => applyDeloadToWeight(w, deload.type, deload.intensity)) };
   };
   // Photo du prévu, prise au démarrage (voir lib/sessionPlan.ts).
@@ -618,7 +629,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   const historyFor = useCallback((typeId: string, name: string) => {
     const history = lastPerformance(data.sessions, typeId, name);
     const deload = getActiveDeload(data);
-    if (!history || !deload?.pendingWorkoutTypeIds.includes(typeId) || deload.type === 'volume') return history;
+    // Charges venant d'un deload : déjà allégées, on ne les allège pas une deuxième fois.
+    if (!history || history.deload || !deload?.pendingWorkoutTypeIds.includes(typeId) || deload.type === 'volume') return history;
     return { ...history, weights: history.weights.map(w => (w === undefined ? w : applyDeloadToWeight(w, deload.type, deload.intensity))) };
   }, [data]);
 
@@ -785,6 +797,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     const pains = countRecentPain([...data.sessions, ...(data.cardioSessions || [])], new Date().toISOString().split('T')[0]);
     setPainNotice(pains >= PAIN_THRESHOLD ? pains : null);
     resetAutoTimers();
+    setResumedDate(undefined);
     setSelectedType(type);
     setMode('recap');
     setStartTime(Date.now());
@@ -940,6 +953,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     addFreeExercise();
   };
 
+  const confirmStart = (start: () => void) => (data.draftSession ? setPendingStart(() => start) : start());
+
   // Rehydrates a session AppData.draftSession left behind by a previous visit that never
   // reached the final "Enregistrer" tap (app closed, tab killed, whatever) — restores the
   // exact sets she'd already logged and drops her back into the live session (mode
@@ -957,6 +972,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
     if (!type) { onUpdateData({ draftSession: undefined }); return; }
     resetAutoTimers();
     setsBeforeTestRef.current = {};
+    setResumedDate(draft.selectedDate ?? null);
     setSelectedType(type);
     setSets(draft.sets);
     // Un brouillon d'avant n'a pas de photo : on ne la fabrique pas après coup.
@@ -2643,6 +2659,27 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           message={weightUndo ? `Poids enregistré : ${String(weightUndo.weight).replace('.', ',')} kg` : 'Séance abandonnée'}
           onUndo={weightUndo ? undoSavedWeight : undoDiscardDraftSession}
         />
+        {pendingStart && (() => {
+          const draft = data.draftSession;
+          const draftName = draft && (isFreeSession(draft) ? FREE_SESSION : data.workoutTypes.find(t => t.id === draft.workoutTypeId))?.name;
+          return (
+            <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setPendingStart(null)}>
+              <div role="dialog" aria-modal="true" aria-labelledby="replace-draft-title" className="popup-card" onClick={e => e.stopPropagation()}>
+                <h3 id="replace-draft-title" className="popup-title">Supprimer la séance en cours{'\u00a0'}?</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {draftName ? `« ${draftName} »` : 'Une séance'} est en cours, jamais enregistrée. En démarrer une nouvelle la supprime.
+                </p>
+                <div className="popup-actions">
+                  <button onClick={() => setPendingStart(null)} className="popup-main btn-neon">Annuler</button>
+                  <button onClick={() => { setPendingStart(null); resumeDraftSession(); }} className="popup-soft">Reprendre la séance en cours</button>
+                  <button onClick={() => { const start = pendingStart; setPendingStart(null); start(); }} className="popup-quiet danger">
+                    Oui, supprimer et démarrer
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Logging retroactively from a specific Calendar day — without this banner, this
             screen looks identical to the normal "start a session" picker, so there's no
@@ -2809,14 +2846,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           pastDate={selectedDate && selectedDate !== todayISO ? selectedDate : null}
           simple={simple}
           deloadIds={pendingDeloadIds}
-          onStart={startWorkout}
+          onStart={type => confirmStart(() => startWorkout(type))}
           onStartCardio={cardio => { setCardioActivityType(cardio.activityType); setMode('cardio'); }}
         />
         )}
 
         {/* Hors programme : reste disponible même sans aucune séance configurée. */}
         <button
-          onClick={startFreeSession}
+          onClick={() => confirmStart(startFreeSession)}
           className="w-full glass-card p-4 mt-4 flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
           style={{ border: `1px solid hsl(${FREE_SESSION.color} / 0.55)`, background: `hsl(${FREE_SESSION.color} / 0.1)` }}
         >
@@ -3278,6 +3315,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
   // silently overwritten) — resuming from the Séance picker finds that same draft.
   const leaveSession = (deleteDraft: boolean) => {
     setMode('select');
+    setResumedDate(undefined);
     setSelectedType(null);
     setSets([]);
     setSessionCardio([]);
@@ -3908,12 +3946,17 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                 key={`${id}-name`}
                 title={unnamed ? (blocks.length === 1 ? 'Premier exercice' : 'Exercice') : 'Changer d’exercice'}
                 initial={unnamed ? '' : current}
-                sessions={data.sessions}
+                sessions={freeSource}
                 workoutTypes={data.workoutTypes}
                 autoFocus={id === renamingExerciseId}
                 onPick={tags => setFreeExercise(id, { exerciseName: tags.exerciseName, equipment: tags.equipment, unilateral: tags.unilateral })}
                 onCancel={unnamed ? undefined : () => setRenamingExerciseId(null)}
-                onRemove={blocks.length > 1 ? () => setSets(prev => prev.filter(s => s.exerciseId !== id)) : undefined}
+                onRemove={blocks.length > 1 ? () => setSets(prev => {
+                  // Le partenaire d'un superset redevient un exercice seul, ses séries visibles.
+                  const group = prev.find(s => s.exerciseId === id)?.supersetGroupId;
+                  return prev.filter(s => s.exerciseId !== id)
+                    .map(s => (group && s.supersetGroupId === group ? { ...s, supersetGroupId: undefined, supersetRole: undefined } : s));
+                }) : undefined}
               />
             );
           }
@@ -4233,7 +4276,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
           // "Lier" button/list replacing the drag-to-link gesture (found unintuitive).
           // 531/cluster/emom exercises are pinned/rendered separately and never appear in
           // `blocks`, so they're naturally excluded here too, same as before.
-          const linkTargets = blocks.filter((b): b is SingleBlock => b.kind === 'single' && b.exerciseId !== exerciseId);
+          // Un exercice encore sans nom ne peut pas encore être lié.
+          const linkTargets = blocks.filter((b): b is SingleBlock => b.kind === 'single' && b.exerciseId !== exerciseId && b.name !== UNNAMED_EXERCISE);
           // "Série N" numbers only the plain rows, skipping over any interleaved drop-set
           // rows — a drop set inserted after Série 2 must not bump the plain Série 3 that
           // follows it to "Série 4". Shared between the row list and the picker chips
