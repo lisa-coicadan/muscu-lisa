@@ -112,6 +112,24 @@ export default defineConfig(() => ({
         ],
       },
     }),
+    // Sans la page gardée, l'app ne s'ouvrirait plus sans réseau et rien ne le montrerait : on refuse alors
+    // de construire l'app (GitHub et Vercel s'arrêtent, l'ancienne version reste en ligne).
+    {
+      name: "app-shell-check",
+      apply: "build",
+      enforce: "post",
+      closeBundle: {
+        order: "post",
+        sequential: true,
+        handler() {
+          const read = (file: string) => fs.readFileSync(path.join(outDir, file), "utf-8");
+          const sw = read("sw.js");
+          if (read("app-shell.html") !== read("index.html") || !sw.includes("app-shell.html") || !sw.includes("offline-start.js")) {
+            throw new Error("Page de départ hors connexion absente de la version construite (app-shell.html).");
+          }
+        },
+      },
+    },
   ].filter(Boolean),
   resolve: {
     alias: {

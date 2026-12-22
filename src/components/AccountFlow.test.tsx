@@ -220,6 +220,19 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Dernière sauvegarde')).toBeInTheDocument();
   });
 
+  it('« Forcer la mise à jour » sans réseau : le dit, et n’efface rien', async () => {
+    vi.stubGlobal('fetch', async () => { throw new Error('hors ligne'); });
+    try {
+      render(<FriendsTab embedded meLayout onAdvanced={vi.fn()} data={dataWith(2)} service={signedIn()} />);
+      await screen.findByText('Adresse e-mail');
+      click(/^Sauvegarde et mise à jour/);
+      fireEvent.click(await screen.findByRole('button', { name: 'Forcer la mise à jour' }));
+      const buttons = await screen.findAllByRole('button', { name: 'Forcer la mise à jour' });
+      fireEvent.click(buttons[buttons.length - 1]);
+      expect(await screen.findByText(/rien n’a été effacé/)).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('dans « Moi » : « Mot de passe » ouvre d’abord « Tu as oublié ton mot de passe ? », puis envoie un code à l’adresse du compte', async () => {
     const reset = vi.fn(async () => ({ ok: true as const, value: undefined }));
     const svc = fakeService({
