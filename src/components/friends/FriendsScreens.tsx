@@ -3,7 +3,7 @@
 import SessionCardioLines from '@/components/SessionCardioLines';
 import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
-import { formatCardioDuration, formatKm } from '@/lib/cardio';
+import { formatCardioDuration, formatKm, formatSessionDuration } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
@@ -120,8 +120,8 @@ const Row = ({ who, sub, title, children, onOpen, onAvatar }: { who: Person; sub
 
 // Durées en minutes et secondes (« 33min20 »), jamais de minute à virgule.
 const Stats = ({ items }: { items: [string, string][] }) => (
-  // La dernière colonne prend la largeur de son chiffre (« 10 848 kg ») : jamais coupé sur deux lignes.
-  <div className={`mt-3 grid gap-2 ${items.length === 3 ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-3'}`}>
+  // À trois, chaque colonne prend la largeur de son chiffre (« 1h et 21min », « 10 848 kg ») : jamais coupé sur deux lignes.
+  <div className={`mt-3 grid gap-2 ${items.length === 3 ? 'grid-cols-[auto_auto_auto] justify-between' : 'grid-cols-3'}`}>
     {items.map(([v, l]) => (
       <div key={l}>
         <b className="block whitespace-nowrap text-xl tabular-nums text-foreground">{v}</b>
@@ -510,7 +510,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
     return (
       <>
-      <Stats items={[[d.duration ? `${Math.round(d.duration)} min` : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />
+      <Stats items={[[formatSessionDuration(d.duration), 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />
       {d.cardio?.length ? <p className="mt-2 text-sm font-semibold text-accent-blue">+ {cardioPhrase(d.cardio)}</p> : null}
       </>
     );

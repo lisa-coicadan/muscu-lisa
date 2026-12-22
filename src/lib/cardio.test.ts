@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculatePaceMinPerKm, formatCardioDuration, formatCardioDistance, formatKm, formatPace, compareCardioSession } from './cardio';
+import { calculatePaceMinPerKm, formatCardioDuration, formatSessionDuration, formatCardioDistance, formatKm, formatPace, compareCardioSession } from './cardio';
 
 describe('calculatePaceMinPerKm', () => {
   it('computes minutes per km from duration and distance', () => {
@@ -42,6 +42,14 @@ describe('formatCardioDistance', () => {
   it('actually rounds (not truncates) a swim distance that lands mid-meter', () => {
     // 0.4567 * 1000 = 456.7 -> must round to 457, not floor/truncate to 456.
     expect(formatCardioDistance(0.4567, 'Natation')).toBe('457 m');
+  });
+});
+
+describe('formatSessionDuration', () => {
+  it('écrit une séance de muscu comme le cardio, « — » sans durée', () => {
+    expect([45, 60, 81].map(formatSessionDuration)).toEqual(['45 min', '1h', '1h et 21min']);
+    expect(formatSessionDuration(undefined)).toBe('—');
+    expect(formatSessionDuration(0)).toBe('—');
   });
 });
 

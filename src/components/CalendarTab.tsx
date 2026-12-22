@@ -3,7 +3,7 @@ import { MACHINE_ICONS } from './SessionCardioSheet';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
-import { formatCardioDuration, calculatePaceMinPerKm, formatKm, formatPaceFor, formatCardioDistance } from '@/lib/cardio';
+import { formatCardioDuration, formatSessionDuration, calculatePaceMinPerKm, formatKm, formatPaceFor, formatCardioDistance } from '@/lib/cardio';
 import { isSimpleMode } from '@/lib/experienceMode';
 import SessionDetailView from './SessionDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
@@ -494,7 +494,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
             (n, x) => n + computeSessionTonnage(x.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, x.date)),
             0,
           );
-          const totalText = totalMin >= 60 ? `${Math.floor(totalMin / 60)} h ${String(totalMin % 60).padStart(2, '0')}` : totalMin > 0 ? `${totalMin} min` : '—';
+          const totalText = formatSessionDuration(totalMin);
           // Que du cardio : ni tonnage ni nombre de séances, mais la distance et l'allure quand elles existent.
           if (daySessions.length === 0) {
             const type = dayCardioSessions[0].activityType;
@@ -537,7 +537,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
                   <div className="n">
                     {session.workoutTypeName}
                     <small>
-                      {session.duration ? `${session.duration} min · ` : ''}{session.cardio ? `${includedCardio(session.cardio, session.duration)} · ` : ''}{seriesLabel(session)}
+                      {session.duration ? `${formatSessionDuration(session.duration)} · ` : ''}{session.cardio ? `${includedCardio(session.cardio, session.duration)} · ` : ''}{seriesLabel(session)}
                       {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) ? ` · ${resolveProgramName(session, data)}` : ''}
                     </small>
                     <FeelingLine record={session} className="mt-0.5" />
