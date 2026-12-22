@@ -35,6 +35,14 @@ function mergeList(local: unknown[], cloud: unknown[], base: Record<string, stri
   return out;
 }
 
+/** Deux pesées le même jour : la dernière de la liste compte. Celles ajoutées ici passent donc après celles du compte. */
+function mergeWeighIns(local: unknown[], cloud: unknown[], base: Record<string, string>): unknown[] {
+  const theirs = byKey(cloud);
+  const addedHere = (x: unknown) => !(keyOf(x) in base) && !theirs.has(keyOf(x));
+  const merged = mergeList(local, cloud, base);
+  return [...merged.filter((x) => !addedHere(x)), ...merged.filter(addedHere)];
+}
+
 /** `base` absente (jamais envoyé, ou ancienne version de l'app) : rien n'est retiré, le téléphone gagne en cas de désaccord. */
 export function mergeSettings(local: Settings, cloud: Settings, base: SettingsBase = {}): Settings {
   const out: Settings = {};
@@ -42,7 +50,7 @@ export function mergeSettings(local: Settings, cloud: Settings, base: SettingsBa
     const mine = local[k], theirs = cloud[k], before = base[k];
     if (mine === undefined) { if (!before) out[k] = theirs; continue; }
     if (before?.fp === fingerprint(mine)) { if (theirs !== undefined) out[k] = theirs; continue; }
-    out[k] = LISTS.includes(k) && Array.isArray(mine) && Array.isArray(theirs) ? mergeList(mine, theirs, before?.items ?? {}) : mine;
+    out[k] = LISTS.includes(k) && Array.isArray(mine) && Array.isArray(theirs) ? (k === 'bodyWeightLogs' ? mergeWeighIns : mergeList)(mine, theirs, before?.items ?? {}) : mine;
   }
   return out;
 }

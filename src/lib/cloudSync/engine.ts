@@ -1,6 +1,6 @@
 import type { AppData } from '../types';
 import { fingerprint } from './fingerprint';
-import { computePlan, type GuardInfo } from './plan';
+import { computePlan, settingsData, type GuardInfo } from './plan';
 import { mergeSettings, settingsBaseOf } from './settingsMerge';
 import type { CloudTransport, SyncState, SyncStateStore } from './types';
 
@@ -78,6 +78,8 @@ export async function runSync(data: AppData, deps: SyncDeps): Promise<SyncResult
     const state = cloneState(store.load());
     const nowIso = now().toISOString();
     const plan = computePlan(data, state, nowIso, { confirmDeletions: deps.confirmDeletions });
+    // Première fois depuis la mise à jour de l'app : les réglages sont ceux du dernier envoi, on les prend comme repère.
+    if (!plan.settingsUpsert && !state.settingsBase) state.settingsBase = settingsBaseOf(settingsData(data));
     result.guards = plan.guards;
     result.duplicates = plan.duplicates;
     result.invalid = plan.invalid;

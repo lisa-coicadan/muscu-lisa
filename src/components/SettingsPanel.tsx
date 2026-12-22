@@ -21,7 +21,7 @@ import { SortableList, DragHandle } from './SortableBlock';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { forgetSyncStates } from '@/lib/eraseDevice';
-import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
+import { freshData, loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
@@ -398,7 +398,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
         if (!hasStoredAccountSession()) forgetSyncStates();
         // Tout ce que l'app neuve ne contient pas est retiré aussi (sexe, mode, deload, anciens objectifs…).
         const cleared = Object.fromEntries(Object.keys(data).map(k => [k, undefined])) as Partial<AppData>;
-        onUpdateData({ ...cleared, weeklyGoalHistory: undefined, ...DEFAULT_APP_DATA });
+        onUpdateData({ ...cleared, weeklyGoalHistory: undefined, ...freshData() });
       },
     });
   };

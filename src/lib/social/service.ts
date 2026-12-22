@@ -69,10 +69,17 @@ export function createSocialService(getClient: () => Promise<Client>) {
   async function publishNow(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
     const { c, id } = await mine();
     const created = (await c.auth.getSession()).data.session?.user.created_at;
-    const posts = buildPosts(data);
+    let posts = buildPosts(data);
     // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
     must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
+    if (!posts.length) return;
+    // Supprimée depuis un autre appareil, mais encore sur celui-ci : on ne la remontre pas aux amis.
+    const ids = posts.map((p) => p.id);
+    const gone = new Set((await Promise.all((['sessions', 'cardio_sessions'] as const).map(async (t) =>
+      (must(await c.from(t).select('id').eq('user_id', id).in('id', ids).not('deleted_at', 'is', null)) ?? []) as { id: string }[]))).flat().map((r) => r.id));
+    if (gone.size) must(await c.from('posts').delete().eq('user_id', id).in('id', [...gone]));
+    posts = posts.filter((p) => !gone.has(p.id));
     if (!posts.length) return;
     must(await c.from('posts').upsert(posts.map((p) => ({ user_id: id, ...p })), { onConflict: 'user_id,id' }));
     // Toutes celles du dernier jour : il peut y en avoir deux. Le serveur ne prévient qu'une fois par séance.

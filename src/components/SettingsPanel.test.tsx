@@ -450,7 +450,7 @@ describe('Réinitialiser l’app', () => {
     row(/Réinitialiser l'app/);
     fireEvent.click(screen.getByRole('button', { name: 'Réinitialiser' }));
     const after = { ...full, ...onUpdateData.mock.calls[0][0] };
-    expect(after).toMatchObject({ gender: undefined, experienceMode: undefined, weeklyGoalHistory: undefined, sessions: [], workoutTypes: [] });
+    expect(after).toMatchObject({ gender: undefined, experienceMode: undefined, weeklyGoalHistory: undefined, sessions: [], workoutTypes: [], rpeScaleV2: true, forceExerciseSelectionAcknowledged: true });
     expect(localStorage.getItem('fitness-tracker-cloud-sync-lea')).toBeNull();
   });
 });

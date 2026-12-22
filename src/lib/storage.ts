@@ -145,7 +145,7 @@ export function migrateData(stored: Partial<AppData>): AppData {
 // conversions ponctuelles sont marquées comme faites. Sans rpeScaleV2, des RPE saisis sur 10
 // avant la première réouverture seraient doublés au chargement suivant. Ce marqueur reste
 // hors de DEFAULT_APP_DATA, sinon une ancienne sauvegarde ne serait plus convertie.
-function freshData(): AppData {
+export function freshData(): AppData {
   return { ...DEFAULT_APP_DATA, forceExerciseSelectionAcknowledged: true, rpeScaleV2: true };
 }
 
