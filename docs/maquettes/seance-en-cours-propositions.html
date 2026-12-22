@@ -46,9 +46,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .eh .nm{flex:1;min-height:44px;text-align:left;font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.15}
 .eh .ico.s{width:44px}
 .sub{padding:0 14px;font-size:13px;color:hsl(var(--mut))}.sub b{color:hsl(var(--fg));font-weight:500}.sub b.g{color:hsl(var(--ok))}
-.chips{display:flex;flex-wrap:wrap;gap:0 8px;padding:2px 14px 4px}
+.chips{display:flex;flex-wrap:wrap;gap:0 5px;padding:2px 10px 4px}
 .chip{min-height:44px;display:inline-flex;align-items:center}
-.chip span{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:hsl(var(--sec));color:hsl(var(--cyan));font-size:13px;font-weight:500}
+.chip span{display:inline-flex;align-items:center;gap:4px;padding:6px 9px;white-space:nowrap;border-radius:99px;background:hsl(var(--sec));color:hsl(var(--cyan));font-size:13px;font-weight:500}
 .chip svg{width:14px;height:14px}
 .set{display:flex;align-items:center;gap:6px;min-height:54px;padding:0 6px 0 14px;border-top:1px solid hsl(var(--line)/.6)}
 .set .i{width:18px;font-size:14px;color:hsl(var(--mut))}
@@ -168,7 +168,8 @@ const rpe=(e,s)=>S.ex[e].p.map((p,k)=>`<div class="rpe" style="display:block"><p
 const heads=(e,i)=>{const ss=e.p.length>1;return `<div class="eh"><button class="ico s" data-do="say,Maintenir pour déplacer l’exercice" aria-label="Déplacer">${ic('grip')}</button>${ss?`<button class="nm" data-do="say,Ouvre l’historique">${name(e)}</button>`:`<button class="nm" data-do="say,Ouvre l’historique">${e.p[0].n}</button><button class="ico s" data-do="say,Renommer pour cette séance" aria-label="Renommer">${ic('pen')}</button>`}<button class="ico s" data-do="menu,${i}" aria-label="Options">${ic('dots')}</button></div>`};
 const subs=e=>`<p class="sub">${e.p.length>1?`Superset · ${e.sets.length} séries`:`Dernière <b>${e.p[0].last}</b> · Max <b class="g">${e.p[0].max}</b>`}</p>`;
 const chip=(i,t,d)=>`<button class="chip" data-do="say,${d}"><span>${i?ic(i):''}${t}</span></button>`;
-const chips=e=>`<div class="chips">${e.p.length>1?chip('link','Délier','Les deux exercices se séparent')+chip('hist','Historique','Ouvre l’historique')+chip('bulb','Conseils','Ouvre les conseils de charge'):chip('plus','Échauffement','Ajoute une série d’échauffement')+(e.p[0].eq?chip('',e.p[0].eq,'Change le matériel'):'')+(e.p[0].tip?chip('bulb','Conseil','Ouvre le conseil de charge'):'')}</div>`;
+const eqc=p=>p.eq?`<button class="chip eq" data-do="say,Change le matériel" aria-label="Matériel de ${p.n} : ${p.eq}"><span>${p.eq}${ic('down')}</span></button>`:'';
+const chips=e=>`<div class="chips">${e.p.length>1?chip('link','Délier','Les deux exercices se séparent')+e.p.map(eqc).join('')+chip('bulb','Conseils','Ouvre les conseils de charge'):chip('plus','Échauffement','Ajoute une série d’échauffement')+eqc(e.p[0])+(e.p[0].tip?chip('bulb','Conseil','Ouvre le conseil de charge'):'')}</div>`;
 const fold=(e,i)=>{const d=nextOf(e)<0,n=e.sets.filter(s=>s.done).length;return `<div class="card"><button class="fold ${d?'done':''}" data-do="open,${i}"><span class="dot ${d?'ok':''}">${d?ic('check'):''}</span><b>${name(e)}</b><small class="num">${d?e.sets.length+' séries':n?`${n}/${e.sets.length}`:`${e.sets.length} × ${e.p.length>1?e.sets[0].v.map(v=>v[1]).join('/'):e.sets[0].v[0][1]}`}</small></button></div>`};
 const foot=()=>`${S.cardio?`<div class="card"><button class="fold" data-do="say,Ouvre le cardio"><span class="dot"></span><b>Vélo</b><small class="num">10 min</small></button></div>`:''}<button class="out" data-do="say,Ouvre le choix d’un exercice">${ic('plus')}Ajouter un exercice</button>${S.cardio?'':`<button class="out" data-do="cardio">${ic('pulse')}Finir par du cardio</button>`}<button class="cta" data-do="say,Ouvre le bilan de séance">Terminer la séance</button><button class="link" data-do="say,Ouvre le test de 1RM">Tester un 1RM</button>`;
 const tags=(s)=>s.done?s.rpe.map(r=>r?`<span class="rtag num" style="${col(r)}">RPE ${rl(r)}</span>`:''):['',''];
