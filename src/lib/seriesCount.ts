@@ -14,13 +14,22 @@ type Row = Pick<SetLog, 'isWarmup' | 'dropSetStage'> & {
   block?: string;
 };
 
-/** Le bloc d'une ligne enregistrée, ou rien pour une série classique. */
-export function seriesBlock(set: Pick<SetLog, 'exerciseId' | 'setNumber'>, method: ExerciseMethod | undefined): string | undefined {
-  if (method?.type === 'emom') return set.exerciseId;
-  if (method?.type === 'cluster') {
-    return `${set.exerciseId}/${Math.floor((set.setNumber - 1) / getClusterConfig(method).miniSeries.length)}`;
-  }
-  return undefined;
+/**
+ * Le bloc de chaque ligne (dans l'ordre), rien pour une série classique. À calculer sur TOUTES les
+ * lignes de la séance, faites ou non : une série de Cluster se repère à la place de la ligne parmi
+ * les séries de travail de l'exercice (pas à `setNumber`, décalé quand il y a un échauffement).
+ */
+export function seriesBlocks(sets: SetLog[], methodOf: (set: SetLog) => ExerciseMethod | undefined): (string | undefined)[] {
+  const position = new Map<string, number>();
+  return sets.map(set => {
+    if (set.isWarmup || set.dropSetStage) return undefined;
+    const at = position.get(set.exerciseId) ?? 0;
+    position.set(set.exerciseId, at + 1);
+    const method = methodOf(set);
+    if (method?.type === 'emom') return set.exerciseId;
+    if (method?.type === 'cluster') return `${set.exerciseId}/${Math.floor(at / getClusterConfig(method).miniSeries.length)}`;
+    return undefined;
+  });
 }
 
 export function countRows(rows: Row[]): number {
@@ -39,5 +48,12 @@ export function sessionMethodOf(workoutTypes: WorkoutType[], methodSettings?: Se
   };
 }
 
-export const countSeries = (sets: SetLog[], methodOf: (set: SetLog) => ExerciseMethod | undefined): number =>
-  countRows(sets.map(s => ({ isWarmup: s.isWarmup, dropSetStage: s.dropSetStage, block: seriesBlock(s, methodOf(s)) })));
+/** `sets` : toutes les lignes de la séance ; `keep` : celles à compter (les séries faites, par défaut). */
+export function countSeries(
+  sets: SetLog[],
+  methodOf: (set: SetLog) => ExerciseMethod | undefined,
+  keep: (set: SetLog) => boolean = s => s.completed,
+): number {
+  const blocks = seriesBlocks(sets, methodOf);
+  return countRows(sets.flatMap((s, i) => (keep(s) ? [{ isWarmup: s.isWarmup, dropSetStage: s.dropSetStage, block: blocks[i] }] : [])));
+}

@@ -2347,6 +2347,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     );
   };
 
+  const withMethodUsed = (s: SetLog): SetLog => {
+    const template = selectedType?.exercises.find(e => e.id === s.exerciseId);
+    return { ...s, methodUsed: (template ? getEffectiveMethod(template)?.type : undefined) ?? 'none' };
+  };
+
   // `cardio` : la réponse à « Et ton cardio ? », quand il en restait un ni fait ni lancé.
   const finishWorkout = (cardio: SessionCardio[] = sessionCardio) => {
     if (!selectedType) return;
@@ -2357,10 +2362,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
     // Chaque série garde la méthode réellement suivie (« Normal » compris) : l'historique ne la
     // déduit plus des Réglages d'aujourd'hui.
-    const finalSets = (free ? freeSetsToSave(sets) : sets).map(s => {
-      const template = selectedType.exercises.find(e => e.id === s.exerciseId);
-      return { ...s, methodUsed: (template ? getEffectiveMethod(template)?.type : undefined) ?? 'none' as const };
-    });
+    const finalSets = (free ? freeSetsToSave(sets) : sets).map(withMethodUsed);
 
     const sessionDate = selectedDate || new Date().toISOString().split('T')[0];
 
@@ -2579,7 +2581,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           sessionWeeks={selectedType ? selectedWeeks : undefined}
           liveSession={selectedType ? {
             date: selectedDate || new Date().toISOString().split('T')[0],
-            sets: sets.filter(s => s.completed),
+            // Avec la méthode choisie pour aujourd'hui, sinon la fiche compterait celle des Réglages.
+            sets: sets.map(withMethodUsed),
             exerciseDifficulty,
           } : undefined}
         />

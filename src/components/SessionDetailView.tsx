@@ -23,6 +23,7 @@ import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { Trash2, Share2, Plus, TrendingUp, TrendingDown, Minus, ChevronLeft, Pencil } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatLoad } from '@/lib/formatLoad';
+import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { useSessionShare } from '@/hooks/useSessionShare';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { getPlannedReps, isAllowedReps } from '@/lib/missedReps';
@@ -699,7 +700,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       <div className="pj-hero">
         <div className="pj-hero-g">
           <div><small>Tonnage</small><strong>{formatLoad(totalVolume)} kg</strong></div>
-          <div><small>Séries</small><strong>{completedSets.length}</strong></div>
+          <div><small>Séries</small><strong>{countSeries(session.sets, sessionMethodOf(data.workoutTypes, session.methodSettings))}</strong></div>
           <div><small>Durée</small><strong>{session.duration ? `${session.duration} min` : '—'}</strong></div>
         </div>
         {session.cardio && <p className="mt-2 text-sm font-semibold text-accent-blue">{includedCardio(session.cardio, session.duration)}</p>}

@@ -136,7 +136,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // Même règle que partout ailleurs (seriesCount.ts) : un EMOM compte pour 1 série, un Cluster
   // compte ses séries et non ses mini-séries.
   const countOf = sessionMethodOf(workoutTypes, session.methodSettings);
-  const logicalSetsCount = countSeries(completedSets, countOf);
+  const logicalSetsCount = countSeries(session.sets, countOf);
 
   // A deload or PR-test session's tonnage isn't comparable to a normal session (deload
   // deliberately cuts load/volume, a PR test swaps working sets for a handful of near-max
@@ -377,7 +377,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             const methodColorClass = 'text-primary';
 
             const open = openExercises.includes(name);
-            const seriesCount = countSeries(sets, countOf);
+            const seriesCount = countSeries(session.sets, countOf, s => s.completed && s.exerciseName === name);
 
             return (
               <div key={name}>

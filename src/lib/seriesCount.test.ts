@@ -31,6 +31,7 @@ describe('nombre de séries', () => {
   it('deux EMOM différents comptent pour 2', () => {
     expect(countSeries([...emom, ...rows('d', 'Dips', 10)], () => ({ type: 'emom', trainingMax: 1 }))).toBe(2);
   });
+  it('une série non faite ne compte pas', () => expect(count([...squat, ...rows('a', 'Squat', 1, { completed: false })])).toBe(4));
   it('ni l’échauffement ni un palier de drop set ne comptent à part', () => {
     expect(count([...rows('a', 'Squat', 2, { isWarmup: true }), ...squat, ...rows('a', 'Squat', 2, { dropSetStage: 1 })])).toBe(4);
   });
@@ -39,6 +40,13 @@ describe('nombre de séries', () => {
   });
   it('suit les réglages de Cluster corrigés sur la séance', () => {
     expect(count(cluster, { c: { type: 'cluster', trainingMax: 60, miniSeries: mini.slice(0, 2) } })).toBe(6);
+  });
+  it('un échauffement avant un Cluster ne décale rien, même quand une série est ajoutée', () => {
+    const added = rows('c', 'Rowing barre', 3).map((s, i) => ({ ...s, setNumber: 14 + i }));
+    expect(count([...rows('c', 'Rowing barre', 1, { isWarmup: true }), ...cluster, ...added])).toBe(5);
+  });
+  it('une mini-série sautée dans chaque série : toujours 4 séries', () => {
+    expect(count(cluster.map((s, i) => ({ ...s, completed: i % 3 !== 2 })))).toBe(4);
   });
   it('rien de fait : 0', () => expect(count([])).toBe(0));
 });

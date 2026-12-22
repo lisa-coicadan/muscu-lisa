@@ -142,8 +142,8 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   // Séries faites / de la séance, comptées comme partout ailleurs (seriesCount.ts).
   const seriesLabel = (session: SessionLog) => {
     const methodOf = sessionMethodOf(data.workoutTypes, session.methodSettings);
-    const total = countSeries(session.sets, methodOf);
-    return `${countSeries(session.sets.filter(s => s.completed), methodOf)}/${total} série${total > 1 ? 's' : ''}`;
+    const total = countSeries(session.sets, methodOf, () => true);
+    return `${countSeries(session.sets, methodOf)}/${total} série${total > 1 ? 's' : ''}`;
   };
 
   const getColorForType = (typeId: string) => {

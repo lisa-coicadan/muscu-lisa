@@ -62,8 +62,8 @@ export function useSessionShare() {
     const raw = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     // Only wait on the rare chance the mount effect hasn't resolved yet.
     const logo = logoRef.current ?? await loadImage(LOGO_SRC);
-    // Same reasoning — skip the await entirely when fonts are already loaded.
-    if (document.fonts.status !== 'loaded') await document.fonts.ready;
+    // Jamais d'attente des polices ici : sur un réseau lent, elle ferait expirer le toucher et
+    // l'iPhone refuserait le partage. Au pire, l'image sort dans une police de secours.
 
     const canvas = document.createElement('canvas');
     drawShareCard(canvas, sessionShareCard(input), {

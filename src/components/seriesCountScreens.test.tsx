@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import SessionSummary from './SessionSummary';
 import CalendarTab from './CalendarTab';
+import SessionDetailView from './SessionDetailView';
 import ExerciseHistory from './ExerciseHistory';
 import { AppData, DEFAULT_APP_DATA, SessionLog, SetLog, WorkoutType } from '@/lib/types';
 
@@ -38,6 +39,15 @@ describe('le même nombre de séries partout', () => {
     render(<ExerciseHistory exerciseName={name} data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
     expect(screen.getByRole('list', { name: 'Séances' })).toHaveTextContent(new RegExp(`${label} ·`));
+  });
+  it('séance enregistrée : le chiffre « Séries »', () => {
+    render(<SessionDetailView session={session} data={data} onClose={vi.fn()} onUpdate={vi.fn()} />);
+    expect(screen.getByText('Séries').parentElement).toHaveTextContent('Séries9');
+  });
+  it('fiche : deux séances le même jour s’additionnent', () => {
+    render(<ExerciseHistory exerciseName="Rowing barre" data={{ ...data, sessions: [session, { ...session, id: 's2' }] }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
+    expect(screen.getByRole('list', { name: 'Séances' })).toHaveTextContent(/8 séries ·/);
   });
   it('fiche en mode Simple : même compte', () => {
     render(<ExerciseHistory exerciseName="Développé couché" data={{ ...data, experienceMode: 'simple' }} onUpdateData={vi.fn()} onClose={vi.fn()} />);

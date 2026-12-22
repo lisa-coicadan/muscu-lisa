@@ -10,7 +10,7 @@ import { ArrowLeft, ChevronDown, Info } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import { buildSetMethodResolver } from '@/lib/setMethod';
-import { seriesBlock, sessionMethodOf } from '@/lib/seriesCount';
+import { seriesBlocks, sessionMethodOf } from '@/lib/seriesCount';
 import SignedWeightInput from './SignedWeightInput';
 import SwipeBackScreen from './SwipeBackScreen';
 import ProgramCard from './ProgramCard';
@@ -64,7 +64,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const variantGroups = useMemo(() => {
     const groups = new Map<string, VariantGroup>();
     const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number>; methodSettings?: SessionLog['methodSettings'] }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
-      const countOf = sessionMethodOf(data.workoutTypes, session.methodSettings);
+      const blocks = seriesBlocks(sourceSets, sessionMethodOf(data.workoutTypes, session.methodSettings));
       sourceSets.forEach((s, setIndex) => {
         if (!(s.completed && (s.weight > 0 || bodyweightOptional))) return;
         if (splitEquipmentVariant(s.exerciseName).base !== base) return;
@@ -88,7 +88,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           difficulty: simple ? undefined : session.exerciseDifficulty?.[s.exerciseId],
           sessionId: session.id,
           setIndex,
-          block: seriesBlock(s, countOf(s)),
+          block: blocks[setIndex] && `${session.id}/${blocks[setIndex]}`,
           isWarmup: s.isWarmup,
           failed: s.failed,
           dropSetStage: s.dropSetStage,

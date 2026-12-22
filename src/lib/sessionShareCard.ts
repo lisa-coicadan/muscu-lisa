@@ -43,7 +43,7 @@ export function sessionShareCard({ session, sessions, workoutTypes, bodyWeightLo
     totalVolume,
     volDiff: lastVolume > 0 ? ((totalVolume - lastVolume) / lastVolume) * 100 : null,
     e1rm: set => computeBodyweightAdjustedE1RM(set, bodyWeight),
-    setCount: countSeries(session.sets.filter(s => s.completed), sessionMethodOf(workoutTypes, session.methodSettings)),
+    setCount: countSeries(session.sets, sessionMethodOf(workoutTypes, session.methodSettings)),
     simple,
   });
 }

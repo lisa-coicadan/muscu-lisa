@@ -126,7 +126,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     caption: session.friendCaption?.trim().slice(0, 300) || undefined,
     duration: session.duration,
     reps: sets.filter((s) => !s.timed).reduce((n, s) => n + s.reps, 0),
-    sets: countSeries(session.sets.filter((s) => s.completed), sessionMethodOf(data.workoutTypes, session.methodSettings)),
+    sets: countSeries(session.sets, sessionMethodOf(data.workoutTypes, session.methodSettings)),
     tonnage: Math.round(tonnage),
     record,
     compare,

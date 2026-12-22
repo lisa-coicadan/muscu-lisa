@@ -127,6 +127,14 @@ describe.each(screens)('Partager — %s, les polices', (_where, open) => {
   });
 });
 
+it('partage dans la foulée du toucher même si les polices se chargent encore (réseau lent)', async () => {
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready: new Promise(() => {}), load: loadFont } });
+  await openAndSettle(screens[0][1], make());
+  press();
+  expect(share).toHaveBeenCalledTimes(1);
+  await act(async () => {});
+});
+
 describe('un seul chemin de partage', () => {
   it('aucun autre fichier n’appelle navigator.share', () => {
     const sources = import.meta.glob('/src/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;

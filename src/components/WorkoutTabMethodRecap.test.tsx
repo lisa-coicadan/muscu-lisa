@@ -24,6 +24,18 @@ describe('récap — la méthode choisie pour la séance', () => {
     expect(screen.queryByText(/EMOM/)).not.toBeInTheDocument();
   });
 
+  it('la fiche ouverte pendant la séance suit aussi la méthode du jour', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    start({ id: 'e1', name: 'Tractions lestées', sets: 3, reps: 5, method: { type: 'emom', trainingMax: 15 } });
+    click('Options de Tractions lestées');
+    click('Méthode Normal');
+    screen.getAllByRole('button', { name: /^Valider (la série|Série) \d+$/i }).forEach(b => fireEvent.click(b));
+    click('Historique de Tractions lestées');
+    fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
+    expect(screen.getByRole('list', { name: 'Séances' })).toHaveTextContent(/3 séries/);
+    vi.unstubAllGlobals();
+  });
+
   it('un EMOM passé en Cluster est présenté comme un Cluster', () => {
     start({ id: 'e1', name: 'Tractions lestées', sets: 3, reps: 5, method: { type: 'emom', trainingMax: 15 } });
     click('Options de Tractions lestées');
