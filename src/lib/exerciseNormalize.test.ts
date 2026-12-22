@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { normalizeExerciseName, isPrTracked, PR_TRACKED_CANONICAL, splitEquipmentVariant, isBodyweightOptionalExercise, formatWeightDisplay, bodyweightTonnageFraction, resolveSetVariant, resolveSetVariantName, detectEquipmentFromName, detectUnilateralFromName, withNameDetectedTags } from './exerciseNormalize';
 
 describe('normalizeExerciseName', () => {
@@ -470,5 +470,33 @@ describe('withNameDetectedTags', () => {
   it('is a no-op when nothing is detected and nothing was set', () => {
     const ex = { name: 'Curl biceps' };
     expect(withNameDetectedTags(ex)).toEqual({ name: 'Curl biceps', equipment: undefined, unilateral: undefined });
+  });
+});
+
+// Stats et Amis posent la question des dizaines de milliers de fois : refaire l'analyse du nom à
+// chaque fois bloquait l'app au toucher d'un onglet (22/12/2026).
+describe('un nom déjà analysé ne l\'est plus', () => {
+  it('ne refait aucun calcul de texte quand le même nom revient', () => {
+    const name = 'Tirage essai mémoire haltères';
+    const first = { parts: splitEquipmentVariant(name), full: normalizeExerciseName(name) };
+    const spy = vi.spyOn(String.prototype, 'normalize');
+    try {
+      for (let i = 0; i < 1000; i++) {
+        expect(splitEquipmentVariant(name)).toEqual(first.parts);
+        expect(normalizeExerciseName(name)).toBe(first.full);
+      }
+      resolveSetVariantName({ exerciseName: name });
+      isBodyweightOptionalExercise(name);
+      expect(spy).not.toHaveBeenCalled();
+    } finally { spy.mockRestore(); }
+  });
+
+  it('reste juste après des milliers de noms différents, et la réponse gardée ne peut pas être modifiée', () => {
+    const squat = splitEquipmentVariant('Squat haltères');
+    for (let i = 0; i < 2500; i++) splitEquipmentVariant(`Exercice inventé ${i}`);
+    expect(splitEquipmentVariant('Squat haltères')).toEqual(squat);
+    expect(Object.isFrozen(squat)).toBe(true);
+    expect(splitEquipmentVariant('')).toEqual({ base: '', variantLabel: null });
+    expect(normalizeExerciseName('')).toBe('');
   });
 });

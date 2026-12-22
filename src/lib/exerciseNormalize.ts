@@ -291,7 +291,25 @@ export function movementName(name: string): string | null {
 }
 export const MOVEMENT_NAMES = [...new Set(RULES.map(r => r.canonical))];
 
-export function normalizeExerciseName(name: string): string {
+// Un nom donne toujours le même résultat, et les écrans (Stats surtout) posent la question des
+// dizaines de milliers de fois pour quelques dizaines de noms : on garde la réponse. Sans ça,
+// l'ouverture de l'onglet Stats bloquait l'app. Vidé au-delà de MAX_NAMES (noms en cours de frappe).
+const MAX_NAMES = 2000;
+function rememberByName<T>(compute: (name: string) => T): (name: string) => T {
+  const known = new Map<string, T>();
+  return (name) => {
+    const hit = known.get(name);
+    if (hit !== undefined) return hit;
+    const result = compute(name);
+    if (known.size >= MAX_NAMES) known.clear();
+    known.set(name, result);
+    return result;
+  };
+}
+
+export const normalizeExerciseName: (name: string) => string = rememberByName(computeNormalizedName);
+
+function computeNormalizedName(name: string): string {
   if (!name) return name;
   const trimmed = name.trim();
   const matched = matchRule(trimmed);
@@ -354,7 +372,10 @@ const EQUIPMENT_VARIANT_LABEL: Record<EquipmentDetection['key'], string> = {
 // keyword was detected, a sub-group label for that variant (null otherwise). Used to
 // group equipment variants of the same exercise together in the UI (history view)
 // without merging their tracked loads — see EQUIPMENT/normalizeExerciseName above.
-export function splitEquipmentVariant(name: string): { base: string; variantLabel: string | null } {
+type NameParts = Readonly<{ base: string; variantLabel: string | null }>;
+export const splitEquipmentVariant: (name: string) => NameParts = rememberByName((name) => Object.freeze(computeNameParts(name)));
+
+function computeNameParts(name: string): NameParts {
   if (!name) return { base: name, variantLabel: null };
   // A recognized movement is named from the FULL text: stripping the equipment word first
   // would lose it ("tirage poulie haute", "squat haltère").
