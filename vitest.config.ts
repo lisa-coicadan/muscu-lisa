@@ -7,6 +7,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // Les machines de GitHub vont parfois presque deux fois moins vite : un test juste sous les
+    // 5 s par défaut échouait sans qu'aucune vérification soit fausse (22/12/2026).
+    testTimeout: 15_000,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     coverage: {
