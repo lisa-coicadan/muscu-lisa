@@ -193,9 +193,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Retroactive unilatéral/équipement edit for a specific PAST set — patches only that one
   // SetLog (identified by sessionId + its position in session.sets), never the exercise
   // template or any other session.
-  const updateSetVariant = (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => {
+  const updateSetVariant = (targets: Map<string, number[]>, patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => {
     const sessions = data.sessions.map(s => {
-      if (s.id !== sessionId) return s;
+      const setIndexes = targets.get(s.id);
+      if (!setIndexes) return s;
       return { ...s, sets: s.sets.map((set, i) => setIndexes.includes(i) ? { ...set, ...patch } : set) };
     });
     onUpdateData({ sessions });

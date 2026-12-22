@@ -20,7 +20,7 @@ interface Props {
   focusDate?: string | null;
   /** Séance du record affiché en haut de la fiche : sur fond vert. */
   recordDate?: string;
-  onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => void;
+  onUpdateSetVariant: (targets: Map<string, number[]>, patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => void;
 }
 
 const METHOD_LABEL = { cluster: 'Cluster', emom: 'EMOM', '531': '5/3/1' } as const;
@@ -81,15 +81,17 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
         const marked = sessions.filter(s => sets.some(set => set.sessionId === s.id) && (isWeakSession(s) || s.feelingReasons?.length));
         const isEditing = editingDate === date;
         // Une même date ne correspond normalement qu'à une séance ; groupé par sessionId par prudence.
-        const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => {
+        const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }, only: (s: HistoryEntry) => boolean = () => true) => {
           const bySession = new Map<string, number[]>();
           sets.forEach(s => {
-            if (s.sessionId === LIVE_SESSION_ID) return;
+            if (s.sessionId === LIVE_SESSION_ID || !only(s)) return;
             if (!bySession.has(s.sessionId)) bySession.set(s.sessionId, []);
             bySession.get(s.sessionId)!.push(s.setIndex);
           });
-          bySession.forEach((setIndexes, sessionId) => onUpdateSetVariant(sessionId, setIndexes, patch));
+          onUpdateSetVariant(bySession, patch);
         };
+        // « Autre machine » : jamais les haltères ou la barre faits le même jour.
+        const onMachine = sets.find(s => s.machineLabel);
         const dateLabel = isLive
           ? "Aujourd'hui (en cours)"
           : new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -189,15 +191,15 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
                       />
                       Unilatéral
                     </label>
-                    {sets[0].machineLabel && (
+                    {onMachine && (
                       <label className="flex min-h-11 items-center gap-2 border-t border-border/60 px-3 text-sm text-foreground">
                         <input
                           type="checkbox"
-                          checked={!!sets[0].otherMachine}
-                          onChange={e => patchAllSets({ otherMachine: e.target.checked || undefined })}
+                          checked={!!onMachine.otherMachine}
+                          onChange={e => patchAllSets({ otherMachine: e.target.checked || undefined }, s => !!s.machineLabel && s.equipment === onMachine.equipment)}
                           className="h-4 w-4 accent-accent-blue"
                         />
-                        {sets[0].machineLabel} que d’habitude
+                        {onMachine.machineLabel} que d’habitude
                       </label>
                     )}
                   </PopoverContent>

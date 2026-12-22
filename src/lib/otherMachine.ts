@@ -44,14 +44,15 @@ const loaded = (sets: SetLog[]) => sets.filter(s => s.weight > 0 && s.reps > 0 &
 // Cluster, EMOM, 5/3/1 et tests de max ont leurs propres charges : jamais un repère.
 const ordinary = (sets: SetLog[]) => loaded(sets).filter(s => !s.isTestMax && (!s.methodUsed || s.methodUsed === 'none'));
 
-/** La série la plus lourde des séances passées, sur la machine habituelle ou sur une autre. */
-function pastTops(sessions: SessionLog[], tags: Tags, other: boolean, limit = Infinity) {
-  const out: SetLog[] = [];
+/** Les séries réussies de chaque séance passée, sur la machine habituelle ou sur une autre. */
+function pastWork(sessions: SessionLog[], tags: Tags, other: boolean, limit = Infinity) {
+  const out: { top: SetLog; sets: SetLog[] }[] = [];
   for (const session of newestFirst(sessions)) {
     if (out.length >= limit) break;
     if (session.isDeload) continue;
-    const top = topSet(ordinary(session.sets).filter(s => !!s.otherMachine === other && sameMachineKind(s, tags)));
-    if (top) out.push(top);
+    const own = ordinary(session.sets).filter(s => !!s.otherMachine === other && sameMachineKind(s, tags));
+    const top = topSet(own);
+    if (top) out.push({ top, sets: own.filter(s => s.completed && !s.isWarmup && !s.dropSetStage && !s.failed) });
   }
   return out;
 }
@@ -79,8 +80,9 @@ export function unusualLoad(sessions: SessionLog[], own: SetLog[]): UnusualLoad 
 function unusualGroup(sessions: SessionLog[], work: SetLog[]): UnusualLoad | null {
   const done = topSet(work);
   if (!done) return null;
-  const past = pastTops(sessions, done, false, REFERENCE_SESSIONS);
-  if (!past.length) return null;
+  const before = pastWork(sessions, done, false, REFERENCE_SESSIONS);
+  if (!before.length) return null;
+  const past = before.map(p => p.top);
 
   const max = (list: SetLog[], of: (s: SetLog) => number) => Math.max(...list.map(of));
   const min = (list: SetLog[], of: (s: SetLog) => number) => Math.min(...list.map(of));
@@ -94,14 +96,19 @@ function unusualGroup(sessions: SessionLog[], work: SetLog[]): UnusualLoad | nul
   if (over(done.weight, top) && over(effort(done), max(past, effort)) && farFrom(top, done.weight)) return { weight: done.weight, usual: past[0].weight, set: done };
   // Plus léger : les séries pas encore faites comptent, une montée en charge n'est pas une baisse.
   const today = max(work, weight);
-  const low = min(past, weight);
-  if (over(low, today) && over(min(past, effort), max(work, effort)) && farFrom(low, today)) return { weight: done.weight, usual: past[0].weight, set: done };
+  const lighter = (usual: SetLog[], now: SetLog[], nowWeight: number) =>
+    usual.length > 0 && over(min(usual, weight), nowWeight) && over(min(usual, effort), max(now, effort)) && farFrom(min(usual, weight), nowWeight);
+  if (lighter(past, work, today)) return { weight: done.weight, usual: past[0].weight, set: done };
+  // Sauf si le fait du jour est déjà bien sous TOUTES les séries d'habitude, même les plus légères :
+  // les charges préremplies encore à faire ne prouvent alors rien (elle peut s'arrêter là).
+  const doneSets = work.filter(s => s.completed);
+  if (lighter(before.flatMap(p => p.sets), doneSets, done.weight)) return { weight: done.weight, usual: past[0].weight, set: done };
   return null;
 }
 
 /** Ce qui avait été fait à peu près à cette charge sur une autre machine ; la dernière fois si rien n'est encore fait. */
 export function lastOnOtherMachine(sessions: SessionLog[], tags: Tags, weight: number): { weight: number; reps: number } | null {
-  const top = pastTops(sessions, tags, true).find(s => !weight || near(s.weight, weight));
+  const top = pastWork(sessions, tags, true).map(p => p.top).find(s => !weight || near(s.weight, weight));
   return top ? { weight: top.weight, reps: top.reps } : null;
 }
 
@@ -141,10 +148,25 @@ export function makeUsual(sessions: SessionLog[], tags: Tags, weight: number, gr
   });
 }
 
-/** Deux séances à comparer en tonnage : un exercice mis à part dans l'une est retiré des deux. */
+/**
+ * Deux séances à comparer en tonnage : un exercice mis à part dans l'une est retiré des deux.
+ * S'il ne reste rien de fait d'un côté, il n'y a plus rien à comparer : deux listes vides.
+ */
 export function fairPair(a: SetLog[], b: SetLog[]): [SetLog[], SetLog[]] {
   const apart = new Set([...a, ...b].filter(s => s.otherMachine).map(s => s.exerciseName));
   if (!apart.size) return [a, b];
   const keep = (s: SetLog) => !apart.has(s.exerciseName);
-  return [a.filter(keep), b.filter(keep)];
+  const pair: [SetLog[], SetLog[]] = [a.filter(keep), b.filter(keep)];
+  return pair.every(sets => sets.some(s => s.completed && !s.isWarmup)) ? pair : [[], []];
+}
+
+/** Annule `makeUsual` : remet seulement les marques d'avant, sans toucher au reste. */
+export function restoreMarks(sessions: SessionLog[], before: SessionLog[]): SessionLog[] {
+  const old = new Map(before.map(s => [s.id, s]));
+  return sessions.map(session => {
+    const was = old.get(session.id);
+    if (!was || was.sets.length !== session.sets.length) return session;
+    if (session.sets.every((s, i) => !!s.otherMachine === !!was.sets[i].otherMachine)) return session;
+    return { ...session, sets: session.sets.map((s, i) => ({ ...s, otherMachine: was.sets[i].otherMachine, otherMachineGroup: was.sets[i].otherMachineGroup })) };
+  });
 }
