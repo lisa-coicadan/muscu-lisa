@@ -27,10 +27,22 @@ export interface ExerciseHistoryPrefill {
 const succeeded = (s: SetLog) =>
   s.completed && !s.failed && !s.isTestMax && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName));
 
+/**
+ * Une jambe ou un bras à la fois, la charge n'est pas la même : on ne reprend que la même variante.
+ * Jamais faite, on prend ce qu'il y a. `unilateral` absent : peu importe.
+ */
+export function sameSide(sessions: SessionLog[], name: string, unilateral?: boolean): (s: SetLog) => boolean {
+  if (unilateral === undefined) return () => true;
+  const same = (s: SetLog) => !!s.unilateral === unilateral;
+  const known = sessions.some(x => x.sets.some(s => s.exerciseName === name && !s.otherMachine && !s.dropSetStage && !s.isWarmup && succeeded(s) && same(s)));
+  return known ? same : () => true;
+}
+
 /** La dernière fois que cet exercice a été réussi : sur ce type de séance, sinon n'importe où. */
-export function lastPerformance(sessions: SessionLog[], typeId: string, name: string): ExerciseHistoryPrefill | undefined {
+export function lastPerformance(sessions: SessionLog[], typeId: string, name: string, unilateral?: boolean): ExerciseHistoryPrefill | undefined {
   const newestFirst = [...sessions].reverse().sort((a, b) => b.date.localeCompare(a.date));
-  const has = (s: SessionLog) => s.sets.some(set => set.exerciseName === name && !set.dropSetStage && !set.otherMachine && succeeded(set));
+  const side = sameSide(sessions, name, unilateral);
+  const has = (s: SessionLog) => s.sets.some(set => set.exerciseName === name && side(set) && !set.dropSetStage && !set.otherMachine && succeeded(set));
   // Les charges allégées d'un deload ne deviennent pas la référence, sauf s'il n'y a qu'elles.
   const usual = newestFirst.filter(s => !s.isDeload);
   const pool = usual.some(has) ? usual : newestFirst;
@@ -38,7 +50,7 @@ export function lastPerformance(sessions: SessionLog[], typeId: string, name: st
   const session = sameType ?? pool.find(has);
   if (!session) return undefined;
 
-  const own = session.sets.filter(s => s.exerciseName === name && !s.isTestMax && !s.otherMachine);
+  const own = session.sets.filter(s => s.exerciseName === name && side(s) && !s.isTestMax && !s.otherMachine);
   const working = own.filter(s => !s.isWarmup && !s.dropSetStage);
   const weights = working.map(s => (s.weight !== 0 || isBodyweightOptionalExercise(s.exerciseName) ? s.weight : undefined));
   // Validée avec moins de reps que prévu au démarrage : ratée aussi, sans rien à toucher.

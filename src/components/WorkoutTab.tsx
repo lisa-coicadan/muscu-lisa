@@ -649,8 +649,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   }, [data.sessions]);
 
   // Ce qui a été fait la dernière fois pour cet exercice, charges allégées en deload.
-  const historyFor = useCallback((typeId: string, name: string) => {
-    const history = lastPerformance(data.sessions, typeId, name);
+  const historyFor = useCallback((typeId: string, name: string, unilateral?: boolean) => {
+    const history = lastPerformance(data.sessions, typeId, name, unilateral);
     const deload = getActiveDeload(data);
     // Charges venant d'un deload : déjà allégées, on ne les allège pas une deuxième fois.
     if (!history || history.deload || !deload?.pendingWorkoutTypeIds.includes(typeId) || deload.type === 'volume') return history;
@@ -659,7 +659,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
   const dropRuleFor = (exerciseId: string, name: string): DropRule => ({
     config: getDropSetConfig(selectedType?.exercises.find(e => e.id === exerciseId)?.dropSet),
-    ratios: selectedType ? lastPerformance(data.sessions, selectedType.id, name)?.dropRatios : undefined,
+    ratios: selectedType ? lastPerformance(data.sessions, selectedType.id, name, !!sets.find(s => s.exerciseId === exerciseId)?.unilateral)?.dropRatios : undefined,
   });
 
   // Charge d'un superset sans historique : celle des Réglages, deload compris.
@@ -675,7 +675,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const renderLastTime = (name: string, position: number, index: number) => {
     if (!free && onOtherMachine(sets[index].exerciseId)) return null;
     if (free) return repsMissing === index && !sets[index].reps ? <p role="alert" className="text-[11px] text-warning">Écris d’abord {sets[index].timed ? 'tes secondes' : 'tes reps'}</p> : null;
-    const note = selectedType && lastPerformance(data.sessions, selectedType.id, name)?.notes[position];
+    const note = selectedType && lastPerformance(data.sessions, selectedType.id, name, !!sets[index].unilateral)?.notes[position];
     return note && !sets[index].completed ? <p className="text-[10px] text-warning">Dernière fois : {note}</p> : null;
   };
 
@@ -772,7 +772,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const adviceFor = (ex: Exercise, name = ex.name) => {
     if (!selectedType || onOtherMachine(ex.id) || getEffectiveMethod(ex) || getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return undefined;
     const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || localToday());
-    const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name }, bodyWeight);
+    const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name, unilateral: (tagOverrides[ex.id] ?? ex).unilateral }, bodyWeight);
     const work = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
     const pending = work.filter(s => !s.completed);
     // Charge déjà changée à la main : le conseil ne porte plus sur ce qui est affiché.
@@ -853,7 +853,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const fewerSets = !ex.method && deload && deload.pendingWorkoutTypeIds.includes(selectedType.id) && shouldReduceSets(deload.type);
     const planned = fewerSets ? { ...ex, sets: getDeloadSetCount(ex.sets, deload.intensity) } : ex;
     const built = buildSetsForExercise(planned, method, configuredWeight(ex.id, ex.name), getEffectiveTags(ex));
-    const history = selectedType && historyFor(selectedType.id, ex.name);
+    const history = selectedType && historyFor(selectedType.id, ex.name, !!getEffectiveTags(ex).unilateral);
     return method ? built : built.map((s, i) => ({ ...s, weight: historyWeight(history, i) ?? s.weight }));
   };
 
@@ -1003,9 +1003,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     });
     // La dernière fois, série par série ; drop sets recalculés et échauffements repris.
     const prefilled = type.exercises.reduce((all, ex) => {
-      const history = historyFor(type.id, ex.name);
+      const history = historyFor(type.id, ex.name, !!ex.unilateral);
       if (!history) return all;
-      const rule = { config: getDropSetConfig(ex.dropSet), ratios: lastPerformance(data.sessions, type.id, ex.name)?.dropRatios };
+      const rule = { config: getDropSetConfig(ex.dropSet), ratios: lastPerformance(data.sessions, type.id, ex.name, !!ex.unilateral)?.dropRatios };
       const weighted = ex.method ? all : reweightExercise(all, ex.id, i => historyWeight(history, i), { rule, barbell: false });
       return withWarmups(weighted, ex.id, history.warmups);
     }, initialSets);
@@ -1549,7 +1549,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // Same reasoning applies to weight: it belongs to the exercise she's leaving. Same rule as
     // at session start for `name`; warm-ups and drop sets are recomputed from it.
     const template = selectedType?.exercises.find(e => e.id === exerciseId);
-    const history = selectedType ? historyFor(selectedType.id, name) : undefined;
+    const history = selectedType ? historyFor(selectedType.id, name, !!detectedUnilateral) : undefined;
     const fallback = configuredWeight(exerciseId, name);
     setSets(prev => reweightExercise(
       prev.map(s => (s.exerciseId === exerciseId ? { ...s, exerciseName: name, equipment: detectedEquipment, unilateral: detectedUnilateral } : s)),

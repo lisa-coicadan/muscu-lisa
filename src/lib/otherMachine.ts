@@ -38,6 +38,11 @@ const effort = (s: { weight: number; reps: number }) => (s.reps === 1 ? s.weight
 // Mêmes étiquettes que la série, sans regarder si elle est mise à part.
 // Un matériel jamais précisé vaut celui que le nom laisse deviner.
 const tagsOf = (s: Tags): Tags => ({ exerciseName: s.exerciseName, equipment: equipmentOf(s) ?? undefined, unilateral: s.unilateral });
+/**
+ * La même série, faite un bras ou une jambe à la fois. Le matériel deviné par le nom est écrit en
+ * clair : dès qu'une étiquette existe, l'app ne lit plus le nom.
+ */
+export const asUnilateral = (s: SetLog): SetLog => ({ ...s, equipment: equipmentOf(s) ?? undefined, unilateral: true });
 /** Même exercice, même matériel. */
 export const sameMachineKind = (s: SetLog, tags: Tags) => sameExercise(tagsOf(s), tagsOf(tags));
 
@@ -182,14 +187,18 @@ export function fairPair(a: SetLog[], b: SetLog[]): [SetLog[], SetLog[]] {
   return pair.every(sets => sets.some(s => s.completed && !s.isWarmup)) ? pair : [[], []];
 }
 
-/** Annule `makeUsual` : remet seulement les marques d'avant, sans toucher au reste. */
+/** Annule `makeUsual` ou un tri : remet les marques et la variante d'avant, sans toucher aux charges. */
 export function restoreMarks(sessions: SessionLog[], before: SessionLog[]): SessionLog[] {
   const old = new Map(before.map(s => [s.id, s]));
   return sessions.map(session => {
     const was = old.get(session.id);
     if (!was || was.sets.length !== session.sets.length) return session;
-    if (session.sets.every((s, i) => s.otherMachine === was.sets[i].otherMachine && s.otherMachineGroup === was.sets[i].otherMachineGroup)) return session;
-    return { ...session, sets: session.sets.map((s, i) => ({ ...s, otherMachine: was.sets[i].otherMachine, otherMachineGroup: was.sets[i].otherMachineGroup })) };
+    const KEYS = ['otherMachine', 'otherMachineGroup', 'equipment', 'unilateral'] as const;
+    if (session.sets.every((s, i) => KEYS.every(k => s[k] === was.sets[i][k]))) return session;
+    return { ...session, sets: session.sets.map((s, i) => {
+      const { otherMachine, otherMachineGroup, equipment, unilateral } = was.sets[i];
+      return { ...s, otherMachine, otherMachineGroup, equipment, unilateral };
+    }) };
   });
 }
 

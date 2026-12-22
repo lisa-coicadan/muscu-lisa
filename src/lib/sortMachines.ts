@@ -3,8 +3,9 @@
 // elle vérifie, puis on pose les marques. Aucune charge ni séance n'est modifiée. Fonctions pures.
 import type { SessionLog, SetLog, WorkoutType } from './types';
 import { topSet } from './effort';
-import { closeEffort, machineCanDiffer, nearLoad, sameMachineKind } from './otherMachine';
+import { asUnilateral, closeEffort, machineCanDiffer, nearLoad, sameMachineKind } from './otherMachine';
 import { buildSetMethodResolver } from './setMethod';
+import { detectUnilateralFromName, splitEquipmentVariant } from './exerciseNormalize';
 
 export interface SortDay {
   /** La séance, et la marque déjà posée : deux machines le même jour font deux lignes. */
@@ -133,14 +134,29 @@ export function machinesToSort(sessions: SessionLog[], workoutTypes: WorkoutType
   return kinds.map(k => propose(k.set, k.days)).filter((p): p is SortProposal => !!p);
 }
 
-/** Pose les marques : `machineOf` dit la machine de chaque `SortDay.id`, `usual` celle qui compte. */
-export function applySort(sessions: SessionLog[], set: SetLog, machineOf: Record<string, number>, usual: number, stamp = new Date().toISOString()): SessionLog[] {
+const median = (weights: number[]) => {
+  const sorted = [...weights].sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
+};
+/** Environ la moitié : souvent la même machine, un bras ou une jambe à la fois (un peu plus de la moitié, en général). */
+export function isAboutHalf(weights: number[], of: number[]): boolean {
+  const ratio = median(weights) / median(of);
+  return ratio >= 0.4 && ratio <= 0.65;
+}
+/** Déjà en unilatéral, par l'étiquette ou par le nom (« Rowing un bras ») : rien à proposer. */
+export const canBeUnilateral = (set: SetLog): boolean => 
+  !set.unilateral && !detectUnilateralFromName(set.exerciseName) && splitEquipmentVariant(set.exerciseName).base !== 'Rowing un bras';
+
+/** Pose les marques : `machineOf` dit la machine de chaque `SortDay.id`, `usual` celle qui compte.
+ * `unilateral` : les groupes faits en unilatéral, sur la machine habituelle. */
+export function applySort(sessions: SessionLog[], set: SetLog, machineOf: Record<string, number>, usual: number, unilateral: number[] = [], stamp = new Date().toISOString()): SessionLog[] {
   return sessions.map(session => {
     let changed = false;
     const sets = session.sets.map(s => {
       const machine = machineOf[dayId(session, s)];
       if (machine === undefined || !sameMachineKind(s, set)) return s;
       changed = true;
+      if (unilateral.includes(machine)) return { ...asUnilateral(s), otherMachine: false, otherMachineGroup: undefined };
       return machine === usual ? { ...s, otherMachine: false, otherMachineGroup: undefined } : { ...s, otherMachine: true, otherMachineGroup: `${stamp}/${machine}` };
     });
     return changed ? { ...session, sets } : session;

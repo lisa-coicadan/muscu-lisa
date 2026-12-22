@@ -61,4 +61,72 @@ describe('Trier mes machines', () => {
     expect(marks()).toEqual([false, false, false]);
     expect(screen.getByText('Tout est trié.')).toBeInTheDocument();
   });
+
+  it('environ la moitié : « Oui, unilatéral » garde la même machine, en variante ; « Annuler » défait tout', () => {
+    render(<Page weights={[40, 20, 40]} />);
+    click(/Leg press/);
+    click('Oui, unilatéral');
+    expect(screen.getByText('20 kg par côté, même machine')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /Autre machine/ })).toBeNull();
+    click('Enregistrer');
+    expect(saved.map(s => s.sets[0].unilateral)).toEqual([undefined, true, undefined]);
+    expect(marks()).toEqual([false, false, false]);
+    click('Annuler');
+    expect(saved.map(s => s.sets[0].unilateral)).toEqual([undefined, undefined, undefined]);
+    expect(marks()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('« Non » : une autre machine, comme les autres', () => {
+    render(<Page weights={[40, 20, 40]} />);
+    click(/Leg press/);
+    click('Oui, unilatéral');
+    click('Non');
+    click('Enregistrer');
+    expect(marks()).toEqual([false, true, false]);
+    expect(saved[1].sets[0].unilateral).toBeUndefined();
+  });
+
+  it('l’habituelle était en unilatéral : l’autre groupe devient l’habituelle à deux côtés', () => {
+    render(<Page weights={[40, 20, 20, 20]} />);
+    click(/Leg press/);
+    click('Oui, unilatéral');
+    expect(screen.getByRole('radio', { name: /Machine habituelle/ })).toHaveTextContent('40 kg');
+    click('Enregistrer');
+    expect(saved.map(s => !!s.sets[0].unilateral)).toEqual([false, true, true, true]);
+    expect(marks()).toEqual([false, false, false, false]);
+  });
+
+  it('pas de question d’unilatéral quand l’écart n’est pas de moitié', () => {
+    render(<Page weights={[40, 55, 40]} />);
+    click(/Leg press/);
+    expect(screen.queryByText(/unilatéral/)).toBeNull();
+  });
+
+  it('« Oui » puis « Non » sur l’habituelle la remet habituelle', () => {
+    render(<Page weights={[40, 20, 20, 20]} />);
+    click(/Leg press/);
+    click('Oui, unilatéral');
+    click('Non');
+    expect(screen.getByRole('radio', { name: /Machine habituelle/ })).toHaveTextContent('20 kg');
+  });
+
+  it('la question ne porte que sur la moitié de l’habituelle, pas d’une autre machine', () => {
+    render(<Page weights={[100, 40, 20, 100, 100, 100]} />);
+    click(/Leg press/);
+    const asked = screen.getAllByRole('group', { name: /en unilatéral/ }).map(g => g.getAttribute('aria-label'));
+    expect(asked).toEqual(['40 kg : en unilatéral ?']);
+  });
+
+  it('une machine vidée ne revient pas habituelle sous son ancien numéro', () => {
+    render(<Page weights={[40, 40, 55]} />);
+    click(/Leg press/);
+    fireEvent.click(screen.getByRole('radio', { name: /Autre machine/ }));
+    click('Machine habituelle : voir 1 séance');
+    click(/12 nov/);
+    click('Autre machine');
+    click('Machine habituelle : voir 3 séances');
+    click(/12 nov/);
+    click('Encore une autre');
+    expect(screen.getByRole('radio', { name: /Machine habituelle/ })).toHaveTextContent('40 kg');
+  });
 });

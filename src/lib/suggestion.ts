@@ -1,7 +1,8 @@
 // Conseil de charge d'après les dernières séances. Il ne change jamais rien tout seul.
 // Il ne regarde que la série la plus lourde (les pyramides font baisser les reps des
 // séries lourdes sans que ce soit un échec) et la compare au programme actuel.
-import { Exercise, SessionLog } from './types';
+import { Exercise, SessionLog, SetLog } from './types';
+import { sameSide } from './prefill';
 import { suggestEquipment } from './equipment';
 import { isBodyweightOptionalExercise } from './exerciseNormalize';
 import { formatRpe, topSet } from './effort';
@@ -33,8 +34,8 @@ export const downStep = (step: number, weight: number) => Math.max(step, Math.ro
 
 interface Past { weight: number; reps: number; rpe?: number }
 
-function read(session: SessionLog, ex: Exercise): Past | undefined {
-  const own = session.sets.filter(s => s.exerciseName === ex.name && !s.otherMachine);
+function read(session: SessionLog, ex: Exercise, side: (s: SetLog) => boolean): Past | undefined {
+  const own = session.sets.filter(s => s.exerciseName === ex.name && side(s) && !s.otherMachine);
   const top = topSet(own);
   if (!top) return undefined;
   return { weight: top.weight, reps: top.reps, rpe: top.rpe ?? session.exerciseDifficulty?.[top.exerciseId] };
@@ -46,7 +47,9 @@ export function suggestLoad(
   if (ex.method || ex.amrap || ex.timed || ex.reps <= 0) return undefined;
   const newestFirst = [...sessions].sort((a, b) => b.date.localeCompare(a.date)).filter(s => !s.isDeload);
   const sameType = newestFirst.filter(s => s.workoutTypeId === typeId);
-  const [last, before] = (sameType.length ? sameType : newestFirst).map(s => read(s, ex)).filter((p): p is Past => !!p);
+  const pool = sameType.length ? sameType : newestFirst;
+  const side = sameSide(pool, ex.name, !!ex.unilateral);
+  const [last, before] = pool.map(s => read(s, ex, side)).filter((p): p is Past => !!p);
   // Au poids du corps sans lest, il n'y a pas de charge à conseiller.
   if (!last || last.weight <= 0) return undefined;
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { applySort, keepTogether, machinesToSort as find } from './sortMachines';
+import { applySort, canBeUnilateral, isAboutHalf, keepTogether, machinesToSort as find } from './sortMachines';
 import { makeUsual, restoreMarks } from './otherMachine';
 import { lastPerformance } from './prefill';
+import { suggestLoad } from './suggestion';
 import type { SessionLog, SetLog, WorkoutType } from './types';
 
 const row = (weight: number, reps = 10, more: Partial<SetLog> = {}): SetLog =>
@@ -16,7 +17,7 @@ const weeks = (weights: number[], more: Partial<SetLog> = {}): SessionLog[] => w
 const machines = (sessions: SessionLog[]) => machinesToSort(sessions)[0]?.days.map(d => d.machine).reverse();
 const accept = (sessions: SessionLog[]) => {
   const [p] = machinesToSort(sessions);
-  return applySort(sessions, p.set, Object.fromEntries(p.days.map(d => [d.id, d.machine])), p.usual, 'x');
+  return applySort(sessions, p.set, Object.fromEntries(p.days.map(d => [d.id, d.machine])), p.usual, [], 'x');
 };
 
 describe('trouver les exercices à trier', () => {
@@ -71,7 +72,7 @@ describe('enregistrer le tri', () => {
   it('l’habituelle compte, l’autre est à part ; aucune charge ne change et rien n’est reproposé', () => {
     const sessions = weeks([40, 55, 40, 55, 40, 55, 42.5, 60]);
     const [p] = machinesToSort(sessions);
-    const next = applySort(sessions, p.set, Object.fromEntries(p.days.map(d => [d.id, d.machine])), 0, 'x');
+    const next = applySort(sessions, p.set, Object.fromEntries(p.days.map(d => [d.id, d.machine])), 0, [], 'x');
     expect(next.map(s => s.sets[0].otherMachine)).toEqual([false, true, false, true, false, true, false, true]);
     expect(next.map(s => s.sets[0].weight)).toEqual(sessions.map(s => s.sets[0].weight));
     expect(lastPerformance(next, 't', 'Leg press')?.weights).toEqual([42.5]);
@@ -140,5 +141,49 @@ describe('relecture externe', () => {
     const sessions = keepTogether(weeks([40, 55, 40]), row(40));
     sessions[1] = { ...sessions[1], sets: [...sessions[1].sets, row(57.5)] };
     expect(machinesToSort(sessions)).toEqual([]);
+  });
+});
+
+describe('en unilatéral', () => {
+  it('environ la moitié, pas plus loin ni plus près', () => {
+    expect(isAboutHalf([20, 20, 22.5], [40, 42.5])).toBe(true);
+    expect(isAboutHalf([25], [40])).toBe(true);
+    expect(isAboutHalf([30], [40])).toBe(false);
+    expect(isAboutHalf([10], [40])).toBe(false);
+    expect(isAboutHalf([40], [20])).toBe(false);
+  });
+  it('déjà en unilatéral, par l’étiquette ou le nom : rien à proposer', () => {
+    expect(canBeUnilateral(row(40))).toBe(true);
+    expect(canBeUnilateral(row(40, 10, { unilateral: true }))).toBe(false);
+    expect(canBeUnilateral(row(40, 10, { exerciseName: 'Rowing un bras' }))).toBe(false);
+  });
+  it('même machine, variante à part : rien n’est mis de côté, et les deux ne se comparent plus', () => {
+    const sessions = weeks([40, 20, 40, 20]).map(s => ({ ...s, sets: s.sets.map(x => ({ ...x, equipment: undefined })) }));
+    const [p] = machinesToSort(sessions);
+    const next = applySort(sessions, p.set, Object.fromEntries(p.days.map(d => [d.id, d.machine])), 0, [1], 'x');
+    expect(next.map(s => !!s.sets[0].unilateral)).toEqual([false, true, false, true]);
+    expect(next.every(s => s.sets[0].otherMachine === false)).toBe(true);
+    // Le matériel lu dans le nom reste connu.
+    expect(next[1].sets[0].equipment).toBe('machine');
+    expect(next.map(s => s.sets[0].weight)).toEqual([40, 20, 40, 20]);
+    expect(machinesToSort(next)).toEqual([]);
+    const back = restoreMarks(next, sessions);
+    expect(back.map(s => [s.sets[0].unilateral, s.sets[0].equipment, s.sets[0].otherMachine])).toEqual(sessions.map(() => [undefined, undefined, undefined]));
+  });
+});
+
+describe('la variante unilatérale ne donne plus sa charge à l’autre', () => {
+  const past = weeks([40, 40, 20]);
+  past[2].sets[0].unilateral = true;
+  past.forEach(s => { s.sets[0].rpe = 7; });
+  it('préremplissage et conseil : la dernière fois dans la même variante', () => {
+    expect(lastPerformance(past, 't', 'Leg press', false)?.weights).toEqual([40]);
+    expect(lastPerformance(past, 't', 'Leg press', true)?.weights).toEqual([20]);
+    const ex = { id: 'e', name: 'Leg press', sets: 1, reps: 10, equipment: 'machine' as const };
+    expect(suggestLoad(past, 't', ex)?.from).toBe(40);
+    expect(suggestLoad(past, 't', { ...ex, unilateral: true })?.from).toBe(20);
+  });
+  it('variante jamais faite : on garde la dernière charge connue', () => {
+    expect(lastPerformance(past.slice(0, 2), 't', 'Leg press', true)?.weights).toEqual([40]);
   });
 });

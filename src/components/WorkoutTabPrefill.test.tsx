@@ -39,6 +39,19 @@ describe('Préremplissages en séance', () => {
     expect(charges('Presse')).toEqual(['120', '95']);
   });
 
+  it('la dernière fois en unilatéral : reprend la charge à deux jambes, au départ comme au renommage', () => {
+    const past = (name: string) => [done(name, 100), { ...done(name, 55), exerciseId: `${name}-uni`, unilateral: true }];
+    start([ex('Squat')], [...past('Presse'), ...past('Squat')]);
+    expect(charges('Squat')).toEqual(['100']);
+    rename('Squat', 'Presse');
+    expect(charges('Presse')).toEqual(['100']);
+  });
+
+  it('exercice prévu en unilatéral : reprend sa charge en unilatéral', () => {
+    start([ex('Presse', { unilateral: true })], [{ ...done('Presse', 55), unilateral: true }, done('Presse', 100, 2)]);
+    expect(charges('Presse')).toEqual(['55']);
+  });
+
   it('refermer le nom sans le changer ne réécrit rien', () => {
     start([ex('Squat')], [done('Squat', 80)]);
     const field = screen.getByLabelText(/^Poids .*, Squat \(kg\)$/);
