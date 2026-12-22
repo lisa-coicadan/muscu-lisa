@@ -4,6 +4,7 @@ import DurationWheels from './DurationWheels';
 import { currentChannel } from '@/lib/appChannel';
 import { readAppVersion } from '@/lib/appVersion';
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { comparisonKey } from '@/lib/statsPage';
 import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise, SessionCardio } from '@/lib/types';
 import { buildSessionPlan, replanExercise } from '@/lib/sessionPlan';
@@ -272,6 +273,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [restSlot, setRestSlot] = useState<HTMLElement | null>(null);
   const [emomSlot, setEmomSlot] = useState<HTMLElement | null>(null);
   // Cluster / EMOM : reps préparées en bas pour la case à venir, avant de la valider.
+  const dockActions = useRef<{ run: () => void; miss?: () => void; remove: () => void; add: () => void }>();
+  const lastPress = useRef(0);
   const [boxReps, setBoxReps] = useState<{ box: string; reps: number } | null>(null);
   // One-time "choisis tes exercices en Force" nudge (forceExerciseSelectionAcknowledged in
   // types.ts) — captured once at mount so the banner stays visible for this whole app
@@ -286,9 +289,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Cochés au départ de chaque séance (voir resetAutoTimers) ; décochables, jamais persistés.
-  const [clusterAutoTimer, setClusterAutoTimer] = useState(true);
   const [emomAutoCheck, setEmomAutoCheck] = useState(true);
-  const resetAutoTimers = () => { setClusterAutoTimer(true); setEmomAutoCheck(true); };
+  const resetAutoTimers = () => { setEmomAutoCheck(true); };
   // Mode Simple : on masque RPE, ressenti, méthodes de séance, test 1RM et deload (données gardées).
   const simple = isSimpleMode(data);
   const rpeOff = getRpeLevel(data) === 'none';
@@ -1126,17 +1128,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const restAfter = (idxs: number[], done: boolean) => {
     const key = setKey(sets[idxs[0]]);
     if (!done) {
-      if (restFor.current === key) restTimerRef.current?.stop();
+      if (restFor.current !== key) return;
+      restTimerRef.current?.stop();
       restFor.current = null;
       return;
     }
-    if (sets.every((s, i) => s.completed || idxs.includes(i))) {
+    // Un échauffement sauté ou un exercice jamais nommé ne comptent pas comme du travail restant.
+    if (sets.every((s, i) => s.completed || s.isWarmup || s.exerciseName === UNNAMED_EXERCISE || idxs.includes(i))) {
       // Plus rien à faire : le repos lancé par la série d'avant n'a plus d'objet.
       if (restFor.current) restTimerRef.current?.stop();
       restFor.current = null;
       return;
     }
-    if (!autoRest || sets[idxs[0]].isTestMax) return;
+    // Une séance remplie après coup (jour passé) n'a pas de repos à prendre.
+    if (!autoRest || sets[idxs[0]].isTestMax || (selectedDate && selectedDate !== localToday())) return;
     restFor.current = key;
     restTimerRef.current?.startWithDuration(restDuration, { quiet: true });
   };
@@ -1174,7 +1179,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     return Math.floor(position / miniSeries.length) < numSeries - 1 ? restSeries : undefined;
   };
   const restAfterBox = (ex: Exercise, index: number) => {
-    const seconds = clusterAutoTimer ? clusterRest(ex, index) : undefined;
+    const seconds = autoRest ? clusterRest(ex, index) : undefined;
     if (seconds === undefined) return;
     restFor.current = null;
     restTimerRef.current?.startWithDuration(seconds, { quiet: dockOpen });
@@ -1899,7 +1904,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     if (!selectedType) return;
     selectedType.exercises
       .filter(ex => testDaySelected[ex.id] && getTestMaxTarget(ex) !== null)
-      .forEach(ex => startTestMaxRamp(ex));
+      .forEach((ex, i) => { startTestMaxRamp(ex); if (i === 0) setOpenKey(ex.id); });
     setMode('recap');
   };
 
@@ -2540,7 +2545,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // `wholeBlock` (EMOM) : une seule note pour l'exercice, mouvement Force compris.
   // Ailleurs, un mouvement Force est noté série par série.
   // `inMenu` : la même question dans « ⋯ », tant qu'il reste des séries à valider.
-  const renderEffortPrompt = (exerciseId: string, showName = false, wholeBlock = false, inMenu = false) => {
+  const renderEffortPrompt = (exerciseId: string, showName = false, wholeBlock = false, inMenu = false, label?: string) => {
     if (rpeOff) return null;
     const own = sets
       .map((set, globalIdx) => ({ ...set, globalIdx }))
@@ -2557,6 +2562,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     return (
       <EffortPicker
         highlight={!inMenu}
+        label={label}
         exerciseName={name}
         showName={showName}
         top={top}
@@ -3553,8 +3559,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const blocks: (SingleBlock | SupersetBlock)[] = [];
   const seenSingle = new Set<string>();
   const seenSuperset = new Set<string>();
+  // Un test 1RM remplace les séries d'un des deux : l'autre garde sa propre carte en attendant.
+  const isPaired = (s: SetLog) => !!s.supersetGroupId && (['A', 'B'] as const).every(role =>
+    regularSets.some(r => r.supersetGroupId === s.supersetGroupId && r.supersetRole === role && !r.dropSetStage));
   regularSets.forEach(s => {
-    if (s.supersetGroupId) {
+    if (isPaired(s)) {
       if (seenSuperset.has(s.supersetGroupId)) return;
       seenSuperset.add(s.supersetGroupId);
       // Order-preserving (globalIdx ascending, matching `sets`) so each anchor's own drop
@@ -3646,7 +3655,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const dockRound = openUnit?.block?.kind === 'superset'
     ? openUnit.block.series[nextPosition(openUnit.block.series.map(s => [s.aIdx, ...s.aDropIdxs, s.bIdx, ...s.bDropIdxs].every(i => sets[i].completed)))]
     : undefined;
-  const dockNext = !openUnit || openUnit.kind === 'superset' ? undefined
+  const dockNext = !openUnit || openUnit.done || openUnit.kind === 'superset' ? undefined
     : dockTest ? liveIdxs[nextPosition(liveIdxs.map(i => sets[i].completed))] : nextSetOf(sets, openUnit.ids[0]);
   const lastBox = openUnit?.kind === 'cluster' ? liveIdxs.filter(i => sets[i].completed).pop() : undefined;
   const dockRest = openUnit?.kind === 'cluster' && openUnit.ex && !dockTest && lastBox !== undefined ? clusterRest(openUnit.ex, lastBox) : undefined;
@@ -3689,11 +3698,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         <RpeSlider value={sets[last].rpe} onChange={rpe => setSetField(last, { rpe })} label={`RPE en cours, ${sets[last].exerciseName}`} className="pb-2" />
       );
     }
-    if (unit.kind === 'emom') return renderEffortPrompt(unit.ids[0], false, true);
+    if (unit.kind === 'emom') return renderEffortPrompt(unit.ids[0], false, true, false, `RPE en cours, ${unit.name}`);
     return unit.ids.map(id => {
       const work = workOf(id);
+      if (!work.length) return null;
       const name = sets[work[0]].exerciseName;
-      if (!ratesSetsFor(data, name)) return <Fragment key={id}>{renderEffortPrompt(id, unit.ids.length > 1)}</Fragment>;
+      if (!ratesSetsFor(data, name)) return <Fragment key={id}>{renderEffortPrompt(id, unit.ids.length > 1, false, false, `RPE en cours, ${name}`)}</Fragment>;
       const mini = unit.kind === 'cluster' && unit.ex ? getClusterConfig(getEffectiveMethod(unit.ex) as ClusterMethod).miniSeries.length : 1;
       const rows = work.filter(i => !sets[i].dropSetStage);
       // Cluster : la note d'une série va sur sa dernière mini-série, la série entière faite.
@@ -3706,6 +3716,19 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         </div>
       );
     });
+  };
+
+  // Les boutons d'en bas changent de rôle sous le doigt (série 1, série 2, « Suivant »,
+  // « Terminer ») : un double toucher ne compte qu'une fois. Un chiffre en cours de saisie est
+  // d'abord pris en compte, l'iPhone gardant le champ actif quand on touche un bouton.
+  const press = (what: 'run' | 'miss' | 'remove' | 'add') => {
+    if (what !== 'add') {
+      if (Date.now() - lastPress.current < 500) return;
+      lastPress.current = Date.now();
+    }
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && field.closest('[data-dock]')) flushSync(() => field.blur());
+    dockActions.current?.[what]?.();
   };
 
   const renderDock = () => {
@@ -3791,10 +3814,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }
 
     const here = units.indexOf(unit);
-    const following = [...units.slice(here + 1), ...units.slice(0, here)].find(u => !u.done);
+    const following = [...units.slice(here + 1), ...units.slice(0, here)].find(u => !u.done && !u.unnamed);
     const editable = (unit.kind === 'single' || unit.kind === 'superset') && !dockTest;
     const superset = unit.block?.kind === 'superset' ? unit.block : undefined;
-    const auto = cluster ? clusterAutoTimer : autoRest;
+    dockActions.current = {
+      run: action?.run ?? (following ? () => openExercise(following.key) : requestFinish),
+      miss: action?.miss,
+      remove: () => (dockRound ? removeSupersetRound(dockRound) : setSets(prev => prev.filter((_, i) => !cascade.includes(i)))),
+      add: () => (superset ? addSupersetRound(superset) : addSetToExercise(unit.ids[0], unit.name)),
+    };
     return (
       <SessionDock open={dockOpen} onOpenChange={setDockOpen} title={emom ? 'Minute en cours' : 'Série en cours'} header={(
         <>
@@ -3805,13 +3833,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           {!finished && !superset && shown !== undefined && !dockTest && editable && dockSign(shown)}
           {editable && !finished && !(shown !== undefined && sets[shown].isWarmup) && (
             <button type="button" aria-label="Supprimer la série en cours" className={`${icon} text-muted-foreground active:text-destructive`}
-              onClick={() => (dockRound ? removeSupersetRound(dockRound) : setSets(prev => prev.filter((_, i) => !cascade.includes(i))))}>
+              onClick={() => press('remove')}>
               <Trash2 size={18} aria-hidden />
             </button>
           )}
           {editable && (
             <button type="button" aria-label="Ajouter une série à l’exercice en cours" className={`${icon} text-accent-blue`}
-              onClick={() => (superset ? addSupersetRound(superset) : addSetToExercise(unit.ids[0], unit.name))}>
+              onClick={() => press('add')}>
               <Plus size={20} aria-hidden />
             </button>
           )}
@@ -3821,24 +3849,24 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         <div className="flex gap-2 pt-1">
           {!emom && !(finished && !following) && <div ref={setRestSlot} className="min-w-0 flex-1" />}
           {action?.miss && (
-            <button type="button" onClick={action.miss} className="min-h-[52px] shrink-0 rounded-2xl bg-foreground/[0.07] px-3 text-sm font-semibold text-destructive">
+            <button type="button" onClick={() => press('miss')} className="min-h-[52px] shrink-0 rounded-2xl bg-foreground/[0.07] px-3 text-sm font-semibold text-destructive">
               {dockTest ? 'Échouée' : 'Échec'}
             </button>
           )}
           {action ? (
-            <button type="button" onClick={action.run} className={emom ? 'flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.07] text-sm font-semibold text-foreground' : main}>
+            <button type="button" onClick={() => press('run')} className={emom ? 'flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.07] text-sm font-semibold text-foreground' : main}>
               <Check size={18} className="shrink-0" aria-hidden /> <span className="min-w-0 leading-tight">{action.label}</span>
             </button>
           ) : following ? (
-            <button type="button" onClick={() => openExercise(following.key)} className={main}><span className="line-clamp-2 leading-tight">Suivant : {following.name}</span></button>
+            <button type="button" onClick={() => press('run')} className={main}><span className="line-clamp-2 leading-tight">Suivant : {following.name}</span></button>
           ) : (
-            <button type="button" onClick={requestFinish} disabled={!!finishBlock} aria-label="Finir la séance" className={main}>Terminer la séance</button>
+            <button type="button" onClick={() => press('run')} disabled={!!finishBlock} aria-label="Finir la séance" className={main}>Terminer la séance</button>
           )}
         </div>
         {!emom && !dockTest && (
           <label className="flex min-h-11 cursor-pointer items-center justify-between px-1">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Timer size={14} className="text-accent-blue" aria-hidden /> Chrono automatique</span>
-            <input type="checkbox" checked={auto} onChange={e => (cluster ? setClusterAutoTimer : setAutoRest)(e.target.checked)} className="h-5 w-5 accent-accent-blue" />
+            <input type="checkbox" checked={autoRest} onChange={e => setAutoRest(e.target.checked)} className="h-5 w-5 accent-accent-blue" />
           </label>
         )}
         </>
@@ -4164,7 +4192,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         {/* Mouvement Force : une note par série, posée sur sa dernière mini-série. */}
                         {allDone && renderSetRpeSlider(ex.name, seriesSets[seriesSets.length - 1].globalIdx, `Série ${seriesIdx + 1}`)}
                         {/* Chrono automatique décoché : le mini-repos se lance à la main. */}
-                        {!clusterAutoTimer && miniPerSeries > 1 && (
+                        {!autoRest && miniPerSeries > 1 && (
                           <button
                             onClick={() => restTimerRef.current?.startWithDuration(restMiniSeries)}
                             className="mt-1.5 w-full min-h-11 flex items-center justify-center gap-1.5 rounded-lg border border-border text-[11px] font-medium text-accent-blue active:bg-accent-blue/10"

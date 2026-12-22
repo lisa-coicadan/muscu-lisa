@@ -1,21 +1,28 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { openCard, openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise, SetLog } from '@/lib/types';
 
 beforeEach(() => { localStorage.removeItem('fitness-tracker-session-dock'); localStorage.removeItem('fitness-tracker-auto-rest'); });
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+// Un pouce normal laisse passer un instant entre deux touchers (un double toucher ne compte qu'une fois).
+let later = 0;
+beforeEach(() => { const now = Date.now; vi.spyOn(Date, 'now').mockImplementation(() => now.call(Date) + later); });
 
 const curl: Exercise = { id: 'a', name: 'Curl pupitre', sets: 3, reps: 10 };
 const press: Exercise = { id: 'b', name: 'Leg press', sets: 2, reps: 12 };
 let draft: SetLog[] = [];
-const start = (exercises: Exercise[] = [curl, press], extra: Partial<AppData> = {}) => {
-  render(<WorkoutTab data={{ ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'w', name: 'Haut', color: '0 0% 0%', exercises }], ...extra } as AppData} onSaveSession={vi.fn()}
+const start = (exercises: Exercise[] = [curl, press], extra: Partial<AppData> = {}, selectedDate?: string) => {
+  render(<WorkoutTab data={{ ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'w', name: 'Haut', color: '0 0% 0%', exercises }], ...extra } as AppData} onSaveSession={vi.fn()} selectedDate={selectedDate}
     onUpdateData={(p: Partial<AppData>) => { if (p.draftSession) draft = p.draftSession.sets; }} />);
+  if (selectedDate) fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]); // jour passé : tout est replié
   fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
 };
 const dock = () => within(screen.getByRole('region', { name: /en cours$/ }));
-const tap = (name: string | RegExp) => fireEvent.click(dock().getByRole('button', { name }));
+const quickTap = (name: string | RegExp) => fireEvent.click(dock().getByRole('button', { name }));
+const tap = (name: string | RegExp) => { later += 600; quickTap(name); };
 const resting = () => dock().queryByRole('button', { name: 'Repos en cours, régler' });
 
 describe('« Série en cours »', () => {
@@ -151,7 +158,7 @@ describe('le repos automatique', () => {
     while (dock().queryByRole('button', { name: /Valider l’échauffement/ })) tap(/Valider l’échauffement/);
     tap('Valider la série 1');
     expect(draft.every(s => s.completed)).toBe(true);
-    expect(document.querySelector('[data-timer-bubble]')?.textContent ?? '').not.toContain('1:30');
+    expect(document.body.textContent).not.toContain('1:30');
   });
 
   it('régler le repos par défaut ne coupe pas celui en cours', () => {
@@ -169,5 +176,101 @@ describe('le repos automatique', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Historique de Curl pupitre' }));
     fireEvent.click(screen.getAllByRole('button', { name: /retour/i })[0]);
     expect(resting()).not.toBeNull();
+  });
+});
+
+describe('corrections après relecture', () => {
+  const squat: Exercise = { id: 's', name: 'Squat', sets: 2, reps: 5 };
+  const pair = (first: Exercise, second: Exercise): Exercise[] =>
+    [{ ...first, sets: 2, supersetGroupId: 'g', supersetRole: 'A' }, { ...second, sets: 2, supersetGroupId: 'g', supersetRole: 'B' }];
+
+  it.each([['en premier', pair(squat, press)], ['en second', pair(press, squat)]])('test 1RM sur un exercice en superset, %s : l’autre garde ses séries, et annuler les relie', (_, exercises) => {
+    start(exercises, { forceExercises: ['Squat'] });
+    openTestDay();
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: /lancer le test/i }));
+    expect(dock().getByText('Squat')).toBeInTheDocument();
+    expect(dock().getByRole('button', { name: 'Réussie' })).toBeInTheDocument();
+    openCard('Leg press');
+    expect(dock().getByText('Série 1 sur 2')).toBeInTheDocument();
+    openCard('Squat');
+    fireEvent.click(screen.getByRole('button', { name: /Annuler le test/ }));
+    expect(screen.getByRole('button', { name: /^Délier le superset/ })).toBeInTheDocument();
+  });
+
+  it('un double toucher ne valide qu’une série', () => {
+    start();
+    tap('Valider la série 1');
+    quickTap('Valider la série 2');
+    expect(draft.filter(s => s.completed)).toHaveLength(1);
+    tap('Valider la série 2');
+    expect(draft.filter(s => s.completed)).toHaveLength(2);
+  });
+
+  it('un double toucher sur la dernière série ne termine pas la séance', () => {
+    start([{ ...curl, sets: 1 }]);
+    tap('Valider la série 1');
+    quickTap('Finir la séance');
+    expect(screen.queryByRole('button', { name: /enregistrer la séance/i })).not.toBeInTheDocument();
+  });
+
+  it('des échauffements sautés ne reviennent pas une fois l’exercice fini, ni le repos', () => {
+    start([{ ...curl, sets: 1 }]);
+    fireEvent.click(screen.getByRole('button', { name: /échauffement/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valider Série 1' }));
+    expect(dock().getByRole('button', { name: 'Finir la séance' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('1:30');
+  });
+
+  it('dévalider une autre série laisse le repos, dévalider la sienne l’arrête', () => {
+    start();
+    tap('Valider la série 1');
+    tap('Valider la série 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Série 1 validée' }));
+    expect(resting()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Série 2 validée' }));
+    expect(resting()).toBeNull();
+  });
+
+  it('un exercice ajouté sans nom n’est pas proposé ensuite', () => {
+    start([{ ...curl, sets: 1 }]);
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter un exercice/ }));
+    openCard('Curl pupitre');
+    tap('Valider la série 1');
+    expect(dock().getByRole('button', { name: 'Finir la séance' })).toBeInTheDocument();
+  });
+
+  it('un poids tapé puis validé aussitôt descend sur les séries suivantes', () => {
+    start();
+    const field = dock().getByLabelText('Poids en cours, Curl pupitre');
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '60' } });
+    tap('Valider la série 1');
+    expect(draft.slice(0, 3).map(s => s.weight)).toEqual([60, 60, 60]);
+  });
+
+  it('une séance remplie pour un jour passé ne lance pas de repos', () => {
+    start([curl], {}, '2026-01-05');
+    tap('Valider la série 1');
+    expect(resting()).toBeNull();
+  });
+
+  it('« Chrono automatique » est le même réglage pour un Cluster', () => {
+    localStorage.setItem('fitness-tracker-auto-rest', 'off');
+    start([{ id: 'c', name: 'Face pull', sets: 3, reps: 5, method: { type: 'cluster', trainingMax: 60 } } as Exercise]);
+    expect(dock().getByRole('checkbox', { name: 'Chrono automatique' })).not.toBeChecked();
+    tap('Valider le bloc 1');
+    expect(resting()).toBeNull();
+  });
+
+  it('le nouveau repos par défaut s’applique au repos suivant', () => {
+    start();
+    tap('Valider la série 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la séance' }));
+    fireEvent.click(screen.getByRole('button', { name: '15 secondes de repos en plus' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Série 1 validée' }));
+    fireEvent.click(screen.getByRole('button', { name: /minuteur/i }));
+    expect(document.querySelector('[data-timer-panel]')!.textContent).toContain('1:45');
   });
 });

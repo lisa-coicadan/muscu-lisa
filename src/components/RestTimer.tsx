@@ -134,6 +134,15 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // fresh beep right now, on the just-resumed (guaranteed-running) context, is the only
   // way to make it reliable — the normal foreground path is left alone so it doesn't
   // double up when the original scheduled beep already played on time.
+  // Repos par défaut changé pendant un repos : il s'applique au suivant.
+  const nextTotalRef = useRef<number | null>(null);
+  const backToStart = useCallback(() => {
+    const next = nextTotalRef.current ?? total;
+    nextTotalRef.current = null;
+    setTotal(next);
+    setSeconds(next);
+  }, [total]);
+
   const syncFromWallClock = useCallback((opts?: { resumed?: boolean }) => {
     if (endAtRef.current === null) return;
     // Cheap every-tick poll: getSharedAudioContext() also nudges resume() as a side
@@ -153,7 +162,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       if (replay) cancelBeep(scheduledBeepRef.current);
       scheduledBeepRef.current = [];
       setIsRunning(false);
-      setSeconds(total); // auto-reset, ready for the next rest period
+      backToStart(); // auto-reset, ready for the next rest period
       if (replay) {
         const ctx = getSharedAudioContext();
         if (ctx) scheduleBeep(ctx.currentTime);
@@ -167,7 +176,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       return;
     }
     setSeconds(remaining);
-  }, [total]);
+  }, [backToStart]);
 
   const stopAndCancel = useCallback(() => {
     cancelBeep(scheduledBeepRef.current);
@@ -179,7 +188,8 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
   useEffect(() => {
     // Régler le repos par défaut pendant un repos ne coupe pas celui en cours.
-    if (endAtRef.current !== null) return;
+    if (endAtRef.current !== null) { nextTotalRef.current = defaultSeconds; return; }
+    nextTotalRef.current = null;
     stopAndCancel();
     setTotal(defaultSeconds);
     setSeconds(defaultSeconds);
@@ -244,9 +254,9 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
   const reset = useCallback(() => {
     stopAndCancel();
-    setSeconds(total);
+    backToStart();
     setIsRunning(false);
-  }, [total, stopAndCancel]);
+  }, [backToStart, stopAndCancel]);
 
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
@@ -427,7 +437,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       aria-label={isRunning ? 'Repos en cours, régler' : `Lancer le repos, ${formatDurationLabel(fromDock)}`}
       className="flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-2xl bg-foreground/[0.07] px-3 font-mono text-base font-semibold text-accent-blue active:bg-accent-blue/20"
     >
-      <Timer size={18} aria-hidden />
+      <Timer size={18} className="shrink-0" aria-hidden />
       {isRunning ? `${mins}:${secs.toString().padStart(2, '0')}` : `${Math.floor(fromDock / 60)}:${(fromDock % 60).toString().padStart(2, '0')}`}
     </button>,
     slot,

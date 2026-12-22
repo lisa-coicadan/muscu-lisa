@@ -47,15 +47,16 @@ const SessionDock = ({ open, onOpenChange, title, header, children, footer }: Se
     };
   }, []);
 
+  const typing = keyboard > 100;
   return (
     <div
       ref={ref}
       data-dock
       className="pointer-events-none fixed inset-x-2 z-30 mx-auto max-w-lg"
-      style={{ bottom: keyboard > 100 ? keyboard + 8 : REST_BOTTOM }}
+      style={{ bottom: typing ? keyboard + 8 : REST_BOTTOM }}
     >
       {open ? (
-        <section aria-label={title} className="session-dock pointer-events-auto flex max-h-[calc(100dvh-12rem)] flex-col px-3 pb-2 pt-2">
+        <section aria-label={title} className="session-dock pointer-events-auto flex max-h-[calc(100dvh-12rem)] flex-col px-3 pb-2 pt-2" style={typing ? { maxHeight: `calc(100dvh - ${keyboard + 24}px - env(safe-area-inset-top, 0px))` } : undefined}>
           <div className="flex min-h-11 shrink-0 items-center gap-1 pb-1">
             {header}
             <button
