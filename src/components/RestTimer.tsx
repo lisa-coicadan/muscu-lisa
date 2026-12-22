@@ -546,7 +546,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
             </button>
           </div>
         </div>
-        {import.meta.env.VITE_APP_CHANNEL === 'dev' && <SoundTrial />}
+        {import.meta.env.VITE_APP_CHANNEL === 'dev' && <SoundTrial onPick={() => { stopAndCancel(); setTotal(3); setSeconds(3); beginCountdown(3); }} />}
       </div>
     </div>,
     document.body
@@ -555,14 +555,15 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
 RestTimer.displayName = 'RestTimer';
 
-// ESSAI TEMPORAIRE (Muscu DEV seulement) : 4 façons de jouer le bip, à comparer en silencieux.
-const SoundTrial = () => {
+// ESSAI TEMPORAIRE (Muscu DEV seulement) : façons de jouer le bip, à comparer en silencieux.
+// Toucher un chiffre lance aussitôt un repos de 3 s avec ce son.
+const SoundTrial = ({ onPick }: { onPick: () => void }) => {
   const [trial, setTrial] = useState(getSoundTrial);
   return (
     <div className="mt-3 flex items-center gap-1.5" aria-label="Essai du son">
       <span className="text-[11px] text-muted-foreground mr-1">Essai son</span>
       {SOUND_TRIALS.map(t => (
-        <button key={t} type="button" aria-pressed={trial === t} onClick={() => { setSoundTrial(t); setTrial(t); }}
+        <button key={t} type="button" aria-pressed={trial === t} onClick={() => { setSoundTrial(t); setTrial(t); onPick(); }}
           className={`h-11 flex-1 rounded-lg text-sm font-semibold ${trial === t ? 'bg-accent-blue text-background' : 'bg-secondary text-secondary-foreground'}`}>
           {t}
         </button>

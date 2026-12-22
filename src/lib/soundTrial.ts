@@ -1,9 +1,10 @@
 // ESSAI TEMPORAIRE, seulement dans « Muscu DEV » (22/12/2026) : chercher un bip qui sonne en mode
 // silencieux sans toucher à la musique. Hors Muscu DEV, ou sur « 1 », rien ne change.
-// 1 = bip actuel (Web Audio) · 2 = bip joué par un élément audio · 3 = élément audio + session
-// « transient » · 4 = bip actuel + piste muette jouée pendant le repos (astuce connue).
-export const SOUND_TRIAL_KEY = 'muscu-dev-essai-son-2';
-export const SOUND_TRIALS = ['1', '2', '3', '4'] as const;
+// Essai n°3 (après celui de Lisa : seul l'élément audio sonne en silencieux, mais il coupe la musique
+// et le bip était trop fort) : 1 = bip actuel (Web Audio) · 2 = élément audio, bip doux · 3 = élément
+// audio, bip doux, session « transient » demandée juste au moment du bip.
+export const SOUND_TRIAL_KEY = 'muscu-dev-essai-son-3';
+export const SOUND_TRIALS = ['1', '2', '3'] as const;
 
 const isDev = () => import.meta.env.VITE_APP_CHANNEL === 'dev';
 export const getSoundTrial = (): string => {
@@ -14,10 +15,10 @@ export const setSoundTrial = (t: string) => {
   try { localStorage.setItem(SOUND_TRIAL_KEY, t); } catch { /* ignore */ }
 };
 
-// Fichier WAV fabriqué ici (8 bits, mono) : 3 impulsions carrées à 1760 Hz, ou du silence.
+// Fichier WAV fabriqué ici (8 bits, mono) : 2 bips doux (sinus 1000 Hz, volume réduit), ou du silence.
 const wav = (silent: boolean): string => {
   const rate = 22050;
-  const secs = silent ? 1 : 0.75;
+  const secs = silent ? 1 : 0.5;
   const n = Math.floor(rate * secs);
   const buf = new Uint8Array(44 + n);
   const dv = new DataView(buf.buffer);
@@ -28,8 +29,9 @@ const wav = (silent: boolean): string => {
   str(36, 'data'); dv.setUint32(40, n, true);
   for (let i = 0; i < n; i++) {
     const t = i / rate;
-    const on = !silent && (t % 0.25) < 0.15;
-    buf[44 + i] = on ? (Math.floor(t * 1760 * 2) % 2 ? 230 : 26) : 128;
+    const local = t % 0.25;
+    const env = !silent && local < 0.15 ? Math.min(1, local / 0.01, (0.15 - local) / 0.02) : 0;
+    buf[44 + i] = Math.round(128 + 45 * env * Math.sin(2 * Math.PI * 1000 * t));
   }
   let bin = '';
   buf.forEach(b => { bin += String.fromCharCode(b); });
@@ -55,7 +57,7 @@ export const trialUsesElement = () => ['2', '3'].includes(getSoundTrial());
 export const trialOnStart = () => {
   const t = getSoundTrial();
   if (t === '1') return;
-  setSession(t === '3' ? 'transient' : 'auto');
+  setSession('auto');
   if (t === '2' || t === '3') {
     beepEl ??= new Audio(wav(false));
     const el = beepEl;
@@ -72,7 +74,12 @@ export const trialOnStart = () => {
 /** Fin du repos. */
 export const trialOnEnd = () => {
   const t = getSoundTrial();
-  if ((t === '2' || t === '3') && beepEl) { beepEl.currentTime = 0; beepEl.muted = false; beepEl.play().catch(() => {}); }
+  if (t === '3') setSession('transient');
+  if ((t === '2' || t === '3') && beepEl) {
+    beepEl.currentTime = 0; beepEl.muted = false;
+    beepEl.play().catch(() => {});
+    if (t === '3') setTimeout(() => setSession('auto'), 1500);
+  }
   if (t === '4') setTimeout(trialStop, 2000);
 };
 
