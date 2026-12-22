@@ -1,5 +1,6 @@
 // Abonnement de cet appareil aux notifications. La clé ci-dessous est la clé PUBLIQUE ; la privée est un secret Supabase.
 import { currentChannel } from '@/lib/appChannel';
+import { withTimeout } from './withTimeout';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const VAPID_PUBLIC = currentChannel() === 'dev'
@@ -14,6 +15,17 @@ export async function pushState(): Promise<PushState> {
   if (Notification.permission === 'denied') return 'denied';
   const reg = await navigator.serviceWorker.getRegistration();
   return Notification.permission === 'granted' && (await reg?.pushManager.getSubscription()) ? 'on' : 'off';
+}
+
+/** Cet appareil ne reçoit plus rien (déconnexion). Jamais bloquant : 3 secondes au plus. */
+export async function disablePush(): Promise<void> {
+  if (!supported()) return;
+  try {
+    await withTimeout((async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      await (await reg?.pushManager.getSubscription())?.unsubscribe();
+    })(), 3000);
+  } catch { /* le téléphone est vidé quand même */ }
 }
 
 /** À appeler depuis un appui : l'iPhone n'ouvre sa question qu'à ce moment-là. */

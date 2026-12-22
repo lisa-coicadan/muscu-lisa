@@ -159,6 +159,7 @@ export interface SetLog {
   // Séance en cours seulement (retirés à l'enregistrement) : saisi à la main, plus recalculé.
   manualWeight?: boolean;
   manualReps?: boolean;
+  trueMax?: boolean; // confirmé comme vrai 1RM : entre dans l'historique à l'enregistrement de la séance
   amrap?: boolean; // "as many reps as possible" — no pre-filled target, she logs whatever she actually got
   // Fields below are only ever set by the "Tester un 1RM" ramp (see src/lib/oneRepMaxTest.ts)
   // — a dedicated PR-testing flow, distinct from the normal per-exercise RPE
@@ -279,6 +280,9 @@ export interface DraftSession {
   exerciseDifficulty?: Record<string, number>;
   plan?: PlannedExercise[];
   cardio?: SessionCardio[];
+  /** Choix faits pour cette séance seulement (Cluster, EMOM, Normal ; matériel, unilatéral), par exercice. */
+  methodOverrides?: Record<string, 'default' | 'none' | 'cluster' | 'emom'>;
+  tagOverrides?: Record<string, { equipment?: ExerciseEquipment; unilateral?: boolean }>;
 }
 
 // @deprecated legacy global 5/3/1 config, replaced by Exercise.method. Kept only so

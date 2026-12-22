@@ -117,7 +117,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
   const [menu, setMenu] = useState<string | null>(null);
   const [submenu, setSubmenu] = useState<'method' | 'superset' | null>(null);
   const [methodOpen, setMethodOpen] = useState<string | null>(null);
-  const [removed, setRemoved] = useState<{ previous: WorkoutType[]; name: string } | null>(null);
+  const [removed, setRemoved] = useState<{ type: WorkoutType; index: number; name: string } | null>(null);
   const removedTimer = useRef<ReturnType<typeof setTimeout>>();
   const [confirm, setConfirm] = useState<{ title: string; message: string; label: string; run: () => void } | null>(null);
   // Méthode qu'on vient d'ajouter et pas encore validée : fermer sans valider l'annule.
@@ -252,7 +252,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                     className={`${menuItem} text-destructive font-bold`}
                     onClick={() => {
                       openMenu(null);
-                      setRemoved({ previous: workoutTypes, name });
+                      setRemoved({ type, index: ti, name });
                       onChange(workoutTypes.filter((_, i) => i !== ti));
                       clearTimeout(removedTimer.current);
                       removedTimer.current = setTimeout(() => setRemoved(null), 6000);
@@ -314,7 +314,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
       <UndoToast
         open={!!removed}
         message={`Séance ${removed?.name ?? ''} supprimée`}
-        onUndo={() => { if (removed) onChange(removed.previous); clearTimeout(removedTimer.current); setRemoved(null); }}
+        onUndo={() => { if (removed && !workoutTypes.some(t => t.id === removed.type.id)) onChange([...workoutTypes.slice(0, removed.index), removed.type, ...workoutTypes.slice(removed.index)]); clearTimeout(removedTimer.current); setRemoved(null); }}
       />
       {confirm && (
         <div className="fixed inset-0 z-[70] bg-black/70 flex items-center justify-center p-6 animate-fade-in" role="alertdialog" aria-label={confirm.title}>

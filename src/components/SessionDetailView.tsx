@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { trackUsage } from '@/lib/usageLog';
 import SkippedWork from './SkippedWork';
 import SessionCardioLines from './SessionCardioLines';
@@ -137,6 +138,16 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       map[s.exerciseName].push(s);
     });
     return Object.entries(map);
+  };
+
+  // En modification, un exercice ajouté garde sa propre carte : taper « Curl marteau » ne le range pas dans « Curl » en route.
+  const groupEditSets = (sets: SetLog[]): [string, SetLog[]][] => {
+    const map = new Map<string, SetLog[]>();
+    sets.forEach(s => {
+      const key = s.exerciseId.startsWith('edit-') ? s.exerciseId : `nom:${s.exerciseName}`;
+      map.set(key, [...(map.get(key) ?? []), s]);
+    });
+    return [...map.values()].map(group => [group[0].exerciseName, group]);
   };
 
   const groupedExercises = useMemo(() => groupSets(completedSets), [completedSets]);
@@ -393,7 +404,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
 
   // =========== EDIT LAYER (page qui arrive par-dessus le récap) ===========
   const editLayer = editing ? (() => {
-    const editGrouped = groupSets(editSets);
+    const editGrouped = groupEditSets(editSets);
     const currentSnapshot = JSON.stringify({ editSets, editDuration, editCardio, editMood, editDifficulty, editNotes, editDate, editExerciseDifficulty, editMethods, editMethodSettings });
     const dirty = currentSnapshot !== editInitial.current;
     const requestCancel = () => { if (dirty) setConfirmLeaveEdit(true); else cancelEdit(); };
@@ -447,7 +458,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
             type="date"
             aria-label="Date"
             value={editDate}
-            max={new Date().toISOString().split('T')[0]}
+            max={localToday()}
             onChange={e => e.target.value && setEditDate(e.target.value)}
             className="pj-datein"
           />

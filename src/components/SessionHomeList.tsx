@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { PlannedSession, SessionLog, WorkoutType } from '@/lib/types';
@@ -22,7 +23,7 @@ const press = 'transition-transform active:scale-[0.98]';
 // Une seule séance ouverte à la fois : celle prévue, sinon la plus ancienne. En saisie pour
 // une date passée, tout reste replié. L'ordre ne change pas quand on en ouvre une autre.
 const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, deloadIds, onStart, onStartCardio }: Props) => {
-  const today = new Date().toISOString().split('T')[0];
+  const today = localToday();
   const plan = pastDate ? undefined : plannedToday;
   const cardio = plan?.cardio;
   const planned = types.find(t => t.id === plan?.workoutTypeId);

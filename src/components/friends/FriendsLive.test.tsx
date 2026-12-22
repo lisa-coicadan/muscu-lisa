@@ -101,6 +101,21 @@ describe('en direct', () => {
     expect(watch).toHaveBeenCalledTimes(2);
   });
 
+  it('commentaire parti mais relecture ratée : pas d’erreur, donc pas de doublon', async () => {
+    let down = false;
+    const comment = vi.fn(async () => { down = true; });
+    const service = fake({ load: async () => { if (down) throw new Error('réseau'); return post([]); } });
+    service.actions.comment = comment;
+    view(service);
+    fireEvent.click((await screen.findAllByRole('button', { name: /omment/ }))[0]);
+    fireEvent.change(await screen.findByLabelText('Commentaire'), { target: { value: 'Bravo' } });
+    fireEvent.click(screen.getByRole('button', { name: /Envoyer/ }));
+    await act(async () => {}); await act(async () => {});
+    expect(comment).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/pas parti|échou|réessaie/i)).not.toBeInTheDocument();
+  });
+
   it('réglage de notification changé pendant une lecture : l’interrupteur ne revient pas en arrière', async () => {
     const on = { ...model, prefs: { requests: true, likes: true, comments: true, motivation: true } };
     const answers: ((m: SocialModel) => void)[] = [];

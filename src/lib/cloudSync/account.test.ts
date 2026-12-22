@@ -150,7 +150,7 @@ describe('service de compte', () => {
     const { client } = fakeClient();
     const backing = new Map<string, string>();
     const storage = { getItem: (k: string) => backing.get(k) ?? null, setItem: (k: string, v: string) => { backing.set(k, v); } };
-    const fetchMock = vi.fn(async () => new Response(null, { status: 201, headers: { 'content-range': '*/0' } }));
+    const fetchMock = vi.fn(async () => new Response('[]', { status: 201, headers: { 'content-range': '*/0' } }));
     vi.stubGlobal('fetch', fetchMock);
     try {
       const svc = make(client, storage);
@@ -174,7 +174,7 @@ describe('service de compte', () => {
       active++; maxActive = Math.max(maxActive, active);
       await new Promise((r) => setTimeout(r, 5));
       active--;
-      return new Response(null, { status: 201, headers: { 'content-range': String(url).includes('cardio') ? '*/0' : '*/1' } });
+      return new Response('[]', { status: 201, headers: { 'content-range': String(url).includes('cardio') ? '*/0' : '*/1' } });
     });
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -191,7 +191,7 @@ describe('service de compte', () => {
   });
   it('écart avec le cloud : le nombre du téléphone est noté, pas la date de sauvegarde', async () => {
     const { client, updates } = fakeClient();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 201, headers: { 'content-range': '*/5' } })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { status: 201, headers: { 'content-range': '*/5' } })));
     try {
       await make(client, { getItem: () => null, setItem: () => {} }).sync({ ...DEFAULT_APP_DATA, sessions: [{ id: 's1', date: '2026-11-01', workoutTypeId: 't', workoutTypeName: 'Push', sets: [], startTime: 1 }] });
       expect(updates).toEqual([{ declared_session_count: 1, app_version: '1.99' }]);

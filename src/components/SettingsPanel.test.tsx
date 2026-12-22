@@ -438,3 +438,19 @@ describe('Réglages — deload en pause sur la version de tout le monde', () => 
     expect(screen.getByText(/Pas besoin de deload/)).toBeInTheDocument();
   });
 });
+
+describe('Réinitialiser l’app', () => {
+  it('efface tout, y compris le sexe, le mode et les anciens objectifs', () => {
+    const full = { ...data, gender: 'F', experienceMode: 'simple', weeklyGoalHistory: [{ from: '2026-01-01', goal: 4 }] } as unknown as AppData;
+    const onUpdateData = vi.fn();
+    localStorage.setItem('fitness-tracker-cloud-sync-lea', '{}');
+    render(<SettingsPanel data={full} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    advanced();
+    if (!screen.queryByRole('button', { name: /Réinitialiser l'app/ })) row(/Sauvegarde/);
+    row(/Réinitialiser l'app/);
+    fireEvent.click(screen.getByRole('button', { name: 'Réinitialiser' }));
+    const after = { ...full, ...onUpdateData.mock.calls[0][0] };
+    expect(after).toMatchObject({ gender: undefined, experienceMode: undefined, weeklyGoalHistory: undefined, sessions: [], workoutTypes: [] });
+    expect(localStorage.getItem('fitness-tracker-cloud-sync-lea')).toBeNull();
+  });
+});

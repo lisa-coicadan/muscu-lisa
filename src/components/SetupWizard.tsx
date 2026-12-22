@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { useState, useRef, useLayoutEffect } from 'react';
 import { getDropSetConfig } from '@/lib/dropset';
 import { AppData, WorkoutType, Exercise, ExerciseMethod, FiveThreeOneMethod, ClusterMethod, EMOMMethod, WORKOUT_COLORS, Gender } from '@/lib/types';
@@ -332,7 +333,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
     if (gender) partial.gender = gender;
     const weight = parseDecimalInput(bodyWeight);
     if (weight !== null && weight > 0) {
-      partial.bodyWeightLogs = [{ date: new Date().toISOString().split('T')[0], weight }];
+      partial.bodyWeightLogs = [{ date: localToday(), weight }];
     }
     onComplete(partial);
   };

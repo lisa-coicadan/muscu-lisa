@@ -83,7 +83,9 @@ export function createAutoSync(deps: AutoSyncDeps) {
       const before = state;
       set('syncing');
       const r = await service.sync(data, { isDemo: false });
-      if (r.status === 'ok' && r.verification?.match) {
+      // Le compte peut avoir plus de séances que ce téléphone (ajoutées sur un autre appareil) : tout est bien parti.
+      const v = r.verification;
+      if (r.status === 'ok' && v && v.remote.sessions >= v.local.sessions && v.remote.cardio >= v.local.cardio) {
         failures = 0;
         const sentSomething = r.sent.sessions + r.sent.cardio + r.deleted.sessions + r.deleted.cardio > 0 || r.sent.settings;
         set(sentSomething || before === 'waiting' || before === 'attention' ? 'saved' : 'idle');

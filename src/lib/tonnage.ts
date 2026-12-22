@@ -19,6 +19,11 @@ export function resolveBodyWeightAtDate(logs: BodyWeightLog[] | undefined, date:
   return (best ?? sorted[0]).weight;
 }
 
+// La dernière pesée ; deux le même jour : la dernière saisie.
+export function latestBodyWeightLog(logs: BodyWeightLog[] | undefined): BodyWeightLog | undefined {
+  return (logs ?? []).reduce<BodyWeightLog | undefined>((a, b) => (a && a.date > b.date ? a : b), undefined);
+}
+
 // Real kg moved for one set. For tractions/dips/pompes, `weight` is logged as an addition
 // to (or, negative, an assistance against) bodyweight rather than the total load — see
 // bodyweightTonnageFraction — so the effective load is bodyweight*fraction + weight,

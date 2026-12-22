@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppData, SessionLog } from '@/lib/types';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents } from '@/lib/exerciseNormalize';
-import { resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { Trophy, Scale, Crown, Search, X } from 'lucide-react';
@@ -161,7 +161,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     return map;
   }, [data.trueOneRepMaxes]);
 
-  const latestBodyWeight = (data.bodyWeightLogs || []).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const latestBodyWeight = latestBodyWeightLog(data.bodyWeightLogs);
 
   const noData = data.sessions.length === 0 && !data.cardioSessions?.length;
   const simple = isSimpleMode(data);

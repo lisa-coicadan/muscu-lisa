@@ -62,6 +62,10 @@ export function createRestTransport(opts: RestTransportOptions): CloudTransport 
     async upsertSettings(row: SettingsRow) {
       await request('POST', 'app_settings?on_conflict=user_id', withUser([row]), upsertHeaders);
     },
+    async readSettings() {
+      const rows = (await (await request('GET', `app_settings?select=data&user_id=eq.${opts.userId}`)).json()) as { data: Record<string, unknown> | null }[];
+      return rows[0]?.data ?? null;
+    },
     async markDeleted(kind: SyncKind, ids: string[], deletedAt: string) {
       const table = kind === 'sessions' ? 'sessions' : 'cardio_sessions';
       for (let i = 0; i < ids.length; i += DELETE_BATCH) {

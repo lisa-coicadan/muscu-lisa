@@ -1,3 +1,4 @@
+import { todayUtc } from './today';
 import { AppData } from './types';
 
 const REMINDER_INTERVAL_DAYS = 21;
@@ -23,7 +24,7 @@ function daysBetween(fromISO: string, toDate: Date): number {
 
 export function shouldShowBodyweightReminder(
   data: Pick<AppData, 'bodyWeightLogs' | 'bodyweightReminderSnoozedUntil'>,
-  now = new Date()
+  now = todayUtc()
 ): boolean {
   const todayISO = toISODate(now);
   if (data.bodyweightReminderSnoozedUntil && data.bodyweightReminderSnoozedUntil > todayISO) {
@@ -35,7 +36,7 @@ export function shouldShowBodyweightReminder(
   return daysBetween(latest.date, now) >= REMINDER_INTERVAL_DAYS;
 }
 
-export function buildBodyweightReminderSnoozePatch(now = new Date()): Pick<AppData, 'bodyweightReminderSnoozedUntil'> {
+export function buildBodyweightReminderSnoozePatch(now = todayUtc()): Pick<AppData, 'bodyweightReminderSnoozedUntil'> {
   const snoozeDate = new Date(now);
   snoozeDate.setDate(snoozeDate.getDate() + SNOOZE_DAYS);
   return { bodyweightReminderSnoozedUntil: toISODate(snoozeDate) };
@@ -44,7 +45,7 @@ export function buildBodyweightReminderSnoozePatch(now = new Date()): Pick<AppDa
 // "Dernier : X kg" caption in Réglages — precise enough to be useful (days under a week,
 // weeks+days up to a month) without turning into visual noise once it's been a while (past
 // ~4 weeks, day-level precision stops being meaningful and just clutters the label).
-export function formatDaysSince(dateISO: string, now = new Date()): string {
+export function formatDaysSince(dateISO: string, now = todayUtc()): string {
   const days = daysBetween(dateISO, now);
   if (days <= 0) return 'aujourd\'hui';
   if (days === 1) return 'hier';

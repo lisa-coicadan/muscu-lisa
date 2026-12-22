@@ -5,7 +5,7 @@ import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } f
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
 import { FREE_SESSION, isFreeSession } from './freeSession';
 import { formatWeightDisplay, isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
-import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
+import { computeBodyweightAdjustedE1RM, computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate } from './tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
 import { calculatePaceMinPerKm } from './cardio';
 import { goalForWeek } from './goalHistory';
@@ -23,8 +23,8 @@ export const addDays = (d: string, n: number) => {
   return iso(x);
 };
 export const mondayOf = (d: string) => addDays(d, -((toUtc(d).getUTCDay() + 6) % 7));
-export const todayIso = (now: Date = new Date()) =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+import { todayIso } from './today';
+export { todayIso };
 export const shortDate = (d: string) =>
   toUtc(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -170,7 +170,7 @@ export function forceHistory(data: AppData, movement: string, bodyWeight?: numbe
 // rapportée au dernier poids de corps).
 export function movementLevel(data: AppData, movement: string): LevelKey | null {
   if (!data.gender || !STANDARD_MOVEMENTS.includes(movement as StandardMovement)) return null;
-  const latest = [...(data.bodyWeightLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const latest = latestBodyWeightLog(data.bodyWeightLogs);
   if (!latest) return null;
   let best = -Infinity; // 0 ou négatif = au poids du corps / assisté, ça compte
   data.sessions.forEach(session => {
@@ -332,6 +332,7 @@ export function cardioStats<T extends CardioSession>(sessions: T[], filter: Card
 
 // Une barre par jour sur la semaine en cours, sinon une par semaine (semaines vides comprises).
 export function bucketByDayOrWeek<T extends { date: string }>(items: T[], value: (item: T) => number, period: Period, today: string) {
+  items = items.filter(i => i.date); // une activité sans date (ancien défaut) ne doit pas faire planter la page
   const start = periodStart(period, today) ?? [...items].map(i => i.date).sort()[0] ?? today;
   const first = period === 'week' ? start : mondayOf(start);
   const step = period === 'week' ? 1 : 7;

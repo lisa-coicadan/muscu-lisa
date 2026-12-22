@@ -37,6 +37,10 @@ describe('classement entre amis', () => {
   });
 });
 
+it('défi du mois : pas encore dans le classement, la page s’affiche quand même', () => {
+  expect(myChallenge(week, 'Inconnue').title).toBe('Pas encore de séance');
+});
+
 describe('petites règles de l’onglet Amis', () => {
   it('ancienneté lisible', () => {
     const now = 1_000_000_000_000;

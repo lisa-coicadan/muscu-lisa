@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
 import { programDates, programSummary, programTrends, programCycles, reviewProgram, suggestReps, daysSince, REVIEW_AFTER_DAYS, ReviewItem } from '@/lib/programReview';
@@ -14,7 +15,7 @@ import SwipeBackScreen from './SwipeBackScreen';
 // « Oui, je l'ajuste à partir du bilan » n'est pas terminé : réservé à « Muscu DEV ».
 const cycles = (n: number) => `${n} cycle${n > 1 ? 's' : ''}`;
 const reviewEnabled = () => currentChannel() === 'dev' || import.meta.env.DEV;
-const today = () => new Date().toISOString().split('T')[0];
+const today = () => localToday();
 const month = (date?: string) => (date ? new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '');
 const cta = 'w-full btn-neon touch-target rounded-2xl font-bold py-3 disabled:opacity-40';
 const ghost = 'w-full touch-target rounded-2xl bg-secondary font-bold text-sm py-3';

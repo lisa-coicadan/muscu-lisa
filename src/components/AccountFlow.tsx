@@ -16,8 +16,10 @@ import { currentChannel } from '@/lib/appChannel';
 import { readAppVersion } from '@/lib/appVersion';
 import { forceUpdate } from '@/lib/forceUpdate';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
+import { belongsToAnotherAccount } from '@/lib/cloudSync/syncState';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
+  OTHER_ACCOUNT,
   CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type SignupErrors,
 } from '@/lib/cloudSync/account';
@@ -414,6 +416,15 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   }
 
   // ───── Actions ─────
+  // Les séances de ce téléphone viennent d'un autre compte : on ne reste pas connecté, rien ne se mélange.
+  const refuseOtherAccount = async (s: AccountSession | null): Promise<boolean> => {
+    if (!s || !content || !belongsToAnotherAccount(s.userId)) return false;
+    await svc.signOut();
+    known = null; setSession(null); setPassword(''); reset('login');
+    setMessage(errMsg({ ok: false, ...OTHER_ACCOUNT }));
+    return true;
+  };
+
   const doSignup = () => guarded(async () => {
     const errs = validateSignup({ email, password, pseudo: signupPseudo, consent });
     setErrors(errs);
@@ -440,6 +451,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const r = await svc.verifySignupCode(email, code);
     if (!r.ok) { setMessage(errMsg(r)); return; }
     const s = await svc.getSession();
+    if (await refuseOtherAccount(s)) return;
     setSession(s);
     // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
     if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
@@ -458,6 +470,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const r = await svc.signIn(email, password);
     if (!r.ok) { setMessage(errMsg(r)); return; }
     const s = await svc.getSession();
+    if (await refuseOtherAccount(s)) return;
     setSession(s);
     const p = await svc.getProfile();
     if (!p.ok) { setMessage(errMsg(p)); return; }
@@ -486,6 +499,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const r = await svc.setNewPassword(password);
     if (!r.ok) { setMessage(errMsg(r)); return; }
     const s = await svc.getSession();
+    if (await refuseOtherAccount(s)) return;
     setSession(s);
     const p = await svc.getProfile();
     if (p.ok && p.value?.consentVersion) {

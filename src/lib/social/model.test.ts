@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { monthProgress, type Stats } from './model';
+import { monthProgress, periodsBack, type SocialModel, type Stats } from './model';
 
 const stats = (over: Partial<Stats>): Stats => ({ muscuGoal: 4, cardioGoal: 2, sessions: 0, tonnage: 0, distanceKm: 0, done: [], pins: [], ...over });
 const now = new Date(2026, 11, 20, 12);
@@ -20,5 +20,16 @@ describe('monthProgress : objectif du mois d’un ami, comme dans le Calendrier'
 
   it('rien quand la personne n’a aucun objectif', () => {
     expect(monthProgress(stats({ muscuGoal: 0, cardioGoal: 0 }), now)).toBeNull();
+  });
+});
+
+describe('classement : jusqu’où remonter', () => {
+  const avec = (mine: string[]): SocialModel => ({ me: 'moi', posts: [], notes: [], people: [
+    { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me', stats: stats({ done: mine.map((d) => ({ d, k: 'm' as const })) }) },
+    { id: 'a', name: 'Alix', friendCount: 1, relation: 'friend', stats: stats({ done: [{ d: '2026-01-05', k: 'm' }] }) },
+  ] });
+  it('jamais avant mon arrivée, même si mes amis étaient déjà là', () => {
+    expect(periodsBack(avec([]), 'month', now)).toBe(0);
+    expect(periodsBack(avec(['2026-11-03']), 'month', now)).toBe(1);
   });
 });

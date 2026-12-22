@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { cardioGoalDates, cardioPhrase, includedCardio } from '@/lib/sessionCardio';
 import { MACHINE_ICONS } from './SessionCardioSheet';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -84,7 +85,8 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   const saveCardioEdit = () => {
     if (!editingCardio || !cardioDraft) return;
     const durationMinutes = (parseInt(cardioDraft.durationMin, 10) || 0) + (parseInt(cardioDraft.durationSec, 10) || 0) / 60;
-    if (durationMinutes <= 0) return;
+    // Jamais d'activité sans date : elle disparaîtrait du calendrier.
+    if (durationMinutes <= 0 || !cardioDraft.date) return;
     const distanceRaw = cardioDraft.distance.trim() === '' ? undefined : parseFloat(cardioDraft.distance) || undefined;
     const distanceKm = distanceRaw === undefined ? undefined : cardioDraft.activityType === 'Natation' ? distanceRaw / 1000 : distanceRaw;
     onUpdateCardioSession?.({
@@ -203,14 +205,14 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   const monthDone = data.sessions.filter(s => s.date.startsWith(monthKey)).length
     + cardioDates.filter(date => date.startsWith(monthKey)).length;
   // Prévues et pas encore faites : crans cerclés de vert, hors pourcentage.
-  const monthPlanned = (data.plannedSessions || []).filter(p => p.date.startsWith(monthKey) && p.date >= new Date().toISOString().split('T')[0]).length;
+  const monthPlanned = (data.plannedSessions || []).filter(p => p.date.startsWith(monthKey) && p.date >= localToday()).length;
   const monthTarget = monthGoal(data.weeklyGoal, cardioWeeklyGoal, year, month);
 
   const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1));
   const monthName = currentMonth.toLocaleString('fr-FR', { month: 'long', year: 'numeric' });
   const weekdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-  const today = new Date().toISOString().split('T')[0];
+  const today = localToday();
 
   // Every day click opens the day sheet
   const handleDayClick = (dateStr: string) => {
@@ -251,6 +253,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
         key={date}
         date={date}
         today={today}
+        alreadyTrained={!!(sessionsByDate[date]?.length || cardioByDate[date]?.length)}
         workoutTypes={activeWorkoutTypes}
         planned={planned}
         plannedName={data.workoutTypes.find(t => t.id === planned?.workoutTypeId)?.name}
@@ -400,7 +403,14 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               <label className="text-xs text-muted-foreground mb-1.5 block">Type d'activité</label>
               <select
                 value={cardioDraft.activityType}
-                onChange={e => setCardioDraft({ ...cardioDraft, activityType: e.target.value as CardioActivityType })}
+                onChange={e => {
+                  const activityType = e.target.value as CardioActivityType;
+                  // La natation se saisit en mètres, le reste en kilomètres : la distance suit.
+                  const wasSwim = cardioDraft.activityType === 'Natation', swim = activityType === 'Natation';
+                  const n = parseFloat(cardioDraft.distance);
+                  const distance = wasSwim === swim || !n ? cardioDraft.distance : String(swim ? Math.round(n * 1000) : n / 1000);
+                  setCardioDraft({ ...cardioDraft, activityType, distance });
+                }}
                 className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none mb-3"
               >
                 {CARDIO_ACTIVITY_TYPES.map(({ type }) => (
@@ -420,7 +430,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               <input
                 type="date"
                 value={cardioDraft.date}
-                onChange={e => setCardioDraft({ ...cardioDraft, date: e.target.value })}
+                onChange={e => e.target.value && setCardioDraft({ ...cardioDraft, date: e.target.value })}
                 className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none mb-3"
               />
 

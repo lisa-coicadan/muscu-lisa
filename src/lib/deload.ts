@@ -1,3 +1,4 @@
+import { todayUtc } from './today';
 import { AppData, DeloadIntensity, DeloadState, DeloadType, SessionLog, WorkoutType } from './types';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { roundWeightSmart } from './weightRounding';
@@ -6,7 +7,7 @@ import { isWeakSession } from './feeling';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // SessionLog.date strings are written elsewhere in the app via
-// `new Date().toISOString().split('T')[0]` (a UTC calendar date) — parsed back here with a
+// todayIso() (the phone's local calendar date, see today.ts) — parsed back here with a
 // 'Z' suffix (UTC) rather than local time, and all arithmetic below stays UTC-based (getUTC*/
 // setUTC*), so a date string round-trips to itself regardless of the machine's own
 // timezone. Mixing local-time parsing with UTC serialization here would silently shift
@@ -165,7 +166,7 @@ function getDeloadSinceDate(data: AppData, now: Date): string | undefined {
   return lastCompleted;
 }
 
-export function evaluateDeloadCriteria(data: AppData, now: Date = new Date()): DeloadCriteria {
+export function evaluateDeloadCriteria(data: AppData, now: Date = todayUtc()): DeloadCriteria {
   const sinceDate = getDeloadSinceDate(data, now);
   const timeWeeks = getConsecutiveTrainingWeeks(data.sessions, sinceDate);
   const time = timeWeeks >= 4;
@@ -199,7 +200,7 @@ export function evaluateDeloadCriteria(data: AppData, now: Date = new Date()): D
 // criterion alone is preventive, so it's preferably held back to land on the 5/3/1
 // program's own deload week (week 4) when one is running and not yet there — but never
 // held back indefinitely: past 5 weeks since the last deload it fires regardless.
-export function shouldShowDeloadRecommendation(data: AppData, now: Date = new Date()): { show: boolean; criteria: DeloadCriteria } {
+export function shouldShowDeloadRecommendation(data: AppData, now: Date = todayUtc()): { show: boolean; criteria: DeloadCriteria } {
   const criteria = evaluateDeloadCriteria(data, now);
   if (!isDeloadAvailable()) return { show: false, criteria };
   if (getActiveDeload(data, now)) return { show: false, criteria };
@@ -296,7 +297,7 @@ export function buildDeloadAcceptPatch(
   data: AppData,
   type: DeloadType,
   intensity: DeloadIntensity,
-  now: Date = new Date()
+  now: Date = todayUtc()
 ): { deload: DeloadState } {
   const pendingWorkoutTypeIds = getDeloadTargetWorkoutTypes(data).map(t => t.id);
 
@@ -308,7 +309,7 @@ export function buildDeloadAcceptPatch(
   };
 }
 
-export function buildDeloadDismissPatch(data: AppData, now: Date = new Date()): DeloadState {
+export function buildDeloadDismissPatch(data: AppData, now: Date = todayUtc()): DeloadState {
   const dismissedUntil = new Date(now.getTime() + 7 * DAY_MS);
   return { ...data.deload, dismissedUntil: toISODate(dismissedUntil) };
 }
@@ -320,7 +321,7 @@ export function buildDeloadDismissPatch(data: AppData, now: Date = new Date()): 
 // (buildDeloadDismissPatch above), which only snoozes the banner for 7 days without
 // resetting the streak, so the recommendation reappears with the same (or a bigger) week
 // count once the snooze expires.
-export function buildDeloadSkipPatch(data: AppData, now: Date = new Date()): DeloadState {
+export function buildDeloadSkipPatch(data: AppData, now: Date = todayUtc()): DeloadState {
   return { ...data.deload, active: undefined, dismissedUntil: undefined, lastDeloadCompletedAt: toISODate(now) };
 }
 
@@ -332,7 +333,7 @@ export function buildManualDeloadPatch(
   type: DeloadType,
   intensity: DeloadIntensity,
   days: number,
-  now: Date = new Date()
+  now: Date = todayUtc()
 ): { deload: DeloadState } {
   const pendingWorkoutTypeIds = getDeloadTargetWorkoutTypes(data).map(t => t.id);
   const expiresAt = toISODate(new Date(now.getTime() + Math.max(1, days) * DAY_MS - DAY_MS));
@@ -362,7 +363,7 @@ export function buildDeloadDeactivatePatch(data: AppData): DeloadState {
 // « Muscu DEV » le temps d'être retravaillé. Sans valeur de canal (tests), il est disponible.
 export const isDeloadAvailable = (): boolean => import.meta.env.VITE_APP_CHANNEL !== 'prod';
 
-export function getActiveDeload(data: AppData, now: Date = new Date()): DeloadState['active'] | undefined {
+export function getActiveDeload(data: AppData, now: Date = todayUtc()): DeloadState['active'] | undefined {
   if (!isDeloadAvailable()) return undefined;
   const active = data.deload?.active;
   if (!active) return undefined;
@@ -379,7 +380,7 @@ export function getActiveDeload(data: AppData, now: Date = new Date()): DeloadSt
 export function consumeDeloadOnSessionSave(
   data: AppData,
   workoutTypeId: string,
-  now: Date = new Date()
+  now: Date = todayUtc()
 ): { deload: DeloadState | undefined; wasDeload: boolean } {
   const active = data.deload?.active;
   if (!active || !active.pendingWorkoutTypeIds.includes(workoutTypeId)) {
@@ -409,7 +410,7 @@ export function consumeDeloadOnSessionSave(
 // getDeloadSinceDate's live fallback above, which only patches the read side). Call this on
 // EVERY session save, regardless of that session's own workout type, so an expired-but-never-
 // consumed manual deload still gets properly closed out for good.
-export function reconcileExpiredDeload(data: AppData, now: Date = new Date()): DeloadState | undefined {
+export function reconcileExpiredDeload(data: AppData, now: Date = todayUtc()): DeloadState | undefined {
   const active = data.deload?.active;
   if (!active?.expiresAt || toISODate(now) <= active.expiresAt) return undefined;
   return { ...data.deload, active: undefined, lastDeloadCompletedAt: toISODate(now) };

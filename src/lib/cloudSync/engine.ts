@@ -1,6 +1,7 @@
 import type { AppData } from '../types';
 import { fingerprint } from './fingerprint';
 import { computePlan, type GuardInfo } from './plan';
+import { mergeSettings, settingsBaseOf } from './settingsMerge';
 import type { CloudTransport, SyncState, SyncStateStore } from './types';
 
 export const DEFAULT_CHUNK_SIZE = 100; // plan §5.4 : paquets de 100 séances
@@ -98,8 +99,14 @@ export async function runSync(data: AppData, deps: SyncDeps): Promise<SyncResult
       progress();
     }
     if (plan.settingsUpsert) {
-      await transport.upsertSettings(plan.settingsUpsert);
-      state.settings = fingerprint(plan.settingsUpsert.data);
+      const mine = plan.settingsUpsert.data as Record<string, unknown>;
+      const online = (await transport.readSettings?.()) ?? null;
+      // Le compte a changé depuis mon dernier envoi (autre appareil) : on n'écrase que ce que j'ai changé ici.
+      const merged = online && fingerprint(online) !== state.settings ? mergeSettings(mine, online, state.settingsBase) : mine;
+      await transport.upsertSettings({ ...plan.settingsUpsert, data: merged });
+      // On retient ce que le TÉLÉPHONE contient : ce qui vient d'ailleurs lui arrivera à la prochaine ouverture.
+      state.settings = fingerprint(mine);
+      state.settingsBase = settingsBaseOf(mine);
       store.save(state);
       result.sent.settings = true;
     }

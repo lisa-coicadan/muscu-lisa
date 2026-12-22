@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { trackUsage } from '@/lib/usageLog';
 import DurationWheels from './DurationWheels';
 import { currentChannel } from '@/lib/appChannel';
@@ -17,7 +18,7 @@ import { getDropSetConfig } from '@/lib/dropset';
 import { cardioHasPace, cardioAsksDistance } from '@/lib/cardio';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { isSimpleMode } from '@/lib/experienceMode';
-import { computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { estimateTrainingMax, suggestTrainingMaxesAfterSession, failedLastTimeToo, movementKeyOf } from '@/lib/trainingMax';
 import { clearMissed, isAllowedReps, markMissed } from '@/lib/missedReps';
 import { nextPosition, nextSetOf } from '@/lib/nextSet';
@@ -42,7 +43,8 @@ import {
 } from '@/lib/deload';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import RestTimer, { RestTimerHandle } from './RestTimer';
-import EmomTimer from './EmomTimer';
+import EmomTimer, { type EmomParked } from './EmomTimer';
+import { cancelBeep } from '@/lib/beep';
 import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import SessionCardioCard from './SessionCardioCard';
@@ -393,7 +395,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const cardioDistanceRaw = cardioDistance.trim() === '' ? undefined : parseFloat(cardioDistance) || undefined;
   const cardioDistanceKm = cardioDistanceRaw === undefined ? undefined : cardioActivityType === 'Natation' ? cardioDistanceRaw / 1000 : cardioDistanceRaw;
 
-  const todayIso = new Date().toISOString().split('T')[0];
+  const todayIso = localToday();
   const cardioSessionDate = cardioDate || selectedDate || todayIso;
 
   // Lit une capture d'activité (Strava, Garmin…) et remplit le formulaire, sans rien enregistrer.
@@ -556,6 +558,17 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     onProgressChange(sets.filter(s => s.completed).length / sets.length);
   }, [mode, sets, onProgressChange]);
 
+  // Ouvrir l'historique d'un exercice retire l'écran de la séance : le chrono EMOM est mis de côté et continue.
+  const emomParked = useRef<Record<string, EmomParked>>({});
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    if (mode === 'history') return;
+    // De retour en séance, l'EMOM a repris le sien ; partie ailleurs, plus rien ne doit sonner.
+    if (mode !== 'recap') Object.values(emomParked.current).forEach(p => cancelBeep(p.beeps));
+    emomParked.current = {};
+  }, [mode]);
+
   // Keeps AppData.draftSession in sync with the live session so nothing is lost if the
   // app gets closed mid-workout or right at the recap screen before she's tapped
   // "Enregistrer" — see DraftSession in types.ts. Covers 'recap' (still logging sets) and
@@ -572,9 +585,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       exerciseDifficulty,
       plan: sessionPlan,
       ...(sessionCardio.length ? { cardio: sessionCardio } : {}),
+      ...(Object.keys(methodOverrides).length ? { methodOverrides } : {}),
+      ...(Object.keys(tagOverrides).length ? { tagOverrides } : {}),
     };
     onUpdateData({ draftSession: draft });
-  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, onUpdateData]);
+  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, methodOverrides, tagOverrides, onUpdateData]);
 
   const activeProgramId = data.activeProgramId ?? null;
   const activeTypes = data.workoutTypes.filter(t =>
@@ -704,7 +719,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // Le conseil de charge d'un exercice, ou rien : seulement tant qu'il porte sur ce qui est affiché.
   const adviceFor = (ex: Exercise, name = ex.name) => {
     if (!selectedType || getEffectiveMethod(ex) || getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return undefined;
-    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
+    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || localToday());
     const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name }, bodyWeight);
     const work = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
     const pending = work.filter(s => !s.completed);
@@ -794,7 +809,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     trackUsage('session_start');
     announceSessionStart();
     setsBeforeTestRef.current = {};
-    const pains = countRecentPain([...data.sessions, ...(data.cardioSessions || [])], new Date().toISOString().split('T')[0]);
+    const pains = countRecentPain([...data.sessions, ...(data.cardioSessions || [])], localToday());
     setPainNotice(pains >= PAIN_THRESHOLD ? pains : null);
     resetAutoTimers();
     setResumedDate(undefined);
@@ -981,11 +996,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setStartTime(draft.startTime);
     setSelectedWeeks(draft.selectedWeeks || {});
     setExerciseDifficulty(draft.exerciseDifficulty || {});
-    setMethodOverrides({});
+    setMethodOverrides(draft.methodOverrides || {});
     // En séance libre, le matériel choisi n'existe que sur les séries.
     setTagOverrides(isFreeSession(draft)
       ? Object.fromEntries(draft.sets.map(s => [s.exerciseId, { equipment: s.equipment, unilateral: s.unilateral }]))
-      : {});
+      : draft.tagOverrides || {});
     setTestDaySelected({});
     setMode('recap');
   };
@@ -1515,16 +1530,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     } : prev);
   };
 
-  // Saves a confirmed 1RM (RPE 9-10 single) into the app-wide history, then — only when
+  // Marque la série comme vrai 1RM (RPE 9-10) : il n'entre dans l'historique qu'à l'enregistrement
+  // de la séance, avec la charge finale de la série (voir trueMaxEntries). Then — only when
   // this exercise has a method whose Training Max no longer matches — offers to update it
   // (never automatic, see item 5 design note in the conversation this feature came from).
-  const confirmTrueOneRM = (exerciseId: string, exerciseName: string, weight: number) => {
-    const sessionDate = selectedDate || new Date().toISOString().split('T')[0];
-    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, sessionDate);
-    const effectiveLoad = computeEffectiveLoadAtOneRep({ weight, exerciseName }, bodyWeight);
-    const movement = splitEquipmentVariant(exerciseName).base;
-    const entry = { id: `true1rm-${Date.now()}`, date: sessionDate, exerciseName: movement, weight: effectiveLoad };
-    onUpdateData({ trueOneRepMaxes: [...(data.trueOneRepMaxes || []), entry] });
+  const confirmTrueOneRM = (exerciseId: string, globalIdx: number, weight: number) => {
+    setSets(prev => prev.map((s, i) => (i === globalIdx ? { ...s, trueMax: true } : s)));
+    // Un autre test dans la même séance repart de ce maximum.
+    setTestMaxTargetDraft(prev => ({ ...prev, [exerciseId]: String(Math.abs(weight)) }));
+    setTestMaxAssisted(prev => ({ ...prev, [exerciseId]: weight < 0 }));
 
     const templateEx = selectedType?.exercises.find(e => e.id === exerciseId);
     const currentTM = templateEx?.method?.trainingMax;
@@ -1538,12 +1552,21 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }
   };
 
+  const trueMaxEntries = (date: string) => sets
+    .filter(s => s.trueMax && s.completed && !s.failed && s.reps === 1)
+    .map((s, i) => ({
+      id: `true1rm-${Date.now()}-${i}`,
+      date,
+      exerciseName: splitEquipmentVariant(s.exerciseName).base,
+      weight: computeEffectiveLoadAtOneRep({ weight: s.weight, exerciseName: s.exerciseName }, resolveBodyWeightAtDate(data.bodyWeightLogs, date)),
+    }));
+
   // Répondre à la proposition : baisser le TM, ou le garder. Après un échec, les deux
   // réponses notent la date, et le décompte des échecs de suite repart de là.
   const answerTmPrompt = (lower: boolean) => {
     if (!tmUpdatePrompt) return;
     const { exerciseId, newTM, reason } = tmUpdatePrompt;
-    const answeredOn = new Date().toISOString().split('T')[0];
+    const answeredOn = localToday();
     // Après un échec en 5/3/1, le même mouvement placé dans une autre séance suit aussi.
     const target = data.workoutTypes.flatMap(t => t.exercises).find(e => e.id === exerciseId);
     const twinKey = reason === 'failedSet' && target?.method?.type === '531' ? fiveThreeOneMovementKey(target) : null;
@@ -1635,6 +1658,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     return testMaxAssisted[ex.id] ? 0 - Math.abs(value) : value;
   };
 
+  const resetTestTargets = () => { setTestMaxTargetDraft({}); setTestMaxAssisted({}); };
+
   // "Jour de test" — opens the bulk screen (mode 'testMaxSetup') listing every Force
   // exercise in this session, pre-checked, each pre-filled with its own default target.
   // Nothing starts yet: confirmTestDaySetup below does that once she's reviewed/edited
@@ -1691,7 +1716,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const startTestMaxRamp = (ex: Exercise) => {
     const target = getTestMaxTarget(ex);
     if (target === null) return;
-    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || new Date().toISOString().split('T')[0]);
+    const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || localToday());
     const plan = target > 0 ? generateRampPlan(target) : generateAssistedRampPlan(
       target, bodyWeight === undefined ? undefined : bodyWeight * bodyweightTonnageFraction(ex.name),
     );
@@ -2285,7 +2310,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     if (own.every(set => set.completed) === inMenu) return null;
     const top = topSet(own);
     if (!top) return null;
-    const today = selectedDate || new Date().toISOString().split('T')[0];
+    const today = selectedDate || localToday();
     return (
       <EffortPicker
         highlight={!inMenu}
@@ -2364,7 +2389,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // déduit plus des Réglages d'aujourd'hui.
     const finalSets = (free ? freeSetsToSave(sets) : sets).map(withMethodUsed);
 
-    const sessionDate = selectedDate || new Date().toISOString().split('T')[0];
+    const sessionDate = selectedDate || localToday();
 
     // For Force exercises, the exercise-level RPE isn't entered directly anymore — it's the
     // average of whatever per-set RPE she rated (see the per-set slider on their rows),
@@ -2390,7 +2415,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       workoutTypeName: selectedType.name,
       programId: selectedType.programId,
       programName: data.programs?.find(p => p.id === selectedType.programId)?.name,
-      sets: finalSets.map(({ manualWeight, manualReps, ...set }) => set),
+      sets: finalSets.map(({ manualWeight, manualReps, trueMax, ...set }) => set),
       plan: free ? undefined : sessionPlan,
       ...(doneCardio ? { cardio: doneCardio } : {}),
       startTime,
@@ -2399,8 +2424,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       exerciseDifficulty: Object.keys(mergedExerciseDifficulty).length > 0 ? mergedExerciseDifficulty : undefined,
     };
 
-    setPendingSession(session);
+    // Le récap doit déjà savoir que la séance est allégée, sinon il affiche une baisse.
+    setPendingSession(isDeloadSession(session) ? { ...session, isDeload: true } : session);
     setMode('summary');
+  };
+
+  // Une séance libre pendant un deload est allégée elle aussi, sans prendre la place d'une séance prévue.
+  const isDeloadSession = (session: SessionLog) => {
+    const active = getActiveDeload(data);
+    return !!active && (active.pendingWorkoutTypeIds.includes(session.workoutTypeId) || isFreeSession(session));
   };
 
   const handleSummaryComplete = (session: SessionLog) => {
@@ -2409,11 +2441,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // orange "Deload" day highlight in Calendrier (see consumeDeloadOnSessionSave below
     // for how the pending list itself is shrunk).
     const wasDeloadPending = !!getActiveDeload(data)?.pendingWorkoutTypeIds.includes(session.workoutTypeId);
-    // Une séance libre pendant un deload est allégée elle aussi, sans prendre la place d'une séance prévue.
-    const finalSession = wasDeloadPending || (isFreeSession(session) && getActiveDeload(data)) ? { ...session, isDeload: true } : session;
+    const finalSession = isDeloadSession(session) ? { ...session, isDeload: true } : session;
     onSaveSession(finalSession);
 
-    const updatePatch: { workoutTypes?: WorkoutType[]; deload?: AppData['deload']; plannedSessions?: PlannedSession[] } = {};
+    const updatePatch: { workoutTypes?: WorkoutType[]; deload?: AppData['deload']; plannedSessions?: PlannedSession[]; trueOneRepMaxes?: AppData['trueOneRepMaxes'] } = {};
+
+    const maxes = trueMaxEntries(session.date);
+    if (maxes.length) updatePatch.trueOneRepMaxes = [...(data.trueOneRepMaxes || []), ...maxes];
 
     const matchingPlanned = data.plannedSessions?.find(p => p.date === session.date && p.workoutTypeId === session.workoutTypeId);
     if (matchingPlanned) {
@@ -2478,6 +2512,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setSets([]);
     setSessionCardio([]);
     setPendingSession(null);
+    // Le jour d'une séance reprise ne vaut que pour elle.
+    setResumedDate(undefined);
+    resetTestTargets();
     setMethodOverrides({});
     setTagOverrides({});
     setTestDaySelected({});
@@ -2580,7 +2617,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           under={selectedType ? 'seance:recap' : 'seance:select'}
           sessionWeeks={selectedType ? selectedWeeks : undefined}
           liveSession={selectedType ? {
-            date: selectedDate || new Date().toISOString().split('T')[0],
+            date: selectedDate || localToday(),
             // Avec la méthode choisie pour aujourd'hui, sinon la fiche compterait celle des Réglages.
             sets: sets.map(withMethodUsed),
             exerciseDifficulty,
@@ -2603,7 +2640,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const deloadRec = shouldShowDeloadRecommendation(data);
     const showBodyweightReminder = shouldShowBodyweightReminder(data);
     const pendingDeloadIds = getActiveDeload(data)?.pendingWorkoutTypeIds;
-    const todayISO = new Date().toISOString().split('T')[0];
+    const todayISO = localToday();
     const plannedToday = data.plannedSessions?.find(p => p.date === todayISO);
     return (
       <>
@@ -2732,7 +2769,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             See src/lib/bodyweightReminder.ts for the trigger/snooze logic. */}
         {(showBodyweightReminder || weightLeaving) && (() => {
           const latest = data.bodyWeightLogs?.length
-            ? [...data.bodyWeightLogs].sort((a, b) => b.date.localeCompare(a.date))[0].weight
+            ? latestBodyWeightLog(data.bodyWeightLogs)!.weight
             : undefined;
           // Le champ est déjà rempli avec le dernier poids : si rien n'a changé, un seul geste.
           const shown = bodyweightEdited ? bodyweightDraft : (latest !== undefined ? String(latest).replace('.', ',') : '');
@@ -2744,7 +2781,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           const saveWeight = () => {
             const weight = parseDecimalInput(shown);
             if (!weight || weight <= 0) return;
-            const newLog = { date: new Date().toISOString().split('T')[0], weight };
+            const newLog = { date: localToday(), weight };
             onUpdateData({ bodyWeightLogs: [...(data.bodyWeightLogs || []), newLog] });
             setWeightUndo({ previous: data.bodyWeightLogs, weight });
             setWeightLeaving(true);
@@ -3322,6 +3359,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setSelectedType(null);
     setSets([]);
     setSessionCardio([]);
+    resetTestTargets();
     setMethodOverrides({});
     setTagOverrides({});
     setTestDaySelected({});
@@ -3333,7 +3371,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   };
 
   const cardioTemplate = data.workoutTypes.find(t => t.id === selectedType?.id)?.cardio;
-  const cardioHistory = sessionsBefore(data.sessions, { id: '', date: selectedDate || new Date().toISOString().split('T')[0], startTime } as SessionLog);
+  const cardioHistory = sessionsBefore(data.sessions, { id: '', date: selectedDate || localToday(), startTime } as SessionLog);
   const saveSessionCardio = (c: SessionCardio, keep: boolean) => {
     const editing = cardioSheet !== 'new' ? cardioSheet : null;
     // Ce qui était fait le reste, et un chrono lancé continue (il ne repart de zéro que si la durée change).
@@ -3830,6 +3868,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 </label>
                 <div className="mb-3">
                   <EmomTimer
+                    parked={emomParked.current[ex.id]}
+                    parking={() => (modeRef.current === 'history' ? { current: emomParked.current, key: ex.id } : null)}
                     totalMinutes={durationMinutes}
                     onMinuteComplete={handleMinuteComplete}
                     detail={sameEveryMinute ? `${first.weight} kg × ${plannedReps(first)}` : undefined}
@@ -4831,7 +4871,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             <button
               disabled={!trueOneRMConfirm.rpeConfirmed}
               onClick={() => {
-                confirmTrueOneRM(trueOneRMConfirm.exerciseId, trueOneRMConfirm.name, sets[trueOneRMConfirm.globalIdx].weight);
+                confirmTrueOneRM(trueOneRMConfirm.exerciseId, trueOneRMConfirm.globalIdx, sets[trueOneRMConfirm.globalIdx].weight);
                 setTrueOneRMConfirm(null);
               }}
               className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target disabled:opacity-40"

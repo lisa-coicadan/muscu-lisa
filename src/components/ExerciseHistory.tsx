@@ -1,10 +1,11 @@
+import { todayIso as localToday } from '@/lib/today';
 import PreciseEquipment from './PreciseEquipment';
 import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
-import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { ArrowLeft, ChevronDown, Info } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
@@ -161,11 +162,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Au poids du corps ou assisté, le 1RM « ajouté » vaut 0 ou moins : il compte quand même.
   const hasLevelPerf = defaultVariantPR > 0 || (isBodyweightOptionalExercise(base)
     && defaultVariantGroups.some(g => g.history.some(h => !h.isWarmup && !h.failed)));
-  const latestBodyweight = useMemo(() => {
-    const logs = data.bodyWeightLogs || [];
-    if (logs.length === 0) return null;
-    return logs.slice().sort((a, b) => b.date.localeCompare(a.date))[0].weight;
-  }, [data.bodyWeightLogs]);
+  const latestBodyweight = latestBodyWeightLog(data.bodyWeightLogs)?.weight ?? null;
 
   // Tested (not estimated) 1RM history for this movement — see TrueOneRepMax in types.ts.
   // Independent of the Force/Hypertrophie toggle (that only gates the live-session "1RM ?"
@@ -188,7 +185,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     : 0;
 
   const [showAddTrueOneRM, setShowAddTrueOneRM] = useState(false);
-  const [addTrueOneRMDraft, setAddTrueOneRMDraft] = useState({ date: new Date().toISOString().split('T')[0], weight: '' });
+  const [addTrueOneRMDraft, setAddTrueOneRMDraft] = useState({ date: localToday(), weight: '' });
 
   // Retroactive unilatéral/équipement edit for a specific PAST set — patches only that one
   // SetLog (identified by sessionId + its position in session.sets), never the exercise
@@ -215,9 +212,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const groupRecord = (g: VariantGroup) => Math.max(0, ...g.history.filter(h => !h.isWarmup && !h.failed).map(h => h.e1rm));
 
   const today = useMemo(() => new Date(), []);
+  // La progression du record se lit sur le matériel de ce record : jamais des haltères comparés à une machine.
   const recordPoints = useMemo(
-    () => variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, e1rm: h.e1rm })),
-    [variantGroups]
+    () => (variantGroups.find(g => overallPRSet && g.history.includes(overallPRSet))?.history ?? []).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, e1rm: h.e1rm })),
+    [variantGroups, overallPRSet]
   );
   const trend = useMemo(() => recordDelta(recordPoints, today), [recordPoints, today]);
 
@@ -258,7 +256,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             <>
               {latestTrueOneRM && <p className="mt-3 text-sm text-foreground">Vrai 1RM <strong className="font-semibold text-success">{formatWeightDisplayFor(latestTrueOneRMDisplayWeight, bodyweightOptional)}</strong></p>}
               <button type="button" aria-label="Ajouter un vrai 1RM"
-                onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setShowAddTrueOneRM(true); }}
+                onClick={() => { setAddTrueOneRMDraft({ date: localToday(), weight: '' }); setShowAddTrueOneRM(true); }}
                 className="btn-secondary-outline mt-3 min-h-11 rounded-lg px-4 text-xs font-medium">+ Ajouter un vrai 1RM</button>
             </>
           )}
@@ -357,7 +355,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                       )}
                     </p>
                     <button
-                      onClick={() => { setAddTrueOneRMDraft({ date: new Date().toISOString().split('T')[0], weight: '' }); setShowAddTrueOneRM(true); }}
+                      onClick={() => { setAddTrueOneRMDraft({ date: localToday(), weight: '' }); setShowAddTrueOneRM(true); }}
                       className="btn-secondary-outline min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium"
                       aria-label="Ajouter un vrai 1RM"
                     >

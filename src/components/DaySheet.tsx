@@ -9,6 +9,8 @@ import { useScrollLock } from '@/lib/useScrollLock';
 interface DaySheetProps {
   date: string;
   today: string;
+  /** Une séance ou une activité est déjà enregistrée ce jour-là. */
+  alreadyTrained?: boolean;
   workoutTypes: WorkoutType[];
   planned?: PlannedSession;
   plannedName?: string;
@@ -25,8 +27,10 @@ const secondary = 'w-full bg-secondary text-foreground font-semibold py-3 rounde
 
 // Volet du bas d'un jour sans séance enregistrée : planifier (aujourd'hui et après) ou
 // ajouter une séance oubliée (avant).
-const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onRemove, onLogStrength, onStart, onLogCardio, onClose }: DaySheetProps) => {
+const DaySheet = ({ date, today, alreadyTrained, workoutTypes, planned, plannedName, onPlan, onRemove, onLogStrength, onStart, onLogCardio, onClose }: DaySheetProps) => {
   const past = date < today;
+  // Aujourd'hui, une fois une séance enregistrée, un cardio prévu ne se verrait nulle part : on l'enregistre.
+  const logCardio = past || (date === today && !!alreadyTrained);
   const [changing, setChanging] = useState(false);
   const [tab, setTab] = useState<'muscu' | 'cardio'>('muscu');
   const [typeId, setTypeId] = useState(workoutTypes[0]?.id);
@@ -52,7 +56,7 @@ const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onR
 
   const saveCardio = () => {
     const cardio = { activityType: activity, durationMinutes: seconds / 60, distanceKm };
-    if (past) onLogCardio(cardio);
+    if (logCardio) onLogCardio(cardio);
     else onPlan({ workoutTypeId: '', cardio: { activityType: activity, durationMinutes: seconds ? seconds / 60 : undefined, distanceKm } });
   };
 
@@ -130,14 +134,14 @@ const DaySheet = ({ date, today, workoutTypes, planned, plannedName, onPlan, onR
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground mb-1">{past ? 'Durée' : 'Durée visée'}</p>
-                <DurationWheels totalSeconds={seconds} onChange={setSeconds} withSeconds={past} />
+                <p className="text-xs text-muted-foreground mb-1">{logCardio ? 'Durée' : 'Durée visée'}</p>
+                <DurationWheels totalSeconds={seconds} onChange={setSeconds} withSeconds={logCardio} />
                 <label className="block text-xs text-muted-foreground mt-3 mb-3">
-                  {past ? 'Distance' : 'Distance visée'} ({swim ? 'm' : 'km'})
+                  {logCardio ? 'Distance' : 'Distance visée'} ({swim ? 'm' : 'km'})
                   <input inputMode="decimal" value={distance} onChange={e => setDistance(e.target.value)} placeholder={swim ? '1000' : '5'}
                     className="mt-1 w-full bg-secondary text-foreground rounded-xl px-3 py-3 text-center text-lg font-mono outline-none" />
                 </label>
-                <button onClick={saveCardio} disabled={past && seconds === 0} className={primary}>{past ? 'Enregistrer le cardio' : 'Prévoir ce cardio'}</button>
+                <button onClick={saveCardio} disabled={logCardio && seconds === 0} className={primary}>{logCardio ? 'Enregistrer le cardio' : 'Prévoir ce cardio'}</button>
               </>
             )}
             {date === today && <button onClick={onLogStrength} className={secondary}>Ajouter une séance déjà faite</button>}

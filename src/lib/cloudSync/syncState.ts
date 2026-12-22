@@ -21,6 +21,7 @@ export function parseSyncState(raw: string | null): SyncState {
       sessions: p.sessions,
       cardio: p.cardio,
       settings: typeof p.settings === 'string' ? p.settings : undefined,
+      ...(p.settingsBase && typeof p.settingsBase === 'object' && !Array.isArray(p.settingsBase) ? { settingsBase: p.settingsBase } : {}),
       lastSuccessAt: typeof p.lastSuccessAt === 'string' ? p.lastSuccessAt : undefined,
     };
   } catch {
@@ -56,6 +57,23 @@ export function createMemoryStateStore(initial: SyncState = emptySyncState()): S
 export const BEFORE_ACCOUNT_KEY = 'fitness-tracker-before-account';
 export function keepCopyBeforeAccount(data: unknown, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage(), nowIso = new Date().toISOString()): boolean {
   try { if (!storage) return false; storage.setItem(BEFORE_ACCOUNT_KEY, JSON.stringify({ savedAt: nowIso, data })); return true; } catch { return false; }
+}
+
+/**
+ * Les données de ce téléphone viennent-elles du compte de quelqu'un d'autre ? Vrai si un autre compte y a déjà
+ * envoyé ses séances, et celui-ci jamais. La mémoire d'envoi disparaît à la déconnexion et à la réinitialisation.
+ */
+export function belongsToAnotherAccount(userId: string, storage: Partial<Pick<Storage, 'getItem' | 'key' | 'length'>> | undefined = typeof localStorage !== 'undefined' ? localStorage : undefined): boolean {
+  try {
+    if (!storage?.key || !storage.getItem) return false;
+    const synced = (key: string) => !!parseSyncState(storage.getItem!(key)).lastSuccessAt;
+    if (synced(syncStateKeyFor(userId))) return false;
+    for (let i = 0; i < (storage.length ?? 0); i++) {
+      const k = storage.key(i);
+      if (k?.startsWith(`${SYNC_STATE_KEY}-`) && synced(k)) return true;
+    }
+  } catch { /* stockage indisponible */ }
+  return false;
 }
 
 /** Ce téléphone a-t-il déjà envoyé vers un compte (et pas été effacé depuis) ? Sert à dire « reconnecte-toi ». */

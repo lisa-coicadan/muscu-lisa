@@ -84,4 +84,10 @@ describe('publier', () => {
     release(); await first; await second;
     expect(f.deleted).toEqual([['ancien'], ['récent']]);
   });
+
+  it('ouvrir Amis ne retire jamais une séance publiée depuis un autre appareil', async () => {
+    const f = fakeClient();
+    await createSocialService(async () => f.client).publish(DEFAULT_APP_DATA, []);
+    expect(f.deleted).toEqual([]);
+  });
 });

@@ -11,18 +11,25 @@ interface EmomTimerProps {
   onMinuteComplete?: (minuteNumber: number) => void;
   // Charge et reps communes à toutes les minutes, affichées sous le chrono.
   detail?: string;
+  /** Chrono laissé en quittant l'écran, à reprendre là où il en est. */
+  parked?: EmomParked;
+  /** Où garder le chrono quand l'écran est quitté un instant (historique d'un exercice) ; null = l'arrêter. */
+  parking?: () => EmomParking | null;
 }
+
+export interface EmomParked { endAt: number | null; seconds: number; lastMinute: number; beeps: OscillatorNode[] }
+export interface EmomParking { current: Record<string, EmomParked>; key: string }
 
 // One continuous countdown for the whole EMOM duration, auto-beeping at every minute
 // boundary (unlike RestTimer, which is manually re-triggered for each rest period).
 // Beeps are (re)scheduled from the elapsed time so pausing/resuming keeps the same
 // minute cadence instead of drifting.
-const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) => {
+const EmomTimer = ({ totalMinutes, onMinuteComplete, detail, parked, parking }: EmomTimerProps) => {
   const totalSeconds = totalMinutes * 60;
-  const [seconds, setSeconds] = useState(totalSeconds);
-  const [isRunning, setIsRunning] = useState(false);
-  const endAtRef = useRef<number | null>(null);
-  const scheduledBeepsRef = useRef<OscillatorNode[]>([]);
+  const [seconds, setSeconds] = useState(() => (!parked ? totalSeconds : parked.endAt === null ? parked.seconds : Math.max(0, Math.ceil((parked.endAt - Date.now()) / 1000))));
+  const [isRunning, setIsRunning] = useState(!!parked?.endAt);
+  const endAtRef = useRef<number | null>(parked?.endAt ?? null);
+  const scheduledBeepsRef = useRef<OscillatorNode[]>(parked?.beeps ?? []);
   // Same fix as RestTimer's suspectedMissRef: WebKit can idle-auto-suspend the shared
   // AudioContext mid-EMOM (long stretches between minute beeps are silent, same trigger
   // condition) or drop it during a brief interruption, without ever firing
@@ -33,7 +40,7 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
   // every WorkoutTab render), so it never re-triggers the countdown bookkeeping.
   const onMinuteCompleteRef = useRef(onMinuteComplete);
   useEffect(() => { onMinuteCompleteRef.current = onMinuteComplete; });
-  const lastFiredMinuteRef = useRef(0);
+  const lastFiredMinuteRef = useRef(parked?.lastMinute ?? 0);
 
   const stopAndCancel = useCallback(() => {
     cancelBeep(scheduledBeepsRef.current);
@@ -58,7 +65,8 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
       stopAndCancel();
       setIsRunning(false);
       setSeconds(totalSeconds); // ready for another round
-      onMinuteCompleteRef.current?.(totalMinutes);
+      // Fini pendant que l'app était en arrière-plan : les minutes passées entre-temps comptent aussi.
+      for (let m = lastFiredMinuteRef.current + 1; m <= totalMinutes; m++) onMinuteCompleteRef.current?.(m);
       lastFiredMinuteRef.current = 0;
       if (suspectedMissRef.current) {
         const ctx = getSharedAudioContext();
@@ -73,7 +81,10 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
     setSeconds(remaining);
   }, [stopAndCancel, totalSeconds, totalMinutes]);
 
+  const lastTotalRef = useRef(totalSeconds);
   useEffect(() => {
+    if (lastTotalRef.current === totalSeconds) return;
+    lastTotalRef.current = totalSeconds;
     stopAndCancel();
     setSeconds(totalSeconds);
     setIsRunning(false);
@@ -81,7 +92,14 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail }: EmomTimerProps) =
     suspectedMissRef.current = false;
   }, [totalSeconds, stopAndCancel]);
 
-  useEffect(() => () => cancelBeep(scheduledBeepsRef.current), []);
+  const parkingRef = useRef(parking);
+  const secondsRef = useRef(seconds);
+  useEffect(() => { parkingRef.current = parking; secondsRef.current = seconds; });
+  useEffect(() => () => {
+    const spot = parkingRef.current?.();
+    if (!spot) { cancelBeep(scheduledBeepsRef.current); return; }
+    spot.current[spot.key] = { endAt: endAtRef.current, seconds: secondsRef.current, lastMinute: lastFiredMinuteRef.current, beeps: scheduledBeepsRef.current };
+  }, []);
 
   useEffect(() => {
     if (!isRunning) return;

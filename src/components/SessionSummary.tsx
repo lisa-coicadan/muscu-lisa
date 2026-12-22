@@ -9,7 +9,7 @@ import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { comparisonKey } from '@/lib/statsPage';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import { sessionsBefore } from '@/lib/sessionOrder';
@@ -221,7 +221,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // hasn't set her gender/bodyweight in Réglages yet.
   const latestBodyweight = useMemo(() => {
     if (bodyWeightLogs.length === 0) return null;
-    return bodyWeightLogs.slice().sort((a, b) => b.date.localeCompare(a.date))[0].weight;
+    return latestBodyWeightLog(bodyWeightLogs)!.weight;
   }, [bodyWeightLogs]);
 
   const levelUps = useMemo(() => {

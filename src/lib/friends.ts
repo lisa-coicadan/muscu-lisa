@@ -59,6 +59,8 @@ export function myChallenge(entries: PeriodEntry[], name: string) {
   const now = rank(entries);
   const place = now.findIndex((r) => r.name === name) + 1;
   const me = now[place - 1];
+  // Pas encore de statistiques publiées (compte tout neuf).
+  if (!me) return { place: 0, title: 'Pas encore de séance', detail: 'Valide une séance pour entrer dans le classement.' };
   if (me.reached) return { place, title: 'Objectif atteint', detail: place === 1 ? 'Tu mènes le classement.' : 'Bravo, il ne te reste rien à faire.' };
   const todo: Kind[] = [...Array<Kind>(me.missingMuscu).fill('m'), ...Array<Kind>(me.missingCardio).fill('c')];
   const label = (kinds: Kind[]) => {

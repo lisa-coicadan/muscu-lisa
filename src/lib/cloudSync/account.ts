@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '../types';
 import { runSync, type SyncResult } from './engine';
 import { createRestTransport } from './restTransport';
-import { browserStorage, createLocalStorageStateStore, keepCopyBeforeAccount, parseSyncState, syncStateKeyFor } from './syncState';
+import { belongsToAnotherAccount, browserStorage, createLocalStorageStateStore, keepCopyBeforeAccount, parseSyncState, syncStateKeyFor } from './syncState';
 import { pullFromAccount, type PullOutcome } from './startupPull';
 import { checkAllSent } from './leave';
 import { canStartAccount, hasContent, computePlan } from './plan';
@@ -208,6 +208,12 @@ export const SESSION_EXPIRED_DETAIL = 'Ta connexion a expiré. Tes séances sont
 const isDeadSession = (e: { status?: number; code?: string; name?: string } | null | undefined) =>
   !!e && (e.status === 401 || e.status === 403 || e.name === 'AuthSessionMissingError' || e.code === 'session_not_found' || e.code === 'user_not_found');
 
+/** Les séances de ce téléphone viennent du compte de quelqu'un d'autre : elles ne partent jamais dans celui-ci. */
+export const OTHER_ACCOUNT = {
+  message: 'Ce téléphone contient les séances d’un autre compte.',
+  detail: 'Connecte-toi avec cet autre compte, puis déconnecte-toi : le téléphone sera vidé et tu pourras utiliser le tien.',
+};
+
 export interface CloudAccountService {
   getSession(): Promise<AccountSession | null>;
   onSessionChange(cb: (s: AccountSession | null) => void): () => void;
@@ -391,6 +397,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         const userId = s.session?.user.id;
         if (!userId) return failed('Connexion requise.');
         currentUserId = userId;
+        if (!opts.isDemo && belongsToAnotherAccount(userId, storage)) return failed(OTHER_ACCOUNT.message);
         if (opts.confirmDeletions && !opts.isDemo) {
           // Avant tout effacement, une photo complète de la copie en ligne : si elle échoue, on n'efface rien.
           const reader = await readerFor();

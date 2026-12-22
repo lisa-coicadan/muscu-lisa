@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import DraftsReview from './DraftsReview';
 import MethodCard from './OnboardingMethod';
 import { METHOD_LABELS } from './OnboardingExercise';
@@ -191,7 +192,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       weeklyGoal,
       cardioWeeklyGoal: cardioGoal,
       ...(gender ? { gender } : {}),
-      ...(bodyWeight && bodyWeight > 0 ? { bodyWeightLogs: [{ date: new Date().toISOString().split('T')[0], weight: bodyWeight }] } : {}),
+      ...(bodyWeight && bodyWeight > 0 ? { bodyWeightLogs: [{ date: localToday(), weight: bodyWeight }] } : {}),
       ...(m === 'complete' ? { forceExercises } : {}),
       setupComplete: true,
       programs: [program],

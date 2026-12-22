@@ -58,8 +58,8 @@ export function createSocialService(getClient: () => Promise<Client>) {
   }
 
   /**
-   * Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées.
-   * `removed` donné : ne retire que celles-là (un autre téléphone a pu publier une séance que celui-ci ne connaît pas).
+   * Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées (`removed`),
+   * et seulement celles-là : un autre téléphone a pu publier une séance que celui-ci ne connaît pas.
    */
   function publish(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
     const mine = lastPublish.then(() => withTimeout(publishNow(data, pins, removed)));
@@ -75,13 +75,9 @@ export function createSocialService(getClient: () => Promise<Client>) {
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
     if (!posts.length) return;
     must(await c.from('posts').upsert(posts.map((p) => ({ user_id: id, ...p })), { onConflict: 'user_id,id' }));
-    const latest = posts.reduce((a, b) => (b.post_date > a.post_date ? b : a));
-    if (Date.now() - Date.parse(latest.post_date) < 2 * 86400000) void notify(c, { kind: 'post', postId: latest.id });
-    if (removed) return;
-    const known = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map((s) => s.id));
-    const published = must(await c.from('posts').select('id').eq('user_id', id)) as { id: string }[] | null;
-    const gone = (published ?? []).map((p) => p.id).filter((p) => !known.has(p));
-    if (gone.length) must(await c.from('posts').delete().eq('user_id', id).in('id', gone));
+    // Toutes celles du dernier jour : il peut y en avoir deux. Le serveur ne prévient qu'une fois par séance.
+    const lastDay = posts.reduce((a, p) => (p.post_date > a ? p.post_date : a), '');
+    if (Date.now() - Date.parse(lastDay) < 2 * 86400000) for (const p of posts) if (p.post_date === lastDay) void notify(c, { kind: 'post', postId: p.id });
   }
 
   type Link = { user_a: string; user_b: string; accepted: boolean };

@@ -2,6 +2,7 @@ import type { AppData } from '../types';
 import type { SyncResult } from './engine';
 import { fingerprint } from './fingerprint';
 import { computePlan, guardTripped, hasContent, settingsData, SETTINGS_EXCLUDED_KEYS } from './plan';
+import { settingsBaseOf } from './settingsMerge';
 import { countOf } from './cloudData';
 import { emptySyncState } from './syncState';
 import type { SyncState, SyncStateStore } from './types';
@@ -68,6 +69,7 @@ function syncedState(data: AppData, previous: SyncState, nowIso: string): SyncSt
     sessions: Object.fromEntries(plan.sessionUpserts.map((r) => [r.id, r.fingerprint])),
     cardio: Object.fromEntries(plan.cardioUpserts.map((r) => [r.id, r.fingerprint])),
     settings: fingerprint(settingsData(data)),
+    settingsBase: settingsBaseOf(settingsData(data)),
     lastSuccessAt: nowIso,
   };
 }

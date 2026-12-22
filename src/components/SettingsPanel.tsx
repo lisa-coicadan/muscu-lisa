@@ -1,3 +1,4 @@
+import { todayIso as localToday } from '@/lib/today';
 import { trackUsage } from '@/lib/usageLog';
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { AppData, WorkoutType, Exercise, ExerciseMethod, ExerciseEquipment, EQUIPMENT_LABELS, Program, WORKOUT_COLORS, BodyWeightLog, DEFAULT_APP_DATA, Gender, DeloadType, DeloadIntensity } from '@/lib/types';
@@ -19,6 +20,7 @@ import './onboarding.css';
 import { SortableList, DragHandle } from './SortableBlock';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
+import { forgetSyncStates } from '@/lib/eraseDevice';
 import { loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { toast } from '@/hooks/use-toast';
@@ -142,7 +144,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   // Pesée du jour : la corriger remplace celle qu'on vient de noter ici, sans en ajouter une autre.
   const weighedHere = useRef<BodyWeightLog | null>(null);
   const saveBodyWeight = (weight: number) => {
-    const log: BodyWeightLog = { date: new Date().toISOString().split('T')[0], weight };
+    const log: BodyWeightLog = { date: localToday(), weight };
     const others = (data.bodyWeightLogs || []).filter(l => l !== weighedHere.current);
     weighedHere.current = log;
     onUpdateData({ bodyWeightLogs: [...others, log] });
@@ -250,7 +252,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   // is resynced in one pass: visible if it belongs to the program being switched to,
   // hidden otherwise.
   const switchActiveProgram = (programId: string) => {
-    const now = new Date().toISOString().split('T')[0];
+    const now = localToday();
     setPrograms(prev => prev.map(p => {
       if (p.id === programId) return { ...p, startedAt: now, endedAt: undefined };
       return p.id === activeProgramId ? { ...p, endedAt: now } : p;
@@ -392,7 +394,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
         // Même raison que pour la restauration d'un export : intention explicite déjà
         // confirmée, saveData() ne doit pas la refuser au prétexte qu'elle vide les données.
         clearStoredData();
-        onUpdateData(DEFAULT_APP_DATA);
+        // Personne n'est connecté : ces séances n'appartiennent plus à aucun compte.
+        if (!hasStoredAccountSession()) forgetSyncStates();
+        // Tout ce que l'app neuve ne contient pas est retiré aussi (sexe, mode, deload, anciens objectifs…).
+        const cleared = Object.fromEntries(Object.keys(data).map(k => [k, undefined])) as Partial<AppData>;
+        onUpdateData({ ...cleared, weeklyGoalHistory: undefined, ...DEFAULT_APP_DATA });
       },
     });
   };

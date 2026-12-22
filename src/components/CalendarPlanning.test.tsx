@@ -44,12 +44,15 @@ describe('Calendrier — volet d’un jour', () => {
     expect(screen.getByRole('group', { name: /0 séances sur/ })).toHaveTextContent('0%');
   });
 
-  it('un jour qui a déjà un cardio permet d’ajouter ou prévoir une autre séance', () => {
+  it('un jour qui a déjà un cardio permet d’enregistrer un autre cardio', () => {
     const update = show({ cardioSessions: [{ id: 'c', date: today, activityType: 'Vélo', durationMinutes: 30 }] });
     click('Ajouter une séance');
     click('Cardio');
-    click('Prévoir ce cardio');
-    expect(update.mock.calls[0][0].plannedSessions).toHaveLength(1);
+    // Aujourd'hui, avec déjà quelque chose d'enregistré : le cardio est enregistré, un « prévu » ne se verrait pas.
+    set('Minutes', '20');
+    click('Enregistrer le cardio');
+    expect(update.mock.calls[0][0].cardioSessions).toHaveLength(2);
+    expect(update.mock.calls[0][0].cardioSessions[1]).toMatchObject({ date: today, durationMinutes: 20 });
   });
 
   it('muscu + cardio le même jour : couleur, contour cardio et icône', () => {

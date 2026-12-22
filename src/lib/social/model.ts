@@ -99,12 +99,10 @@ export function periodRange(period: Period, now = new Date()): [string, string] 
   return [iso(new Date(y, m, monday)), iso(new Date(y, m, monday + 6))];
 }
 
-/** Combien de périodes en arrière il y a des séances (la plus ancienne de moi et de mes amis). */
+/** Jusqu'où on peut reculer : la période de mon arrivée, jamais avant, même si mes amis y ont des séances. */
 export function periodsBack(model: SocialModel, unit: 'week' | 'month', now = new Date()): number {
-  const first = model.people
-    .filter((p) => p.stats && (p.relation === 'me' || p.relation === 'friend'))
-    .flatMap((p) => p.stats!.done.map((x) => x.d))
-    .reduce((a, b) => (b < a ? b : a), iso(now));
+  const mine = model.people.find((p) => p.relation === 'me')?.stats;
+  const first = ((mine && firstDay(mine)) ?? iso(now)).slice(0, 10);
   for (let ago = 0; ago < 520; ago++) if (periodRange({ unit, ago }, now)[0] <= first) return ago;
   return 520;
 }

@@ -1,3 +1,4 @@
+import { todayIso } from './today';
 import { AppData, DEFAULT_APP_DATA, Exercise } from './types';
 
 const STORAGE_KEY = 'fitness-tracker-data';
@@ -115,7 +116,7 @@ function fixRpeOverflow(data: AppData): AppData {
 // real SessionLog already covers it). Idempotent — a day with no expired entries is a no-op.
 function pruneExpiredPlannedSessions(data: AppData): AppData {
   if (!data.plannedSessions?.length) return data;
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayIso();
   const plannedSessions = data.plannedSessions.filter(p => p.date >= today);
   if (plannedSessions.length === data.plannedSessions.length) return data;
   return { ...data, plannedSessions };

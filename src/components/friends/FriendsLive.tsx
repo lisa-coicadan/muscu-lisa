@@ -104,6 +104,8 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
       if (!service || !(await service.signedIn())) { writeCache(null); if (live) { setModel(null); setState('out'); } return; }
       await refresh();
       // L'envoi de mes séances ne retarde plus l'affichage.
+      // Ne retire rien : une séance inconnue ici vient peut-être d'un autre appareil. Les suppressions passent
+      // par useAutoPublish, une par une.
       await service.publish(dataRef.current, pins);
       if (live) await refresh();
     })().catch(() => { if (live && !readCache()) setState('error'); });
@@ -113,7 +115,11 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const actions = useMemo<SocialActions | null>(() => {
     if (!service) return null;
     const a = service.actions;
-    const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => { await fn(...args); await refresh(); };
+    const then = <T extends unknown[]>(fn: (...args: T) => Promise<void>) => async (...args: T) => {
+      await fn(...args);
+      // C'est envoyé : une relecture ratée ne doit pas faire croire à un échec (et faire envoyer deux fois).
+      await refresh().catch(() => {});
+    };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
       comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), friendsOf: a.friendsOf, bell: a.bell && then(a.bell), 
