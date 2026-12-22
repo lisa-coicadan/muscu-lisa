@@ -10,4 +10,9 @@ describe('advancedSections', () => {
   it('mode Simple : sans Force ni deload', () => {
     expect(keys(true)).toEqual(['profile', 'goals', 'mode', 'rpe']);
   });
+  it('« Trier mes machines » seulement s’il y a quelque chose à trier, aussi en mode Simple', () => {
+    const labels = (simple: boolean) => advancedSections(simple, true).flatMap(([, rows]) => rows.map(([k]) => k));
+    expect(labels(false)).toEqual(['profile', 'goals', 'mode', 'rpe', 'force', 'deload', 'machines']);
+    expect(labels(true)).toEqual(['profile', 'goals', 'mode', 'rpe', 'machines']);
+  });
 });

@@ -194,7 +194,8 @@ export interface SetLog {
   equipment?: ExerciseEquipment;
   unilateral?: boolean;
   // Fait sur une autre machine que d'habitude (src/lib/otherMachine.ts) : gardé dans la séance et
-  // l'historique, hors record, courbe, conseil et comparaisons. Absent = la machine habituelle.
+  // l'historique, hors record, courbe, conseil et comparaisons. Absent = la machine habituelle ; false = pareil,
+  // mais elle l'a confirmé (« Non, la même », ou trié dans les réglages) : on ne redemande plus.
   otherMachine?: boolean;
   // Mis à part parce que la machine habituelle a changé : le même repère pour toute l'ancienne
   // période, pour la remettre d'un bloc si elle redevient l'habituelle.

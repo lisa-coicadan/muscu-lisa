@@ -67,6 +67,10 @@ const farApart = (a: number, b: number) => {
   return (high >= low * DOUBLE && high - low > SMALL_NOTCH) || (high >= low * OTHER_MACHINE_RATIO - 1e-9 && high - low > ONE_NOTCH);
 };
 const near = (a: number, b: number) => !farApart(a, b);
+export const nearLoad = near;
+/** Même effort à charges et reps différentes : 55 × 8 et 40 × 20. */
+export const closeEffort = (a: { weight: number; reps: number }, b: { weight: number; reps: number }): boolean =>
+  Math.max(effort(a), effort(b)) < Math.min(effort(a), effort(b)) * OTHER_MACHINE_RATIO;
 
 export interface UnusualLoad { weight: number; usual: number; /** Une des séries concernées. */ set: SetLog }
 
@@ -151,13 +155,17 @@ export function makeUsual(sessions: SessionLog[], tags: Tags, weight: number, gr
     const top = topSet(loaded(own));
     return !!top?.otherMachine && near(top.weight, weight);
   };
-  const back = new Set(sessions.map(ownOf).filter(isTarget).flatMap(own => own.map(s => s.otherMachineGroup).filter(Boolean)));
+  // Un seul bloc revient, le plus proche en charge (le plus récent à égalité) : deux autres machines
+  // séparées dans les réglages ne se remélangent pas.
+  const back = newestFirst(sessions).map(ownOf).filter(isTarget).map(own => topSet(loaded(own))!).filter(s => s.otherMachineGroup)
+    .reduce<SetLog | undefined>((best, s) => (!best || Math.abs(s.weight - weight) < Math.abs(best.weight - weight) ? s : best), undefined)?.otherMachineGroup;
   return sessions.map(session => {
     const own = ownOf(session);
     if (!own.length) return session;
-    const usual = isTarget(own) || own.some(s => s.otherMachine && back.has(s.otherMachineGroup));
+    const grouped = own.find(s => s.otherMachine && s.otherMachineGroup);
+    const usual = grouped ? own.some(s => s.otherMachine && s.otherMachineGroup === back) : isTarget(own);
     if (!usual && own.every(s => s.otherMachine)) return session;
-    const patch = usual ? { otherMachine: undefined, otherMachineGroup: undefined } : { otherMachine: true, otherMachineGroup: group };
+    const patch = usual ? { otherMachine: false, otherMachineGroup: undefined } : { otherMachine: true, otherMachineGroup: group };
     return { ...session, sets: session.sets.map(s => (own.includes(s) ? { ...s, ...patch } : s)) };
   });
 }
@@ -180,7 +188,7 @@ export function restoreMarks(sessions: SessionLog[], before: SessionLog[]): Sess
   return sessions.map(session => {
     const was = old.get(session.id);
     if (!was || was.sets.length !== session.sets.length) return session;
-    if (session.sets.every((s, i) => !!s.otherMachine === !!was.sets[i].otherMachine)) return session;
+    if (session.sets.every((s, i) => s.otherMachine === was.sets[i].otherMachine && s.otherMachineGroup === was.sets[i].otherMachineGroup)) return session;
     return { ...session, sets: session.sets.map((s, i) => ({ ...s, otherMachine: was.sets[i].otherMachine, otherMachineGroup: was.sets[i].otherMachineGroup })) };
   });
 }
@@ -204,7 +212,7 @@ export function numberMachines(days: MachineDay[]): number[] {
   const closest = (day: MachineDay, among: MachineDay[]) =>
     among.reduce<MachineDay | undefined>((best, k) => (!best || gap(k.weight, day.weight) < gap(best.weight, day.weight) ? k : best), undefined);
   const same = (a: MachineDay, b: MachineDay) =>
-    !(a.group && b.group) && (near(a.weight, b.weight) || gap(effort(a), effort(b)) < OTHER_MACHINE_RATIO);
+    !(a.group && b.group) && (near(a.weight, b.weight) || closeEffort(a, b));
   const numbers = days.map(day => {
     if (day.vague) return 0;
     const found = known.find(k => !!day.group && k.group === day.group) ?? closest(day, known.filter(k => same(k, day)));

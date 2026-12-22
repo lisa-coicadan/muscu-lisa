@@ -26,6 +26,8 @@ import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile
 import { toast } from '@/hooks/use-toast';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 import './onboarding.css';
+import SortMachines from './SortMachines';
+import { machinesToSort } from '@/lib/sortMachines';
 import SwipeBackScreen from './SwipeBackScreen';
 import ForceExercisesPicker from './ForceExercisesPicker';
 import SimpleModeDialog from './SimpleModeDialog';
@@ -99,6 +101,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   const [tab, setTab] = useState<'program' | 'advanced'>(only ?? 'program');
   const [view, setView] = useState<'old' | 'new' | 'review' | null>(null);
   const [section, setSection] = useState<string | null>(startSection ?? null);
+  const toSort = useMemo(() => (startSection ? 0 : machinesToSort(data.sessions, data.workoutTypes).length), [startSection, data.sessions, data.workoutTypes]);
   // Ouverte directement sur une page (onglet Moi) : la page repart vers la droite avant de disparaître.
   const [leaving, setLeaving] = useState(false);
   const closeSection = () => {
@@ -553,10 +556,11 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           ['mode', 'Mode d’utilisation', simple ? 'Simple' : 'Complet'],
           ['rpe', 'Effort (RPE)', RPE_LEVELS.find(l => l.value === shownRpe)!.label],
         ]],
-        ...(simple ? [] : [['Entraînement', [
-          ['force', 'Exercices en Force', String(forceExercises.length)],
-          ['deload', 'Semaine de deload', !isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : recCriteria.anyTrue ? 'Conseillée' : 'Pas besoin'],
-        ]]]),
+        ...(simple && !toSort ? [] : [['Entraînement', [
+          ...(simple ? [] : [['force', 'Exercices en Force', String(forceExercises.length)] as [string, string, string],
+          ['deload', 'Semaine de deload', !isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : recCriteria.anyTrue ? 'Conseillée' : 'Pas besoin'] as [string, string, string]]),
+          ...(toSort ? [['machines', 'Trier mes machines', String(toSort)] as [string, string, string]] : []),
+        ]]] as [string, [string, string, string][]][]),
         ['Application', [
           ['backup', onAccount ? 'Mise à jour' : 'Sauvegarde et mise à jour', ''],
           ...(showInstallHelp ? [['install', 'Comment installer l’app', '']] : []),
@@ -702,6 +706,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
               <p className="text-center text-[11px] text-muted-foreground">Dernière pesée : {lastBodyWeightLog.weight} kg, {formatDaysSince(lastBodyWeightLog.date)}</p>
             )}
           </>)}
+          {section === 'machines' && <SortMachines sessions={data.sessions} workoutTypes={data.workoutTypes} onChange={sessions => onUpdateData({ sessions })} />}
           {section === 'goals' && (<>
             <h2 className="text-2xl font-bold text-foreground text-center mb-5">Objectifs par semaine</h2>
             <section className="glass-card p-4">

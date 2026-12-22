@@ -6,7 +6,7 @@ import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { formatCardioDuration, formatKm, formatSessionDuration } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
+import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
@@ -970,7 +970,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         );
         const ICONS: Record<string, [typeof Bell, keyof typeof TILE]> = {
           profile: [User, 'pink'], goals: [Target, 'pink'], mode: [SlidersHorizontal, 'pink'], rpe: [BarChart3, 'pink'],
-          force: [Dumbbell, 'blue'], deload: [CalendarDays, 'blue'],
+          force: [Dumbbell, 'blue'], deload: [CalendarDays, 'blue'], machines: [ListFilter, 'blue'],
         };
         const go2 = (name: 'friends' | 'pins' | 'notifs', icon: ReactNode, label: ReactNode) => (
           <button type="button" onClick={() => go({ name })} className={line}>

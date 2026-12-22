@@ -362,7 +362,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       exerciseId, exerciseName, setNumber: existing.length + 1,
       reps: lastSet?.reps || 10, weight: lastSet?.weight || 0, completed: true,
       // Même autre machine que les séries voisines, sinon cette charge compterait comme l'habituelle.
-      ...(lastSet?.otherMachine ? { otherMachine: true, otherMachineGroup: lastSet.otherMachineGroup, equipment: lastSet.equipment, unilateral: lastSet.unilateral } : {}),
+      ...(lastSet?.otherMachine !== undefined ? { otherMachine: lastSet.otherMachine, otherMachineGroup: lastSet.otherMachineGroup, equipment: lastSet.equipment, unilateral: lastSet.unilateral } : {}),
     };
     const updated = [...editSets];
     updated.splice(insertIndex, 0, newSet);

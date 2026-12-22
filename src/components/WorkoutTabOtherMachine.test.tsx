@@ -74,7 +74,7 @@ describe('autre machine, dans la séance', () => {
     expect(prompt()).toBeNull();
     expect(screen.getByRole('button', { name: 'Matériel : Machine, modifier' })).toBeInTheDocument();
     save();
-    expect(flags(onSaveSession)).toEqual([undefined, undefined]);
+    expect(flags(onSaveSession)).toEqual([false, false]);
   });
 
   it('parle de poulie pour une poulie, et jamais pour des haltères', () => {
@@ -126,7 +126,7 @@ describe('autre machine, dans la séance', () => {
     const sessions = onUpdateData.mock.calls.map(c => c[0].sessions).filter(Boolean).pop() as SessionLog[];
     expect(sessions.map(s => !!s.sets[0].otherMachine)).toEqual([true, false, false]);
     save();
-    expect(flags(onSaveSession)).toEqual([undefined, undefined]);
+    expect(flags(onSaveSession)).toEqual([false, false]);
   });
 });
 
