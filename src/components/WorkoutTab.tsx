@@ -763,7 +763,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setUsualUndo(null);
   };
   const chooseMachine = (exerciseId: string, other: boolean) => setMachineChoices(prev => ({ ...prev, [exerciseId]: other }));
-  const withMachine = (s: SetLog): SetLog => (isApart(s) ? { ...s, otherMachine: true } : s);
+  const withMachine = (s: SetLog): SetLog => (isApart(s) ? { ...s, otherMachine: true }
+    // « Non, la même » : retenu, pour ne pas proposer de trier cette séance plus tard.
+    : machineChoices[s.exerciseId] === false && machineCanDiffer(s) ? { ...s, otherMachine: false } : s);
   const topWeightOf = (own: SetLog[]) => Math.max(0, ...own.filter(s => !s.isWarmup && s.completed).map(s => s.weight));
 
   // Le conseil de charge d'un exercice, ou rien : seulement tant qu'il porte sur ce qui est affiché.

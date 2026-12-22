@@ -1,5 +1,5 @@
 import { onTarget } from '@/lib/notifOpen';
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import NotifPrompt from '@/components/friends/NotifPrompt';
 import { AppData, SessionLog, CardioSession, PlannedSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
@@ -22,6 +22,7 @@ import { useStartupPull } from '@/hooks/useStartupPull';
 import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
 import { advancedSections } from '@/lib/settingsSections';
+import { machinesToSort } from '@/lib/sortMachines';
 import { trackUsage, setUsageLogEnabled } from '@/lib/usageLog';
 import { sessionFeatures } from '@/lib/usageFeatures';
 
@@ -186,6 +187,8 @@ const Index = () => {
     setData(prev => ({ ...prev, ...withGoalHistory(prev, partial, todayIso()) }));
   }, []);
 
+  const toSort = useMemo(() => activeTab === 4 && machinesToSort(data.sessions, data.workoutTypes).length > 0, [activeTab, data.sessions, data.workoutTypes]);
+
   if (!data.setupComplete) {
     return <Onboarding onComplete={handleSetupComplete} onDemoRequest={handleDemoRequest} />;
   }
@@ -223,7 +226,7 @@ const Index = () => {
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} />}
-      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple')} />}
+      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple', toSort)} />}
       {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" startSection={advanced} onClose={() => setAdvanced(null)} />}
       {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (
         <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(withMe ? 4 : 3); }} />

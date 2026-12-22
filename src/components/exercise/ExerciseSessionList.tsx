@@ -196,7 +196,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
                         <input
                           type="checkbox"
                           checked={!!onMachine.otherMachine}
-                          onChange={e => patchAllSets({ otherMachine: e.target.checked || undefined }, s => !!s.machineLabel && s.equipment === onMachine.equipment)}
+                          onChange={e => patchAllSets({ otherMachine: e.target.checked }, s => !!s.machineLabel && s.equipment === onMachine.equipment)}
                           className="h-4 w-4 accent-accent-blue"
                         />
                         {onMachine.machineLabel} que d’habitude

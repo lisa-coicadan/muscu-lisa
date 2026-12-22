@@ -2,7 +2,12 @@
 // Les clés sont celles des pages de SettingsPanel ; le mode Simple cache l'entraînement avancé.
 export type SettingsSections = [group: string, rows: [key: string, label: string][]][];
 
-export function advancedSections(simple: boolean): SettingsSections {
+/** `toSort` : d'anciennes séances mélangent plusieurs machines (voir sortMachines.ts). */
+export function advancedSections(simple: boolean, toSort = false): SettingsSections {
+  const training: SettingsSections[number][1] = [
+    ...(simple ? [] : [['force', 'Exercices en Force'], ['deload', 'Semaine de deload']] as [string, string][]),
+    ...(toSort ? [['machines', 'Trier mes machines']] as [string, string][] : []),
+  ];
   return [
     ['Mon profil', [
       ['profile', 'Profil'],
@@ -10,9 +15,6 @@ export function advancedSections(simple: boolean): SettingsSections {
       ['mode', 'Mode d’utilisation'],
       ['rpe', 'Effort (RPE)'],
     ]],
-    ...(simple ? [] : [['Entraînement', [
-      ['force', 'Exercices en Force'],
-      ['deload', 'Semaine de deload'],
-    ]] as SettingsSections[number]]),
+    ...(training.length ? [['Entraînement', training] as SettingsSections[number]] : []),
   ];
 }
