@@ -1,5 +1,5 @@
 import { clearStoredData } from './storage';
-import { SYNC_STATE_KEY } from './cloudSync/syncState';
+import { SYNC_STATE_KEY, syncStateKeyFor } from './cloudSync/syncState';
 import { disablePush } from './social/push';
 
 const PERSONAL_KEYS = [
@@ -8,10 +8,10 @@ const PERSONAL_KEYS = [
   'friends-cache', 'friends-pins', 'friends-seen', 'friends-publish-pending', 'notif-prefs', 'notif-optout',
 ];
 
-/** Oublie à quel compte appartenaient les séances de ce téléphone. */
-export function forgetSyncStates(storage: Storage = localStorage): void {
+/** Oublie à quel compte appartenaient les séances de ce téléphone (sauf `keepUserId`). */
+export function forgetSyncStates(storage: Storage = localStorage, keepUserId?: string): void {
   const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k): k is string => !!k);
-  for (const k of keys) if (k.startsWith(SYNC_STATE_KEY)) storage.removeItem(k);
+  for (const k of keys) if (k.startsWith(SYNC_STATE_KEY) && !(keepUserId && k === syncStateKeyFor(keepUserId))) storage.removeItem(k);
 }
 
 // Efface de ce téléphone tout ce qui appartient à la personne : données, copies de sécurité et mémoire d'envoi.
@@ -23,7 +23,7 @@ export function eraseDeviceData(storage: Storage = localStorage): void {
 }
 
 export async function eraseDeviceAndRestart(): Promise<void> {
-  eraseDeviceData();
   await disablePush(); // sinon ce téléphone reçoit encore les notifications du compte quitté
+  eraseDeviceData(); // juste avant de recharger : l'app encore ouverte pourrait réécrire ses séances
   window.location.reload();
 }

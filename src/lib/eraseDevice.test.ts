@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { eraseDeviceData } from './eraseDevice';
+import { eraseDeviceData, forgetSyncStates } from './eraseDevice';
 
 describe('effacement du téléphone', () => {
   beforeEach(() => localStorage.clear());
@@ -8,4 +8,11 @@ describe('effacement du téléphone', () => {
     eraseDeviceData();
     expect(Object.keys(localStorage).sort()).toEqual(['autre', 'fitness-tracker-timer-corner']);
   });
+});
+
+it('oublier les anciens comptes sans toucher à celui qui se connecte', () => {
+  localStorage.clear();
+  for (const k of ['fitness-tracker-cloud-sync-lea', 'fitness-tracker-cloud-sync-tom']) localStorage.setItem(k, '{}');
+  forgetSyncStates(localStorage, 'tom');
+  expect(Object.keys(localStorage)).toEqual(['fitness-tracker-cloud-sync-tom']);
 });

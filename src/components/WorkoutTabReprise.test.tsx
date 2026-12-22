@@ -44,6 +44,13 @@ describe('séance reprise', () => {
 
 describe('vrai 1RM', () => {
   const draft = { workoutTypeId: 'wt1', startTime: Date.now(), sets: [serie({ trueMax: true, weight: 105 })] };
+  it('ne se perd pas si un autre test remplace ses séries', () => {
+    render(<App initial={{ draftSession: { ...draft, trueMaxes: [{ exerciseName: 'Squat', weight: 100 }], sets: [serie({ weight: 90 })] } }} />);
+    click(/Reprendre/);
+    expect(current.draftSession?.trueMaxes).toHaveLength(1);
+    enregistrer();
+    expect(current.trueOneRepMaxes).toMatchObject([{ exerciseName: 'Squat', weight: 100 }]);
+  });
   it('entre dans l’historique à l’enregistrement, avec la charge finale', () => {
     render(<App initial={{ draftSession: draft }} />);
     click(/Reprendre/);

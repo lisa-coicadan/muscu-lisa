@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog } from '../types';
 import { runSync } from './engine';
+import { checkAllSent } from './leave';
 import { mergeSettings, settingsBaseOf } from './settingsMerge';
 import { pullFromAccount } from './startupPull';
 import { belongsToAnotherAccount, createMemoryStateStore } from './syncState';
@@ -63,6 +64,17 @@ describe('un compte sur deux appareils', () => {
     await b.sync({ ...base, restDuration: 120 });
     await b.sync({ ...base, restDuration: 150 });
     expect(c.settings()).toMatchObject({ weeklyGoal: 5, restDuration: 150 });
+  });
+
+  it('se déconnecter reste possible après une réunion avec l’autre appareil', async () => {
+    const c = compte();
+    const a = c.appareil(), b = c.appareil();
+    await a.sync(base); await b.sync(base);
+    await a.sync({ ...base, weeklyGoal: 5 });
+    const surB = { ...base, restDuration: 120 };
+    const partir = () => checkAllSent({ local: surB, sync: b.sync, readLive: async () => ({ ...c.settings(), sessions: base.sessions, cardioSessions: [] }) });
+    expect(await partir()).toEqual({ ok: true });
+    expect(await partir()).toEqual({ ok: true });
   });
 
   it('une pesée ajoutée de chaque côté : les deux restent ; une suppression reste une suppression', () => {

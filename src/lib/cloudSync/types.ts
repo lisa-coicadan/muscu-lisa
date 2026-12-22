@@ -64,6 +64,8 @@ export interface SyncState {
   settings?: string;
   /** Réglages du téléphone au dernier envoi, pour savoir ce qui a changé ici et ce qui a changé ailleurs. */
   settingsBase?: SettingsBase;
+  /** Empreinte des réglages envoyés, une fois réunis avec ceux d'un autre appareil (vérifiée à la déconnexion). */
+  settingsOnline?: string;
   lastSuccessAt?: string;
 }
 

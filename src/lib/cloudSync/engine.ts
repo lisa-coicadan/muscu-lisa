@@ -40,6 +40,7 @@ export interface SyncResult {
   duplicates: { sessions: string[]; cardio: string[] };
   invalid: { sessions: number; cardio: number };
   verification?: Verification;
+  settingsOnline?: string;
   error?: string;
 }
 
@@ -107,6 +108,7 @@ export async function runSync(data: AppData, deps: SyncDeps): Promise<SyncResult
       // On retient ce que le TÉLÉPHONE contient : ce qui vient d'ailleurs lui arrivera à la prochaine ouverture.
       state.settings = fingerprint(mine);
       state.settingsBase = settingsBaseOf(mine);
+      state.settingsOnline = fingerprint(JSON.parse(JSON.stringify(merged)));
       store.save(state);
       result.sent.settings = true;
     }
@@ -125,6 +127,7 @@ export async function runSync(data: AppData, deps: SyncDeps): Promise<SyncResult
       result.deleted.cardio += part.length;
     }
 
+    result.settingsOnline = state.settingsOnline;
     state.lastSuccessAt = nowIso;
     store.save(state);
     result.status = plan.guards.length > 0 ? 'blocked-guard' : 'ok';

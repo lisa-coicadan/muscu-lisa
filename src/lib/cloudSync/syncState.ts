@@ -22,6 +22,7 @@ export function parseSyncState(raw: string | null): SyncState {
       cardio: p.cardio,
       settings: typeof p.settings === 'string' ? p.settings : undefined,
       ...(p.settingsBase && typeof p.settingsBase === 'object' && !Array.isArray(p.settingsBase) ? { settingsBase: p.settingsBase } : {}),
+      ...(typeof p.settingsOnline === 'string' ? { settingsOnline: p.settingsOnline } : {}),
       lastSuccessAt: typeof p.lastSuccessAt === 'string' ? p.lastSuccessAt : undefined,
     };
   } catch {

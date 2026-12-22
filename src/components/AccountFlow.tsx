@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile, type ExportOutcome } from '@/lib/backupFile';
-import { eraseDeviceAndRestart } from '@/lib/eraseDevice';
+import { eraseDeviceAndRestart, forgetSyncStates } from '@/lib/eraseDevice';
 import { addMissingFromCloud, countOf } from '@/lib/cloudSync/cloudData';
 import { backupStatus } from '@/lib/cloudSync/backupStatus';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
@@ -418,7 +418,10 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   // ───── Actions ─────
   // Les séances de ce téléphone viennent d'un autre compte : on ne reste pas connecté, rien ne se mélange.
   const refuseOtherAccount = async (s: AccountSession | null): Promise<boolean> => {
-    if (!s || !content || !belongsToAnotherAccount(s.userId)) return false;
+    if (!s) return false;
+    // Téléphone vide : la trace d'un ancien compte n'a plus de sens et bloquerait les envois de celui-ci.
+    if (!content) { forgetSyncStates(localStorage, s.userId); return false; }
+    if (!belongsToAnotherAccount(s.userId)) return false;
     await svc.signOut();
     known = null; setSession(null); setPassword(''); reset('login');
     setMessage(errMsg({ ok: false, ...OTHER_ACCOUNT }));

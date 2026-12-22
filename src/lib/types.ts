@@ -283,6 +283,8 @@ export interface DraftSession {
   /** Choix faits pour cette séance seulement (Cluster, EMOM, Normal ; matériel, unilatéral), par exercice. */
   methodOverrides?: Record<string, 'default' | 'none' | 'cluster' | 'emom'>;
   tagOverrides?: Record<string, { equipment?: ExerciseEquipment; unilateral?: boolean }>;
+  /** Vrais 1RM confirmés dont les séries ont été remplacées depuis (nouveau test, test annulé). */
+  trueMaxes?: { exerciseName: string; weight: number }[];
 }
 
 // @deprecated legacy global 5/3/1 config, replaced by Exercise.method. Kept only so

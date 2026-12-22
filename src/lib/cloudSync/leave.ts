@@ -37,7 +37,8 @@ export async function checkAllSent({ local, sync, readLive }: LeaveDeps): Promis
       return mine.every((x) => there.get(x.id) === print(x));
     };
     const same = all(local.sessions, cloud.sessions) && all(local.cardioSessions, cloud.cardioSessions)
-      && print(settingsData(local)) === print(settingsData(cloud));
+      && [print(settingsData(local)), r.settingsOnline].includes(print(settingsData(cloud)));
+    // `settingsOnline` : mes réglages réunis avec ceux d'un autre appareil, exactement tels qu'envoyés.
     return same ? { ok: true } : no(NOT_SENT);
   } catch { return no(NOT_SENT); }
 }

@@ -321,6 +321,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // "1RM ?" confirmation on a genuine 1-rep set (Force-focus exercises only, see
   // isForceFocusExercise in strengthStandards.ts) — the checkbox below is the RPE 9-10
   // self-report that makes this a TESTED 1RM rather than just another logged set.
+  const [keptTrueMaxes, setKeptTrueMaxes] = useState<{ exerciseName: string; weight: number }[]>([]);
   const [trueOneRMConfirm, setTrueOneRMConfirm] = useState<{ exerciseId: string; name: string; globalIdx: number; rpeConfirmed: boolean } | null>(null);
   // Shown right after a true 1RM is saved, only when it implies a different TM than the
   // one currently set on that exercise's method — never automatic (see item 5 design note).
@@ -503,6 +504,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // configured default) and regenerates its live sets in place, at the same position
   // in the flat `sets` array, so ordering and other exercises are undisturbed.
   const doApplyMethodOverride = (ex: Exercise, opt: 'cluster' | 'emom' | 'none') => {
+    keepTrueMaxes(ex.id);
     setMethodOverrides(prev => ({ ...prev, [ex.id]: opt }));
     const effectiveMethod = resolveOverrideMethod(ex, opt);
     const fresh = rebuildWorkingSets(ex, effectiveMethod);
@@ -587,9 +589,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       ...(sessionCardio.length ? { cardio: sessionCardio } : {}),
       ...(Object.keys(methodOverrides).length ? { methodOverrides } : {}),
       ...(Object.keys(tagOverrides).length ? { tagOverrides } : {}),
+      ...(keptTrueMaxes.length ? { trueMaxes: keptTrueMaxes } : {}),
     };
     onUpdateData({ draftSession: draft });
-  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, methodOverrides, tagOverrides, onUpdateData]);
+  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, methodOverrides, tagOverrides, keptTrueMaxes, onUpdateData]);
 
   const activeProgramId = data.activeProgramId ?? null;
   const activeTypes = data.workoutTypes.filter(t =>
@@ -997,6 +1000,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setSelectedWeeks(draft.selectedWeeks || {});
     setExerciseDifficulty(draft.exerciseDifficulty || {});
     setMethodOverrides(draft.methodOverrides || {});
+    setKeptTrueMaxes(draft.trueMaxes || []);
     // En séance libre, le matériel choisi n'existe que sur les séries.
     setTagOverrides(isFreeSession(draft)
       ? Object.fromEntries(draft.sets.map(s => [s.exerciseId, { equipment: s.equipment, unilateral: s.unilateral }]))
@@ -1552,8 +1556,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }
   };
 
-  const trueMaxEntries = (date: string) => sets
+  const confirmedTrueMaxes = (list: SetLog[]) => list
     .filter(s => s.trueMax && s.completed && !s.failed && s.reps === 1)
+    .map(({ exerciseName, weight }) => ({ exerciseName, weight }));
+
+  const trueMaxEntries = (date: string) => [...keptTrueMaxes, ...confirmedTrueMaxes(sets)]
     .map((s, i) => ({
       id: `true1rm-${Date.now()}-${i}`,
       date,
@@ -1658,7 +1665,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     return testMaxAssisted[ex.id] ? 0 - Math.abs(value) : value;
   };
 
-  const resetTestTargets = () => { setTestMaxTargetDraft({}); setTestMaxAssisted({}); };
+  const resetTestTargets = () => { setKeptTrueMaxes([]); setTestMaxTargetDraft({}); setTestMaxAssisted({}); };
 
   // "Jour de test" — opens the bulk screen (mode 'testMaxSetup') listing every Force
   // exercise in this session, pre-checked, each pre-filled with its own default target.
@@ -1703,6 +1710,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // the plain-exercise card's position in "Exercices réguliers" is order-sensitive
   // (see `blocks` below), so a naive filter-then-append made the exercise's whole card
   // jump to the bottom of the list the moment a ramp replaced its normal sets.
+  // Un 1RM confirmé ne se perd pas quand ses séries sont remplacées (nouveau test, test annulé, autre méthode).
+  const keepTrueMaxes = (exerciseId: string) => {
+    const kept = confirmedTrueMaxes(sets.filter(s => s.exerciseId === exerciseId));
+    if (kept.length) setKeptTrueMaxes(prev => [...prev, ...kept]);
+  };
+
   const replaceExerciseSets = (prev: SetLog[], exerciseId: string, newSets: SetLog[]): SetLog[] => {
     const firstIdx = prev.findIndex(s => s.exerciseId === exerciseId);
     const withoutExercise = prev.filter(s => s.exerciseId !== exerciseId);
@@ -1716,6 +1729,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const startTestMaxRamp = (ex: Exercise) => {
     const target = getTestMaxTarget(ex);
     if (target === null) return;
+    keepTrueMaxes(ex.id);
     const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || localToday());
     const plan = target > 0 ? generateRampPlan(target) : generateAssistedRampPlan(
       target, bodyWeight === undefined ? undefined : bodyWeight * bodyweightTonnageFraction(ex.name),
@@ -1753,6 +1767,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const cancelTestMaxRamp = (ex: Exercise) => {
     // Après une reprise de séance, la photo d'avant test n'existe plus : on reconstruit.
     const restored = setsBeforeTestRef.current[ex.id] ?? rebuildWorkingSets(ex, getEffectiveMethod(ex));
+    keepTrueMaxes(ex.id);
     setSets(prev => replaceExerciseSets(prev, ex.id, restored));
   };
 
