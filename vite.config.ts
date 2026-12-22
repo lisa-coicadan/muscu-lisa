@@ -53,6 +53,15 @@ export default defineConfig(() => ({
         );
       },
     },
+    // Copie de la page de départ, gardée sur le téléphone avec le reste : ouvre l'app sans réseau
+    // (public/offline-start.js). Copie faite avant que VitePWA liste les fichiers à garder.
+    {
+      name: "app-shell",
+      apply: "build",
+      writeBundle() {
+        fs.copyFileSync(path.join(outDir, "index.html"), path.join(outDir, "app-shell.html"));
+      },
+    },
     VitePWA({
       registerType: "autoUpdate",
       // "auto" ne détecte pas fiablement notre appel manuel à `virtual:pwa-register`
@@ -63,7 +72,7 @@ export default defineConfig(() => ({
       injectRegister: false,
       includeAssets: ["favicon.ico"],
       workbox: {
-        importScripts: ["push-sw.js"],
+        importScripts: ["offline-start.js", "push-sw.js"],
         // Défaut de vite-plugin-pwa ("index.html") : ça fait intercepter TOUTE navigation
         // par le SW, qui sert alors le index.html précaché par le SW actuellement actif —
         // même un reload ou une réouverture d'icône, peu importe ce qu'il y a sur le
@@ -86,6 +95,7 @@ export default defineConfig(() => ({
         // aveugle : il comparait la version au SW... avec lui-même. On exclut totalement
         // index.html du précache : plus aucune route SW ne matche "/", il tombe toujours
         // sur le réseau (fallbackToNetwork, comportement par défaut du PrecacheController).
+        // Seule exception, sans réseau : offline-start.js rend alors la copie app-shell.html.
         globIgnores: ["**/index.html"],
       },
       manifest: {
@@ -102,6 +112,24 @@ export default defineConfig(() => ({
         ],
       },
     }),
+    // Sans la page gardée, l'app ne s'ouvrirait plus sans réseau et rien ne le montrerait : on refuse alors
+    // de construire l'app (GitHub et Vercel s'arrêtent, l'ancienne version reste en ligne).
+    {
+      name: "app-shell-check",
+      apply: "build",
+      enforce: "post",
+      closeBundle: {
+        order: "post",
+        sequential: true,
+        handler() {
+          const read = (file: string) => fs.readFileSync(path.join(outDir, file), "utf-8");
+          const sw = read("sw.js");
+          if (read("app-shell.html") !== read("index.html") || !sw.includes("app-shell.html") || !sw.includes("offline-start.js")) {
+            throw new Error("Page de départ hors connexion absente de la version construite (app-shell.html).");
+          }
+        },
+      },
+    },
   ].filter(Boolean),
   resolve: {
     alias: {

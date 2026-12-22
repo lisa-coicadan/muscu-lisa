@@ -3,7 +3,8 @@ import PreciseEquipment from './PreciseEquipment';
 import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
-import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
+import { machineCanDiffer, numberMachines } from '@/lib/otherMachine';
+import { otherMachineLabel, splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
@@ -44,6 +45,26 @@ interface ExerciseHistoryProps {
   sessionWeeks?: Record<string, number>;
 }
 
+// Plusieurs autres machines : chacune sa courbe (« Autre machine 1 », « Autre machine 2 »).
+const splitOtherMachines = (group: VariantGroup): VariantGroup[] => {
+  if (!group.history[0].otherMachine) return [group];
+  const days = [...new Set(group.history.map(h => h.sessionId))].map(id => {
+    const own = group.history.filter(h => h.sessionId === id);
+    const ordinary = own.filter(h => h.ordinary);
+    const top = (ordinary.length ? ordinary : own).reduce((best, h) => (h.weight > best.weight || (h.weight === best.weight && h.reps > best.reps) ? h : best));
+    return { id, weight: top.weight, reps: top.reps, group: top.otherMachineGroup, vague: !ordinary.length };
+  });
+  const numbers = numberMachines(days);
+  const count = Math.max(...numbers);
+  if (count === 1) return [group];
+  const machineOf = new Map(days.map((d, i) => [d.id, numbers[i]]));
+  return Array.from({ length: count }, (_, i) => ({
+    key: i ? `${group.label} ${i + 1}` : group.label!,
+    label: group.label!.replace(/^Autre \S+/, name => `${name} ${i + 1}`),
+    history: group.history.filter(h => machineOf.get(h.sessionId) === i + 1).map(h => ({ ...h, machineNumber: i + 1 })),
+  }));
+};
+
 const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under, focusLevel }: ExerciseHistoryProps) => {
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
@@ -64,7 +85,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   const variantGroups = useMemo(() => {
     const groups = new Map<string, VariantGroup>();
-    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number>; methodSettings?: SessionLog['methodSettings'] }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
+    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number>; methodSettings?: SessionLog['methodSettings']; isDeload?: boolean }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
       const blocks = seriesBlocks(sourceSets, sessionMethodOf(data.workoutTypes, session.methodSettings));
       sourceSets.forEach((s, setIndex) => {
         if (!(s.completed && (s.weight > 0 || bodyweightOptional))) return;
@@ -96,8 +117,12 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           methodType: simple ? undefined : methodOfSet(s)?.type,
           in531: methodOfSet(s)?.type === '531',
           supersetGroupId: s.supersetGroupId,
+          ordinary: !session.isDeload && !methodOfSet(s) && !s.isWarmup && !s.dropSetStage && !s.failed && !s.isTestMax,
           equipment: s.equipment,
           unilateral: s.unilateral,
+          otherMachine: s.otherMachine,
+          otherMachineGroup: s.otherMachineGroup,
+          machineLabel: s.otherMachine || machineCanDiffer(s) ? otherMachineLabel(s) : undefined,
         });
       });
     };
@@ -116,7 +141,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         resolveBodyWeightAtDate(data.bodyWeightLogs, liveSession.date)
       );
     }
-    return [...groups.values()];
+    return [...groups.values()].flatMap(splitOtherMachines);
   }, [data.sessions, data.workoutTypes, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession, simple]);
 
   // The headline "Record" number alone doesn't say what weight×reps produced it — she has
@@ -124,7 +149,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Warm-up sets are excluded from the record itself (a ramp-up rep shouldn't out-PR a
   // genuine top set) even though they still show up, badged, in the raw list below.
   const overallPRSet = useMemo(() => {
-    const all = variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed);
+    const all = variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.otherMachine);
     return all.length > 0 ? all.reduce((best, h) => (h.e1rm > best.e1rm ? h : best), all[0]) : null;
   }, [variantGroups]);
   const overallPR = overallPRSet?.e1rm ?? 0;
@@ -190,9 +215,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Retroactive unilatéral/équipement edit for a specific PAST set — patches only that one
   // SetLog (identified by sessionId + its position in session.sets), never the exercise
   // template or any other session.
-  const updateSetVariant = (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => {
+  const updateSetVariant = (targets: Map<string, number[]>, patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => {
     const sessions = data.sessions.map(s => {
-      if (s.id !== sessionId) return s;
+      const setIndexes = targets.get(s.id);
+      if (!setIndexes) return s;
       return { ...s, sets: s.sets.map((set, i) => setIndexes.includes(i) ? { ...set, ...patch } : set) };
     });
     onUpdateData({ sessions });
@@ -205,9 +231,9 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const [variantKey, setVariantKey] = useState<string | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
 
-  const keyOf = (g: VariantGroup) => g.label ?? '__default__';
+  const keyOf = (g: VariantGroup) => g.key ?? g.label ?? '__default__';
   // La variante la plus loggée d'abord ; une seule à la fois, jamais de conversion entre équipements.
-  const sortedGroups = useMemo(() => [...variantGroups].sort((a, b) => b.history.length - a.history.length), [variantGroups]);
+  const sortedGroups = useMemo(() => [...variantGroups].sort((a, b) => Number(!!a.history[0].otherMachine) - Number(!!b.history[0].otherMachine) || b.history.length - a.history.length), [variantGroups]);
   const shownGroup = sortedGroups.find(g => keyOf(g) === variantKey) ?? sortedGroups[0];
   const groupRecord = (g: VariantGroup) => Math.max(0, ...g.history.filter(h => !h.isWarmup && !h.failed).map(h => h.e1rm));
 
@@ -222,7 +248,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Le tonnage n'a de sens que si le volume n'est pas imposé par un programme qui le fait varier
   // exprès (5/3/1 : semaine lourde, deload...) : les séries en 5/3/1 n'y comptent pas, les autres oui.
   const volumeTrend = useMemo(
-    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.in531).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
+    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.otherMachine && !h.in531).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
     [variantGroups, today]
   );
 

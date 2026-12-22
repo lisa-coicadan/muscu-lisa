@@ -50,7 +50,7 @@ export const formatHours = (minutes: number) => {
 // ---------- Résumé ----------
 
 const isStrengthSet = (s: SetLog) =>
-  s.completed && !s.failed && !s.isWarmup && !s.timed && s.reps > 0 &&
+  s.completed && !s.failed && !s.isWarmup && !s.otherMachine && !s.timed && s.reps > 0 &&
   (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName));
 
 // Les objectifs, eux, restent sur la semaine du lundi au dimanche, comme au Calendrier.

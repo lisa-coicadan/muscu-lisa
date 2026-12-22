@@ -21,6 +21,15 @@ export interface HistoryEntry {
   block?: string;
   equipment?: ExerciseEquipment;
   unilateral?: boolean;
+  /** « Autre machine », « Autre poulie »… ; absent quand la charge ne dépend pas de la machine. */
+  machineLabel?: string;
+  // Autre machine que d'habitude : visible à part, jamais dans le record ni la courbe habituelle.
+  otherMachine?: boolean;
+  otherMachineGroup?: string;
+  /** 1, 2… quand il y a plusieurs autres machines. */
+  machineNumber?: number;
+  /** Série normale et réussie : sa charge dit de quelle machine il s'agit. */
+  ordinary?: boolean;
   isWarmup?: boolean;
   // Tentative ratée : visible dans la liste, jamais un record ni un point de courbe.
   failed?: boolean;
@@ -33,5 +42,7 @@ export interface HistoryEntry {
 
 export interface VariantGroup {
   label: string | null; // null = pas d'équipement précisé
+  /** Reste le même quand une « Autre machine » devient « Autre machine 1 ». */
+  key?: string;
   history: HistoryEntry[];
 }

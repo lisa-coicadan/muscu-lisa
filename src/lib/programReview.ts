@@ -27,7 +27,7 @@ export const REVIEW_AFTER_DAYS = 21;
 
 // Meilleure série comparable d'une séance (Epley), hors échauffement, échec et temps.
 const best = (session: SessionLog, name: string) => {
-  const done = session.sets.filter(s => norm(s.exerciseName) === norm(name) && s.completed && !s.isWarmup && !s.failed);
+  const done = session.sets.filter(s => norm(s.exerciseName) === norm(name) && s.completed && !s.isWarmup && !s.otherMachine && !s.failed);
   if (done.length === 0) return null;
   const top = done.reduce((a, b) => (score(b) > score(a) ? b : a));
   return { score: score(top), weight: top.weight, reps: top.reps };
@@ -86,7 +86,7 @@ type Point = { score: number; weight: number; reps: number; key: string };
 const comparable = (session: SessionLog, name: string): Point[] => {
   const byKey = new Map<string, Point>();
   session.sets
-    .filter(s => norm(s.exerciseName) === norm(name) && s.completed && !s.isWarmup && !s.failed && !s.isTestMax && !s.dropSetStage && !s.timed)
+    .filter(s => norm(s.exerciseName) === norm(name) && s.completed && !s.isWarmup && !s.otherMachine && !s.failed && !s.isTestMax && !s.dropSetStage && !s.timed)
     .forEach(s => {
       const variant = resolveSetVariant(s);
       const key = [variant.equipmentLabel ?? '', variant.unilateral, s.methodUsed ?? 'none', s.weight > 0].join('|');

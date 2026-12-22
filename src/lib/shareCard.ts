@@ -57,9 +57,9 @@ export function buildShareCard(input: BuildShareCardInput): ShareCardData {
       const score = e1rm(best);
       const before = earlierSessions
         .flatMap(es => es.sets)
-        .filter(s => s.exerciseName === name && isWorking(s) && !s.failed)
+        .filter(s => s.exerciseName === name && isWorking(s) && !s.failed && !s.otherMachine)
         .map(e1rm);
-      const record = !input.simple && before.length > 0 && score > Math.max(...before);
+      const record = !input.simple && !best.otherMachine && before.length > 0 && score > Math.max(...before);
       return {
         score,
         item: { name, label: best.timed ? formatRepsOrTime(best) : `${formatWeightDisplay(best.weight, name)} × ${best.reps}`, record } as ShareHighlight,

@@ -30,7 +30,7 @@ const succeeded = (s: SetLog) =>
 /** La dernière fois que cet exercice a été réussi : sur ce type de séance, sinon n'importe où. */
 export function lastPerformance(sessions: SessionLog[], typeId: string, name: string): ExerciseHistoryPrefill | undefined {
   const newestFirst = [...sessions].reverse().sort((a, b) => b.date.localeCompare(a.date));
-  const has = (s: SessionLog) => s.sets.some(set => set.exerciseName === name && !set.dropSetStage && succeeded(set));
+  const has = (s: SessionLog) => s.sets.some(set => set.exerciseName === name && !set.dropSetStage && !set.otherMachine && succeeded(set));
   // Les charges allégées d'un deload ne deviennent pas la référence, sauf s'il n'y a qu'elles.
   const usual = newestFirst.filter(s => !s.isDeload);
   const pool = usual.some(has) ? usual : newestFirst;
@@ -38,7 +38,7 @@ export function lastPerformance(sessions: SessionLog[], typeId: string, name: st
   const session = sameType ?? pool.find(has);
   if (!session) return undefined;
 
-  const own = session.sets.filter(s => s.exerciseName === name && !s.isTestMax);
+  const own = session.sets.filter(s => s.exerciseName === name && !s.isTestMax && !s.otherMachine);
   const working = own.filter(s => !s.isWarmup && !s.dropSetStage);
   const weights = working.map(s => (s.weight !== 0 || isBodyweightOptionalExercise(s.exerciseName) ? s.weight : undefined));
   // Validée avec moins de reps que prévu au démarrage : ratée aussi, sans rien à toucher.

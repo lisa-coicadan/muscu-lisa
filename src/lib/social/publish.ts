@@ -2,6 +2,7 @@
 // Rien d'autre ne sort : ni ressenti, ni RPE, ni notes, ni poids du corps.
 import { cardioGoalDates, finisherEntries } from '@/lib/sessionCardio';
 import { EQUIPMENT_LABELS, type AppData, type SessionLog, type SetLog } from '@/lib/types';
+import { fairPair } from '@/lib/otherMachine';
 import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage } from '@/lib/tonnage';
 import { addDays, comparisonKey } from '@/lib/statsPage';
 import { ratesEachSet } from '@/lib/strengthStandards';
@@ -87,7 +88,8 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     if (equipment) item.equipment = EQUIPMENT_LABELS[equipment];
     if (first.unilateral ?? exercise?.unilateral) item.unilateral = true;
     const best = bestSuccessfulSet(group.filter((s) => s.weight > 0), e1rm);
-    if (best) {
+    // Sur une autre machine que d'habitude : ni record, ni pourcentage.
+    if (best && !best.otherMachine) {
       const key = comparisonKey(best);
       const before = isFreeSession(session)
         ? bestSuccessfulSet((lastTimeFor(earlier, best, data.workoutTypes)?.sets ?? []).filter((s) => done(s) && s.weight > 0 && sameExercise(s, best)), e1rm)
@@ -112,11 +114,13 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
   const tonnage = computeSessionTonnage(session.sets, undefined);
   let compare: PostData['compare'] = null;
   if (previous) {
-    const volume = pctBetween(tonnage, computeSessionTonnage(previous.sets, undefined));
+    const [now, then] = fairPair(session.sets, previous.sets);
+    const volume = pctBetween(computeSessionTonnage(now, undefined), computeSessionTonnage(then, undefined));
     const rm = pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 10) / 10 : 0;
     // Même règle que le récapitulatif : le 1RM estimé pèse plus que le tonnage.
     const score = rm / 3 + volume / 10;
-    compare = { verdict: score >= 1 ? 'better' : score <= -1 ? 'below' : 'similar', volume, rm };
+    // Tout a été fait sur une autre machine : rien à comparer.
+    if (then.length || pcts.length || !previous.sets.length) compare = { verdict: score >= 1 ? 'better' : score <= -1 ? 'below' : 'similar', volume, rm };
   }
 
   return {
@@ -181,7 +185,7 @@ export function goalStreak(data: AppData, today: string): number {
 
 /** Toutes les épingles que mes données permettent de calculer. */
 export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
-  const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && s.weight > 0);
+  const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && !s.otherMachine && s.weight > 0);
   // Mode Complet avec des exercices en Force : le meilleur 1RM et la plus lourde charge ne comptent qu'eux.
   // Sinon (mode Simple, ou aucun exercice en Force) : tous les exercices.
   const forceOnly = data.experienceMode !== 'simple' && !!data.forceExercises?.length;
