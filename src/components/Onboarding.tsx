@@ -4,7 +4,7 @@ import MethodCard from './OnboardingMethod';
 import { METHOD_LABELS } from './OnboardingExercise';
 import Collapse from './Collapse';
 import { equipmentInDoubt } from '@/lib/equipment';
-import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
+import { buildExerciseBlocks, countExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { Check, ChevronLeft, ChevronRight, FileText, Plus, Upload } from 'lucide-react';
 import type { AppData, Exercise, Gender } from '@/lib/types';
@@ -541,7 +541,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
       <h2 className="text-2xl font-bold text-foreground text-center mb-5">{firstName ? `C’est prêt, ${firstName}.` : 'C’est prêt.'}</h2>
       <div className="glass-card p-4 mb-6 space-y-2 text-foreground">
         {types.map(t => (
-          <div key={t.id} className="flex justify-between"><b>{t.name}</b><span className="text-muted-foreground">{t.exercises.length} exercice{t.exercises.length > 1 ? 's' : ''}</span></div>
+          <div key={t.id} className="flex justify-between"><b>{t.name}</b><span className="text-muted-foreground">{countExerciseBlocks(t.exercises)} exercice{countExerciseBlocks(t.exercises) > 1 ? 's' : ''}</span></div>
         ))}
         {!imported && <div className="flex justify-between"><b>Mode</b><span className="text-muted-foreground">{mode === 'simple' ? 'Simple' : 'Complet'}</span></div>}
       </div>

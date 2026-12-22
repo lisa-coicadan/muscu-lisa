@@ -7,7 +7,9 @@ import SessionCardioLines from './SessionCardioLines';
 import { includedCardio } from '@/lib/sessionCardio';
 import { formatSessionDuration } from '@/lib/cardio';
 import { useState, useMemo } from 'react';
-import { repsUnit } from '@/lib/timedExercise';
+import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
+import { pairSupersets, supersetRows } from '@/lib/superset';
+import { SupersetSeries, SupersetTitle, type NamedSets } from './SupersetRecap';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
 import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
@@ -297,6 +299,63 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
   });
 
+  const progressBadge = (prog?: (typeof progressions)[string]) => prog && (
+    <span className="flex shrink-0 items-center gap-1">
+      {prog.e1rmDiff > 0 ? (
+        <TrendingUp size={12} className="text-success" />
+      ) : prog.e1rmDiff < 0 ? (
+        <TrendingDown size={12} className="text-destructive" />
+      ) : (
+        <Minus size={12} className="text-muted-foreground" />
+      )}
+      <span className={`text-xs font-medium ${
+        prog.e1rmDiff > 0 ? 'text-success' : prog.e1rmDiff < 0 ? 'text-destructive' : 'text-muted-foreground'
+      }`}>
+        {prog.weightDiff !== 0 && `${prog.weightDiff > 0 ? '+' : ''}${prog.weightDiff}kg`}
+        {prog.repDiff !== 0 && ` ${prog.repDiff > 0 ? '+' : ''}${prog.repDiff} rep${Math.abs(prog.repDiff) > 1 ? 's' : ''}`}
+        {prog.weightDiff === 0 && prog.repDiff === 0 && 'Identique'}
+      </span>
+    </span>
+  );
+
+  /** Superset : une seule ligne de la liste, avec la meilleure série de chaque exercice et une ligne par tour une fois ouverte. */
+  const renderSuperset = (a: NamedSets, b: NamedSets) => {
+    const key = `${a[0]}+${b[0]}`;
+    const open = openExercises.includes(key);
+    const rounds = supersetRows(a[1], b[1]).filter(row => row.label.startsWith('Série')).length;
+    return (
+      <div key={key}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpenExercises(prev => open ? prev.filter(n => n !== key) : [...prev, key])}
+          className="flex min-h-[60px] w-full items-center gap-2 px-4 py-2.5 text-left active:bg-secondary/60"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-foreground"><SupersetTitle names={[a[0], b[0]]} /></span>
+            <span className="block text-xs text-muted-foreground">Superset · {rounds} série{rounds > 1 ? 's' : ''}</span>
+            {[a, b].map(([name, sets]) => {
+              const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
+              return (
+                <span key={name} className="mt-0.5 block">
+                  <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    {best ? `${formatRepsOrTime(best)} × ${formatWeightDisplay(best.weight, name)}` : '–'}
+                    {!free && progressBadge(progressions[name])}
+                  </span>
+                  {free && <FreeComparison sets={sets} progress={progressions[name]} earlier={freeEarlier} workoutTypes={workoutTypes} />}
+                </span>
+              );
+            })}
+          </span>
+          <ChevronRight size={16} className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
+        </button>
+        <div className={`space-y-1.5 px-4 pb-3 ${open ? '' : 'hidden'}`}>
+          <SupersetSeries a={a} b={b} rowClass="flex items-center justify-between bg-secondary rounded-lg px-3 py-2" valueClass="text-sm font-mono" />
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
     <SwipeBackScreen
@@ -369,7 +428,9 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         <>
         <h2 className="mb-2 px-1 text-base font-bold text-foreground">Exercices</h2>
         <div className="glass-card mb-6 divide-y divide-border/70">
-          {groupedExercises.map(([name, sets]) => {
+          {pairSupersets(groupedExercises).map(block => {
+            if (block.length === 2) return renderSuperset(block[0], block[1]);
+            const [name, sets] = block[0];
             const best = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
             const e1rm = best ? computeBodyweightAdjustedE1RM(best, sessionBodyWeight) : 0;
             const prog = progressions[name];
@@ -400,24 +461,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                       </span>
                     )}
                   </span>
-                {prog && !free && (
-                  <span className="flex shrink-0 items-center gap-1">
-                    {prog.e1rmDiff > 0 ? (
-                      <TrendingUp size={12} className="text-success" />
-                    ) : prog.e1rmDiff < 0 ? (
-                      <TrendingDown size={12} className="text-destructive" />
-                    ) : (
-                      <Minus size={12} className="text-muted-foreground" />
-                    )}
-                    <span className={`text-xs font-medium ${
-                      prog.e1rmDiff > 0 ? 'text-success' : prog.e1rmDiff < 0 ? 'text-destructive' : 'text-muted-foreground'
-                    }`}>
-                      {prog.weightDiff !== 0 && `${prog.weightDiff > 0 ? '+' : ''}${prog.weightDiff}kg`}
-                      {prog.repDiff !== 0 && ` ${prog.repDiff > 0 ? '+' : ''}${prog.repDiff} rep${Math.abs(prog.repDiff) > 1 ? 's' : ''}`}
-                      {prog.weightDiff === 0 && prog.repDiff === 0 && 'Identique'}
-                    </span>
-                  </span>
-                )}
+                {!free && progressBadge(prog)}
                   <ChevronRight size={16} className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
                 </button>
                 <div className={`px-4 pb-1 ${open ? '' : 'hidden'}`}>

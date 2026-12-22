@@ -7,7 +7,7 @@ import { getDefaultEmomPercentage } from '@/lib/emom';
 import { estimateOneRepMax, estimateTrainingMax } from '@/lib/trainingMax';
 import { notesNotice, parseMultiSessionNotes, NOTES_SYNTAX_HELP } from '@/lib/notesParser';
 import { withNameDetectedTags } from '@/lib/exerciseNormalize';
-import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
+import { countExerciseBlocks, linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
 import { parseBackupFile } from '@/lib/backupFile';
 import { ExperienceMode, stripMethods } from '@/lib/experienceMode';
 import { migrateData } from '@/lib/storage';
@@ -286,7 +286,7 @@ const SetupWizard = ({ onComplete, onDemoRequest, initialStep = 'welcome', onExi
       setEditingIndex(baseIndex);
       if (unrecognizedLines.length > 0) {
         toast({
-          title: `Séance créée (${newTypes[0].exercises.length} exercice${newTypes[0].exercises.length > 1 ? 's' : ''})`,
+          title: `Séance créée (${countExerciseBlocks(newTypes[0].exercises)} exercice${countExerciseBlocks(newTypes[0].exercises) > 1 ? 's' : ''})`,
           description: `${unrecognizedLines.length} ligne(s) non reconnue(s), à ajouter à la main : ${unrecognizedLines.join(' / ')} ${notesNotice(results)}`,
         });
       } else if (notesNotice(results)) {

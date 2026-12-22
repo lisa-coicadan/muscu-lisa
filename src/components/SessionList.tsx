@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import UndoToast from './UndoToast';
 import { WorkoutType, Exercise, ExerciseMethod, ExerciseEquipment, EQUIPMENT_LABELS, Program, WORKOUT_COLORS } from '@/lib/types';
-import { linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
+import { countExerciseBlocks, linkSuperset, unlinkSuperset, buildExerciseBlocks, flattenBlocks, ExerciseBlock } from '@/lib/superset';
 import { setFiveThreeOneWeek } from '@/lib/531';
 import { getEmomConfig, getEmomWeight, getDefaultEmomPercentage } from '@/lib/emom';
 import { getClusterConfig, getMiniSeriesWeight, CLUSTER_PRESETS } from '@/lib/cluster';
@@ -284,7 +284,7 @@ const SessionList = ({ types: workoutTypes, onChange, simple, visible = t => !t.
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? 'Replier' : 'Ouvrir'} ${name}`}
               >
-                {type.exercises.length} exercice{type.exercises.length > 1 ? 's' : ''}
+                {countExerciseBlocks(type.exercises)} exercice{countExerciseBlocks(type.exercises) > 1 ? 's' : ''}
                 <ChevronDown size={16} className={`transition-transform duration-300 motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />
               </button>
             </div>

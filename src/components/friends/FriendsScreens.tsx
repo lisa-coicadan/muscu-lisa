@@ -1,5 +1,6 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
+import { SupersetTitle } from '../SupersetRecap';
 import SessionCardioLines from '@/components/SessionCardioLines';
 import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
@@ -156,6 +157,28 @@ const Exercise = ({ ex }: { ex: PostExercise }) => (
     {ex.lines.map((l, i) => <p key={i} className="mt-1 text-left tabular-nums text-foreground">{l}</p>)}
     {!!ex.missed && <p className="mt-1 text-left text-xs text-muted-foreground">{ex.missed > 1 ? `${ex.missed} séries non faites` : '1 série non faite'}</p>}
     {!!ex.pct && ex.pct > 0 && <p className="mt-2 text-left text-xs font-semibold text-success">↗ +{ex.pct} % depuis la dernière séance</p>}
+  </div>
+);
+
+/** Un superset se lit comme un seul exercice : les deux noms en titre, puis le travail de chacun, dans le même ordre. */
+const Superset = ({ items }: { items: PostExercise[] }) => (
+  <div>
+    <b className="text-foreground"><SupersetTitle names={items.map((ex) => ex.name)} /></b>
+    <p className="mt-0.5 text-[11px] text-muted-foreground">Superset</p>
+    {items.map((ex) => (
+      <div key={ex.name} className="mt-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+          <span className="mr-auto text-base font-normal tabular-nums text-foreground">{ex.lines[0]}</span>
+          {ex.record && <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">★ Record</span>}
+          {ex.unilateral && <span className="rounded-full bg-accent-blue/15 px-2 py-0.5 text-accent-blue">Unilatéral</span>}
+          {ex.method && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">{ex.method}</span>}
+          {ex.equipment && <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-muted-foreground">{ex.equipment}</span>}
+        </div>
+        {ex.lines.slice(1).map((l, i) => <p key={i} className="mt-1 text-left tabular-nums text-foreground">{l}</p>)}
+        {!!ex.missed && <p className="mt-1 text-left text-xs text-muted-foreground">{ex.missed > 1 ? `${ex.missed} séries non faites` : '1 série non faite'}</p>}
+        {!!ex.pct && ex.pct > 0 && <p className="mt-1 text-left text-xs font-semibold text-success">↗ +{ex.pct} % depuis la dernière séance</p>}
+      </div>
+    ))}
   </div>
 );
 
@@ -673,11 +696,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             {comments(post)}
             <CommentForm id={`d-${postKey(post)}`} onSend={sendComment(post)} />
             {d.blocks?.map((block, n) => (
-              <div key={n} className={`${card} mt-2 p-4 ${block.superset ? '!border-primary/45' : ''}`}>
-                {block.superset && <p className="mb-2 text-[10px] font-bold tracking-wider text-primary">SUPERSET</p>}
-                {block.items.map((ex, i) => (
-                  <div key={ex.name} className={i ? 'mt-3 border-t border-primary/20 pt-3' : ''}><Exercise ex={ex} /></div>
-                ))}
+              <div key={n} className={`${card} mt-2 p-4`}>
+                {block.superset ? <Superset items={block.items} /> : block.items.map((ex) => <Exercise key={ex.name} ex={ex} />)}
               </div>
             ))}
             {!!d.cardio?.length && (

@@ -1,3 +1,4 @@
+import { countExerciseBlocks } from '@/lib/superset';
 import { todayIso as localToday } from '@/lib/today';
 import { useState } from 'react';
 import { AppData, Program, WorkoutType, Exercise, WORKOUT_COLORS } from '@/lib/types';
@@ -383,7 +384,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     <Screen title="C’est prêt." subtitle={name} onBack={back}>
       <div className="glass-card divide-y divide-border">
         {draft.map(t => (
-          <div key={t.id} className="p-3 flex justify-between text-sm"><span>{t.name || 'Séance'}</span><span className="text-muted-foreground">{t.exercises.length} exercices</span></div>
+          <div key={t.id} className="p-3 flex justify-between text-sm"><span>{t.name || 'Séance'}</span><span className="text-muted-foreground">{countExerciseBlocks(t.exercises)} exercice{countExerciseBlocks(t.exercises) > 1 ? 's' : ''}</span></div>
         ))}
       </div>
       <p className="text-sm text-muted-foreground text-center">L’ancien est rangé dans « Anciens programmes ».</p>

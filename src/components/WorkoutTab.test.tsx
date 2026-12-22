@@ -353,12 +353,12 @@ describe('WorkoutTab — superset', () => {
 
     // Le superset est affiché, et Développé couché (plus court) est complété à 3 séries
     // pour matcher le nombre de rounds de Squat.
-    expect(screen.getByText('SUPERSET')).toBeInTheDocument();
+    expect(screen.getByText('Superset')).toBeInTheDocument();
     expect(screen.getByLabelText('Poids série 3, Développé couché (kg)')).toBeInTheDocument();
 
     // Délier : retour à deux cartes solo, chacune gardant ses séries déjà loggées.
     fireEvent.click(screen.getByLabelText('Délier le superset Développé couché + Squat'));
-    expect(screen.queryByText('SUPERSET')).not.toBeInTheDocument();
+    expect(screen.queryByText('Superset')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Poids Série 1, Développé couché (kg)')).toBeInTheDocument();
     expect(screen.getByLabelText('Poids Série 1, Squat (kg)')).toBeInTheDocument();
   });

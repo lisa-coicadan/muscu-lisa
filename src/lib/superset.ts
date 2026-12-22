@@ -1,4 +1,4 @@
-import { Exercise } from './types';
+import { Exercise, SetLog } from './types';
 
 export function makeSupersetId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -65,3 +65,45 @@ export function flattenBlocks(blocks: ExerciseBlock[], exercises: Exercise[]): E
   return blocks.flatMap(b => b.exerciseIds.map(id => map.get(id)).filter(Boolean) as Exercise[]);
 }
 
+
+/** Nombre d'exercices affiché : un superset compte pour un seul (décision de Lisa du 22/12/2026). */
+export const countExerciseBlocks = (exercises: Exercise[]): number => buildExerciseBlocks(exercises).length;
+
+/** Exercices d'une séance faite, dans l'ordre : les deux d'un superset (toujours voisins) forment un seul bloc. */
+export function pairSupersets<T extends Pick<SetLog, 'supersetGroupId'>>(entries: [string, T[]][]): [string, T[]][][] {
+  const blocks: [string, T[]][][] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const group = entries[i][1][0]?.supersetGroupId;
+    const next = entries[i + 1];
+    if (group && next?.[1][0]?.supersetGroupId === group) {
+      blocks.push([entries[i], next]);
+      i++;
+    } else blocks.push([entries[i]]);
+  }
+  return blocks;
+}
+
+type RoundSet = Pick<SetLog, 'isWarmup' | 'dropSetStage'>;
+export interface SupersetRow<T> { label: string; a?: T; b?: T }
+
+/** Les séries des deux exercices d'un superset, tour par tour : une ligne par tour, puis une par palier de drop set. */
+export function supersetRows<T extends RoundSet>(a: T[], b: T[]): SupersetRow<T>[] {
+  const split = (sets: T[]) => {
+    const warmups = sets.filter(s => s.isWarmup);
+    const rounds: T[][] = [];
+    sets.filter(s => !s.isWarmup).forEach(s => {
+      if (s.dropSetStage && rounds.length) rounds[rounds.length - 1].push(s);
+      else rounds.push([s]);
+    });
+    return { warmups, rounds };
+  };
+  const left = split(a);
+  const right = split(b);
+  const zip = (x: T[] = [], y: T[] = [], label: (i: number) => string): SupersetRow<T>[] =>
+    Array.from({ length: Math.max(x.length, y.length) }, (_, i) => ({ label: label(i), a: x[i], b: y[i] }));
+  return [
+    ...zip(left.warmups, right.warmups, i => `Échauff. ${i + 1}`),
+    ...Array.from({ length: Math.max(left.rounds.length, right.rounds.length) }, (_, r) =>
+      zip(left.rounds[r], right.rounds[r], i => (i ? `Drop ${i}` : `Série ${r + 1}`))).flat(),
+  ];
+}
