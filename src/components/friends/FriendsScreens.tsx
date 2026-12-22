@@ -440,12 +440,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                       <p className="break-words text-sm text-foreground">{c.text}</p>
                     </div>
                   </button>
-                  <span className="ml-auto flex shrink-0">
+                  <span className="-mr-3 ml-auto flex shrink-0">
                   {/* Le nombre (à gauche, pour que le cœur ne bouge pas sous le doigt) ouvre la liste de qui a aimé.
+                      Sa zone de 44 px déborde sur le bord de la bulle (-ml-8) : il ne prend que la largeur du chiffre.
                       Mon propre commentaire ne s'aime pas : nombre et cœur gris forment ce seul bouton. */}
                   {hearts.length > 0 && (
                     <button type="button" aria-label={`Voir qui a aimé le commentaire de ${who.name}, ${hearts.length} j’aime`} onClick={() => setLikersOf(hearts)}
-                      className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 text-xs font-semibold tabular-nums active:opacity-60 ${c.userId === model.me ? 'justify-center text-muted-foreground' : 'justify-end pl-2 text-foreground'}`}>
+                      className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 text-xs font-semibold tabular-nums active:opacity-60 ${c.userId === model.me ? 'justify-center text-muted-foreground' : '-ml-8 justify-end text-foreground'}`}>
                       {hearts.length}{c.userId === model.me && <Heart size={16} className="fill-current" />}
                     </button>
                   )}
@@ -509,7 +510,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
     return (
       <>
-      <Stats items={[[d.duration ? formatCardioDuration(d.duration) : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />
+      <Stats items={[[d.duration ? `${Math.round(d.duration)} min` : '—', 'durée'], count, [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés']]} />
       {d.cardio?.length ? <p className="mt-2 text-sm font-semibold text-accent-blue">+ {cardioPhrase(d.cardio)}</p> : null}
       </>
     );

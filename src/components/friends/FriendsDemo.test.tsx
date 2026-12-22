@@ -57,6 +57,18 @@ describe('onglet Amis en essai', () => {
     expect(row.querySelector('button[aria-label^="Voir qui a aimé"]')).toBeNull();
   });
 
+  it('fil : une séance de muscu garde sa durée en minutes', () => {
+    render(<FriendsDemo />);
+    expect(screen.getAllByText('74 min').length).toBeGreaterThan(0);
+  });
+
+  it('le nombre de j’aime garde sa zone de 44 px mais ne prend que la largeur du chiffre', () => {
+    render(<FriendsDemo />);
+    click(/Full body/);
+    const row = screen.getAllByText('Tu me motives à y retourner.')[0].closest('li')!;
+    expect(row.querySelector('button[aria-label^="Voir qui a aimé"]')).toHaveClass('min-h-11', 'min-w-11', '-ml-8');
+  });
+
   it('mon propre commentaire ne s’aime pas : pas de bouton cœur ; le nombre de j’aime reçus ouvre la liste', () => {
     render(<FriendsDemo />);
     const row = screen.getByText('Merci Noa !').closest('li')!;

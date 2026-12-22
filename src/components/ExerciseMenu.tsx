@@ -1,6 +1,7 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MenuPlacement, menuPlacement } from '@/lib/menuPlacement';
 
 export interface ExerciseMenuAction {
   key: string;
@@ -36,6 +37,8 @@ interface ExerciseMenuProps {
   /** Contenu placé sur la même ligne, avant le bouton (titre d'une carte). */
   children?: ReactNode;
   className?: string;
+  /** Montre tout le pop-up sans défilement, quitte à recouvrir le bouton. */
+  showAll?: boolean;
 }
 
 // Menu « ⋯ » d'une carte d'exercice : range les réglages et actions secondaires pour alléger
@@ -45,8 +48,20 @@ interface ExerciseMenuProps {
 // place manque en bas, et un toucher à côté la referme sans rien activer dessous. Menu
 // fermé, un point et les valeurs en cours signalent ce qui est réglé : ranger un bouton ne
 // doit pas cacher son état.
-const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, children, className = 'mb-1' }: ExerciseMenuProps) => {
+const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, children, className = 'mb-1', showAll }: ExerciseMenuProps) => {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const [placement, setPlacement] = useState<MenuPlacement | null>(null);
+  // À chaque rendu : le contenu peut grandir pop-up ouvert (« Garder pour les prochaines fois »).
+  // Pas de boucle : à mesures égales, l'état reste le même objet.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!showAll || !content || !trigger.current) return;
+    const borders = content.offsetHeight - content.clientHeight;
+    const next = menuPlacement(trigger.current.getBoundingClientRect(), content.scrollHeight + borders, window.innerHeight);
+    setPlacement(prev => (prev && prev.side === next.side && prev.offset === next.offset && prev.maxHeight === next.maxHeight ? prev : next));
+  });
   const hasActive = actions.some(a => a.active && !a.shownOnCard);
   const details = actions.map(a => a.detail).filter(Boolean);
 
@@ -88,6 +103,7 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
           <Popover open={open} onOpenChange={setOpen} modal>
             <PopoverTrigger asChild>
               <button
+                ref={trigger}
                 type="button"
                 className="touch-target relative inline-flex items-center justify-center rounded-lg text-muted-foreground active:text-foreground"
                 aria-label={label}
@@ -99,7 +115,9 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
               </button>
             </PopoverTrigger>
             <PopoverContent
+              ref={setContent}
               align="end"
+              {...(showAll && placement && { side: placement.side, sideOffset: placement.offset, avoidCollisions: false, style: { maxHeight: placement.maxHeight } })}
               collisionPadding={{ top: 96, bottom: 96, left: 16, right: 16 }}
               // Le choix ouvre souvent une fenêtre avec un champ : ne pas lui reprendre le focus.
               onCloseAutoFocus={e => e.preventDefault()}

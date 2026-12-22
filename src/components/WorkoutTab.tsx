@@ -4296,14 +4296,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
                   },
                   templateEx && noteAction(templateEx),
                 )}
+                showAll={linkTargets.length > 0}
                 panel={close => (
                   <>
                     {renderMenuEffort(false, exerciseId)}
                     {methodEx && !isTestMaxActive && renderMethodControls(methodEx, 'none', close)}
                     {renderTagControls(rpeEx)}
                     {linkTargets.length > 0 && menuSection('Lier en superset avec', (
-                      // Deux noms par ligne ; au-delà de deux lignes, la liste défile.
-                      <div className="grid max-h-[92px] grid-cols-2 gap-1 overflow-y-auto">
+                      // Deux noms par ligne, tous affichés : jamais de liste qui défile (demande de Lisa).
+                      <div className="grid grid-cols-2 gap-1">
                         {linkTargets.map(b => (
                           <button
                             key={b.exerciseId}

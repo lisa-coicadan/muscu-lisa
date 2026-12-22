@@ -105,6 +105,15 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(link).toHaveClass('min-h-11');
   });
 
+  it('« Lier en superset avec » montre tous les exercices, sans liste qui défile', () => {
+    const others = Array.from({ length: 9 }, (_, i): Exercise => ({ id: `o${i}`, name: `Exercice ${i + 1}`, sets: 1, reps: 10 }));
+    start([curl, ...others]);
+    click('Options de Curl pupitre');
+    const links = screen.getAllByRole('button', { name: /^Lier avec/ });
+    expect(links).toHaveLength(9);
+    expect(links[0].parentElement!.className).not.toMatch(/max-h|overflow/);
+  });
+
   it('propose les six matériels dans un menu déroulant, à part de l’unilatéral', () => {
     start([curl]);
     click('Options de Curl pupitre');

@@ -59,10 +59,18 @@ describe('formatCardioDuration', () => {
     expect(formatCardioDuration(0)).toBe('0 min');
   });
 
-  it('does not roll over into an hour format past 60 minutes — stays in raw minutes', () => {
-    // Locks in the current (no-hour-rollover) display so a future change to this format
-    // is a deliberate choice, not a silent regression.
-    expect(formatCardioDuration(90)).toBe('90 min');
+  it('passe en heures et minutes dès 60 minutes (choix de Lisa)', () => {
+    expect(formatCardioDuration(59)).toBe('59 min');
+    expect(formatCardioDuration(60)).toBe('1h');
+    expect(formatCardioDuration(72)).toBe('1h et 12min');
+    expect(formatCardioDuration(125)).toBe('2h et 5min');
+  });
+
+  it('garde les secondes au-delà d’une heure', () => {
+    expect(formatCardioDuration(72.5)).toBe('1h et 12min30');
+    expect(formatCardioDuration(60 + 5 / 60)).toBe('1h et 0min05');
+    // 59 min 59,9 s s'arrondit à l'heure pile, jamais « 60 min ».
+    expect(formatCardioDuration(59.999)).toBe('1h');
   });
 });
 
