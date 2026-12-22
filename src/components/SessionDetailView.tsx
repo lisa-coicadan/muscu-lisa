@@ -4,7 +4,7 @@ import SkippedWork from './SkippedWork';
 import SessionCardioLines from './SessionCardioLines';
 import SessionCardioSheet, { MACHINE_ICONS } from './SessionCardioSheet';
 import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio';
-import { formatCardioDuration } from '@/lib/cardio';
+import { formatCardioDuration, formatSessionDuration } from '@/lib/cardio';
 import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
@@ -467,7 +467,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <span>Durée</span>
           <div className="pj-stepper">
             <button onClick={() => setEditDuration(Math.max(5, (editDuration || 60) - 5))} aria-label="Moins 5 minutes">−</button>
-            <b aria-live="polite">{editDuration || 60} min</b>
+            {/* Largeur fixe : − et + ne bougent pas sous le doigt quand le texte s'allonge. */}
+            <b aria-live="polite" className="whitespace-nowrap" style={{ minWidth: 112 }}>{formatSessionDuration(editDuration || 60)}</b>
             <button onClick={() => setEditDuration((editDuration || 60) + 5)} aria-label="Plus 5 minutes">+</button>
           </div>
         </div>
@@ -712,7 +713,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         <div className="pj-hero-g">
           <div><small>Tonnage</small><strong>{formatLoad(totalVolume)} kg</strong></div>
           <div><small>Séries</small><strong>{countSeries(session.sets, sessionMethodOf(data.workoutTypes, session.methodSettings))}</strong></div>
-          <div><small>Durée</small><strong>{session.duration ? `${session.duration} min` : '—'}</strong></div>
+          <div><small>Durée</small><strong>{formatSessionDuration(session.duration)}</strong></div>
         </div>
         {session.cardio && <p className="mt-2 text-sm font-semibold text-accent-blue">{includedCardio(session.cardio, session.duration)}</p>}
         {overallComparison && (() => {

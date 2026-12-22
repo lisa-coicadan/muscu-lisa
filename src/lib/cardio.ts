@@ -42,6 +42,10 @@ export function formatCardioDuration(totalMinutes: number): string {
   return m === 0 && !seconds ? `${h}h` : `${h}h et ${m}min${seconds}`;
 }
 
+/** Durée d'une séance de muscu, écrite comme le cardio ; « — » si elle n'est pas connue. */
+export const formatSessionDuration = (minutes: number | undefined): string =>
+  (minutes ? formatCardioDuration(Math.round(minutes)) : '—');
+
 export function formatPace(paceMinPerKm: number): string {
   const { m, s } = toMinutesAndSeconds(paceMinPerKm);
   return `${m}min${s.toString().padStart(2, '0')}/km`;

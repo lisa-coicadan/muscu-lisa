@@ -57,9 +57,9 @@ describe('onglet Amis en essai', () => {
     expect(row.querySelector('button[aria-label^="Voir qui a aimé"]')).toBeNull();
   });
 
-  it('fil : une séance de muscu garde sa durée en minutes', () => {
+  it('fil : une séance de muscu de plus d’une heure s’écrit en heures (choix de Lisa)', () => {
     render(<FriendsDemo />);
-    expect(screen.getAllByText('74 min').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('1h et 14min').length).toBeGreaterThan(0);
   });
 
   it('le nombre de j’aime garde sa zone de 44 px mais ne prend que la largeur du chiffre', () => {

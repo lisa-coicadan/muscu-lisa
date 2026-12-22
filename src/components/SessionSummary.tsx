@@ -5,6 +5,7 @@ import { friendsEnabled } from '@/lib/friendsLaunch';
 import SkippedWork from './SkippedWork';
 import SessionCardioLines from './SessionCardioLines';
 import { includedCardio } from '@/lib/sessionCardio';
+import { formatSessionDuration } from '@/lib/cardio';
 import { useState, useMemo } from 'react';
 import { repsUnit } from '@/lib/timedExercise';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
@@ -321,7 +322,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         <p className="mt-1 text-xs text-muted-foreground">{readOnly ? sessionDate : `${session.workoutTypeName} · ${sessionDate}`}</p>
         <p className="mt-5 text-[64px] font-bold leading-none tracking-tight text-foreground">{formatLoad(totalVolume)}</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          kg soulevés · {logicalSetsCount} série{logicalSetsCount > 1 ? 's' : ''} · {(readOnly ? session.duration : duration) || '—'} min
+          kg soulevés · {logicalSetsCount} série{logicalSetsCount > 1 ? 's' : ''} · <span className="whitespace-nowrap">{formatSessionDuration(readOnly ? session.duration : duration)}</span>
         </p>
         {session.cardio && <p className="mt-1 text-sm text-accent-blue">{includedCardio(session.cardio, readOnly ? session.duration : duration)}</p>}
 

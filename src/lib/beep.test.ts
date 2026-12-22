@@ -24,3 +24,27 @@ describe('le chrono ne touche jamais à la musique', () => {
     });
   });
 });
+
+describe('essai du son (Muscu DEV seulement)', () => {
+  afterEach(() => { delete nav.audioSession; vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(); });
+
+  it('ne change rien en production, même avec un essai enregistré', async () => {
+    nav.audioSession = { type: 'auto' };
+    localStorage.setItem('muscu-dev-essai-son', 'playback');
+    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
+    vi.stubGlobal('AudioContext', class { state = 'running'; });
+    vi.resetModules();
+    (await import('./beep')).getSharedAudioContext();
+    expect(nav.audioSession.type).toBe('auto');
+  });
+
+  it('dans Muscu DEV, applique le réglage choisi avant de créer le moteur audio', async () => {
+    nav.audioSession = { type: 'auto' };
+    localStorage.setItem('muscu-dev-essai-son', 'transient');
+    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
+    vi.stubGlobal('AudioContext', class { state = 'running'; });
+    vi.resetModules();
+    (await import('./beep')).getSharedAudioContext();
+    expect(nav.audioSession.type).toBe('transient');
+  });
+});

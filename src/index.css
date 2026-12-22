@@ -406,7 +406,8 @@
 .pj-sub { color: hsl(var(--muted-foreground)); font-size: 13px; margin-top: 4px; }
 .pj-sec { font-size: 13px; color: hsl(var(--muted-foreground)); font-weight: 600; margin: 22px 4px 8px; text-transform: uppercase; letter-spacing: 0.04em; }
 .pj-hero { padding: 16px; border-radius: 22px; margin-top: 14px; background: linear-gradient(150deg, hsl(var(--accent-blue) / 0.2), hsl(var(--accent-purple) / 0.16) 75%), hsl(var(--card)); box-shadow: 0 10px 24px -14px #000; }
-.pj-hero-g { display: grid; grid-template-columns: 1.5fr 0.8fr 1fr; gap: 10px; }
+.pj-hero-g { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; }
+.pj-hero-g strong { white-space: nowrap; }
 .pj-hero small { display: block; color: hsl(var(--muted-foreground)); font-size: 12px; }
 .pj-hero strong { font-size: 23px; font-weight: 800; letter-spacing: -0.03em; color: hsl(var(--foreground)); }
 .pj-cmp { margin-top: 10px; font-size: 13px; font-weight: 600; }
