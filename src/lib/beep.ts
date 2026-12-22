@@ -4,19 +4,6 @@
 // Web Audio API by default mixes with background media (Spotify/Apple Music on iOS)
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
-// Après un passage hors de l'app, l'iPhone peut rendre le moteur audio muet pour de bon.
-let leftApp = false;
-const renewedListeners = new Set<() => void>();
-/** Un chrono en cours s'abonne pour reprogrammer ses bips sur le moteur neuf. */
-export const onAudioRenewed = (listener: () => void) => {
-  renewedListeners.add(listener);
-  return () => { renewedListeners.delete(listener); };
-};
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leftApp = true; });
-  // Premier toucher au retour, où qu'il soit : sans attendre qu'un chrono soit relancé.
-  document.addEventListener('pointerdown', () => { if (sharedCtx) wakeAudioForTap(); }, true);
-}
 // Décision de Lisa : le chrono ne touche JAMAIS à la musique, donc jamais à la session audio
 // de l'iPhone (aucun navigator.audioSession). Conséquence : le bip suit l'interrupteur silencieux.
 export const getSharedAudioContext = (): AudioContext | null => {
@@ -33,21 +20,6 @@ export const getSharedAudioContext = (): AudioContext | null => {
   } catch {
     return null;
   }
-};
-
-// À appeler pendant un toucher (lancement d'un chrono, retour dans l'app) : moteur audio neuf si l'ancien a pu rester muet
-// (comme après avoir fermé puis rouvert l'app). Ne touche pas à la session audio.
-export const wakeAudioForTap = (): AudioContext | null => {
-  const state = sharedCtx?.state as string | undefined;
-  const renew = !!sharedCtx && (leftApp || state === 'closed' || state === 'interrupted');
-  if (renew) {
-    sharedCtx!.close?.()?.catch(() => {});
-    sharedCtx = null;
-  }
-  leftApp = false;
-  const ctx = getSharedAudioContext();
-  if (renew) renewedListeners.forEach(listener => listener());
-  return ctx;
 };
 
 // Schedules 2 sharp, loud beeps in a row starting at the given AudioContext time.
@@ -117,17 +89,10 @@ export const scheduleFinalBeep = (when: number): OscillatorNode[] =>
     0.35,
   );
 
-/** Bip de fin manqué (téléphone verrouillé, autre app) : tout de suite si le moteur audio tourne,
- *  sinon au premier toucher. Au retour, l'iPhone le laisse « interrupted », et seul un toucher le remplace. */
+/** Bip de fin découvert en retard (téléphone verrouillé, autre app) : on le joue tout de suite. */
 export const ringMissedBeep = () => {
   const ctx = getSharedAudioContext();
-  if (!ctx) return;
-  if (ctx.state === 'running') { scheduleBeep(ctx.currentTime); return; }
-  const off = onAudioRenewed(() => {
-    off();
-    const fresh = getSharedAudioContext();
-    if (fresh) scheduleBeep(fresh.currentTime);
-  });
+  if (ctx) scheduleBeep(ctx.currentTime);
 };
 
 // Cancels oscillators scheduled via scheduleBeep, whether or not they've started yet.
