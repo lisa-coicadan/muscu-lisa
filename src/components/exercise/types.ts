@@ -17,6 +17,8 @@ export interface HistoryEntry {
   difficulty?: number;
   sessionId: string;
   setIndex: number;
+  // Bloc EMOM ou série de Cluster, pour compter les séries (seriesCount.ts).
+  block?: string;
   equipment?: ExerciseEquipment;
   unilateral?: boolean;
   isWarmup?: boolean;

@@ -31,14 +31,16 @@ const cases = screens.flatMap(([where, open]) => kinds.map(([kind, s, color]) =>
 const share = vi.fn();
 const canShare = vi.fn();
 const download = vi.fn();
+const loadFont = vi.fn();
 let draw: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   share.mockReset().mockResolvedValue(undefined);
   canShare.mockReset().mockReturnValue(true);
   download.mockReset();
+  loadFont.mockReset().mockResolvedValue([]);
   Object.assign(navigator, { share, canShare });
-  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', ready: Promise.resolve() } });
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', ready: Promise.resolve(), load: loadFont } });
   vi.stubGlobal('Image', class { onload?: () => void; set src(_: string) { queueMicrotask(() => this.onload?.()); } });
   // jsdom ne sait pas dessiner : le dessin est remplacé, tout le reste du chemin est le vrai.
   draw = vi.spyOn(shareCard, 'drawShareCard').mockImplementation(() => {});
@@ -113,6 +115,15 @@ describe.each(screens)('Partager — %s, quand l’iPhone refuse ou qu’on annu
     await openAndSettle(open, make());
     await act(async () => press());
     expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(screens)('Partager — %s, les polices', (_where, open) => {
+  it('charge celles de l’image dès l’ouverture de l’écran, avant qu’on touche Partager', async () => {
+    await openAndSettle(open, make());
+    const fonts = loadFont.mock.calls.map(c => c[0]).join(' | ');
+    expect(fonts).toMatch(/JetBrains Mono/);
+    expect(fonts).toMatch(/Space Grotesk/);
   });
 });
 

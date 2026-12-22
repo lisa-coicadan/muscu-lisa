@@ -17,6 +17,7 @@ import DaySheet from './DaySheet';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { formatLoad } from '@/lib/formatLoad';
+import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { FREE_SESSION, isFreeSession } from '@/lib/freeSession';
 import { monthGoal } from '@/lib/monthGoal';
 import { FeelingRecord } from '@/lib/feeling';
@@ -137,6 +138,13 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     });
     return map;
   }, [data.cardioSessions]);
+
+  // Séries faites / de la séance, comptées comme partout ailleurs (seriesCount.ts).
+  const seriesLabel = (session: SessionLog) => {
+    const methodOf = sessionMethodOf(data.workoutTypes, session.methodSettings);
+    const total = countSeries(session.sets, methodOf);
+    return `${countSeries(session.sets.filter(s => s.completed), methodOf)}/${total} série${total > 1 ? 's' : ''}`;
+  };
 
   const getColorForType = (typeId: string) => {
     if (typeId === FREE_SESSION.id) return FREE_SESSION.color;
@@ -529,7 +537,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
                   <div className="n">
                     {session.workoutTypeName}
                     <small>
-                      {session.duration ? `${session.duration} min · ` : ''}{session.cardio ? `${includedCardio(session.cardio, session.duration)} · ` : ''}{session.sets.filter(s => s.completed).length}/{session.sets.length} séries
+                      {session.duration ? `${session.duration} min · ` : ''}{session.cardio ? `${includedCardio(session.cardio, session.duration)} · ` : ''}{seriesLabel(session)}
                       {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) ? ` · ${resolveProgramName(session, data)}` : ''}
                     </small>
                     <FeelingLine record={session} className="mt-0.5" />
