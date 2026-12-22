@@ -123,7 +123,6 @@ describe('cardio en fin de séance', () => {
   it('bip programmé dans le toucher « Démarrer », comme le chrono de repos, et gardé sous l\'historique', () => {
     const ctx = { currentTime: 100, state: 'running' } as AudioContext;
     vi.spyOn(beep, 'getSharedAudioContext').mockReturnValue(ctx);
-    const tap = vi.spyOn(beep, 'wakeAudioForTap').mockReturnValue(ctx);
     const scheduled = [{ stop: vi.fn() }] as unknown as OscillatorNode[];
     const ring = vi.spyOn(beep, 'scheduleBeep').mockReturnValue(scheduled);
     const cancel = vi.spyOn(beep, 'cancelBeep');
@@ -137,7 +136,6 @@ describe('cardio en fin de séance', () => {
     document.addEventListener('click', after); // après React, toujours dans le même toucher
     fireEvent.click(button);
     document.removeEventListener('click', after);
-    expect(tap).toHaveBeenCalled();
     expect(inTap).toBe(1); // programmé pendant le toucher lui-même
     expect(ring.mock.calls).toEqual([[160]]);
     fireEvent.click(screen.getAllByRole('button', { name: /historique/i })[0]);

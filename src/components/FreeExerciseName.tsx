@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { SessionLog, WorkoutType } from '@/lib/types';
-import { ExerciseTags, exerciseLabel, freeHistory, knownExercises, recognizeExercise, searchExercises } from '@/lib/freeHistory';
+import { ExerciseTags, exerciseLabel, freeHistory, knownExercises, recognizeExercise, sameName, searchExercises } from '@/lib/freeHistory';
 import { formatWeightDisplay } from '@/lib/exerciseNormalize';
 
 interface Props {
@@ -32,8 +32,8 @@ const FreeExerciseName = ({ title, initial, sessions, workoutTypes, autoFocus, o
     const load = last.timed ? `${last.reps[0]} s` : formatWeightDisplay(last.weights[0], e.exerciseName);
     return `${load} · ${shortDate(last.date)}, ${last.typeName}`;
   };
-  // « Garder » ferait doublon quand le nom tapé est exactement celui d'une proposition.
-  const same = found.some(k => k.label.toLowerCase() === typed.toLowerCase());
+  // « Garder » ferait doublon quand le nom tapé est celui d'une proposition, accents et majuscules à part.
+  const same = found.find(k => sameName(k.label, typed) || sameName(k.exerciseName, typed));
   const row = 'flex min-h-[52px] w-full flex-col justify-center px-3 py-2 text-left active:bg-accent-blue/15';
   const corner = 'touch-target inline-flex shrink-0 items-center justify-center text-muted-foreground';
 
@@ -51,7 +51,7 @@ const FreeExerciseName = ({ title, initial, sessions, workoutTypes, autoFocus, o
         autoComplete="off"
         value={text}
         onChange={e => setText(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' && typed) onPick(same ? found.find(k => k.label.toLowerCase() === typed.toLowerCase())! : kept); }}
+        onKeyDown={e => { if (e.key === 'Enter' && typed) onPick(same ?? kept); }}
         placeholder="Nom de l’exercice"
         className="w-full rounded-xl border border-accent-blue/50 bg-background/60 px-3 py-3 text-base text-foreground outline-none"
       />

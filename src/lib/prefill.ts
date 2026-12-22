@@ -20,6 +20,8 @@ export interface ExerciseHistoryPrefill {
   /** Baisse réalisée à chaque palier de drop set, la dernière fois sur ce type de séance. */
   dropRatios: number[];
   warmups: { weight: number; reps: number }[];
+  /** Reprise d'une séance de deload : charges déjà allégées. */
+  deload?: boolean;
 }
 
 const succeeded = (s: SetLog) =>
@@ -58,7 +60,7 @@ export function lastPerformance(sessions: SessionLog[], typeId: string, name: st
       if (ratio > 0 && ratio < 1) dropRatios[s.dropSetStage - 1] ??= ratio;
     });
   }
-  return { date: session.date, weights, notes, dropRatios, warmups };
+  return { date: session.date, weights, notes, dropRatios, warmups, ...(session.isDeload ? { deload: true } : {}) };
 }
 
 /** La charge de la série n° `position` ; à défaut, celle de la dernière série réussie. */
