@@ -264,6 +264,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [askForce, setAskForce] = useState(false);
+  const [forcing, setForcing] = useState<'idle' | 'checking' | 'offline'>('idle');
 
   // Envoi
   const [progress, setProgress] = useState<{ sent: number; total: number } | null>(null);
@@ -992,12 +993,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <div className="glass-card p-4 flex flex-col gap-3">
           <p className="text-sm font-semibold text-foreground">Mise à jour de l’app</p>
           <p className="text-sm text-foreground">Numéro de version : <span className="font-semibold" data-testid="app-version">v{readAppVersion(currentChannel()) || '?'}</span></p>
-          <button type="button" className="touch-target w-full rounded-lg border border-border bg-secondary text-sm font-semibold text-foreground" onClick={() => setAskForce(true)}>Forcer la mise à jour</button>
+          <button type="button" className="touch-target w-full rounded-lg border border-border bg-secondary text-sm font-semibold text-foreground" onClick={() => { setForcing('idle'); setAskForce(true); }}>Forcer la mise à jour</button>
         </div>
         {askForce && (
           <Sheet title="Forcer la mise à jour ?" onClose={() => setAskForce(false)}>
             <p className="text-sm text-foreground leading-relaxed">À utiliser seulement si l’app semble bloquée sur une ancienne version. Elle se recharge depuis zéro (la séance en cours est perdue si tu es en plein entraînement) mais aucune séance enregistrée n’est touchée.</p>
-            <button type="button" className={primaryBtn} onClick={() => void forceUpdate()}>Forcer la mise à jour</button>
+            {forcing === 'offline' && <p role="alert" className="text-sm text-foreground">Le site ne répond pas : rien n’a été effacé. Réessaie avec du réseau.</p>}
+            <button type="button" className={primaryBtn} disabled={forcing === 'checking'} onClick={async () => { setForcing('checking'); if (!(await forceUpdate())) setForcing('offline'); }}>{forcing === 'checking' ? 'Vérification…' : 'Forcer la mise à jour'}</button>
             <button type="button" className={linkBtn} onClick={() => setAskForce(false)}>Annuler</button>
           </Sheet>
         )}
