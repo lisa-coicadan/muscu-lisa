@@ -14,7 +14,7 @@ import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
 import type { AppData } from '@/lib/types';
-import { rememberScreen } from '@/lib/screenMemory';
+import { rememberScreen, type ScreenId } from '@/lib/screenMemory';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
 } from '@/lib/friends';
@@ -203,7 +203,7 @@ export interface FriendsScreensProps {
   accountReady?: boolean;
   /** Retour d'une sous-page du compte, s'il y en a une d'ouverte. */
   accountBack?: MutableRefObject<((immediate?: boolean) => void) | null>;
-  accountSub?: boolean;
+  accountSub?: ScreenId | null;
   /** Mon icône de profil (onglet Moi) : l'image se touche pour la changer. Absent = simple initiale, sans stylo. */
   /** Touche sur moi-même : va dans l'onglet Moi. */
   onOpenMe?: () => void;
@@ -1031,7 +1031,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {feed}
       {failed && <p role="alert" className="fixed inset-x-4 bottom-24 z-[60] rounded-2xl bg-destructive p-3 text-center text-sm font-semibold text-destructive-foreground">Ça n’a pas marché. Réessaie.</p>}
       {stack.map((v, i) => (
-        <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={() => back(true)} under={v.name === 'account' && accountSub ? 'compte:main' : undefined}
+        <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={() => back(true)} under={v.name === 'account' && accountSub ? accountSub : undefined}
           className={`fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-screen pb-24 ${leavingTop && i === stack.length - 1 ? 'animate-page-out' : 'animate-page-in'} motion-reduce:animate-none`}>
           <div className="max-w-lg mx-auto" onClickCapture={v.name === 'account' ? (e) => { if (!accountBack?.current) rememberScreen('compte:main', e.currentTarget.parentElement!); } : undefined}>
             <button type="button" aria-label="Retour" onClick={leave} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground"><ChevronLeft size={22} /></button>

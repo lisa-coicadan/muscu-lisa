@@ -6,7 +6,7 @@ import SwipeBackScreen from '@/components/SwipeBackScreen';
 import FriendsLive from '@/components/friends/FriendsLive';
 import { currentChannel } from '@/lib/appChannel';
 import { cloudAccountsAvailable } from '@/lib/cloudSync/client';
-import { rememberScreen } from '@/lib/screenMemory';
+import { rememberScreen, type ScreenId } from '@/lib/screenMemory';
 import type { AppData } from '@/lib/types';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
 
@@ -17,7 +17,8 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi
   const [open, setOpen] = useState(!!props.reconnect);
   // Page secondaire du compte ouverte : la flèche et le glissement reviennent d'abord à « Mon compte ».
   const subBack = useRef<((immediate?: boolean) => void) | null>(null);
-  const [onSub, setOnSub] = useState(false);
+  const [onSub, setOnSub] = useState<ScreenId | null>(null);
+  const onSubPage = (back: ((immediate?: boolean) => void) | null, under: ScreenId = 'compte:main') => { subBack.current = back; setOnSub(back ? under : null); };
   const [onAccount, setOnAccount] = useState(false);
   const goBack = (immediate?: boolean) => { if (subBack.current) subBack.current(immediate); else setOpen(false); };
   const available = props.available ?? cloudAccountsAvailable();
@@ -34,7 +35,7 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi
         onOpenMe={props.onOpenMe} myAvatar={props.onUpdateData ? { icon: props.data.profileIcon, color: props.data.profileColor, onChange: props.onUpdateData } : undefined} account={(extra) => (
         <div className="onb mt-3">
           <AccountFlow {...props} meLayout={!!props.withMe} allowSignup embedded hideTitle extra={extra} onAccountView={setOnAccount}
-            onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
+            onSubPage={onSubPage} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
         </div>
       )} />
     )}
@@ -63,14 +64,14 @@ const FriendsTab = (props: { data: AppData; isDemoMode?: boolean; /** Onglet Moi
         <SwipeBackScreen
           className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none"
           onClose={() => goBack(true)}
-          under={onSub ? 'compte:main' : undefined}
+          under={onSub ?? undefined}
           fixed
         >
           <button type="button" aria-label="Retour" onClick={() => goBack()} className="touch-target -ml-2 mb-1 p-2 text-muted-foreground">
             <ChevronLeft size={22} />
           </button>
           <div className="onb" onClickCapture={(e) => { if (!subBack.current) rememberScreen('compte:main', e.currentTarget.parentElement!); }}>
-            <AccountFlow {...props} allowSignup embedded onSubPage={(back) => { subBack.current = back; setOnSub(!!back); }} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
+            <AccountFlow {...props} allowSignup embedded onSubPage={onSubPage} variant="onboarding" initialView={props.reconnect ? 'login' : undefined} />
           </div>
         </SwipeBackScreen>
       )}

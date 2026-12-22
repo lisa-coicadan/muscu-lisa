@@ -2,8 +2,9 @@
 // (statut, mode, onglet ouvert, choix du RPE, exercice en Force). Les calculs sont dans src/lib/adminPeople.ts.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { AdminUser, ErrorLog } from '@/lib/cloudSync/account';
+import { rememberScreen } from '@/lib/screenMemory';
 import {
-  summarize, sortByActivity, applyFilters, groupStats, signups, trend, completionLabel, demoPeople, cleanName,
+  summarize, sortByActivity, sortByLastOpen, openedAgo, applyFilters, groupStats, signups, trend, completionLabel, demoPeople, cleanName,
   segmentLabel, rpeLabel, modeLabel, activeFilterCount, tileRows, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
   type TileKind, type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
@@ -18,6 +19,9 @@ interface Props {
   data: { today: string; people: AdminPerson[] } | null;
   errors: ErrorLog | null;
   onBack: () => void;
+  /** Personne dont la fiche est ouverte. Tenue par AccountFlow : la flèche et le balayage doivent la fermer avant de quitter l'espace admin. */
+  who: string | null;
+  onWho: (userId: string | null) => void;
 }
 
 const linkBtn = 'touch-target text-sm text-accent-blue underline-offset-2 hover:underline';
@@ -249,15 +253,32 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
 
 // ---------- page principale ----------
 
-export default function AdminSpace({ users, data, errors, onBack }: Props) {
+export default function AdminSpace({ users, data, errors, onBack, who, onWho }: Props) {
   const [demo, setDemo] = useState(false);
   const [filters, setFilters] = useState<AdminFilters>(NO_FILTERS);
-  const [who, setWho] = useState<string | null>(null);
+  // Fiche ouverte : la liste reste en place, cachée. En revenant, on la retrouve là où on avait touché.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const scrolled = useRef<[Element, number][]>([]);
+  const openPerson = (userId: string) => {
+    scrolled.current = [];
+    let scroller: Element | null = null;
+    let page: HTMLElement | null = pageRef.current; // toute la page, juste sous la zone qui défile
+    for (let el = pageRef.current?.parentElement; el; el = el.parentElement) {
+      if (!scroller && /auto|scroll/.test(getComputedStyle(el).overflowY)) scroller = el;
+      if (!scroller) page = el;
+      if (el.scrollTop) scrolled.current.push([el, el.scrollTop]);
+    }
+    // Copie montrée sous la fiche pendant le balayage.
+    if (scroller && page) rememberScreen('admin:people', page);
+    onWho(userId);
+  };
 
   const today = data?.today ?? todayIso();
   const people = demo ? demoPeople(today) : data ? data.people : users.map(personFromUser);
   const all = sortByActivity(people.map((p) => summarize(p, today)));
   const shown = applyFilters(all, filters, today);
+  const rows = sortByLastOpen(shown);
+  const now = Date.now();
   const g = groupStats(shown);
   const everyone = groupStats(all);
   const latest = latestVersion(people.map((p) => p.appVersion));
@@ -306,7 +327,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
           {popupRows.length === 0 && <li className="px-4 py-3 text-muted-foreground">Personne pour l’instant.</li>}
           {popupRows.map(({ s, detail }) => (
             <li key={s.person.userId}>
-              <button type="button" onClick={() => { setPopup(null); setWho(s.person.userId); }} className="touch-target flex w-full items-center gap-3 px-4 py-2.5 text-left">
+              <button type="button" onClick={() => { setPopup(null); openPerson(s.person.userId); }} className="touch-target flex w-full items-center gap-3 px-4 py-2.5 text-left">
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-foreground">{s.person.pseudo}</span><Pill segment={s.segment} /></span>
                   <span className="mt-0.5 block text-muted-foreground">{detail}</span>
@@ -326,10 +347,17 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
   );
 
   const selected = who ? all.find((s) => s.person.userId === who) : null;
-  if (selected) return <PersonCard s={selected} latest={latest} onClose={() => setWho(null)} />;
+  const cardOpen = !!selected;
+  useLayoutEffect(() => {
+    if (cardOpen) return;
+    for (const [el, top] of scrolled.current) el.scrollTop = top;
+    scrolled.current = [];
+  }, [cardOpen]);
 
   return (
     <>
+      {selected && <PersonCard s={selected} latest={latest} onClose={() => onWho(null)} />}
+      <div ref={pageRef} className="flex flex-col gap-4" style={cardOpen ? { display: 'none' } : undefined}>
       {tileDialog}
       <p className={helpText}>Comment tes amis utilisent l’app. Les chiffres portent sur les 30 derniers jours, sauf mention contraire.</p>
       {demo && <p className="px-1 text-xs text-warning">Exemple avec des personnes fictives : rien de réel ici.</p>}
@@ -410,7 +438,7 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
       </Section>
 
       <div ref={listRef} className="scroll-mt-4" />
-      <Section title={nFilters ? 'Personnes choisies' : 'Tout le monde'} label="Personnes" help="Triés par dernière séance. Les petites barres : séances par semaine sur 8 semaines. Touche une personne pour sa fiche.">
+      <Section title={nFilters ? 'Personnes choisies' : 'Tout le monde'} label="Personnes" help="Triés par dernière ouverture de l’app, la plus récente en haut. Les petites barres : séances par semaine sur 8 semaines. Touche une personne pour sa fiche.">
         {nFilters > 0 && (
           <p className="flex items-center justify-between gap-3 px-1 text-xs text-muted-foreground">
             <span>{plural(shown.length, 'personne')} sur {all.length}{filters.quick !== 'all' ? ` · ${QUICK_LABELS[filters.quick]}` : ''}{filters.segment !== 'all' ? ` · ${segmentLabel(filters.segment)}` : ''}</span>
@@ -419,12 +447,13 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
         )}
         <ul className={group}>
           {shown.length === 0 && <li className="px-4 py-3 text-muted-foreground">Personne ne correspond.</li>}
-          {shown.map((s) => (
+          {rows.map((s) => (
             <li key={s.person.userId}>
-              <button type="button" onClick={() => setWho(s.person.userId)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+              <button type="button" onClick={() => openPerson(s.person.userId)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-foreground">{s.person.pseudo}</span><Pill segment={s.segment} /></span>
-                  <span className="mt-0.5 block text-muted-foreground">
+                  <span className="mt-0.5 block text-foreground">{s.person.lastSeenAt ? `App ouverte ${openedAgo(s.person.lastSeenAt, now)}` : 'Aucune ouverture notée'}</span>
+                  <span className="block text-muted-foreground">
                     {s.lastSession ? `dernière séance ${agoDays(s.daysSinceLast)}` : s.person.sessionsTotal > 0 ? 'dernière séance il y a plus de 4 mois' : 'aucune séance'} · {s.sessions30d} sur 30 j <Trend now={s.sessions30d} before={s.sessionsPrev30d} />
                   </span>
                   <span className="block text-muted-foreground">{modeLabel(s.mode)}{!s.modeChosen && ' (défaut)'} · {plural(s.person.opens30d, 'ouverture')} sur 30 j · <span className={isOutdated(s.person.appVersion, latest) && s.person.appVersion ? 'text-warning' : ''}>{s.person.appVersion ? `v${dv(s.person.appVersion)}` : 'version ?'}</span></span>
@@ -513,10 +542,11 @@ export default function AdminSpace({ users, data, errors, onBack }: Props) {
         </div>
       </details>
 
-      <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => { setDemo((v) => !v); setFilters(NO_FILTERS); setWho(null); }}>
+      <button type="button" className={`${linkBtn} self-start px-1`} onClick={() => { setDemo((v) => !v); setFilters(NO_FILTERS); onWho(null); }}>
         {demo ? 'Revenir aux vraies données' : 'Voir un exemple avec de faux logs'}
       </button>
       <button type="button" className={linkBtn} onClick={onBack}>Retour</button>
+      </div>
     </>
   );
 }

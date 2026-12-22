@@ -150,6 +150,25 @@ export function sortByActivity(list: PersonSummary[]): PersonSummary[] {
   return [...list].sort((a, b) => (a.daysSinceLast ?? 1e9) - (b.daysSinceLast ?? 1e9) || a.person.pseudo.localeCompare(b.person.pseudo));
 }
 
+/** Ordre de la liste « Personnes » : l'app ouverte le plus récemment en haut, « jamais notée » à la fin (ordre reçu gardé à égalité). */
+export function sortByLastOpen(list: PersonSummary[]): PersonSummary[] {
+  const at = (s: PersonSummary) => (s.person.lastSeenAt && Date.parse(s.person.lastSeenAt)) || 0;
+  return [...list].sort((a, b) => at(b) - at(a));
+}
+
+/** Temps écoulé depuis la dernière ouverture : « à l’instant », « il y a 5 min », « il y a 2 h », « il y a 3 jours ». */
+export function openedAgo(iso: string | null | undefined, now: number): string | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return null;
+  const min = Math.floor((now - t) / 60_000);
+  if (min < 1) return 'à l’instant'; // aussi quand l'horloge du téléphone retarde un peu
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `il y a ${h} h`;
+  const d = Math.floor(h / 24);
+  return `il y a ${d} jour${d > 1 ? 's' : ''}`;
+}
+
 // ---------- filtres croisés ----------
 
 export interface AdminFilters {
