@@ -6,30 +6,8 @@
 let sharedCtx: AudioContext | null = null;
 // Décision de Lisa : le chrono ne touche JAMAIS à la musique, donc jamais à la session audio
 // de l'iPhone (aucun navigator.audioSession). Conséquence : le bip suit l'interrupteur silencieux.
-// ESSAI TEMPORAIRE, seulement dans « Muscu DEV » (22/12/2026) : retrouver le réglage qui sonne
-// en mode silencieux sans couper la musique. Absent ou « auto » : comportement normal, inchangé.
-export const SOUND_TRIAL_KEY = 'muscu-dev-essai-son';
-export const SOUND_TRIALS = ['auto', 'ambient', 'transient', 'playback'] as const;
-export const getSoundTrial = (): string => {
-  try { return localStorage.getItem(SOUND_TRIAL_KEY) || 'auto'; } catch { return 'auto'; }
-};
-let trialApplied = 'auto';
-export const setSoundTrial = (type: string) => {
-  try { localStorage.setItem(SOUND_TRIAL_KEY, type); } catch { /* ignore */ }
-};
-const applySoundTrial = () => {
-  const wanted = getSoundTrial();
-  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (!session || wanted === trialApplied) return;
-  try { session.type = wanted; } catch { return; }
-  trialApplied = wanted;
-  // Changer de session laisse l'ancien moteur muet sur iOS : on en recrée un.
-  if (sharedCtx) { const old = sharedCtx; sharedCtx = null; old.close?.().catch?.(() => {}); }
-};
-
 export const getSharedAudioContext = (): AudioContext | null => {
   try {
-    if (import.meta.env.VITE_APP_CHANNEL === 'dev') applySoundTrial();
     if (!sharedCtx) {
       const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
       if (!AC) return null;

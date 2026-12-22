@@ -1,12 +1,13 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, cancelBeep, getSoundTrial, setSoundTrial, SOUND_TRIALS } from '@/lib/beep';
+import { getSharedAudioContext, scheduleBeep, cancelBeep } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
 import { trackUsageOnce } from '@/lib/usageLog';
+import { getSoundTrial, setSoundTrial, SOUND_TRIALS, trialOnStart, trialOnEnd, trialStop, trialUsesElement } from '@/lib/soundTrial';
 
 interface RestTimerProps {
   defaultSeconds?: number;
@@ -150,6 +151,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
         if (ctx) scheduleBeep(ctx.currentTime);
       }
       suspectedMissRef.current = false;
+      trialOnEnd(); // ESSAI TEMPORAIRE (Muscu DEV)
       try {
         if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
       } catch { /* vibration unsupported/blocked */ }
@@ -162,6 +164,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     cancelBeep(scheduledBeepRef.current);
     scheduledBeepRef.current = [];
     endAtRef.current = null;
+    trialStop(); // ESSAI TEMPORAIRE (Muscu DEV)
   }, []);
 
   useEffect(() => {
@@ -240,7 +243,8 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     endAtRef.current = Date.now() + duration * 1000;
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepRef.current);
-    scheduledBeepRef.current = ctx ? scheduleBeep(ctx.currentTime + duration) : [];
+    trialOnStart(); // ESSAI TEMPORAIRE (Muscu DEV) : sur 1, ne fait rien
+    scheduledBeepRef.current = ctx && !trialUsesElement() ? scheduleBeep(ctx.currentTime + duration) : [];
     setIsRunning(true);
   }, []);
 
@@ -551,17 +555,16 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
 RestTimer.displayName = 'RestTimer';
 
-// ESSAI TEMPORAIRE (Muscu DEV seulement) : 4 réglages du son à comparer en mode silencieux.
-const TRIAL_LABELS: Record<string, string> = { auto: '1', ambient: '2', transient: '3', playback: '4' };
+// ESSAI TEMPORAIRE (Muscu DEV seulement) : 4 façons de jouer le bip, à comparer en silencieux.
 const SoundTrial = () => {
   const [trial, setTrial] = useState(getSoundTrial);
   return (
     <div className="mt-3 flex items-center gap-1.5" aria-label="Essai du son">
       <span className="text-[11px] text-muted-foreground mr-1">Essai son</span>
       {SOUND_TRIALS.map(t => (
-        <button key={t} type="button" aria-pressed={trial === t} onClick={() => { setSoundTrial(t); setTrial(t); getSharedAudioContext(); }}
+        <button key={t} type="button" aria-pressed={trial === t} onClick={() => { setSoundTrial(t); setTrial(t); }}
           className={`h-11 flex-1 rounded-lg text-sm font-semibold ${trial === t ? 'bg-accent-blue text-background' : 'bg-secondary text-secondary-foreground'}`}>
-          {TRIAL_LABELS[t]}
+          {t}
         </button>
       ))}
     </div>
