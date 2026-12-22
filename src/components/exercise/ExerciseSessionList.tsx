@@ -40,7 +40,7 @@ const sessionTags = (sets: HistoryEntry[]) => {
       rep.unilateral && 'Unilatéral',
       method && METHOD_LABEL[method],
     ].filter((t): t is string => !!t),
-    equipment: rep.otherMachine ? rep.machineLabel! : rep.equipment ? EQUIPMENT_LABELS[rep.equipment] : null,
+    equipment: rep.otherMachine ? [rep.machineLabel, rep.machineNumber].filter(Boolean).join(' ') : rep.equipment ? EQUIPMENT_LABELS[rep.equipment] : null,
   };
 };
 

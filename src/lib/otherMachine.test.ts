@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual, restoreMarks, unusualLoad } from './otherMachine';
+import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual, numberMachines, restoreMarks, unusualLoad } from './otherMachine';
 import { lastPerformance } from './prefill';
 import { suggestLoad } from './suggestion';
 import { newRecords, olderRecords } from './statsPage';
@@ -178,5 +178,47 @@ describe('seconde relecture', () => {
   });
   it('un exercice fait seulement sur une autre machine reste proposé en séance libre', () => {
     expect(knownExercises([session('2026-12-01', [row(55, 10, other)])])).toMatchObject([{ exerciseName: 'Leg press', equipment: 'machine' }]);
+  });
+});
+
+describe('le seuil selon la charge', () => {
+  // Première charge qui déclenche, vers le haut et vers le bas, à 10 reps.
+  it.each([[10, 17.5, 5], [15, 22.5, 7.5], [20, 27.5, 12.5], [40, 50, 30], [60, 75, 47.5], [80, 100, 62.5], [100, 125, 80]])(
+    '%s kg : à part dès %s ou %s', (from, up, down) => {
+      const past = [session('2026-12-01', [row(from)])];
+      const apart = (w: number) => unusualLoad(past, [row(w)]) !== null;
+      expect([apart(up), apart(up - 2.5), apart(down), apart(down + 2.5)]).toEqual([true, false, true, false]);
+    });
+  it('5 → 10 kg est à part, 2,5 → 5 non', () => {
+    expect(unusualLoad([session('2026-12-01', [row(5)])], [row(10)])).not.toBeNull();
+    expect(unusualLoad([session('2026-12-01', [row(5)])], [row(7.5)])).toBeNull();
+    expect(unusualLoad([session('2026-12-01', [row(2.5)])], [row(5)])).toBeNull();
+  });
+  it('un cran de 5 kg de plus reste une progression', () => {
+    for (const [from, to] of [[10, 15], [15, 20], [20, 25]]) expect(unusualLoad([session('2026-12-01', [row(from)])], [row(to)])).toBeNull();
+  });
+});
+
+describe('plus de deux machines', () => {
+  const day = (weight: number, more = {}) => ({ weight, reps: 10, ...more });
+  it('chaque machine garde son numéro, même en progressant dessus : la plus proche gagne', () => {
+    expect(numberMachines([day(55), day(90), day(65), day(75), day(90)])).toEqual([1, 2, 1, 1, 2]);
+  });
+  it('plus léger avec plus de reps reste la même machine', () => {
+    expect(numberMachines([day(55, { reps: 8 }), day(40, { reps: 20 })])).toEqual([1, 1]);
+  });
+  it('un deload ou un échauffement seul rejoint la plus proche sans créer de machine', () => {
+    expect(numberMachines([day(33, { vague: true }), day(55), day(20, { vague: true }), day(100)])).toEqual([1, 1, 1, 2]);
+    expect(numberMachines([day(20, { vague: true })])).toEqual([1]);
+  });
+  it('les anciennes machines habituelles restent chacune d’un bloc', () => {
+    expect(numberMachines([day(30, { group: 'x' }), day(60, { group: 'x' }), day(20)])).toEqual([1, 1, 2]);
+    expect(numberMachines([day(50, { group: 'x' }), day(55, { group: 'y' }), day(50, { group: 'x' })])).toEqual([1, 2, 1]);
+  });
+  it('à la 3e machine, le compte des séances de suite repart de zéro et l’habituelle reste 40', () => {
+    const all = [...usual, session('2026-12-10', [row(55, 10, other)]), session('2026-12-12', [row(55, 10, other)])];
+    expect(unusualLoad(all, [row(90)])).toMatchObject({ weight: 90, usual: 40 });
+    expect(becomesUsual(all, row(90), 90)).toBe(false);
+    expect(lastPerformance(all, 't', 'Leg press')?.weights).toEqual([40]);
   });
 });

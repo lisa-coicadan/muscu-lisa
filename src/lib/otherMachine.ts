@@ -7,12 +7,16 @@ import { suggestEquipment } from './equipment';
 import { isBodyweightOptionalExercise } from './exerciseNormalize';
 import { sameExercise } from './freeHistory';
 import { topSet } from './effort';
-import { weightStep } from './suggestion';
 
 type Tags = Pick<SetLog, 'exerciseName' | 'equipment' | 'unilateral'>;
 
 /** Écart à partir duquel deux charges, à effort égal, ne viennent pas de la même machine. */
 export const OTHER_MACHINE_RATIO = 1.25;
+/** Un cran de machine fait souvent 5 kg : passer de 15 à 20 est une progression, pas une autre machine. */
+const ONE_NOTCH = 5;
+/** Sauf si la charge double : 5 → 10 kg, typique de deux poulies différentes (mais pas 2,5 → 5, un seul petit cran). */
+const DOUBLE = 2;
+const SMALL_NOTCH = 2.5;
 /** Au bout de combien de séances de suite on demande si c'est la nouvelle machine habituelle. */
 export const NEW_USUAL_AFTER = 3;
 /** Le repère : les dernières séances sur la machine habituelle. */
@@ -57,7 +61,12 @@ function pastWork(sessions: SessionLog[], tags: Tags, other: boolean, limit = In
   return out;
 }
 
-const near = (a: number, b: number) => Math.max(a, b) < Math.min(a, b) * OTHER_MACHINE_RATIO;
+/** Deux charges trop éloignées pour venir de la même machine : 25 % d'écart et plus d'un cran, ou le double. */
+const farApart = (a: number, b: number) => {
+  const [low, high] = a < b ? [a, b] : [b, a];
+  return (high >= low * DOUBLE && high - low > SMALL_NOTCH) || (high >= low * OTHER_MACHINE_RATIO - 1e-9 && high - low > ONE_NOTCH);
+};
+const near = (a: number, b: number) => !farApart(a, b);
 
 export interface UnusualLoad { weight: number; usual: number; /** Une des séries concernées. */ set: SetLog }
 
@@ -89,15 +98,13 @@ function unusualGroup(sessions: SessionLog[], work: SetLog[]): UnusualLoad | nul
   const weight = (s: SetLog) => s.weight;
   // La charge ET l'effort doivent s'écarter : plus lourd avec moins de reps ne déclenche rien.
   const over = (a: number, b: number) => a >= b * OTHER_MACHINE_RATIO - 1e-9;
-  // Un seul palier de plus sur une petite charge (5 → 7,5 kg) est une progression.
-  const farFrom = (usual: number, now: number) => Math.abs(now - usual) > (weightStep({ name: done.exerciseName, equipment: equipmentOf(done) }, usual) ?? 0);
 
   const top = max(past, weight);
-  if (over(done.weight, top) && over(effort(done), max(past, effort)) && farFrom(top, done.weight)) return { weight: done.weight, usual: past[0].weight, set: done };
+  if (done.weight > top && farApart(done.weight, top) && over(effort(done), max(past, effort))) return { weight: done.weight, usual: past[0].weight, set: done };
   // Plus léger : les séries pas encore faites comptent, une montée en charge n'est pas une baisse.
   const today = max(work, weight);
   const lighter = (usual: SetLog[], now: SetLog[], nowWeight: number) =>
-    usual.length > 0 && over(min(usual, weight), nowWeight) && over(min(usual, effort), max(now, effort)) && farFrom(min(usual, weight), nowWeight);
+    usual.length > 0 && nowWeight < min(usual, weight) && farApart(min(usual, weight), nowWeight) && over(min(usual, effort), max(now, effort));
   if (lighter(past, work, today)) return { weight: done.weight, usual: past[0].weight, set: done };
   // Sauf si le fait du jour est déjà bien sous TOUTES les séries d'habitude, même les plus légères :
   // les charges préremplies encore à faire ne prouvent alors rien (elle peut s'arrêter là).
@@ -169,4 +176,35 @@ export function restoreMarks(sessions: SessionLog[], before: SessionLog[]): Sess
     if (session.sets.every((s, i) => !!s.otherMachine === !!was.sets[i].otherMachine)) return session;
     return { ...session, sets: session.sets.map((s, i) => ({ ...s, otherMachine: was.sets[i].otherMachine, otherMachineGroup: was.sets[i].otherMachineGroup })) };
   });
+}
+
+export interface MachineDay {
+  weight: number;
+  reps: number;
+  /** `SetLog.otherMachineGroup` : une ancienne machine habituelle, toujours d'un bloc. */
+  group?: string;
+  /** Deload, méthode, échauffement seul : sa charge ne dit rien de la machine. */
+  vague?: boolean;
+}
+
+/**
+ * Plusieurs autres machines (une 3e, une 4e…) ne se mélangent pas entre elles non plus : le numéro
+ * de chacune, d'après sa charge et ses reps. `days` : du plus ancien au plus récent.
+ */
+export function numberMachines(days: MachineDay[]): number[] {
+  const known: MachineDay[] = [];
+  const gap = (a: number, b: number) => Math.max(a, b) / Math.min(a, b);
+  const closest = (day: MachineDay, among: MachineDay[]) =>
+    among.reduce<MachineDay | undefined>((best, k) => (!best || gap(k.weight, day.weight) < gap(best.weight, day.weight) ? k : best), undefined);
+  const same = (a: MachineDay, b: MachineDay) =>
+    !(a.group && b.group) && (near(a.weight, b.weight) || gap(effort(a), effort(b)) < OTHER_MACHINE_RATIO);
+  const numbers = days.map(day => {
+    if (day.vague) return 0;
+    const found = known.find(k => !!day.group && k.group === day.group) ?? closest(day, known.filter(k => same(k, day)));
+    if (!found) return known.push({ ...day });
+    Object.assign(found, { weight: day.weight, reps: day.reps, group: day.group ?? found.group });
+    return known.indexOf(found) + 1;
+  });
+  // Un jour qui ne dit rien rejoint la machine la plus proche, sans en créer une.
+  return numbers.map((n, i) => n || Math.max(1, known.indexOf(known.find(k => !!days[i].group && k.group === days[i].group) ?? closest(days[i], known)) + 1));
 }

@@ -49,28 +49,28 @@ describe('autre machine, dans la séance', () => {
     const { onSaveSession } = setup([past('2026-12-01', 40)]);
     start();
     lift('55');
-    expect(prompt()).toHaveTextContent('55 kg au lieu de 40 : compté à part.');
+    expect(prompt()).toHaveTextContent('55 kg au lieu de 40. Tu es sur une autre machine ?');
     expect(screen.getByRole('button', { name: 'Matériel : Autre machine, modifier' })).toBeInTheDocument();
     expect(screen.queryByText(/Max:/)).toBeNull();
     save();
     expect(flags(onSaveSession)).toEqual([true, true]);
   });
 
-  it('« OK, autre machine » ferme la ligne et garde la séance à part', () => {
+  it('« Oui, compter à part » ferme la ligne et garde la séance à part', () => {
     const { onSaveSession } = setup([past('2026-12-01', 40)]);
     start();
     lift('55');
-    click('OK, autre machine');
+    click('Oui, compter à part');
     expect(prompt()).toBeNull();
     save();
     expect(flags(onSaveSession)).toEqual([true, true]);
   });
 
-  it('« Même machine » : tout compte comme avant', () => {
+  it('« Non, la même » : tout compte comme avant', () => {
     const { onSaveSession } = setup([past('2026-12-01', 40)]);
     start();
     lift('55');
-    click('Même machine');
+    click('Non, la même');
     expect(prompt()).toBeNull();
     expect(screen.getByRole('button', { name: 'Matériel : Machine, modifier' })).toBeInTheDocument();
     save();
@@ -81,8 +81,16 @@ describe('autre machine, dans la séance', () => {
     setup([past('2026-12-01', 40, undefined, 'poulie')], {}, 'poulie');
     start();
     lift('55');
-    expect(screen.getByRole('button', { name: 'OK, autre poulie' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Même poulie' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Oui, compter à part' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Non, la même' })).toBeInTheDocument();
+  });
+
+  it('parle de Smith pour une Smith', () => {
+    setup([past('2026-12-01', 40, undefined, 'smith')], {}, 'smith');
+    start();
+    lift('55');
+    expect(prompt()).toHaveTextContent('Tu es sur une autre Smith ?');
+    expect(screen.getByRole('button', { name: 'Non, la même' })).toBeInTheDocument();
   });
 
   it('rien pour des haltères', () => {
@@ -103,7 +111,7 @@ describe('autre machine, dans la séance', () => {
     const { onUpdateData } = setup([past('2026-12-01', 40)]);
     start();
     lift('55');
-    click('Même machine');
+    click('Non, la même');
     const drafts = onUpdateData.mock.calls.map(c => c[0].draftSession).filter(Boolean);
     expect(drafts[drafts.length - 1].machineChoices).toEqual({ a: false });
   });
@@ -137,7 +145,7 @@ describe('cas rares trouvés à la relecture', () => {
     fireEvent.change(weight, { target: { value: '55' } });
     fireEvent.blur(weight);
     fireEvent.click(screen.getAllByRole('button', { name: /^Valider la série 1/ })[0]);
-    expect(prompt()).toHaveTextContent('Leg press : 55 kg au lieu de 40 : compté à part. Dernière fois : 55 kg × 10.');
+    expect(prompt()).toHaveTextContent('Leg press : 55 kg au lieu de 40. Tu es sur une autre machine ? Dernière fois : 55 kg × 10.');
   });
 
   it('« Annuler » après « Oui, c’est la nouvelle » remet tout comme avant', () => {
@@ -183,7 +191,7 @@ describe('cas rares trouvés à la relecture', () => {
     fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]); // date passée : tout est replié
     start();
     lift('55');
-    expect(prompt()).toHaveTextContent('compté à part');
+    expect(prompt()).toHaveTextContent('Tu es sur une autre machine ?');
   });
 
   it('séance libre : changer d’exercice oublie la réponse', () => {
@@ -263,5 +271,27 @@ describe('autre machine, dans la fiche', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Autre machine que d’habitude' }));
     expect(onUpdateData).toHaveBeenCalledTimes(1);
     expect((onUpdateData.mock.calls[0][0].sessions as SessionLog[]).map(s => s.sets.map(x => x.otherMachine))).toEqual([[true, undefined], [true, true]]);
+  });
+
+  it('une 3e machine a sa propre courbe, sans se mélanger à la 2e', () => {
+    render(<ExerciseHistory exerciseName="Leg press" data={data([past('2026-12-01', 40), past('2026-12-05', 55, true), past('2026-12-08', 90, true), past('2026-12-12', 57.5, true)])} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /^Machine/ })).toHaveTextContent('53,3');
+    expect(screen.getByRole('button', { name: /^Autre machine 1/ })).toHaveTextContent('76,7');
+    expect(screen.getByRole('button', { name: /^Autre machine 2/ })).toHaveTextContent('120');
+    fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
+    expect(screen.getAllByRole('button', { name: 'Équipement : Autre machine 1, modifier' })).toHaveLength(2);
+  });
+
+  it('la courbe choisie reste affichée quand une 2e autre machine apparaît ; un raté ou un deload n’en crée pas', () => {
+    const missed = past('2026-12-06', 55, true);
+    missed.sets[1] = { ...missed.sets[1], weight: 75, failed: true };
+    const before = [past('2026-12-01', 40), past('2026-12-05', 55, true), missed, { ...past('2026-12-07', 30, true), isDeload: true }];
+    const view = (sessions: SessionLog[]) => <ExerciseHistory exerciseName="Leg press" data={data(sessions)} onUpdateData={vi.fn()} onClose={vi.fn()} />;
+    const { rerender } = render(view(before));
+    expect(screen.queryByRole('button', { name: /^Autre machine 2/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Autre machine/ }));
+    rerender(view([...before, past('2026-12-10', 90, true)]));
+    expect(screen.getByRole('button', { name: /^Autre machine 1/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Autre machine 2/ })).toBeInTheDocument();
   });
 });

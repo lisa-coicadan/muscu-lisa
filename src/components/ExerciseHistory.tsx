@@ -3,7 +3,7 @@ import PreciseEquipment from './PreciseEquipment';
 import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
-import { machineCanDiffer } from '@/lib/otherMachine';
+import { machineCanDiffer, numberMachines } from '@/lib/otherMachine';
 import { otherMachineLabel, splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
@@ -45,6 +45,26 @@ interface ExerciseHistoryProps {
   sessionWeeks?: Record<string, number>;
 }
 
+// Plusieurs autres machines : chacune sa courbe (« Autre machine 1 », « Autre machine 2 »).
+const splitOtherMachines = (group: VariantGroup): VariantGroup[] => {
+  if (!group.history[0].otherMachine) return [group];
+  const days = [...new Set(group.history.map(h => h.sessionId))].map(id => {
+    const own = group.history.filter(h => h.sessionId === id);
+    const ordinary = own.filter(h => h.ordinary);
+    const top = (ordinary.length ? ordinary : own).reduce((best, h) => (h.weight > best.weight || (h.weight === best.weight && h.reps > best.reps) ? h : best));
+    return { id, weight: top.weight, reps: top.reps, group: top.otherMachineGroup, vague: !ordinary.length };
+  });
+  const numbers = numberMachines(days);
+  const count = Math.max(...numbers);
+  if (count === 1) return [group];
+  const machineOf = new Map(days.map((d, i) => [d.id, numbers[i]]));
+  return Array.from({ length: count }, (_, i) => ({
+    key: i ? `${group.label} ${i + 1}` : group.label!,
+    label: group.label!.replace(/^Autre \S+/, name => `${name} ${i + 1}`),
+    history: group.history.filter(h => machineOf.get(h.sessionId) === i + 1).map(h => ({ ...h, machineNumber: i + 1 })),
+  }));
+};
+
 const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under, focusLevel }: ExerciseHistoryProps) => {
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
@@ -65,7 +85,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   const variantGroups = useMemo(() => {
     const groups = new Map<string, VariantGroup>();
-    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number>; methodSettings?: SessionLog['methodSettings'] }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
+    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number>; methodSettings?: SessionLog['methodSettings']; isDeload?: boolean }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
       const blocks = seriesBlocks(sourceSets, sessionMethodOf(data.workoutTypes, session.methodSettings));
       sourceSets.forEach((s, setIndex) => {
         if (!(s.completed && (s.weight > 0 || bodyweightOptional))) return;
@@ -97,9 +117,11 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           methodType: simple ? undefined : methodOfSet(s)?.type,
           in531: methodOfSet(s)?.type === '531',
           supersetGroupId: s.supersetGroupId,
+          ordinary: !session.isDeload && !methodOfSet(s) && !s.isWarmup && !s.dropSetStage && !s.failed && !s.isTestMax,
           equipment: s.equipment,
           unilateral: s.unilateral,
           otherMachine: s.otherMachine,
+          otherMachineGroup: s.otherMachineGroup,
           machineLabel: s.otherMachine || machineCanDiffer(s) ? otherMachineLabel(s) : undefined,
         });
       });
@@ -119,7 +141,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         resolveBodyWeightAtDate(data.bodyWeightLogs, liveSession.date)
       );
     }
-    return [...groups.values()];
+    return [...groups.values()].flatMap(splitOtherMachines);
   }, [data.sessions, data.workoutTypes, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession, simple]);
 
   // The headline "Record" number alone doesn't say what weight×reps produced it — she has
@@ -209,7 +231,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const [variantKey, setVariantKey] = useState<string | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
 
-  const keyOf = (g: VariantGroup) => g.label ?? '__default__';
+  const keyOf = (g: VariantGroup) => g.key ?? g.label ?? '__default__';
   // La variante la plus loggée d'abord ; une seule à la fois, jamais de conversion entre équipements.
   const sortedGroups = useMemo(() => [...variantGroups].sort((a, b) => Number(!!a.history[0].otherMachine) - Number(!!b.history[0].otherMachine) || b.history.length - a.history.length), [variantGroups]);
   const shownGroup = sortedGroups.find(g => keyOf(g) === variantKey) ?? sortedGroups[0];

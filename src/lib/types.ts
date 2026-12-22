@@ -289,7 +289,7 @@ export interface DraftSession {
   /** Choix faits pour cette séance seulement (Cluster, EMOM, Normal ; matériel, unilatéral), par exercice. */
   methodOverrides?: Record<string, 'default' | 'none' | 'cluster' | 'emom'>;
   tagOverrides?: Record<string, { equipment?: ExerciseEquipment; unilateral?: boolean }>;
-  /** « Autre machine » (true) ou « Même machine » (false), répondu pour cette séance, par exercice. */
+  /** « Autre machine » (true) ou « Non, même machine » (false), répondu pour cette séance, par exercice. */
   machineChoices?: Record<string, boolean>;
   /** Vrais 1RM confirmés dont les séries ont été remplacées depuis (nouveau test, test annulé). */
   trueMaxes?: { exerciseName: string; weight: number }[];

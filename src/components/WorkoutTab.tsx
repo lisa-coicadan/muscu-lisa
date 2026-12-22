@@ -318,7 +318,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [bodyweightEdited, setBodyweightEdited] = useState(false);
   const [showSavedCheck, setShowSavedCheck] = useState(false);
   const [savedDetail, setSavedDetail] = useState('');
-  // « Autre machine » (true) ou « Même machine » (false), répondu pour cette séance ; sans réponse,
+  // « Autre machine » (true) ou « Non, même machine » (false), répondu pour cette séance ; sans réponse,
   // c'est l'écart de charge qui décide (lib/otherMachine.ts).
   const [machineChoices, setMachineChoices] = useState<Record<string, boolean>>({});
   // Which exercise's unilatéral/équipement popover is open — see tagOverrides above.
@@ -1643,7 +1643,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const keepTmPrompt = () => (tmUpdatePrompt?.reason === 'failedSet' ? answerTmPrompt(false) : dismissTmPrompt());
 
   // Charge radicalement différente : mise à part sans attendre de réponse. Tant qu'elle n'a pas
-  // répondu, une ligne le dit ; « Même machine » reste discret, c'est l'exception.
+  // répondu, une ligne le dit ; « Non, même machine » reste discret, c'est l'exception.
   const renderOtherMachine = (exerciseId: string, name?: string) => {
     const load = unusual.get(exerciseId);
     if (!load || machineChoices[exerciseId] !== undefined) return null;
@@ -1664,16 +1664,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           {name && <strong className="font-semibold">{name} : </strong>}
           {again
             ? `3 fois de suite vers ${kg(load.weight)} kg. C’est ta nouvelle ${noun} habituelle ?`
-            : `${kg(load.weight)} kg au lieu de ${kg(load.usual)} : compté à part.`}
+            : `${kg(load.weight)} kg au lieu de ${kg(load.usual)}. Tu es sur une autre ${noun} ?`}
           {/* En superset, la carte n'a pas de ligne « Dernière ». */}
           {name && last && ` Dernière fois : ${kg(last.weight)} kg × ${last.reps}.`}
         </p>
-        <div className="mt-2 flex items-center gap-2">
-          <button type="button" onClick={() => (again ? keep() : chooseMachine(exerciseId, true))} className="min-h-11 flex-1 rounded-lg bg-accent-blue px-3 text-sm font-semibold text-background">
-            {again ? 'Oui, c’est la nouvelle' : `OK, ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+        <div className="mt-2 flex items-center gap-1">
+          <button type="button" onClick={() => (again ? keep() : chooseMachine(exerciseId, true))} className="min-h-11 flex-1 whitespace-nowrap rounded-lg bg-accent-blue px-2 text-sm font-semibold text-background">
+            {again ? 'Oui, c’est la nouvelle' : 'Oui, compter à part'}
           </button>
           <button type="button" onClick={() => chooseMachine(exerciseId, again)} className="min-h-11 shrink-0 px-2 text-xs text-muted-foreground">
-            {again ? 'Non' : `Même ${noun}`}
+            {again ? 'Non' : 'Non, la même'}
           </button>
         </div>
       </div>
