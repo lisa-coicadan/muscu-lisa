@@ -27,9 +27,12 @@ interface SortableListProps<T extends Item> {
   items: T[];
   onReorder: (newItems: T[]) => void;
   children: (item: T, index: number) => ReactNode;
+  /** Début et fin d'un glissement (l'écran de séance replie la carte ouverte pendant ce temps). */
+  onDragStart?: (key: string) => void;
+  onDragStop?: () => void;
 }
 
-export function SortableList<T extends Item>({ items, onReorder, children }: SortableListProps<T>) {
+export function SortableList<T extends Item>({ items, onReorder, children, onDragStart, onDragStop }: SortableListProps<T>) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     // Long-press ~180ms on touch to differentiate from scrolling
@@ -37,6 +40,7 @@ export function SortableList<T extends Item>({ items, onReorder, children }: Sor
   );
 
   const handleDragEnd = (e: DragEndEvent) => {
+    onDragStop?.();
     const { active, over } = e;
     if (!over || active.id === over.id) return;
     const oldIndex = items.findIndex(i => i.key === active.id);
@@ -46,7 +50,7 @@ export function SortableList<T extends Item>({ items, onReorder, children }: Sor
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={e => onDragStart?.(String(e.active.id))} onDragCancel={() => onDragStop?.()} onDragEnd={handleDragEnd}>
       <SortableContext items={items.map(i => i.key)} strategy={verticalListSortingStrategy}>
         {items.map((it, idx) => (
           <SortableItemWrap key={it.key} id={it.key}>

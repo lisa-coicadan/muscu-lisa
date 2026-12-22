@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dumbbell, LogOut, Minus, MoreHorizontal, PanelBottom, Plus } from 'lucide-react';
+import { Dumbbell, LogOut, Minus, PanelBottom, Plus, SlidersHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatClock, stepRest } from '@/lib/sessionDock';
 
@@ -15,7 +15,7 @@ interface SessionMenuProps {
 
 const row = 'flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20';
 
-// « ⋯ » de la séance : seulement ce qui sert rarement.
+// Réglages de la séance (les curseurs, en haut) : seulement ce qui sert rarement.
 const SessionMenu = ({ rest, onRestChange, dockOpen, onDockChange, onTestMax, onAbandon }: SessionMenuProps) => {
   const [open, setOpen] = useState(false);
   const then = (action: () => void) => () => { setOpen(false); action(); };
@@ -23,8 +23,8 @@ const SessionMenu = ({ rest, onRestChange, dockOpen, onDockChange, onTestMax, on
   return (
     <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
-        <button type="button" aria-label="Options de la séance" className="touch-target -mr-2 inline-flex items-center justify-center rounded-lg text-muted-foreground data-[state=open]:text-accent-blue">
-          <MoreHorizontal size={20} />
+        <button type="button" aria-label="Options de la séance" className="touch-target -mr-2 inline-flex items-center justify-center rounded-full text-muted-foreground data-[state=open]:bg-accent-blue/15 data-[state=open]:text-accent-blue">
+          <SlidersHorizontal size={20} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={16} onCloseAutoFocus={e => e.preventDefault()}

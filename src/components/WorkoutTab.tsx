@@ -61,8 +61,11 @@ import CardioSummary from './CardioSummary';
 import { isEmptyReading } from '@/lib/activityCapture';
 import { readCaptureImage } from '@/lib/captureOcr';
 import SettingsPanel from './SettingsPanel';
-import { Check, ClipboardList, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, StickyNote, Link2, Unlink2, Flame, Sparkles, ImageUp, Loader2 } from 'lucide-react';
+import { Check, ClipboardList, ChevronRight, ArrowLeft, ArrowRight, Settings, History, Plus, Trash2, ChevronDown, Timer, Pencil, TrendingDown, Activity, Footprints, Waves, Bike, Lightbulb, Gauge, X, Dumbbell, Repeat, StickyNote, Link2, Unlink2, Flame, Sparkles, ImageUp, Loader2, SlidersHorizontal } from 'lucide-react';
 import { SortableList, DragHandle } from './SortableBlock';
+import CardChip from './CardChip';
+import EquipmentRow, { EquipmentChoices } from './EquipmentPicker';
+import SwitchRow from './SwitchRow';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
@@ -271,6 +274,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [autoRest, setAutoRestState] = useState(loadAutoRest);
   const setAutoRest = (on: boolean) => { setAutoRestState(on); saveAutoRest(on); };
   const [restSlot, setRestSlot] = useState<HTMLElement | null>(null);
+  // Un repos décompte : « Série en cours » l'affiche en grand, avec le RPE de la série faite.
+  const [resting, setResting] = useState(false);
+  // Le repos a sonné avant que le RPE soit noté : il reste demandé sur la série d'après.
+  const [rpeLate, setRpeLate] = useState(false);
+  const rpeMissing = useRef(false);
+  const onRestChange = useCallback((running: boolean) => { setResting(running); setRpeLate(!running && rpeMissing.current); }, []);
   const [emomSlot, setEmomSlot] = useState<HTMLElement | null>(null);
   // Cluster / EMOM : reps préparées en bas pour la case à venir, avant de la valider.
   const dockActions = useRef<{ run: () => void; miss?: () => void; remove: () => void; add: () => void }>();
@@ -570,6 +579,21 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     requestAnimationFrame(() => document.querySelector(`[data-exercise-card="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
   };
 
+  // Une carte ouverte se replie le temps de la déplacer : petite, elle se glisse facilement entre
+  // les autres. La liste garde sa hauteur, sinon la page remonterait sous le doigt.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const foldWhileDragging = (key: string) => {
+    if (listRef.current) listRef.current.style.minHeight = `${listRef.current.offsetHeight}px`;
+    setDragging(key);
+  };
+  const unfoldAfterDrag = () => {
+    if (listRef.current) listRef.current.style.minHeight = '';
+    setDragging(null);
+    const key = dragging;
+    if (key) requestAnimationFrame(() => document.querySelector(`[data-exercise-card="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+  };
+
   const hasLiveSession = !!selectedType && sets.length > 0;
   useEffect(() => {
     setSessionInProgress(hasLiveSession);
@@ -833,14 +857,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const choice = 'w-full min-h-12 rounded-xl text-sm font-semibold active:opacity-70';
     return (
       <>
-        <button
-          type="button"
-          aria-label={`Conseil pour ${name}`}
-          onClick={() => setAdviceOpen(exerciseId)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-warning/15 px-3.5 text-xs font-semibold text-warning active:opacity-70"
-        >
-          <Lightbulb size={14} aria-hidden /> Conseil{showName ? ` · ${name}` : ''}
-        </button>
+        <CardChip tone="tip" aria-label={`Conseil pour ${name}`} onClick={() => setAdviceOpen(exerciseId)}>
+          <Lightbulb size={14} className="shrink-0" aria-hidden /> <span className="truncate">Conseil{showName ? ` · ${name}` : ''}</span>
+        </CardChip>
         {adviceOpen === exerciseId && (
           <Dialog open onOpenChange={open => { if (!open) setAdviceOpen(null); }}>
             <DialogContent className="max-w-xs rounded-2xl">
@@ -2086,7 +2105,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }`;
 
   const menuSection = (title: string, content: ReactNode) => (
-    <div className="border-b border-border/70 px-1 pb-2 pt-1">
+    <div className="border-t border-border/70 px-1 pb-2 pt-1">
       <p className="px-1 pb-1.5 text-[11px] text-muted-foreground">{title}</p>
       {content}
     </div>
@@ -2094,38 +2113,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
   // Unilatéral/équipement pour CETTE séance (getEffectiveTags/updateTagOverride), jamais le
   // réglage prévu dans Réglages. Retoucher l'équipement choisi le retire.
-  const renderTagControls = (ex: Exercise, title = 'Matériel') => {
+  const renderTagControls = (ex: Exercise, title?: string) => {
     const effective = getEffectiveTags(ex);
     return (
       <>
-        {menuSection(title, (
-          <select
-            value={effective.equipment ?? ''}
-            onChange={e => updateTagOverride(ex, { equipment: (e.target.value || undefined) as ExerciseEquipment | undefined })}
-            aria-label={`Matériel de ${ex.name}`}
-            className="min-h-11 w-full rounded-lg border border-accent-blue/40 bg-background/60 px-3 text-sm font-medium text-foreground"
-          >
-            <option value="">Non précisé</option>
-            {(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).map(eq => (
-              <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-            ))}
-          </select>
-        ))}
-        {/* Unilatéral n'est pas un matériel : sa propre ligne. */}
-        <div className="border-b border-border/70 px-1">
-          <button
-            type="button"
-            onClick={() => updateTagOverride(ex, { unilateral: effective.unilateral ? undefined : true })}
-            aria-pressed={!!effective.unilateral}
-            aria-label={`Unilatéral pour ${ex.name}`}
-            className={`flex min-h-11 w-full items-center gap-2 px-1 text-xs font-medium ${effective.unilateral ? 'text-accent-blue' : 'text-foreground'}`}
-          >
-            <Repeat size={14} />
-            <span className="flex-1 text-left">Unilatéral</span>
-            <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded border ${effective.unilateral ? 'border-accent-blue bg-accent-blue/20' : 'border-muted-foreground/60'}`}>
-              {effective.unilateral && <Check size={12} />}
-            </span>
-          </button>
+        {/* Superset : le nom au-dessus de ses deux réglages. */}
+        {title && <p className="truncate border-t border-border/70 px-3 pt-2 text-[11px] text-muted-foreground">{title}</p>}
+        <SwitchRow icon={<Repeat size={16} />} label="Unilatéral" ariaLabel={`Unilatéral pour ${ex.name}`} on={!!effective.unilateral}
+          onToggle={() => updateTagOverride(ex, { unilateral: effective.unilateral ? undefined : true })} />
+        <EquipmentRow name={ex.name} value={effective.equipment} onChange={equipment => updateTagOverride(ex, { equipment })} />
+        <div className="px-1">
           {!free && !!tagOverrides[ex.id] && (
             <button
               type="button"
@@ -2174,7 +2171,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const own = { exerciseName: liveSetOf(ex.id)?.exerciseName ?? ex.name, ...effective };
     const other = onOtherMachine(ex.id);
     const equipmentLabel = other ? otherMachineLabel(own) : effective.equipment ? EQUIPMENT_LABELS[effective.equipment] : effective.unilateral ? undefined : 'Matériel';
-    const chip = 'inline-flex min-h-9 items-center gap-1 rounded-full bg-secondary px-2.5 text-[11px] text-foreground data-[state=open]:text-accent-blue';
     return (
       <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
         <Popover modal>
@@ -2182,14 +2178,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             <span className="inline-flex flex-wrap items-center gap-1.5">
               {effective.unilateral && (
                 <PopoverTrigger asChild>
-                  <button type="button" className={chip} aria-label="Unilatéral, modifier">Unilatéral<ChevronDown size={10} aria-hidden="true" /></button>
+                  <CardChip aria-label="Unilatéral, modifier">Unilatéral<ChevronDown size={12} aria-hidden="true" /></CardChip>
                 </PopoverTrigger>
               )}
               {equipmentLabel && (
                 <PopoverTrigger asChild>
-                  <button type="button" className={chip} aria-label={equipmentLabel === 'Matériel' ? `Matériel de ${ex.name}, choisir` : `Matériel : ${equipmentLabel}, modifier`}>
-                    {equipmentLabel}<ChevronDown size={10} aria-hidden="true" />
-                  </button>
+                  <CardChip aria-label={equipmentLabel === 'Matériel' ? `Matériel de ${ex.name}, choisir` : `Matériel : ${equipmentLabel}, modifier`}>
+                    {equipmentLabel}<ChevronDown size={12} aria-hidden="true" />
+                  </CardChip>
                 </PopoverTrigger>
               )}
             </span>
@@ -2199,21 +2195,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             aria-label={`Matériel de ${ex.name} pour cette séance`}
             className="w-56 rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]"
           >
-            <ul>
-              {[undefined, ...(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[])].map(eq => (
-                <li key={eq ?? 'none'}>
-                  <button
-                    type="button"
-                    aria-pressed={effective.equipment === eq}
-                    onClick={() => updateTagOverride(ex, { equipment: eq })}
-                    className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${effective.equipment === eq ? 'text-accent-blue' : 'text-foreground'}`}
-                  >
-                    <span className="flex-1">{eq ? EQUIPMENT_LABELS[eq] : 'Non précisé'}</span>
-                    <Check size={14} className={effective.equipment === eq ? '' : 'invisible'} />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <EquipmentChoices value={effective.equipment} onChange={equipment => updateTagOverride(ex, { equipment })} />
             <button
               type="button"
               role="checkbox"
@@ -2266,11 +2248,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         {warmupSets.map((s, i) => (
           <div
             key={s.globalIdx}
-            className={`flex items-center gap-2 rounded-xl px-3 py-2 mb-1.5 transition-all ${
+            className={`flex items-center gap-1 rounded-xl py-2 pl-3 pr-1 mb-1.5 transition-all ${
               sets[s.globalIdx].completed ? 'bg-success/10 border border-success/25' : 'bg-secondary/25 border border-border/40'
             }`}
           >
-            <span className="text-xs text-muted-foreground w-16 shrink-0">Éch. {i + 1}</span>
+            <span className="text-xs text-muted-foreground w-12 shrink-0">Éch. {i + 1}</span>
             <input
               type="text"
               inputMode="decimal"
@@ -2313,13 +2295,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             </button>
           </div>
         ))}
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => addWarmupSet(ex)}
-            className="btn-secondary-outline min-h-9 flex items-center gap-1 px-2.5 rounded-lg text-[11px] font-medium"
-          >
-            <Plus size={10} /> Échauffement{warmupSets.length > 0 ? ` (${warmupSets.length})` : ''}
-          </button>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <CardChip onClick={() => addWarmupSet(ex)}>
+            <Plus size={14} className="text-accent-blue" aria-hidden /> Échauffement{warmupSets.length > 0 ? ` (${warmupSets.length})` : ''}
+          </CardChip>
           {renderTagChips(ex)}
           {method && <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{METHOD_LABELS[method]}</span>}
           {info && <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">{info}</span>}
@@ -2490,23 +2469,21 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // reste affiché par la bannière ci-dessous.
   const openHistory = (name: string) => { setHistoryExercise(name); setMode('history'); };
   const renderCardPills = (names: string[], noted?: Exercise | false) => {
-    const pill = 'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-secondary px-3 text-xs font-medium text-foreground active:bg-accent-blue/20';
+    const paired = names.length > 1;
     return (
-      <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-1.5">
+      <div className={`flex min-w-0 flex-wrap gap-x-1.5 ${paired ? '' : 'ml-auto shrink-0 justify-end'}`}>
         {names.map((name, i) => (
-          <button key={i} type="button" onClick={() => openHistory(name)} className={pill} aria-label={`Historique de ${name}`}>
-            <History size={14} className="text-accent-blue" aria-hidden /> Historique{names.length > 1 ? ` ${'AB'[i]}` : ''}
-          </button>
+          <CardChip key={i} onClick={() => openHistory(name)} aria-label={`Historique de ${name}`}>
+            <History size={14} className="shrink-0 text-accent-blue" aria-hidden /> <span className="truncate">Historique{paired ? ` ${name}` : ''}</span>
+          </CardChip>
         ))}
         {noted && (
-          <button
-            type="button"
+          <CardChip
             onClick={() => setReminderNoteEditor({ exerciseId: noted.id, name: noted.name, draft: noted.reminderNote || '' })}
-            className={pill}
             aria-label={noted.reminderNote ? `Modifier la note pour ${noted.name}` : `Ajouter une note pour ${noted.name}`}
           >
             <StickyNote size={14} className="text-accent-blue" aria-hidden /> Note
-          </button>
+          </CardChip>
         )}
       </div>
     );
@@ -2878,7 +2855,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           } : undefined}
         />
         {/* Même `key` qu'en séance : ouvrir l'historique ne coupe pas le repos en cours. */}
-        {selectedType && <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restDuration} />}
+        {selectedType && <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restDuration} onRunningChange={onRestChange} />}
         {selectedType && cardioTimers}
       </>
     );
@@ -3641,7 +3618,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const exerciseCard = (key: string, card: ReactNode) => {
     const unit = units.find(u => u.key === key);
     if (!unit) return null;
-    const open = unit === openUnit;
+    const open = unit === openUnit && dragging !== key;
     return (
       <div key={key} data-exercise-card={key} className="mb-2 scroll-mt-[calc(env(safe-area-inset-top,0px)+16px)]">
         {!open && <ExerciseRow name={unit.name} detail={unit.detail} done={unit.done} onOpen={() => openExercise(key)} />}
@@ -3692,6 +3669,18 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     </button>
   );
 
+  // La dernière série faite d'un mouvement Force, celle dont on demande le RPE.
+  const lastForceSet = (unit: Unit, id: string) => {
+    const mini = unit.kind === 'cluster' && unit.ex ? getClusterConfig(getEffectiveMethod(unit.ex) as ClusterMethod).miniSeries.length : 1;
+    const rows = workOf(id).filter(i => !sets[i].dropSetStage);
+    if (!rows.length || !ratesSetsFor(data, sets[rows[0]].exerciseName)) return undefined;
+    // Cluster : la note d'une série va sur sa dernière mini-série, la série entière faite.
+    const index = rows.filter((i, p) => p % mini === mini - 1 && rows.slice(p - mini + 1, p + 1).every(x => sets[x].completed)).pop();
+    return index === undefined ? undefined : { index, rank: Math.floor(rows.indexOf(index) / mini) + 1 };
+  };
+  rpeMissing.current = !!openUnit && !dockTest && openUnit.kind !== 'emom'
+    && openUnit.ids.some(id => { const last = lastForceSet(openUnit, id); return last && sets[last.index].rpe === undefined; });
+
   // Le RPE à noter : celui de la dernière série faite (force), ou de l'exercice une fois fini.
   const renderDockRpe = (unit: Unit): ReactNode => {
     if (dockTest) {
@@ -3706,15 +3695,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       if (!work.length) return null;
       const name = sets[work[0]].exerciseName;
       if (!ratesSetsFor(data, name)) return <Fragment key={id}>{renderEffortPrompt(id, unit.ids.length > 1, false, false, `RPE en cours, ${name}`)}</Fragment>;
-      const mini = unit.kind === 'cluster' && unit.ex ? getClusterConfig(getEffectiveMethod(unit.ex) as ClusterMethod).miniSeries.length : 1;
-      const rows = work.filter(i => !sets[i].dropSetStage);
-      // Cluster : la note d'une série va sur sa dernière mini-série, la série entière faite.
-      const last = rows.filter((i, p) => p % mini === mini - 1 && rows.slice(p - mini + 1, p + 1).every(x => sets[x].completed)).pop();
-      if (last === undefined) return null;
+      const last = lastForceSet(unit, id);
+      if (!last) return null;
       return (
         <div key={id} className="pb-2">
-          <p className="mb-2.5 truncate text-xs text-muted-foreground">{unit.ids.length > 1 ? `${name}, série` : 'Série'} {Math.floor(rows.indexOf(last) / mini) + 1}</p>
-          <RpeSlider value={sets[last].rpe} onChange={rpe => setSetField(last, { rpe })} label={`RPE en cours, ${name}`} />
+          <p className="mb-2.5 truncate text-xs text-muted-foreground">{unit.ids.length > 1 ? `${name}, série` : 'Série'} {last.rank}</p>
+          <RpeSlider value={sets[last.index].rpe} onChange={rpe => setSetField(last.index, { rpe })} label={`RPE en cours, ${name}`} />
         </div>
       );
     });
@@ -3819,6 +3805,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const following = [...units.slice(here + 1), ...units.slice(0, here)].find(u => !u.done && !u.unnamed);
     const editable = (unit.kind === 'single' || unit.kind === 'superset') && !dockTest;
     const superset = unit.block?.kind === 'superset' ? unit.block : undefined;
+    // Le repos prend la place de la série : son temps en grand, le RPE, et de quoi le passer.
+    const skip = () => restTimerRef.current?.stop();
+    if (resting && !finished) action = { label: 'Passer le repos', run: skip };
+    // Le RPE se note pendant le repos ; sans repos (chrono arrêté, jour passé), avec la série d'après.
+    const rests = autoRest && !dockTest && !emom && !(selectedDate && selectedDate !== localToday());
+    const showRpe = resting || finished || !rests || rpeLate;
     dockActions.current = {
       run: action?.run ?? (following ? () => openExercise(following.key) : requestFinish),
       miss: action?.miss,
@@ -3826,14 +3818,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       add: () => (superset ? addSupersetRound(superset) : addSetToExercise(unit.ids[0], unit.name)),
     };
     return (
-      <SessionDock open={dockOpen} onOpenChange={setDockOpen} title={emom ? 'Minute en cours' : 'Série en cours'} header={(
+      <SessionDock open={dockOpen} onOpenChange={setDockOpen} title={emom ? 'Minute en cours' : 'Série en cours'}
+        slideKey={`${unit.key}:${resting ? 'repos' : finished ? 'fin' : dockRound ? dockRound.aIdx : shown}`} header={(
         <>
           <p className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-foreground">{unit.name}</span>
-            <span className="block truncate text-xs text-muted-foreground">{where}</span>
+            <span className="block truncate text-xs text-muted-foreground">{resting && !finished ? `Repos, puis ${where.charAt(0).toLowerCase()}${where.slice(1)}` : where}</span>
           </p>
-          {!finished && !superset && shown !== undefined && !dockTest && editable && dockSign(shown)}
-          {editable && !finished && !(shown !== undefined && sets[shown].isWarmup) && (
+          {!resting && !finished && !superset && shown !== undefined && !dockTest && editable && dockSign(shown)}
+          {editable && !resting && !finished && !(shown !== undefined && sets[shown].isWarmup) && (
             <button type="button" aria-label="Supprimer la série en cours" className={`${icon} text-muted-foreground active:text-destructive`}
               onClick={() => press('remove')}>
               <Trash2 size={18} aria-hidden />
@@ -3849,15 +3842,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       )} footer={(
         <>
         <div className="flex gap-2 pt-1">
-          {!emom && !(finished && !following) && <div ref={setRestSlot} className="min-w-0 flex-1" />}
+          {!resting && !emom && !(finished && !following) && <div ref={setRestSlot} className="min-w-0 flex-1" />}
           {action?.miss && (
             <button type="button" onClick={() => press('miss')} className="min-h-[52px] shrink-0 rounded-2xl bg-foreground/[0.07] px-3 text-sm font-semibold text-destructive">
               {dockTest ? 'Échouée' : 'Échec'}
             </button>
           )}
           {action ? (
-            <button type="button" onClick={() => press('run')} className={emom ? 'flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.07] text-sm font-semibold text-foreground' : main}>
-              <Check size={18} className="shrink-0" aria-hidden /> <span className="min-w-0 leading-tight">{action.label}</span>
+            <button type="button" onClick={() => press('run')} className={emom || resting ? 'flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-foreground/[0.07] text-sm font-semibold text-foreground' : main}>
+              {!resting && <Check size={18} className="shrink-0" aria-hidden />} <span className="min-w-0 leading-tight">{action.label}</span>
             </button>
           ) : following ? (
             <button type="button" onClick={() => press('run')} className={main}><span className="line-clamp-2 leading-tight">Suivant : {following.name}</span></button>
@@ -3867,15 +3860,22 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         </div>
         {!emom && !dockTest && (
           <label className="flex min-h-11 cursor-pointer items-center justify-between px-1">
-            <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Timer size={14} className="text-accent-blue" aria-hidden /> Chrono automatique</span>
-            <input type="checkbox" checked={autoRest} onChange={e => setAutoRest(e.target.checked)} className="h-5 w-5 accent-accent-blue" />
+            <span className="flex items-center gap-2 text-xs text-foreground">
+              <Timer size={16} className="shrink-0 text-accent-blue" aria-hidden />
+              <span>
+                <span className="block">Chrono automatique</span>
+                <span id="dock-rest-hint" className="flex items-center gap-1 text-[11px] text-muted-foreground">Repos par défaut à régler en haut <span className="sr-only">dans les réglages de la séance</span><SlidersHorizontal size={13} aria-hidden /></span>
+              </span>
+            </span>
+            <input type="checkbox" checked={autoRest} onChange={e => setAutoRest(e.target.checked)} aria-label="Chrono automatique" aria-describedby="dock-rest-hint" className="h-5 w-5 accent-accent-blue" />
           </label>
         )}
         </>
       )}>
-        {emom && !finished && <div ref={setEmomSlot} />}
-        {renderDockRpe(unit)}
-        {fields}
+        {resting && <div ref={setRestSlot} />}
+        {!resting && emom && !finished && <div ref={setEmomSlot} />}
+        {showRpe && renderDockRpe(unit)}
+        {!resting && fields}
       </SessionDock>
     );
   };
@@ -3923,10 +3923,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }
   };
 
+  const addButton = 'btn-secondary-outline flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium leading-tight transition-transform active:scale-95';
   const finishBlock = free ? freeFinishBlock(sets) : null;
   const requestFinish = () => (sessionCardio.some(c => !c.done && !c.startedAt) ? setAskCardioDone(true) : finishWorkout());
   const doAbandon = () => { trackUsage('session_abandon', 'delete'); leaveSession(true); };
   const leaveAsDraft = () => { trackUsage('session_draft'); leaveSession(false); };
+  const dock = renderDock();
 
   return (
     <>
@@ -3978,7 +3980,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
               label={`Options de ${ex.name}`}
               tool={plateTool({ id: ex.id, name: ex.name, equipment: getEffectiveTags(ex).equipment })}
               actions={[]}
-              panel={() => <>{renderMenuEffort(false, ex.id)}{renderTagControls(ex)}</>}
+              panel={() => <>{renderTagControls(ex)}{renderMenuEffort(false, ex.id)}</>}
               {...rpeSummaryProps(ex)}
             >
               <div className="flex min-w-0 flex-1 items-center">
@@ -4145,7 +4147,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
               label={`Options de ${ex.name}`}
               tool={plateTool({ id: ex.id, name: ex.name, equipment: getEffectiveTags(ex).equipment })}
               actions={[]}
-              panel={close => <>{renderMenuEffort(false, ex.id)}{!isTestMaxActive && renderMethodControls(ex, 'cluster', close)}{renderTagControls(ex)}</>}
+              panel={close => <>{renderTagControls(ex)}{!isTestMaxActive && renderMethodControls(ex, 'cluster', close)}{renderMenuEffort(false, ex.id)}</>}
               {...rpeSummaryProps(ex)}
             >
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
@@ -4196,7 +4198,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         {/* Chrono automatique décoché : le mini-repos se lance à la main. */}
                         {!autoRest && miniPerSeries > 1 && (
                           <button
-                            onClick={() => restTimerRef.current?.startWithDuration(restMiniSeries)}
+                            onClick={() => restTimerRef.current?.startWithDuration(restMiniSeries, { quiet: dockOpen })}
                             className="mt-1.5 w-full min-h-11 flex items-center justify-center gap-1.5 rounded-lg border border-border text-[11px] font-medium text-accent-blue active:bg-accent-blue/10"
                           >
                             <Timer size={12} /> Mini-repos {formatRestLabel(restMiniSeries)}
@@ -4208,7 +4210,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         <div className="flex items-center gap-2 !-my-0.5">
                           <span aria-hidden="true" className="h-px flex-1 bg-border" />
                           <button
-                            onClick={() => restTimerRef.current?.startWithDuration(restSeries)}
+                            onClick={() => restTimerRef.current?.startWithDuration(restSeries, { quiet: dockOpen })}
                             className="touch-target flex items-center gap-1 px-2 text-[11px] font-medium text-accent-blue"
                           >
                             <Timer size={12} /> Repos {formatRestLabel(restSeries)}
@@ -4256,7 +4258,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
               label={`Options de ${ex.name}`}
               tool={plateTool({ id: ex.id, name: ex.name, equipment: getEffectiveTags(ex).equipment })}
               actions={[]}
-              panel={close => <>{renderMenuEffort(true, ex.id)}{!isTestMaxActive && renderMethodControls(ex, 'emom', close)}{renderTagControls(ex)}</>}
+              panel={close => <>{renderTagControls(ex)}{!isTestMaxActive && renderMethodControls(ex, 'emom', close)}{renderMenuEffort(true, ex.id)}</>}
               {...rpeSummaryProps(ex)}
             >
               <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
@@ -4392,7 +4394,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           };
           return (
             <>
-            <SortableList items={sortableBlocks} onReorder={reorderBlocks}>
+            <div ref={listRef}>
+            <SortableList items={sortableBlocks} onReorder={reorderBlocks} onDragStart={foldWhileDragging} onDragStop={unfoldAfterDrag}>
               {({ key, block }) => exerciseCard(key, (() => {
           // Séance libre : tant qu'un exercice n'a pas de nom (ou qu'elle le change), sa carte est la saisie du nom.
           const naming = (block.kind === 'superset' ? [[block.aId, block.aName], [block.bId, block.bName]] : [[block.exerciseId, block.name]])
@@ -4452,80 +4455,71 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                       icon: <TrendingDown size={16} />,
                       onSelect: () => setDropSetPickerFor(dropSetPickerFor === block.groupId ? null : block.groupId),
                       toggle: true,
+                      first: true,
                       active: dropSetPickerFor === block.groupId,
                     },
                   )}
                   panel={() => (
                     <>
+                      {templateAEx && renderTagControls(templateAEx, block.aName)}
+                      {templateBEx && renderTagControls(templateBEx, block.bName)}
                       {renderMenuEffort(false, block.aId, block.bId)}
-                      {templateAEx && renderTagControls(templateAEx, `Matériel — ${block.aName}`)}
-                      {templateBEx && renderTagControls(templateBEx, `Matériel — ${block.bName}`)}
                     </>
                   )}
                 >
-                  <div className="flex items-center gap-1">
-                    <DragHandle />
-                    <span className="text-[11px] text-muted-foreground">Superset</span>
+                  <DragHandle />
+                  <div className="flex min-w-0 flex-1 flex-col text-sm font-semibold text-foreground">
+                    <span className="sr-only">Superset</span>
+                    {renamingExerciseId === block.aId ? (
+                      <input
+                        autoFocus
+                        value={renameValue}
+                        onChange={e => setRenameValue(e.target.value)}
+                        onBlur={() => { updateExerciseName(block.aId, renameValue.trim() || block.aName); setRenamingExerciseId(null); }}
+                        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                        className="bg-transparent text-foreground font-semibold outline-none border-b border-accent-blue/60 min-w-0 w-full"
+                        placeholder="Nom de l'exercice"
+                      />
+                    ) : (
+                      <button
+                        onClick={() => { setRenamingExerciseId(block.aId); setRenameValue(block.aName); }}
+                        className="min-h-8 flex items-center gap-1 min-w-0 text-left active:text-accent-blue transition-colors"
+                        title="Renommer pour cette séance"
+                      >
+                        <span className="line-clamp-2 leading-tight">{block.aName}</span>
+                        <Pencil size={10} className="text-muted-foreground shrink-0" />
+                      </button>
+                    )}
+                    {renamingExerciseId === block.bId ? (
+                      <input
+                        autoFocus
+                        value={renameValue}
+                        onChange={e => setRenameValue(e.target.value)}
+                        onBlur={() => { updateExerciseName(block.bId, renameValue.trim() || block.bName); setRenamingExerciseId(null); }}
+                        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                        className="bg-transparent text-foreground font-semibold outline-none border-b border-accent-blue/60 min-w-0 w-full"
+                        placeholder="Nom de l'exercice"
+                      />
+                    ) : (
+                      <button
+                        onClick={() => { setRenamingExerciseId(block.bId); setRenameValue(block.bName); }}
+                        className="min-h-8 flex items-center gap-1 min-w-0 text-left active:text-accent-blue transition-colors"
+                        title="Renommer pour cette séance"
+                      >
+                        <span className="line-clamp-2 leading-tight">{block.bName}</span>
+                        <Pencil size={10} className="text-muted-foreground shrink-0" />
+                      </button>
+                    )}
                   </div>
-                  <div className="ml-auto flex items-center gap-1.5">
-                    <button
-                      onClick={() => unlinkSuperset(block.groupId)}
-                      className="btn-secondary-outline min-h-9 flex items-center gap-1 px-2 shrink-0 rounded-lg text-[11px] font-medium"
-                      aria-label={`Délier le superset ${block.aName} + ${block.bName}`}
-                      title="Délier ce superset"
-                    >
-                      <Unlink2 size={14} /> Délier
-                    </button>
-                    <span className="text-[10px] text-muted-foreground">{block.series.length} série{block.series.length > 1 ? 's' : ''}</span>
+                  <div className="flex shrink-0 flex-col items-center">
+                    <CardChip onClick={() => unlinkSuperset(block.groupId)} aria-label={`Délier le superset ${block.aName} + ${block.bName}`} title="Délier ce superset">
+                      <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
+                    </CardChip>
+                    <span className="-mt-1 text-[11px] text-muted-foreground">{block.series.length} série{block.series.length > 1 ? 's' : ''}</span>
                   </div>
                 </ExerciseMenu>
-                <div className="mb-2 flex">{renderCardPills([block.aName, block.bName], !free && templateAEx)}</div>
+                {renderCardPills([block.aName, block.bName], !free && templateAEx)}
                 {templateAEx && renderReminderNoteBanner(templateAEx)}
-
-                <div className="flex items-center gap-1 text-sm text-foreground font-semibold mb-3 flex-wrap">
-                  {renamingExerciseId === block.aId ? (
-                    <input
-                      autoFocus
-                      value={renameValue}
-                      onChange={e => setRenameValue(e.target.value)}
-                      onBlur={() => { updateExerciseName(block.aId, renameValue.trim() || block.aName); setRenamingExerciseId(null); }}
-                      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                      className="bg-transparent text-foreground font-semibold outline-none border-b border-accent-blue/60 min-w-0 flex-1"
-                      placeholder="Nom de l'exercice"
-                    />
-                  ) : (
-                    <button
-                      onClick={() => { setRenamingExerciseId(block.aId); setRenameValue(block.aName); }}
-                      className="min-h-8 flex items-center gap-1 min-w-0 active:text-accent-blue transition-colors"
-                      title="Renommer pour cette séance"
-                    >
-                      <span className="truncate">{block.aName}</span>
-                      <Pencil size={10} className="text-muted-foreground shrink-0" />
-                    </button>
-                  )}
-                  <span className="text-muted-foreground">+</span>
-                  {renamingExerciseId === block.bId ? (
-                    <input
-                      autoFocus
-                      value={renameValue}
-                      onChange={e => setRenameValue(e.target.value)}
-                      onBlur={() => { updateExerciseName(block.bId, renameValue.trim() || block.bName); setRenamingExerciseId(null); }}
-                      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                      className="bg-transparent text-foreground font-semibold outline-none border-b border-accent-blue/60 min-w-0 flex-1"
-                      placeholder="Nom de l'exercice"
-                    />
-                  ) : (
-                    <button
-                      onClick={() => { setRenamingExerciseId(block.bId); setRenameValue(block.bName); }}
-                      className="min-h-8 flex items-center gap-1 min-w-0 active:text-accent-blue transition-colors"
-                      title="Renommer pour cette séance"
-                    >
-                      <span className="truncate">{block.bName}</span>
-                      <Pencil size={10} className="text-muted-foreground shrink-0" />
-                    </button>
-                  )}
-                </div>
-
                 {/* Pastilles une seule fois par exercice (A et B), plus répétées dans chaque série. */}
                 {(templateAEx || templateBEx) && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
@@ -4780,15 +4774,15 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     icon: <TrendingDown size={16} />,
                     onSelect: () => setDropSetPickerFor(dropSetPickerFor === exerciseId ? null : exerciseId),
                     toggle: true,
+                    first: true,
                     active: dropSetPickerFor === exerciseId,
                   },
                 )}
                 showAll={linkTargets.length > 0}
                 panel={close => (
                   <>
-                    {renderMenuEffort(false, exerciseId)}
-                    {methodEx && !isTestMaxActive && renderMethodControls(methodEx, 'none', close)}
                     {renderTagControls(rpeEx)}
+                    {methodEx && !isTestMaxActive && renderMethodControls(methodEx, 'none', close)}
                     {linkTargets.length > 0 && menuSection('Lier en superset avec', (
                       // Deux noms par ligne, tous affichés : jamais de liste qui défile (demande de Lisa).
                       <div className="grid grid-cols-2 gap-1">
@@ -4805,6 +4799,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         ))}
                       </div>
                     ))}
+                    {renderMenuEffort(false, exerciseId)}
                   </>
                 )}
               >
@@ -4969,7 +4964,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                               )}
                               <button
                                 onClick={() => removeSet(globalIdx)}
-                                className="touch-target inline-flex items-center justify-center text-muted-foreground active:text-destructive"
+                                className={`touch-target ml-auto inline-flex shrink-0 items-center justify-center text-muted-foreground active:text-destructive ${stage ? 'mr-12' : ''}`}
                                 aria-label={`Supprimer ${rowLabel}`}
                               >
                                 <Trash2 size={14} />
@@ -4981,7 +4976,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                               {!stage && (
                                 <button
                                   onClick={() => toggleGroup(groupIdxs)}
-                                  className={`touch-target rounded-lg p-2 ml-auto transition-colors ${
+                                  className={`touch-target inline-flex shrink-0 items-center justify-center rounded-lg p-2 transition-colors ${
                                     groupDone ? 'text-success glow-success'
                                       : groupIdxs.includes(nextSetOf(sets, exerciseId) ?? -1) ? 'set-next' : 'text-muted-foreground active:text-success'
                                   }`}
@@ -5023,19 +5018,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           );
               })())}
             </SortableList>
+            </div>
             </>
           );
         })()}
 
       </div>
-
-      {/* Add exercise button */}
-      <button
-        onClick={addExerciseToSession}
-        className="btn-secondary-outline w-full rounded-xl p-3 flex items-center justify-center gap-2 text-sm font-medium mb-3 transition-transform active:scale-95"
-      >
-        <Plus size={16} /> Ajouter un exercice
-      </button>
 
       {sessionCardio.map(c => (
         <SessionCardioCard
@@ -5047,12 +5035,14 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           onRemove={() => setSessionCardio(prev => prev.filter(x => x.id !== c.id))}
         />
       ))}
-      <button
-        onClick={() => setCardioSheet('new')}
-        className="btn-secondary-outline w-full rounded-xl p-3 flex items-center justify-center gap-2 text-sm font-medium mb-6 transition-transform active:scale-95"
-      >
-        <Activity size={16} /> {sessionCardio.length ? 'Ajouter un autre cardio' : 'Finir par du cardio'}
-      </button>
+      <div className="mb-6 grid grid-cols-2 gap-2">
+        <button onClick={addExerciseToSession} className={addButton}>
+          <Plus size={16} className="shrink-0" aria-hidden /> Ajouter un exercice
+        </button>
+        <button onClick={() => setCardioSheet('new')} className={addButton} aria-label={sessionCardio.length ? 'Ajouter un autre cardio' : undefined}>
+          <Activity size={16} className="shrink-0" aria-hidden /> {sessionCardio.length ? 'Autre cardio' : 'Finir par du cardio'}
+        </button>
+      </div>
 
       <button
         onClick={requestFinish}
@@ -5072,10 +5062,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     <UndoToast open={!!programUndo} message="Programme modifié" onUndo={undoProgram} />
     {renderMissedDialog()}
     {mode === 'recap' && (
-      <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restDuration} slot={restSlot} slotSeconds={dockRest} />
+      <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restDuration} slot={restSlot} slotSeconds={dockRest} docked={dockOpen && !!dock} onRunningChange={onRestChange} />
     )}
     {mode === 'recap' && cardioTimers}
-    {renderDock()}
+    {dock}
 
     {methodSwitchConfirm && (
       <div

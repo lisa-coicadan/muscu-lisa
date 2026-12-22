@@ -120,7 +120,7 @@ describe('Séance libre dans l’onglet Séance', () => {
     pickBench();
     click('Options de Développé couché');
     expect(screen.queryByText(/Méthode|1RM|Aperçu|Conseil|Note|Garder pour/)).toBeNull();
-    expect(screen.getByLabelText('Matériel de Développé couché')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Matériel de Développé couché :/)).toBeInTheDocument();
   });
 
   it('pendant un deload : charges allégées, journée marquée, mais aucune séance prévue consommée', () => {

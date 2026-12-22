@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { openCard } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise, SessionLog } from '@/lib/types';
@@ -97,5 +97,32 @@ describe('ajouter un exercice', () => {
     click(/terminer la séance/i);
     click(/enregistrer la séance/i);
     expect(new Set(onSave.mock.calls[0][0].sets.map((s: { exerciseName: string }) => s.exerciseName))).toEqual(new Set(['Curl pupitre']));
+  });
+});
+
+describe('déplacer un exercice ouvert', () => {
+  it('le replie le temps du glissement, puis le rouvre', () => {
+    vi.useFakeTimers();
+    start([curl, { ...curl, id: 'z', name: 'Leg press' }]);
+    const card = document.querySelector<HTMLElement>('[data-exercise-card]')!;
+    const folded = () => within(card).queryByRole('button', { name: 'Ouvrir Curl pupitre' });
+    expect(folded()).toBeNull();
+    const handle = within(card).getByRole('button', { name: 'Réorganiser' });
+    fireEvent.touchStart(handle, { touches: [{ clientX: 10, clientY: 10 }] });
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(folded()).toBeInTheDocument();
+    fireEvent.touchEnd(handle);
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(folded()).toBeNull();
+    vi.useRealTimers();
+  });
+});
+
+describe('le bas de la séance', () => {
+  it('met « Ajouter un exercice » et le cardio sur la même ligne', () => {
+    start([curl]);
+    const add = query(/Ajouter un exercice/)!;
+    expect(add.nextElementSibling).toBe(query('Finir par du cardio'));
+    expect(add.parentElement).toHaveClass('grid-cols-2');
   });
 });

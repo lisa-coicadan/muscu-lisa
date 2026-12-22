@@ -23,7 +23,8 @@ const start = (exercises: Exercise[] = [curl, press], extra: Partial<AppData> = 
 const dock = () => within(screen.getByRole('region', { name: /en cours$/ }));
 const quickTap = (name: string | RegExp) => fireEvent.click(dock().getByRole('button', { name }));
 const tap = (name: string | RegExp) => { later += 600; quickTap(name); };
-const resting = () => dock().queryByRole('button', { name: 'Repos en cours, régler' });
+const resting = () => dock().queryByRole('timer', { name: 'Repos restant' });
+const skip = () => tap('Passer le repos');
 
 describe('« Série en cours »', () => {
   it('règle poids et reps, puis valide : la carte suit, les séries d’après aussi', () => {
@@ -34,6 +35,8 @@ describe('« Série en cours »', () => {
     tap('Valider la série 1');
     expect(draft[0]).toMatchObject({ weight: 2.5, reps: 9, completed: true });
     expect(screen.getByRole('button', { name: 'Série 1 validée' })).toBeInTheDocument();
+    expect(dock().getByText('Repos, puis série 2 sur 3')).toBeInTheDocument();
+    skip();
     expect(dock().getByText('Série 2 sur 3')).toBeInTheDocument();
   });
 
@@ -49,6 +52,7 @@ describe('« Série en cours »', () => {
     start([{ ...curl, sets: 1 }, { ...press, sets: 1 }]);
     tap('Valider la série 1');
     tap('Suivant : Leg press');
+    skip();
     tap('Valider la série 1');
     tap('Finir la séance');
     expect(screen.getByRole('button', { name: /enregistrer la séance/i })).toBeInTheDocument();
@@ -75,7 +79,9 @@ describe('« Série en cours »', () => {
     start([{ id: 's', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentWeek: 1, currentCycle: 1 } } as Exercise]);
     tap('Échec');
     expect(draft[0]).toMatchObject({ completed: true, failed: true, reps: 4, targetReps: 5 });
+    skip();
     tap('Valider la série 2');
+    skip();
     tap('Valider la série 3');
     expect(document.activeElement).toBe(dock().getByLabelText('Répétitions en cours, Squat'));
     expect(draft[2].completed).toBe(false);
@@ -201,8 +207,10 @@ describe('corrections après relecture', () => {
   it('un double toucher ne valide qu’une série', () => {
     start();
     tap('Valider la série 1');
-    quickTap('Valider la série 2');
+    quickTap('Passer le repos');
+    expect(resting()).not.toBeNull();
     expect(draft.filter(s => s.completed)).toHaveLength(1);
+    skip();
     tap('Valider la série 2');
     expect(draft.filter(s => s.completed)).toHaveLength(2);
   });
@@ -225,6 +233,7 @@ describe('corrections après relecture', () => {
   it('dévalider une autre série laisse le repos, dévalider la sienne l’arrête', () => {
     start();
     tap('Valider la série 1');
+    skip();
     tap('Valider la série 2');
     fireEvent.click(screen.getByRole('button', { name: 'Série 1 validée' }));
     expect(resting()).not.toBeNull();
@@ -270,7 +279,110 @@ describe('corrections après relecture', () => {
     fireEvent.click(screen.getByRole('button', { name: '15 secondes de repos en plus' }));
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Série 1 validée' }));
+    expect(dock().getByRole('button', { name: /^Lancer le repos/ })).toHaveTextContent('1:45');
+    tap('Baisser « Série en cours »');
     fireEvent.click(screen.getByRole('button', { name: /minuteur/i }));
     expect(document.querySelector('[data-timer-panel]')!.textContent).toContain('1:45');
+  });
+});
+
+describe('le repos en grand', () => {
+  const squat: Exercise = { id: 's', name: 'Squat', sets: 3, reps: 5 };
+  // Le chrono avance avec l'horloge simulée.
+  const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+  it('prend la place de la série, avec le RPE en force, puis passe seul à la série d’après', () => {
+    vi.useFakeTimers();
+    start([squat], { forceExercises: ['Squat'], restDuration: 60 });
+    tap('Valider la série 1');
+    expect(resting()).toHaveTextContent('1:00');
+    expect(dock().queryByLabelText('Poids en cours, Squat')).not.toBeInTheDocument();
+    fireEvent.change(dock().getByRole('slider'), { target: { value: '9' } });
+    expect(draft[0].rpe).toBe(9);
+    wait(61_000);
+    expect(resting()).toBeNull();
+    expect(dock().getByRole('button', { name: 'Valider la série 2' })).toBeInTheDocument();
+    expect(dock().queryByRole('slider')).not.toBeInTheDocument();
+  });
+
+  it('un RPE pas encore noté quand le chrono sonne reste demandé, et ne part pas au premier geste', () => {
+    vi.useFakeTimers();
+    start([squat], { forceExercises: ['Squat'], restDuration: 60 });
+    tap('Valider la série 1');
+    wait(61_000);
+    fireEvent.change(dock().getByRole('slider'), { target: { value: '9' } });
+    expect(draft[0].rpe).toBe(9);
+    expect(dock().getByRole('slider')).toBeInTheDocument();
+  });
+
+  it('sans chrono automatique, le RPE se note avec la série d’après', () => {
+    localStorage.setItem('fitness-tracker-auto-rest', 'off');
+    start([squat], { forceExercises: ['Squat'] });
+    tap('Valider la série 1');
+    expect(resting()).toBeNull();
+    fireEvent.change(dock().getByRole('slider'), { target: { value: '7' } });
+    expect(draft[0].rpe).toBe(7);
+    expect(dock().getByRole('button', { name: 'Valider la série 2' })).toBeInTheDocument();
+  });
+
+  it('se rallonge et se raccourcit de 15 secondes, pour ce repos seulement', () => {
+    start();
+    tap('Valider la série 1');
+    tap('15 secondes de plus');
+    expect(resting()).toHaveTextContent('1:45');
+    tap('15 secondes de moins');
+    tap('15 secondes de moins');
+    expect(resting()).toHaveTextContent('1:15');
+    skip();
+    expect(dock().getByRole('button', { name: /^Lancer le repos/ })).toHaveTextContent('1:30');
+  });
+
+  it('un seul chrono : la bulle n’existe que « Série en cours » baissée', () => {
+    start();
+    expect(screen.queryByRole('button', { name: 'Ouvrir le minuteur de repos' })).not.toBeInTheDocument();
+    tap('Valider la série 1');
+    expect(document.body.textContent!.match(/1:30/g)).toHaveLength(1);
+    tap('Baisser « Série en cours »');
+    expect(document.body.textContent!.match(/1:30/g)).toHaveLength(1);
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  });
+
+  it('EMOM : pas de bulle non plus tant que « Minute en cours » est remontée', () => {
+    start([{ id: 'e', name: 'Dips', sets: 5, reps: 3, method: { type: 'emom', trainingMax: 20 } } as Exercise]);
+    expect(screen.queryByRole('button', { name: 'Ouvrir le minuteur de repos' })).not.toBeInTheDocument();
+  });
+
+  it('dit où se règle le repos par défaut', () => {
+    start();
+    expect(dock().getByRole('checkbox', { name: 'Chrono automatique' })).toHaveAccessibleDescription('Repos par défaut à régler en haut dans les réglages de la séance');
+  });
+});
+
+describe('glisser vers le bas', () => {
+  const drag = (target: Element, dy: number, dx = 0) => {
+    const at = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] });
+    fireEvent.touchStart(target, at(100, 100));
+    for (let i = 1; i <= 5; i++) fireEvent.touchMove(target, at(100 + (dx * i) / 5, 100 + (dy * i) / 5));
+    fireEvent.touchEnd(target, { touches: [] });
+    act(() => { vi.advanceTimersByTime(400); });
+  };
+  const lowered = () => screen.queryByRole('button', { name: 'Remonter « Série en cours »' });
+
+  it('baisse « Série en cours »', () => {
+    vi.useFakeTimers();
+    start();
+    drag(dock().getByText('Série 1 sur 3'), 120);
+    expect(lowered()).toBeInTheDocument();
+    expect(localStorage.getItem('fitness-tracker-session-dock')).toBe('off');
+  });
+
+  it('pas pour un petit geste, ni de côté, ni sur le curseur du RPE', () => {
+    vi.useFakeTimers();
+    start([{ id: 's', name: 'Squat', sets: 2, reps: 5 }], { forceExercises: ['Squat'] });
+    drag(dock().getByText('Série 1 sur 2'), 15);
+    drag(dock().getByText('Série 1 sur 2'), 30, 200);
+    tap('Valider la série 1');
+    drag(dock().getByRole('slider'), 120);
+    expect(lowered()).not.toBeInTheDocument();
   });
 });
