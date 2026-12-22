@@ -16,6 +16,8 @@ export interface FreeHistory {
   timed: boolean;
   /** La série réussie la plus lourde ; absente sans charge (au temps, poids du corps nu). */
   best?: { weight: number; reps: number };
+  /** Reprise d'une séance de deload : charges déjà allégées. */
+  deload?: boolean;
 }
 
 // Reconnaître un nom coûte cher, et l'écran se redessine chaque seconde.
@@ -56,6 +58,7 @@ export function freeHistory(sessions: SessionLog[], workoutTypes: WorkoutType[],
         .sort((a, b) => b.weight - a.weight || b.reps - a.reps)[0];
       return {
         ...(loaded ? { best: { weight: loaded.weight, reps: loaded.reps } } : {}),
+        ...(s.isDeload ? { deload: true } : {}),
         date: s.date, typeName: s.workoutTypeName, weights: work.map(x => x.weight), reps: work.map(x => x.reps), timed: work.some(x => x.timed),
       };
     }
@@ -86,6 +89,9 @@ export function knownExercises(sessions: SessionLog[]): KnownExercise[] {
 
 const fold = (s: string) => foldAccents(s).replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** Même nom, aux accents, majuscules et ponctuation près. */
+export const sameName = (a: string, b: string): boolean => fold(a) === fold(b);
+
 /** Ce qui correspond à la saisie : sans accents ni majuscules, mots entamés ou abréviation (« dc »). */
 export function searchExercises(known: KnownExercise[], query: string, limit = 5): KnownExercise[] {
   const words = fold(query).split(' ').filter(Boolean);
@@ -113,7 +119,9 @@ export function recognizeExercise(known: KnownExercise[], name: string): Exercis
       : !!k.unilateral === !!typed.unilateral && splitEquipmentVariant(k.exerciseName).base === base));
   if (!match) return typed;
   const written = detectEquipmentFromName(match.exerciseName);
-  return { exerciseName: name, equipment: match.equipment ?? (written === typed.equipment ? undefined : written), unilateral: match.unilateral };
+  // Le même nom écrit sans accents ni majuscules reprend l'orthographe connue.
+  const exerciseName = fold(match.label) === fold(name) || fold(match.exerciseName) === fold(name) ? match.exerciseName : name;
+  return { exerciseName, equipment: match.equipment ?? (written === typed.equipment ? undefined : written), unilateral: match.unilateral };
 }
 
 /**

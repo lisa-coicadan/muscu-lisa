@@ -22,6 +22,10 @@ const session = (date: string, sets: SetLog[], type = 't'): SessionLog =>
 const done = (weight: number, more: Partial<SetLog> = {}) => set(weight, { completed: true, ...more });
 
 describe('lastPerformance', () => {
+  it('signale une reprise de séance de deload (charges déjà allégées), pas une séance ordinaire', () => {
+    expect(lastPerformance([{ ...session('2026-01-01', [done(18)]), isDeload: true }], 't', 'A')?.deload).toBe(true);
+    expect(lastPerformance([session('2026-01-01', [done(18)])], 't', 'A')?.deload).toBeUndefined();
+  });
   it('rend la charge de chaque série, même ratée ou non validée, et le signale', () => {
     const history = lastPerformance([session('2026-01-01', [done(50), done(60, { failed: true, reps: 6 }), set(70)])], 't', 'A');
     expect([0, 1, 2, 3].map(i => historyWeight(history, i))).toEqual([50, 60, 70, 70]);

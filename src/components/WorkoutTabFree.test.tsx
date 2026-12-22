@@ -12,11 +12,11 @@ const push: SessionLog = {
 };
 const program = [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ id: 'dc', name: 'Développé couché', sets: 2, reps: 10 }] }];
 
-const setup = (more: Partial<AppData> = {}) => {
+const setup = (more: Partial<AppData> = {}, selectedDate: string | null = null) => {
   const onSaveSession = vi.fn();
   const onUpdateData = vi.fn();
   const data: AppData = { ...DEFAULT_APP_DATA, workoutTypes: program, sessions: [push], ...more };
-  render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={onUpdateData} />);
+  render(<WorkoutTab data={data} onSaveSession={onSaveSession} onUpdateData={onUpdateData} selectedDate={selectedDate} />);
   return { onSaveSession, onUpdateData };
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -173,5 +173,79 @@ describe('Récap d’une séance libre', () => {
     expect(row(/^Zumba/).getByText('Première fois')).toBeInTheDocument();
     expect(row(/^Gainage/).getByText('Dernière fois : 17 déc. (Push)')).toBeInTheDocument();
     expect(screen.queryByText(/vs dernière|vs moyenne/)).toBeNull();
+  });
+});
+
+describe('Séance libre : corrections après relecture', () => {
+  const draftOf = (workoutTypeId: string, more = {}) => ({ workoutTypeId, startTime: Date.now(), selectedWeeks: {}, sets: [set('Développé couché', 24, { exerciseId: 'temp-1', equipment: 'halteres', completed: true })], ...more }) as unknown as AppData['draftSession'];
+
+  it('un exercice encore sans nom ne se propose pas pour un superset', () => {
+    setup();
+    start();
+    pickBench();
+    click(/Ajouter un exercice/);
+    click('Options de Développé couché');
+    expect(screen.queryByRole('button', { name: /Lier avec Nouvel exercice/ })).toBeNull();
+  });
+
+  it('un nom tapé sans accents reprend l’exercice connu, sans proposer de le garder tel quel', () => {
+    setup();
+    start();
+    type('developpe couche');
+    expect(screen.queryByRole('button', { name: /Garder/ })).toBeNull();
+    fireEvent.keyDown(screen.getByPlaceholderText('Nom de l’exercice'), { key: 'Enter' });
+    expect(screen.getByText('Développé couché')).toBeInTheDocument();
+    expect(screen.queryByText('developpe couche')).toBeNull();
+    expect(field(/^Poids Série 1/).value).toBe('24');
+  });
+
+  it('pour un jour passé, rien de ce qui a été fait après ce jour', () => {
+    setup({}, '2026-12-10');
+    start();
+    type('dev cou');
+    expect(screen.queryByRole('button', { name: /Développé couché Haltères/ })).toBeNull();
+    click(/Garder/);
+    expect(screen.queryByText(/Dernière fois/)).toBeNull();
+    expect(field(/^Poids Série 1/).value).toBe('');
+  });
+
+  it('demander avant de supprimer une séance en cours ; Annuler ne touche à rien', () => {
+    const { onUpdateData } = setup({ draftSession: draftOf('wt1') });
+    start();
+    expect(screen.getByRole('dialog', { name: 'Supprimer la séance en cours ?' })).toHaveTextContent('« Push » est en cours');
+    click('Annuler');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Push en cours')).toBeInTheDocument();
+    start();
+    click('Oui, supprimer et démarrer');
+    expect(screen.getByText('Premier exercice')).toBeInTheDocument();
+    pickBench();
+    expect(onUpdateData.mock.calls.some(([p]) => p.draftSession?.workoutTypeId === 'libre')).toBe(true);
+  });
+
+  it('la même question avant une séance du programme, qui peut aussi reprendre la séance en cours', () => {
+    setup({ draftSession: draftOf('libre') });
+    click(/Démarrer la séance/);
+    click('Reprendre la séance en cours');
+    expect(screen.getByText('Hors programme')).toBeInTheDocument();
+    expect(field(/^Poids Série 1/).value).toBe('24');
+  });
+
+  it('une séance d’un jour passé, reprise, reste à ce jour', () => {
+    const { onSaveSession } = setup({ draftSession: draftOf('libre', { selectedDate: '2026-12-10' }) });
+    click('Reprendre');
+    fireEvent.click(finish());
+    click(/Enregistrer/);
+    expect(onSaveSession.mock.calls[0][0].date).toBe('2026-12-10');
+  });
+
+  it('en deload, une charge venant déjà d’un deload n’est pas allégée une deuxième fois', () => {
+    const deload = { active: { startedAt: '2026-12-20', type: 'charge', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'] } } as unknown as AppData['deload'];
+    const curl: SessionLog = { id: 'd', date: '2026-12-20', workoutTypeId: 'libre', workoutTypeName: 'Séance libre', startTime: 2, isDeload: true, sets: [set('Curl', 18)] };
+    setup({ deload, sessions: [push, curl] });
+    start();
+    type('Curl');
+    click(/^Curl/);
+    expect(field(/^Poids Série 1/).value).toBe('18');
   });
 });
