@@ -76,6 +76,17 @@ const emitPulses = (
   return oscillators;
 };
 
+/** ESSAI TEMPORAIRE (Muscu DEV) : moteur audio actuel, sans le créer ni le réveiller. */
+export const getSharedAudioContextIfAny = (): AudioContext | null => sharedCtx;
+
+/** ESSAI TEMPORAIRE (Muscu DEV) : jette le moteur audio pour en recréer un au prochain toucher. */
+export const resetSharedAudioContext = () => {
+  if (!sharedCtx) return;
+  const old = sharedCtx;
+  sharedCtx = null;
+  old.close?.().catch?.(() => {});
+};
+
 export const scheduleBeep = (when: number): OscillatorNode[] =>
   emitPulses(when, [{ offset: 0, freq: 1400 }, { offset: 0.22, freq: 1400 }], 0.12, 0.2);
 

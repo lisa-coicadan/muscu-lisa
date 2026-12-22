@@ -1,13 +1,13 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, getSharedAudioContextIfAny, scheduleBeep, cancelBeep } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
 import { trackUsageOnce } from '@/lib/usageLog';
-import { getSoundTrial, setSoundTrial, SOUND_TRIALS, trialOnStart, trialOnEnd, trialStop, trialUsesElement } from '@/lib/soundTrial';
+import { getSoundTrial, setSoundTrial, SOUND_TRIALS, trialBeforeAudio, trialKeepAlive, trialOnEnd, trialStop, audioDiag } from '@/lib/soundTrial';
 
 interface RestTimerProps {
   defaultSeconds?: number;
@@ -239,12 +239,13 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
   const beginCountdown = useCallback((duration: number) => {
+    trialBeforeAudio(); // ESSAI TEMPORAIRE (Muscu DEV seulement, sinon ne fait rien)
     const ctx = getSharedAudioContext();
     endAtRef.current = Date.now() + duration * 1000;
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepRef.current);
-    trialOnStart(); // ESSAI TEMPORAIRE (Muscu DEV) : sur 1, ne fait rien
-    scheduledBeepRef.current = ctx && !trialUsesElement() ? scheduleBeep(ctx.currentTime + duration) : [];
+    scheduledBeepRef.current = ctx ? scheduleBeep(ctx.currentTime + duration) : [];
+    trialKeepAlive(ctx); // ESSAI TEMPORAIRE (Muscu DEV seulement, sinon ne fait rien)
     setIsRunning(true);
   }, []);
 
@@ -559,7 +560,13 @@ RestTimer.displayName = 'RestTimer';
 // Toucher un chiffre lance aussitôt un repos de 3 s avec ce son.
 const SoundTrial = ({ onPick }: { onPick: () => void }) => {
   const [trial, setTrial] = useState(getSoundTrial);
+  const [diag, setDiag] = useState('');
+  useEffect(() => {
+    const id = setInterval(() => setDiag(audioDiag(getSharedAudioContextIfAny())), 250);
+    return () => clearInterval(id);
+  }, []);
   return (
+    <>
     <div className="mt-3 flex items-center gap-1.5" aria-label="Essai du son">
       <span className="text-[11px] text-muted-foreground mr-1">Essai son</span>
       {SOUND_TRIALS.map(t => (
@@ -569,6 +576,8 @@ const SoundTrial = ({ onPick }: { onPick: () => void }) => {
         </button>
       ))}
     </div>
+    <p className="mt-1 text-center text-[11px] text-muted-foreground">{diag}</p>
+    </>
   );
 };
 

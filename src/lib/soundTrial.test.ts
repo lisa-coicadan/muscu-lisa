@@ -7,27 +7,30 @@ describe('essai du son (Muscu DEV seulement)', () => {
 
   it('ne change rien hors Muscu DEV, même avec un essai enregistré', async () => {
     vi.stubEnv('VITE_APP_CHANNEL', 'prod');
-    localStorage.setItem('muscu-dev-essai-son-3', '3');
+    localStorage.setItem('muscu-dev-essai-son-4', '4');
     nav.audioSession = { type: 'auto' };
     const m = await import('./soundTrial');
-    expect(m.getSoundTrial()).toBe('1');
-    expect(m.trialUsesElement()).toBe(false);
-    m.trialOnStart();
+    m.trialBeforeAudio();
+    const ctx = { createOscillator: vi.fn() } as unknown as AudioContext;
+    m.trialKeepAlive(ctx);
     expect(nav.audioSession.type).toBe('auto');
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
   });
 
-  it('dans Muscu DEV, l’essai 3 joue le bip par un élément audio et ne demande « transient » qu’au moment du bip', async () => {
+  it('dans Muscu DEV, l’essai 3 demande « transient » et garde le moteur éveillé pendant le repos', async () => {
     vi.stubEnv('VITE_APP_CHANNEL', 'dev');
-    localStorage.setItem('muscu-dev-essai-son-3', '3');
+    localStorage.setItem('muscu-dev-essai-son-4', '3');
     nav.audioSession = { type: 'auto' };
-    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const m = await import('./soundTrial');
-    expect(m.trialUsesElement()).toBe(true);
-    m.trialOnStart();
-    expect(nav.audioSession.type).toBe('auto');
-    m.trialOnEnd();
+    m.trialBeforeAudio();
     expect(nav.audioSession.type).toBe('transient');
-    expect(play).toHaveBeenCalledTimes(2);
-    play.mockRestore();
+    const osc = { frequency: { value: 0 }, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn() };
+    const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+    const ctx = { createOscillator: () => osc, createGain: () => gain, destination: {} } as unknown as AudioContext;
+    m.trialKeepAlive(ctx);
+    expect(osc.start).toHaveBeenCalled();
+    expect(gain.gain.value).toBeLessThan(0.01);
+    m.trialStop();
+    expect(osc.stop).toHaveBeenCalled();
   });
 });
