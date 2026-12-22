@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openCard } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, SessionLog, SetLog } from '@/lib/types';
 
@@ -61,12 +62,13 @@ describe('A14 — les reps AMRAP restent sur leur série', () => {
 
   it('la coche sur un champ vide mène au champ au lieu de valider 0', () => {
     start();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Valider la série 3$/ })[1]);
+    openCard('Développé couché');
+    click(/^Valider la série 3$/);
     expect(document.activeElement).toBe(bench());
-    expect(screen.getAllByRole('button', { name: /^Valider la série 3$/ })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^Valider la série 3$/ })).toBeInTheDocument();
     type(bench(), '6');
-    fireEvent.click(screen.getAllByRole('button', { name: /^Valider la série 3$/ })[1]);
-    expect(screen.getAllByRole('button', { name: /^Valider la série 3$/ })).toHaveLength(1);
+    click(/^Valider la série 3$/);
+    expect(screen.queryByRole('button', { name: /^Valider la série 3$/ })).not.toBeInTheDocument();
   });
 
   it('un champ laissé vide vaut 0', () => {

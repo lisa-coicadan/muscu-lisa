@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openCard } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import SessionSummary from './SessionSummary';
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
@@ -75,6 +76,7 @@ describe('effort en fin d’exercice', () => {
     start([curl, { id: 'b', name: 'Tractions', sets: 1, reps: 5 }]);
     screen.getAllByRole('button', { name: /^Valider/ }).forEach(b => fireEvent.click(b));
     const exercise = slider();
+    openCard('Tractions');
     const serie = screen.getByLabelText('RPE Série 1, Tractions') as HTMLInputElement;
     expect([serie.min, serie.max, serie.step, serie.className]).toEqual([exercise.min, exercise.max, exercise.step, exercise.className]);
     expect([serie.min, serie.max]).toEqual(['6', '10']);
@@ -364,6 +366,7 @@ describe('test 1RM réservé aux exercices cochés', () => {
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
     screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     click(/démarrer la séance/i);
+    click('Options de la séance');
   };
   it('Squat décoché : pas de « Tester un 1RM »', () => {
     ouvre([]);

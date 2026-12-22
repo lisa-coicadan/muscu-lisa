@@ -21,17 +21,17 @@ const MOVED = [
   'Activer le mode drop set pour cet exercice',
   'Lier avec Rowing poulie',
   'Unilatéral pour Curl pupitre',
-  'Ajouter une note pour Curl pupitre',
 ];
 const material = (name: string) => screen.queryByLabelText(`Matériel de ${name}`) as HTMLSelectElement | null;
 const pick = (name: string, value: string) => fireEvent.change(material(name)!, { target: { value } });
 
 describe("menu ⋯ de la carte d'exercice en séance", () => {
-  it('range les réglages et actions, et laisse la poignée, l\'historique et le renommage visibles', () => {
+  it('range les réglages et actions, et laisse la poignée, l\'historique, la note et le renommage visibles', () => {
     start([curl, rows]);
     MOVED.forEach(name => expect(query(name)).not.toBeInTheDocument());
     expect(material('Curl pupitre')).not.toBeInTheDocument();
     expect(query('Historique de Curl pupitre')).toBeInTheDocument();
+    expect(query('Ajouter une note pour Curl pupitre')).toBeInTheDocument();
     expect(query('Changer le nom de Curl pupitre pour cette séance')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Réorganiser' }).length).toBeGreaterThan(0);
 
@@ -40,22 +40,22 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(material('Curl pupitre')).toBeInTheDocument();
   }, 20_000); // beaucoup de recherches par nom : dépasse 5 s quand toute la suite tourne en parallèle
 
-  it('place « ⋯ » sur la ligne du titre, avec la poignée, l\'historique et le renommage', () => {
+  it('place « ⋯ » sur la ligne du titre, avec la poignée et le renommage', () => {
     start([curl]);
     // La ligne d'en-tête d'ExerciseMenu : son contenu (le titre) puis le bouton « ⋯ ».
     const titleRow = screen.getByRole('button', { name: 'Options de Curl pupitre' }).parentElement!.parentElement!;
     expect(titleRow).toContainElement(screen.getByRole('heading', { name: 'Curl pupitre' }));
-    ['Réorganiser', 'Historique de Curl pupitre', 'Changer le nom de Curl pupitre pour cette séance'].forEach(name =>
+    ['Réorganiser', 'Changer le nom de Curl pupitre pour cette séance'].forEach(name =>
       expect(titleRow).toContainElement(screen.getByRole('button', { name })),
     );
   });
 
-  it('colle le crayon à « ⋯ » pour laisser de la place au nom, sans réduire sa zone de 44px', () => {
+  it('colle le crayon au nom qu’il change, sans réduire sa zone de 44px', () => {
     start([curl]);
     // La mise en page ne se mesure pas ici : on verrouille les réglages qui la produisent.
     const pencil = query('Changer le nom de Curl pupitre pour cette séance')!;
-    expect(pencil).toHaveClass('touch-target', 'justify-end', '-ml-[30px]', '-mr-2');
-    expect(pencil.parentElement!.lastElementChild).toBe(pencil);
+    expect(pencil).toHaveClass('touch-target', 'justify-start');
+    expect(pencil.previousElementSibling).toBe(screen.getByRole('heading', { name: 'Curl pupitre' }));
   });
 
   it('« Garder » enregistre le matériel choisi pour les prochaines séances', () => {
@@ -94,12 +94,10 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(screen.getByText('Drop 1')).toBeInTheDocument();
   });
 
-  it('met « Note » tout en haut, et les exercices à lier deux par ligne', () => {
+  it('laisse « Note » sur la carte, et met les exercices à lier deux par ligne', () => {
     start([curl, rows]);
     click('Options de Curl pupitre');
-    const note = query('Ajouter une note pour Curl pupitre')!;
-    const buttons = Array.from(screen.getByRole('dialog', { hidden: true }).querySelectorAll('button'));
-    expect(buttons[0]).toBe(note);
+    expect(screen.getByRole('dialog', { hidden: true })).not.toContainElement(screen.getByRole('button', { name: 'Ajouter une note pour Curl pupitre', hidden: true }));
     const link = query('Lier avec Rowing poulie')!;
     expect(link.parentElement).toHaveClass('grid-cols-2');
     expect(link).toHaveClass('min-h-11');
@@ -125,8 +123,8 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
 
   it('existe aussi sur une carte Cluster, sans Drop set ni Lier', () => {
     start([{ id: 'ex1', name: 'Face pull', sets: 3, reps: 5, method: { type: 'cluster', trainingMax: 60 } }]);
-    click('Options de Face pull');
     expect(query('Ajouter une note pour Face pull')).toBeInTheDocument();
+    click('Options de Face pull');
     expect(query(/drop set pour cet exercice/i)).not.toBeInTheDocument();
     expect(query(/^Lier avec/)).not.toBeInTheDocument();
     expect(material('Face pull')).toBeInTheDocument();

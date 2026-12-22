@@ -1,6 +1,7 @@
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { openCard, openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise, SetLog, TrueOneRepMax } from '@/lib/types';
 
@@ -28,7 +29,7 @@ describe('Jour de test — charge cible proposée', () => {
     start([ex('Dips lestés'), ex('Tractions lestées'), ex('Squat')], {
       trueOneRepMaxes: [vrai('Dips lestés', 84.3), vrai('Tractions lestées', 72.7), vrai('Squat', 87.5)],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(cibles()).toEqual(['22.8', '11.2', '87.5']);
   });
 
@@ -37,7 +38,7 @@ describe('Jour de test — charge cible proposée', () => {
     start([ex('Tractions assistées'), ex('Dips lestés', { equipment: 'machine' })], {
       trueOneRepMaxes: [vrai('Tractions lestées', 72.7), vrai('Dips lestés', 84.3)],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(cibles()).toEqual(['', '']);
   });
 
@@ -45,7 +46,7 @@ describe('Jour de test — charge cible proposée', () => {
     start([ex('Développé couché', { equipment: 'halteres' }), ex('Squat Smith'), ex('Soulevé de terre', { equipment: 'barre' })], {
       trueOneRepMaxes: [vrai('Développé couché', 90), vrai('Squat', 110), vrai('Soulevé de terre', 130)],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(cibles()).toEqual(['', '', '130']);
   });
 });
@@ -60,7 +61,7 @@ describe('Jour de test — charge assistée', () => {
   it('reprend un vrai 1RM assisté, en mode assisté', () => {
     // 51,5 kg soulevés pour 61,5 kg de poids du corps : 10 kg d'assistance.
     start([ex('Muscle up')], { trueOneRepMaxes: [vrai('Muscle up', 51.5)] });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(champ('Muscle up').value).toBe('10');
     expect(assistee('Muscle up')).toBeInTheDocument();
   });
@@ -69,14 +70,14 @@ describe('Jour de test — charge assistée', () => {
     start([ex('Tractions assistées')], {
       sessions: [{ id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets: [serie(-20), serie(-15), serie(-5, true)] }],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(champ('Tractions assistées').value).toBe('15');
     expect(assistee('Tractions assistées')).toBeInTheDocument();
   });
 
   it('lance un test avec une charge assistée', () => {
     start([ex('Tractions assistées')]);
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     click('Charge cible de Tractions assistées lestée — passer en assistée');
     fireEvent.change(champ('Tractions assistées'), { target: { value: '10' } });
     click('🎯 Lancer le test');
@@ -86,7 +87,7 @@ describe('Jour de test — charge assistée', () => {
 
   it('lance aussi un test au poids du corps strict', () => {
     start([ex('Dips lestés')]);
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     fireEvent.change(champ('Dips lestés'), { target: { value: '0' } });
     click('🎯 Lancer le test');
     expect(palier('Le PR', 'Dips lestés')).toHaveValue('0');
@@ -94,7 +95,7 @@ describe('Jour de test — charge assistée', () => {
 
   it('refuse toujours une charge nulle ou vide à la barre, sans bouton +/−', () => {
     start([ex('Squat')]);
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(screen.queryByRole('button', { name: /Charge cible de Squat/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '🎯 Lancer le test' })).toBeDisabled();
     fireEvent.change(champ('Squat'), { target: { value: '0' } });
@@ -107,7 +108,7 @@ describe('Jour de test — Training Max après un vrai 1RM au poids du corps', (
     start([ex('Tractions lestées', { method: { type: 'emom', trainingMax: 15 } })], {
       trueOneRepMaxes: [vrai('Tractions lestées', 81.5)],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     click('🎯 Lancer le test');
     click('Le PR réussie');
     click('1RM ?');
@@ -149,11 +150,14 @@ describe('« 1RM ? » seulement pour la barre et le poids du corps', () => {
   it('en séance : proposé à la barre ou sans matériel précisé, pas aux haltères ni à la Smith ni en unilatéral', () => {
     start([unRep('Développé couché'), unRep('Squat', { equipment: 'barre' })]);
     expect(bouton('Développé couché')).toBeInTheDocument();
+    openCard('Squat');
     expect(bouton('Squat')).toBeInTheDocument();
     cleanup();
     start([unRep('Développé couché', { equipment: 'halteres' }), unRep('Squat Smith'), unRep('Soulevé de terre', { unilateral: true })]);
     expect(bouton('Développé couché')).not.toBeInTheDocument();
+    openCard('Squat Smith');
     expect(bouton('Squat Smith')).not.toBeInTheDocument();
+    openCard('Soulevé de terre');
     expect(bouton('Soulevé de terre')).not.toBeInTheDocument();
   });
 
@@ -164,7 +168,7 @@ describe('« 1RM ? » seulement pour la barre et le poids du corps', () => {
 
   it('dans la rampe du jour de test : pas pour des haltères', () => {
     start([ex('Développé couché', { equipment: 'halteres' })]);
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     fireEvent.change(screen.getByLabelText('Charge cible, Développé couché (kg)'), { target: { value: '50' } });
     click('🎯 Lancer le test');
     click('Le PR réussie');
@@ -173,7 +177,7 @@ describe('« 1RM ? » seulement pour la barre et le poids du corps', () => {
 
   it('dans la rampe du jour de test : proposé à la barre', () => {
     start([ex('Développé couché', { equipment: 'barre' })]);
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     fireEvent.change(screen.getByLabelText('Charge cible, Développé couché (kg)'), { target: { value: '50' } });
     click('🎯 Lancer le test');
     click('Le PR réussie');
@@ -188,13 +192,13 @@ describe('Jour de test — repères supplémentaires', () => {
     start([ex('Développé couché', { equipment: 'halteres', method: { type: '531', trainingMax: 45, currentCycle: 1, currentWeek: 1, increment: 2.5 } })], {
       trueOneRepMaxes: [vrai('Développé couché', 90)],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(cibles()).toEqual(['50']);
   });
 
   it('un exercice unilatéral ne reprend pas non plus le 1RM à la barre', () => {
     start([ex('Squat', { unilateral: true })], { trueOneRepMaxes: [vrai('Squat', 110)] });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(cibles()).toEqual(['']);
   });
 
@@ -204,7 +208,7 @@ describe('Jour de test — repères supplémentaires', () => {
     start([ex('Tractions assistées')], {
       sessions: [{ id: 's1', date: '2026-09-01', workoutTypeId: 'wt1', workoutTypeName: 'Push', startTime: 1788278400000, sets: [serie(-20), serie(-5, { isWarmup: true }), serie(-2.5, { failed: true })] }],
     });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     expect(cibles()).toEqual(['20']);
   });
 

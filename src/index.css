@@ -127,6 +127,18 @@
 @media (prefers-reduced-transparency: reduce) {
   .popup-card { background: hsl(var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+.session-dock {
+  border-radius: 1.625rem;
+  background: hsl(var(--card) / 0.92);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid hsl(0 0% 100% / 0.11);
+  border-top-color: hsl(0 0% 100% / 0.22);
+  box-shadow: 0 18px 44px -10px #000;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .session-dock { background: hsl(var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 .popup-sheet { max-width: 26rem; margin-bottom: 0.25rem; padding-bottom: 1rem; border-radius: 1.875rem; animation: sheet-up 0.45s cubic-bezier(0.32, 0.72, 0, 1); }
 @keyframes sheet-up { from { transform: translateY(calc(100% + 1rem)); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .popup-sheet { animation: none; } }

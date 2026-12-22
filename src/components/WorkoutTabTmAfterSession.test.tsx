@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openCard } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise, SessionLog } from '@/lib/types';
 
@@ -30,7 +31,10 @@ const start = (source: AppData = withHistory) => {
   fireEvent.click(screen.getAllByRole('button', { name: /démarrer la séance/i })[0]);
   return onUpdate;
 };
-const miss = (exercise: number) => fireEvent.click(screen.getAllByRole('button', { name: /^Série 2 échouée/ })[exercise]);
+const miss = (exercise: number) => {
+  if (exercise) openCard('Développé couché');
+  click(/^Série 2 échouée/);
+};
 const save = () => { click(/terminer la séance/i); click(/enregistrer la séance/i); };
 const maxes = (onUpdate: ReturnType<typeof vi.fn>) => onUpdate.mock.calls.map(c => c[0].workoutTypes).filter(Boolean).pop()
   .flatMap((t: AppData['workoutTypes'][number]) => t.exercises.map(e => [e.id, (e.method as { trainingMax: number }).trainingMax]));

@@ -1,6 +1,7 @@
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise, SetLog } from '@/lib/types';
 
@@ -51,7 +52,7 @@ describe('Préremplissages en séance', () => {
     start([ex('Squat')], [done('Squat', 80)]);
     click(/Échauffement/);
     const before = charges('Squat');
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     fireEvent.change(screen.getByLabelText('Charge cible, Squat (kg)'), { target: { value: '100' } });
     click('🎯 Lancer le test');
     click('Annuler le test — reprendre les séries normales');

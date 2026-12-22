@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { openCard } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import SessionSummary from './SessionSummary';
 import { AppData, DEFAULT_APP_DATA, SessionLog, SetLog } from '@/lib/types';
@@ -184,6 +185,7 @@ describe('Séance libre : corrections après relecture', () => {
     start();
     pickBench();
     click(/Ajouter un exercice/);
+    openCard('Développé couché');
     click('Options de Développé couché');
     expect(screen.queryByRole('button', { name: /Lier avec Nouvel exercice/ })).toBeNull();
   });

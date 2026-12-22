@@ -6,6 +6,7 @@ import CalendarTab from './CalendarTab';
 import ExerciseHistory from './ExerciseHistory';
 import SessionSummary from './SessionSummary';
 import SettingsPanel from './SettingsPanel';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA } from '@/lib/types';
 
@@ -191,7 +192,7 @@ describe('Glissement de fermeture', () => {
     it('préparation du jour de test : revient à la séance, toujours en place', () => {
       render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
-      fireEvent.click(screen.getByRole('button', { name: 'Jour de test — tester un 1RM' }));
+      openTestDay();
       swipe(backButton('Retour à la séance')!);
       expect(backButton('Retour à la séance')).not.toBeInTheDocument();
       const arrow = backButton('Quitter la séance')!;

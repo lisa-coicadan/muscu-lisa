@@ -2,6 +2,7 @@ import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect } from 'vitest';
 import { vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise } from '@/lib/types';
 
@@ -75,7 +76,7 @@ describe('la prochaine série en magenta', () => {
 
   it('test 1RM : le prochain palier', () => {
     start([{ id: 'a', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 80, currentWeek: 1, currentCycle: 1 } }]);
-    click(/tester un 1rm/i);
+    openTestDay();
     click(/lancer/i);
     expect(next()).toHaveLength(1);
     expect(next()[0]).toMatch(/réussie$/);

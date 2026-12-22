@@ -14,8 +14,10 @@ const tile = () => screen.getAllByRole('button', { name: /^\d+(\.\d+)?kg × \d+$
 const panel = () => screen.queryByText('Minuteur de repos');
 
 describe('Cluster — chrono automatique de base', () => {
-  it('est coché et visible dès le début de la séance', () => {
+  it('est coché dès le début de la séance, dans « Série en cours » et pas sur la carte', () => {
     start('cluster');
+    expect(screen.queryByRole('checkbox', { name: /chrono automatique/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remonter « Série en cours »' }));
     expect(auto(/chrono automatique/i).checked).toBe(true);
   });
 
@@ -29,6 +31,7 @@ describe('Cluster — chrono automatique de base', () => {
 
   it('décoché : rien ne se lance seul, un bouton « Mini-repos » par série le fait', () => {
     start('cluster');
+    fireEvent.click(screen.getByRole('button', { name: 'Remonter « Série en cours »' }));
     fireEvent.click(auto(/chrono automatique/i));
     fireEvent.click(tile());
     expect(panel()).not.toBeInTheDocument();
