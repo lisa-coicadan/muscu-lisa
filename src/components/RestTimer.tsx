@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
+import { X, Timer, Plus, Check } from 'lucide-react';
 import { getSharedAudioContext, scheduleBeep, cancelBeep, holdAudioAwake, releaseSoon } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
@@ -10,6 +10,10 @@ import { trackUsageOnce } from '@/lib/usageLog';
 
 interface RestTimerProps {
   defaultSeconds?: number;
+  /** Emplacement dans « Série en cours » : le temps restant y est aussi, à côté de Valider. */
+  slot?: HTMLElement | null;
+  /** Durée lancée depuis cet emplacement (un Cluster a les siennes) ; le repos par défaut sinon. */
+  slotSeconds?: number;
 }
 
 // Where she's dragged the floating timer to — a UI preference, not training data, so it
@@ -39,7 +43,8 @@ export const TOP_OFFSET = 'calc(env(safe-area-inset-top, 0px) + 32px)';
 function cornerStyle(corner: Corner): CSSProperties {
   const style: CSSProperties = { position: 'fixed' };
   if (corner.startsWith('top')) style.top = TOP_OFFSET;
-  else style.bottom = BOTTOM_OFFSET;
+  // « Série en cours » remontée : la bulle se pose au-dessus d'elle.
+  else style.bottom = `calc(${BOTTOM_OFFSET} + var(--session-dock, 0px))`;
   if (corner.endsWith('left')) style.left = 16;
   else style.right = 16;
   return style;
@@ -73,14 +78,17 @@ export const FOLD_MS = 160;
 // of their own duration on tap, synchronously within the click — needed so the audio
 // context unlock still counts as happening within the user gesture on iOS.
 export interface RestTimerHandle {
-  startWithDuration: (seconds: number) => void;
+  /** `quiet` : seule la bulle décompte, sans ouvrir le panneau par-dessus la séance. */
+  startWithDuration: (seconds: number, options?: { quiet?: boolean }) => void;
+  /** Arrête le repos et remet sa durée de départ. */
+  stop: () => void;
 }
 
 // memo: WorkoutTab re-renders very frequently during a session (every keystroke in a
 // reps/weight field, every drag reorder...) — without this, each of those re-renders
 // this too, on top of its own internal 1s tick, doubling up main-thread work at
 // unpredictable moments and making the countdown more likely to stall/skip a step.
-const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSeconds = 90 }, ref) => {
+const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSeconds = 90, slot, slotSeconds }, ref) => {
   const [seconds, setSeconds] = useState(defaultSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [total, setTotal] = useState(defaultSeconds);
@@ -126,6 +134,15 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // fresh beep right now, on the just-resumed (guaranteed-running) context, is the only
   // way to make it reliable — the normal foreground path is left alone so it doesn't
   // double up when the original scheduled beep already played on time.
+  // Repos par défaut changé pendant un repos : il s'applique au suivant.
+  const nextTotalRef = useRef<number | null>(null);
+  const backToStart = useCallback(() => {
+    const next = nextTotalRef.current ?? total;
+    nextTotalRef.current = null;
+    setTotal(next);
+    setSeconds(next);
+  }, [total]);
+
   const syncFromWallClock = useCallback((opts?: { resumed?: boolean }) => {
     if (endAtRef.current === null) return;
     // Cheap every-tick poll: getSharedAudioContext() also nudges resume() as a side
@@ -145,7 +162,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       if (replay) cancelBeep(scheduledBeepRef.current);
       scheduledBeepRef.current = [];
       setIsRunning(false);
-      setSeconds(total); // auto-reset, ready for the next rest period
+      backToStart(); // auto-reset, ready for the next rest period
       if (replay) {
         const ctx = getSharedAudioContext();
         if (ctx) scheduleBeep(ctx.currentTime);
@@ -159,7 +176,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       return;
     }
     setSeconds(remaining);
-  }, [total]);
+  }, [backToStart]);
 
   const stopAndCancel = useCallback(() => {
     cancelBeep(scheduledBeepRef.current);
@@ -170,6 +187,9 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   }, []);
 
   useEffect(() => {
+    // Régler le repos par défaut pendant un repos ne coupe pas celui en cours.
+    if (endAtRef.current !== null) { nextTotalRef.current = defaultSeconds; return; }
+    nextTotalRef.current = null;
     stopAndCancel();
     setTotal(defaultSeconds);
     setSeconds(defaultSeconds);
@@ -234,9 +254,9 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 
   const reset = useCallback(() => {
     stopAndCancel();
-    setSeconds(total);
+    backToStart();
     setIsRunning(false);
-  }, [total, stopAndCancel]);
+  }, [backToStart, stopAndCancel]);
 
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
@@ -274,15 +294,15 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   };
 
   useImperativeHandle(ref, () => ({
-    startWithDuration: (secs: number) => {
+    startWithDuration: (secs, options) => {
       stopAndCancel();
       setTotal(secs);
       setSeconds(secs);
-      cancelFold();
-      setExpanded(true);
+      if (!options?.quiet) { cancelFold(); setExpanded(true); }
       beginCountdown(secs);
     },
-  }), [stopAndCancel, beginCountdown, cancelFold]);
+    stop: reset,
+  }), [stopAndCancel, beginCountdown, cancelFold, reset]);
 
   const pause = () => {
     syncFromWallClock();
@@ -403,9 +423,29 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // ancestor is visible on inspection. A portal sidesteps the question entirely: the DOM
   // node is a direct child of <body>, so no intermediate ancestor can ever hijack it.
 
+  const fromDock = slotSeconds ?? defaultSeconds;
+  const inDock = slot && createPortal(
+    <button
+      type="button"
+      onClick={() => {
+        if (isRunning) { cancelFold(); setExpanded(true); return; }
+        stopAndCancel();
+        setTotal(fromDock);
+        setSeconds(fromDock);
+        beginCountdown(fromDock);
+      }}
+      aria-label={isRunning ? 'Repos en cours, régler' : `Lancer le repos, ${formatDurationLabel(fromDock)}`}
+      className="flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-2xl bg-foreground/[0.07] px-3 font-mono text-base font-semibold text-accent-blue active:bg-accent-blue/20"
+    >
+      <Timer size={18} className="shrink-0" aria-hidden />
+      {isRunning ? `${mins}:${secs.toString().padStart(2, '0')}` : `${Math.floor(fromDock / 60)}:${(fromDock % 60).toString().padStart(2, '0')}`}
+    </button>,
+    slot,
+  );
+
   // Floating button when collapsed
   if (!expanded) {
-    return createPortal(
+    return <>{inDock}{createPortal(
       <div
         ref={bubbleRef}
         style={{ ...cornerStyle(corner), ...(dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}) }}
@@ -438,7 +478,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
         </button>
       </div>,
       document.body
-    );
+    )}</>;
   }
 
   // `.glass-card` applies `position: relative` (needed by its own ::before glow layer)
@@ -448,7 +488,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // fixed-overlay + glass-card pairing in the app already avoids this by keeping them
   // on separate elements (see the confirm dialogs in SettingsPanel/WorkoutTab) — this
   // was the one place that combined both classes on the same node.
-  return createPortal(
+  return <>{inDock}{createPortal(
     <div
       ref={bubbleRef}
       data-timer-panel
@@ -545,14 +585,14 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
               onClick={reset}
               className="touch-target bg-secondary text-secondary-foreground rounded-xl px-3 py-2.5 transition-transform active:scale-95"
             >
-              <RotateCcw size={14} />
+              <span className="text-sm font-medium">Arrêter</span>
             </button>
           </div>
         </div>
       </div>
     </div>,
     document.body
-  );
+  )}</>;
 }));
 
 RestTimer.displayName = 'RestTimer';

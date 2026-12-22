@@ -34,6 +34,7 @@ describe('toute page ouverte d’un toucher commence en haut', () => {
   it('« Tester un 1RM » puis le lancement du test', () => {
     renderTab();
     tap(/démarrer la séance/i);
+    tap('Options de la séance');
     tap('Jour de test — tester un 1RM');
     toTop();
     // Sans charge cible le lancement reste désactivé : on en saisit une.

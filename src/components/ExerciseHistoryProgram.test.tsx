@@ -101,7 +101,7 @@ describe('Historique — programme associé', () => {
     render(<WorkoutTab data={pending} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
     screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
-    fireEvent.click(screen.getByRole('heading', { name: 'Développé couché' }).closest('button')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Historique de Développé couché' }));
     unfold();
     expect(menu()).toHaveTextContent('Deload');
     expect(isCurrent()).toBe(true);

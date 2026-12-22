@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { todayIso } from '@/lib/today';
 import { AppData, DEFAULT_APP_DATA, SessionLog, SetLog } from '@/lib/types';
@@ -51,7 +52,7 @@ describe('vrai 1RM', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /RPE 9-10/ }));
     click('Confirmer');
     expect(current.draftSession?.sets[0]).toMatchObject({ trueMax: true, completed: true });
-    click('Jour de test — tester un 1RM');
+    openTestDay();
     click('🎯 Lancer le test');
     click(/Annuler le test/);
     enregistrer();

@@ -73,7 +73,7 @@ describe('conseil sur la carte', () => {
       exerciseDifficulty: { a: 7, x0: 7, x1: 7, x2: 7 },
     }];
     start(sessions, 3);
-    expect(screen.getAllByRole('button', { name: /Conseil pour/ })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: /Conseil pour/, hidden: true })).toHaveLength(4);
   });
 
   it('rien pour un nouvel utilisateur', () => {

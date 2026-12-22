@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsTab from './FriendsTab';
 import { DEFAULT_APP_DATA } from '@/lib/types';
+import { demoPeople } from '@/lib/adminPeople';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
 
 const svc = { getSession: async () => null, onSessionChange: () => () => {} } as unknown as CloudAccountService;
@@ -74,5 +75,44 @@ describe('onglet Amis, pages secondaires du compte', () => {
     expect(await screen.findByRole('button', { name: 'Supprimer mon compte' })).toBeInTheDocument();
     expect(panel.style.transform).toBe('');
     expect(panel.style.transition).toBe('none');
+  });
+});
+
+describe('espace admin, fiche d’une personne', () => {
+  const admin = {
+    getSession: async () => ({ userId: 'u1', email: 'moi@ex.fr' }),
+    onSessionChange: () => () => {},
+    getProfile: async () => ({ ok: true, value: { pseudo: 'Moi', importCompletedAt: '2026-01-01T10:00:00Z', lastSyncAt: null, consentVersion: '1' } }),
+    lastSuccessfulSyncAt: () => null,
+    isAdmin: async () => true,
+    adminListUsers: async () => ({ ok: true, value: [] }),
+    adminPeople: async () => ({ ok: true, value: { today: '2026-12-20', people: demoPeople('2026-12-20') } }),
+  } as unknown as CloudAccountService;
+
+  it.each(['balayage', 'flèche', '‹ Tout le monde'])('%s : retour à la liste, là où on avait touché, sans quitter l’espace admin', async (how) => {
+    render(<FriendsTab data={DEFAULT_APP_DATA} service={admin} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Espace admin' }));
+    const list = await screen.findByRole('region', { name: 'Personnes' });
+    const panel = list.closest('.fixed') as HTMLElement;
+    const swipe = () => {
+      const at = (x: number) => ({ touches: [{ clientX: x, clientY: 200 }], changedTouches: [{ clientX: x, clientY: 200 }] });
+      fireEvent.touchStart(panel, at(5)); fireEvent.touchMove(panel, at(100)); fireEvent.touchMove(panel, at(320)); fireEvent.touchEnd(panel, at(320));
+    };
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'simple' } });
+    panel.scrollTop = 640;
+    fireEvent.click(within(list).getByRole('button', { name: /Théo/ }));
+    expect(screen.getByRole('region', { name: /Fiche de Théo/ })).toBeInTheDocument();
+    expect(panel.scrollTop).toBe(0); // la fiche s'ouvre en haut
+    if (how === 'balayage') swipe();
+    else fireEvent.click(screen.getByRole('button', { name: how === 'flèche' ? 'Retour' : how }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: /Fiche de Théo/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Mode')).toHaveValue('simple'); // les filtres restent
+    expect(panel.scrollTop).toBe(640);
+    // De la liste, un second balayage quitte l'espace admin, comme avant.
+    swipe();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Personnes' })).not.toBeInTheDocument());
+    expect(await screen.findByRole('button', { name: 'Espace admin' })).toBeInTheDocument();
   });
 });

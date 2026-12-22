@@ -32,7 +32,7 @@ describe('état des programmes — dans la carte de l’exercice uniquement', ()
     const phase = screen.getByText('Cycle 5 - semaine 1');
     expect(phase).toHaveClass('ml-auto');
     expect(phase.previousElementSibling).not.toBeNull(); // les points des séries, à sa gauche
-    expect(screen.getByRole('heading', { name: 'Squat' }).closest('button')!.parentElement).not.toContainElement(phase);
+    expect(screen.getByRole('heading', { name: 'Squat' }).parentElement).not.toContainElement(phase);
   });
 
   it('n’a plus de boutons pour changer de semaine : elle avance toute seule', () => {

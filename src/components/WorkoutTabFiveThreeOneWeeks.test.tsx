@@ -64,7 +64,7 @@ describe('semaines 5/3/1 — un mouvement avance quand ses trois séries sont fa
     fireEvent.click(screen.getAllByRole('button', { name: /^Série 3 échouée/ })[0]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Série 3 validée' })[0]);
     expect((screen.getByLabelText('Répétitions AMRAP série 3, Squat') as HTMLInputElement).value).toBe('');
-    expect(screen.getAllByRole('button', { name: 'Valider la série 3' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Valider la série 3', hidden: true })).toHaveLength(2);
   });
 
   it('deux séances faites la même semaine avancent de deux crans', () => {

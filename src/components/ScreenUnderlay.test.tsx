@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import CalendarTab from './CalendarTab';
 import StatsTab from './StatsTab';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { UNDERLAY_VEIL_MAX } from './ScreenUnderlay';
 import { forgetScreens } from '@/lib/screenMemory';
@@ -135,7 +136,7 @@ describe('Page précédente visible pendant le glissement', () => {
 
     it('test 1RM : la séance en cours dessous', () => {
       start();
-      fireEvent.click(screen.getByRole('button', { name: 'Jour de test — tester un 1RM' }));
+      openTestDay();
       drag(arrow('Retour à la séance'), 100);
       expect(underlay()).toHaveTextContent('Terminer la séance');
     });

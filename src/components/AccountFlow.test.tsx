@@ -483,7 +483,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText(/Détails indisponibles/)).toBeInTheDocument();
   });
 
-  it('espace admin : coup d’œil, nouveaux inscrits, liste triée par dernière séance avec statut', async () => {
+  it('espace admin : coup d’œil, nouveaux inscrits, liste des personnes avec statut', async () => {
     const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
@@ -591,6 +591,21 @@ describe('parcours de compte', () => {
     expect(card).not.toHaveTextContent('Habitude'); // « surtout le lundi » retiré : trop vague
     click('‹ Tout le monde');
     expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
+  });
+
+  it('espace admin : liste triée par dernière ouverture de l’app, avec le temps écoulé', async () => {
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const [marie, paul, nina] = peopleData().people;
+    const people = [{ ...marie, lastSeenAt: ago(75) }, { ...paul, lastSeenAt: ago(2.5) }, { ...nina, lastSeenAt: null }];
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: { today: '2026-12-20', people } }) });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    const rows = within(await screen.findByRole('region', { name: 'Personnes' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent(/Paul.*App ouverte il y a 2 h/);
+    expect(rows[1]).toHaveTextContent(/Marie.*App ouverte il y a 3 jours/);
+    expect(rows[2]).toHaveTextContent(/Nina.*Aucune ouverture notée/);
   });
 
   it('espace admin : erreurs regroupées dans « Technique », exemple fictif réversible', async () => {

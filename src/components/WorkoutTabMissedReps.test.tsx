@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import SessionDetailView from './SessionDetailView';
 import { AppData, DEFAULT_APP_DATA, SessionLog } from '@/lib/types';
@@ -63,7 +64,7 @@ describe('séance en cours — série 5/3/1 échouée', () => {
 describe('séance en cours — palier échoué du test 1RM', () => {
   it('refuse le nombre prévu du palier et au-delà', () => {
     start();
-    fireEvent.click(screen.getByRole('button', { name: /jour de test/i }));
+    openTestDay();
     fireEvent.click(screen.getByRole('button', { name: /lancer le test/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Activation échouée' }));
     const field = screen.getByLabelText('Répétitions Activation, Squat') as HTMLInputElement;

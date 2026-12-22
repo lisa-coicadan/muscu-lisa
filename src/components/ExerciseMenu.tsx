@@ -105,7 +105,7 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
               <button
                 ref={trigger}
                 type="button"
-                className="touch-target relative inline-flex items-center justify-center rounded-lg text-muted-foreground active:text-foreground"
+                className="touch-target relative inline-flex items-center justify-center rounded-lg text-muted-foreground active:text-foreground data-[state=open]:text-accent-blue"
                 aria-label={label}
               >
                 <MoreHorizontal size={20} />

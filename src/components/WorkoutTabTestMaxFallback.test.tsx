@@ -1,6 +1,7 @@
 import { FORCE_ELIGIBLE_MOVEMENTS } from '@/lib/strengthStandards';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA } from '@/lib/types';
 
@@ -13,7 +14,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const startTest = () => {
   render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
   click(/démarrer la séance/i);
-  click('Jour de test — tester un 1RM');
+  openTestDay();
   fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '100' } });
   click(/lancer le test/i);
 };

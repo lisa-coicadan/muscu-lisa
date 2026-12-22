@@ -15,10 +15,12 @@ interface EffortPickerProps {
   showName?: boolean;
   /** Encadre la question en séance, pour qu'elle ne passe pas inaperçue. */
   highlight?: boolean;
+  /** Libellé lu à voix haute, quand la même note est aussi ailleurs à l'écran. */
+  label?: string;
 }
 
 // La note d'un exercice : le même curseur que celui des séries, avec ce à quoi il se rapporte.
-const EffortPicker = ({ exerciseName, top, value, onPick, comparison, showName, highlight }: EffortPickerProps) => {
+const EffortPicker = ({ exerciseName, top, value, onPick, comparison, showName, highlight, label }: EffortPickerProps) => {
   const easier = comparison?.trend === 'easier';
   // Contour cyan tant qu'elle attend une réponse ; une fois notée, le cadre se fait discret.
   const frame = highlight
@@ -30,7 +32,7 @@ const EffortPicker = ({ exerciseName, top, value, onPick, comparison, showName, 
         <span className="font-semibold text-foreground">{showName ? exerciseName : 'Tout l’exercice'}</span>
         {` · sur ${formatWeightDisplay(top.weight, exerciseName)} × ${top.reps}`}
       </p>
-      <RpeSlider value={value} onChange={onPick} label={`RPE, ${exerciseName}`} className="mt-3" />
+      <RpeSlider value={value} onChange={onPick} label={label ?? `RPE, ${exerciseName}`} className="mt-3" />
       {comparison && (
         <p className={`mt-2 flex items-center gap-1 text-[11px] ${easier ? 'text-success' : 'text-muted-foreground'}`}>
           {easier && <TrendingDown size={12} className="shrink-0" />}

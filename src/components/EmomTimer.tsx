@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { getSharedAudioContext, scheduleBeep, scheduleFinalBeep, cancelBeep, holdAudioAwake, releaseSoon } from '@/lib/beep';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
@@ -15,6 +15,8 @@ interface EmomTimerProps {
   parked?: EmomParked;
   /** Où garder le chrono quand l'écran est quitté un instant (historique d'un exercice) ; null = l'arrêter. */
   parking?: () => EmomParking | null;
+  /** Emplacement dans « Minute en cours » : le même chrono y est aussi. */
+  slot?: HTMLElement | null;
 }
 
 export interface EmomParked { endAt: number | null; seconds: number; lastMinute: number; beeps: OscillatorNode[] }
@@ -24,7 +26,7 @@ export interface EmomParking { current: Record<string, EmomParked>; key: string 
 // boundary (unlike RestTimer, which is manually re-triggered for each rest period).
 // Beeps are (re)scheduled from the elapsed time so pausing/resuming keeps the same
 // minute cadence instead of drifting.
-const EmomTimer = ({ totalMinutes, onMinuteComplete, detail, parked, parking }: EmomTimerProps) => {
+const EmomTimer = ({ totalMinutes, onMinuteComplete, detail, parked, parking, slot }: EmomTimerProps) => {
   const totalSeconds = totalMinutes * 60;
   const [seconds, setSeconds] = useState(() => (!parked ? totalSeconds : parked.endAt === null ? parked.seconds : Math.max(0, Math.ceil((parked.endAt - Date.now()) / 1000))));
   const [isRunning, setIsRunning] = useState(!!parked?.endAt);
@@ -210,7 +212,22 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail, parked, parking }: 
     }
   }, [currentMinute, isRunning, totalMinutes]);
 
+  const main = 'touch-target flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground';
+  const inDock = slot && createPortal(
+    <div className="flex items-center gap-2 pb-2">
+      <p className="min-w-0 flex-1">
+        <span className="block font-mono text-3xl font-semibold leading-tight text-accent-blue">{Math.floor(((seconds - 1) % 60 + 1) / 60)}:{(((seconds - 1) % 60 + 1) % 60).toString().padStart(2, '0')}</span>
+        <span className="block truncate text-xs text-muted-foreground">Reste {mins}:{secs.toString().padStart(2, '0')}</span>
+      </p>
+      <button type="button" onClick={reset} className="touch-target rounded-xl bg-secondary px-3 text-sm font-medium text-secondary-foreground">Arrêter</button>
+      <button type="button" onClick={isRunning ? pause : start} className={main}><SwapIcon running={isRunning} />{isRunning ? 'Pause' : 'Démarrer'}</button>
+    </div>,
+    slot,
+  );
+
   return (
+    <>
+    {inDock}
     <div className="flex items-center gap-3">
       <div className="relative w-14 h-14 shrink-0">
         <OrbitRing progress={progress / 100} size={56} />
@@ -235,11 +252,12 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail, parked, parking }: 
             onClick={reset}
             className="touch-target bg-secondary text-secondary-foreground rounded-xl px-3 py-2.5 transition-transform active:scale-95"
           >
-            <RotateCcw size={14} />
+            <span className="text-sm font-medium">Arrêter</span>
           </button>
         </div>
       </div>
     </div>
+    </>
   );
 };
 

@@ -13,12 +13,11 @@ const start = (exercises: Exercise[]) => {
 const emom: Exercise = { id: 'a', name: 'Développé militaire', sets: 3, reps: 5, equipment: 'barre', method: { type: 'emom', trainingMax: 35 } } as Exercise;
 
 describe('en-tête de séance et cartes compactes', () => {
-  it('met « Tester un 1RM » sur la ligne de l’aperçu, sans le replier au toucher', () => {
+  it('range « Tester un 1RM » dans « ⋯ » de la séance, à côté du temps', () => {
     start([{ id: 'a', name: 'Développé couché', sets: 3, reps: 8 }]);
-    const toggle = screen.getByRole('button', { name: /aperçu de la séance/i });
-    const link = screen.getByRole('button', { name: 'Jour de test — tester un 1RM' });
-    expect(link.parentElement).toBe(toggle.parentElement);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('button', { name: 'Jour de test — tester un 1RM' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Options de la séance' }));
+    expect(screen.getByRole('button', { name: 'Jour de test — tester un 1RM' })).toBeInTheDocument();
   });
 
   it.each([
