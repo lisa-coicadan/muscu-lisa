@@ -2665,7 +2665,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           return (
             <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setPendingStart(null)}>
               <div role="dialog" aria-modal="true" aria-labelledby="replace-draft-title" className="popup-card" onClick={e => e.stopPropagation()}>
-                <h3 id="replace-draft-title" className="popup-title">Supprimer la séance en cours ?</h3>
+                <h3 id="replace-draft-title" className="popup-title">Supprimer la séance en cours{'\u00a0'}?</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {draftName ? `« ${draftName} »` : 'Une séance'} est en cours, jamais enregistrée. En démarrer une nouvelle la supprime.
                 </p>
