@@ -31,6 +31,8 @@ describe('Activité cardio « Depuis une capture »', () => {
     expect(await screen.findByText(/Capture lue/)).toBeInTheDocument();
     expect((screen.getByPlaceholderText('5') as HTMLInputElement).value).toBe('5.36');
     expect((screen.getByLabelText('Date de la sortie') as HTMLInputElement).value).toBe('2026-12-02');
+    // iPhone : sans ça, le champ date déborde de sa carte et son texte n'est pas centré.
+    expect(screen.getByLabelText('Date de la sortie')).toHaveClass('appearance-none', 'min-w-0', 'max-w-full', 'block');
     fireEvent.click(button(/Voir le bilan/));
     fireEvent.click(button(/Enregistrer la séance/));
     const saved = onUpdateData.mock.calls[0][0].cardioSessions[0];

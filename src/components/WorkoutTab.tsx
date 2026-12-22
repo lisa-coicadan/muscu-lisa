@@ -3029,7 +3029,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate, onClearSe
               value={cardioDate}
               max={todayIso}
               onChange={e => setCardioDate(e.target.value || null)}
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none text-center min-h-[44px]"
+              className="block w-full min-w-0 max-w-full appearance-none bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none text-center min-h-[44px] [&::-webkit-date-and-time-value]:text-center"
             />
           </div>
         )}
