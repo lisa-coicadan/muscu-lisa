@@ -11,7 +11,7 @@ import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovem
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
-import { becomesUsual, lastOnOtherMachine, machineCanDiffer, machineNoun, makeUsual, sameMachineKind, unusualLoad, type UnusualLoad } from '@/lib/otherMachine';
+import { becomesUsual, lastOnOtherMachine, machineCanDiffer, machineNoun, makeUsual, restoreMarks, sameMachineKind, unusualLoad, type UnusualLoad } from '@/lib/otherMachine';
 import { suggestLoad } from '@/lib/suggestion';
 import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, refreshDrops, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, otherMachineLabel, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
@@ -749,6 +749,19 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // Pour la carte : ce que porte la dernière série, donc le matériel affiché.
   const liveSetOf = (exerciseId: string) => sets.filter(s => s.exerciseId === exerciseId).pop();
   const onOtherMachine = (exerciseId: string): boolean => { const live = liveSetOf(exerciseId); return !!live && isApart(live); };
+  // « Annuler » après un changement de machine habituelle : les séances et leurs marques d'avant.
+  const [usualUndo, setUsualUndo] = useState<{ exerciseId: string; before: SessionLog[] } | null>(null);
+  useEffect(() => {
+    if (!usualUndo) return;
+    const timer = setTimeout(() => setUsualUndo(null), 6000);
+    return () => clearTimeout(timer);
+  }, [usualUndo]);
+  const undoUsual = () => {
+    if (!usualUndo) return;
+    onUpdateData({ sessions: restoreMarks(data.sessions, usualUndo.before) });
+    setMachineChoices(prev => { const next = { ...prev }; delete next[usualUndo.exerciseId]; return next; });
+    setUsualUndo(null);
+  };
   const chooseMachine = (exerciseId: string, other: boolean) => setMachineChoices(prev => ({ ...prev, [exerciseId]: other }));
   const withMachine = (s: SetLog): SetLog => (isApart(s) ? { ...s, otherMachine: true } : s);
   const topWeightOf = (own: SetLog[]) => Math.max(0, ...own.filter(s => !s.isWarmup && s.completed).map(s => s.weight));
@@ -1637,9 +1650,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const noun = machineNoun(load.set);
     const label = otherMachineLabel(load.set);
     const kg = (n: number) => String(n).replace('.', ',');
+    const last = lastOnOtherMachine(freeSource, load.set, load.weight);
     // Un jour passé rempli après coup ne change pas la machine d'aujourd'hui.
     const again = freeSource.length === data.sessions.length && becomesUsual(freeSource, load.set, load.weight);
     const keep = () => {
+      setUsualUndo({ exerciseId, before: data.sessions });
       onUpdateData({ sessions: makeUsual(data.sessions, load.set, load.weight) });
       chooseMachine(exerciseId, false);
     };
@@ -1650,6 +1665,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           {again
             ? `3 fois de suite vers ${kg(load.weight)} kg. C’est ta nouvelle ${noun} habituelle ?`
             : `${kg(load.weight)} kg au lieu de ${kg(load.usual)} : compté à part.`}
+          {/* En superset, la carte n'a pas de ligne « Dernière ». */}
+          {name && last && ` Dernière fois : ${kg(last.weight)} kg × ${last.reps}.`}
         </p>
         <div className="mt-2 flex items-center gap-2">
           <button type="button" onClick={() => (again ? keep() : chooseMachine(exerciseId, true))} className="min-h-11 flex-1 rounded-lg bg-accent-blue px-3 text-sm font-semibold text-background">
@@ -4792,6 +4809,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     {/* Floating rest timer — rendered outside the animated wrapper so position:fixed
         stays anchored to the viewport (an animated `transform` ancestor makes iOS Safari
         treat `fixed` descendants as if they were `absolute` to that ancestor instead) */}
+    <UndoToast open={!!usualUndo && !programUndo} message="Machine habituelle changée" onUndo={undoUsual} />
     <UndoToast open={!!programUndo} message="Programme modifié" onUndo={undoProgram} />
     {renderMissedDialog()}
     {mode === 'recap' && (

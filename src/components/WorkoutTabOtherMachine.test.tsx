@@ -123,6 +123,35 @@ describe('autre machine, dans la séance', () => {
 });
 
 describe('cas rares trouvés à la relecture', () => {
+  it('en superset, la ligne rappelle aussi la dernière fois à ce poids', () => {
+    const data: AppData = {
+      ...DEFAULT_APP_DATA, sessions: [past('2026-12-01', 55, true), past('2026-12-08', 40)],
+      workoutTypes: [{ id: 'w', name: 'Jambes', color: '189 94% 55%', exercises: [
+        { id: 'a', name: 'Leg press', sets: 2, reps: 10, equipment: 'machine', supersetGroupId: 'g' },
+        { id: 'b', name: 'Leg curl', sets: 2, reps: 10, equipment: 'machine', supersetGroupId: 'g' },
+      ] }],
+    };
+    render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+    start();
+    const weight = screen.getAllByLabelText(/^Poids.*Leg press/)[0];
+    fireEvent.change(weight, { target: { value: '55' } });
+    fireEvent.blur(weight);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Valider la série 1/ })[0]);
+    expect(prompt()).toHaveTextContent('Leg press : 55 kg au lieu de 40 : compté à part. Dernière fois : 55 kg × 10.');
+  });
+
+  it('« Annuler » après « Oui, c’est la nouvelle » remet tout comme avant', () => {
+    const { onUpdateData } = setup([past('2026-12-01', 40), past('2026-12-08', 55, true), past('2026-12-15', 55, true)]);
+    start();
+    lift('55');
+    click('Oui, c’est la nouvelle');
+    expect(screen.getByText('Machine habituelle changée')).toBeInTheDocument();
+    click('Annuler');
+    const sessions = onUpdateData.mock.calls.map(c => c[0].sessions).filter(Boolean).pop() as SessionLog[];
+    expect(sessions.map(s => !!s.sets[0].otherMachine)).toEqual([false, true, true]);
+    expect(prompt()).toHaveTextContent('C’est ta nouvelle machine habituelle ?');
+  });
+
   const chip = () => fireEvent.click(screen.getByRole('button', { name: /^Matériel : / }));
 
   it('coché avant la première série : la dernière fois sur l’autre machine s’affiche', () => {
@@ -221,5 +250,18 @@ describe('autre machine, dans la fiche', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Équipement : Autre machine, modifier' }));
     fireEvent.click(screen.getByRole('button', { name: 'Haltères' }));
     expect(onUpdateData.mock.calls[0][0].sessions[0].sets[0]).toMatchObject({ equipment: 'halteres', otherMachine: undefined });
+  });
+
+  it('ne marque ni les haltères du même jour, ni une seule des deux séances du jour', () => {
+    const onUpdateData = vi.fn();
+    const mixed = past('2026-12-08', 55);
+    mixed.sets[1].equipment = 'halteres';
+    const second = { ...past('2026-12-08', 55), id: 'second' };
+    render(<ExerciseHistory exerciseName="Leg press" data={data([mixed, second])} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Historique' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Équipement : / }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Autre machine que d’habitude' }));
+    expect(onUpdateData).toHaveBeenCalledTimes(1);
+    expect((onUpdateData.mock.calls[0][0].sessions as SessionLog[]).map(s => s.sets.map(x => x.otherMachine))).toEqual([[true, undefined], [true, true]]);
   });
 });

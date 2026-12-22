@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual, unusualLoad } from './otherMachine';
+import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual, restoreMarks, unusualLoad } from './otherMachine';
 import { lastPerformance } from './prefill';
 import { suggestLoad } from './suggestion';
 import { newRecords, olderRecords } from './statsPage';
@@ -147,5 +147,36 @@ describe('retour sur l’autre machine', () => {
     expect(onB.map(s => !!s.sets[0].otherMachine)).toEqual([true, true, true, true, false, false]);
     const back = makeUsual(onB, row(45), 45, 'y');
     expect(back.map(s => !!s.sets[0].otherMachine)).toEqual([false, false, false, false, true, true]);
+  });
+});
+
+describe('seconde relecture', () => {
+  const squat = (weight: number, completed = true) => row(weight, 5, { exerciseId: 's', exerciseName: 'Squat', equipment: 'barre', completed });
+  it('plus rien à comparer d’un côté : ni -100 %, ni « en dessous », pour elle comme pour les amis', () => {
+    const before = session('2026-12-01', [row(40), squat(80)]);
+    for (const skipped of [[], [squat(80, false)]]) {
+      const now = session('2026-12-08', [row(55, 10, other), ...skipped]);
+      expect(fairPair(now.sets, before.sets)).toEqual([[], []]);
+      expect(sessionPost(now, appData([before, now])).compare).toBeNull();
+      expect(sessionShareCard({ session: now, sessions: [before, now], workoutTypes: [], simple: false }).tonnageGainPct).toBeNull();
+    }
+  });
+  it('plus léger que toutes les séries d’habitude : à part, même si une charge préremplie reste à faire', () => {
+    const pyramid = [session('2026-12-01', [row(35), row(40), row(45)])];
+    expect(unusualLoad(pyramid, [row(28), row(28), row(45, 10, { completed: false })])).toMatchObject({ weight: 28, usual: 45 });
+    // Le début normal d'une pyramide, arrêtée là, reste sur la machine habituelle.
+    expect(unusualLoad(pyramid, [row(35), row(40, 10, { completed: false }), row(45, 10, { completed: false })])).toBeNull();
+  });
+  it('annuler remet les marques d’avant et garde le reste', () => {
+    const before = [...usual, session('2026-12-12', [row(55, 10, other)]), session('2026-12-15', [row(55, 10, other)])];
+    const after = makeUsual(before, row(55), 55, 'x');
+    const added = session('2026-12-20', [row(50)]);
+    const back = restoreMarks([...after, added], before);
+    expect(back.map(s => !!s.sets[0].otherMachine)).toEqual([false, false, true, true, false]);
+    expect(back[0].sets[0].otherMachineGroup).toBeUndefined();
+    expect(back[4]).toBe(added);
+  });
+  it('un exercice fait seulement sur une autre machine reste proposé en séance libre', () => {
+    expect(knownExercises([session('2026-12-01', [row(55, 10, other)])])).toMatchObject([{ exerciseName: 'Leg press', equipment: 'machine' }]);
   });
 });

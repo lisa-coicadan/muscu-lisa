@@ -80,9 +80,10 @@ export const exerciseLabel = ({ exerciseName, equipment, unilateral }: ExerciseT
 export function knownExercises(sessions: SessionLog[]): KnownExercise[] {
   const found = new Map<string, KnownExercise>();
   newestFirst(sessions).forEach(s => s.sets.forEach(x => {
-    if (!succeeded(x) || x.otherMachine || x.exerciseName === UNNAMED_EXERCISE || found.has(keyOf(x))) return;
+    // Fait sur une autre machine : même exercice, une seule proposition.
     const tags: ExerciseTags = { exerciseName: x.exerciseName, equipment: x.equipment, unilateral: x.unilateral };
-    found.set(keyOf(x), { ...tags, label: exerciseLabel(tags) });
+    if (!succeeded(x) || x.exerciseName === UNNAMED_EXERCISE || found.has(keyOf(tags))) return;
+    found.set(keyOf(tags), { ...tags, label: exerciseLabel(tags) });
   }));
   return [...found.values()];
 }
