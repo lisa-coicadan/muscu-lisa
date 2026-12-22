@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { EQUIPMENT_LABELS, ExerciseEquipment, SessionLog } from '@/lib/types';
 import { formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { formatRpe } from '@/lib/effort';
+import { countRows } from '@/lib/seriesCount';
 import { RPE_TONE_COLOR, formatTonnage, rpeTone } from '@/lib/exerciseProgress';
 import FeelingLine from '../FeelingLine';
 import { isWeakSession } from '@/lib/feeling';
@@ -97,6 +98,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
         const done = working.filter(s => !s.failed);
         const best = done.length > 0 ? done.reduce((top, s) => (s.e1rm > top.e1rm ? s : top), done[0]) : undefined;
         const missed = working.length - done.length;
+        const seriesCount = countRows(sets);
         // Les meilleures séries (à égalité de 1RM estimé) : en vert dans la séance ouverte, comme « meilleure série » en haut de la fiche.
         const isBest = (s: HistoryEntry) => !s.failed && !!best && s.e1rm === best.e1rm;
         const toggle = () => setOpenDate(isOpen ? null : date);
@@ -197,7 +199,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
             {working.length > 0 && (
               <div className="flex cursor-pointer items-baseline gap-2 pb-2.5 text-xs text-muted-foreground" onClick={toggle}>
                 <span className="min-w-0 flex-1">
-                  {working.length} série{working.length > 1 ? 's' : ''}
+                  {seriesCount} série{seriesCount > 1 ? 's' : ''}
                   {best && <> · meilleure <span className="font-mono font-semibold text-success">{pillLabel(best, bodyweightOptional)}</span></>}
                   {missed > 0 && <span className="text-destructive"> · {missed} raté{missed > 1 ? 's' : ''}</span>}
                 </span>

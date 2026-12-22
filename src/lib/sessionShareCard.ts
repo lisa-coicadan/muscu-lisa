@@ -3,6 +3,7 @@
 import type { BodyWeightLog, SessionLog, SetLog, WorkoutType } from './types';
 import { FREE_SESSION, isFreeSession } from './freeSession';
 import { sessionsBefore } from './sessionOrder';
+import { countSeries, sessionMethodOf } from './seriesCount';
 import { buildShareCard, ShareCardData } from './shareCard';
 import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 
@@ -17,7 +18,7 @@ export interface SessionShareInput {
 
 const isSpecial = (s: SessionLog) => !!s.isDeload || s.sets.some(x => x.isTestMax);
 
-export function sessionShareCard({ session, sessions, bodyWeightLogs, simple }: SessionShareInput): ShareCardData {
+export function sessionShareCard({ session, sessions, workoutTypes, bodyWeightLogs, simple }: SessionShareInput): ShareCardData {
   const bodyWeight = resolveBodyWeightAtDate(bodyWeightLogs, session.date);
   const earlierSessions = sessionsBefore(sessions, session);
   const totalVolume = computeSessionTonnage(session.sets, bodyWeight);
@@ -42,6 +43,7 @@ export function sessionShareCard({ session, sessions, bodyWeightLogs, simple }: 
     totalVolume,
     volDiff: lastVolume > 0 ? ((totalVolume - lastVolume) / lastVolume) * 100 : null,
     e1rm: set => computeBodyweightAdjustedE1RM(set, bodyWeight),
+    setCount: countSeries(session.sets.filter(s => s.completed), sessionMethodOf(workoutTypes, session.methodSettings)),
     simple,
   });
 }

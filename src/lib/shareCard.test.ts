@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildShareCard, fitFontSize } from './shareCard';
+import { countSeries } from './seriesCount';
 import type { SetLog, SessionLog } from './types';
 
 const set = (name: string, weight: number, reps: number, extra: Partial<SetLog> = {}): SetLog => ({
@@ -14,7 +15,7 @@ const group = (sets: SetLog[]): [string, SetLog[]][] => {
   return Object.entries(m);
 };
 const build = (sets: SetLog[], o: Partial<Parameters<typeof buildShareCard>[0]> = {}) =>
-  buildShareCard({ session: sess(sets), dateLabel: 'samedi 5 décembre', groupedExercises: group(sets), earlierSessions: [], totalVolume: 4820.4, volDiff: null, e1rm, simple: false, ...o });
+  buildShareCard({ session: sess(sets), dateLabel: 'samedi 5 décembre', groupedExercises: group(sets), earlierSessions: [], totalVolume: 4820.4, volDiff: null, e1rm, setCount: countSeries(sets, () => undefined), simple: false, ...o });
 
 describe('buildShareCard', () => {
   it('compte séries et répétitions sans échauffement ni série échouée', () => {

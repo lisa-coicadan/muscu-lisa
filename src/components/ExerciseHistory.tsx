@@ -1,7 +1,7 @@
 import PreciseEquipment from './PreciseEquipment';
 import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
-import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SetLog } from '@/lib/types';
+import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
 import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
@@ -10,6 +10,7 @@ import { ArrowLeft, ChevronDown, Info } from 'lucide-react';
 import { RangeFilter } from './RangeButtons';
 import { parseDecimalInput } from '@/lib/decimalInput';
 import { buildSetMethodResolver } from '@/lib/setMethod';
+import { seriesBlock, sessionMethodOf } from '@/lib/seriesCount';
 import SignedWeightInput from './SignedWeightInput';
 import SwipeBackScreen from './SwipeBackScreen';
 import ProgramCard from './ProgramCard';
@@ -62,7 +63,8 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   const variantGroups = useMemo(() => {
     const groups = new Map<string, VariantGroup>();
-    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number> }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
+    const pushFromSession = (session: { id: string; date: string; exerciseDifficulty?: Record<string, number>; methodSettings?: SessionLog['methodSettings'] }, sourceSets: SetLog[], sessionBodyWeight: number | null) => {
+      const countOf = sessionMethodOf(data.workoutTypes, session.methodSettings);
       sourceSets.forEach((s, setIndex) => {
         if (!(s.completed && (s.weight > 0 || bodyweightOptional))) return;
         if (splitEquipmentVariant(s.exerciseName).base !== base) return;
@@ -86,6 +88,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           difficulty: simple ? undefined : session.exerciseDifficulty?.[s.exerciseId],
           sessionId: session.id,
           setIndex,
+          block: seriesBlock(s, countOf(s)),
           isWarmup: s.isWarmup,
           failed: s.failed,
           dropSetStage: s.dropSetStage,
@@ -113,7 +116,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
       );
     }
     return [...groups.values()];
-  }, [data.sessions, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession, simple]);
+  }, [data.sessions, data.workoutTypes, data.bodyWeightLogs, base, bodyweightOptional, methodOfSet, liveSession, simple]);
 
   // The headline "Record" number alone doesn't say what weight×reps produced it — she has
   // to go dig through the list below to find it. Keep the actual best set alongside it.

@@ -220,7 +220,7 @@ describe('cardio en fin de séance', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0].data.cardio).toEqual([{ machine: 'Escaliers', durationMinutes: 25, level: 6 }]);
     expect(buildStats(data)).toMatchObject({ sessions: 1, done: [{ d: '2026-12-10', k: 'm' }, { d: '2026-12-10', k: 'c' }] });
-    const card = buildShareCard({ session: data.sessions[0], dateLabel: '', groupedExercises: [['Leg press', data.sessions[0].sets]], earlierSessions: [], totalVolume: 1000, volDiff: null, e1rm: x => x.weight, simple: false });
+    const card = buildShareCard({ session: data.sessions[0], dateLabel: '', groupedExercises: [['Leg press', data.sessions[0].sets]], earlierSessions: [], totalVolume: 1000, volDiff: null, e1rm: x => x.weight, setCount: 1, simple: false });
     expect(card.highlights[card.highlights.length - 1]).toEqual({ name: 'Escaliers', label: '25 min', record: false });
     expect(card.sets).toBe(1);
   });

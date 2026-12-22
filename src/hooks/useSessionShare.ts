@@ -7,6 +7,9 @@ import { trackUsage } from '@/lib/usageLog';
 // Logo dessiné sur l'image partagée : même source que l'écran d'accueil (brandMark.ts).
 const LOGO_SRC = `data:image/svg+xml;base64,${btoa(brandMarkSvg())}`;
 
+// Celles que dessine shareCard.ts.
+const SHARE_FONTS = ["400 40px 'Space Grotesk'", "600 40px 'Space Grotesk'", "700 40px 'Space Grotesk'", "700 40px 'JetBrains Mono'"];
+
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const img = new Image();
   img.onload = () => resolve(img);
@@ -48,6 +51,9 @@ export function useSessionShare() {
     loadImage(LOGO_SRC)
       .then(img => { logoRef.current = img; })
       .catch(() => { /* share falls back to loading it inline if this never resolved */ });
+    // Les polices de l'image ne sont chargées par le navigateur que si l'écran s'en sert : sans
+    // ceci, les chiffres pouvaient sortir dans une police de secours.
+    SHARE_FONTS.forEach(font => { document.fonts?.load?.(font).catch(() => { /* police de secours */ }); });
   }, []);
 
   return useCallback(async (input: SessionShareInput) => {

@@ -15,6 +15,7 @@ import { buildSetMethodResolver } from '@/lib/setMethod';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getLevel, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { getClusterConfig } from '@/lib/cluster';
+import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
@@ -132,28 +133,10 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     return Object.entries(map);
   }, [completedSets]);
 
-  // "Séries faites" counts logical rounds, not raw SetLog rows — an EMOM's whole per-
-  // minute block is ONE round (its mini-reps aren't independent sets), and a Cluster
-  // round is its configured mini-series bundled together, not each mini-series counted
-  // on its own. Counting every EMOM minute / cluster mini-series as its own "série" wildly
-  // overstated the total for these two methods. Tonnage is unaffected (already a sum).
-  const logicalSetsCount = useMemo(() => {
-    let count = 0;
-    groupedExercises.forEach(([, exSets]) => {
-      const method = methodOfSet(exSets[0]);
-      if (method?.type === 'emom') {
-        if (exSets.length > 0) count += 1;
-        return;
-      }
-      if (method?.type === 'cluster') {
-        const miniLen = getClusterConfig(method).miniSeries.length || 1;
-        count += new Set(exSets.map(s => Math.floor((s.setNumber - 1) / miniLen))).size;
-        return;
-      }
-      count += exSets.length;
-    });
-    return count;
-  }, [groupedExercises, methodOfSet]);
+  // Même règle que partout ailleurs (seriesCount.ts) : un EMOM compte pour 1 série, un Cluster
+  // compte ses séries et non ses mini-séries.
+  const countOf = sessionMethodOf(workoutTypes, session.methodSettings);
+  const logicalSetsCount = countSeries(completedSets, countOf);
 
   // A deload or PR-test session's tonnage isn't comparable to a normal session (deload
   // deliberately cuts load/volume, a PR test swaps working sets for a handful of near-max
@@ -394,6 +377,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
             const methodColorClass = 'text-primary';
 
             const open = openExercises.includes(name);
+            const seriesCount = countSeries(sets, countOf);
 
             return (
               <div key={name}>
@@ -406,7 +390,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground">{name}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {best ? `${best.reps} × ${formatWeightDisplay(best.weight, name)} · ` : ''}{sets.length} série{sets.length > 1 ? 's' : ''}
+                      {best ? `${best.reps} × ${formatWeightDisplay(best.weight, name)} · ` : ''}{seriesCount} série{seriesCount > 1 ? 's' : ''}
                     </span>
                     {free && <FreeComparison sets={sets} progress={prog} earlier={freeEarlier} workoutTypes={workoutTypes} />}
                     {method && (

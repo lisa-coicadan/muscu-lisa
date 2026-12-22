@@ -13,6 +13,7 @@ import { skippedWork } from '@/lib/skipped';
 import { equipmentKind } from '@/lib/equipment';
 import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { sessionMuscles } from '@/lib/muscles';
+import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise } from '@/lib/freeHistory';
 import type { Pin, PostData, PostExercise, Stats } from './model';
@@ -125,7 +126,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     caption: session.friendCaption?.trim().slice(0, 300) || undefined,
     duration: session.duration,
     reps: sets.filter((s) => !s.timed).reduce((n, s) => n + s.reps, 0),
-    sets: sets.filter((s) => !s.dropSetStage).length,
+    sets: countSeries(session.sets.filter((s) => s.completed), sessionMethodOf(data.workoutTypes, session.methodSettings)),
     tonnage: Math.round(tonnage),
     record,
     compare,

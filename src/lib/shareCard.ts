@@ -38,6 +38,8 @@ export interface BuildShareCardInput {
   /** Écart de tonnage (en %) avec la séance précédente du même type, s'il y en a une. */
   volDiff: number | null;
   e1rm: (set: SetLog) => number;
+  /** Nombre de séries affiché, selon la règle commune (seriesCount.ts). */
+  setCount: number;
   simple: boolean;
 }
 
@@ -84,7 +86,7 @@ export function buildShareCard(input: BuildShareCardInput): ShareCardData {
     tonnage: Math.round(input.totalVolume),
     tonnageGainPct: gain,
     minutes: session.duration || 0,
-    sets: working.length,
+    sets: input.setCount,
     reps: scored.reduce((sum, s) => sum + (s.reps || 0), 0),
     highlights,
   };
