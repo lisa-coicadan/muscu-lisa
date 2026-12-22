@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, scheduleBeep, cancelBeep, getSoundTrial, setSoundTrial, SOUND_TRIALS } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
@@ -542,6 +542,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
             </button>
           </div>
         </div>
+        {import.meta.env.VITE_APP_CHANNEL === 'dev' && <SoundTrial />}
       </div>
     </div>,
     document.body
@@ -549,5 +550,22 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 }));
 
 RestTimer.displayName = 'RestTimer';
+
+// ESSAI TEMPORAIRE (Muscu DEV seulement) : 4 réglages du son à comparer en mode silencieux.
+const TRIAL_LABELS: Record<string, string> = { auto: '1', ambient: '2', transient: '3', playback: '4' };
+const SoundTrial = () => {
+  const [trial, setTrial] = useState(getSoundTrial);
+  return (
+    <div className="mt-3 flex items-center gap-1.5" aria-label="Essai du son">
+      <span className="text-[11px] text-muted-foreground mr-1">Essai son</span>
+      {SOUND_TRIALS.map(t => (
+        <button key={t} type="button" aria-pressed={trial === t} onClick={() => { setSoundTrial(t); setTrial(t); getSharedAudioContext(); }}
+          className={`h-11 flex-1 rounded-lg text-sm font-semibold ${trial === t ? 'bg-accent-blue text-background' : 'bg-secondary text-secondary-foreground'}`}>
+          {TRIAL_LABELS[t]}
+        </button>
+      ))}
+    </div>
+  );
+};
 
 export default RestTimer;
