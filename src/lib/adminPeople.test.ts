@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  summarize, trend, sortByActivity, applyFilters, groupStats, signups, completionLabel, parseAdminPeople, demoPeople, tileRows,
+  summarize, trend, sortByActivity, sortByLastOpen, openedAgo, applyFilters, groupStats, signups, completionLabel, parseAdminPeople, demoPeople, tileRows,
   NO_FILTERS, activeFilterCount, cleanName, daysBetween, type AdminPerson, type AdminFilters,
 } from './adminPeople';
 
@@ -57,6 +57,34 @@ describe('adminPeople : résumé d’une personne', () => {
     expect(trend(2, 2)).toEqual({ label: '=', dir: 'same' });
     const list = [person({ pseudo: 'Jamais' }), person({ pseudo: 'Hier', days: days(1) }), person({ pseudo: 'Ancien', days: days(40) })].map((p) => summarize(p, TODAY));
     expect(sortByActivity(list).map((s) => s.person.pseudo)).toEqual(['Hier', 'Ancien', 'Jamais']);
+  });
+});
+
+describe('adminPeople : dernière ouverture de l’app', () => {
+  it('la plus récente en haut, « jamais notée » à la fin, sans regarder la dernière séance', () => {
+    const list = [
+      person({ pseudo: 'Jamais', sessionsTotal: 1, days: days(0) }),
+      person({ pseudo: 'Hier', lastSeenAt: '2026-12-19T18:00:00Z', sessionsTotal: 1, days: days(1) }),
+      person({ pseudo: 'Matin', lastSeenAt: '2026-12-20T08:00:00.123456+00:00' }),
+      person({ pseudo: 'Nuit', lastSeenAt: '2026-12-20T02:00:00+01:00' }),
+    ].map((p) => summarize(p, TODAY));
+    expect(sortByLastOpen(list).map((s) => s.person.pseudo)).toEqual(['Matin', 'Nuit', 'Hier', 'Jamais']);
+  });
+
+  it('temps écoulé en minutes, heures puis jours', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z');
+    const ago = (min: number) => openedAgo(new Date(now - min * 60_000).toISOString(), now);
+    expect(ago(-2)).toBe('à l’instant');
+    expect(ago(0.5)).toBe('à l’instant');
+    expect(ago(1)).toBe('il y a 1 min');
+    expect(ago(59)).toBe('il y a 59 min');
+    expect(ago(60)).toBe('il y a 1 h');
+    expect(ago(150)).toBe('il y a 2 h');
+    expect(ago(23 * 60 + 59)).toBe('il y a 23 h');
+    expect(ago(24 * 60)).toBe('il y a 1 jour');
+    expect(ago(75 * 60)).toBe('il y a 3 jours');
+    expect(openedAgo(null, now)).toBeNull();
+    expect(openedAgo('n’importe quoi', now)).toBeNull();
   });
 });
 

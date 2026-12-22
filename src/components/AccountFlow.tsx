@@ -1,5 +1,6 @@
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import AdminSpace from '@/components/AdminSpace';
+import type { ScreenId } from '@/lib/screenMemory';
 import type { AdminPerson } from '@/lib/adminPeople';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -214,7 +215,7 @@ interface Props {
   onRestore?: (cloud: AppData) => void;
   /** Page secondaire ouverte : donne à la feuille la fonction qui revient à « Mon compte » (null sur l'accueil du compte). */
   /** `back(true)` : fermeture immédiate (le glissement du doigt a déjà fait partir la page) ; sans argument : la page repart vers la droite. */
-  onSubPage?: (back: ((immediate?: boolean) => void) | null) => void;
+  onSubPage?: (back: ((immediate?: boolean) => void) | null, /** Page retrouvée dessous (« Mon compte » par défaut). */ under?: ScreenId) => void;
   /** Onglet Moi : la page du compte devient une liste de réglages (Mon compte, Sauvegarde, Mise à jour). */
   meLayout?: boolean;
   onAdvanced?: (section: string) => void;
@@ -278,6 +279,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const [adminPeople, setAdminPeople] = useState<{ today: string; people: AdminPerson[] } | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
+  const [adminWho, setAdminWho] = useState<string | null>(null);
   const uploadRunning = useRef(false);
   const lastSignup = useRef<{ email: string; password: string; at: number } | null>(null);
   const deferRef = useRef({ deferUpload, onAccountReady, uploadNow, content: hasContent(data) });
@@ -376,12 +378,14 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
 
   // Depuis une page secondaire, la flèche de la feuille revient à « Mon compte ».
   useEffect(() => {
+    // Fiche d'une personne (espace admin) : on revient d'abord à la liste des personnes.
+    if (view === 'admin' && adminWho) { onSubPage?.(() => setAdminWho(null), 'admin:people'); return; }
     const back = view === 'admin' || view === 'import' ? () => reset('account')
       : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword' || view === 'passwordIntro')) ? () => reset('account')
       : view === 'privacy' ? () => setView(privacyBack) : null;
     // La flèche fait d'abord repartir la page vers la droite.
     onSubPage?.(back && ((immediate?: boolean) => { if (immediate === true) { back(); return; } if (leaving) return; setLeaving(true); setTimeout(() => { setLeaving(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); }));
-  }, [view, privacyBack, session]);
+  }, [view, privacyBack, session, adminWho]);
 
   const guarded = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -588,6 +592,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const [people, errors] = await Promise.all([svc.adminPeople?.().catch(() => null), svc.adminErrorLog?.().catch(() => null)]);
     setAdminPeople(people && people.ok ? (people as { value: { today: string; people: AdminPerson[] } }).value : null);
     setAdminErrors(errors && errors.ok ? (errors as { value: ErrorLog }).value : null);
+    setAdminWho(null);
     setView('admin');
   });
 
@@ -681,7 +686,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   if (view === 'admin') {
     return (
       <Shell title="Espace admin" plain>
-        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} onBack={() => reset('account')} />
+        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
       </Shell>
     );
   }
