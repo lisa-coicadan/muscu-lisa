@@ -41,7 +41,7 @@ describe('bilan cardio', () => {
   it('Hyrox : seulement la durée, aucun jugement de performance', () => {
     show('Hyrox', 78 + 42 / 60, undefined, [prev('Hyrox', 82), prev('Hyrox', 90)]);
     expect(screen.getByTestId('cardio-hero')).toHaveTextContent('1:18:42');
-    expect(screen.getByTestId('cardio-neutral')).toHaveTextContent('Dernier : 1h et 22min · Durée moyenne : 1h et 26min');
+    expect(screen.getByTestId('cardio-neutral')).toHaveTextContent('Dernier : 1h 22min · Durée moyenne : 1h 26min');
     expect(screen.queryByText('vs dernière')).not.toBeInTheDocument();
     expect(screen.queryByText(/record/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/allure/i)).not.toBeInTheDocument();

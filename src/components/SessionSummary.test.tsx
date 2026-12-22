@@ -173,7 +173,7 @@ describe('récap — nouvelle présentation', () => {
     const onSave = vi.fn();
     render(<SessionSummary session={session('s2', '2026-09-08', [bench(40)])} onSave={onSave} onBack={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Une minute de plus' }));
-    expect(screen.getByText(/kg soulevés/)).toHaveTextContent('1h et 1min');
+    expect(screen.getByText(/kg soulevés/)).toHaveTextContent('1h 1min');
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer la séance/ }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ duration: 61 }));
   });

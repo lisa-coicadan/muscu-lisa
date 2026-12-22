@@ -26,10 +26,10 @@ describe('Page du jour', () => {
 
   it('récap d’une séance : durée en heures, y compris quand on la modifie', () => {
     showCal({ sessions: [{ ...push('a'), duration: 81 }] });
-    expect(screen.getByText('Durée').nextSibling).toHaveTextContent('1h et 21min');
+    expect(screen.getByText('Durée').nextSibling).toHaveTextContent('1h 21min');
     fireEvent.click(screen.getByRole('button', { name: 'Modifier la séance' }));
     fireEvent.click(screen.getByRole('button', { name: 'Plus 5 minutes' }));
-    expect(screen.getByText('1h et 26min')).toBeInTheDocument();
+    expect(screen.getByText('1h 26min')).toBeInTheDocument();
   });
 
   it('une seule séance : « Ajouter une séance ce jour » reste possible', () => {
@@ -43,7 +43,7 @@ describe('Page du jour', () => {
       sessions: [push('a', 40), push('b', 50)],
       cardioSessions: [{ id: 'c', date: today, activityType: 'Vélo', durationMinutes: 30 }],
     });
-    expect(screen.getByText('Durée totale').nextSibling).toHaveTextContent('2h et 30min');
+    expect(screen.getByText('Durée totale').nextSibling).toHaveTextContent('2h 30min');
     // Chaque séance de la liste est écrite de la même façon.
     expect(screen.getAllByText(/^1h · /)).toHaveLength(2);
     // 8 × 40 + 8 × 50 = 720 kg, le cardio n'y compte pas

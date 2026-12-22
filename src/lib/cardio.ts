@@ -32,14 +32,14 @@ function toMinutesAndSeconds(totalMinutes: number): { m: number; s: number } {
   return { m: Math.floor(totalSeconds / 60), s: totalSeconds % 60 };
 }
 
-/** « 45 min », « 27min30 », puis en heures dès 60 minutes : « 1h », « 1h et 12min » (demande de Lisa). */
+/** « 45 min », « 27min30 », puis en heures dès 60 minutes : « 1h », « 1h 12min » (demande de Lisa). */
 export function formatCardioDuration(totalMinutes: number): string {
   const { m: total, s } = toMinutesAndSeconds(totalMinutes);
   const h = Math.floor(total / 60);
   const m = total % 60;
   const seconds = s === 0 ? '' : s.toString().padStart(2, '0');
   if (h === 0) return seconds ? `${m}min${seconds}` : `${m} min`;
-  return m === 0 && !seconds ? `${h}h` : `${h}h et ${m}min${seconds}`;
+  return m === 0 && !seconds ? `${h}h` : `${h}h ${m}min${seconds}`;
 }
 
 /** Durée d'une séance de muscu, écrite comme le cardio ; « — » si elle n'est pas connue. */

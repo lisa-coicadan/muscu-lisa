@@ -120,7 +120,7 @@ const Row = ({ who, sub, title, children, onOpen, onAvatar }: { who: Person; sub
 
 // Durées en minutes et secondes (« 33min20 »), jamais de minute à virgule.
 const Stats = ({ items }: { items: [string, string][] }) => (
-  // À trois, chaque colonne prend la largeur de son chiffre (« 1h et 21min », « 10 848 kg ») : jamais coupé sur deux lignes.
+  // À trois, chaque colonne prend la largeur de son chiffre (« 1h 21min », « 10 848 kg ») : jamais coupé sur deux lignes.
   <div className={`mt-3 grid gap-2 ${items.length === 3 ? 'grid-cols-[auto_auto_auto] justify-between' : 'grid-cols-3'}`}>
     {items.map(([v, l]) => (
       <div key={l}>

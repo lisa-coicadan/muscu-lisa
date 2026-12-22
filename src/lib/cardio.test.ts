@@ -47,7 +47,7 @@ describe('formatCardioDistance', () => {
 
 describe('formatSessionDuration', () => {
   it('écrit une séance de muscu comme le cardio, « — » sans durée', () => {
-    expect([45, 60, 81].map(formatSessionDuration)).toEqual(['45 min', '1h', '1h et 21min']);
+    expect([45, 60, 81].map(formatSessionDuration)).toEqual(['45 min', '1h', '1h 21min']);
     expect(formatSessionDuration(undefined)).toBe('—');
     expect(formatSessionDuration(0)).toBe('—');
   });
@@ -70,13 +70,13 @@ describe('formatCardioDuration', () => {
   it('passe en heures et minutes dès 60 minutes (choix de Lisa)', () => {
     expect(formatCardioDuration(59)).toBe('59 min');
     expect(formatCardioDuration(60)).toBe('1h');
-    expect(formatCardioDuration(72)).toBe('1h et 12min');
-    expect(formatCardioDuration(125)).toBe('2h et 5min');
+    expect(formatCardioDuration(72)).toBe('1h 12min');
+    expect(formatCardioDuration(125)).toBe('2h 5min');
   });
 
   it('garde les secondes au-delà d’une heure', () => {
-    expect(formatCardioDuration(72.5)).toBe('1h et 12min30');
-    expect(formatCardioDuration(60 + 5 / 60)).toBe('1h et 0min05');
+    expect(formatCardioDuration(72.5)).toBe('1h 12min30');
+    expect(formatCardioDuration(60 + 5 / 60)).toBe('1h 0min05');
     // 59 min 59,9 s s'arrondit à l'heure pile, jamais « 60 min ».
     expect(formatCardioDuration(59.999)).toBe('1h');
   });
