@@ -194,6 +194,26 @@ describe('le seuil selon la charge', () => {
     expect(unusualLoad([session('2026-12-01', [row(5)])], [row(7.5)])).toBeNull();
     expect(unusualLoad([session('2026-12-01', [row(2.5)])], [row(5)])).toBeNull();
   });
+  it('après une ou plusieurs semaines basses, on compare au meilleur déjà fait, pas à la dernière fois', () => {
+    const at = (...weights: number[]) => weights.map((w, i) => session(`2026-10-${10 + i}`, [row(w)]));
+    expect(unusualLoad(at(20, 20, 15), [row(25)])).toBeNull();
+    expect(unusualLoad(at(20, 20, 15, 15, 15, 15, 15), [row(25)])).toBeNull();
+    // Vraiment au-dessus de tout ce qui a été fait : la question se pose, avec le bon repère.
+    expect(unusualLoad(at(20, 20, 15), [row(30)])).toMatchObject({ weight: 30, usual: 20 });
+    // Un poids fait à part, sur une autre machine, ne compte pas comme déjà fait.
+    expect(unusualLoad([...at(20, 20), session('2026-10-20', [row(30, 10, other)])], [row(30)])).toMatchObject({ usual: 20 });
+  });
+  it('une vieille charge isolée (faute de frappe, autre machine) ne cache pas la question', () => {
+    const odd = [60, 30, 30, 30, 30].map((w, i) => session(`2026-10-${10 + i}`, [row(w)]));
+    expect(unusualLoad(odd, [row(60)])).toMatchObject({ weight: 60, usual: 30 });
+    // Faite deux fois, elle compte comme déjà faite.
+    const twice = [60, 60, 30, 30, 30].map((w, i) => session(`2026-10-${10 + i}`, [row(w)]));
+    expect(unusualLoad(twice, [row(60)])).toBeNull();
+  });
+  it('vers le bas, seules les dernières séances comptent : les débuts légers ne cachent pas une autre machine', () => {
+    const grown = [15, 40, 40, 40].map((w, i) => session(`2026-10-${10 + i}`, [row(w)]));
+    expect(unusualLoad(grown, [row(25)])).toMatchObject({ weight: 25, usual: 40 });
+  });
   it('un cran de 5 kg de plus reste une progression', () => {
     for (const [from, to] of [[10, 15], [15, 20], [20, 25]]) expect(unusualLoad([session('2026-12-01', [row(from)])], [row(to)])).toBeNull();
   });

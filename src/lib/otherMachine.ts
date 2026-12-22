@@ -19,7 +19,7 @@ const DOUBLE = 2;
 const SMALL_NOTCH = 2.5;
 /** Au bout de combien de séances de suite on demande si c'est la nouvelle machine habituelle. */
 export const NEW_USUAL_AFTER = 3;
-/** Le repère : les dernières séances sur la machine habituelle. */
+/** Le repère vers le bas : les dernières séances (une débutante a forcément fait bien plus léger il y a un an). */
 const REFERENCE_SESSIONS = 3;
 
 const FIXED: ExerciseEquipment[] = ['machine', 'poulie', 'smith'];
@@ -89,8 +89,9 @@ export function unusualLoad(sessions: SessionLog[], own: SetLog[]): UnusualLoad 
 function unusualGroup(sessions: SessionLog[], work: SetLog[]): UnusualLoad | null {
   const done = topSet(work);
   if (!done) return null;
-  const before = pastWork(sessions, done, false, REFERENCE_SESSIONS);
-  if (!before.length) return null;
+  const all = pastWork(sessions, done, false);
+  if (!all.length) return null;
+  const before = all.slice(0, REFERENCE_SESSIONS);
   const past = before.map(p => p.top);
 
   const max = (list: SetLog[], of: (s: SetLog) => number) => Math.max(...list.map(of));
@@ -99,13 +100,19 @@ function unusualGroup(sessions: SessionLog[], work: SetLog[]): UnusualLoad | nul
   // La charge ET l'effort doivent s'écarter : plus lourd avec moins de reps ne déclenche rien.
   const over = (a: number, b: number) => a >= b * OTHER_MACHINE_RATIO - 1e-9;
 
-  const top = max(past, weight);
-  if (done.weight > top && farApart(done.weight, top) && over(effort(done), max(past, effort))) return { weight: done.weight, usual: past[0].weight, set: done };
+  // Plus lourd : contre tout ce qui a déjà été fait sur la machine habituelle, pas la dernière fois.
+  // Après des semaines de fatigue à 15 kg, remonter à 25 est normal quand 20 a déjà été fait.
+  // Une charge ancienne faite une seule fois, loin de toutes les autres, ne compte pas : faute de
+  // frappe, ou autre machine d'avant cette fonction. Elle cacherait la question pour toujours.
+  const tops = all.map(p => p.top);
+  const best = tops.filter((t, i) => i < REFERENCE_SESSIONS || tops.some((o, j) => j !== i && near(o.weight, t.weight)));
+  const top = max(best, weight);
+  if (done.weight > top && farApart(done.weight, top) && over(effort(done), max(best, effort))) return { weight: done.weight, usual: top, set: done };
   // Plus léger : les séries pas encore faites comptent, une montée en charge n'est pas une baisse.
   const today = max(work, weight);
   const lighter = (usual: SetLog[], now: SetLog[], nowWeight: number) =>
     usual.length > 0 && nowWeight < min(usual, weight) && farApart(min(usual, weight), nowWeight) && over(min(usual, effort), max(now, effort));
-  if (lighter(past, work, today)) return { weight: done.weight, usual: past[0].weight, set: done };
+  if (lighter(past, work, today)) return { weight: done.weight, usual: min(past, weight), set: done };
   // Sauf si le fait du jour est déjà bien sous TOUTES les séries d'habitude, même les plus légères :
   // les charges préremplies encore à faire ne prouvent alors rien (elle peut s'arrêter là).
   const doneSets = work.filter(s => s.completed);
