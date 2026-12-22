@@ -211,7 +211,7 @@ const isDeadSession = (e: { status?: number; code?: string; name?: string } | nu
 /** Les séances de ce téléphone viennent du compte de quelqu'un d'autre : elles ne partent jamais dans celui-ci. */
 export const OTHER_ACCOUNT = {
   message: 'Ce téléphone contient les séances d’un autre compte.',
-  detail: 'Connecte-toi avec cet autre compte, puis déconnecte-toi : le téléphone sera vidé et tu pourras utiliser le tien.',
+  detail: 'Connecte-toi avec cet autre compte, puis déconnecte-toi : le téléphone sera vidé et tu pourras utiliser le tien. Si cet autre compte n’existe plus : exporte une sauvegarde, réinitialise l’app dans Moi, connecte-toi, puis importe-la.',
 };
 
 export interface CloudAccountService {

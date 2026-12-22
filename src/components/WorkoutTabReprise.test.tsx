@@ -44,6 +44,20 @@ describe('séance reprise', () => {
 
 describe('vrai 1RM', () => {
   const draft = { workoutTypeId: 'wt1', startTime: Date.now(), sets: [serie({ trueMax: true, weight: 105 })] };
+  it('confirmé puis test lancé et annulé : une seule fois dans l’historique', () => {
+    render(<App initial={{ forceExercises: ['Squat'], workoutTypes: [{ ...programme[0], exercises: [{ ...programme[0].exercises[0], equipment: 'barre' as const }] }], draftSession: { ...draft, sets: [serie({ weight: 105, completed: false, equipment: 'barre' })] } }} />);
+    click(/Reprendre/);
+    click(/Valider cette série comme vrai 1RM/);
+    fireEvent.click(screen.getByRole('checkbox', { name: /RPE 9-10/ }));
+    click('Confirmer');
+    expect(current.draftSession?.sets[0]).toMatchObject({ trueMax: true, completed: true });
+    click('Jour de test — tester un 1RM');
+    click('🎯 Lancer le test');
+    click(/Annuler le test/);
+    enregistrer();
+    expect(current.trueOneRepMaxes).toMatchObject([{ exerciseName: 'Squat', weight: 105 }]);
+    expect(current.trueOneRepMaxes).toHaveLength(1);
+  });
   it('ne se perd pas si un autre test remplace ses séries', () => {
     render(<App initial={{ draftSession: { ...draft, trueMaxes: [{ exerciseName: 'Squat', weight: 100 }], sets: [serie({ weight: 90 })] } }} />);
     click(/Reprendre/);

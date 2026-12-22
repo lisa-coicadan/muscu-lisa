@@ -1,19 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_DATA } from '@/lib/types';
+import { todayIso } from '@/lib/today';
 import { createSocialService } from './service';
 
 type Client = Awaited<ReturnType<Parameters<typeof createSocialService>[0]>>;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-function fakeClient() {
+function fakeClient(deletedOnline: string[] = []) {
   const channels: { topic: string; opts: unknown; signal: () => void; status: (s: string) => void }[] = [];
   const removeChannel = vi.fn(async () => 'ok');
   const setAuth = vi.fn(async () => {});
   const deleted: string[][] = [];
-  const query = () => {
+  const published: string[] = [];
+  const query = (table: string) => {
     const q: Record<string, unknown> = { data: [], error: null };
+    let deleting = false;
     for (const m of ['upsert', 'select', 'delete', 'eq']) q[m] = () => q;
-    q.in = (_: string, ids: string[]) => { deleted.push(ids); return q; };
+    q.delete = () => { deleting = true; return q; };
+    q.upsert = (rows: { id: string }[]) => { if (table === 'posts') published.push(...rows.map((r) => r.id)); return q; };
+    q.in = (_: string, ids: string[]) => { if (deleting) deleted.push(ids); return q; };
+    q.not = () => { q.data = table === 'sessions' ? deletedOnline.map((id) => ({ id })) : []; return q; };
     return q;
   };
   const client = {
@@ -29,7 +35,7 @@ function fakeClient() {
       return ch;
     },
   };
-  return { client: client as unknown as Client, channels, removeChannel, setAuth, deleted };
+  return { client: client as unknown as Client, channels, removeChannel, setAuth, deleted, published };
 }
 
 describe('réception en direct', () => {
@@ -83,6 +89,14 @@ describe('publier', () => {
     expect(f.deleted).toEqual([]);
     release(); await first; await second;
     expect(f.deleted).toEqual([['ancien'], ['récent']]);
+  });
+
+  it('une séance supprimée depuis un autre appareil n’est pas remontrée aux amis', async () => {
+    const f = fakeClient(['s1']);
+    const s = (id: string) => ({ id, date: todayIso(), workoutTypeId: 'w', workoutTypeName: 'Push', startTime: 1, sets: [{ exerciseId: 'a', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 50, completed: true }] });
+    await createSocialService(async () => f.client).publish({ ...DEFAULT_APP_DATA, sessions: [s('s1'), s('s2')] }, []);
+    expect(f.published).toEqual(['s2']);
+    expect(f.deleted).toEqual([['s1']]);
   });
 
   it('ouvrir Amis ne retire jamais une séance publiée depuis un autre appareil', async () => {

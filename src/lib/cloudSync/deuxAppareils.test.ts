@@ -66,6 +66,24 @@ describe('un compte sur deux appareils', () => {
     expect(c.settings()).toMatchObject({ weeklyGoal: 5, restDuration: 150 });
   });
 
+  it.each(['à l’ouverture', 'au premier envoi'])('premier passage après la mise à jour de l’app (%s) : l’autre appareil n’est pas écrasé', async (quand) => {
+    const c = compte();
+    const a = c.appareil(), b = c.appareil();
+    await a.sync(base); await b.sync(base);
+    const { settingsBase: _, ...ancien } = a.store.load();
+    a.store.save(ancien); // mémoire laissée par l'ancienne version
+    if (quand === 'à l’ouverture') await a.ouvrir(base); else await a.sync(base);
+    await b.sync({ ...base, weeklyGoal: 5, plannedSessions: [] });
+    await a.sync({ ...base, restDuration: 150 });
+    expect(c.settings()).toMatchObject({ weeklyGoal: 5, restDuration: 150, plannedSessions: [] });
+  });
+
+  it('deux pesées le même jour sur deux appareils : la dernière envoyée compte', () => {
+    const p = (weight: number) => ({ date: '2026-12-22', weight });
+    expect(mergeSettings({ bodyWeightLogs: [p(61)] }, { bodyWeightLogs: [p(60)] }, settingsBaseOf({ bodyWeightLogs: [] })))
+      .toEqual({ bodyWeightLogs: [p(60), p(61)] });
+  });
+
   it('se déconnecter reste possible après une réunion avec l’autre appareil', async () => {
     const c = compte();
     const a = c.appareil(), b = c.appareil();
@@ -82,7 +100,7 @@ describe('un compte sur deux appareils', () => {
     expect(mergeSettings(
       { bodyWeightLogs: [{ date: 'b', weight: 2 }, { date: 'c', weight: 3 }] },
       { bodyWeightLogs: [{ date: 'a', weight: 1 }, { date: 'b', weight: 2 }, { date: 'd', weight: 4 }] }, avant,
-    )).toEqual({ bodyWeightLogs: [{ date: 'b', weight: 2 }, { date: 'c', weight: 3 }, { date: 'd', weight: 4 }] });
+    )).toEqual({ bodyWeightLogs: [{ date: 'b', weight: 2 }, { date: 'd', weight: 4 }, { date: 'c', weight: 3 }] });
   });
 
   it('téléphone passé d’une ancienne version (rien en mémoire) : rien n’est retiré du compte', () => {

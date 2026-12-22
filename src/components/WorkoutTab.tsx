@@ -1539,7 +1539,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // this exercise has a method whose Training Max no longer matches — offers to update it
   // (never automatic, see item 5 design note in the conversation this feature came from).
   const confirmTrueOneRM = (exerciseId: string, globalIdx: number, weight: number) => {
-    setSets(prev => prev.map((s, i) => (i === globalIdx ? { ...s, trueMax: true } : s)));
+    setSets(prev => prev.map((s, i) => (i === globalIdx ? { ...s, trueMax: true, completed: true } : s)));
     // Un autre test dans la même séance repart de ce maximum.
     setTestMaxTargetDraft(prev => ({ ...prev, [exerciseId]: String(Math.abs(weight)) }));
     setTestMaxAssisted(prev => ({ ...prev, [exerciseId]: weight < 0 }));
@@ -1742,7 +1742,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }));
     setSets(prev => {
       const own = prev.filter(s => s.exerciseId === ex.id);
-      if (!own.some(s => s.isTestMax)) setsBeforeTestRef.current[ex.id] = own;
+      if (!own.some(s => s.isTestMax)) setsBeforeTestRef.current[ex.id] = own.map(({ trueMax, ...s }) => s); // déjà gardé par keepTrueMaxes
       return replaceExerciseSets(prev, ex.id, rampSets);
     });
   };

@@ -80,7 +80,10 @@ export async function pullFromAccount(deps: PullDeps): Promise<PullOutcome> {
 
   // 1. Ce qui attend sur le téléphone part d'abord ; si ça ne part pas, le compte ne remplace rien.
   if (hasContent(local)) {
-    const plan = computePlan(local, store.load(), now().toISOString());
+    const state = store.load();
+    const plan = computePlan(local, state, now().toISOString());
+    // Mise à jour de l'app : le repère des réglages est noté dès l'ouverture, même sans réseau, avant tout changement.
+    if (!plan.settingsUpsert && !state.settingsBase) store.save({ ...state, settingsBase: settingsBaseOf(settingsData(local)) });
     if (plan.guards.length > 0) return skip('unsent');
     const pending = plan.sessionUpserts.length + plan.cardioUpserts.length + plan.deleteSessionIds.length + plan.deleteCardioIds.length > 0 || !!plan.settingsUpsert;
     if (pending) {
