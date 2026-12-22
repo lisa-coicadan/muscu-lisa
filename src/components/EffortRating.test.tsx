@@ -77,6 +77,7 @@ describe('effort en fin d’exercice', () => {
     screen.getAllByRole('button', { name: /^Valider/ }).forEach(b => fireEvent.click(b));
     const exercise = slider();
     openCard('Tractions');
+    click(/^Valider/);
     const serie = screen.getByLabelText('RPE Série 1, Tractions') as HTMLInputElement;
     expect([serie.min, serie.max, serie.step, serie.className]).toEqual([exercise.min, exercise.max, exercise.step, exercise.className]);
     expect([serie.min, serie.max]).toEqual(['6', '10']);
