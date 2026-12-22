@@ -1,6 +1,9 @@
 import { todayIso as localToday } from '@/lib/today';
 import { trackUsage } from '@/lib/usageLog';
 import SkippedWork from './SkippedWork';
+import FitLine from './FitLine';
+import { SupersetSeries, SupersetTitle } from './SupersetRecap';
+import { pairSupersets } from '@/lib/superset';
 import SessionCardioLines from './SessionCardioLines';
 import SessionCardioSheet, { MACHINE_ICONS } from './SessionCardioSheet';
 import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio';
@@ -152,29 +155,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
 
   const groupedExercises = useMemo(() => groupSets(completedSets), [completedSets]);
 
-  // Pairs up two consecutive groupedExercises entries that share a supersetGroupId — the
-  // shared PNG was rendering superset partners as two unrelated solo panels, with no sign
-  // they were done together. WorkoutTab always logs a superset's sets interleaved (A1, B1,
-  // A2, B2, ...), so groupSets (which buckets in first-seen order) naturally produces the
-  // two partner names as adjacent entries here.
-  type RenderBlock = { kind: 'solo'; entry: [string, SetLog[]] } | { kind: 'superset'; a: [string, SetLog[]]; b: [string, SetLog[]] };
-  const renderBlocks = useMemo<RenderBlock[]>(() => {
-    const blocks: RenderBlock[] = [];
-    let i = 0;
-    while (i < groupedExercises.length) {
-      const entry = groupedExercises[i];
-      const next = groupedExercises[i + 1];
-      const groupId = entry[1][0]?.supersetGroupId;
-      if (groupId && next && next[1][0]?.supersetGroupId === groupId) {
-        blocks.push({ kind: 'superset', a: entry, b: next });
-        i += 2;
-      } else {
-        blocks.push({ kind: 'solo', entry });
-        i += 1;
-      }
-    }
-    return blocks;
-  }, [groupedExercises]);
+  // Les deux exercices d'un superset forment un seul bloc, présenté comme un seul exercice.
+  const renderBlocks = useMemo(() => pairSupersets(groupedExercises), [groupedExercises]);
 
   // Progression vs last session of same type
   const progressions = useMemo(() => {
@@ -779,19 +761,62 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           );
         };
 
-        return renderBlocks.map(block => {
-          if (block.kind === 'solo') {
-            return <div key={block.entry[0]} className="pj-exo">{renderExerciseCard(block.entry)}</div>;
-          }
+        /** Superset : une carte comme les autres, une ligne par tour. Chaque exercice garde son 1RM et sa progression. */
+        const renderSuperset = (a: [string, SetLog[]], b: [string, SetLog[]]) => {
+          const sides = [a, b].map(([name, sets]) => {
+            const best = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
+            const work = sets.find(x => !x.isWarmup) ?? sets[0];
+            return {
+              name,
+              e1rm: best ? effectiveE1RM(best, sessionBodyWeight) : 0,
+              rpe: simple ? undefined : session.exerciseDifficulty?.[sets[0].exerciseId],
+              last: getLastPerformance(name, comparisonKey(work), work),
+              prog: progressions[name],
+            };
+          });
+          const pair = (values: (string | undefined)[]) => values.map(v => v ?? '–').join(' + ');
+          const day = (date: string) => new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' });
+          const sameDay = new Set(sides.flatMap(x => (x.last ? [x.last.date] : []))).size === 1;
+          const refs = new Set(sides.flatMap(x => (x.prog ? [x.prog.ref ?? 'séance précédente'] : [])));
           return (
-            <div key={`${block.a[0]}+${block.b[0]}`} className="pj-exo space-y-3" style={{ border: '1px solid hsl(var(--primary) / 0.4)' }}>
-              <span className="text-[10px] font-bold text-primary tracking-wider">SUPERSET</span>
-              {renderExerciseCard(block.a)}
-              <div className="h-px bg-primary/20" />
-              {renderExerciseCard(block.b)}
-            </div>
+            <>
+              <h4><SupersetTitle names={[a[0], b[0]]} /></h4>
+              <FitLine className="mt-0.5 text-xs text-muted-foreground">
+                Superset
+                {sides.some(x => x.e1rm > 0) && ` · 1RM ${pair(sides.map(x => (x.e1rm > 0 ? `${x.e1rm} kg` : undefined)))}`}
+                {sides.some(x => x.rpe !== undefined) && <span className="font-medium text-accent-blue"> · RPE {pair(sides.map(x => (x.rpe !== undefined ? formatRpe(x.rpe) : undefined)))}</span>}
+              </FitLine>
+              {sides.some(x => x.last) && (
+                <FitLine className="mt-0.5 mb-2 text-xs text-muted-foreground">
+                  Dernière fois : {pair(sides.map(x => x.last && `${formatRepsOrTime(x.last)} × ${formatWeightDisplay(x.last.weight, x.name)}${sameDay ? '' : ` (${day(x.last.date)})`}`))}
+                  {sameDay && ` — ${day(sides.find(x => x.last)!.last!.date)}`}
+                </FitLine>
+              )}
+              <SupersetSeries a={a} b={b} rowClass="pj-set" valueClass="font-bold" />
+              {refs.size > 0 && (
+                <FitLine className="mt-2.5 text-xs font-semibold text-muted-foreground">
+                  {sides.map(({ name, prog }, i) => {
+                    const pct = prog?.e1rmPct ?? 0;
+                    return (
+                      <span key={name}>
+                        {i > 0 && ' · '}
+                        <span className={pct > 0 ? 'text-success' : pct < 0 ? 'text-destructive' : undefined}>
+                          {!prog ? '–' : pct === 0 ? '= Identique' : `${pct > 0 ? '↗ +' : '↘ '}${pct}%`}
+                          {prog && refs.size > 1 && ` vs ${prog.ref}`}
+                        </span>
+                      </span>
+                    );
+                  })}
+                  {refs.size === 1 && ` vs ${[...refs][0]}`}
+                </FitLine>
+              )}
+            </>
           );
-        });
+        };
+
+        return renderBlocks.map(([a, b]) => (
+          <div key={b ? `${a[0]}+${b[0]}` : a[0]} className="pj-exo">{b ? renderSuperset(a, b) : renderExerciseCard(a)}</div>
+        ));
       })()}
 
       {session.cardio && (

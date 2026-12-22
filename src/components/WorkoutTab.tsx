@@ -4072,7 +4072,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 >
                   <div className="flex items-center gap-1">
                     <DragHandle />
-                    <span className="text-[10px] font-bold text-muted-foreground tracking-wider">SUPERSET</span>
+                    <span className="text-[11px] text-muted-foreground">Superset</span>
                   </div>
                   <div className="ml-auto flex items-center gap-1.5">
                     <button
@@ -4088,8 +4088,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 </ExerciseMenu>
                 {templateAEx && renderReminderNoteBanner(templateAEx)}
 
-                <div className="flex items-center gap-1 text-xs text-foreground font-semibold mb-3 flex-wrap">
-                  <span className="text-muted-foreground">A</span>
+                <div className="flex items-center gap-1 text-sm text-foreground font-semibold mb-3 flex-wrap">
                   {renamingExerciseId === block.aId ? (
                     <input
                       autoFocus
@@ -4111,7 +4110,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     </button>
                   )}
                   <span className="text-muted-foreground">+</span>
-                  <span className="text-muted-foreground">B</span>
                   {renamingExerciseId === block.bId ? (
                     <input
                       autoFocus

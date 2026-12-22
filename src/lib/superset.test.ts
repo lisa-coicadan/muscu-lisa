@@ -6,6 +6,9 @@ import {
   linkSuperset,
   unlinkSuperset,
   flattenBlocks,
+  countExerciseBlocks,
+  pairSupersets,
+  supersetRows,
 } from './superset';
 
 const exercise = (overrides: Partial<Exercise> & { id: string }): Exercise => ({
@@ -132,6 +135,28 @@ describe('buildExerciseBlocks / flattenBlocks', () => {
     expect(blocks).toEqual([
       { key: 'ss-orphan', exerciseIds: ['a'], isSuperset: false },
       { key: 'c', exerciseIds: ['c'], isSuperset: false },
+    ]);
+  });
+});
+
+describe('un superset se présente comme un seul exercice', () => {
+  it('compte pour 1 exercice', () => {
+    const linked = linkSuperset(['a', 'b', 'c'].map(id => exercise({ id })), 'a', 'b');
+    expect(countExerciseBlocks(linked)).toBe(2);
+    expect(countExerciseBlocks(unlinkSuperset(linked, linked[0].supersetGroupId!))).toBe(3);
+  });
+
+  it('regroupe les deux exercices voisins, jamais un exercice resté seul', () => {
+    const names = (entries: [string, { supersetGroupId?: string }[]][]) => pairSupersets(entries).map(b => b.map(e => e[0]));
+    expect(names([['Squat', [{}]], ['A', [{ supersetGroupId: 'g' }]], ['B', [{ supersetGroupId: 'g' }]], ['Dips', [{}]]])).toEqual([['Squat'], ['A', 'B'], ['Dips']]);
+    expect(names([['A', [{ supersetGroupId: 'g' }]], ['C', [{ supersetGroupId: 'h' }]]])).toEqual([['A'], ['C']]);
+  });
+
+  it('une ligne par tour ; les drop sets restent sous leur tour ; un tour manquant laisse un vide', () => {
+    const a = [{ n: 'a1' }, { n: 'a1d', dropSetStage: 1 }, { n: 'a2' }];
+    const b = [{ n: 'b1' }];
+    expect(supersetRows<{ n: string; dropSetStage?: number }>(a, b).map(r => [r.label, r.a?.n, r.b?.n])).toEqual([
+      ['Série 1', 'a1', 'b1'], ['Drop 1', 'a1d', undefined], ['Série 2', 'a2', undefined],
     ]);
   });
 });

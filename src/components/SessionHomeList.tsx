@@ -1,3 +1,4 @@
+import { countExerciseBlocks } from '@/lib/superset';
 import { todayIso as localToday } from '@/lib/today';
 import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -90,7 +91,7 @@ const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, delo
         const isTestMax = isPlanned && !simple && !!plan?.testMaxMode;
         const isNext = !planned && featured === type;
         const open = openId === type.id;
-        const count = type.exercises.length;
+        const count = countExerciseBlocks(type.exercises);
         return (
           <div key={type.id}>
             {isTestMax && (
