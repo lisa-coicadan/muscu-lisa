@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { SessionCardio } from '@/lib/types';
 import { finishCardio, secondsLeft } from '@/lib/sessionCardio';
-import { cancelBeep, getSharedAudioContext, ringMissedBeep, scheduleBeep } from '@/lib/beep';
+import { cancelBeep, getSharedAudioContext, holdAudioAwake, releaseSoon, ringMissedBeep, scheduleBeep } from '@/lib/beep';
 import { armed, keyOf } from '@/lib/cardioBeep';
 
 interface Props {
@@ -27,6 +27,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
     const store = () => armed.set(id, { key, beeps });
     let ended = false;
     let missed = false; // moteur audio endormi pendant le compte : le bip programmé n'est plus sûr
+    let release = () => {}; // moteur audio gardé éveillé tant que le chrono tourne (sinon l'iPhone l'endort)
     const plan = () => {
       cancelBeep(beeps);
       const ctx = getSharedAudioContext();
@@ -52,6 +53,8 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       }
       // Même signal que le chrono de repos, vibration comprise là où le téléphone la permet.
       if (!first) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* vibration refusée */ } }
+      releaseSoon(release);
+      release = () => {};
       change(finishCardio(c, now));
     };
 
@@ -72,7 +75,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
     };
 
     tick(true);
-    if (!ended) { if (reuse) store(); else plan(); keepAwake(); }
+    if (!ended) { if (reuse) store(); else plan(); keepAwake(); release = holdAudioAwake(); }
     const timer = setInterval(() => tick(), 500);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -80,6 +83,7 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       lock?.release().catch(() => {});
+      release();
       if (ended) { armed.delete(id); return; } // arrivé à zéro : le bip doit sonner jusqu'au bout
       // Démonté sans être fini : arrêté, retiré… ou simple changement d'écran, où il est remonté
       // tout de suite. On n'annule le bip que s'il n'est pas repris aussitôt.

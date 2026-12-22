@@ -8,6 +8,8 @@ vi.mock('@/lib/beep', () => ({
   getSharedAudioContext: () => ({ state: 'running', currentTime: 0 }),
   scheduleBeep: () => { const osc = [{ stop: vi.fn() }]; beepSpies.scheduled.push(osc); return osc; },
   cancelBeep: beepSpies.cancel,
+  holdAudioAwake: () => () => {},
+  releaseSoon: () => {},
 }));
 
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le minuteur de repos' }));

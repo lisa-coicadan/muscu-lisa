@@ -1,13 +1,12 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, Timer, Plus, Check } from 'lucide-react';
-import { getSharedAudioContext, getSharedAudioContextIfAny, scheduleBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, scheduleBeep, cancelBeep, holdAudioAwake, releaseSoon } from '@/lib/beep';
 import { MotionSample, project, releaseVelocity } from '@/lib/momentum';
 import { springEasing, supportsLinearEasing } from '@/lib/spring';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
 import { trackUsageOnce } from '@/lib/usageLog';
-import { getSoundTrial, setSoundTrial, SOUND_TRIALS, trialBeforeAudio, trialKeepAlive, trialOnEnd, trialStop, audioDiag } from '@/lib/soundTrial';
 
 interface RestTimerProps {
   defaultSeconds?: number;
@@ -95,6 +94,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const endAtRef = useRef<number | null>(null);
   const scheduledBeepRef = useRef<OscillatorNode[]>([]);
+  const awakeRef = useRef<() => void>(() => {});
   // Flips true the moment any tick notices the shared AudioContext isn't 'running' while
   // the page is fully visible — WebKit can idle-auto-suspend it mid-countdown for power
   // saving (a rest period is mostly silence until the very end) or drop it during a brief
@@ -151,7 +151,8 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
         if (ctx) scheduleBeep(ctx.currentTime);
       }
       suspectedMissRef.current = false;
-      trialOnEnd(); // ESSAI TEMPORAIRE (Muscu DEV)
+      releaseSoon(awakeRef.current); // le bip de fin sonne jusqu'au bout, puis le moteur peut dormir
+      awakeRef.current = () => {};
       try {
         if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
       } catch { /* vibration unsupported/blocked */ }
@@ -164,7 +165,8 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     cancelBeep(scheduledBeepRef.current);
     scheduledBeepRef.current = [];
     endAtRef.current = null;
-    trialStop(); // ESSAI TEMPORAIRE (Muscu DEV)
+    awakeRef.current();
+    awakeRef.current = () => {};
   }, []);
 
   useEffect(() => {
@@ -177,7 +179,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   }, [defaultSeconds, stopAndCancel]);
 
   // Cancel any pending scheduled beep if the timer unmounts mid-countdown.
-  useEffect(() => () => cancelBeep(scheduledBeepRef.current), []);
+  useEffect(() => () => { cancelBeep(scheduledBeepRef.current); awakeRef.current(); }, []);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -239,13 +241,13 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
   const beginCountdown = useCallback((duration: number) => {
-    trialBeforeAudio(); // ESSAI TEMPORAIRE (Muscu DEV seulement, sinon ne fait rien)
     const ctx = getSharedAudioContext();
     endAtRef.current = Date.now() + duration * 1000;
     suspectedMissRef.current = false;
     cancelBeep(scheduledBeepRef.current);
     scheduledBeepRef.current = ctx ? scheduleBeep(ctx.currentTime + duration) : [];
-    trialKeepAlive(ctx); // ESSAI TEMPORAIRE (Muscu DEV seulement, sinon ne fait rien)
+    awakeRef.current();
+    awakeRef.current = holdAudioAwake(); // garde le moteur audio éveillé jusqu'au bip
     setIsRunning(true);
   }, []);
 
@@ -547,7 +549,6 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
             </button>
           </div>
         </div>
-        {import.meta.env.VITE_APP_CHANNEL === 'dev' && <SoundTrial onPick={() => { stopAndCancel(); setTotal(3); setSeconds(3); beginCountdown(3); }} />}
       </div>
     </div>,
     document.body
@@ -555,30 +556,5 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
 }));
 
 RestTimer.displayName = 'RestTimer';
-
-// ESSAI TEMPORAIRE (Muscu DEV seulement) : façons de jouer le bip, à comparer en silencieux.
-// Toucher un chiffre lance aussitôt un repos de 3 s avec ce son.
-const SoundTrial = ({ onPick }: { onPick: () => void }) => {
-  const [trial, setTrial] = useState(getSoundTrial);
-  const [diag, setDiag] = useState('');
-  useEffect(() => {
-    const id = setInterval(() => setDiag(audioDiag(getSharedAudioContextIfAny())), 250);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <>
-    <div className="mt-3 flex items-center gap-1.5" aria-label="Essai du son">
-      <span className="text-[11px] text-muted-foreground mr-1">Essai son</span>
-      {SOUND_TRIALS.map(t => (
-        <button key={t} type="button" aria-pressed={trial === t} onClick={() => { setSoundTrial(t); setTrial(t); onPick(); }}
-          className={`h-11 flex-1 rounded-lg text-sm font-semibold ${trial === t ? 'bg-accent-blue text-background' : 'bg-secondary text-secondary-foreground'}`}>
-          {t}
-        </button>
-      ))}
-    </div>
-    <p className="mt-1 text-center text-[11px] text-muted-foreground">{diag}</p>
-    </>
-  );
-};
 
 export default RestTimer;

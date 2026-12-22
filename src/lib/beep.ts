@@ -4,10 +4,20 @@
 // Web Audio API by default mixes with background media (Spotify/Apple Music on iOS)
 // as long as we never touch an HTMLAudioElement.
 let sharedCtx: AudioContext | null = null;
-// Décision de Lisa : le chrono ne touche JAMAIS à la musique, donc jamais à la session audio
-// de l'iPhone (aucun navigator.audioSession). Conséquence : le bip suit l'interrupteur silencieux.
+// Décision de Lisa (22/12/2026, après essais sur iOS 27.2) : le chrono ne touche JAMAIS à la musique.
+// Le réglage par défaut de l'iPhone met désormais la musique en pause : on demande donc le son
+// « ambient », qui se mêle à la musique. Conséquence connue : le bip suit l'interrupteur silencieux
+// (sur cet iPhone, aucun réglage ne sonne en silencieux sans arrêter la musique).
+type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+const preferMixingWithMusic = () => {
+  const session = (navigator as AudioSessionNavigator).audioSession;
+  if (!session || session.type === 'ambient') return;
+  try { session.type = 'ambient'; } catch { /* refusé par le navigateur */ }
+};
+
 export const getSharedAudioContext = (): AudioContext | null => {
   try {
+    preferMixingWithMusic();
     if (!sharedCtx) {
       const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
       if (!AC) return null;
@@ -76,16 +86,40 @@ const emitPulses = (
   return oscillators;
 };
 
-/** ESSAI TEMPORAIRE (Muscu DEV) : moteur audio actuel, sans le créer ni le réveiller. */
-export const getSharedAudioContextIfAny = (): AudioContext | null => sharedCtx;
-
-/** ESSAI TEMPORAIRE (Muscu DEV) : jette le moteur audio pour en recréer un au prochain toucher. */
-export const resetSharedAudioContext = () => {
-  if (!sharedCtx) return;
-  const old = sharedCtx;
-  sharedCtx = null;
-  old.close?.().catch?.(() => {});
+// Sur iPhone, un moteur audio silencieux est mis en veille au bout de quelques secondes : le bip
+// programmé ne sortait alors qu'au toucher suivant (constaté par Lisa le 22/12/2026). Tant qu'un
+// chrono tourne, on joue donc un son inaudible (25 Hz, très faible) qui garde le moteur éveillé.
+// Chaque chrono appelle holdAudioAwake() et relâche avec la fonction rendue ; compté pour plusieurs.
+let awakeHolders = 0;
+let awakeNodes: { osc: OscillatorNode; gain: GainNode } | null = null;
+export const holdAudioAwake = (): (() => void) => {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return () => {};
+  awakeHolders += 1;
+  if (!awakeNodes) {
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 25;
+      gain.gain.value = 0.002;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      awakeNodes = { osc, gain };
+    } catch { /* moteur indisponible */ }
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    awakeHolders = Math.max(0, awakeHolders - 1);
+    if (awakeHolders > 0 || !awakeNodes) return;
+    try { awakeNodes.osc.stop(); awakeNodes.osc.disconnect(); awakeNodes.gain.disconnect(); } catch { /* déjà arrêté */ }
+    awakeNodes = null;
+  };
 };
+/** Relâche un peu plus tard, pour laisser le bip de fin sonner jusqu'au bout. */
+export const releaseSoon = (release: () => void) => { setTimeout(release, 1500); };
 
 export const scheduleBeep = (when: number): OscillatorNode[] =>
   emitPulses(when, [{ offset: 0, freq: 1400 }, { offset: 0.22, freq: 1400 }], 0.12, 0.2);

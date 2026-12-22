@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { getSharedAudioContext, scheduleBeep, scheduleFinalBeep, cancelBeep } from '@/lib/beep';
+import { getSharedAudioContext, scheduleBeep, scheduleFinalBeep, cancelBeep, holdAudioAwake, releaseSoon } from '@/lib/beep';
 import OrbitRing from './OrbitRing';
 import SwapIcon from './SwapIcon';
 
@@ -95,6 +95,12 @@ const EmomTimer = ({ totalMinutes, onMinuteComplete, detail, parked, parking }: 
   const parkingRef = useRef(parking);
   const secondsRef = useRef(seconds);
   useEffect(() => { parkingRef.current = parking; secondsRef.current = seconds; });
+  // Moteur audio gardé éveillé tant que l'EMOM tourne : sinon l'iPhone l'endort entre deux bips.
+  useEffect(() => {
+    if (!isRunning) return;
+    const release = holdAudioAwake();
+    return () => releaseSoon(release);
+  }, [isRunning]);
   useEffect(() => () => {
     const spot = parkingRef.current?.();
     if (!spot) { cancelBeep(scheduledBeepsRef.current); return; }
