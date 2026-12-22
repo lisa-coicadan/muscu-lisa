@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { SessionCardio } from '@/lib/types';
 import { finishCardio, secondsLeft } from '@/lib/sessionCardio';
-import { cancelBeep, getSharedAudioContext, onAudioRenewed, ringMissedBeep, scheduleBeep } from '@/lib/beep';
+import { cancelBeep, getSharedAudioContext, ringMissedBeep, scheduleBeep } from '@/lib/beep';
 import { armed, keyOf } from '@/lib/cardioBeep';
 
 interface Props {
@@ -74,12 +74,10 @@ const SessionCardioTimer = ({ cardio, onChange }: Props) => {
     tick(true);
     if (!ended) { if (reuse) store(); else plan(); keepAwake(); }
     const timer = setInterval(() => tick(), 500);
-    const off = onAudioRenewed(plan);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       gone = true;
       clearInterval(timer);
-      off();
       document.removeEventListener('visibilitychange', onVisible);
       lock?.release().catch(() => {});
       if (ended) { armed.delete(id); return; } // arrivé à zéro : le bip doit sonner jusqu'au bout
