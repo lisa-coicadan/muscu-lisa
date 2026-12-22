@@ -5,6 +5,7 @@ import { FREE_SESSION, isFreeSession } from './freeSession';
 import { sessionsBefore } from './sessionOrder';
 import { countSeries, sessionMethodOf } from './seriesCount';
 import { buildShareCard, ShareCardData } from './shareCard';
+import { fairPair } from './otherMachine';
 import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 
 export interface SessionShareInput {
@@ -31,7 +32,9 @@ export function sessionShareCard({ session, sessions, workoutTypes, bodyWeightLo
   const last = isFreeSession(session) || isSpecial(session)
     ? undefined
     : earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId && !isSpecial(s));
-  const lastVolume = last ? computeSessionTonnage(last.sets, resolveBodyWeightAtDate(bodyWeightLogs, last.date)) : 0;
+  const [now, then] = fairPair(session.sets, last?.sets ?? []);
+  const nowVolume = computeSessionTonnage(now, bodyWeight);
+  const lastVolume = last ? computeSessionTonnage(then, resolveBodyWeightAtDate(bodyWeightLogs, last.date)) : 0;
 
   return buildShareCard({
     session,
@@ -41,7 +44,7 @@ export function sessionShareCard({ session, sessions, workoutTypes, bodyWeightLo
     groupedExercises: Object.entries(groups),
     earlierSessions,
     totalVolume,
-    volDiff: lastVolume > 0 ? ((totalVolume - lastVolume) / lastVolume) * 100 : null,
+    volDiff: lastVolume > 0 ? ((nowVolume - lastVolume) / lastVolume) * 100 : null,
     e1rm: set => computeBodyweightAdjustedE1RM(set, bodyWeight),
     setCount: countSeries(session.sets, sessionMethodOf(workoutTypes, session.methodSettings)),
     simple,

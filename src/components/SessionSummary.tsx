@@ -11,8 +11,9 @@ import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { pairSupersets, supersetRows } from '@/lib/superset';
 import { SupersetSeries, SupersetTitle, type NamedSets } from './SupersetRecap';
 import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
-import { isBodyweightOptionalExercise, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
+import { isBodyweightOptionalExercise, otherMachineLabel, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { fairPair } from '@/lib/otherMachine';
 import { comparisonKey } from '@/lib/statsPage';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import { sessionsBefore } from '@/lib/sessionOrder';
@@ -75,6 +76,7 @@ const ComparisonPill = ({ pct, label, detail }: { pct: number; label: string; de
 const FreeComparison = ({ sets, progress, earlier, workoutTypes }: {
   sets: SetLog[]; progress?: { weightDiff: number; repDiff: number; e1rmDiff: number }; earlier: SessionLog[]; workoutTypes: WorkoutType[];
 }) => {
+  if (sets.some(s => s.otherMachine)) return null;
   const last = lastTimeFor(earlier, sets.find(s => !s.isWarmup) ?? sets[0], workoutTypes);
   if (!last) return <span className="block text-xs font-medium text-accent-blue">Première fois</span>;
   const signed = (n: number, unit: string) => (n ? `${n > 0 ? '+' : '−'}${String(Math.abs(n)).replace('.', ',')} ${unit}` : '');
@@ -163,6 +165,13 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   // Last session of same type (for volume comparison and per-exercise progression)
   const lastSameTypeSession = pastSameType[0] as SessionLog | undefined;
 
+  // Un exercice fait sur une autre machine que d'habitude ne fausse pas l'écart de tonnage.
+  const fairVolumePct = (last: SessionLog): number | null => {
+    const [now, then] = fairPair(session.sets, last.sets);
+    const before = computeSessionTonnage(then, resolveBodyWeightAtDate(bodyWeightLogs, last.date));
+    return before > 0 ? Math.round(((computeSessionTonnage(now, sessionBodyWeight) - before) / before) * 100) : null;
+  };
+
   const lastTotalVolume = useMemo(() => {
     if (!lastSameTypeSession) return 0;
     const bw = resolveBodyWeightAtDate(bodyWeightLogs, lastSameTypeSession.date);
@@ -170,7 +179,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
   }, [lastSameTypeSession, bodyWeightLogs]);
 
   const volumePct = lastTotalVolume > 0
-    ? Math.round(((totalVolume - lastTotalVolume) / lastTotalVolume) * 100)
+    ? fairVolumePct(lastSameTypeSession!)
     : null;
 
   // Historical average tonnage across ALL past sessions of the same type (excluding this one),
@@ -184,12 +193,19 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       return acc + computeSessionTonnage(s.sets, bw);
     }, 0);
     const avg = total / past.length;
+    // Chaque séance passée comparée à celle-ci sans les exercices mis à part dans l'une des deux.
+    const fair = past.map(s => {
+      const [now, then] = fairPair(session.sets, s.sets);
+      return { now: computeSessionTonnage(now, sessionBodyWeight), then: computeSessionTonnage(then, resolveBodyWeightAtDate(bodyWeightLogs, s.date)) };
+    });
+    const fairNow = fair.reduce((acc, f) => acc + f.now, 0);
+    const fairPast = fair.reduce((acc, f) => acc + f.then, 0);
     return {
       avgTonnage: Math.round(avg),
       avgSampleSize: past.length,
-      avgPct: avg > 0 ? Math.round(((totalVolume - avg) / avg) * 100) : null,
+      avgPct: fairPast > 0 ? Math.round(((fairNow - fairPast) / fairPast) * 100) : null,
     };
-  }, [pastSameType, totalVolume, bodyWeightLogs]);
+  }, [pastSameType, session.sets, sessionBodyWeight, bodyWeightLogs]);
 
   // Progression vs last session of same type
   const progressions = useMemo(() => {
@@ -201,7 +217,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     groupedExercises.forEach(([name, sets]) => {
       const bestSet = bestSuccessfulSet(sets, s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight));
       const reference = free ? bestSet && lastTimeFor(earlier, bestSet, workoutTypes) : lastSameTypeSession;
-      if (!reference) return;
+      if (!reference || bestSet?.otherMachine) return;
       const lastBodyWeight = resolveBodyWeightAtDate(bodyWeightLogs, reference.date);
       const lastSets = reference.sets.filter(s => !!bestSet && (free ? sameExercise(s, bestSet) : comparisonKey(s) === comparisonKey(bestSet)) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
       const lastBest = bestSuccessfulSet(lastSets, s => computeBodyweightAdjustedE1RM(s, lastBodyWeight));
@@ -339,7 +355,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
               return (
                 <span key={name} className="mt-0.5 block">
                   <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    {best ? `${formatRepsOrTime(best)} × ${formatWeightDisplay(best.weight, name)}` : '–'}
+                    {best ? `${formatRepsOrTime(best)} × ${formatWeightDisplay(best.weight, name)}` : '–'}{sets[0].otherMachine && ` · ${otherMachineLabel(sets[0])}`}
                     {!free && progressBadge(progressions[name])}
                   </span>
                   {free && <FreeComparison sets={sets} progress={progressions[name]} earlier={freeEarlier} workoutTypes={workoutTypes} />}
@@ -453,6 +469,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
                     <span className="block text-sm font-semibold text-foreground">{name}</span>
                     <span className="block text-xs text-muted-foreground">
                       {best ? `${best.reps} × ${formatWeightDisplay(best.weight, name)} · ` : ''}{seriesCount} série{seriesCount > 1 ? 's' : ''}
+                      {sets[0].otherMachine && ` · ${otherMachineLabel(sets[0])}`}
                     </span>
                     {free && <FreeComparison sets={sets} progress={prog} earlier={freeEarlier} workoutTypes={workoutTypes} />}
                     {method && (

@@ -6,7 +6,7 @@ import { buildSetMethodResolver } from './setMethod';
 import { detectEquipmentFromName, detectUnilateralFromName, foldAccents, isBodyweightOptionalExercise, movementName, normalizeExerciseName, splitEquipmentVariant } from './exerciseNormalize';
 import { UNNAMED_EXERCISE } from './freeSession';
 
-export type ExerciseTags = Pick<SetLog, 'exerciseName' | 'equipment' | 'unilateral'>;
+export type ExerciseTags = Pick<SetLog, 'exerciseName' | 'equipment' | 'unilateral' | 'otherMachine'>;
 
 export interface FreeHistory {
   date: string;
@@ -23,7 +23,7 @@ export interface FreeHistory {
 // Reconnaître un nom coûte cher, et l'écran se redessine chaque seconde.
 const keys = new Map<string, string>();
 const keyOf = (s: ExerciseTags): string => {
-  const id = `${s.exerciseName}|${s.equipment ?? ''}|${s.unilateral ?? ''}`;
+  const id = `${s.exerciseName}|${s.equipment ?? ''}|${s.unilateral ?? ''}|${s.otherMachine ? 'autre' : ''}`;
   if (!keys.has(id)) {
     // Un matériel écrit dans le nom (« Curl haltères ») vaut le même matériel choisi dans le menu.
     keys.set(id, comparisonKey({
@@ -80,7 +80,7 @@ export const exerciseLabel = ({ exerciseName, equipment, unilateral }: ExerciseT
 export function knownExercises(sessions: SessionLog[]): KnownExercise[] {
   const found = new Map<string, KnownExercise>();
   newestFirst(sessions).forEach(s => s.sets.forEach(x => {
-    if (!succeeded(x) || x.exerciseName === UNNAMED_EXERCISE || found.has(keyOf(x))) return;
+    if (!succeeded(x) || x.otherMachine || x.exerciseName === UNNAMED_EXERCISE || found.has(keyOf(x))) return;
     const tags: ExerciseTags = { exerciseName: x.exerciseName, equipment: x.equipment, unilateral: x.unilateral };
     found.set(keyOf(x), { ...tags, label: exerciseLabel(tags) });
   }));

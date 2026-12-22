@@ -193,6 +193,12 @@ export interface SetLog {
   // parsing the exercise name text (splitEquipmentVariant) in that case.
   equipment?: ExerciseEquipment;
   unilateral?: boolean;
+  // Fait sur une autre machine que d'habitude (src/lib/otherMachine.ts) : gardé dans la séance et
+  // l'historique, hors record, courbe, conseil et comparaisons. Absent = la machine habituelle.
+  otherMachine?: boolean;
+  // Mis à part parce que la machine habituelle a changé : le même repère pour toute l'ancienne
+  // période, pour la remettre d'un bloc si elle redevient l'habituelle.
+  otherMachineGroup?: string;
   // Set live (WorkoutTab's "charge basse" banner, src/lib/loadAnomaly.ts) when this set's
   // e1RM comes in notably below her recent baseline on the same equipment variant, or
   // retroactively (ExerciseHistory's HistoryList) on an already-saved session. Purely
@@ -283,6 +289,8 @@ export interface DraftSession {
   /** Choix faits pour cette séance seulement (Cluster, EMOM, Normal ; matériel, unilatéral), par exercice. */
   methodOverrides?: Record<string, 'default' | 'none' | 'cluster' | 'emom'>;
   tagOverrides?: Record<string, { equipment?: ExerciseEquipment; unilateral?: boolean }>;
+  /** « Autre machine » (true) ou « Même machine » (false), répondu pour cette séance, par exercice. */
+  machineChoices?: Record<string, boolean>;
   /** Vrais 1RM confirmés dont les séries ont été remplacées depuis (nouveau test, test annulé). */
   trueMaxes?: { exerciseName: string; weight: number }[];
 }

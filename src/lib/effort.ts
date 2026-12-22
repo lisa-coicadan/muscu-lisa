@@ -31,7 +31,7 @@ export interface PastEffort { value: number; date: string }
 export function findPreviousEffort(sessions: SessionLog[], exerciseName: string, weight: number, reps: number): PastEffort | undefined {
   const newestFirst = [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.startTime - a.startTime);
   for (const session of newestFirst) {
-    const top = topSet(session.sets.filter(s => s.exerciseName === exerciseName));
+    const top = topSet(session.sets.filter(s => s.exerciseName === exerciseName && !s.otherMachine));
     if (!top || top.weight !== weight || top.reps !== reps) continue;
     const value = top.rpe ?? session.exerciseDifficulty?.[top.exerciseId];
     if (value !== undefined) return { value, date: session.date };

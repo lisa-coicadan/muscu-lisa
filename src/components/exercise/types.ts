@@ -21,6 +21,10 @@ export interface HistoryEntry {
   block?: string;
   equipment?: ExerciseEquipment;
   unilateral?: boolean;
+  /** « Autre machine », « Autre poulie »… ; absent quand la charge ne dépend pas de la machine. */
+  machineLabel?: string;
+  // Autre machine que d'habitude : visible à part, jamais dans le record ni la courbe habituelle.
+  otherMachine?: boolean;
   isWarmup?: boolean;
   // Tentative ratée : visible dans la liste, jamais un record ni un point de courbe.
   failed?: boolean;

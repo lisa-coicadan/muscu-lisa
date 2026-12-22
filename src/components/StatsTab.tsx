@@ -127,7 +127,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
     data.sessions.forEach(session => {
       const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
       session.sets
-        .filter(s => s.completed && !s.failed && !s.isWarmup && !s.timed && s.reps > 0 && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)))
+        .filter(s => s.completed && !s.failed && !s.isWarmup && !s.otherMachine && !s.timed && s.reps > 0 && (s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName)))
         .forEach(s => {
           const base = splitEquipmentVariant(s.exerciseName).base;
           if (!isForceSet(s, base)) return;

@@ -34,7 +34,7 @@ export const downStep = (step: number, weight: number) => Math.max(step, Math.ro
 interface Past { weight: number; reps: number; rpe?: number }
 
 function read(session: SessionLog, ex: Exercise): Past | undefined {
-  const own = session.sets.filter(s => s.exerciseName === ex.name);
+  const own = session.sets.filter(s => s.exerciseName === ex.name && !s.otherMachine);
   const top = topSet(own);
   if (!top) return undefined;
   return { weight: top.weight, reps: top.reps, rpe: top.rpe ?? session.exerciseDifficulty?.[top.exerciseId] };

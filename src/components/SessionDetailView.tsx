@@ -20,8 +20,9 @@ import MethodDialog from './MethodDialog';
 import type { MethodKind } from './ExerciseCard';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import SwipeBackScreen from './SwipeBackScreen';
-import { isBodyweightOptionalExercise, formatWeightDisplay } from '@/lib/exerciseNormalize';
+import { isBodyweightOptionalExercise, formatWeightDisplay, otherMachineLabel } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { fairPair } from '@/lib/otherMachine';
 import { comparisonKey } from '@/lib/statsPage';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
 import { Trash2, Share2, Plus, TrendingUp, TrendingDown, Minus, ChevronLeft, Pencil } from 'lucide-react';
@@ -169,7 +170,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     groupedExercises.forEach(([name, sets]) => {
       const bestSet = bestSuccessfulSet(sets, s => effectiveE1RM(s, sessionBodyWeight));
       const lastSession = free ? bestSet && lastTimeFor(earlierSessions, bestSet, data.workoutTypes) : sameType;
-      if (!lastSession) return;
+      if (!lastSession || bestSet?.otherMachine) return;
       const lastSessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, lastSession.date);
       const lastSets = lastSession.sets.filter(s => !!bestSet && (free ? sameExercise(s, bestSet) : comparisonKey(s) === comparisonKey(bestSet)) && s.completed && (s.weight > 0 || isBodyweightOptionalExercise(name)));
       const lastBest = bestSuccessfulSet(lastSets, s => effectiveE1RM(s, lastSessionBodyWeight));
@@ -194,10 +195,13 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     if (!lastSession) return null;
 
     const lastSessionBodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, lastSession.date);
-    const lastVolume = computeSessionTonnage(lastSession.sets, lastSessionBodyWeight);
-    const volDiff = lastVolume > 0 ? ((totalVolume - lastVolume) / lastVolume) * 100 : 0;
+    const [now, then] = fairPair(session.sets, lastSession.sets);
+    const lastVolume = computeSessionTonnage(then, lastSessionBodyWeight);
+    const volDiff = lastVolume > 0 ? ((computeSessionTonnage(now, sessionBodyWeight) - lastVolume) / lastVolume) * 100 : 0;
 
     const progValues = Object.values(progressions);
+    // Tout a été fait sur une autre machine : rien à comparer.
+    if (!then.length && lastSession.sets.length && !progValues.length) return null;
     const avg1RMDiff = progValues.length > 0
       ? progValues.reduce((sum, p) => sum + p.e1rmPct, 0) / progValues.length
       : 0;
@@ -210,7 +214,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     else if (score <= -1) verdict = 'below';
 
     return { volDiff: Math.round(volDiff * 10) / 10, avg1RMDiff: Math.round(avg1RMDiff * 10) / 10, verdict };
-  }, [earlierSessions, data.bodyWeightLogs, session, totalVolume, progressions]);
+  }, [earlierSessions, data.bodyWeightLogs, session, sessionBodyWeight, progressions]);
 
   const sessionDate = new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
@@ -357,6 +361,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     const newSet: SetLog = {
       exerciseId, exerciseName, setNumber: existing.length + 1,
       reps: lastSet?.reps || 10, weight: lastSet?.weight || 0, completed: true,
+      // Même autre machine que les séries voisines, sinon cette charge compterait comme l'habituelle.
+      ...(lastSet?.otherMachine ? { otherMachine: true, otherMachineGroup: lastSet.otherMachineGroup, equipment: lastSet.equipment, unilateral: lastSet.unilateral } : {}),
     };
     const updated = [...editSets];
     updated.splice(insertIndex, 0, newSet);
@@ -372,7 +378,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   };
 
   const updateEditExerciseName = (exerciseId: string, name: string) => {
-    setEditSets(prev => prev.map(s => s.exerciseId === exerciseId ? { ...s, exerciseName: name } : s));
+    setEditSets(prev => prev.map(s => s.exerciseId === exerciseId ? { ...s, exerciseName: name, otherMachine: undefined } : s));
   };
 
   const removeExercise = (exerciseId: string) => {
@@ -494,7 +500,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                   inSuperset={!!groupId}
                   partners={partners}
                   showMethods={!simple && !isTemp}
-                  onEquipment={v => patchExercise(exerciseId, { equipment: v })}
+                  onEquipment={v => patchExercise(exerciseId, { equipment: v, otherMachine: undefined })}
                   onFlag={(flag, on) => {
                     if (flag === 'unilateral') patchExercise(exerciseId, { unilateral: on || undefined }, true);
                     else if (flag === 'dropset') patchExercise(exerciseId, { dropSetStage: on ? 1 : undefined }, true);
@@ -727,7 +733,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           return (
             <div key={name}>
               <div className="flex items-baseline justify-between gap-2">
-                <h4>{name}</h4>
+                <h4>{name}{sets[0].otherMachine && <span className="ml-2 text-[11px] font-medium text-accent-blue">{otherMachineLabel(sets[0])}</span>}</h4>
                 <div className="flex items-center gap-2 shrink-0">
                   {rpe !== undefined && <span className="text-[11px] text-accent-blue font-medium">RPE {formatRpe(rpe)}/10</span>}
                   {e1rm > 0 && <span className="text-xs text-muted-foreground">1RM: {e1rm} kg</span>}

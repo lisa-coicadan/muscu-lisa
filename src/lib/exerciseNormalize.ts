@@ -407,7 +407,9 @@ function computeNameParts(name: string): NameParts {
 // fields existed. This is the single source of truth for grouping history/PRs by variant —
 // NOT the exercise template's CURRENT value, which can drift from what a past session
 // actually used.
-export function resolveSetVariant(set: { exerciseName: string; equipment?: ExerciseEquipment; unilateral?: boolean }): { equipmentLabel: string | null; unilateral: boolean } {
+export function resolveSetVariant(set: { exerciseName: string; equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }): { equipmentLabel: string | null; unilateral: boolean } {
+  // Une autre machine que d'habitude est une variante à part : ses charges ne se comparent pas.
+  if (set.otherMachine) return { equipmentLabel: otherMachineLabel(set), unilateral: !!set.unilateral };
   if (set.equipment !== undefined || set.unilateral !== undefined) {
     return {
       equipmentLabel: set.equipment ? EQUIPMENT_LABELS[set.equipment] : null,
@@ -418,6 +420,11 @@ export function resolveSetVariant(set: { exerciseName: string; equipment?: Exerc
   return { equipmentLabel: variantLabel, unilateral: false };
 }
 
+export function otherMachineLabel(set: { exerciseName: string; equipment?: ExerciseEquipment }): string {
+  const equipment = set.equipment ?? detectEquipmentFromName(set.exerciseName);
+  return equipment === 'poulie' ? 'Autre poulie' : equipment === 'smith' ? 'Autre Smith' : 'Autre machine';
+}
+
 // Single display/grouping string combining the equipment-agnostic parent movement name
 // with the structured-first variant label (same precedence as resolveSetVariant) — e.g.
 // "Développé couché aux haltères". Use this anywhere a set needs ONE grouping key/label
@@ -425,7 +432,7 @@ export function resolveSetVariant(set: { exerciseName: string; equipment?: Exerc
 // name-text-only, so it can silently disagree with resolveSetVariant (and therefore with
 // ExerciseHistory/SessionSummary's grouping) whenever a set's structured equipment/
 // unilateral fields contradict what the name text says.
-export function resolveSetVariantName(set: { exerciseName: string; equipment?: ExerciseEquipment; unilateral?: boolean }): string {
+export function resolveSetVariantName(set: { exerciseName: string; equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }): string {
   const base = splitEquipmentVariant(set.exerciseName).base;
   const variant = resolveSetVariant(set);
   const labelParts = [variant.equipmentLabel, variant.unilateral ? 'unilatéral' : null].filter((p): p is string => !!p);

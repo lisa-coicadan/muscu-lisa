@@ -20,7 +20,7 @@ interface Props {
   focusDate?: string | null;
   /** Séance du record affiché en haut de la fiche : sur fond vert. */
   recordDate?: string;
-  onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => void;
+  onUpdateSetVariant: (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => void;
 }
 
 const METHOD_LABEL = { cluster: 'Cluster', emom: 'EMOM', '531': '5/3/1' } as const;
@@ -40,7 +40,7 @@ const sessionTags = (sets: HistoryEntry[]) => {
       rep.unilateral && 'Unilatéral',
       method && METHOD_LABEL[method],
     ].filter((t): t is string => !!t),
-    equipment: rep.equipment ? EQUIPMENT_LABELS[rep.equipment] : null,
+    equipment: rep.otherMachine ? rep.machineLabel! : rep.equipment ? EQUIPMENT_LABELS[rep.equipment] : null,
   };
 };
 
@@ -81,7 +81,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
         const marked = sessions.filter(s => sets.some(set => set.sessionId === s.id) && (isWeakSession(s) || s.feelingReasons?.length));
         const isEditing = editingDate === date;
         // Une même date ne correspond normalement qu'à une séance ; groupé par sessionId par prudence.
-        const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => {
+        const patchAllSets = (patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => {
           const bySession = new Map<string, number[]>();
           sets.forEach(s => {
             if (s.sessionId === LIVE_SESSION_ID) return;
@@ -170,7 +170,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
                             <button
                               type="button"
                               aria-pressed={selected}
-                              onClick={() => { patchAllSets({ equipment: value === '' ? undefined : value as ExerciseEquipment }); setEditingDate(null); }}
+                              onClick={() => { if (!selected) patchAllSets({ equipment: value === '' ? undefined : value as ExerciseEquipment, otherMachine: undefined }); setEditingDate(null); }}
                               className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${selected ? 'text-accent-blue' : 'text-foreground'}`}
                             >
                               <span className="flex-1">{label}</span>
@@ -189,6 +189,17 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
                       />
                       Unilatéral
                     </label>
+                    {sets[0].machineLabel && (
+                      <label className="flex min-h-11 items-center gap-2 border-t border-border/60 px-3 text-sm text-foreground">
+                        <input
+                          type="checkbox"
+                          checked={!!sets[0].otherMachine}
+                          onChange={e => patchAllSets({ otherMachine: e.target.checked || undefined })}
+                          className="h-4 w-4 accent-accent-blue"
+                        />
+                        {sets[0].machineLabel} que d’habitude
+                      </label>
+                    )}
                   </PopoverContent>
                 </Popover>
               )}

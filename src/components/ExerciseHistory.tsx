@@ -3,7 +3,8 @@ import PreciseEquipment from './PreciseEquipment';
 import { equipmentKind } from '@/lib/equipment';
 import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
-import { splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
+import { machineCanDiffer } from '@/lib/otherMachine';
+import { otherMachineLabel, splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
@@ -98,6 +99,8 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           supersetGroupId: s.supersetGroupId,
           equipment: s.equipment,
           unilateral: s.unilateral,
+          otherMachine: s.otherMachine,
+          machineLabel: s.otherMachine || machineCanDiffer(s) ? otherMachineLabel(s) : undefined,
         });
       });
     };
@@ -124,7 +127,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Warm-up sets are excluded from the record itself (a ramp-up rep shouldn't out-PR a
   // genuine top set) even though they still show up, badged, in the raw list below.
   const overallPRSet = useMemo(() => {
-    const all = variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed);
+    const all = variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.otherMachine);
     return all.length > 0 ? all.reduce((best, h) => (h.e1rm > best.e1rm ? h : best), all[0]) : null;
   }, [variantGroups]);
   const overallPR = overallPRSet?.e1rm ?? 0;
@@ -190,7 +193,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Retroactive unilatéral/équipement edit for a specific PAST set — patches only that one
   // SetLog (identified by sessionId + its position in session.sets), never the exercise
   // template or any other session.
-  const updateSetVariant = (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean }) => {
+  const updateSetVariant = (sessionId: string, setIndexes: number[], patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => {
     const sessions = data.sessions.map(s => {
       if (s.id !== sessionId) return s;
       return { ...s, sets: s.sets.map((set, i) => setIndexes.includes(i) ? { ...set, ...patch } : set) };
@@ -207,7 +210,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   const keyOf = (g: VariantGroup) => g.label ?? '__default__';
   // La variante la plus loggée d'abord ; une seule à la fois, jamais de conversion entre équipements.
-  const sortedGroups = useMemo(() => [...variantGroups].sort((a, b) => b.history.length - a.history.length), [variantGroups]);
+  const sortedGroups = useMemo(() => [...variantGroups].sort((a, b) => Number(!!a.history[0].otherMachine) - Number(!!b.history[0].otherMachine) || b.history.length - a.history.length), [variantGroups]);
   const shownGroup = sortedGroups.find(g => keyOf(g) === variantKey) ?? sortedGroups[0];
   const groupRecord = (g: VariantGroup) => Math.max(0, ...g.history.filter(h => !h.isWarmup && !h.failed).map(h => h.e1rm));
 
@@ -222,7 +225,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // Le tonnage n'a de sens que si le volume n'est pas imposé par un programme qui le fait varier
   // exprès (5/3/1 : semaine lourde, deload...) : les séries en 5/3/1 n'y comptent pas, les autres oui.
   const volumeTrend = useMemo(
-    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.in531).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
+    () => tonnageTrend(variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.otherMachine && !h.in531).map(h => ({ date: h.date, tonnage: h.tonnage })), today),
     [variantGroups, today]
   );
 

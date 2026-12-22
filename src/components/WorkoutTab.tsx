@@ -11,9 +11,10 @@ import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovem
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
+import { becomesUsual, lastOnOtherMachine, machineCanDiffer, machineNoun, makeUsual, sameMachineKind, unusualLoad, type UnusualLoad } from '@/lib/otherMachine';
 import { suggestLoad } from '@/lib/suggestion';
 import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, refreshDrops, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
-import { isBodyweightOptionalExercise, bodyweightTonnageFraction, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
+import { isBodyweightOptionalExercise, bodyweightTonnageFraction, otherMachineLabel, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { getDropSetConfig } from '@/lib/dropset';
 import { cardioHasPace, cardioAsksDistance } from '@/lib/cardio';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
@@ -317,6 +318,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [bodyweightEdited, setBodyweightEdited] = useState(false);
   const [showSavedCheck, setShowSavedCheck] = useState(false);
   const [savedDetail, setSavedDetail] = useState('');
+  // « Autre machine » (true) ou « Même machine » (false), répondu pour cette séance ; sans réponse,
+  // c'est l'écart de charge qui décide (lib/otherMachine.ts).
+  const [machineChoices, setMachineChoices] = useState<Record<string, boolean>>({});
   // Which exercise's unilatéral/équipement popover is open — see tagOverrides above.
   // "1RM ?" confirmation on a genuine 1-rep set (Force-focus exercises only, see
   // isForceFocusExercise in strengthStandards.ts) — the checkbox below is the RPE 9-10
@@ -589,10 +593,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       ...(sessionCardio.length ? { cardio: sessionCardio } : {}),
       ...(Object.keys(methodOverrides).length ? { methodOverrides } : {}),
       ...(Object.keys(tagOverrides).length ? { tagOverrides } : {}),
+      ...(Object.keys(machineChoices).length ? { machineChoices } : {}),
       ...(keptTrueMaxes.length ? { trueMaxes: keptTrueMaxes } : {}),
     };
     onUpdateData({ draftSession: draft });
-  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, methodOverrides, tagOverrides, keptTrueMaxes, onUpdateData]);
+  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, methodOverrides, tagOverrides, machineChoices, keptTrueMaxes, onUpdateData]);
 
   const activeProgramId = data.activeProgramId ?? null;
   const activeTypes = data.workoutTypes.filter(t =>
@@ -668,6 +673,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // Les séries de travail d'un exercice reconstruites en cours de séance.
   // Série reprise qui avait été ratée ou non validée : dit au-dessus d'elle, tant qu'elle reste à faire.
   const renderLastTime = (name: string, position: number, index: number) => {
+    if (!free && onOtherMachine(sets[index].exerciseId)) return null;
     if (free) return repsMissing === index && !sets[index].reps ? <p role="alert" className="text-[11px] text-warning">Écris d’abord {sets[index].timed ? 'tes secondes' : 'tes reps'}</p> : null;
     const note = selectedType && lastPerformance(data.sessions, selectedType.id, name)?.notes[position];
     return note && !sets[index].completed ? <p className="text-[10px] text-warning">Dernière fois : {note}</p> : null;
@@ -719,9 +725,37 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setProgramUndo(null);
   };
 
+  // Exercices dont la charge du jour est radicalement différente de d'habitude. Pas pour une
+  // méthode (charges calculées depuis le Training Max) ni pendant un deload (charges allégées).
+  const unusual = useMemo(() => {
+    const out = new Map<string, UnusualLoad>();
+    const deload = getActiveDeload(data);
+    if (!selectedType || (deload && (free || deload.pendingWorkoutTypeIds.includes(selectedType.id)))) return out;
+    new Set(sets.map(s => s.exerciseId)).forEach(id => {
+      const template = selectedType.exercises.find(e => e.id === id);
+      const override = methodOverrides[id];
+      const method = override && override !== 'default' ? override !== 'none' : !!template?.method;
+      const found = method ? null : unusualLoad(freeSource, sets.filter(s => s.exerciseId === id));
+      if (found) out.set(id, found);
+    });
+    return out;
+  }, [sets, freeSource, selectedType, methodOverrides, free, data.deload]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Série par série : un matériel changé en cours d'exercice n'emporte pas les autres séries.
+  const isApart = (s: SetLog): boolean => {
+    const load = unusual.get(s.exerciseId);
+    if (!(machineChoices[s.exerciseId] ?? !!load)) return false;
+    return load ? sameMachineKind(s, load.set) : machineCanDiffer(s);
+  };
+  // Pour la carte : ce que porte la dernière série, donc le matériel affiché.
+  const liveSetOf = (exerciseId: string) => sets.filter(s => s.exerciseId === exerciseId).pop();
+  const onOtherMachine = (exerciseId: string): boolean => { const live = liveSetOf(exerciseId); return !!live && isApart(live); };
+  const chooseMachine = (exerciseId: string, other: boolean) => setMachineChoices(prev => ({ ...prev, [exerciseId]: other }));
+  const withMachine = (s: SetLog): SetLog => (isApart(s) ? { ...s, otherMachine: true } : s);
+  const topWeightOf = (own: SetLog[]) => Math.max(0, ...own.filter(s => !s.isWarmup && s.completed).map(s => s.weight));
+
   // Le conseil de charge d'un exercice, ou rien : seulement tant qu'il porte sur ce qui est affiché.
   const adviceFor = (ex: Exercise, name = ex.name) => {
-    if (!selectedType || getEffectiveMethod(ex) || getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return undefined;
+    if (!selectedType || onOtherMachine(ex.id) || getEffectiveMethod(ex) || getActiveDeload(data)?.pendingWorkoutTypeIds.includes(selectedType.id)) return undefined;
     const bodyWeight = resolveBodyWeightAtDate(data.bodyWeightLogs, selectedDate || localToday());
     const suggestion = suggestLoad(data.sessions, selectedType.id, { ...ex, name }, bodyWeight);
     const work = sets.filter(s => s.exerciseId === ex.id && !s.isWarmup && !s.dropSetStage && !s.isTestMax);
@@ -821,6 +855,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setStartTime(Date.now());
     setMethodOverrides({});
     setTagOverrides({});
+    setMachineChoices({});
     setTestDaySelected({});
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
@@ -1000,6 +1035,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setSelectedWeeks(draft.selectedWeeks || {});
     setExerciseDifficulty(draft.exerciseDifficulty || {});
     setMethodOverrides(draft.methodOverrides || {});
+    setMachineChoices(draft.machineChoices || {});
     setKeptTrueMaxes(draft.trueMaxes || []);
     // En séance libre, le matériel choisi n'existe que sur les séries.
     setTagOverrides(isFreeSession(draft)
@@ -1307,6 +1343,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const setFreeExercise = (exerciseId: string, tags: ExerciseTags) => {
     const { exerciseName, equipment, unilateral } = tags;
     const last = freeLast(tags);
+    setMachineChoices(prev => { const next = { ...prev }; delete next[exerciseId]; return next; });
     setTagOverrides(prev => ({ ...prev, [exerciseId]: { equipment, unilateral } }));
     setRenamingExerciseId(null);
     setSets(prev => {
@@ -1513,6 +1550,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // template's own default — never the sets[] fields above. Without also replacing
     // the override here, a real (non-temp) exercise's chip would keep showing the OLD
     // exercise's Réglages default (e.g. "poulie") no matter what the sets themselves say.
+    setMachineChoices(prev => { const next = { ...prev }; delete next[exerciseId]; return next; });
     setTagOverrides(prev => ({ ...prev, [exerciseId]: { equipment: detectedEquipment, unilateral: detectedUnilateral } }));
   };
 
@@ -1591,6 +1629,40 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const applyTmUpdate = () => answerTmPrompt(true);
   const keepTmPrompt = () => (tmUpdatePrompt?.reason === 'failedSet' ? answerTmPrompt(false) : dismissTmPrompt());
 
+  // Charge radicalement différente : mise à part sans attendre de réponse. Tant qu'elle n'a pas
+  // répondu, une ligne le dit ; « Même machine » reste discret, c'est l'exception.
+  const renderOtherMachine = (exerciseId: string, name?: string) => {
+    const load = unusual.get(exerciseId);
+    if (!load || machineChoices[exerciseId] !== undefined) return null;
+    const noun = machineNoun(load.set);
+    const label = otherMachineLabel(load.set);
+    const kg = (n: number) => String(n).replace('.', ',');
+    // Un jour passé rempli après coup ne change pas la machine d'aujourd'hui.
+    const again = freeSource.length === data.sessions.length && becomesUsual(freeSource, load.set, load.weight);
+    const keep = () => {
+      onUpdateData({ sessions: makeUsual(data.sessions, load.set, load.weight) });
+      chooseMachine(exerciseId, false);
+    };
+    return (
+      <div role="group" aria-label={`${label}, ${load.set.exerciseName}`} className="mb-2 rounded-xl bg-accent-blue/10 px-3 pb-1 pt-2.5">
+        <p className="text-xs text-foreground">
+          {name && <strong className="font-semibold">{name} : </strong>}
+          {again
+            ? `3 fois de suite vers ${kg(load.weight)} kg. C’est ta nouvelle ${noun} habituelle ?`
+            : `${kg(load.weight)} kg au lieu de ${kg(load.usual)} : compté à part.`}
+        </p>
+        <div className="mt-2 flex items-center gap-2">
+          <button type="button" onClick={() => (again ? keep() : chooseMachine(exerciseId, true))} className="min-h-11 flex-1 rounded-lg bg-accent-blue px-3 text-sm font-semibold text-background">
+            {again ? 'Oui, c’est la nouvelle' : `OK, ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+          </button>
+          <button type="button" onClick={() => chooseMachine(exerciseId, again)} className="min-h-11 shrink-0 px-2 text-xs text-muted-foreground">
+            {again ? 'Non' : `Même ${noun}`}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   // The tags actually in effect for this session — the session-only override if she set
   // one, otherwise the exercise's planned default from Réglages. Used both to display the
   // current unilatéral/équipement state and to stamp every newly-created SetLog.
@@ -1607,6 +1679,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       const tags = { exerciseName: own[0].exerciseName, equipment: own[0].equipment, unilateral: own[0].unilateral, ...patch };
       if (freeLast(tags)) { setFreeExercise(ex.id, tags); return; }
     }
+    // Un autre matériel change la question : la réponse d'avant ne vaut plus.
+    if ('equipment' in patch) setMachineChoices(prev => { const next = { ...prev }; delete next[ex.id]; return next; });
     setTagOverrides(prev => ({
       ...prev,
       [ex.id]: { ...(prev[ex.id] ?? { equipment: ex.equipment, unilateral: ex.unilateral }), ...patch },
@@ -1965,7 +2039,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const renderTagChips = (ex: Exercise, className = '') => {
     const effective = getEffectiveTags(ex);
     const isOverridden = !!tagOverrides[ex.id];
-    if (!effective.unilateral && !effective.equipment) return null;
+    // Le nom du jour : l'exercice a pu être remplacé pour cette séance.
+    const own = { exerciseName: liveSetOf(ex.id)?.exerciseName ?? ex.name, ...effective };
+    const other = onOtherMachine(ex.id);
+    if (!effective.unilateral && !effective.equipment && !other) return null;
+    const equipmentLabel = other ? otherMachineLabel(own) : effective.equipment && EQUIPMENT_LABELS[effective.equipment];
     const chip = 'inline-flex min-h-9 items-center gap-1 rounded-full bg-secondary px-2.5 text-[10px] text-accent-blue';
     return (
       <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
@@ -1977,10 +2055,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                   <button type="button" className={chip} aria-label="Unilatéral, modifier">Unilatéral<ChevronDown size={10} aria-hidden="true" /></button>
                 </PopoverTrigger>
               )}
-              {effective.equipment && (
+              {equipmentLabel && (
                 <PopoverTrigger asChild>
-                  <button type="button" className={chip} aria-label={`Matériel : ${EQUIPMENT_LABELS[effective.equipment]}, modifier`}>
-                    {EQUIPMENT_LABELS[effective.equipment]}<ChevronDown size={10} aria-hidden="true" />
+                  <button type="button" className={chip} aria-label={`Matériel : ${equipmentLabel}, modifier`}>
+                    {equipmentLabel}<ChevronDown size={10} aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
               )}
@@ -2019,6 +2097,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 {effective.unilateral && <Check size={12} />}
               </span>
             </button>
+            {machineCanDiffer(own) && (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={other}
+                onClick={() => chooseMachine(ex.id, !other)}
+                className={`flex min-h-11 w-full items-center gap-2 border-t border-border/70 px-3 text-left text-sm ${other ? 'text-accent-blue' : 'text-foreground'}`}
+              >
+                <span className="flex-1">{otherMachineLabel(own)} que d’habitude</span>
+                <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded border ${other ? 'border-accent-blue bg-accent-blue/20' : 'border-muted-foreground/60'}`}>
+                  {other && <Check size={12} />}
+                </span>
+              </button>
+            )}
             {isOverridden && !free && (
               <button type="button" onClick={() => keepTags(ex)} className="min-h-11 w-full border-t border-border/70 px-3 text-left text-sm text-accent-blue">
                 Garder pour les prochaines fois
@@ -2334,7 +2426,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         top={top}
         value={value}
         // Seulement une fois la note posée, pour ne pas l'influencer.
-        comparison={value === undefined ? null : compareEffort(value, findPreviousEffort(data.sessions, name, top.weight, top.reps), today)}
+        comparison={value === undefined || onOtherMachine(exerciseId) ? null : compareEffort(value, findPreviousEffort(data.sessions, name, top.weight, top.reps), today)}
         onPick={picked => {
           setExerciseDifficulty(prev => ({ ...prev, [exerciseId]: picked }));
           setSets(prev => prev.map((set, i) => {
@@ -2402,7 +2494,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
     // Chaque série garde la méthode réellement suivie (« Normal » compris) : l'historique ne la
     // déduit plus des Réglages d'aujourd'hui.
-    const finalSets = (free ? freeSetsToSave(sets) : sets).map(withMethodUsed);
+    const finalSets = (free ? freeSetsToSave(sets) : sets).map(withMethodUsed).map(withMachine);
 
     const sessionDate = selectedDate || localToday();
 
@@ -2532,6 +2624,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     resetTestTargets();
     setMethodOverrides({});
     setTagOverrides({});
+    setMachineChoices({});
     setTestDaySelected({});
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
@@ -2634,7 +2727,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           liveSession={selectedType ? {
             date: selectedDate || localToday(),
             // Avec la méthode choisie pour aujourd'hui, sinon la fiche compterait celle des Réglages.
-            sets: sets.map(withMethodUsed),
+            sets: sets.map(withMethodUsed).map(withMachine),
             exerciseDifficulty,
           } : undefined}
         />
@@ -3377,6 +3470,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     resetTestTargets();
     setMethodOverrides({});
     setTagOverrides({});
+    setMachineChoices({});
     setTestDaySelected({});
     setRenamingExerciseId(null);
     setDropSetPickerFor(null);
@@ -4135,7 +4229,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 {/* Pastilles une seule fois par exercice (A et B), plus répétées dans chaque série. */}
                 {(templateAEx || templateBEx) && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
-                    {[{ r: 'A', ex: templateAEx }, { r: 'B', ex: templateBEx }].map(({ r, ex }) => ex && (getEffectiveTags(ex).unilateral || getEffectiveTags(ex).equipment) && (
+                    {[{ r: 'A', ex: templateAEx }, { r: 'B', ex: templateBEx }].map(({ r, ex }) => ex && (getEffectiveTags(ex).unilateral || getEffectiveTags(ex).equipment || onOtherMachine(ex.id)) && (
                       <div key={r} className="flex items-center gap-1.5">
                         <span className="text-[10px] font-bold text-muted-foreground">{r}</span>
                         {renderTagChips(ex)}
@@ -4143,6 +4237,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     ))}
                   </div>
                 )}
+                {renderOtherMachine(block.aId, block.aName)}
+                {renderOtherMachine(block.bId, block.bName)}
 
                 <div className="space-y-2">
                   {block.series.map((serie, localIdx, rounds) => {
@@ -4316,8 +4412,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           const isTestMaxActive = exerciseSets.some(s => sets[s.globalIdx].isTestMax);
           const variantKey = comparisonKey(sets[exerciseSets[0].globalIdx]);
           // Séance libre : la même dernière fois que celle qui a rempli la charge.
-          const lastPerf = free ? freeLast(sets[exerciseSets[0].globalIdx])?.best : getLastPerformance(name, variantKey);
-          const absRecord = getAbsoluteRecord(name, variantKey);
+          const other = onOtherMachine(exerciseId);
+          const lastPerf = other ? lastOnOtherMachine(freeSource, liveSetOf(exerciseId)!, topWeightOf(exerciseSets.map(e => sets[e.globalIdx])))
+            : free ? freeLast(sets[exerciseSets[0].globalIdx])?.best : getLastPerformance(name, variantKey);
+          const absRecord = other ? null : getAbsoluteRecord(name, variantKey);
           const isTemp = exerciseId.startsWith('temp-');
           const methodEx = methodConfigMap.get(exerciseId);
           // Reminder notes persist on the WorkoutType template — a temp exercise (added
@@ -4474,6 +4572,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
               {free && (() => {
                 const own = exerciseSets.map(e => sets[e.globalIdx]);
+                if (other) return null;
                 const last = freeLast(own[0]);
                 if (last) return <p className="mb-1 text-[11px] text-foreground/80">Dernière fois : {new Date(`${last.date}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, {last.typeName}</p>;
                 // Exercice inconnu : elle dit s'il se compte en répétitions ou en secondes.
@@ -4506,6 +4605,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                   </div>
                 );
               })()}
+
+              {renderOtherMachine(exerciseId)}
 
               <div className="space-y-2">
                 {(() => {
