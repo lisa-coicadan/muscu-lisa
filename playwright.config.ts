@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { FAUX_COMPTE_URL } from './e2e/fauxCompte';
 
 // Parcours dans un navigateur, sur la version construite. Port à part pour ne pas gêner
 // un serveur déjà lancé. CHROME_EXE : un navigateur Chromium déjà installé sur la machine.
@@ -22,6 +23,8 @@ export default defineConfig({
   },
   webServer: {
     command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${PORT} --strictPort`,
+    // Comptes ouverts comme en production, mais sur une adresse qui n'existe pas : jamais une vraie base.
+    env: { VITE_SUPABASE_URL: FAUX_COMPTE_URL, VITE_SUPABASE_PUBLISHABLE_KEY: 'cle-fictive' },
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 240_000,
