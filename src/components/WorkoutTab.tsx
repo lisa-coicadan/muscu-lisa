@@ -2254,7 +2254,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
   // Les pastilles « Unilatéral » / matériel se touchent pour corriger pour CETTE séance : le
   // menu s'ouvre sur la pastille (même geste que dans la fiche exercice).
-  const renderTagChips = (ex: Exercise, className = '') => {
+  // `paired` (colonne d'un superset) : une seule pastille, « Unilatéral · Haltères », et les disques à côté.
+  const renderTagChips = (ex: Exercise, className = '', paired = false, tool?: ReactNode) => {
     const effective = getEffectiveTags(ex);
     const isOverridden = !!tagOverrides[ex.id];
     // Le nom du jour : l'exercice a pu être remplacé pour cette séance.
@@ -2263,18 +2264,20 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const equipmentLabel = other ? otherMachineLabel(own) : effective.equipment ? EQUIPMENT_LABELS[effective.equipment] : effective.unilateral ? undefined : 'Matériel';
     return (
       <div className={`flex items-center gap-1.5 flex-wrap ${className}`}>
+        <div className={paired ? 'flex max-w-full min-w-0 items-center' : 'contents'}>
         <Popover modal>
           <PopoverAnchor asChild>
-            <span className="inline-flex flex-wrap items-center gap-1.5">
-              {effective.unilateral && (
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+              {effective.unilateral && !(paired && equipmentLabel) && (
                 <PopoverTrigger asChild>
                   <CardChip aria-label="Unilatéral, modifier">Unilatéral<ChevronDown size={12} aria-hidden="true" /></CardChip>
                 </PopoverTrigger>
               )}
               {equipmentLabel && (
                 <PopoverTrigger asChild>
-                  <CardChip aria-label={equipmentLabel === 'Matériel' ? `Matériel de ${ex.name}, choisir` : `Matériel : ${equipmentLabel}, modifier`}>
-                    {equipmentLabel}<ChevronDown size={12} aria-hidden="true" />
+                  <CardChip aria-label={equipmentLabel === 'Matériel' ? `Matériel de ${ex.name}, choisir` : `Matériel : ${equipmentLabel}${paired && effective.unilateral ? ', unilatéral' : ''}, modifier`}>
+                    {/* Raccourci quand les disques prennent la place d'à côté. */}
+                    <span className="truncate">{paired && effective.unilateral ? `${tool ? 'Unilat.' : 'Unilatéral'} · ` : ''}{equipmentLabel}</span><ChevronDown size={12} aria-hidden="true" />
                   </CardChip>
                 </PopoverTrigger>
               )}
@@ -2320,8 +2323,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             )}
           </PopoverContent>
         </Popover>
+        {tool && <span className="-ml-1 -mr-2.5 shrink-0">{tool}</span>}
+        </div>
         {isOverridden && !free && (
-          <span className="text-[9px] text-muted-foreground">(pour cette séance)</span>
+          <span className={`text-[9px] text-muted-foreground ${paired ? '-mt-2 w-full text-center' : ''}`}>(pour cette séance)</span>
         )}
       </div>
     );
@@ -4565,11 +4570,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     </CardChip>
                   </div>
                 </ExerciseMenu>
-                <div className="mb-1 grid grid-cols-2 gap-3 px-2.5">
+                <div className="mb-2 grid grid-cols-2">
                   {[{ id: block.aId, name: block.aName, ex: templateAEx }, { id: block.bId, name: block.bName, ex: templateBEx }].map(({ id, name, ex }, column) => {
                     const rpe = ex && forceRpeSummary(ex);
                     return (
-                      <div key={id} role="group" aria-label={name} className={`min-w-0 ${column ? SECOND_COLUMN : ''}`}>
+                      <div key={id} role="group" aria-label={name} className={`flex min-w-0 flex-col items-center px-0.5 ${column ? 'border-l border-border' : ''}`}>
                         {renamingExerciseId === id ? (
                           <input
                             autoFocus
@@ -4577,13 +4582,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                             onChange={e => setRenameValue(e.target.value)}
                             onBlur={() => { updateExerciseName(id, renameValue.trim() || name); setRenamingExerciseId(null); }}
                             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-                            className="min-h-11 w-full min-w-0 border-b border-accent-blue/60 bg-transparent text-sm font-semibold text-foreground outline-none"
+                            className="min-h-11 w-full min-w-0 border-b border-accent-blue/60 bg-transparent text-center text-sm font-semibold text-foreground outline-none"
                             placeholder="Nom de l'exercice"
                           />
                         ) : (
                           <button
                             onClick={() => { setRenamingExerciseId(id); setRenameValue(name); }}
-                            className="flex min-h-11 w-full min-w-0 items-center gap-1 text-left text-sm font-semibold text-foreground transition-colors active:text-accent-blue"
+                            className="flex min-h-11 w-full min-w-0 items-center justify-center gap-1 text-center text-sm font-semibold text-foreground transition-colors active:text-accent-blue"
                             title="Renommer pour cette séance"
                           >
                             <span className="line-clamp-2 leading-tight">{name}</span>
@@ -4592,10 +4597,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         )}
                         {rpe && <p className="font-mono text-[11px]" style={{ color: rpe.color }}>{rpe.text}</p>}
                         {historyChip(name)}
-                        <div className="flex flex-wrap items-center">
-                          {ex && renderTagChips(ex)}
-                          {plateTool({ id, name, equipment: ex ? getEffectiveTags(ex).equipment : undefined })}
-                        </div>
+                        {ex ? renderTagChips(ex, '-mt-1.5 max-w-full justify-center', true, plateTool({ id, name, equipment: getEffectiveTags(ex).equipment })) : plateTool({ id, name })}
                       </div>
                     );
                   })}
