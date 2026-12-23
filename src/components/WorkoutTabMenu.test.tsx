@@ -11,7 +11,9 @@ const start = (exercises: Exercise[]) => {
   return onUpdateData;
 };
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const query = (name: string | RegExp) => screen.queryByRole('button', { name });
+const query = (name: string | RegExp) => screen.queryByRole('button', { name }) ?? screen.queryByRole('switch', { name });
+const flip = (name: string) => fireEvent.click(screen.getByRole('switch', { name }));
+const closeMenu = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
 const curl: Exercise = { id: 'ex1', name: 'Curl pupitre', sets: 2, reps: 10 };
 const rows: Exercise = { id: 'ex2', name: 'Rowing poulie', sets: 2, reps: 10 };
@@ -22,8 +24,8 @@ const MOVED = [
   'Lier avec Rowing poulie',
   'Unilatéral pour Curl pupitre',
 ];
-const material = (name: string) => screen.queryByLabelText(`Matériel de ${name}`) as HTMLSelectElement | null;
-const pick = (name: string, value: string) => fireEvent.change(material(name)!, { target: { value } });
+const material = (name: string) => query(new RegExp(`^Matériel de ${name} :`));
+const pick = (name: string, label: string) => { fireEvent.click(material(name)!); click(label); };
 
 describe("menu ⋯ de la carte d'exercice en séance", () => {
   it('range les réglages et actions, et laisse la poignée, l\'historique, la note et le renommage visibles', () => {
@@ -61,7 +63,7 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
   it('« Garder » enregistre le matériel choisi pour les prochaines séances', () => {
     const update = start([curl]);
     click('Options de Curl pupitre');
-    pick('Curl pupitre', 'elastique');
+    pick('Curl pupitre', 'Élastique');
     click('Garder pour les prochaines fois');
     const saved = update.mock.calls.map(c => c[0]).reverse().find(c => c.workoutTypes)?.workoutTypes[0].exercises[0];
     expect(saved?.equipment).toBe('elastique');
@@ -70,24 +72,25 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
   it('règle le matériel et l’unilatéral dans le pop-up, qui reste ouvert', () => {
     start([curl]);
     click('Options de Curl pupitre');
-    pick('Curl pupitre', 'halteres');
-    click('Unilatéral pour Curl pupitre');
-    expect(material('Curl pupitre')!.value).toBe('halteres');
-    expect(query('Unilatéral pour Curl pupitre')).toHaveAttribute('aria-pressed', 'true');
+    pick('Curl pupitre', 'Haltères');
+    flip('Unilatéral pour Curl pupitre');
+    expect(material('Curl pupitre')).toHaveTextContent('Haltères');
+    expect(query('Unilatéral pour Curl pupitre')).toBeChecked();
     expect(screen.getByText('(pour cette séance)')).toBeInTheDocument();
 
     // « Non précisé » le retire ; le réglage par défaut se retrouve d'un toucher.
-    pick('Curl pupitre', '');
-    expect(material('Curl pupitre')!.value).toBe('');
+    pick('Curl pupitre', 'Non précisé');
+    expect(material('Curl pupitre')).toHaveTextContent('Choisir');
     click('Revenir au réglage par défaut');
-    expect(query('Unilatéral pour Curl pupitre')).toHaveAttribute('aria-pressed', 'false');
+    expect(query('Unilatéral pour Curl pupitre')).not.toBeChecked();
   });
 
   it('« Drop set » montre « + Drop set » sous chaque série, comme avant', () => {
     start([curl]);
     click('Options de Curl pupitre');
     expect(query(/^Drop set après/)).not.toBeInTheDocument();
-    click('Activer le mode drop set pour cet exercice');
+    flip('Activer le mode drop set pour cet exercice');
+    closeMenu();
     const plus = screen.getAllByRole('button', { name: /\+ Drop set/ });
     expect(plus).toHaveLength(curl.sets);
     fireEvent.click(plus[1]);
@@ -115,10 +118,15 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
   it('propose les six matériels dans un menu déroulant, à part de l’unilatéral', () => {
     start([curl]);
     click('Options de Curl pupitre');
-    const select = material('Curl pupitre')!;
-    expect([...select.options].map(o => o.textContent)).toEqual(['Non précisé', 'Barre', 'Haltères', 'Machine', 'Smith', 'Poulie', 'Élastique']);
-    expect(select).toHaveClass('min-h-11');
-    expect(select).not.toContainElement(query('Unilatéral pour Curl pupitre'));
+    // Rien de déroulé à l'ouverture de « ⋯ » : seulement quand on touche la ligne.
+    const choices = ['Non précisé', 'Barre', 'Haltères', 'Machine', 'Smith', 'Poulie', 'Élastique'];
+    choices.forEach(label => expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument());
+    expect(document.querySelector('select')).toBeNull();
+    expect(material('Curl pupitre')).toHaveClass('min-h-11');
+    fireEvent.click(material('Curl pupitre')!);
+    const list = screen.getByRole('button', { name: 'Barre' }).closest('ul')!;
+    expect([...list.querySelectorAll('button')].map(o => o.textContent)).toEqual(choices);
+    expect(list).not.toContainElement(query('Unilatéral pour Curl pupitre'));
   });
 
   it('existe aussi sur une carte Cluster, sans Drop set ni Lier', () => {
@@ -148,8 +156,28 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
       expect(query(name)).toBeInTheDocument(),
     );
     expect(material('Rowing poulie')).toBeInTheDocument();
-    click('Activer le mode drop set pour ce superset');
+    flip('Activer le mode drop set pour ce superset');
+    closeMenu();
     fireEvent.click(screen.getAllByRole('button', { name: /\+ Drop set/ })[1]);
     expect(screen.getByText('Drop 1')).toBeInTheDocument();
+  });
+
+  it('superset : les noms tout en haut, puis un historique par exercice, à son nom', () => {
+    start([curl, rows]);
+    click('Options de Curl pupitre');
+    click('Lier avec Rowing poulie');
+    const header = query('Options du superset Curl pupitre + Rowing poulie')!.parentElement!.parentElement!;
+    ['Curl pupitre', 'Rowing poulie', 'Délier'].forEach(text => expect(header).toHaveTextContent(text));
+    expect(header).toHaveTextContent('2 séries');
+    expect(query('Historique de Curl pupitre')).toHaveTextContent('Historique Curl pupitre');
+    expect(query('Historique de Rowing poulie')).toHaveTextContent('Historique Rowing poulie');
+    expect(header.compareDocumentPosition(query('Historique de Curl pupitre')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('range la poubelle d’une série juste avant sa coche', () => {
+    start([curl]);
+    const bin = query('Supprimer Série 1')!;
+    expect(bin).toHaveClass('ml-auto');
+    expect(bin.nextElementSibling).toBe(query('Valider Série 1'));
   });
 });

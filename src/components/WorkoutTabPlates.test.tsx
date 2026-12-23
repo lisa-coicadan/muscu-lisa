@@ -17,6 +17,7 @@ describe('calculateur de disques en séance', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Disques à mettre, Développé couché' }));
     const dialog = () => screen.getByRole('dialog', { name: 'Disques à mettre' });
     expect(screen.getByRole('img', { name: 'Barre chargée de 20 et 5 kg de chaque côté' })).toBeInTheDocument();
+    expect(dialog().parentElement).toHaveClass('items-center', 'justify-center'); // au milieu de l'écran
     expect(dialog()).not.toHaveTextContent(/de chaque côté|kg \+/i);
     expect(screen.queryByRole('button', { name: /barre de/i })).not.toBeInTheDocument();
 

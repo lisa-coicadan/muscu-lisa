@@ -1,9 +1,40 @@
-import { ChangeEvent, FocusEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, Component, createRef, FocusEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
 
 /** Hauteur occupée en bas : la bulle du chrono se pose au-dessus (voir RestTimer). */
 const HEIGHT_VAR = '--session-dock';
 const REST_BOTTOM = 'calc(env(safe-area-inset-bottom, 0px) + 72px)';
+
+/** Glisser d'au moins cette distance (px), ou d'un petit coup sec, baisse le bas de l'écran. */
+const CLOSE_AFTER = 70;
+const FLICK = 0.5; // px par ms
+const SLIDE_MS = 320;
+const SLIDE_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// Les séries défilent de droite à gauche : celle d'avant sort à gauche, la suivante arrive.
+class SlideStage extends Component<{ slideKey: string; children: ReactNode }> {
+  private node = createRef<HTMLDivElement>();
+  getSnapshotBeforeUpdate(prev: { slideKey: string }) {
+    const node = this.node.current;
+    return prev.slideKey !== this.props.slideKey && node?.animate && !reducedMotion() ? node.cloneNode(true) as HTMLElement : null;
+  }
+  componentDidUpdate(_: unknown, __: unknown, leaving: HTMLElement | null) {
+    const node = this.node.current;
+    if (!leaving || !node) return;
+    leaving.setAttribute('aria-hidden', 'true');
+    leaving.setAttribute('inert', '');
+    Object.assign(leaving.style, { position: 'absolute', inset: '0 0 auto 0', pointerEvents: 'none' });
+    node.parentElement?.append(leaving);
+    const timing = { duration: SLIDE_MS, easing: SLIDE_EASING };
+    const out = leaving.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(-104%)', opacity: 0.4 }], timing);
+    out.onfinish = out.oncancel = () => leaving.remove();
+    node.animate([{ transform: 'translateX(104%)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], timing);
+  }
+  render() {
+    return <div className="relative overflow-x-clip"><div ref={this.node}>{this.props.children}</div></div>;
+  }
+}
 
 interface SessionDockProps {
   open: boolean;
@@ -11,13 +42,15 @@ interface SessionDockProps {
   /** « Série en cours », ou « Minute en cours » en EMOM. */
   title: string;
   header: ReactNode;
+  /** Ce qui est affiché (série 2, repos…) : en changer fait défiler le milieu. */
+  slideKey: string;
   children: ReactNode;
   footer: ReactNode;
 }
 
 // Le bas de l'écran de séance : la série à faire, à portée du pouce. Posé par-dessus la liste,
 // qu'il ne change jamais ; baissé, il ne reste que son bouton pour le remonter.
-const SessionDock = ({ open, onOpenChange, title, header, children, footer }: SessionDockProps) => {
+const SessionDock = ({ open, onOpenChange, title, header, slideKey, children, footer }: SessionDockProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const [keyboard, setKeyboard] = useState(0);
 
@@ -47,6 +80,65 @@ const SessionDock = ({ open, onOpenChange, title, header, children, footer }: Se
     };
   }, []);
 
+  // Glisser vers le bas pour le baisser : il suit le doigt, puis part ou revient. Écouteurs
+  // natifs : React ne permet pas de retenir le défilement de la page depuis onTouchMove.
+  const [drag, setDrag] = useState<{ y: number; held: boolean }>({ y: 0, held: false });
+  const section = useRef<HTMLElement>(null);
+  const middle = useRef<HTMLDivElement>(null);
+  const change = useRef(onOpenChange);
+  change.current = onOpenChange;
+  useEffect(() => {
+    const node = section.current;
+    if (!open || !node) return;
+    setDrag({ y: 0, held: false });
+    let from: { x: number; y: number } | null = null;
+    let last = { y: 0, t: 0, speed: 0 };
+    let held = false;
+    let leaving: ReturnType<typeof setTimeout>;
+    const start = (e: TouchEvent) => {
+      const target = e.target as Element;
+      const touch = e.touches[0];
+      const body = middle.current;
+      // Le curseur du RPE et un milieu qui défile gardent leur propre geste.
+      const scrolls = !!body && body.contains(target) && body.scrollHeight > body.clientHeight + 1;
+      held = false;
+      from = e.touches.length > 1 || scrolls || target.closest('input[type="range"]') ? null : { x: touch.clientX, y: touch.clientY };
+      last = { y: touch.clientY, t: e.timeStamp, speed: 0 };
+    };
+    const move = (e: TouchEvent) => {
+      if (!from) return;
+      const touch = e.touches[0];
+      const dy = touch.clientY - from.y;
+      if (e.cancelable) e.preventDefault(); // la liste dessous ne défile pas
+      if (!held && (dy < 8 || dy < Math.abs(touch.clientX - from.x))) return;
+      held = true;
+      const dt = e.timeStamp - last.t;
+      last = { y: touch.clientY, t: e.timeStamp, speed: dt > 0 ? (touch.clientY - last.y) / dt : last.speed };
+      setDrag({ y: Math.max(0, dy), held: true });
+    };
+    const end = (e: TouchEvent) => {
+      if (!from || !held) { from = null; return; }
+      const dy = last.y - from.y;
+      from = null;
+      held = false;
+      if (e.type === 'touchend' && (dy > CLOSE_AFTER || (dy > 20 && last.speed > FLICK))) {
+        setDrag({ y: node.offsetHeight + 40, held: false });
+        leaving = setTimeout(() => change.current(false), reducedMotion() ? 0 : 200);
+      } else setDrag({ y: 0, held: false });
+    };
+    node.addEventListener('touchstart', start, { passive: true });
+    node.addEventListener('touchmove', move, { passive: false });
+    node.addEventListener('touchend', end);
+    node.addEventListener('touchcancel', end);
+    return () => {
+      clearTimeout(leaving);
+      node.removeEventListener('touchstart', start);
+      node.removeEventListener('touchmove', move);
+      node.removeEventListener('touchend', end);
+      node.removeEventListener('touchcancel', end);
+    };
+  }, [open]);
+
   const typing = keyboard > 100;
   return (
     <div
@@ -56,7 +148,17 @@ const SessionDock = ({ open, onOpenChange, title, header, children, footer }: Se
       style={{ bottom: typing ? keyboard + 8 : REST_BOTTOM }}
     >
       {open ? (
-        <section aria-label={title} className="session-dock pointer-events-auto flex max-h-[calc(100dvh-12rem)] flex-col px-3 pb-2 pt-2" style={typing ? { maxHeight: `calc(100dvh - ${keyboard + 24}px - env(safe-area-inset-top, 0px))` } : undefined}>
+        <section
+          ref={section}
+          aria-label={title}
+          className="session-dock pointer-events-auto flex max-h-[calc(100dvh-12rem)] flex-col px-3 pb-2 pt-1.5"
+          style={{
+            ...(typing && { maxHeight: `calc(100dvh - ${keyboard + 24}px - env(safe-area-inset-top, 0px))` }),
+            transform: drag.y ? `translateY(${drag.y}px)` : undefined,
+            transition: drag.held ? 'none' : 'transform 0.2s ease-out',
+          }}
+        >
+          <div aria-hidden className="mx-auto h-1 w-9 shrink-0 rounded-full bg-foreground/25" />
           <div className="flex min-h-11 shrink-0 items-center gap-1 pb-1">
             {header}
             <button
@@ -69,7 +171,7 @@ const SessionDock = ({ open, onOpenChange, title, header, children, footer }: Se
             </button>
           </div>
           {/* Superset noté au RPE sur un petit écran : seul le milieu défile, jamais « Valider ». */}
-          <div className="min-h-0 overflow-y-auto overscroll-contain">{children}</div>
+          <div ref={middle} className="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain"><SlideStage slideKey={slideKey}>{children}</SlideStage></div>
           <div className="shrink-0">{footer}</div>
         </section>
       ) : (

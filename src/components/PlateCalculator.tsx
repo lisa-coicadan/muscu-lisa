@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { BAR_KG, balancedRows, platesPerSide } from '@/lib/plates';
 
 export interface PlateTarget {
@@ -83,14 +84,14 @@ const PlateCalculator = ({ targets }: { targets: PlateTarget[] }) => {
         <BarbellIcon />
       </button>
       {open && createPortal(
-        <div className="fixed inset-0 bg-black/55 z-50 flex touch-none items-end justify-center p-2 animate-fade-in" onClick={close}>
+        <div className="fixed inset-0 bg-black/55 z-50 flex touch-none items-center justify-center p-4 animate-fade-in" onClick={close}>
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Disques à mettre"
             tabIndex={-1}
             ref={el => { if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true }); }}
-            className="popup-card popup-sheet outline-none"
+            className="popup-card relative max-h-[88dvh] !max-w-[24rem] overflow-y-auto !pb-5 outline-none"
             style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: startY.current === null ? 'transform 0.2s ease-out' : 'none' }}
             onClick={e => e.stopPropagation()}
             onKeyDown={e => { if (e.key === 'Escape') close(); }}
@@ -99,9 +100,9 @@ const PlateCalculator = ({ targets }: { targets: PlateTarget[] }) => {
             onTouchEnd={release}
             onTouchCancel={release}
           >
-            <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/25" />
-            {/* Pour les lecteurs d'écran, qui ne peuvent pas glisser. */}
-            <button type="button" onClick={close} className="sr-only">Fermer</button>
+            <button type="button" onClick={close} aria-label="Fermer" className="touch-target absolute right-2 top-2 inline-flex items-center justify-center rounded-full text-muted-foreground">
+              <X size={20} aria-hidden />
+            </button>
             <h3 className="text-center text-4xl font-extrabold tracking-tight">{kg(weight)} <span className="text-lg text-muted-foreground">kg</span></h3>
             <p className="popup-text">{target.name}</p>
             {targets.length > 1 && (

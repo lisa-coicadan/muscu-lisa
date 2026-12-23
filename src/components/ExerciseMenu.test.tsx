@@ -43,8 +43,15 @@ describe('ExerciseMenu — actions secondaires rangées dans « ⋯ »', () => {
   it("n'annonce comme bascule que les actions qui s'activent et se désactivent", () => {
     render(<ExerciseMenu label="Options de Dips lestés" actions={actions({ toggle: true, active: true })} />);
     fireEvent.click(toggle());
-    expect(screen.getByRole('button', { name: 'Activer le mode drop set pour cet exercice' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('switch', { name: 'Activer le mode drop set pour cet exercice' })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Note' })).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('s’ouvre sans activer aucun réglage, et entoure « ⋯ » d’un rond bleu', () => {
+    render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
+    fireEvent.click(toggle());
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    expect(screen.getByRole('button', { name: 'Options de Dips lestés', hidden: true })).toHaveClass('rounded-full', 'data-[state=open]:bg-accent-blue/15');
   });
 
   it('flotte par-dessus la carte : la liste est rendue hors du flux, rien ne se décale', () => {

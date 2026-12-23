@@ -1,6 +1,7 @@
-import { ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import SwitchRow from './SwitchRow';
 import { MenuPlacement, menuPlacement } from '@/lib/menuPlacement';
 
 export interface ExerciseMenuAction {
@@ -14,7 +15,7 @@ export interface ExerciseMenuAction {
   active?: boolean;
   /** Réglage déjà visible sur la carte (la note) : pas de point sur « ⋯ ». */
   shownOnCard?: boolean;
-  /** L'action s'active et se désactive (drop set, panneau) : annoncée comme une bascule. */
+  /** L'action s'allume et s'éteint (drop set) : un interrupteur, qui laisse le pop-up ouvert. */
   toggle?: boolean;
   /** Valeur à garder visible menu fermé, ex. « RPE 7/10 ». */
   detail?: string;
@@ -62,6 +63,15 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
     const next = menuPlacement(trigger.current.getBoundingClientRect(), content.scrollHeight + borders, window.innerHeight);
     setPlacement(prev => (prev && prev.side === next.side && prev.offset === next.offset && prev.maxHeight === next.maxHeight ? prev : next));
   });
+  // Le contenu peut aussi s'allonger tout seul (la liste du matériel) : on remesure.
+  const [, remeasure] = useState(0);
+  const [inner, setInner] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!inner || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => remeasure(n => n + 1));
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [inner]);
   const hasActive = actions.some(a => a.active && !a.shownOnCard);
   const details = actions.map(a => a.detail).filter(Boolean);
 
@@ -69,19 +79,20 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
     <ul className={className}>
       {list.map(action => (
         <li key={action.key}>
-          <button
+          {action.toggle ? (
+            <SwitchRow icon={action.icon} label={action.label} ariaLabel={action.ariaLabel} on={!!action.active} onToggle={action.onSelect} />
+          ) : <button
             type="button"
             onClick={() => { setOpen(false); action.onSelect(); }}
             className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${
               action.active ? 'text-accent-blue' : 'text-foreground'
             }`}
             aria-label={action.ariaLabel}
-            aria-pressed={action.toggle ? !!action.active : undefined}
           >
             {action.icon}
             <span className="flex-1">{action.label}</span>
             {action.detail && <span className="text-xs font-mono">{action.detail}</span>}
-          </button>
+          </button>}
         </li>
       ))}
     </ul>
@@ -105,7 +116,7 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
               <button
                 ref={trigger}
                 type="button"
-                className="touch-target relative inline-flex items-center justify-center rounded-lg text-muted-foreground active:text-foreground data-[state=open]:text-accent-blue"
+                className="touch-target relative inline-flex items-center justify-center rounded-full text-muted-foreground active:text-foreground data-[state=open]:bg-accent-blue/15 data-[state=open]:text-accent-blue"
                 aria-label={label}
               >
                 <MoreHorizontal size={20} />
@@ -121,11 +132,15 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
               collisionPadding={{ top: 96, bottom: 96, left: 16, right: 16 }}
               // Le choix ouvre souvent une fenêtre avec un champ : ne pas lui reprendre le focus.
               onCloseAutoFocus={e => e.preventDefault()}
+              // S'ouvrir ne touche aucun réglage : sur iPhone, un champ actif déroulait son menu.
+              onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
               className="w-72 max-h-[min(var(--radix-popover-content-available-height),55vh)] overflow-y-auto rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]"
             >
-              {renderList(actions.filter(a => a.first), panel ? 'border-b border-border/70' : undefined)}
-              {panel?.(() => setOpen(false))}
-              {renderList(actions.filter(a => !a.first))}
+              <div ref={setInner}>
+                {renderList(actions.filter(a => a.first))}
+                {panel?.(() => setOpen(false))}
+                {renderList(actions.filter(a => !a.first))}
+              </div>
             </PopoverContent>
           </Popover>
         </div>

@@ -37,8 +37,10 @@ describe('Cluster — chrono automatique de base', () => {
     expect(panel()).not.toBeInTheDocument();
     const buttons = screen.getAllByRole('button', { name: /mini-repos/i });
     expect(buttons).toHaveLength(screen.getAllByText(/^Série \d+$/).length);
+    // « Série en cours » remontée : le repos s'y affiche en grand, sans fenêtre par-dessus.
     fireEvent.click(buttons[0]);
-    expect(panel()).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+    expect(panel()).not.toBeInTheDocument();
   });
 });
 

@@ -10,10 +10,14 @@ import { trackUsageOnce } from '@/lib/usageLog';
 
 interface RestTimerProps {
   defaultSeconds?: number;
-  /** Emplacement dans « Série en cours » : le temps restant y est aussi, à côté de Valider. */
+  /** Emplacement dans « Série en cours » : le bouton qui lance le repos, puis le repos en grand. */
   slot?: HTMLElement | null;
   /** Durée lancée depuis cet emplacement (un Cluster a les siennes) ; le repos par défaut sinon. */
   slotSeconds?: number;
+  /** « Série en cours » est remontée : le repos s'y affiche, la bulle disparaît. */
+  docked?: boolean;
+  /** Prévenu dans le même geste que le départ ou la fin du repos. Doit garder la même identité. */
+  onRunningChange?: (running: boolean) => void;
 }
 
 // Where she's dragged the floating timer to — a UI preference, not training data, so it
@@ -88,9 +92,11 @@ export interface RestTimerHandle {
 // reps/weight field, every drag reorder...) — without this, each of those re-renders
 // this too, on top of its own internal 1s tick, doubling up main-thread work at
 // unpredictable moments and making the countdown more likely to stall/skip a step.
-const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSeconds = 90, slot, slotSeconds }, ref) => {
+const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSeconds = 90, slot, slotSeconds, docked, onRunningChange }, ref) => {
   const [seconds, setSeconds] = useState(defaultSeconds);
-  const [isRunning, setIsRunning] = useState(false);
+  const [isRunning, setRunning] = useState(false);
+  const setIsRunning = useCallback((running: boolean) => { setRunning(running); onRunningChange?.(running); }, [onRunningChange]);
+  useEffect(() => () => onRunningChange?.(false), [onRunningChange]);
   const [total, setTotal] = useState(defaultSeconds);
   const [expanded, setExpanded] = useState(false);
   const [folding, setFolding] = useState(false);
@@ -176,7 +182,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       return;
     }
     setSeconds(remaining);
-  }, [backToStart]);
+  }, [backToStart, setIsRunning]);
 
   const stopAndCancel = useCallback(() => {
     cancelBeep(scheduledBeepRef.current);
@@ -196,7 +202,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     setIsRunning(false); // stopAndCancel only clears the beep/endAt — without this a
     // countdown in progress when defaultSeconds changes would stay "running" forever
     // with nothing left to drive it.
-  }, [defaultSeconds, stopAndCancel]);
+  }, [defaultSeconds, stopAndCancel, setIsRunning]);
 
   // Cancel any pending scheduled beep if the timer unmounts mid-countdown.
   useEffect(() => () => { cancelBeep(scheduledBeepRef.current); awakeRef.current(); }, []);
@@ -256,7 +262,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     stopAndCancel();
     backToStart();
     setIsRunning(false);
-  }, [backToStart, stopAndCancel]);
+  }, [backToStart, stopAndCancel, setIsRunning]);
 
   // Primes/resumes the audio context and schedules the end-of-rest beep. Must be called
   // synchronously from a user gesture (click handler) for iOS to allow the audio context.
@@ -269,7 +275,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
     awakeRef.current();
     awakeRef.current = holdAudioAwake(); // garde le moteur audio éveillé jusqu'au bip
     setIsRunning(true);
-  }, []);
+  }, [setIsRunning]);
 
   const start = () => {
     trackUsageOnce('feature_use', 'rest_timer'); // journal d'usage : une fois par lancement de l'app
@@ -424,24 +430,47 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   // node is a direct child of <body>, so no intermediate ancestor can ever hijack it.
 
   const fromDock = slotSeconds ?? defaultSeconds;
-  const inDock = slot && createPortal(
+  const clock = `${mins}:${secs.toString().padStart(2, '0')}`;
+  // 15 s de plus ou de moins sans interrompre le repos.
+  const adjust = (delta: number) => {
+    const left = seconds + delta;
+    if (left <= 0) return;
+    nextTotalRef.current ??= defaultSeconds; // ce repos-ci seulement
+    setTotal(t => Math.max(t + delta, left));
+    setSeconds(left);
+    beginCountdown(left);
+  };
+  const step = 'min-h-11 w-16 shrink-0 rounded-2xl bg-foreground/[0.07] font-mono text-sm font-semibold text-foreground active:bg-accent-blue/20 disabled:opacity-40';
+  const inDock = slot && createPortal(isRunning ? (
+    <div className="pb-3">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className={step} aria-label="15 secondes de moins" disabled={seconds <= 15} onClick={() => adjust(-15)}>−15 s</button>
+        <span role="timer" aria-label="Repos restant" className="font-mono text-6xl font-bold leading-none tracking-tight text-accent-blue">{clock}</span>
+        <button type="button" className={step} aria-label="15 secondes de plus" onClick={() => adjust(15)}>+15 s</button>
+      </div>
+      <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-foreground/10">
+        <div className="h-full origin-left rounded-full bg-accent-blue transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${progress / 100})` }} />
+      </div>
+    </div>
+  ) : (
     <button
       type="button"
       onClick={() => {
-        if (isRunning) { cancelFold(); setExpanded(true); return; }
         stopAndCancel();
         setTotal(fromDock);
         setSeconds(fromDock);
         beginCountdown(fromDock);
       }}
-      aria-label={isRunning ? 'Repos en cours, régler' : `Lancer le repos, ${formatDurationLabel(fromDock)}`}
+      aria-label={`Lancer le repos, ${formatDurationLabel(fromDock)}`}
       className="flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-2xl bg-foreground/[0.07] px-3 font-mono text-base font-semibold text-accent-blue active:bg-accent-blue/20"
     >
       <Timer size={18} className="shrink-0" aria-hidden />
-      {isRunning ? `${mins}:${secs.toString().padStart(2, '0')}` : `${Math.floor(fromDock / 60)}:${(fromDock % 60).toString().padStart(2, '0')}`}
-    </button>,
-    slot,
-  );
+      {`${Math.floor(fromDock / 60)}:${(fromDock % 60).toString().padStart(2, '0')}`}
+    </button>
+  ), slot);
+
+  // Un seul chrono à l'écran : la bulle n'existe que « Série en cours » baissée.
+  if (docked) return <>{inDock}</>;
 
   // Floating button when collapsed
   if (!expanded) {

@@ -318,6 +318,7 @@ describe('WorkoutTab — drop set', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Options de Développé couché' }));
     fireEvent.click(screen.getByLabelText('Activer le mode drop set pour cet exercice'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: /\+ Drop set/i }));
 
     expect(screen.getByText('Drop 1')).toBeInTheDocument();
