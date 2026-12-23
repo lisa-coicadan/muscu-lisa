@@ -55,6 +55,21 @@ describe('WorkoutTab — pastille de matériel cliquable', () => {
     expect(screen.getByRole('button', { name: 'Supprimer la série 1 (Curl banc + Dips)' })).toBeInTheDocument();
   });
 
+  it('superset : unilatéral et matériel sur une seule pastille, les disques juste à côté', () => {
+    const exercises = [
+      { id: 'a', name: 'Rowing', sets: 2, reps: 8, equipment: 'barre', unilateral: true, supersetGroupId: 'g', supersetRole: 'A' },
+      { id: 'b', name: 'Curl marteau', sets: 2, reps: 8, equipment: 'halteres', unilateral: true, supersetGroupId: 'g', supersetRole: 'B' },
+    ] as Exercise[];
+    render(<WorkoutTab data={{ ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'wt1', name: 'Pull', color: '189 94% 55%', exercises }] }} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    fireEvent.change(screen.getByLabelText('Poids série 1, Rowing (kg)'), { target: { value: '40' } });
+    const left = within(screen.getByRole('group', { name: 'Rowing' })), right = within(screen.getByRole('group', { name: 'Curl marteau' }));
+    expect(right.getByRole('button', { name: 'Matériel : Haltères, unilatéral, modifier' })).toHaveTextContent('Unilatéral · Haltères');
+    expect(right.queryByRole('button', { name: /^Disques/ })).not.toBeInTheDocument();
+    const chip = left.getByRole('button', { name: 'Matériel : Barre, unilatéral, modifier' });
+    expect(chip.parentElement!.nextElementSibling).toContainElement(left.getByRole('button', { name: /^Disques à mettre, Rowing/ }));
+  });
+
   it('superset : les pastilles apparaissent une fois par exercice, pas dans chaque série', () => {
     const exercises = [
       { id: 'a', name: 'Curl banc', sets: 3, reps: 8, equipment: 'halteres', supersetGroupId: 'g', supersetRole: 'A' },
