@@ -1,10 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  getConsecutiveTrainingWeeks,
+  getTrainingWeeksDone,
   getFatigueCriterion,
-  getTonnageStagnationCriterion,
-  isFiveThreeOneDeloadAhead,
-  evaluateDeloadCriteria,
+  getEffortCriterion,
+  getFiveThreeOneWeeks,
+  getDeloadPlan,
+  getDeloadPreview,
+  getDeloadProgress,
+  getRecentForm,
   shouldShowDeloadRecommendation,
   isDeloadAvailable,
   applyDeloadToWeight,
@@ -17,7 +20,6 @@ import {
   consumeDeloadOnSessionSave,
   reconcileExpiredDeload,
   getDeloadTargetWorkoutTypes,
-  buildManualDeloadPatch,
   buildDeloadDeactivatePatch,
   getActiveDeload,
 } from './deload';
@@ -38,37 +40,26 @@ function data(overrides: Partial<AppData>): AppData {
   return { ...DEFAULT_APP_DATA, ...overrides };
 }
 
-describe('getConsecutiveTrainingWeeks', () => {
-  it('counts trailing consecutive weeks with at least one session', () => {
-    // Mondays: 2026-06-01, 06-08, 06-15, 06-22 (4 consecutive weeks)
-    const sessions = [
-      session({ date: '2026-06-02' }),
-      session({ date: '2026-06-09' }),
-      session({ date: '2026-06-16' }),
-      session({ date: '2026-06-23' }),
-    ];
-    expect(getConsecutiveTrainingWeeks(sessions, undefined)).toBe(4);
+describe('getTrainingWeeksDone', () => {
+  const now = new Date('2026-06-24T12:00:00Z'); // semaine du lundi 22 juin
+
+  it('compte les semaines avec au moins une séance, sans celle en cours', () => {
+    const sessions = ['2026-06-02', '2026-06-04', '2026-06-09', '2026-06-16', '2026-06-23'].map(date => session({ date }));
+    expect(getTrainingWeeksDone(sessions, undefined, now)).toBe(3);
   });
 
-  it('stops at a gap week', () => {
-    const sessions = [
-      session({ date: '2026-06-02' }), // week of 06-01
-      session({ date: '2026-06-23' }), // week of 06-22, gap in between
-    ];
-    expect(getConsecutiveTrainingWeeks(sessions, undefined)).toBe(1);
+  it('une semaine sans séance ne remet pas à zéro et ne compte pas', () => {
+    const sessions = ['2026-05-26', '2026-06-02', '2026-06-16'].map(date => session({ date })); // rien la semaine du 8
+    expect(getTrainingWeeksDone(sessions, undefined, now)).toBe(3);
   });
 
-  it('only counts sessions after the given date', () => {
-    const sessions = [
-      session({ date: '2026-05-01' }),
-      session({ date: '2026-06-02' }),
-      session({ date: '2026-06-09' }),
-    ];
-    expect(getConsecutiveTrainingWeeks(sessions, '2026-05-15')).toBe(2);
+  it('repart la semaine qui suit le dernier deload', () => {
+    const sessions = ['2026-05-26', '2026-06-04', '2026-06-06', '2026-06-09'].map(date => session({ date }));
+    expect(getTrainingWeeksDone(sessions, '2026-06-05', now)).toBe(1); // celle du 9 ; celle du 6 est dans la semaine du deload
   });
 
-  it('returns 0 with no sessions', () => {
-    expect(getConsecutiveTrainingWeeks([], undefined)).toBe(0);
+  it('vaut 0 sans séance', () => {
+    expect(getTrainingWeeksDone([], undefined, now)).toBe(0);
   });
 });
 
@@ -114,187 +105,135 @@ describe('getFatigueCriterion', () => {
   });
 });
 
-describe('getTonnageStagnationCriterion', () => {
-  const now = new Date('2026-06-29T12:00:00');
-  const set = (weight: number, reps: number) => ({ exerciseId: 'e1', exerciseName: 'Squat', setNumber: 1, reps, weight, completed: true });
+describe('getEffortCriterion', () => {
+  const now = new Date('2026-06-20T12:00:00Z');
+  const rated = (date: string, ...values: number[]) =>
+    session({ date, exerciseDifficulty: Object.fromEntries(values.map((v, i) => [`e${i}`, v])) });
 
-  it('detects stagnation when tonnage change is within +-2%, and reports the percentage', () => {
-    const sessions = [
-      session({ date: '2026-06-25', sets: [set(100, 10)] }), // window A: 1000
-      session({ date: '2026-06-11', sets: [set(101, 10)] }), // window B: 1010 (~-1%)
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.stagnant).toBe(true);
-    expect(result.pctChange).toBe(-1);
+  it('élevé à partir de 9 de moyenne sur 14 jours', () => {
+    expect(getEffortCriterion([rated('2026-06-19', 9, 10), rated('2026-06-15', 8)], now)).toEqual({ triggered: true, average: 9 });
+    expect(getEffortCriterion([rated('2026-06-19', 9, 9), rated('2026-06-15', 8.9)], now)).toEqual({ triggered: false, average: 8.9 });
   });
 
-  it('does not detect stagnation with a real change', () => {
-    const sessions = [
-      session({ date: '2026-06-25', sets: [set(150, 10)] }),
-      session({ date: '2026-06-11', sets: [set(100, 10)] }),
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.stagnant).toBe(false);
-    expect(result.pctChange).toBe(50);
+  it('une seule séance notée ne suffit pas', () => {
+    expect(getEffortCriterion([rated('2026-06-19', 10, 10)], now)).toEqual({ triggered: false, average: 10 });
   });
 
-  it('returns false with a null pctChange when there is no data in the prior window', () => {
-    const sessions = [session({ date: '2026-06-25', sets: [set(100, 10)] })];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.stagnant).toBe(false);
-    expect(result.pctChange).toBeNull();
+  it('ignore le 15e jour, les séances de deload et ce qui précède le dernier deload', () => {
+    const sessions = [rated('2026-06-07', 7), rated('2026-06-06', 1), { ...rated('2026-06-10', 1), isDeload: true }];
+    expect(getEffortCriterion(sessions, now).average).toBe(7);
+    expect(getEffortCriterion(sessions, now, '2026-06-08').average).toBeNull();
   });
 
-  it('is stagnant at exactly +2% (on the threshold)', () => {
-    const sessions = [
-      session({ date: '2026-06-24', sets: [set(1020, 1)] }), // day 5 -> window A: 1020
-      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B: 1000
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.pctChange).toBe(2);
-    expect(result.stagnant).toBe(true);
-  });
-
-  it('is no longer stagnant at +2.1% (just past the threshold)', () => {
-    const sessions = [
-      session({ date: '2026-06-24', sets: [set(1021, 1)] }), // day 5 -> window A: 1021
-      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B: 1000
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.pctChange).toBe(2.1);
-    expect(result.stagnant).toBe(false);
-  });
-
-  it('counts day 13 in window A, not window B', () => {
-    const sessions = [
-      session({ date: '2026-06-16', sets: [set(500, 1)] }), // day 13 -> window A
-      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.pctChange).toBe(-50); // (500-1000)/1000
-  });
-
-  it('counts day 14 in window B, not window A', () => {
-    const sessions = [
-      session({ date: '2026-06-15', sets: [set(500, 1)] }), // day 14 -> window B, not A
-      session({ date: '2026-06-09', sets: [set(1000, 1)] }), // day 20 -> window B
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.pctChange).toBe(-100); // window A empty (0), window B = 500+1000=1500
-  });
-
-  it('counts day 27 in window B', () => {
-    const sessions = [
-      session({ date: '2026-06-24', sets: [set(200, 1)] }), // day 5 -> window A
-      session({ date: '2026-06-02', sets: [set(500, 1)] }), // day 27 -> window B
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.pctChange).toBe(-60); // (200-500)/500
-  });
-
-  it('excludes day 28 entirely (past window B), leaving pctChange null when nothing else is in window B', () => {
-    const sessions = [
-      session({ date: '2026-06-24', sets: [set(200, 1)] }), // day 5 -> window A
-      session({ date: '2026-06-01', sets: [set(500, 1)] }), // day 28 -> outside both windows
-    ];
-    const result = getTonnageStagnationCriterion(sessions, [], now);
-    expect(result.pctChange).toBeNull();
+  it('à défaut de note d’exercice, prend la moyenne de ses séries notées', () => {
+    const set = (rpe: number, extra = {}) => ({ exerciseId: 'a', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 100, completed: true, rpe, ...extra });
+    const s = session({ date: '2026-06-19', sets: [set(8), set(10), set(1, { isWarmup: true }), set(1, { completed: false })] });
+    expect(getEffortCriterion([s], now).average).toBe(9);
   });
 });
 
-describe('isFiveThreeOneDeloadAhead', () => {
-  const types = (...weeks: number[]): WorkoutType[] => [{
-    id: 't1', name: 'A', color: '0 0% 0%',
-    exercises: weeks.map((currentWeek, i) => ({ id: `e${i}`, name: `Lift ${i}`, sets: 3, reps: 5, method: { type: '531' as const, trainingMax: 100, currentCycle: 1, currentWeek } })),
-  }];
+// Programme avec un mouvement 5/3/1 par semaine donnée.
+const program531 = (...weeks: (number | { week: number; skip: boolean })[]): WorkoutType[] => [{
+  id: 't1', name: 'A', color: '0 0% 0%',
+  exercises: weeks.map((w, i) => ({
+    id: `e${i}`, name: `Mouvement ${i}`, sets: 3, reps: 5,
+    method: { type: '531' as const, trainingMax: 100, currentCycle: 1, currentWeek: typeof w === 'number' ? w : w.week, skipNextDeload: typeof w === 'number' ? undefined : w.skip },
+  })),
+}];
 
-  it('is true while no 5/3/1 movement has reached its week 4', () => {
-    expect(isFiveThreeOneDeloadAhead(types(1, 3))).toBe(true);
+describe('getFiveThreeOneWeeks', () => {
+  const now = new Date('2026-06-24T12:00:00Z');
+
+  it('déroule la semaine de la majorité des mouvements', () => {
+    expect(getFiveThreeOneWeeks(data({ workoutTypes: program531(2, 2, 4) }), now, 4)).toEqual([2, 3, 4, 1]);
   });
 
-  it('is false as soon as one movement is at week 4', () => {
-    expect(isFiveThreeOneDeloadAhead(types(2, 4))).toBe(false);
+  it('un mouvement déjà fait cette semaine compte pour la semaine faite, pas la suivante', () => {
+    const done = session({ date: '2026-06-23', sets: [{ exerciseId: 'e0', exerciseName: 'Mouvement 0', setNumber: 1, reps: 5, weight: 100, completed: true }] });
+    expect(getFiveThreeOneWeeks(data({ workoutTypes: program531(4), sessions: [done] }), now, 2)).toEqual([3, 4]);
   });
 
-  it('is false without any 5/3/1 exercise', () => {
-    expect(isFiveThreeOneDeloadAhead(types())).toBe(false);
-  });
-});
-
-describe('evaluateDeloadCriteria reasons', () => {
-  it('states how many of the last sessions were weak', () => {
-    const now = new Date('2026-06-29T12:00:00');
-    const sessions = ['2026-06-25', '2026-06-22', '2026-06-19'].map(date => session({ date, feeling: 2 }));
-    const { reasons } = evaluateDeloadCriteria(data({ sessions }), now);
-    expect(reasons).toContain('3 des 5 dernières séances « À plat » ou « En dessous »');
+  it('saute la semaine 4 déjà remplacée par un deload', () => {
+    expect(getFiveThreeOneWeeks(data({ workoutTypes: program531({ week: 3, skip: true }) }), now, 5)).toEqual([3, 1, 2, 3, 4]);
   });
 
-  it('states the tonnage stagnation percentage explicitly, not just a generic label', () => {
-    const now = new Date('2026-06-29T12:00:00');
-    const set = (weight: number, reps: number) => ({ exerciseId: 'e1', exerciseName: 'Squat', setNumber: 1, reps, weight, completed: true });
-    const sessions = [
-      session({ date: '2026-06-25', sets: [set(100, 10)] }), // window A: 1000
-      session({ date: '2026-06-11', sets: [set(101, 10)] }), // window B: 1010 (~-1%)
-    ];
-    const { reasons } = evaluateDeloadCriteria(data({ sessions }), now);
-    expect(reasons.some(r => r.includes('%') && r.includes('Progression ralentie'))).toBe(true);
-  });
-
-  it('frames the time criterion relative to the last deload once one has happened', () => {
-    const now = new Date('2026-07-20T12:00:00');
-    const sessions = [
-      session({ date: '2026-06-23' }), session({ date: '2026-06-30' }),
-      session({ date: '2026-07-07' }), session({ date: '2026-07-14' }),
-    ];
-    const withoutDeload = evaluateDeloadCriteria(data({ sessions }), now);
-    expect(withoutDeload.reasons).toContain('4 semaines d\'entraînement consécutives');
-
-    const withDeload = evaluateDeloadCriteria(data({ sessions, deload: { lastDeloadCompletedAt: '2026-06-01' } }), now);
-    expect(withDeload.reasons).toContain('4 semaines depuis ton dernier deload');
-  });
-
-  it('falls back to an expired manual deload\'s expiresAt when it was never consumed by a matching session, resetting the count', () => {
-    // A manual deload ran 2026-06-01..2026-06-07 but she never logged a session for its
-    // pending workout type before it lapsed — consumeDeloadOnSessionSave's expiry branch
-    // never actually ran, so lastDeloadCompletedAt was never stamped in storage.
-    const d = data({
-      sessions: [
-        session({ date: '2026-05-01' }), // before the deload — must NOT count
-        session({ date: '2026-06-15' }), session({ date: '2026-06-22' }),
-      ],
-      deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' } },
-    });
-    const { timeWeeks } = evaluateDeloadCriteria(d, new Date('2026-06-25T12:00:00'));
-    expect(timeWeeks).toBe(2);
-  });
-
-  it('prefers a real, more recent lastDeloadCompletedAt over an older expired-manual-deload date', () => {
-    // A manual deload expired 2026-06-07 (never consumed), but a REAL deload has completed
-    // since then, on 2026-06-20 — the count must restart from the real, later date, not the
-    // stale expired one, even though both are "in the past".
-    const d = data({
-      sessions: [
-        session({ date: '2026-06-15' }), // before the real deload — must NOT count
-        session({ date: '2026-06-22' }), // after the real deload — counts
-      ],
-      deload: {
-        lastDeloadCompletedAt: '2026-06-20',
-        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' },
-      },
-    });
-    const { timeWeeks } = evaluateDeloadCriteria(d, new Date('2026-06-25T12:00:00'));
-    expect(timeWeeks).toBe(1);
+  it('est vide sans 5/3/1', () => {
+    expect(getFiveThreeOneWeeks(data({}), now)).toEqual([]);
   });
 });
 
-describe('evaluateDeloadCriteria — time threshold boundary', () => {
-  it('does not trigger `time` at exactly 3 consecutive weeks (just under the 4-week threshold)', () => {
-    const sessions = [
-      session({ date: '2026-06-30' }), session({ date: '2026-07-07' }), session({ date: '2026-07-14' }),
-    ];
-    const { time, timeWeeks } = evaluateDeloadCriteria(data({ sessions }), new Date('2026-07-20'));
-    expect(timeWeeks).toBe(3);
-    expect(time).toBe(false);
+describe('getDeloadPlan', () => {
+  const now = new Date('2026-06-24T12:00:00Z'); // mercredi, semaine du 22 juin
+  // `n` semaines d'entraînement terminées avant celle-ci, une séance le mercredi.
+  const weeksDone = (n: number, extra: Partial<SessionLog> = {}) => Array.from({ length: n }, (_, i) =>
+    session({ date: new Date(now.getTime() - (i + 1) * 7 * 86_400_000).toISOString().slice(0, 10), ...extra }));
+  const plan = (n: number, weeks: Parameters<typeof program531> = [], sessions = weeksDone(n)) =>
+    getDeloadPlan(data({ sessions, workoutTypes: weeks.length ? program531(...weeks) : [] }), now);
+
+  it('sans 5/3/1 : la 8e semaine, après 7 semaines d’entraînement', () => {
+    expect(plan(6)).toMatchObject({ week: 7, due: false, date: '2026-06-29' });
+    expect(plan(7)).toMatchObject({ week: 8, due: true, early: false, aligned: false });
+  });
+
+  it('au-delà de la 8e semaine, reste proposé', () => {
+    expect(plan(20)).toMatchObject({ week: 21, due: true });
+  });
+
+  it('annonce la semaine prévue', () => {
+    expect(plan(4)).toMatchObject({ week: 5, date: '2026-07-13' });
+  });
+
+  it('tombe sur la 2e semaine 4 du 5/3/1, pas la première', () => {
+    expect(plan(3, [4])).toMatchObject({ week: 4, due: false, date: '2026-07-20', aligned: true });
+    expect(plan(7, [4])).toMatchObject({ week: 8, due: true, aligned: true });
+  });
+
+  it('décalé : avance d’une semaine si la semaine 4 tombe la 7e', () => {
+    expect(plan(6, [4])).toMatchObject({ week: 7, due: true, early: false, aligned: true });
+  });
+
+  it('décalé : attend une semaine si la semaine 4 tombe la 9e, jamais plus', () => {
+    expect(plan(7, [3])).toMatchObject({ week: 8, due: false, aligned: true, date: '2026-06-29' });
+    expect(plan(8, [3])).toMatchObject({ week: 9, due: true });
+    expect(plan(7, [2])).toMatchObject({ week: 8, due: true, aligned: false });
+  });
+
+  const tired: Partial<SessionLog> = { feeling: 1 };
+  const hard: Partial<SessionLog> = { exerciseDifficulty: { a: 9.5 } };
+  // Effort sur 14 jours : une deuxième séance notée dans la semaine en cours.
+  const withHard = (n: number, extra: Partial<SessionLog> = {}) => [...weeksDone(n, { ...hard, ...extra }), session({ date: '2026-06-23', ...hard, ...extra })];
+
+  it('fatigue seule : dès la 6e semaine, pas avant', () => {
+    expect(plan(4, [], weeksDone(4, tired))).toMatchObject({ week: 5, fatigue: true, due: false });
+    expect(plan(5, [], weeksDone(5, tired))).toMatchObject({ week: 6, due: true, early: true });
+  });
+
+  it('RPE élevé seul : dès la 6e semaine, pas avant', () => {
+    expect(plan(4, [], withHard(4))).toMatchObject({ highEffort: true, due: false });
+    expect(plan(5, [], withHard(5))).toMatchObject({ week: 6, due: true, early: true });
+  });
+
+  it('les deux : dès la 4e semaine, pas avant', () => {
+    expect(plan(2, [], withHard(2, tired))).toMatchObject({ week: 3, fatigue: true, highEffort: true, due: false });
+    expect(plan(3, [], withHard(3, tired))).toMatchObject({ week: 4, due: true, early: true });
+  });
+
+  it('attend la semaine 4 du 5/3/1 quand c’est la prochaine', () => {
+    expect(plan(5, [3], weeksDone(5, tired))).toMatchObject({ week: 6, due: false, aligned: true, date: '2026-06-29' });
+    expect(plan(5, [1], weeksDone(5, tired))).toMatchObject({ week: 6, due: true });
+  });
+
+  it('un tonnage stable ne déclenche rien à lui seul', () => {
+    const sets = [{ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 10, weight: 100, completed: true }];
+    expect(plan(5, [], weeksDone(5, { sets })).due).toBe(false);
+  });
+
+  it('un deload fini sans séance pour le refermer fait repartir le compteur', () => {
+    const sessions = ['2026-05-01', '2026-06-15'].map(date => session({ date }));
+    const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' };
+    expect(getDeloadPlan(data({ sessions, deload: { active } }), now).week).toBe(2);
+    // Un vrai deload plus récent prime sur l'ancien resté ouvert.
+    expect(getDeloadPlan(data({ sessions, deload: { active, lastDeloadCompletedAt: '2026-06-20' } }), now).week).toBe(1);
   });
 });
 
@@ -303,7 +242,7 @@ describe('reconcileExpiredDeload', () => {
     const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' } } });
     const result = reconcileExpiredDeload(d, new Date('2026-06-10'));
     expect(result?.active).toBeUndefined();
-    expect(result?.lastDeloadCompletedAt).toBe('2026-06-10');
+    expect(result?.lastDeloadCompletedAt).toBe('2026-06-07'); // sa vraie date de fin
   });
 
   it('is a no-op while the manual deload is still within its window', () => {
@@ -311,9 +250,10 @@ describe('reconcileExpiredDeload', () => {
     expect(reconcileExpiredDeload(d, new Date('2026-06-05'))).toBeUndefined();
   });
 
-  it('is a no-op for a recommendation-accept deload (no expiresAt) — consumed type-by-type instead', () => {
+  it('referme aussi un ancien deload sans date de fin, après 14 jours', () => {
     const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01' } } });
-    expect(reconcileExpiredDeload(d, new Date('2026-07-01'))).toBeUndefined();
+    expect(reconcileExpiredDeload(d, new Date('2026-06-14'))).toBeUndefined();
+    expect(reconcileExpiredDeload(d, new Date('2026-06-15'))?.lastDeloadCompletedAt).toBe('2026-06-14');
   });
 
   it('is a no-op with no active deload at all', () => {
@@ -322,110 +262,78 @@ describe('reconcileExpiredDeload', () => {
 });
 
 describe('shouldShowDeloadRecommendation', () => {
-  it('holds back a time-only trigger until the 5/3/1 reaches week 4', () => {
-    const sessions = [
-      session({ date: '2026-06-02' }), session({ date: '2026-06-09' }),
-      session({ date: '2026-06-16' }), session({ date: '2026-06-23' }),
-    ];
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 2 } }],
-    }];
-    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-06-24'));
-    expect(result.criteria.time).toBe(true);
-    expect(result.show).toBe(false);
+  const now = new Date('2026-06-24T12:00:00Z');
+  const sessions = Array.from({ length: 7 }, (_, i) => session({ date: new Date(now.getTime() - (i + 1) * 7 * 86_400_000).toISOString().slice(0, 10) }));
+
+  it('propose quand il est temps', () => {
+    expect(shouldShowDeloadRecommendation(data({ sessions }), now).show).toBe(true);
+    expect(shouldShowDeloadRecommendation(data({ sessions: sessions.slice(1) }), now).show).toBe(false);
   });
 
-  it('shows once the 5/3/1 reaches week 4', () => {
-    const sessions = [
-      session({ date: '2026-06-02' }), session({ date: '2026-06-09' }),
-      session({ date: '2026-06-16' }), session({ date: '2026-06-23' }),
-    ];
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 4 } }],
-    }];
-    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-06-24'));
-    expect(result.show).toBe(true);
+  it('se tait pendant un deload', () => {
+    const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-22' };
+    expect(shouldShowDeloadRecommendation(data({ sessions, deload: { active } }), now).show).toBe(false);
   });
 
-  it('stops holding back a time-only trigger past 5 weeks, even mid-cycle (not week 4)', () => {
-    // Same shape as the "holds back" test above (531 stuck at week 2, never reaching 4)
-    // but with a 5th consecutive week added — this is the exact case the `timeWeeks < 5`
-    // safety-net clause exists for, and the only test that actually flips it to false.
-    const sessions = [
-      session({ date: '2026-06-02' }), session({ date: '2026-06-09' }),
-      session({ date: '2026-06-16' }), session({ date: '2026-06-23' }),
-      session({ date: '2026-06-30' }),
-    ];
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 2 } }],
-    }];
-    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-07-01'));
-    expect(result.criteria.timeWeeks).toBe(5);
-    expect(result.show).toBe(true);
+  it('« Dans une semaine » : se tait jusqu’au jour dit, puis revient', () => {
+    const deload = buildDeloadDismissPatch(data({ sessions }), now);
+    expect(shouldShowDeloadRecommendation(data({ sessions, deload }), new Date('2026-06-30T12:00:00Z')).show).toBe(false);
+    expect(shouldShowDeloadRecommendation(data({ sessions, deload }), new Date('2026-07-01T12:00:00Z')).show).toBe(true);
   });
 
-  it('never holds back a fatigue-driven trigger, 5/3/1 alignment or not', () => {
-    const sessions = [
-      session({ date: '2026-06-20', feeling: 2 }),
-      session({ date: '2026-06-21', feeling: 2 }),
-      session({ date: '2026-06-22', feeling: 2 }),
-    ];
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } }],
-    }];
-    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-06-22'));
-    expect(result.criteria.fatigue).toBe(true);
-    expect(result.show).toBe(true);
+  it('« Pas besoin » : le compteur repart de la semaine 1', () => {
+    const deload = buildDeloadSkipPatch(data({ sessions }), now);
+    expect(shouldShowDeloadRecommendation(data({ sessions, deload }), now)).toMatchObject({ show: false, plan: { week: 1 } });
   });
 
-  it('does not show while a deload is already active', () => {
-    const d = data({
-      sessions: [session({ date: '2026-06-20', feeling: 2 }), session({ date: '2026-06-21', feeling: 2 }), session({ date: '2026-06-22', feeling: 2 })],
-      deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-22' } },
-    });
-    expect(shouldShowDeloadRecommendation(d, new Date('2026-06-22')).show).toBe(false);
+  it('arrêter le deload : rien n’est compté comme fait, et la proposition se tait une semaine', () => {
+    const d = data({ sessions });
+    const started = { ...d, ...buildDeloadAcceptPatch(d, 'both', 'medium', now) };
+    const stopped = { ...d, deload: buildDeloadDeactivatePatch(started, now) };
+    expect(shouldShowDeloadRecommendation(stopped, now)).toMatchObject({ show: false, plan: { week: 8 } });
+  });
+});
+
+describe('getRecentForm', () => {
+  it('les 5 dernières séances, de la plus ancienne à la plus récente', () => {
+    const sessions = [1, 3, 2, 5, 3, 1].map((feeling, i) => session({ date: `2026-06-0${i + 1}`, feeling: feeling as SessionLog['feeling'] }));
+    expect(getRecentForm(sessions)).toEqual([false, true, false, false, true]);
+  });
+});
+
+describe('getDeloadProgress', () => {
+  it('sépare les séances faites en deload de celles qui restent', () => {
+    const workoutTypes = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), color: '0 0% 0%', exercises: [] }));
+    const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['b'], acceptedAt: '2026-06-22' };
+    const sessions = [session({ date: '2026-06-23', workoutTypeId: 'a', isDeload: true }), session({ date: '2026-06-23', workoutTypeId: 'c' })];
+    expect(getDeloadProgress(data({ workoutTypes, sessions, deload: { active } }), new Date('2026-06-24T12:00:00Z')))
+      .toEqual([{ id: 'a', name: 'A', done: true }, { id: 'b', name: 'B', done: false }]);
+  });
+});
+
+describe('getDeloadPreview', () => {
+  const ex = (name: string, sets: number, weight: number, extra = {}) => ({ id: name, name, sets, reps: 8, weight, ...extra });
+  const workoutTypes: WorkoutType[] = [{
+    id: 't1', name: 'A', color: '0 0% 0%', exercises: [
+      ex('Développé couché', 4, 60), ex('Pompes', 3, 0), ex('Rowing', 3, 50),
+      ex('Squat', 3, 0, { method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 2 } }),
+    ],
+  }];
+
+  it('deux exercices avant et après, puis le 5/3/1', () => {
+    expect(getDeloadPreview(data({ workoutTypes }), 'both', 'medium')).toEqual([
+      { name: 'Développé couché', before: '4 × 60', after: '2 × 55 kg' },
+      { name: 'Pompes', before: '3', after: '2 séries' },
+      { name: 'Squat 5/3/1', after: 'sa semaine 4' },
+    ]);
   });
 
-  it('shows a time-only trigger immediately when there is no 5/3/1 program at all (nothing to hold back for)', () => {
-    const sessions = [
-      session({ date: '2026-06-02' }), session({ date: '2026-06-09' }),
-      session({ date: '2026-06-16' }), session({ date: '2026-06-23' }),
-    ];
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 8, method: { type: 'cluster', trainingMax: 60 } }],
-    }];
-    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), new Date('2026-06-24'));
-    expect(result.criteria.time).toBe(true);
-    expect(result.show).toBe(true);
-  });
-
-  it('never holds back a stagnation-driven trigger either, same as fatigue', () => {
-    const set = (weight: number, reps: number) => ({ exerciseId: 'e1', exerciseName: 'Squat', setNumber: 1, reps, weight, completed: true });
-    const now = new Date('2026-06-29T12:00:00');
-    const sessions = [
-      session({ date: '2026-06-25', sets: [set(100, 10)] }), // window A: 1000
-      session({ date: '2026-06-11', sets: [set(101, 10)] }), // window B: 1010 (~-1%, stagnant)
-    ];
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 1 } }],
-    }];
-    const result = shouldShowDeloadRecommendation(data({ sessions, workoutTypes }), now);
-    expect(result.criteria.stagnation).toBe(true);
-    expect(result.show).toBe(true);
-  });
-
-  it('does not show while snoozed', () => {
-    const d = data({
-      sessions: [session({ date: '2026-06-20', feeling: 2 }), session({ date: '2026-06-21', feeling: 2 }), session({ date: '2026-06-22', feeling: 2 })],
-      deload: { dismissedUntil: '2026-06-25' },
-    });
-    expect(shouldShowDeloadRecommendation(d, new Date('2026-06-22')).show).toBe(false);
+  it('part de la dernière charge faite, et saute un exercice qui ne change pas', () => {
+    const sets = [{ exerciseId: 'Développé couché', exerciseName: 'Développé couché', setNumber: 1, reps: 8, weight: 80, completed: true }];
+    expect(getDeloadPreview(data({ workoutTypes, sessions: [session({ date: '2026-06-01', workoutTypeId: 't1', sets })] }), 'charges', 'medium').slice(0, 2)).toEqual([
+      { name: 'Développé couché', before: '4 × 80', after: '4 × 70 kg' },
+      { name: 'Rowing', before: '3 × 50', after: '3 × 45 kg' },
+    ]);
   });
 });
 
@@ -589,19 +497,19 @@ describe('consumeDeloadOnSessionSave', () => {
     expect(result.deload?.active?.pendingWorkoutTypeIds).toEqual(['t1']);
   });
 
-  it('keeps a manual (expiresAt) deload active for every matching session inside the window, without shrinking the list', () => {
-    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20', expiresAt: '2026-06-26' } } });
-    const result = consumeDeloadOnSessionSave(d, 't1', new Date('2026-06-22'));
-    expect(result.wasDeload).toBe(true);
-    expect(result.deload?.active?.pendingWorkoutTypeIds).toEqual(['t1']);
-    expect(result.deload?.active?.expiresAt).toBe('2026-06-26');
+  it('avec une date de fin, chaque séance n’est en deload qu’une fois', () => {
+    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1', 't2'], acceptedAt: '2026-06-20', expiresAt: '2026-07-03' } } });
+    const first = consumeDeloadOnSessionSave(d, 't1', new Date('2026-06-22'));
+    expect(first.wasDeload).toBe(true);
+    expect(first.deload?.active).toMatchObject({ pendingWorkoutTypeIds: ['t2'], expiresAt: '2026-07-03' });
+    expect(consumeDeloadOnSessionSave({ ...d, deload: first.deload }, 't1', new Date('2026-06-24')).wasDeload).toBe(false);
   });
 
   it('still counts as deload for a session logged exactly ON expiresAt (inclusive last day)', () => {
     const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20', expiresAt: '2026-06-26' } } });
     const result = consumeDeloadOnSessionSave(d, 't1', new Date('2026-06-26'));
     expect(result.wasDeload).toBe(true);
-    expect(result.deload?.active).toBeDefined();
+    expect(result.deload?.lastDeloadCompletedAt).toBe('2026-06-26');
   });
 
   it('clears a manual deload once a session lands after expiresAt', () => {
@@ -609,43 +517,32 @@ describe('consumeDeloadOnSessionSave', () => {
     const result = consumeDeloadOnSessionSave(d, 't1', new Date('2026-06-27'));
     expect(result.wasDeload).toBe(false);
     expect(result.deload?.active).toBeUndefined();
-    expect(result.deload?.lastDeloadCompletedAt).toBe('2026-06-27');
+    expect(result.deload?.lastDeloadCompletedAt).toBe('2026-06-26');
   });
 });
 
-describe('buildManualDeloadPatch', () => {
-  it('sets an expiresAt covering exactly the chosen number of days (inclusive)', () => {
-    const workoutTypes: WorkoutType[] = [{ id: 't1', name: 'A', color: '0 0% 0%', exercises: [] }];
-    const patch = buildManualDeloadPatch(data({ workoutTypes }), 'both', 'medium', 5, new Date('2026-06-20'));
-    expect(patch.deload.active?.acceptedAt).toBe('2026-06-20');
-    expect(patch.deload.active?.expiresAt).toBe('2026-06-24'); // 20,21,22,23,24 = 5 days
-  });
-
-  it('never touches a 5/3/1 exercise\'s week/cycle, just like the recommendation-accept flow', () => {
-    const workoutTypes: WorkoutType[] = [{
-      id: 't1', name: 'A', color: '0 0% 0%',
-      exercises: [{ id: 'e1', name: 'Squat', sets: 3, reps: 5, method: { type: '531', trainingMax: 100, currentCycle: 1, currentWeek: 2 } }],
-    }];
-    const patch = buildManualDeloadPatch(data({ workoutTypes }), 'both', 'medium', 7, new Date('2026-06-20'));
-    expect(patch).not.toHaveProperty('workoutTypes');
-  });
-
-  it('treats a days value below 1 as 1 day', () => {
-    const patch = buildManualDeloadPatch(data({}), 'both', 'medium', 0, new Date('2026-06-20'));
-    expect(patch.deload.active?.expiresAt).toBe('2026-06-20');
+describe('durée du deload', () => {
+  it('14 jours au plus, premier jour compris', () => {
+    expect(buildDeloadAcceptPatch(data({}), 'both', 'medium', new Date('2026-06-20')).deload.active?.expiresAt).toBe('2026-07-03');
   });
 });
 
 describe('buildDeloadDeactivatePatch', () => {
   it('clears the active deload without stamping lastDeloadCompletedAt', () => {
     const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20', expiresAt: '2026-06-26' } } });
-    const patch = buildDeloadDeactivatePatch(d);
+    const patch = buildDeloadDeactivatePatch(d, new Date('2026-06-21'));
     expect(patch.active).toBeUndefined();
     expect(patch.lastDeloadCompletedAt).toBeUndefined();
   });
 });
 
 describe('getActiveDeload', () => {
+  it('un ancien deload sans date de fin s’arrête après 14 jours', () => {
+    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20' } } });
+    expect(getActiveDeload(d, new Date('2026-07-03'))).toBeDefined();
+    expect(getActiveDeload(d, new Date('2026-07-04'))).toBeUndefined();
+  });
+
   it('returns the active deload when there is no expiresAt', () => {
     const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20' } } });
     expect(getActiveDeload(d, new Date('2026-07-01'))?.pendingWorkoutTypeIds).toEqual(['t1']);

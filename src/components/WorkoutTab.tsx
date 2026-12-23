@@ -6,7 +6,7 @@ import { readAppVersion } from '@/lib/appVersion';
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { comparisonKey } from '@/lib/statsPage';
-import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, DeloadType, DeloadIntensity, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise, SessionCardio } from '@/lib/types';
+import { AppData, WorkoutType, SetLog, SessionLog, FiveThreeOneMethod, ClusterMethod, EMOMMethod, ExerciseMethod, Exercise, CardioSession, CardioActivityType, PlannedSession, EQUIPMENT_LABELS, ExerciseEquipment, DraftSession, PlannedExercise, SessionCardio } from '@/lib/types';
 import { buildSessionPlan, replanExercise } from '@/lib/sessionPlan';
 import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovementKey } from '@/lib/531';
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
@@ -40,10 +40,10 @@ import { shouldShowBodyweightReminder, buildBodyweightReminderSnoozePatch } from
 import { suggestEquipment } from '@/lib/equipment';
 import { getWarmupPercentages, applyBarbellFirstStage, getRecommendedWarmupCount } from '@/lib/warmup';
 import {
-  shouldShowDeloadRecommendation, DeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
   consumeDeloadOnSessionSave, reconcileExpiredDeload, getDeloadTargetWorkoutTypes, applyDeloadToWeight, applyDeloadToTrainingMax,
   getDeloadSetCount, shouldReduceSets, getActiveDeload,
 } from '@/lib/deload';
+import DeloadCard from './DeloadCard';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import RestTimer, { RestTimerHandle } from './RestTimer';
 import EmomTimer, { type EmomParked } from './EmomTimer';
@@ -341,11 +341,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // Which exercise's "lier en superset" picker is open — an explicit button + list
   // (tap the exercise to link, from the OTHER standalone exercises in this session)
   // instead of the drag-to-link gesture this replaced, which she found unintuitive.
-  // Type/Intensity popup shown after tapping "Accepter" on the deload recommendation
-  // banner — defaults match the spec's "(recommandé)" picks.
-  const [deloadPopupOpen, setDeloadPopupOpen] = useState(false);
-  const [deloadTypeDraft, setDeloadTypeDraft] = useState<DeloadType>('both');
-  const [deloadIntensityDraft, setDeloadIntensityDraft] = useState<DeloadIntensity>('medium');
   // Quick weight entry inline in the bodyweight-reminder banner (select mode) — see
   // src/lib/bodyweightReminder.ts for the ~monthly trigger/snooze logic.
   const [bodyweightDraft, setBodyweightDraft] = useState('');
@@ -2971,7 +2966,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // so the RestTimer condition below is dead in practice but kept for symmetry with the
   // other mode branches that share it.
   if (mode === 'select' || mode === 'settings') {
-    const deloadRec = shouldShowDeloadRecommendation(data);
     const showBodyweightReminder = shouldShowBodyweightReminder(data);
     const pendingDeloadIds = getActiveDeload(data)?.pendingWorkoutTypeIds;
     const todayISO = localToday();
@@ -3157,45 +3151,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           );
         })()}
 
-        {/* Deload recommendation — see src/lib/deload.ts for the trigger criteria. Shown
-            above the session list so it's the first thing she sees on this screen. */}
-        {!simple && deloadRec.show && (
-          <div className="bg-warning/10 border border-warning/30 rounded-xl p-4 mb-4">
-            <p className="text-sm font-semibold text-warning mb-2">
-              💪 Une semaine de récupération est recommandée
-            </p>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1.5">Pourquoi ?</p>
-            <ul className="space-y-1 mb-3">
-              {deloadRec.criteria.reasons.map((reason, i) => (
-                <li key={i} className="text-xs text-foreground/90 flex items-start gap-1.5">
-                  <Check size={12} className="text-warning shrink-0 mt-0.5" /> {reason}
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-2">
-              <button
-                onClick={() => onUpdateData({ deload: buildDeloadDismissPatch(data) })}
-                className="flex-1 bg-secondary text-secondary-foreground font-medium py-2 rounded-lg text-xs touch-target"
-                title="On te reproposera un deload la semaine prochaine"
-              >
-                Plus tard
-              </button>
-              <button
-                onClick={() => onUpdateData({ deload: buildDeloadSkipPatch(data) })}
-                className="flex-1 bg-secondary text-secondary-foreground font-medium py-2 rounded-lg text-xs touch-target"
-                title="Tu continues normalement, sans réduire charges/séries"
-              >
-                Pas besoin
-              </button>
-              <button
-                onClick={() => { setDeloadTypeDraft('both'); setDeloadIntensityDraft('medium'); setDeloadPopupOpen(true); }}
-                className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target"
-              >
-                Accepter
-              </button>
-            </div>
-          </div>
-        )}
+        <DeloadCard data={data} onUpdateData={onUpdateData} />
 
         {/* Session Selection */}
         <h2 className="sr-only">Choisis une séance</h2>
@@ -3271,81 +3227,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           />
           {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} />}
         </>
-      )}
-      {deloadPopupOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-          onClick={() => setDeloadPopupOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="deload-popup-title"
-            className="glass-card p-6 max-w-sm w-full"
-            onClick={e => e.stopPropagation()}
-          >
-            <h3 id="deload-popup-title" className="text-lg font-bold text-foreground mb-4">Semaine de récupération</h3>
-
-            <p className="text-xs text-muted-foreground mb-2">Type de deload</p>
-            <div className="space-y-2 mb-4">
-              {([
-                { value: 'charges', label: 'Diminuer les charges' },
-                { value: 'volume', label: 'Diminuer le volume' },
-                { value: 'both', label: 'Les deux (recommandé)' },
-              ] as { value: DeloadType; label: string }[]).map(opt => (
-                <button
-                  key={opt.value}
-                  onClick={() => setDeloadTypeDraft(opt.value)}
-                  className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-left transition-colors touch-target ${
-                    deloadTypeDraft === opt.value ? 'bg-warning/15 text-warning border border-warning/40' : 'bg-secondary text-foreground border border-transparent'
-                  }`}
-                  aria-pressed={deloadTypeDraft === opt.value}
-                >
-                  <span className={`w-4 h-4 rounded-full border-2 shrink-0 ${deloadTypeDraft === opt.value ? 'border-warning bg-warning' : 'border-muted-foreground'}`} />
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <p className="text-xs text-muted-foreground mb-2">Intensité</p>
-            <div className="space-y-2 mb-6">
-              {([
-                { value: 'light', label: 'Léger' },
-                { value: 'medium', label: 'Moyen (recommandé)' },
-              ] as { value: DeloadIntensity; label: string }[]).map(opt => (
-                <button
-                  key={opt.value}
-                  onClick={() => setDeloadIntensityDraft(opt.value)}
-                  className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-left transition-colors touch-target ${
-                    deloadIntensityDraft === opt.value ? 'bg-warning/15 text-warning border border-warning/40' : 'bg-secondary text-foreground border border-transparent'
-                  }`}
-                  aria-pressed={deloadIntensityDraft === opt.value}
-                >
-                  <span className={`w-4 h-4 rounded-full border-2 shrink-0 ${deloadIntensityDraft === opt.value ? 'border-warning bg-warning' : 'border-muted-foreground'}`} />
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeloadPopupOpen(false)}
-                className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={() => {
-                  onUpdateData(buildDeloadAcceptPatch(data, deloadTypeDraft, deloadIntensityDraft));
-                  setDeloadPopupOpen(false);
-                }}
-                className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
-              >
-                Confirmer
-              </button>
-            </div>
-          </div>
-        </div>
       )}
       </>
     );

@@ -101,7 +101,7 @@ describe('autre machine, dans la séance', () => {
   });
 
   it('rien pendant une semaine de deload', () => {
-    setup([past('2026-12-01', 40)], { deload: { active: { type: 'charges', intensity: 'medium', pendingWorkoutTypeIds: ['w'], acceptedAt: '2026-12-02' } } });
+    setup([past('2026-12-01', 40)], { deload: { active: { type: 'charges', intensity: 'medium', pendingWorkoutTypeIds: ['w'], acceptedAt: new Date().toISOString().slice(0, 10) } } });
     start();
     lift('20');
     expect(prompt()).toBeNull();

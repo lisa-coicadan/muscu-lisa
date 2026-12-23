@@ -198,7 +198,7 @@ describe('WorkoutTab — ce que handleSummaryComplete écrit réellement dans Ap
     const data = appData({
       workoutTypes: [workoutType({ exercises: [{ id: 'ex1', name: 'Développé couché', sets: 1, reps: 8 }] })],
       deload: {
-        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: '2026-09-01' },
+        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: new Date().toISOString().slice(0, 10) },
       },
     });
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={onUpdateData} />);
@@ -450,7 +450,7 @@ describe('WorkoutTab — deload actif : effet sur les charges/séries proposées
         },
       ],
       deload: {
-        active: { type: 'charges', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: '2026-09-01' },
+        active: { type: 'charges', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: new Date().toISOString().slice(0, 10) },
       },
     });
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
@@ -466,7 +466,7 @@ describe('WorkoutTab — deload actif : effet sur les charges/séries proposées
     const data = appData({
       workoutTypes: [workoutType({ exercises: [{ id: 'ex1', name: 'Développé couché', sets: 4, reps: 8 }] })],
       deload: {
-        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: '2026-09-01' },
+        active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['wt1'], acceptedAt: new Date().toISOString().slice(0, 10) },
       },
     });
     render(<WorkoutTab data={data} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);

@@ -385,12 +385,11 @@ describe('Réglages avancés — chaque page enregistre tout de suite, sans bout
     vi.stubEnv('VITE_APP_CHANNEL', 'dev');
     const saved = start();
     open('deload');
-    fireEvent.click(screen.getByRole('button', { name: /Activer un deload/ }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commencer maintenant' }));
     expect(saved().deload).toBeTruthy();
     leave();
     open('deload');
-    expect(screen.getByRole('button', { name: 'Désactiver le deload' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Arrêter le deload' })).toBeInTheDocument();
     vi.unstubAllEnvs();
   });
 
@@ -427,7 +426,7 @@ describe('Réglages — deload en pause sur la version de tout le monde', () => 
     expect(screen.getByRole('button', { name: /Semaine de deload.*À venir/ })).toBeInTheDocument();
     row(/^Semaine de deload/);
     expect(screen.getByTestId('deload-coming-soon')).toBeInTheDocument();
-    expect(screen.queryByText(/Pas besoin de deload/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Prochain deload/)).not.toBeInTheDocument();
   });
 
   it('en version d’essai, le deload reste disponible', () => {
@@ -435,7 +434,7 @@ describe('Réglages — deload en pause sur la version de tout le monde', () => 
     renderPanel();
     row(/^Semaine de deload/);
     expect(screen.queryByTestId('deload-coming-soon')).not.toBeInTheDocument();
-    expect(screen.getByText(/Pas besoin de deload/)).toBeInTheDocument();
+    expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
   });
 });
 

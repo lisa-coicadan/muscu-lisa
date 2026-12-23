@@ -97,7 +97,7 @@ describe('Historique — programme associé', () => {
   });
 
   it('ouvert en séance, situe la semaine de la séance, deload en attente compris', () => {
-    const pending = { ...data, deload: { active: { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['push'], acceptedAt: '2026-11-29' } } };
+    const pending = { ...data, deload: { active: { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['push'], acceptedAt: new Date().toISOString().slice(0, 10) } } };
     render(<WorkoutTab data={pending} onSaveSession={vi.fn()} onUpdateData={vi.fn()} selectedDate="2026-11-30" />);
     screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));

@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import DeloadCard from './DeloadCard';
+import DeloadPage from './DeloadPage';
+import { AppData, DEFAULT_APP_DATA, SessionLog } from '@/lib/types';
+
+const NOW = new Date('2026-12-23T12:00:00');
+const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+const done = (days: number, extra: Partial<SessionLog> = {}): SessionLog =>
+  ({ id: `s${days}`, date: ago(days), workoutTypeId: 'a', workoutTypeName: 'Haut', sets: [], startTime: 1, ...extra });
+const weeks = (n: number, extra?: Partial<SessionLog>) => Array.from({ length: n }, (_, i) => done((i + 1) * 7, extra));
+const base: AppData = {
+  ...DEFAULT_APP_DATA, experienceMode: 'complete', programs: [], activeProgramId: undefined,
+  workoutTypes: [
+    { id: 'a', name: 'Haut', color: '0 0% 0%', exercises: [{ id: 'x', name: 'Développé couché', sets: 4, reps: 8, weight: 60 }] },
+    { id: 'b', name: 'Bas', color: '0 0% 0%', exercises: [] },
+  ],
+};
+
+let current: AppData;
+const show = (Screen: typeof DeloadCard, data: Partial<AppData>) => {
+  const App = () => {
+    const [state, setState] = useState<AppData>({ ...base, ...data });
+    current = state;
+    return <Screen data={state} onUpdateData={partial => setState(s => ({ ...s, ...partial }))} />;
+  };
+  return render(<App />);
+};
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+afterEach(() => vi.useRealTimers());
+
+describe('Carte deload de Séance', () => {
+  it('absente avant la 8e semaine, et en mode Simple', () => {
+    const { unmount } = show(DeloadCard, { sessions: weeks(6) });
+    expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
+    unmount();
+    show(DeloadCard, { sessions: weeks(7), experienceMode: 'simple' });
+    expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
+  });
+
+  it('se déplie, « Régler » change l’exemple, et le choix est gardé au départ', () => {
+    show(DeloadCard, { sessions: weeks(7) });
+    const head = screen.getByRole('button', { name: /Conseillée cette semaine/ });
+    expect(head).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(head);
+    expect(head).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('2 × 55 kg')).toBeInTheDocument();
+    click('Régler');
+    click('Charges');
+    click('Un peu moins');
+    expect(screen.getByText('4 × 55 kg')).toBeInTheDocument();
+    click('Commencer le deload');
+    expect(current.deload?.active).toMatchObject({ type: 'charges', intensity: 'light', pendingWorkoutTypeIds: ['a', 'b'], expiresAt: '2027-01-05' });
+    expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
+  });
+
+  it('se referme en plein mouvement', () => {
+    show(DeloadCard, { sessions: weeks(7) });
+    const head = screen.getByRole('button', { name: /Conseillée cette semaine/ });
+    fireEvent.click(head);
+    act(() => { vi.advanceTimersByTime(80); });
+    fireEvent.click(head);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(head).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('« Pas besoin » puis « Annuler » : la carte revient', () => {
+    show(DeloadCard, { sessions: weeks(7) });
+    click('Pas besoin');
+    expect(current.deload?.lastDeloadCompletedAt).toBe('2026-12-23');
+    click('Annuler');
+    expect(current.deload).toBe(base.deload);
+    expect(screen.getByRole('region', { name: 'Semaine de deload' })).toBeInTheDocument();
+  });
+
+  it('plus tôt : dit pourquoi', () => {
+    show(DeloadCard, { sessions: weeks(5, { feeling: 1 }) });
+    expect(screen.getByText('Fatigue élevée')).toBeInTheDocument();
+    expect(screen.getByText('5 de tes 5 dernières séances en petite forme.')).toBeInTheDocument();
+  });
+});
+
+describe('Page Semaine de deload', () => {
+  it('tout va bien : la semaine, la date prévue et les signaux', () => {
+    show(DeloadPage, { sessions: weeks(4) });
+    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('Prochain deload vers le 11 janvier')).toBeInTheDocument();
+    expect(screen.getAllByText('Aucune note')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Commencer le deload' })).not.toBeInTheDocument();
+  });
+
+  it('conseillée, repoussée : annonce la date choisie', () => {
+    show(DeloadPage, { sessions: weeks(7) });
+    expect(screen.getByText("C'est le moment de ton deload")).toBeInTheDocument();
+    click('Dans une semaine');
+    expect(screen.getByText('Prochain deload vers le 30 décembre')).toBeInTheDocument();
+  });
+
+  it('en cours : les séances faites et restantes, réglable, puis arrêté', () => {
+    const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['b'], acceptedAt: ago(2), expiresAt: '2027-01-03' };
+    show(DeloadPage, { sessions: [...weeks(7), done(1, { isDeload: true })], deload: { active } });
+    expect(screen.getByText('Encore 1 séance en deload')).toBeInTheDocument();
+    expect(screen.getByText('Fin au plus tard le 3 janvier')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Faite' })).toBeInTheDocument();
+    click('Régler');
+    click('Séries');
+    expect(current.deload?.active?.type).toBe('volume');
+    click('Arrêter le deload');
+    expect(current.deload?.active).toBeUndefined();
+    expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
+  });
+});

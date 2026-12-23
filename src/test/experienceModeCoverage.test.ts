@@ -15,7 +15,9 @@ const ADVANCED = [
 // volontairement identiques dans les deux modes.
 const EXEMPT = new Set(['EffortPicker', 'RpeSlider', 'LegacyDifficulty', 'ProgramCard',
   // Caché en Simple par Réglages et par Stats : vérifié dans SettingsPanel.test.tsx et StatsTab.test.tsx.
-  'ForceExercisesPicker']);
+  'ForceExercisesPicker',
+  // Briques de DeloadCard et DeloadPage, qui décident du mode.
+  'DeloadParts']);
 
 describe('mode Simple / Complet — couverture de tous les écrans', () => {
   const screens = Object.entries(sources)

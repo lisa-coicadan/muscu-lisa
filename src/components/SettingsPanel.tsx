@@ -33,7 +33,8 @@ import ForceExercisesPicker from './ForceExercisesPicker';
 import SimpleModeDialog from './SimpleModeDialog';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
-import { isDeloadAvailable, getActiveDeload, buildManualDeloadPatch, buildDeloadDeactivatePatch, evaluateDeloadCriteria, buildDeloadAcceptPatch, buildDeloadDismissPatch } from '@/lib/deload';
+import { DELOAD_CYCLE_WEEKS, isDeloadAvailable, getActiveDeload, shouldShowDeloadRecommendation } from '@/lib/deload';
+import DeloadPage from './DeloadPage';
 import { currentChannel } from '@/lib/appChannel';
 import { readAppVersion } from '@/lib/appVersion';
 import { formatDaysSince } from '@/lib/bodyweightReminder';
@@ -44,9 +45,6 @@ import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 // French names for WORKOUT_COLORS, same order, so color-swatch buttons can carry a
 // distinguishing aria-label instead of the identical "Choisir une couleur" for all eight.
 const WORKOUT_COLOR_NAMES = ['cyan', 'violet', 'magenta', 'ambre', 'indigo', 'turquoise', 'rouge', 'jaune'];
-
-const DELOAD_TYPE_LABELS: Record<DeloadType, string> = { charges: 'Charges', volume: 'Volume', both: 'Charges + volume' };
-const DELOAD_INTENSITY_LABELS: Record<DeloadIntensity, string> = { light: 'Léger', medium: 'Moyen' };
 
 interface SettingsPanelProps {
   data: AppData;
@@ -214,24 +212,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
   // WorkoutTab's session-only tagOverrides/methodOverrides.
   const [lastKnownTM, setLastKnownTM] = useState<Record<string, number>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Manual deload activation (Réglages) — separate from the auto-recommended flow in
-  // WorkoutTab (shouldShowDeloadRecommendation), lets her start a recovery week on her own
-  // schedule instead of waiting for the criteria to trigger. Applied immediately via
-  // onUpdateData, same as handleReset/handleForceUpdate below, not gated behind "Enregistrer".
-  const [manualDeloadOpen, setManualDeloadOpen] = useState(false);
-  const [manualDeloadSource, setManualDeloadSource] = useState<'recommendation' | 'manual'>('manual');
-  const [manualDeloadType, setManualDeloadType] = useState<DeloadType>('both');
-  const [manualDeloadIntensity, setManualDeloadIntensity] = useState<DeloadIntensity>('medium');
-  const [manualDeloadDays, setManualDeloadDays] = useState(7);
   const activeDeload = getActiveDeload(data);
-  // Bypasses shouldShowDeloadRecommendation's dismissedUntil/5-3-1-alignment gates on
-  // purpose — those only govern *when to interrupt her* with the WorkoutTab banner, not
-  // whether a recommendation exists. Réglages is where she can always find it again even
-  // after "Ignorer" snoozed the banner for 7 days.
-  const recCriteria = evaluateDeloadCriteria(data);
-  // Deload/Sauvegarde sont repliées par défaut pour ne pas surcharger la page — sauf le
-  // deload, qui doit rester visible d'emblée s'il y a une action à prendre (deload actif
-  // ou recommandé), jamais caché derrière un clic supplémentaire.
+  const deloadRec = shouldShowDeloadRecommendation(data);
   // Compte connecté : l'export/import est dans « Mon compte » et « Réinitialiser » n'existe plus (le compte fait foi,
   // se déconnecter efface le téléphone). Sans compte (version de tout le monde, ou déconnectée) : tout reste ici.
   const [onAccount] = useState(() => cloudAccountsAvailable() && hasStoredAccountSession());
@@ -558,7 +540,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
         ]],
         ...(simple && !toSort ? [] : [['Entraînement', [
           ...(simple ? [] : [['force', 'Exercices en Force', String(forceExercises.length)] as [string, string, string],
-          ['deload', 'Semaine de deload', !isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : recCriteria.anyTrue ? 'Conseillée' : 'Pas besoin'] as [string, string, string]]),
+          ['deload', 'Semaine de deload', !isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`] as [string, string, string]]),
           ...(toSort ? [['machines', 'Trier mes anciennes séances', String(toSort)] as [string, string, string]] : []),
         ]]] as [string, [string, string, string][]][]),
         ['Application', [
@@ -744,10 +726,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           </>)}
           {section === 'deload' && (<>
 
-      {/* Deload manuel — voir src/lib/deload.ts pour la logique (indépendant de la
-          recommandation automatique de WorkoutTab). Repliable, mais ouvert par défaut dès
-          qu'il y a une action à prendre (deload actif ou recommandé) — jamais caché
-          derrière un clic quand ça compte ; le badge "Actif" reste visible même repliée. */}
       {!simple && !isDeloadAvailable() && (
         <div className="text-center py-6" data-testid="deload-coming-soon">
           <h2 className="text-2xl font-bold text-foreground mb-1">Semaine de deload</h2>
@@ -755,109 +733,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           <p className="text-sm text-muted-foreground">Cette fonction est en cours de refonte. Elle revient bientôt, sans rien perdre de tes séances.</p>
         </div>
       )}
-      {!simple && isDeloadAvailable() && (
-        <div>
-          <h2 className="text-2xl font-bold text-foreground text-center mb-1">Semaine de deload</h2>
-          <p className="text-sm text-muted-foreground text-center mb-5">Une semaine plus légère pour récupérer.{activeDeload && <span className="ml-1 font-bold text-warning">Active</span>}</p>
-          {(
-            <div>
-              {activeDeload ? (
-                <>
-                  <p className="text-[11px] text-muted-foreground mb-3">
-                    Deload actif ({DELOAD_TYPE_LABELS[activeDeload.type]} · {DELOAD_INTENSITY_LABELS[activeDeload.intensity]})
-                    {activeDeload.expiresAt && ` jusqu'au ${new Date(activeDeload.expiresAt + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}.
-                  </p>
-                  <button
-                    onClick={() => onUpdateData({ deload: buildDeloadDeactivatePatch(data) })}
-                    className="w-full flex items-center justify-center gap-1.5 bg-secondary text-foreground rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
-                  >
-                    Désactiver le deload
-                  </button>
-                </>
-              ) : (
-                <>
-                  {recCriteria.anyTrue ? (
-                    <div className="bg-warning/10 border border-warning/30 rounded-xl p-3 mb-3">
-                      <p className="text-sm font-semibold text-warning mb-2">
-                        💪 Semaine de récupération recommandée
-                      </p>
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1.5">Pourquoi ?</p>
-                      <ul className="space-y-1 mb-3">
-                        {recCriteria.reasons.map((reason, i) => (
-                          <li key={i} className="text-xs text-foreground/90 flex items-start gap-1.5">
-                            <Check size={12} className="text-warning shrink-0 mt-0.5" /> {reason}
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => onUpdateData({ deload: buildDeloadDismissPatch(data) })}
-                          className="flex-1 bg-secondary text-secondary-foreground font-medium py-2 rounded-lg text-xs touch-target"
-                          title="On te reproposera un deload la semaine prochaine"
-                        >
-                          Plus tard
-                        </button>
-                        <button
-                          onClick={() => {
-                            setManualDeloadSource('recommendation');
-                            setManualDeloadType('both');
-                            setManualDeloadIntensity('medium');
-                            setManualDeloadOpen(true);
-                          }}
-                          className="flex-1 btn-neon font-medium py-2 rounded-lg text-xs touch-target"
-                        >
-                          Accepter
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    // Inverse of the warning above — same criteria, reassuring framing, so
-                    // Réglages isn't silent about deload status when everything's actually fine.
-                    <div className="bg-success/10 border border-success/25 rounded-xl p-3 mb-3">
-                      <p className="text-sm font-semibold text-success mb-2">
-                        ✅ Pas besoin de deload pour l'instant
-                      </p>
-                      <ul className="space-y-1">
-                        {recCriteria.timeWeeks > 0 && (
-                          <li className="text-xs text-foreground/90 flex items-start gap-1.5">
-                            <Check size={12} className="text-success shrink-0 mt-0.5" />
-                            {recCriteria.timeWeeks} semaine{recCriteria.timeWeeks > 1 ? 's' : ''}
-                            {data.deload?.lastDeloadCompletedAt ? ' depuis ton dernier deload' : ' d\'entraînement'}
-                          </li>
-                        )}
-                        {recCriteria.ratedCount > 0 && (
-                          <li className="text-xs text-foreground/90 flex items-start gap-1.5">
-                            <Check size={12} className="text-success shrink-0 mt-0.5" />
-                            Forme : {recCriteria.weakCount === 0 ? 'aucune séance faible'
-                              : `${recCriteria.weakCount} séance${recCriteria.weakCount > 1 ? 's faibles' : ' faible'}`} sur les 5 dernières
-                          </li>
-                        )}
-                        {recCriteria.progressionPctChange !== null && recCriteria.progressionPctChange > 0 && (
-                          <li className="text-xs text-foreground/90 flex items-start gap-1.5">
-                            <TrendingUp size={12} className="text-success shrink-0 mt-0.5" />
-                            Progression en hausse : +{recCriteria.progressionPctChange.toFixed(1).replace('.', ',')}% de tonnage sur 2 semaines
-                          </li>
-                        )}
-                      </ul>
-                    </div>
-                  )}
-                  <p className="text-[11px] text-muted-foreground mb-3">
-                    {recCriteria.anyTrue
-                      ? 'Ou choisis une durée précise, sans attendre que ce soit fait automatiquement pour chaque séance.'
-                      : 'Active une semaine de récupération manuellement, sans attendre la recommandation automatique. Toutes les séances faites pendant la période choisie seront en deload.'}
-                  </p>
-                  <button
-                    onClick={() => { setManualDeloadSource('manual'); setManualDeloadType('both'); setManualDeloadIntensity('medium'); setManualDeloadDays(7); setManualDeloadOpen(true); }}
-                    className="w-full flex items-center justify-center gap-1.5 bg-warning/15 text-warning rounded-xl py-2.5 text-sm font-medium active:scale-95 transition-transform"
-                  >
-                    <TrendingDown size={14} /> Activer un deload
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {!simple && isDeloadAvailable() && <DeloadPage data={data} onUpdateData={onUpdateData} />}
 
           </>)}
           {section === 'backup' && (<>
@@ -1086,110 +962,6 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
       </div>
     )}
 
-    {manualDeloadOpen && (
-      <div
-        className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-        onClick={() => setManualDeloadOpen(false)}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="manual-deload-title"
-          className="glass-card p-6 max-w-sm w-full"
-          onClick={e => e.stopPropagation()}
-        >
-          <h3 id="manual-deload-title" className="text-lg font-bold text-foreground mb-4">
-            {manualDeloadSource === 'recommendation' ? 'Semaine de récupération' : 'Activer un deload'}
-          </h3>
-
-          {manualDeloadSource === 'manual' && (
-            <>
-              <p className="text-xs text-muted-foreground mb-2">Nombre de jours</p>
-              <div className="flex items-center gap-3 mb-4">
-                <button
-                  onClick={() => setManualDeloadDays(d => Math.max(1, d - 1))}
-                  className="w-11 h-11 shrink-0 bg-secondary text-foreground rounded-xl text-lg font-bold touch-target active:scale-95 transition-transform"
-                  aria-label="Diminuer le nombre de jours"
-                >
-                  −
-                </button>
-                <span className="flex-1 text-center text-2xl font-bold text-foreground">{manualDeloadDays}</span>
-                <button
-                  onClick={() => setManualDeloadDays(d => Math.min(30, d + 1))}
-                  className="w-11 h-11 shrink-0 bg-secondary text-foreground rounded-xl text-lg font-bold touch-target active:scale-95 transition-transform"
-                  aria-label="Augmenter le nombre de jours"
-                >
-                  +
-                </button>
-              </div>
-            </>
-          )}
-
-          <p className="text-xs text-muted-foreground mb-2">Type de deload</p>
-          <div className="space-y-2 mb-4">
-            {([
-              { value: 'charges', label: 'Diminuer les charges' },
-              { value: 'volume', label: 'Diminuer le volume' },
-              { value: 'both', label: 'Les deux (recommandé)' },
-            ] as { value: DeloadType; label: string }[]).map(opt => (
-              <button
-                key={opt.value}
-                onClick={() => setManualDeloadType(opt.value)}
-                className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-left transition-colors touch-target ${
-                  manualDeloadType === opt.value ? 'bg-warning/15 text-warning border border-warning/40' : 'bg-secondary text-foreground border border-transparent'
-                }`}
-                aria-pressed={manualDeloadType === opt.value}
-              >
-                <span className={`w-4 h-4 rounded-full border-2 shrink-0 ${manualDeloadType === opt.value ? 'border-warning bg-warning' : 'border-muted-foreground'}`} />
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <p className="text-xs text-muted-foreground mb-2">Intensité</p>
-          <div className="space-y-2 mb-6">
-            {([
-              { value: 'light', label: 'Léger' },
-              { value: 'medium', label: 'Moyen (recommandé)' },
-            ] as { value: DeloadIntensity; label: string }[]).map(opt => (
-              <button
-                key={opt.value}
-                onClick={() => setManualDeloadIntensity(opt.value)}
-                className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-left transition-colors touch-target ${
-                  manualDeloadIntensity === opt.value ? 'bg-warning/15 text-warning border border-warning/40' : 'bg-secondary text-foreground border border-transparent'
-                }`}
-                aria-pressed={manualDeloadIntensity === opt.value}
-              >
-                <span className={`w-4 h-4 rounded-full border-2 shrink-0 ${manualDeloadIntensity === opt.value ? 'border-warning bg-warning' : 'border-muted-foreground'}`} />
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex gap-3">
-            <button
-              onClick={() => setManualDeloadOpen(false)}
-              className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-            >
-              Annuler
-            </button>
-            <button
-              onClick={() => {
-                onUpdateData(
-                  manualDeloadSource === 'recommendation'
-                    ? buildDeloadAcceptPatch(data, manualDeloadType, manualDeloadIntensity)
-                    : buildManualDeloadPatch(data, manualDeloadType, manualDeloadIntensity, manualDeloadDays)
-                );
-                setManualDeloadOpen(false);
-              }}
-              className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
-            >
-              Confirmer
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
     </>
   );
 };

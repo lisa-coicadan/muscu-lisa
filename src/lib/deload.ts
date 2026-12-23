@@ -1,8 +1,9 @@
 import { todayUtc } from './today';
 import { AppData, DeloadIntensity, DeloadState, DeloadType, SessionLog, WorkoutType } from './types';
-import { computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
 import { roundWeightSmart } from './weightRounding';
 import { isWeakSession } from './feeling';
+import { historyWeight, lastPerformance } from './prefill';
+import { fiveThreeOneMovementKey, isFiveThreeOneDone } from './531';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -41,25 +42,22 @@ function mondayKey(dateStr: string): string {
 }
 
 // ---------------------------------------------------------------------------------------
-// Critère 1 — Temps : semaines d'entraînement consécutives depuis le dernier deload.
+// Rythme : 7 semaines d'entraînement, puis la 8e en deload.
 // ---------------------------------------------------------------------------------------
 
-// Counts the trailing run of consecutive Monday-weeks (each with >=1 strength session)
-// ending at the most recent week that actually has a session — an in-progress week with
-// zero sessions so far isn't a "gap", it just hasn't been decided yet.
-export function getConsecutiveTrainingWeeks(sessions: SessionLog[], sinceDate: string | undefined): number {
-  const weeks = new Set(
-    sessions.filter(s => !sinceDate || s.date > sinceDate).map(s => mondayKey(s.date))
-  );
-  if (weeks.size === 0) return 0;
-  const latest = [...weeks].sort().pop()!;
-  let count = 0;
-  let cursor = parseISODate(latest);
-  while (weeks.has(toISODate(cursor))) {
-    count++;
-    cursor = new Date(cursor.getTime() - 7 * DAY_MS);
-  }
-  return count;
+export const DELOAD_CYCLE_WEEKS = 8;
+/** Fatigue ou effort élevé : proposé plus tôt. Les deux : encore plus tôt. */
+const EARLY_WEEK_ONE_SIGNAL = 6;
+const EARLY_WEEK_BOTH_SIGNALS = 4;
+
+/**
+ * Semaines (lundi à dimanche) avec au moins une séance, depuis la semaine qui suit le dernier
+ * deload et avant la semaine en cours. Une semaine sans séance n'ajoute rien et ne remet rien à zéro.
+ */
+export function getTrainingWeeksDone(sessions: SessionLog[], sinceDate: string | undefined, now: Date): number {
+  const from = sinceDate ? mondayKey(sinceDate) : '';
+  const current = mondayKey(toISODate(now));
+  return new Set(sessions.map(s => mondayKey(s.date)).filter(week => week > from && week < current)).size;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -71,6 +69,12 @@ const FATIGUE_SESSIONS = 5;
 const FATIGUE_WEAK_THRESHOLD = 3;
 const FATIGUE_COOLDOWN_DAYS = 21;
 
+const lastSessions = (sessions: SessionLog[]): SessionLog[] =>
+  [...sessions].sort((a, b) => b.date.localeCompare(a.date) || (b.startTime - a.startTime)).slice(0, FATIGUE_SESSIONS);
+
+/** Les 5 dernières séances, de la plus ancienne à la plus récente : faible ou non. */
+export const getRecentForm = (sessions: SessionLog[]): boolean[] => lastSessions(sessions).map(isWeakSession).reverse();
+
 export interface FatigueCriterion {
   triggered: boolean;
   weakCount: number;
@@ -79,9 +83,7 @@ export interface FatigueCriterion {
 }
 
 export function getFatigueCriterion(sessions: SessionLog[], now: Date, lastDeload?: string): FatigueCriterion {
-  const recent = [...sessions]
-    .sort((a, b) => b.date.localeCompare(a.date) || (b.startTime - a.startTime))
-    .slice(0, FATIGUE_SESSIONS);
+  const recent = lastSessions(sessions);
   const weakCount = recent.filter(isWeakSession).length;
   const ratedCount = recent.filter(s => s.feeling !== undefined).length;
   const justDeloaded = !!lastDeload && daysBetween(now, parseISODate(lastDeload)) < FATIGUE_COOLDOWN_DAYS;
@@ -89,129 +91,154 @@ export function getFatigueCriterion(sessions: SessionLog[], now: Date, lastDeloa
 }
 
 // ---------------------------------------------------------------------------------------
-// Critère 3 — Progression ralentie : tonnage moyen des 2 dernières semaines vs des 2
-// semaines précédentes, stagnation si la variation est comprise entre -2% et +2%.
+// Effort : RPE moyen des 14 derniers jours, deload exclu.
 // ---------------------------------------------------------------------------------------
 
-function totalTonnage(sessions: SessionLog[], bodyWeightLogs: AppData['bodyWeightLogs']): number {
-  return sessions.reduce((sum, s) => {
-    const bw = resolveBodyWeightAtDate(bodyWeightLogs, s.date);
-    return sum + computeSessionTonnage(s.sets, bw);
-  }, 0);
+export const HIGH_EFFORT = 9;
+const EFFORT_WINDOW_DAYS = 14;
+// Une seule séance notée ne dit rien d'une tendance.
+const EFFORT_MIN_SESSIONS = 2;
+
+export interface EffortCriterion {
+  triggered: boolean;
+  /** Moyenne à une décimale ; null sans aucune note. */
+  average: number | null;
 }
 
-export interface TonnageStagnationCriterion {
-  stagnant: boolean;
-  pctChange: number | null; // tonnage window A (0-13j) vs B (14-27j), null si B est vide (pas assez d'historique)
+/** Une note par exercice : celle de l'exercice, sinon la moyenne de ses séries notées. */
+function exerciseEfforts(session: SessionLog): number[] {
+  const bySet = new Map<string, number[]>();
+  session.sets.forEach(s => {
+    if (s.rpe === undefined || !s.completed || s.isWarmup || session.exerciseDifficulty?.[s.exerciseId] !== undefined) return;
+    bySet.set(s.exerciseId, [...(bySet.get(s.exerciseId) ?? []), s.rpe]);
+  });
+  return [
+    ...Object.values(session.exerciseDifficulty ?? {}),
+    ...[...bySet.values()].map(values => values.reduce((a, b) => a + b, 0) / values.length),
+  ];
 }
 
-export function getTonnageStagnationCriterion(
-  sessions: SessionLog[],
-  bodyWeightLogs: AppData['bodyWeightLogs'],
-  now: Date
-): TonnageStagnationCriterion {
-  const windowA = sessions.filter(s => { const d = daysBetween(now, parseISODate(s.date)); return d >= 0 && d < 14; });
-  const windowB = sessions.filter(s => { const d = daysBetween(now, parseISODate(s.date)); return d >= 14 && d < 28; });
-  const tonnageB = totalTonnage(windowB, bodyWeightLogs);
-  if (tonnageB === 0) return { stagnant: false, pctChange: null }; // pas assez d'historique pour comparer
-  const tonnageA = totalTonnage(windowA, bodyWeightLogs);
-  const pctChange = Math.round(((tonnageA - tonnageB) / tonnageB) * 1000) / 10;
-  return { stagnant: Math.abs(pctChange) <= 2, pctChange };
-}
-
-// ---------------------------------------------------------------------------------------
-// Alignement 5/3/1 : chaque mouvement suit sa propre semaine (voir 531.ts). Le deload
-// « préventif » peut attendre tant qu'aucun d'eux n'est arrivé à sa semaine 4.
-// ---------------------------------------------------------------------------------------
-
-export function isFiveThreeOneDeloadAhead(workoutTypes: WorkoutType[]): boolean {
-  const weeks = workoutTypes.flatMap(t => t.exercises)
-    .flatMap(ex => (ex.method?.type === '531' ? [ex.method.currentWeek] : []));
-  return weeks.length > 0 && !weeks.includes(4);
+export function getEffortCriterion(sessions: SessionLog[], now: Date, lastDeload?: string): EffortCriterion {
+  const rated = sessions
+    .filter(s => {
+      const days = daysBetween(now, parseISODate(s.date));
+      return days >= 0 && days < EFFORT_WINDOW_DAYS && !s.isDeload && (!lastDeload || s.date > lastDeload);
+    })
+    .map(exerciseEfforts)
+    .filter(values => values.length > 0);
+  const values = rated.flat();
+  if (values.length === 0) return { triggered: false, average: null };
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  return { triggered: rated.length >= EFFORT_MIN_SESSIONS && mean >= HIGH_EFFORT, average: Math.floor(mean * 10 + 1e-6) / 10 };
 }
 
 // ---------------------------------------------------------------------------------------
-// Évaluation globale des critères + construction des raisons affichées.
+// Alignement 5/3/1 : chaque mouvement suit sa propre semaine (voir 531.ts). On retient celle
+// du plus grand nombre de mouvements du programme, puis on la déroule semaine après semaine.
 // ---------------------------------------------------------------------------------------
 
-export interface DeloadCriteria {
-  time: boolean;
-  timeWeeks: number;
+interface ProgramWeek { week: number; skip: boolean }
+
+const nextProgramWeek = ({ week, skip }: ProgramWeek): ProgramWeek =>
+  week === 3 && skip ? { week: 1, skip: false } : { week: week === 4 ? 1 : week + 1, skip };
+
+/** La semaine 5/3/1 de la semaine en cours, puis des suivantes ; vide sans 5/3/1. */
+export function getFiveThreeOneWeeks(data: AppData, now: Date, count = 3): number[] {
+  const monday = mondayKey(toISODate(now));
+  const thisWeek = data.sessions.filter(s => mondayKey(s.date) === monday);
+  const movements = new Map<string, ProgramWeek>();
+  getDeloadTargetWorkoutTypes(data).flatMap(t => t.exercises).forEach(ex => {
+    if (ex.method?.type !== '531') return;
+    // Déjà fait cette semaine : sa semaine affichée est celle de la prochaine fois.
+    const ahead = thisWeek.some(s => isFiveThreeOneDone(s.sets, ex.id));
+    const { currentWeek, skipNextDeload } = ex.method;
+    const key = fiveThreeOneMovementKey(ex);
+    if (movements.has(key) && !ahead) return;
+    movements.set(key, { week: ahead ? (currentWeek === 1 ? 4 : currentWeek - 1) : currentWeek, skip: !!skipNextDeload });
+  });
+  if (movements.size === 0) return [];
+  const votes = new Map<number, number>();
+  movements.forEach(m => votes.set(m.week, (votes.get(m.week) ?? 0) + 1));
+  const [week] = [...votes].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+  let state = [...movements.values()].find(m => m.week === week)!;
+  return Array.from({ length: count }, (_, i) => {
+    if (i > 0) state = nextProgramWeek(state);
+    return state.week;
+  });
+}
+
+// ---------------------------------------------------------------------------------------
+// Où elle en est, et quand vient le prochain deload.
+// ---------------------------------------------------------------------------------------
+
+export interface DeloadPlan {
+  /** Semaine d'entraînement en cours depuis le dernier deload, à partir de 1. */
+  week: number;
+  /** Il est temps, maintenant. */
+  due: boolean;
+  /** Proposé avant la 8e semaine à cause de la fatigue ou de l'effort. */
+  early: boolean;
+  /** Lundi de la semaine prévue pour le deload. */
+  date: string;
+  /** Cette semaine tombe sur la semaine 4 du 5/3/1. */
+  aligned: boolean;
   fatigue: boolean;
   weakCount: number;
   ratedCount: number;
-  stagnation: boolean;
-  // Raw tonnage window A-vs-B change (see getTonnageStagnationCriterion), exposed regardless
-  // of the `stagnation` flag — lets a caller show "progression is healthy/up" reassurance
-  // when nothing is actually wrong, not just the warning case.
-  progressionPctChange: number | null;
-  anyTrue: boolean;
-  reasons: string[];
+  highEffort: boolean;
+  effort: number | null;
+  lastDeload?: string;
 }
 
-// lastDeloadCompletedAt is only ever WRITTEN when consumeDeloadOnSessionSave actually runs
-// (see WorkoutTab's handleSummaryComplete), which is gated on the session's own workout type
-// still being in pendingWorkoutTypeIds at that exact moment — a manual (expiresAt-bound)
-// deload she never logs a session for (any of its pending types) before it lapses never hits
-// that gate at all, so lastDeloadCompletedAt silently never gets stamped and the consecutive-
-// weeks count keeps counting from before the deload ever happened. Falls back here to the
-// expired deload's own expiresAt so the criterion reads correctly immediately — the
-// reconciliation in WorkoutTab still persists lastDeloadCompletedAt for good on the next
-// session, this is just what keeps `evaluateDeloadCriteria` correct in the meantime.
+// Un deload fini sans qu'aucune séance ne l'ait refermé garde sa date de fin tant que la
+// prochaine séance n'a pas remis l'état au propre (voir reconcileExpiredDeload).
 function getDeloadSinceDate(data: AppData, now: Date): string | undefined {
   const lastCompleted = data.deload?.lastDeloadCompletedAt;
-  const active = data.deload?.active;
-  const expiredSince = active?.expiresAt && toISODate(now) > active.expiresAt ? active.expiresAt : undefined;
+  const end = data.deload?.active && deloadEnd(data.deload.active);
+  const expiredSince = end && toISODate(now) > end ? end : undefined;
   if (expiredSince && (!lastCompleted || expiredSince > lastCompleted)) return expiredSince;
   return lastCompleted;
 }
 
-export function evaluateDeloadCriteria(data: AppData, now: Date = todayUtc()): DeloadCriteria {
-  const sinceDate = getDeloadSinceDate(data, now);
-  const timeWeeks = getConsecutiveTrainingWeeks(data.sessions, sinceDate);
-  const time = timeWeeks >= 4;
-  const fatigue = getFatigueCriterion(data.sessions, now, sinceDate);
-  const stagnation = getTonnageStagnationCriterion(data.sessions, data.bodyWeightLogs, now);
+export function getDeloadPlan(data: AppData, now: Date = todayUtc()): DeloadPlan {
+  const lastDeload = getDeloadSinceDate(data, now);
+  const week = getTrainingWeeksDone(data.sessions, lastDeload, now) + 1;
+  const fatigue = getFatigueCriterion(data.sessions, now, lastDeload);
+  const effort = getEffortCriterion(data.sessions, now, lastDeload);
+  const program = getFiveThreeOneWeeks(data, now, DELOAD_CYCLE_WEEKS + 2);
+  const isProgramDeload = (target: number) => program[target - week] === 4;
 
-  const reasons: string[] = [];
-  // Once a deload has actually happened, the count is explicitly framed as relative to it —
-  // otherwise "X semaines consécutives" alone reads as an absolute/all-time total, which is
-  // what made a correctly-reset count look wrong to her the first time she saw it after one.
-  if (time) {
-    reasons.push(sinceDate ? `${timeWeeks} semaines depuis ton dernier deload` : `${timeWeeks} semaines d'entraînement consécutives`);
-  }
-  if (fatigue.triggered) reasons.push(`${fatigue.weakCount} des 5 dernières séances « À plat » ou « En dessous »`);
-  if (stagnation.stagnant && stagnation.pctChange !== null) {
-    const signed = `${stagnation.pctChange >= 0 ? '+' : ''}${stagnation.pctChange.toFixed(1).replace('.', ',')}%`;
-    reasons.push(`Progression ralentie : tonnage quasi stable sur 2 semaines (${signed})`);
+  // 8e semaine, avancée ou reculée d'une semaine au plus pour tomber sur la semaine 4 du 5/3/1.
+  let target = [DELOAD_CYCLE_WEEKS, DELOAD_CYCLE_WEEKS - 1, DELOAD_CYCLE_WEEKS + 1]
+    .find(w => w >= week && isProgramDeload(w)) ?? Math.max(week, DELOAD_CYCLE_WEEKS);
+  let early = false;
+  const signals = Number(fatigue.triggered) + Number(effort.triggered);
+  const from = signals === 2 ? EARLY_WEEK_BOTH_SIGNALS : EARLY_WEEK_ONE_SIGNAL;
+  if (signals > 0 && week >= from && week < target) {
+    // La semaine 4 du 5/3/1 est la prochaine : autant l'attendre.
+    target = !isProgramDeload(week) && isProgramDeload(week + 1) ? week + 1 : week;
+    early = target < DELOAD_CYCLE_WEEKS - 1;
   }
 
+  const monday = parseISODate(mondayKey(toISODate(now)));
   return {
-    time, timeWeeks,
+    week,
+    due: target === week,
+    early,
+    date: toISODate(new Date(monday.getTime() + (target - week) * 7 * DAY_MS)),
+    aligned: isProgramDeload(target),
     fatigue: fatigue.triggered, weakCount: fatigue.weakCount, ratedCount: fatigue.ratedCount,
-    stagnation: stagnation.stagnant,
-    progressionPctChange: stagnation.pctChange,
-    anyTrue: time || fatigue.triggered || stagnation.stagnant,
-    reasons,
+    highEffort: effort.triggered, effort: effort.average,
+    lastDeload,
   };
 }
 
-// Fatigue/stagnation are current, urgent signals — always shown immediately. The time
-// criterion alone is preventive, so it's preferably held back to land on the 5/3/1
-// program's own deload week (week 4) when one is running and not yet there — but never
-// held back indefinitely: past 5 weeks since the last deload it fires regardless.
-export function shouldShowDeloadRecommendation(data: AppData, now: Date = todayUtc()): { show: boolean; criteria: DeloadCriteria } {
-  const criteria = evaluateDeloadCriteria(data, now);
-  if (!isDeloadAvailable()) return { show: false, criteria };
-  if (getActiveDeload(data, now)) return { show: false, criteria };
-  if (data.deload?.dismissedUntil && toISODate(now) < data.deload.dismissedUntil) return { show: false, criteria };
-  if (!criteria.anyTrue) return { show: false, criteria };
-  if (criteria.fatigue || criteria.stagnation) return { show: true, criteria };
+export const isDeloadSnoozed = (data: AppData, now: Date = todayUtc()): boolean =>
+  !!data.deload?.dismissedUntil && toISODate(now) < data.deload.dismissedUntil;
 
-  if (isFiveThreeOneDeloadAhead(data.workoutTypes) && criteria.timeWeeks < 5) {
-    return { show: false, criteria };
-  }
-  return { show: true, criteria };
+export function shouldShowDeloadRecommendation(data: AppData, now: Date = todayUtc()): { show: boolean; plan: DeloadPlan } {
+  const plan = getDeloadPlan(data, now);
+  return { show: isDeloadAvailable() && !getActiveDeload(data, now) && !isDeloadSnoozed(data, now) && plan.due, plan };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -285,6 +312,15 @@ export function getDeloadTargetWorkoutTypes(data: AppData): WorkoutType[] {
   );
 }
 
+// Un deload couvre chaque séance du programme une fois, en 14 jours au plus.
+export const DELOAD_MAX_DAYS = 14;
+const lastDay = (start: Date): string => toISODate(new Date(start.getTime() + (DELOAD_MAX_DAYS - 1) * DAY_MS));
+
+/** Dernier jour du deload ; un ancien deload sans date de fin suit la même limite. */
+export function deloadEnd(active: NonNullable<DeloadState['active']>): string | undefined {
+  return active.expiresAt ?? (active.acceptedAt ? lastDay(parseISODate(active.acceptedAt)) : undefined);
+}
+
 // A 5/3/1 exercise's own week/cycle is NEVER mutated just because a deload gets accepted or
 // activated — only while a deload is genuinely active and pending for its workout type does
 // it get read as week 4 (see the live "effective week" resolution in WorkoutTab, mirroring
@@ -304,7 +340,8 @@ export function buildDeloadAcceptPatch(
   return {
     deload: {
       ...data.deload,
-      active: { type, intensity, pendingWorkoutTypeIds, acceptedAt: toISODate(now) },
+      dismissedUntil: undefined,
+      active: { type, intensity, pendingWorkoutTypeIds, acceptedAt: toISODate(now), expiresAt: lastDay(now) },
     },
   };
 }
@@ -325,40 +362,24 @@ export function buildDeloadSkipPatch(data: AppData, now: Date = todayUtc()): Del
   return { ...data.deload, active: undefined, dismissedUntil: undefined, lastDeloadCompletedAt: toISODate(now) };
 }
 
-// Manual activation (Réglages, "Activer un deload") : runs for a fixed number of days
-// instead of "once per workout type" — every session logged through expiresAt (inclusive)
-// counts as deload, whichever workout type it is.
-export function buildManualDeloadPatch(
-  data: AppData,
-  type: DeloadType,
-  intensity: DeloadIntensity,
-  days: number,
-  now: Date = todayUtc()
-): { deload: DeloadState } {
-  const pendingWorkoutTypeIds = getDeloadTargetWorkoutTypes(data).map(t => t.id);
-  const expiresAt = toISODate(new Date(now.getTime() + Math.max(1, days) * DAY_MS - DAY_MS));
-
-  return {
-    deload: {
-      ...data.deload,
-      active: { type, intensity, pendingWorkoutTypeIds, acceptedAt: toISODate(now), expiresAt },
-    },
-  };
+// « Arrêter le deload » : rien n'est compté comme fait. La proposition se tait une semaine,
+// sinon elle reviendrait aussitôt.
+export function buildDeloadDeactivatePatch(data: AppData, now: Date = todayUtc()): DeloadState {
+  return { ...buildDeloadDismissPatch(data, now), active: undefined };
 }
 
-// Ends a manually-activated deload immediately (Réglages, "Désactiver") — unlike "Ignorer"
-// on the recommendation banner (buildDeloadDismissPatch), this clears an already-active
-// deload rather than snoozing a not-yet-accepted recommendation, and doesn't stamp
-// lastDeloadCompletedAt since it wasn't actually carried through.
-export function buildDeloadDeactivatePatch(data: AppData): DeloadState {
-  return { ...data.deload, active: undefined };
+/** Séances du programme déjà faites pendant le deload en cours, et celles qui restent. */
+export function getDeloadProgress(data: AppData, now: Date = todayUtc()): { id: string; name: string; done: boolean }[] {
+  const active = getActiveDeload(data, now);
+  if (!active) return [];
+  const doneIds = new Set(data.sessions.filter(s => s.isDeload && s.date >= active.acceptedAt).map(s => s.workoutTypeId));
+  return data.workoutTypes
+    .filter(t => active.pendingWorkoutTypeIds.includes(t.id) || doneIds.has(t.id))
+    .map(t => ({ id: t.id, name: t.name, done: !active.pendingWorkoutTypeIds.includes(t.id) }));
 }
 
-// A manual (expiresAt-bound) deload is only "active" through its last day — read through
-// this everywhere UI/session-building needs to know "is a deload in effect right now",
-// instead of data.deload?.active directly, so an expired manual deload silently stops
-// applying/showing badges without needing a session save to notice (consumeDeloadOnSessionSave
-// only runs when a session is actually logged).
+// Lu partout où il faut savoir si un deload est en cours : passé sa date de fin, il ne
+// s'applique plus, même si aucune séance n'est venue le refermer.
 // Le deload est en pause sur la version de tout le monde (« Muscu Lisa ») : il reste actif sur
 // « Muscu DEV » le temps d'être retravaillé. Sans valeur de canal (tests), il est disponible.
 export const isDeloadAvailable = (): boolean => import.meta.env.VITE_APP_CHANNEL !== 'prod';
@@ -367,16 +388,13 @@ export function getActiveDeload(data: AppData, now: Date = todayUtc()): DeloadSt
   if (!isDeloadAvailable()) return undefined;
   const active = data.deload?.active;
   if (!active) return undefined;
-  if (active.expiresAt && toISODate(now) > active.expiresAt) return undefined;
+  const end = deloadEnd(active);
+  if (end && toISODate(now) > end) return undefined;
   return active;
 }
 
-// Called right after a session is saved. Two modes:
-// - Recommendation-accept (no expiresAt): shrinks the pending list, and once every type has
-//   been done once, clears the deload and stamps lastDeloadCompletedAt.
-// - Manual (expiresAt set): stays active for every session in the date window regardless of
-//   workout type — not consumed type-by-type — and is cleared (with lastDeloadCompletedAt
-//   stamped) once a session lands after expiresAt.
+// Appelé à l'enregistrement d'une séance : elle sort de la liste des séances à faire en
+// deload, et le deload se termine quand la liste est vide ou que sa date de fin est passée.
 export function consumeDeloadOnSessionSave(
   data: AppData,
   workoutTypeId: string,
@@ -387,11 +405,9 @@ export function consumeDeloadOnSessionSave(
     return { deload: data.deload, wasDeload: false };
   }
 
-  if (active.expiresAt) {
-    if (toISODate(now) > active.expiresAt) {
-      return { deload: { ...data.deload, active: undefined, lastDeloadCompletedAt: toISODate(now) }, wasDeload: false };
-    }
-    return { deload: data.deload, wasDeload: true };
+  const end = deloadEnd(active);
+  if (end && toISODate(now) > end) {
+    return { deload: { ...data.deload, active: undefined, lastDeloadCompletedAt: end }, wasDeload: false };
   }
 
   const remaining = active.pendingWorkoutTypeIds.filter(id => id !== workoutTypeId);
@@ -401,17 +417,47 @@ export function consumeDeloadOnSessionSave(
   return { deload: { ...data.deload, active: { ...active, pendingWorkoutTypeIds: remaining } }, wasDeload: true };
 }
 
-// consumeDeloadOnSessionSave above only ever runs for a session whose workout type is still
-// genuinely pending in an active (non-expired) deload — a manual deload she never logs a
-// session for (any of its pending types) before expiresAt lapses never hits that call at all,
-// so its expiry-clearing branch (line ~380) never actually runs in practice, and
-// lastDeloadCompletedAt silently never gets stamped: `active` sits there stale forever and
-// the consecutive-weeks count keeps counting from before the deload ever happened (see
-// getDeloadSinceDate's live fallback above, which only patches the read side). Call this on
-// EVERY session save, regardless of that session's own workout type, so an expired-but-never-
-// consumed manual deload still gets properly closed out for good.
+// Referme pour de bon un deload dont la date de fin est passée, à chaque enregistrement
+// d'une séance, quelle qu'elle soit. Le compteur repart de la vraie date de fin.
 export function reconcileExpiredDeload(data: AppData, now: Date = todayUtc()): DeloadState | undefined {
   const active = data.deload?.active;
-  if (!active?.expiresAt || toISODate(now) <= active.expiresAt) return undefined;
-  return { ...data.deload, active: undefined, lastDeloadCompletedAt: toISODate(now) };
+  const end = active && deloadEnd(active);
+  if (!end || toISODate(now) <= end) return undefined;
+  return { ...data.deload, active: undefined, lastDeloadCompletedAt: end };
+}
+
+// ---------------------------------------------------------------------------------------
+// « Ce qui change » : quelques exercices du programme, avant et pendant le deload.
+// ---------------------------------------------------------------------------------------
+
+export interface DeloadPreviewRow { name: string; before?: string; after: string }
+
+const kg = (value: number): string => String(value).replace('.', ',');
+
+export function getDeloadPreview(data: AppData, type: DeloadType, intensity: DeloadIntensity): DeloadPreviewRow[] {
+  const types = getDeloadTargetWorkoutTypes(data);
+  const seen = new Set<string>();
+  const rows: DeloadPreviewRow[] = [];
+  let program: DeloadPreviewRow | undefined;
+  types.forEach(t => t.exercises.forEach(ex => {
+    if (!ex.name || seen.has(ex.name)) return;
+    seen.add(ex.name);
+    if (ex.method?.type === '531') {
+      program ??= { name: `${ex.name} 5/3/1`, after: 'sa semaine 4' };
+      return;
+    }
+    if (ex.method || rows.length === 2) return;
+    // La même charge de départ que la séance : la dernière fois, sinon celle des Réglages.
+    const last = lastPerformance(data.sessions, t.id, ex.name, !!ex.unilateral);
+    const weight = historyWeight(last, 0) ?? ex.weight ?? 0;
+    const sets = shouldReduceSets(type) ? getDeloadSetCount(ex.sets, intensity) : ex.sets;
+    // Des charges reprises d'un deload sont déjà allégées (voir WorkoutTab).
+    const light = last?.deload ? weight : applyDeloadToWeight(weight, type, intensity);
+    if (sets === ex.sets && light === weight) return;
+    const plural = (n: number) => `${n} série${n > 1 ? 's' : ''}`;
+    rows.push(weight === 0
+      ? { name: ex.name, before: String(ex.sets), after: plural(sets) }
+      : { name: ex.name, before: `${ex.sets} × ${kg(weight)}`, after: `${sets} × ${kg(light)} kg` });
+  }));
+  return program ? [...rows, program] : rows;
 }

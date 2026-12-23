@@ -87,13 +87,15 @@ describe('jeux de données de test', () => {
     });
   });
 
-  it('01 : écran Séance — rappel de pesée, deload proposé, test 1RM prévu, 5/3/1 en semaine 3', async () => {
+  it('01 : écran Séance — rappel de pesée, deload prévu la semaine suivante, test 1RM prévu, 5/3/1 en semaine 3', async () => {
     const data = await importe('01-complet.json');
     expect(shouldShowBodyweightReminder(data, NOW)).toBe(true);
     const deload = shouldShowDeloadRecommendation(data, NOW);
-    expect(deload.show).toBe(true);
-    expect(deload.criteria.fatigue).toBe(true);
-    expect(deload.criteria.weakCount).toBe(3);
+    // Fatigue dès la 6e semaine, mais la semaine 4 du 5/3/1 est la suivante : l'app l'attend.
+    expect(deload.show).toBe(false);
+    expect(deload.plan).toMatchObject({ week: 6, aligned: true, date: '2026-12-07' });
+    expect(deload.plan.fatigue).toBe(true);
+    expect(deload.plan.weakCount).toBe(3);
     expect(countRecentPain([...data.sessions, ...data.cardioSessions!], '2026-11-30')).toBe(3);
     expect(data.plannedSessions!.map(p => p.date)).toEqual(['2026-11-30', '2026-12-02', '2026-12-05', '2026-12-09']);
     expect(data.plannedSessions![0].testMaxMode).toBe(true);

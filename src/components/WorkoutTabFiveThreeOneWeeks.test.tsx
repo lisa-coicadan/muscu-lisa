@@ -83,7 +83,7 @@ describe('semaines 5/3/1 — un mouvement avance quand ses trois séries sont fa
   });
 
   it('désactiver le deload dans les Réglages rend la semaine normale en séance', () => {
-    const pending = { ...data, deload: { active: { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['s'], acceptedAt: '2026-11-29' } } };
+    const pending = { ...data, deload: { active: { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['s'], acceptedAt: new Date().toISOString().slice(0, 10) } } };
     const open = (d: AppData) => {
       const view = render(<WorkoutTab data={d} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
       fireEvent.click(screen.getAllByRole('button', { name: /démarrer la séance/i })[0]);
