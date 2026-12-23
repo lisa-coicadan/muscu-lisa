@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Dumbbell, LogOut, Minus, PanelBottom, Plus, SlidersHorizontal } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import SwitchRow from './SwitchRow';
 import { formatClock, stepRest } from '@/lib/sessionDock';
 
 interface SessionMenuProps {
@@ -35,9 +36,7 @@ const SessionMenu = ({ rest, onRestChange, dockOpen, onDockChange, onTestMax, on
           <span className="w-12 text-center font-mono text-sm font-semibold text-foreground" aria-live="polite">{formatClock(rest)}</span>
           <button type="button" className={step} aria-label="15 secondes de repos en plus" onClick={() => onRestChange(stepRest(rest, 1))}><Plus size={16} aria-hidden /></button>
         </div>
-        <button type="button" className={`${row} ${dockOpen ? 'text-accent-blue' : 'text-foreground'}`} aria-pressed={dockOpen} onClick={then(() => onDockChange(!dockOpen))}>
-          <PanelBottom size={16} aria-hidden /> <span className="flex-1">« Série en cours » en bas</span>
-        </button>
+        <SwitchRow icon={<PanelBottom size={16} aria-hidden />} label="« Série en cours » en bas" on={dockOpen} onToggle={() => onDockChange(!dockOpen)} />
         {onTestMax && (
           <button type="button" className={`${row} text-foreground`} aria-label="Jour de test — tester un 1RM" onClick={then(onTestMax)}>
             <Dumbbell size={16} aria-hidden /> Tester un 1RM

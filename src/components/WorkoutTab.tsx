@@ -29,7 +29,7 @@ import { compareEffort, findPreviousEffort, topSet, formatRpe } from '@/lib/effo
 import { RPE_TONE_COLOR, rpeTone } from '@/lib/exerciseProgress';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PopoverAnchor } from '@radix-ui/react-popover';
-import EffortPicker from './EffortPicker';
+import EffortPicker, { effortFrame } from './EffortPicker';
 import FeelingPicker from './FeelingPicker';
 import { FeelingRecord, PAIN_THRESHOLD, countRecentPain, describeFeeling } from '@/lib/feeling';
 import RpeSlider from './RpeSlider';
@@ -67,6 +67,7 @@ import { SortableList, DragHandle } from './SortableBlock';
 import CardChip from './CardChip';
 import EquipmentRow, { EquipmentChoices } from './EquipmentPicker';
 import SwitchRow from './SwitchRow';
+import NoteDialog from './NoteDialog';
 import SetDots from './SetDots';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
@@ -857,6 +858,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     if (suggestion.kind === 'reps' && pending.some(s => s.reps !== ex.reps)) return undefined;
     return suggestion;
   };
+  // La pastille dit déjà ce qui est conseillé, avant même d'ouvrir la fenêtre.
+  const adviceLabel = (s: NonNullable<ReturnType<typeof adviceFor>>) =>
+    s.kind === 'weight' ? `Conseil ${String(Math.round((s.from + s.delta) * 100) / 100).replace('.', ',').replace('-', '−')} kg`
+      : s.kind === 'reps' ? 'Conseil +1 rep' : `Conseil ${s.reps} reps`;
   // Un conseil dès qu'il est pertinent : les règles de suggestLoad sont déjà strictes.
   const adviceIds = (selectedType?.exercises ?? []).filter(e => applied[e.id] || adviceFor(e)).map(e => e.id);
 
@@ -889,8 +894,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const choice = 'w-full min-h-12 rounded-xl text-sm font-semibold active:opacity-70';
     return (
       <>
-        <CardChip tone="tip" aria-label={`Conseil pour ${name}`} onClick={() => setAdviceOpen(exerciseId)}>
-          <Lightbulb size={14} className="shrink-0" aria-hidden /> <span className="truncate">Conseil{showName ? ` · ${name}` : ''}</span>
+        <CardChip tone="tip" aria-label={`Conseil pour ${name} : ${adviceLabel(suggestion).replace('Conseil ', '')}`} onClick={() => setAdviceOpen(exerciseId)}>
+          <Lightbulb size={14} className="shrink-0" aria-hidden /> <span className="truncate">{adviceLabel(suggestion)}{showName ? ` · ${name}` : ''}</span>
         </CardChip>
         {adviceOpen === exerciseId && (
           <Dialog open onOpenChange={open => { if (!open) setAdviceOpen(null); }}>
@@ -2621,6 +2626,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       <EffortPicker
         highlight={!inMenu}
         label={label}
+        asked={!!label}
         exerciseName={name}
         showName={showName}
         top={top}
@@ -3765,7 +3771,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     if (dockTest) {
       const last = liveIdxs.filter(i => sets[i].completed).pop();
       return last !== undefined && !rpeOff && (
-        <RpeSlider value={sets[last].rpe} onChange={rpe => setSetField(last, { rpe })} label={`RPE en cours, ${sets[last].exerciseName}`} className="pb-2" />
+        <div className={`mb-2 ${effortFrame(sets[last].rpe)}`}>
+          <RpeSlider invite value={sets[last].rpe} onChange={rpe => setSetField(last, { rpe })} label={`RPE en cours, ${sets[last].exerciseName}`} />
+        </div>
       );
     }
     if (unit.kind === 'emom') return renderEffortPrompt(unit.ids[0], false, true, false, `RPE en cours, ${unit.name}`);
@@ -3777,9 +3785,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       const last = lastForceSet(unit, id);
       if (!last) return null;
       return (
-        <div key={id} className="pb-2">
+        <div key={id} className={`mb-2 ${effortFrame(sets[last.index].rpe)}`}>
           <p className="mb-2.5 truncate text-xs text-muted-foreground">{unit.ids.length > 1 ? `${name}, série` : 'Série'} {last.rank}</p>
-          <RpeSlider value={sets[last.index].rpe} onChange={rpe => setSetField(last.index, { rpe })} label={`RPE en cours, ${name}`} />
+          <RpeSlider invite value={sets[last.index].rpe} onChange={rpe => setSetField(last.index, { rpe })} label={`RPE en cours, ${name}`} />
         </div>
       );
     });
@@ -3912,7 +3920,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             </button>
           )}
           {editable && (
-            <button type="button" aria-label="Ajouter une série à l’exercice en cours" className={`${icon} text-accent-blue`}
+            <button type="button" aria-label="Ajouter une série à l’exercice en cours" className={`${icon} text-muted-foreground`}
               onClick={() => press('add')}>
               <Plus size={20} aria-hidden />
             </button>
@@ -4601,12 +4609,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 {templateAEx && renderReminderNoteBanner(templateAEx)}
                 {/* Pastilles une seule fois par exercice (A et B), plus répétées dans chaque série. */}
                 {(templateAEx || templateBEx) && (
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
-                    {[{ r: 'A', ex: templateAEx }, { r: 'B', ex: templateBEx }].map(({ r, ex }) => ex && (
-                      <div key={r} className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-bold text-muted-foreground">{r}</span>
-                        {renderTagChips(ex)}
-                      </div>
+                  <div className="mb-1 grid grid-cols-2 gap-3 px-2.5">
+                    {[{ r: 'A', ex: templateAEx }, { r: 'B', ex: templateBEx }].map(({ r, ex }) => (
+                      <div key={r} className="min-w-0">{ex && renderTagChips(ex)}</div>
                     ))}
                   </div>
                 )}
@@ -4618,6 +4623,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     const nextRound = nextPosition(rounds.map(r => [r.aIdx, ...r.aDropIdxs, r.bIdx, ...r.bDropIdxs].every(i => sets[i].completed)));
                     const allIdxs = [serie.aIdx, ...serie.aDropIdxs, serie.bIdx, ...serie.bDropIdxs];
                     const allDone = allIdxs.every(i => sets[i].completed);
+                    const rows = [
+                      { role: 'A' as const, name: block.aName, idx: serie.aIdx, dropIdxs: serie.aDropIdxs, templateEx: templateAEx },
+                      { role: 'B' as const, name: block.bName, idx: serie.bIdx, dropIdxs: serie.bDropIdxs, templateEx: templateBEx },
+                    ];
                     return (
                       <div
                         key={localIdx}
@@ -4625,7 +4634,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                           allDone ? 'bg-success/15 border-success/40' : 'bg-secondary/40 border-transparent'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="relative z-10 -mb-1 flex items-center justify-between">
                           <span className="text-[11px] font-semibold text-muted-foreground">Série {localIdx + 1}</span>
                           <div className="flex items-center gap-1">
                             <button
@@ -4648,29 +4657,21 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                             </button>
                           </div>
                         </div>
-                        {[
-                          { role: 'A' as const, name: block.aName, idx: serie.aIdx, dropIdxs: serie.aDropIdxs, templateEx: templateAEx },
-                          { role: 'B' as const, name: block.bName, idx: serie.bIdx, dropIdxs: serie.bDropIdxs, templateEx: templateBEx },
-                        ].map(row => (
-                          <div key={row.role}>
-                            {renderLastTime(row.name, localIdx, row.idx)}
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-bold text-muted-foreground w-4">{row.role}</span>
-                              <button
-                                onClick={() => { setHistoryExercise(row.name); setMode('history'); }}
-                                className="min-h-11 flex items-center gap-1 flex-1 min-w-0 group"
-                              >
-                                <span className="text-xs text-foreground/80 truncate group-active:text-accent-blue transition-colors">{row.name}</span>
-                                <History size={11} className="text-muted-foreground/70 group-active:text-accent-blue shrink-0" />
-                              </button>
-                              {/* Fixed-width slot reserved whether or not this row actually shows the
-                                  pdc toggle — A and B rarely share the same exercise, so one being
-                                  bodyweight-optional and the other not used to shift everything after
-                                  it (weight/reps/équipement) out of alignment between the two rows. */}
-                              <div className="w-9 shrink-0 flex items-center gap-1">
+                        {/* Les deux exercices côte à côte, chacun sous sa pastille de matériel. */}
+                        <div className="grid grid-cols-2 gap-3">
+                          {rows.map(row => (
+                            <div key={row.role} className="min-w-0 pb-1.5">
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => { setHistoryExercise(row.name); setMode('history'); }}
+                                  className="-my-2 flex min-h-11 min-w-0 flex-1 items-center gap-1 group"
+                                >
+                                  <span className="text-xs text-foreground/80 truncate group-active:text-accent-blue transition-colors">{row.name}</span>
+                                  <History size={11} className="text-muted-foreground/70 group-active:text-accent-blue shrink-0" />
+                                </button>
                                 {isBodyweightOptionalExercise(row.name) && (
-                                  <>
-                                    <span className="text-[9px] text-muted-foreground shrink-0">pdc</span>
+                                  <span className="flex shrink-0 items-center gap-1">
+                                    <span className="text-[9px] text-muted-foreground">pdc</span>
                                     <button
                                       type="button"
                                       onClick={() => toggleWeightSign(row.idx)}
@@ -4680,9 +4681,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                     >
                                       {sets[row.idx].weight < 0 ? '−' : '+'}
                                     </button>
-                                  </>
+                                  </span>
                                 )}
                               </div>
+                              <div className="relative flex items-center gap-1">
                               <input
                                 type="text"
                                 inputMode="decimal"
@@ -4690,7 +4692,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 onChange={e => updateSet(row.idx, 'weight', e.target.value)}
                                 onFocus={e => onWeightFocus(e, row.idx)}
                                 onBlur={e => finalizeWeightOnBlur(row.idx, e.target.value)}
-                                className="w-14 bg-background/60 rounded-md text-foreground text-sm text-center outline-none font-mono py-1"
+                                className="w-14 min-w-0 bg-background/60 rounded-md text-foreground text-sm text-center outline-none font-mono py-1"
                                 placeholder="kg"
                                 aria-label={`Poids série ${localIdx + 1}, ${row.name} (kg)`}
                               />
@@ -4702,19 +4704,33 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 onChange={e => updateSet(row.idx, 'reps', e.target.value)}
                                 onFocus={e => e.target.select()}
                                 onBlur={e => finalizeRepsOnBlur(row.idx, e.target.value)}
-                                className={`w-12 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${
+                                className={`w-11 min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${
                                   sets[row.idx].amrap ? 'text-foreground placeholder:text-muted-foreground' : free ? 'text-foreground placeholder:text-muted-foreground/60' : 'text-foreground'
                                 }`}
                                 aria-label={`Répétitions série ${localIdx + 1}, ${row.name}`}
                                 data-reps={row.idx}
                                 placeholder={repsHint(row.idx, localIdx) ?? (sets[row.idx].amrap ? 'Max' : sets[row.idx].timed ? 'sec' : 'reps')}
                               />
-                              <span className="text-[10px] text-muted-foreground -ml-1 shrink-0">{repsUnit(sets[row.idx])}</span>
+                              <span className="shrink-0 text-[10px] text-muted-foreground">{repsUnit(sets[row.idx])}</span>
+                              </div>
+                              {renderLastTime(row.name, localIdx, row.idx)}
+                            {dropSetPickerFor === block.groupId && (
+                              <button
+                                onClick={() => addDropSet(row.role === 'A' ? block.aId : block.bId, row.name, row.idx)}
+                                className="btn-secondary-outline mt-1 w-full min-h-8 flex items-center justify-center gap-1 rounded-lg text-[10px] font-medium"
+                              >
+                                <TrendingDown size={10} /> + Drop set
+                              </button>
+                            )}
                             </div>
+                          ))}
+                        </div>
+                        {rows.map(row => (
+                          <div key={row.role}>
                             {row.dropIdxs.map((dropIdx, dropI) => (
-                              <div key={dropIdx} className="flex items-center gap-2 py-1 ml-4">
+                              <div key={dropIdx} className="flex items-center gap-2 py-1">
                                 <span className="text-[10px] font-bold text-accent-blue w-4">Δ</span>
-                                <span className="flex-1 min-w-0 text-[11px] text-accent-blue font-medium truncate">Drop {dropI + 1}</span>
+                                <span className="flex-1 min-w-0 text-[11px] text-accent-blue font-medium truncate"><span>Drop {dropI + 1}</span> · {row.name}</span>
                                 <input
                                   type="text"
                                   inputMode="decimal"
@@ -4746,15 +4762,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 </button>
                               </div>
                             ))}
+                            {sets[row.idx].completed && ratesSetsFor(data, row.name) && <p className="truncate px-3 pt-2 text-[11px] text-muted-foreground">{row.name}</p>}
                             {renderSetRpeSlider(row.name, row.idx, `Série ${localIdx + 1}`)}
-                            {dropSetPickerFor === block.groupId && (
-                              <button
-                                onClick={() => addDropSet(row.role === 'A' ? block.aId : block.bId, row.name, row.idx)}
-                                className="btn-secondary-outline w-full min-h-8 flex items-center justify-center gap-1 rounded-lg text-[10px] font-medium ml-4"
-                              >
-                                <TrendingDown size={10} /> + Drop set
-                              </button>
-                            )}
                           </div>
                         ))}
                       </div>
@@ -5242,57 +5251,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     )}
 
     {reminderNoteEditor && (
-      <div
-        className="fixed inset-0 bg-black/60 z-50 overflow-y-auto animate-fade-in"
-        onClick={() => setReminderNoteEditor(null)}
-      >
-        {/* Centered (not bottom-anchored) now that BottomTabBar hides itself whenever a
-            text field is focused (see Index.tsx) — the keyboard accessory bar no longer
-            has anything to collide with. min-h-full + overflow-y-auto on the parent is
-            kept so the card stays scrollable into view on very short viewports. */}
-        <div className="min-h-full flex items-center justify-center p-6">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reminder-note-title"
-            className="glass-card p-6 max-w-sm w-full"
-            onClick={e => e.stopPropagation()}
-          >
-            <h3 id="reminder-note-title" className="text-sm font-bold text-foreground mb-1 flex items-center gap-1.5">
-              <Lightbulb size={14} className="text-warning" /> Note — {reminderNoteEditor.name}
-            </h3>
-            <p className="text-[11px] text-muted-foreground mb-3">
-              S'affichera au-dessus de cet exercice à ta prochaine séance de ce type.
-            </p>
-            <textarea
-              autoFocus
-              value={reminderNoteEditor.draft}
-              onChange={e => setReminderNoteEditor({ ...reminderNoteEditor, draft: e.target.value })}
-              placeholder="Ex. augmenter la charge de 2,5 kg la prochaine fois"
-              rows={3}
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none mb-4"
-            />
-            <div className="flex gap-3">
-              <button
-                onClick={() => setReminderNoteEditor(null)}
-                className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm touch-target"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={() => {
-                  const trimmed = reminderNoteEditor.draft.trim();
-                  setExerciseReminderNote(reminderNoteEditor.exerciseId, trimmed === '' ? undefined : trimmed);
-                  setReminderNoteEditor(null);
-                }}
-                className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm touch-target"
-              >
-                Enregistrer
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <NoteDialog
+        name={reminderNoteEditor.name}
+        initial={reminderNoteEditor.draft}
+        onSave={note => setExerciseReminderNote(reminderNoteEditor.exerciseId, note)}
+        onClose={() => setReminderNoteEditor(null)}
+      />
     )}
 
     {trueOneRMConfirm && (

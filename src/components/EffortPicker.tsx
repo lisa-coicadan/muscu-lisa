@@ -17,22 +17,24 @@ interface EffortPickerProps {
   highlight?: boolean;
   /** Libellé lu à voix haute, quand la même note est aussi ailleurs à l'écran. */
   label?: string;
+  /** Demandée dans « Série en cours » : curseur en bleu tant qu'elle n'est pas donnée. */
+  asked?: boolean;
 }
 
+/** Contour cyan tant que la note attend une réponse ; une fois donnée, le cadre se fait discret. */
+export const effortFrame = (value?: number) => `rounded-xl border bg-secondary p-3 ${value === undefined ? 'border-accent-blue/70' : 'border-border'}`;
+
 // La note d'un exercice : le même curseur que celui des séries, avec ce à quoi il se rapporte.
-const EffortPicker = ({ exerciseName, top, value, onPick, comparison, showName, highlight, label }: EffortPickerProps) => {
+const EffortPicker = ({ exerciseName, top, value, onPick, comparison, showName, highlight, label, asked }: EffortPickerProps) => {
   const easier = comparison?.trend === 'easier';
-  // Contour cyan tant qu'elle attend une réponse ; une fois notée, le cadre se fait discret.
-  const frame = highlight
-    ? `rounded-xl border bg-secondary p-3 ${value === undefined ? 'border-accent-blue/70' : 'border-border'}`
-    : '';
+  const frame = highlight ? effortFrame(value) : '';
   return (
     <div data-effort-question className={`mt-3 ${frame}`}>
       <p className="truncate text-xs text-muted-foreground">
         <span className="font-semibold text-foreground">{showName ? exerciseName : 'Tout l’exercice'}</span>
         {` · sur ${formatWeightDisplay(top.weight, exerciseName)} × ${top.reps}`}
       </p>
-      <RpeSlider value={value} onChange={onPick} label={label ?? `RPE, ${exerciseName}`} className="mt-3" />
+      <RpeSlider invite={asked} value={value} onChange={onPick} label={label ?? `RPE, ${exerciseName}`} className="mt-3" />
       {comparison && (
         <p className={`mt-2 flex items-center gap-1 text-[11px] ${easier ? 'text-success' : 'text-muted-foreground'}`}>
           {easier && <TrendingDown size={12} className="shrink-0" />}
