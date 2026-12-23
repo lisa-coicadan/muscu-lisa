@@ -228,8 +228,14 @@ describe('getDeloadPlan', () => {
     expect(plan(5, [], weeksDone(5, { sets })).due).toBe(false);
   });
 
-  it('un deload fini sans séance pour le refermer fait repartir le compteur', () => {
-    const sessions = ['2026-05-01', '2026-06-15'].map(date => session({ date }));
+  it('un deload commencé puis sans aucune séance ne compte pas : la proposition reste', () => {
+    const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-08', expiresAt: '2026-06-21' };
+    const sessions = weeksDone(9).filter(s => s.date < '2026-06-08');
+    expect(getDeloadPlan(data({ sessions, deload: { active } }), now)).toMatchObject({ week: 8, due: true });
+  });
+
+  it('un deload arrivé à sa fin fait repartir le compteur, sans attendre la séance suivante', () => {
+    const sessions = [session({ date: '2026-05-01' }), session({ date: '2026-06-03', isDeload: true }), session({ date: '2026-06-15' })];
     const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' };
     expect(getDeloadPlan(data({ sessions, deload: { active } }), now).week).toBe(2);
     // Un vrai deload plus récent prime sur l'ancien resté ouvert.
@@ -239,7 +245,7 @@ describe('getDeloadPlan', () => {
 
 describe('reconcileExpiredDeload', () => {
   it('closes out and stamps lastDeloadCompletedAt for a manual deload past its expiresAt', () => {
-    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' } } });
+    const d = data({ sessions: [session({ date: '2026-06-02', isDeload: true })], deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' } } });
     const result = reconcileExpiredDeload(d, new Date('2026-06-10'));
     expect(result?.active).toBeUndefined();
     expect(result?.lastDeloadCompletedAt).toBe('2026-06-07'); // sa vraie date de fin
@@ -250,8 +256,16 @@ describe('reconcileExpiredDeload', () => {
     expect(reconcileExpiredDeload(d, new Date('2026-06-05'))).toBeUndefined();
   });
 
+  it('sans aucune séance faite, referme sans rien compter', () => {
+    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01', expiresAt: '2026-06-07' } } });
+    const result = reconcileExpiredDeload(d, new Date('2026-06-10'));
+    expect(result).toBeDefined();
+    expect(result?.active).toBeUndefined();
+    expect(result?.lastDeloadCompletedAt).toBeUndefined();
+  });
+
   it('referme aussi un ancien deload sans date de fin, après 14 jours', () => {
-    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01' } } });
+    const d = data({ sessions: [session({ date: '2026-06-02', isDeload: true })], deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-01' } } });
     expect(reconcileExpiredDeload(d, new Date('2026-06-14'))).toBeUndefined();
     expect(reconcileExpiredDeload(d, new Date('2026-06-15'))?.lastDeloadCompletedAt).toBe('2026-06-14');
   });
@@ -513,7 +527,7 @@ describe('consumeDeloadOnSessionSave', () => {
   });
 
   it('clears a manual deload once a session lands after expiresAt', () => {
-    const d = data({ deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20', expiresAt: '2026-06-26' } } });
+    const d = data({ sessions: [session({ date: '2026-06-21', isDeload: true })], deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['t1'], acceptedAt: '2026-06-20', expiresAt: '2026-06-26' } } });
     const result = consumeDeloadOnSessionSave(d, 't1', new Date('2026-06-27'));
     expect(result.wasDeload).toBe(false);
     expect(result.deload?.active).toBeUndefined();

@@ -190,11 +190,16 @@ export interface DeloadPlan {
   lastDeload?: string;
 }
 
-// Un deload fini sans qu'aucune séance ne l'ait refermé garde sa date de fin tant que la
-// prochaine séance n'a pas remis l'état au propre (voir reconcileExpiredDeload).
+/** Au moins une séance allégée : sans aucune, un deload arrivé à sa fin n'a pas eu lieu. */
+const deloadHappened = (data: AppData, active: NonNullable<DeloadState['active']>): boolean =>
+  data.sessions.some(s => s.isDeload && s.date >= active.acceptedAt);
+
+// Un deload dont la date de fin est passée compte dès maintenant, sans attendre que la
+// prochaine séance remette l'état au propre (voir reconcileExpiredDeload).
 function getDeloadSinceDate(data: AppData, now: Date): string | undefined {
   const lastCompleted = data.deload?.lastDeloadCompletedAt;
-  const end = data.deload?.active && deloadEnd(data.deload.active);
+  const active = data.deload?.active;
+  const end = active && deloadHappened(data, active) ? deloadEnd(active) : undefined;
   const expiredSince = end && toISODate(now) > end ? end : undefined;
   if (expiredSince && (!lastCompleted || expiredSince > lastCompleted)) return expiredSince;
   return lastCompleted;
@@ -407,7 +412,7 @@ export function consumeDeloadOnSessionSave(
 
   const end = deloadEnd(active);
   if (end && toISODate(now) > end) {
-    return { deload: { ...data.deload, active: undefined, lastDeloadCompletedAt: end }, wasDeload: false };
+    return { deload: reconcileExpiredDeload(data, now), wasDeload: false };
   }
 
   const remaining = active.pendingWorkoutTypeIds.filter(id => id !== workoutTypeId);
@@ -418,12 +423,13 @@ export function consumeDeloadOnSessionSave(
 }
 
 // Referme pour de bon un deload dont la date de fin est passée, à chaque enregistrement
-// d'une séance, quelle qu'elle soit. Le compteur repart de la vraie date de fin.
+// d'une séance, quelle qu'elle soit. Le compteur repart de sa date de fin
+// si au moins une séance y a été faite.
 export function reconcileExpiredDeload(data: AppData, now: Date = todayUtc()): DeloadState | undefined {
   const active = data.deload?.active;
   const end = active && deloadEnd(active);
   if (!end || toISODate(now) <= end) return undefined;
-  return { ...data.deload, active: undefined, lastDeloadCompletedAt: end };
+  return { ...data.deload, active: undefined, ...(deloadHappened(data, active) ? { lastDeloadCompletedAt: end } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------
