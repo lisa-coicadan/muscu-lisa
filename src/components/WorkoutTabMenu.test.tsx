@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise } from '@/lib/types';
 
@@ -162,16 +162,20 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(screen.getByText('Drop 1')).toBeInTheDocument();
   });
 
-  it('superset : les noms tout en haut, puis un historique par exercice, à son nom', () => {
+  it('superset : une ligne pour les deux, puis une colonne par exercice avec ce qui le concerne', () => {
     start([curl, rows]);
     click('Options de Curl pupitre');
     click('Lier avec Rowing poulie');
-    const header = query('Options du superset Curl pupitre + Rowing poulie')!.parentElement!.parentElement!;
-    ['Curl pupitre', 'Rowing poulie', 'Délier'].forEach(text => expect(header).toHaveTextContent(text));
-    expect(header).toHaveTextContent('2 séries');
-    expect(query('Historique de Curl pupitre')).toHaveTextContent('Historique Curl pupitre');
-    expect(query('Historique de Rowing poulie')).toHaveTextContent('Historique Rowing poulie');
-    expect(header.compareDocumentPosition(query('Historique de Curl pupitre')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const shared = query('Options du superset Curl pupitre + Rowing poulie')!.parentElement!.parentElement!;
+    ['Délier', 'Note', '2 séries'].forEach(text => expect(shared).toHaveTextContent(text));
+    ['Curl pupitre', 'Rowing poulie'].forEach(name => {
+      const column = within(screen.getByRole('group', { name }));
+      expect(column.getByText(name)).toBeInTheDocument();
+      expect(column.getByRole('button', { name: `Historique de ${name}` })).toHaveTextContent('Historique');
+      expect(column.getByRole('button', { name: /^Matériel/ })).toBeInTheDocument();
+    });
+    // Un seul accès à l'historique par exercice : plus rien à côté du nom dans les séries.
+    expect(screen.getAllByText('Curl pupitre').filter(el => el.closest('button'))).toHaveLength(1);
   });
 
   it('range la poubelle d’une série juste avant sa coche', () => {

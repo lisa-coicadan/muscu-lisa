@@ -14,7 +14,3 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
-
-// Écran de séance : « Série en cours » part baissée dans les tests, qui vérifient la carte
-// elle-même. Ceux de « Série en cours » la remontent (SessionDock.test.tsx).
-beforeEach(() => { try { localStorage.setItem('fitness-tracker-session-dock', 'off'); } catch { /* sans stockage */ } });

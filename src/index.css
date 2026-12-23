@@ -290,6 +290,24 @@
     padding-top: max(3rem, calc(env(safe-area-inset-top, 0px) + 2rem));
   }
 
+  /* Bandeau de la séance, collé en haut. Pas pendant la démo, dont le bandeau tient déjà la place. */
+  .session-head {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  /* « hidden » ferait de la page une zone de défilement à part : le bandeau n'y collerait pas. */
+  .app-shell:has(.session-head) {
+    overflow-x: clip;
+  }
+  body:has([data-demo-bar]) .session-head {
+    position: static;
+  }
+  /* Un exercice amené en haut de l'écran s'arrête sous ce bandeau. */
+  .scroll-mt-session {
+    scroll-margin-top: calc(max(3rem, env(safe-area-inset-top, 0px) + 2rem) + 4rem);
+  }
+
   /* Même dégagement pour un bandeau collé en haut (démo, annonce) : 0,625rem sans zone de
      sécurité, sous la bande floutée sinon. */
   .pt-banner {

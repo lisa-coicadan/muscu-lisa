@@ -4,7 +4,7 @@ import { openCard, openTestDay } from '@/test/session';
 import WorkoutTab from './WorkoutTab';
 import { AppData, DEFAULT_APP_DATA, Exercise, SetLog } from '@/lib/types';
 
-beforeEach(() => { localStorage.removeItem('fitness-tracker-session-dock'); localStorage.removeItem('fitness-tracker-auto-rest'); });
+beforeEach(() => { localStorage.removeItem('fitness-tracker-auto-rest'); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 // Un pouce normal laisse passer un instant entre deux touchers (un double toucher ne compte qu'une fois).
@@ -14,12 +14,15 @@ beforeEach(() => { const now = Date.now; vi.spyOn(Date, 'now').mockImplementatio
 const curl: Exercise = { id: 'a', name: 'Curl pupitre', sets: 3, reps: 10 };
 const press: Exercise = { id: 'b', name: 'Leg press', sets: 2, reps: 12 };
 let draft: SetLog[] = [];
-const start = (exercises: Exercise[] = [curl, press], extra: Partial<AppData> = {}, selectedDate?: string) => {
+const pill = () => screen.queryByRole('button', { name: /^Remonter « .* en cours »$/ });
+const startClosed = (exercises: Exercise[] = [curl, press], extra: Partial<AppData> = {}, selectedDate?: string) => {
   render(<WorkoutTab data={{ ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'w', name: 'Haut', color: '0 0% 0%', exercises }], ...extra } as AppData} onSaveSession={vi.fn()} selectedDate={selectedDate}
     onUpdateData={(p: Partial<AppData>) => { if (p.draftSession) draft = p.draftSession.sets; }} />);
   if (selectedDate) fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]); // jour passé : tout est replié
   fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
 };
+// Fermée au départ : ces tests-ci la remontent d'abord.
+const start = (...args: Parameters<typeof startClosed>) => { startClosed(...args); if (pill()) fireEvent.click(pill()!); };
 const dock = () => within(screen.getByRole('region', { name: /en cours$/ }));
 const quickTap = (name: string | RegExp) => fireEvent.click(dock().getByRole('button', { name }));
 const tap = (name: string | RegExp) => { later += 600; quickTap(name); };
@@ -58,13 +61,25 @@ describe('« Série en cours »', () => {
     expect(screen.getByRole('button', { name: /enregistrer la séance/i })).toBeInTheDocument();
   });
 
-  it('se baisse et se remonte sans rien changer à la liste, et garde ce choix', () => {
+  it('est fermée quand on ouvre une séance ; un toucher ou un glissement vers le haut l’ouvre', () => {
+    startClosed();
+    const at = (clientY: number) => ({ touches: [{ clientX: 100, clientY }] });
+    fireEvent.touchStart(pill()!, at(600));
+    fireEvent.touchMove(pill()!, at(590)); // trop petit
+    expect(pill()).toBeInTheDocument();
+    fireEvent.touchMove(pill()!, at(560));
+    expect(dock().getByText('Série 1 sur 3')).toBeInTheDocument();
+    tap('Baisser « Série en cours »');
+    fireEvent.click(pill()!);
+    expect(pill()).not.toBeInTheDocument();
+  });
+
+  it('se baisse et se remonte sans rien changer à la liste', () => {
     start();
     const card = document.querySelector('[data-exercise-card="a"]')!;
     const before = card.innerHTML;
     tap('Baisser « Série en cours »');
     expect(card.innerHTML).toBe(before);
-    expect(localStorage.getItem('fitness-tracker-session-dock')).toBe('off');
     fireEvent.click(screen.getByRole('button', { name: 'Remonter « Série en cours »' }));
     expect(card.innerHTML).toBe(before);
   });
@@ -383,7 +398,6 @@ describe('glisser vers le bas', () => {
     start();
     drag(dock().getByText('Série 1 sur 3'), 120);
     expect(lowered()).toBeInTheDocument();
-    expect(localStorage.getItem('fitness-tracker-session-dock')).toBe('off');
   });
 
   it('pas pour un petit geste, ni de côté, ni sur le curseur du RPE', () => {

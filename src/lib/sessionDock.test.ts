@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cascadeOf, loadAutoRest, saveAutoRest, stepField, stepRest } from './sessionDock';
+import { cascadeOf, loadAutoRest, saveAutoRest, stepField, stepRest, weightStepOf } from './sessionDock';
 import type { SetLog } from './types';
 
 const set = (more: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'a', exerciseName: 'Curl', setNumber: 1, reps: 10, weight: 20, completed: false, ...more });
@@ -10,6 +10,13 @@ describe('« Série en cours » — règles', () => {
     expect(stepField(set({ weight: 1.25 }), 'weight', -1)).toBe(0);
     expect(stepField(set({ weight: 0 }), 'weight', -1)).toBeUndefined();
     expect(stepField(set({ weight: 0, exerciseName: 'Tractions' }), 'weight', -1)).toBe(-2.5);
+  });
+  it('poids : 2 kg aux haltères, 5 kg sur les charges lourdes, 2,5 kg sinon', () => {
+    const step = (exerciseName: string, weight: number, equipment?: SetLog['equipment'], direction: 1 | -1 = 1) => weightStepOf({ exerciseName, weight }, equipment, direction);
+    expect([step('Curl', 10, 'halteres'), step('Développé haltères', 90)]).toEqual([2, 2]);
+    expect([step('Rowing barre', 60, 'barre'), step('Rowing barre', 80, 'barre'), step('Rowing barre', 80, 'barre', -1)]).toEqual([2.5, 5, 2.5]);
+    expect(['hiptrust', 'Hip Thrust', 'Presse à cuisses'].map(name => step(name, 40, 'barre'))).toEqual([5, 5, 5]);
+    expect(step('Tractions', 0)).toBe(2.5);
   });
   it('reps : jamais négatives, et une série ratée reste sous le prévu', () => {
     expect(stepField(set({ reps: 0 }), 'reps', -1)).toBeUndefined();
