@@ -3923,7 +3923,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }
   };
 
-  const addButton = 'btn-secondary-outline flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium leading-tight transition-transform active:scale-95';
+  const addButton = 'flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium leading-tight transition-transform active:scale-95';
   const finishBlock = free ? freeFinishBlock(sets) : null;
   const requestFinish = () => (sessionCardio.some(c => !c.done && !c.startedAt) ? setAskCardioDone(true) : finishWorkout());
   const doAbandon = () => { trackUsage('session_abandon', 'delete'); leaveSession(true); };
@@ -5036,10 +5036,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         />
       ))}
       <div className="mb-6 grid grid-cols-2 gap-2">
-        <button onClick={addExerciseToSession} className={addButton}>
+        <button onClick={addExerciseToSession} className={`btn-secondary-outline ${addButton}`}>
           <Plus size={16} className="shrink-0" aria-hidden /> Ajouter un exercice
         </button>
-        <button onClick={() => setCardioSheet('new')} className={addButton} aria-label={sessionCardio.length ? 'Ajouter un autre cardio' : undefined}>
+        <button onClick={() => setCardioSheet('new')} className={`btn-secondary-outline ${addButton}`} aria-label={sessionCardio.length ? 'Ajouter un autre cardio' : undefined}>
           <Activity size={16} className="shrink-0" aria-hidden /> {sessionCardio.length ? 'Autre cardio' : 'Finir par du cardio'}
         </button>
       </div>
