@@ -28,6 +28,8 @@ describe('conseil sur la carte', () => {
   it('la pastille « Conseil » ouvre le choix ; « Monter » change les séries, « Annuler » les remet', () => {
     start([past('2026-01-01', 8, 8)]);
     expect(screen.queryByText(/D'après la dernière fois/)).not.toBeInTheDocument();
+    // La charge conseillée se lit sans ouvrir la fenêtre.
+    expect(screen.getByText(/^Conseil \d+(,\d+)? kg$/)).toBeInTheDocument();
     click(/Conseil pour Rowing/);
     expect(screen.getByText(/D'après la dernière fois, objectif atteint, RPE 8/)).toBeInTheDocument();
     click('Monter de 2,5 kg');

@@ -71,9 +71,12 @@ describe('« ⋯ » de la séance', () => {
     click('15 secondes de repos en plus');
     expect(onUpdate).toHaveBeenCalledWith({ restDuration: 105 });
     expect(within(screen.getByRole('group', { name: 'Repos par défaut' })).getByText('1:45')).toBeInTheDocument();
-    click('« Série en cours » en bas');
-    expect(screen.getByRole('region', { name: 'Série en cours' })).toBeInTheDocument();
-    click('Options de la séance');
+    // Un interrupteur : il laisse le menu ouvert, et reflète ce qui est affiché.
+    const dock = () => screen.getByRole('switch', { name: '« Série en cours » en bas' });
+    expect(dock()).not.toBeChecked();
+    fireEvent.click(dock());
+    expect(dock()).toBeChecked();
+    expect(screen.getByRole('region', { name: 'Série en cours', hidden: true })).toBeInTheDocument();
     click('Abandonner la séance');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });

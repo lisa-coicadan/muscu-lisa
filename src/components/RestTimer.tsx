@@ -480,7 +480,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
         style={{ ...cornerStyle(corner), ...(dragOffset ? { transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)` } : {}) }}
         className="z-40"
       >
-        {isRunning && <div className="absolute inset-0 bg-primary/40 rounded-full blur-xl" />}
+        {isRunning && <div className="absolute inset-0 bg-accent-blue/40 rounded-full blur-xl" />}
         <button
           onClick={onCollapsedClick}
           aria-label={isRunning ? undefined : 'Ouvrir le minuteur de repos'}
@@ -497,7 +497,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
           style={{ touchAction: 'none' }}
           className={`relative w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-90 ${
             dragOffset ? '' : 'transition-all'
-          } ${isRunning ? 'bg-primary text-primary-foreground' : 'bg-card border border-border text-foreground'}`}
+          } ${isRunning ? 'bg-accent-blue text-background' : 'bg-card border border-border text-foreground'}`}
         >
           {isRunning ? (
             <span className="font-mono text-xs font-bold">{mins}:{secs.toString().padStart(2, '0')}</span>

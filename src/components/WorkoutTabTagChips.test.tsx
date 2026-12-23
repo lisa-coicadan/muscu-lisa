@@ -42,6 +42,19 @@ describe('WorkoutTab — pastille de matériel cliquable', () => {
     expect(screen.queryByRole('button', { name: 'Unilatéral, modifier', hidden: true })).not.toBeInTheDocument();
   });
 
+  it('superset : les séries nomment les exercices, sans les lettres A et B', () => {
+    const exercises = [
+      { id: 'a', name: 'Curl banc', sets: 2, reps: 8, supersetGroupId: 'g', supersetRole: 'A' },
+      { id: 'b', name: 'Dips', sets: 2, reps: 6, supersetGroupId: 'g', supersetRole: 'B' },
+    ] as Exercise[];
+    render(<WorkoutTab data={{ ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises }] }} onSaveSession={vi.fn()} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    expect(screen.queryByText(/^[AB]$/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Poids série 1, Curl banc (kg)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Répétitions série 2, Dips')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Supprimer la série 1 (Curl banc + Dips)' })).toBeInTheDocument();
+  });
+
   it('superset : les pastilles apparaissent une fois par exercice, pas dans chaque série', () => {
     const exercises = [
       { id: 'a', name: 'Curl banc', sets: 3, reps: 8, equipment: 'halteres', supersetGroupId: 'g', supersetRole: 'A' },

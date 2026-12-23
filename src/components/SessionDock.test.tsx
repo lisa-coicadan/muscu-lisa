@@ -116,6 +116,16 @@ describe('le RPE', () => {
     expect((screen.getByLabelText('RPE Série 1, Squat') as HTMLInputElement).value).toBe('9');
   });
 
+  it('en bleu tant qu’il n’est pas noté, seulement là où il est demandé', () => {
+    start([squat], { forceExercises: ['Squat'] });
+    tap('Valider la série 1');
+    const colour = (el: HTMLElement) => el.style.getPropertyValue('--rpe-color');
+    expect(colour(dock().getByRole('slider'))).toContain('--accent-blue');
+    expect(colour(screen.getByLabelText('RPE Série 1, Squat'))).toBe('');
+    fireEvent.change(dock().getByRole('slider'), { target: { value: '9' } });
+    expect(colour(dock().getByRole('slider'))).not.toContain('--accent-blue');
+  });
+
   it('baissée, il se note sur la carte comme avant', () => {
     start([squat], { forceExercises: ['Squat'] });
     tap('Baisser « Série en cours »');
