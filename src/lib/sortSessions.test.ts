@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTags, forgetEquipment, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, variantGroups } from './sortSessions';
+import { applyTags, forgetEquipment, keepUsual, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, variantGroups } from './sortSessions';
 import { restoreMarks } from './otherMachine';
 import type { SessionLog, SetLog } from './types';
 
@@ -99,10 +99,12 @@ describe('enregistrer', () => {
     const name = { exerciseName: 'Tirage horizontal' };
     const sessions = weeks([row(40, name), row(80, { ...name, otherMachine: true })]);
     expect(items(sessions)[0].missing).toHaveLength(2);
-    const pick = (equipment: 'machine' | 'halteres', unilateral = false) => applyTags(sessions, 'Tirage horizontal', groupOf(sessions), { 0: { equipment, unilateral }, 1: { equipment, unilateral } })[1].sets[0];
-    expect(pick('machine')).toMatchObject({ equipment: 'machine', otherMachine: true });
+    const pick = (equipment: 'machine' | 'halteres', unilateral = false, other = false) => applyTags(sessions, 'Tirage horizontal', groupOf(sessions), { 0: { equipment, unilateral }, 1: { equipment, unilateral, other } })[1].sets[0];
+    expect(items(sessions)[0].guesses.map(g => !!g.other)).toEqual([false, true]);
+    expect(pick('machine', false, true)).toMatchObject({ equipment: 'machine', otherMachine: true });
+    expect(pick('machine').otherMachine).toBe(false);
     expect(pick('halteres').otherMachine).toBeUndefined();
-    expect(pick('machine', true).otherMachine).toBeUndefined();
+    expect(pick('machine', true).otherMachine).toBeFalsy();
   });
   it('programme : le matériel seul, un « Unilatéral » déjà coché reste, et annuler remet chacun comme avant', () => {
     const types = [{ id: 't', name: 'Jambes', color: '', exercises: [{ id: 'a', name: 'Leg press', sets: 3, reps: 10 }, { id: 'b', name: 'Leg press', sets: 3, reps: 10, unilateral: true }] }];
@@ -159,5 +161,47 @@ describe('le même exercice fait deux fois dans la séance', () => {
     known[0].sets.push(row(14, { equipment: 'halteres' }));
     expect(twice('Développé couché', known)).toEqual(['halteres', 'halteres']);
     expect(twice('Squat')).toEqual(['barre', 'barre']);
+  });
+});
+
+describe('face pull : deux poulies', () => {
+  it('« Autre poulie » est déjà proposée pour le poids le plus rare, et comptée à part', () => {
+    const name = { exerciseName: 'Face pull' };
+    const sessions = weeks([row(12.5, name), row(35, name), row(15, name), row(16.5, name)]);
+    const item = items(sessions)[0];
+    const guess = (w: number) => item.guesses[item.missing.find(d => d.weight === w)!.group];
+    expect(guess(35)).toMatchObject({ equipment: 'poulie', other: true });
+    expect(guess(15).other).toBeUndefined();
+    const next = applyTags(sessions, 'Face pull', groupOf(sessions), item.guesses);
+    expect(next.map(s => s.sets[0].otherMachine)).toEqual([false, true, false, false]);
+    expect(items(next)).toEqual([]);
+  });
+  const name = { exerciseName: 'Face pull' };
+  const others = (sessions: SessionLog[]) => Object.fromEntries(items(sessions)[0].missing.map(d => [d.weight, !!items(sessions)[0].guesses[d.group].other]));
+  it('l’habituelle suit les séances déjà précisées', () => {
+    const p = { ...name, equipment: 'poulie' as const };
+    expect(others(weeks([row(35, p), row(35, p), row(12.5, name), row(12.5, name), row(35, name)]))).toEqual({ 12.5: true, 35: false });
+  });
+  it('un deload n’est jamais proposé comme une autre poulie', () => {
+    const sessions = weeks([row(40, name), row(40, name), row(20, name)]);
+    sessions[2].isDeload = true;
+    expect(others(sessions)).toEqual({ 40: false, 20: false });
+  });
+  it('une séance déjà à part garde son groupe à elle, même au même poids', () => {
+    const sessions = weeks([row(40, name), row(40, { ...name, otherMachine: true, otherMachineGroup: 'T0' }), row(40, name)]);
+    const item = items(sessions)[0];
+    const next = applyTags(sessions, 'Face pull', groupOf(sessions), item.guesses);
+    expect(next.map(s => s.sets[0].otherMachine)).toEqual([false, true, false]);
+    expect(next[1].sets[0].otherMachineGroup).toBe('T0');
+  });
+  it('25 et 20 kg le même jour : pas deux poulies', () => {
+    const sessions = weeks([row(25, { exerciseName: 'Extension triceps' })]);
+    sessions[0].sets.push(row(20, { exerciseName: 'Extension triceps', exerciseId: 'f' }));
+    expect(items(sessions)[0].guesses.some(g => g.other)).toBe(false);
+  });
+  it('il reste toujours une habituelle, sauf si elle est déjà connue', () => {
+    const tags = { 0: { equipment: 'poulie' as const, unilateral: true }, 1: { equipment: 'poulie' as const, unilateral: false, other: true } };
+    expect(keepUsual(tags, { 0: 3, 1: 1 }, 0)[1].other).toBe(false);
+    expect(keepUsual(tags, { 0: 3, 1: 1 }, 0, ['poulie|false'])[1].other).toBe(true);
   });
 });

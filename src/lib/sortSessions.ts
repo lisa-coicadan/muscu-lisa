@@ -19,7 +19,17 @@ export interface MissingDay {
   low?: number;
   group: number;
 }
-export interface GroupTags { equipment?: ExerciseEquipment; unilateral: boolean }
+export interface GroupTags {
+  equipment?: ExerciseEquipment;
+  unilateral: boolean;
+  /** « Autre poulie » : comptée à part de l'habituelle. */
+  other?: boolean;
+  /** Elle a remis « Poulie » à la place de « Autre poulie » : c'est la même, on ne redemande pas. */
+  same?: boolean;
+  /** Ce qui était choisi avant « Unilatéral », pour le retrouver si elle le décoche. */
+  before?: Pick<GroupTags, 'other' | 'same'>;
+}
+const kindOf = (t: GroupTags) => `${t.equipment}|${t.unilateral}`;
 export interface SortItem {
   /** Le mouvement, sans son matériel : « Développé couché ». */
   base: string;
@@ -27,6 +37,8 @@ export interface SortItem {
   missing: MissingDay[];
   /** Ce qu'on propose pour chaque groupe de `missing`. */
   guesses: GroupTags[];
+  /** Matériels dont l'habituelle est déjà connue par des séances précisées (`kindOf`). */
+  usualKnown?: string[];
   /** Une fois le matériel connu : les machines à séparer. */
   proposals: SortProposal[];
 }
@@ -104,8 +116,8 @@ export function variantGroups(days: VariantDay[]): { groups: number[]; heavy?: n
 export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType[]): SortItem[] {
   const read = reader();
   const ordered = [...sessions].sort((a, b) => a.date.localeCompare(b.date) || a.startTime - b.startTime);
-  const missing = new Map<string, (Omit<MissingDay, 'group'> & { unilateral: boolean; name: string; session: string; exercise: string })[]>();
-  const known = new Map<string, { weight: number; equipment: ExerciseEquipment }[]>();
+  const missing = new Map<string, (Omit<MissingDay, 'group'> & { unilateral: boolean; name: string; session: string; exercise: string; apart: boolean; vague: boolean })[]>();
+  const known = new Map<string, { weight: number; equipment: ExerciseEquipment; unilateral: boolean; usual: boolean }[]>();
   const forgotten = new Set<string>();
   for (const session of ordered) {
     const own = new Map<string, { base: string; sets: SetLog[] }>();
@@ -114,7 +126,7 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
       if (!s.completed || s.timed || !(s.weight > 0) || !(s.reps > 0)) continue;
       const { base, missing: lacks } = read(s);
       if (!lacks) {
-        if (s.equipment) known.set(base, [...(known.get(base) ?? []), { weight: s.weight, equipment: s.equipment }]);
+        if (s.equipment) known.set(base, [...(known.get(base) ?? []), { weight: s.weight, equipment: s.equipment, unilateral: oneSided(s), usual: !s.otherMachine && !session.isDeload && !s.isWarmup && !s.dropSetStage && !s.isTestMax && (!s.methodUsed || s.methodUsed === 'none') }]);
         continue;
       }
       if (s.equipmentUnknown) { forgotten.add(base); continue; }
@@ -126,15 +138,16 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
       const top = topSet(sets) ?? sets.reduce((best, s) => (s.weight > best.weight ? s : best));
       const low = Math.min(...sets.filter(s => !s.isWarmup && !s.dropSetStage).map(s => s.weight), top.weight);
       if (!missing.has(base)) missing.set(base, []);
-      missing.get(base)!.push({ id: missingId(session, top), date: session.date, weight: top.weight, reps: top.reps, unilateral: oneSided(top), name: top.exerciseName, session: session.id, exercise: top.exerciseId, ...(nearLoad(low, top.weight) ? {} : { low }) });
+      missing.get(base)!.push({ id: missingId(session, top), date: session.date, weight: top.weight, reps: top.reps, unilateral: oneSided(top), name: top.exerciseName, session: session.id, exercise: top.exerciseId, apart: !!top.otherMachine, vague: !!session.isDeload || !!top.isTestMax || (!!top.methodUsed && top.methodUsed !== 'none'), ...(nearLoad(low, top.weight) ? {} : { low }) });
     });
   }
   // « Je ne sais plus » vaut aussi pour les séances d'après.
   forgotten.forEach(base => missing.delete(base));
   const items = new Map<string, SortItem>();
   missing.forEach((days, base) => {
-    // Une jambe et deux jambes ne vont jamais dans le même groupe.
-    const sides = [false, true].map(side => days.filter(d => d.unilateral === side));
+    // Une jambe et deux jambes ne vont jamais dans le même groupe, ni une séance déjà mise à part.
+    const sides = [[false, false], [true, false], [false, true], [true, true]]
+      .map(([side, apart]) => days.filter(d => d.unilateral === side && d.apart === apart));
     const numbers = new Map<string, number>();
     const guesses: GroupTags[] = [];
     let pair: [number, number] | undefined;
@@ -144,7 +157,7 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
       if (side === 0 && found.heavy !== undefined) pair = [found.heavy, found.light!];
       found.groups.forEach((g, i) => {
         numbers.set(own[i].id, start + g);
-        guesses[start + g] ??= { equipment: undefined, unilateral: side === 1 };
+        guesses[start + g] ??= { equipment: undefined, unilateral: side % 2 === 1 };
       });
     });
     guesses.forEach((guess, g) => {
@@ -153,6 +166,7 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
       const like = (known.get(base) ?? []).filter(k => nearLoad(k.weight, last.weight)).at(-1);
       guess.equipment = like?.equipment ?? suggestEquipment(last.name);
     });
+    const middle = (g: number) => median(days.filter(d => numbers.get(d.id) === g).map(d => d.weight));
     // Deux façons dans la même séance, même matériel deviné : barre pour la lourde, haltères pour la
     // légère. Pas si elle a déjà précisé un matériel à cette charge précise.
     if (pair && guesses[pair[0]].equipment === guesses[pair[1]].equipment && ['barre', 'halteres'].every(eq => likelyEquipment(base).includes(eq as ExerciseEquipment))) {
@@ -162,7 +176,28 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
         if (!sure) guesses[g].equipment = light ? 'halteres' : 'barre';
       });
     }
-    items.set(base, { base, guesses, proposals: [], missing: days.map(({ id, exercise, date, weight, reps, low }) => ({ id, exercise, date, weight, reps, ...(low ? { low } : {}), group: numbers.get(id)! })).reverse() });
+    // Même poulie (ou machine, ou Smith) à des poids très différents : l'habituelle est la plus
+    // fréquente des dernières séances, les autres sont proposées comme « Autre poulie ».
+    const usualKnown = new Set<string>();
+    [...new Set(guesses.map(kindOf))].forEach(kind => {
+      const own = guesses.map((_, g) => g).filter(g => kindOf(guesses[g]) === kind);
+      if (!machineCanDiffer({ exerciseName: base, ...guesses[own[0]] })) return;
+      const daysOf = (g: number) => days.filter(d => numbers.get(d.id) === g);
+      const apart = (g: number) => daysOf(g).some(d => d.apart);
+      own.filter(apart).forEach(g => { guesses[g].other = true; });
+      const sure = (known.get(base) ?? []).filter(k => k.usual && kindOf(k) === kind).map(k => k.weight);
+      if (sure.length) usualKnown.add(kind);
+      // Deload, méthode : leur charge ne dit rien de la machine.
+      const free = own.filter(g => !apart(g) && daysOf(g).some(d => !d.vague));
+      const recent = days.filter(d => !d.vague && free.includes(numbers.get(d.id)!)).slice(-5).reverse().map(d => numbers.get(d.id)!);
+      if (!recent.length) return;
+      const times = (g: number) => recent.filter(r => r === g).length;
+      const like = (g: number) => (sure.length ? sure.some(w => nearLoad(middle(g), w)) : nearLoad(middle(g), middle(usual)));
+      const usual = recent.reduce((best, g) => (times(g) > times(best) ? g : best));
+      // Aucun groupe ne ressemble à l'habituelle connue : la question viendra ensuite.
+      if (free.some(like)) free.forEach(g => { if (!like(g)) guesses[g].other = true; });
+    });
+    items.set(base, { base, guesses, usualKnown: [...usualKnown], proposals: [], missing: days.map(({ id, exercise, date, weight, reps, low }) => ({ id, exercise, date, weight, reps, ...(low ? { low } : {}), group: numbers.get(id)! })).reverse() });
   });
   machinesToSort(sessions, workoutTypes).forEach(p => {
     const base = baseOf(p.set.exerciseName);
@@ -178,16 +213,43 @@ export const machinesOf = (sessions: SessionLog[], workoutTypes: WorkoutType[], 
   machinesToSort(sessions, workoutTypes).filter(p => baseOf(p.set.exerciseName) === base);
 
 /** Écrit le matériel et le côté de chaque groupe. Un groupe sans matériel choisi ne change pas. */
-export function applyTags(sessions: SessionLog[], base: string, groupOf: Record<string, number>, tags: Record<number, GroupTags>): SessionLog[] {
+export function applyTags(sessions: SessionLog[], base: string, groupOf: Record<string, number>, tags: Record<number, GroupTags>, stamp = new Date().toISOString()): SessionLog[] {
   const read = reader();
+  // Dès qu'un groupe est « Autre poulie », la question de la machine est réglée pour les autres.
+  const settled = new Set(Object.values(groupOf).map(g => tags[g]).filter(t => t?.other || t?.same).map(kindOf));
+  // Un seul repère par groupe : celui qu'il porte déjà, sauf si un autre groupe l'a pris.
+  const marks = new Map<number, string>();
+  editMissing(sessions, base, read, (s, id) => {
+    const g = groupOf[id];
+    if (tags[g]?.other && s.otherMachineGroup && !marks.has(g) && ![...marks.values()].includes(s.otherMachineGroup)) marks.set(g, s.otherMachineGroup);
+    return s;
+  });
   return editMissing(sessions, base, read, (s, id) => {
     const chosen = tags[groupOf[id]];
     if (!chosen?.equipment) return s;
     const next: SetLog = { ...s, equipment: chosen.equipment, unilateral: chosen.unilateral || undefined, equipmentUnknown: undefined };
-    // Déjà mise à part : le reste, sauf si le matériel (haltères) ou le côté explique l'écart.
-    const explained = !machineCanDiffer(next) || (chosen.unilateral && !oneSided(s));
-    return s.otherMachine && explained ? { ...next, otherMachine: undefined, otherMachineGroup: undefined } : next;
+    if (!machineCanDiffer(next)) return { ...next, otherMachine: undefined, otherMachineGroup: undefined };
+    if (chosen.other) return { ...next, otherMachine: true, otherMachineGroup: marks.get(groupOf[id]) ?? `${stamp}/${groupOf[id]}` };
+    // Rien de décidé : la question de la machine sera posée ensuite, s'il y a lieu.
+    return { ...next, otherMachine: s.otherMachine || settled.has(kindOf(chosen)) ? false : s.otherMachine, otherMachineGroup: undefined };
   });
+}
+
+/**
+ * Il reste toujours une machine habituelle : si le choix fait pour `changed` n'en laisse plus,
+ * le plus gros des autres groupes le devient (`sizes` : le nombre de séances de chacun).
+ */
+export function keepUsual(tags: Record<number, GroupTags>, sizes: Record<number, number>, changed: number, usualKnown: string[] = []): Record<number, GroupTags> {
+  const next = { ...tags };
+  const used = Object.keys(sizes).map(Number).filter(g => next[g].equipment);
+  [...new Set(used.map(g => kindOf(next[g])))].forEach(kind => {
+    const own = used.filter(g => kindOf(next[g]) === kind);
+    if (usualKnown.includes(kind) || own.some(g => !next[g].other)) return;
+    const rest = own.filter(g => g !== changed);
+    const usual = (rest.length ? rest : own).reduce((best, g) => (sizes[g] > sizes[best] ? g : best));
+    next[usual] = { ...next[usual], other: false };
+  });
+  return next;
 }
 
 /** « Je ne sais plus » : l'exercice reste sans précision et n'est plus proposé. */

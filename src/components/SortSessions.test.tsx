@@ -142,9 +142,9 @@ describe('Trier mes anciennes séances : le matériel qui manque', () => {
     render(<Page weights={[40, 55, 40]} equipment={null} />);
     click(/Leg press/);
     expect(screen.getByLabelText('Matériel, 40 kg')).toHaveValue('machine');
-    click('Suivant');
+    expect(screen.getByLabelText('Matériel, 55 kg')).toHaveDisplayValue('Autre machine');
+    expect(screen.getByText(/Comptée à part/)).toBeInTheDocument();
     expect(tags()).toEqual([[undefined, undefined], [undefined, undefined], [undefined, undefined]]);
-    expect(screen.getByRole('radio', { name: /Machine habituelle/ })).toHaveTextContent('40 kg');
     click('Enregistrer');
     expect(tags().map(t => t[0])).toEqual(['machine', 'machine', 'machine']);
     expect(marks()).toEqual([false, true, false]);
@@ -170,12 +170,44 @@ describe('Trier mes anciennes séances : le matériel qui manque', () => {
     expect(tags()).toEqual([['machine', undefined], ['machine', true], ['machine', undefined]]);
   });
 
-  it('« Pareil pour tous » recopie le premier groupe', () => {
+  it('« Mettre partout » dit ce qu’il recopie, et n’apparaît que s’il change quelque chose', () => {
     render(<Page weights={[40, 80, 40]} equipment={null} />);
     click(/Leg press/);
+    expect(screen.queryByRole('button', { name: /partout/ })).toBeNull();
     choose('40 kg', 'barre');
-    click('Pareil pour tous');
+    click('Mettre « Barre » partout');
     expect(screen.getByLabelText('Matériel, 80 kg')).toHaveValue('barre');
+    expect(screen.queryByRole('button', { name: /partout/ })).toBeNull();
+  });
+
+  it('« Machine » à la place de « Autre machine » : c’est la même, sans autre question', () => {
+    render(<Page weights={[40, 55, 40]} equipment={null} />);
+    click(/Leg press/);
+    choose('55 kg', 'machine');
+    click('Enregistrer');
+    expect(marks()).toEqual([false, false, false]);
+    expect(screen.getByText('Tout est trié.')).toBeInTheDocument();
+  });
+
+  it('« Unilatéral » touché par erreur puis retiré : « Autre machine » revient', () => {
+    render(<Page weights={[40, 40, 40, 55, 100]} equipment={null} />);
+    click(/Leg press/);
+    const last = () => screen.getAllByRole('button', { name: 'Unilatéral' })[2];
+    fireEvent.click(last());
+    expect(screen.getByLabelText('Matériel, 100 kg')).toHaveValue('machine');
+    fireEvent.click(last());
+    expect(screen.getByLabelText('Matériel, 100 kg')).toHaveValue('machine+');
+  });
+
+  it('même machine choisie sans rien dire de l’écart : la question vient ensuite', () => {
+    render(<Page weights={[40, 55, 40]} equipment={null} />);
+    click(/Leg press/);
+    choose('55 kg', 'smith');
+    choose('55 kg', 'machine');
+    click('Suivant');
+    expect(screen.getByRole('radio', { name: /Autre machine/ })).toHaveTextContent('55 kg');
+    click('Enregistrer');
+    expect(marks()).toEqual([false, true, false]);
   });
 
   it('déplacer une séance dans son propre groupe', () => {
@@ -231,14 +263,15 @@ describe('Trier mes anciennes séances : cas rares', () => {
     click(/Leg press/);
     click('Annuler');
     expect(screen.getByLabelText('Matériel, 80 kg')).toHaveValue('machine');
-    expect(screen.getByLabelText('Matériel, 40 kg')).toHaveValue('machine');
+    expect(screen.getByLabelText('Matériel, 40 kg')).toHaveValue('machine+');
   });
 
-  it('« Pareil pour tous » garde un groupe déjà en unilatéral', () => {
+  it('« Mettre partout » garde un groupe déjà en unilatéral', () => {
     render(<Page weights={[40, 20]} equipment={null} />);
     click(/Leg press/);
     fireEvent.click(screen.getAllByRole('button', { name: 'Unilatéral' })[1]);
-    click('Pareil pour tous');
+    fireEvent.change(screen.getByLabelText('Matériel, 40 kg'), { target: { value: 'barre' } });
+    click('Mettre « Barre » partout');
     expect(screen.getAllByRole('button', { name: 'Unilatéral' }).map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
   });
 });

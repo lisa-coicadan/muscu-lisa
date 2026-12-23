@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { EQUIPMENT_LABELS, type AppData, type Exercise, type ExerciseEquipment, type SessionLog, type WorkoutType } from '@/lib/types';
+import { EQUIPMENT_LABELS, type AppData, type Exercise, type ExerciseEquipment, type SessionLog, type SetLog, type WorkoutType } from '@/lib/types';
 import { applySort, keepTogether, type SortDay, type SortProposal } from '@/lib/sortMachines';
-import { applyTags, forgetEquipment, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, type GroupTags, type ProgramTags, type SortItem } from '@/lib/sortSessions';
+import { applyTags, forgetEquipment, keepUsual, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, type GroupTags, type ProgramTags, type SortItem } from '@/lib/sortSessions';
 import { equipmentOptions } from '@/lib/equipment';
-import { canBeUnilateral, isAboutHalf, machineNoun, restoreMarks } from '@/lib/otherMachine';
+import { canBeUnilateral, isAboutHalf, machineCanDiffer, machineNoun, restoreMarks } from '@/lib/otherMachine';
 import { exerciseLabel } from '@/lib/freeHistory';
+import { otherMachineLabel } from '@/lib/exerciseNormalize';
 
 type ListedDay = Pick<SortDay, 'id' | 'date' | 'weight' | 'reps'> & { low?: number };
 /** Le matériel à mettre aussi dans le programme, par exercice. */
@@ -55,7 +56,9 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
   const [shown, setShown] = useState<number | null>(null);
   const used = [...new Set(Object.values(groupOf))].sort((a, b) => a - b);
   const daysOf = (g: number) => item.missing.filter(d => groupOf[d.id] === g);
-  const edit: Edit = sessions => applyTags(sessions, item.base, groupOf, tags);
+  // Un seul repère : la réponse est rejouée au moment d'enregistrer.
+  const [stamp] = useState(() => new Date().toISOString());
+  const edit: Edit = sessions => applyTags(sessions, item.base, groupOf, tags, stamp);
   const [toProgram, setToProgram] = useState(true);
   // Celui de la séance la plus récente.
   const latest = item.missing.map(d => tags[groupOf[d.id]]).find(t => t.equipment);
@@ -67,7 +70,20 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
   })) : undefined;
   const labels = [...new Set(Object.values(program ?? {}).map(t => `${EQUIPMENT_LABELS[t.equipment]}${t.unilateral ? ', unilatéral' : ''}`))];
   const ready = used.some(g => tags[g].equipment);
-  const setTag = (g: number, patch: Partial<GroupTags>) => setTags({ ...tags, [g]: { ...tags[g], ...patch } });
+  const setTag = (g: number, patch: Partial<GroupTags>) => setTags(keepUsual({ ...tags, [g]: { ...tags[g], ...patch } }, Object.fromEntries(used.map(x => [x, daysOf(x).length])), g, item.usualKnown));
+  const differs = (equipment?: ExerciseEquipment) => !!equipment && machineCanDiffer({ exerciseName: item.base, equipment });
+  const choose = (g: number, value: string) => {
+    const other = value.endsWith('+');
+    const equipment = (value.replace('+', '') || undefined) as ExerciseEquipment | undefined;
+    setTag(g, { before: undefined, equipment, other, same: !other && equipment === tags[g].equipment && (tags[g].other || tags[g].same) });
+  };
+  const text = (t: GroupTags) => `${t.equipment ? EQUIPMENT_LABELS[t.equipment] : ''}${t.unilateral ? ', unilatéral' : ''}`;
+  // Le premier groupe sert de modèle : utile seulement si un autre groupe n'a pas la même chose.
+  const model = tags[used[0]];
+  const spread = !!model.equipment && used.some(g => tags[g].equipment !== model.equipment || (model.unilateral && !tags[g].unilateral));
+  // Environ la moitié d'un autre groupe sur la même machine : souvent un côté à la fois.
+  const halfOf = (g: number) => differs(tags[g].equipment) && canBeUnilateral({ exerciseName: item.base, unilateral: tags[g].unilateral } as SetLog)
+    && used.some(x => x !== g && !tags[x].unilateral && tags[x].equipment === tags[g].equipment && isAboutHalf(daysOf(g).map(d => d.weight), daysOf(x).map(d => d.weight)));
   const move = (id: string, to: number) => {
     if (!tags[to]) setTags({ ...tags, [to]: { ...tags[groupOf[id]] } });
     setGroupOf({ ...groupOf, [id]: to });
@@ -81,7 +97,7 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
         {used.map((g, i) => {
           const days = daysOf(g);
           const open = shown === g;
-          const { equipment, unilateral } = tags[g];
+          const { equipment, unilateral, other } = tags[g];
           return (
             <div key={g} role="group" aria-label={range(days)} className="rounded-xl border border-border">
               <div className="space-y-2 px-3 pt-3">
@@ -89,17 +105,22 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
                 <div className="flex flex-wrap gap-2">
                   <select
                     aria-label={`Matériel, ${range(days)}`}
-                    value={equipment ?? ''}
-                    onChange={e => setTag(g, { equipment: (e.target.value || undefined) as ExerciseEquipment | undefined })}
+                    value={equipment ? `${equipment}${other ? '+' : ''}` : ''}
+                    onChange={e => choose(g, e.target.value)}
                     className="min-h-11 min-w-0 flex-1 rounded-xl bg-secondary px-3 text-base text-foreground"
                   >
                     <option value="">À choisir</option>
-                    {equipmentOptions(item.base).map(eq => <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>)}
+                    {equipmentOptions(item.base).flatMap(eq => [
+                      <option key={eq} value={eq}>{EQUIPMENT_LABELS[eq]}</option>,
+                      ...(differs(eq) && (used.length > 1 || other) ? [<option key={`${eq}+`} value={`${eq}+`}>{otherMachineLabel({ exerciseName: item.base, equipment: eq })}</option>] : []),
+                    ])}
                   </select>
-                  <button type="button" aria-pressed={unilateral} onClick={() => setTag(g, { unilateral: !unilateral })} className={`${pill} ${unilateral ? 'border-accent-blue bg-accent-blue/10 text-accent-blue' : 'border-border text-foreground'}`}>Unilatéral</button>
+                  <button type="button" aria-pressed={unilateral} onClick={() => setTag(g, unilateral ? { unilateral: false, other: false, same: false, ...tags[g].before, before: undefined } : { unilateral: true, other: false, same: false, before: { other, same: tags[g].same } })} className={`${pill} ${unilateral ? 'border-accent-blue bg-accent-blue/10 text-accent-blue' : 'border-border text-foreground'}`}>Unilatéral</button>
                 </div>
-                {i === 0 && used.length > 1 && (
-                  <button type="button" onClick={() => setTags(Object.fromEntries(Object.entries(tags).map(([k, t]) => [k, { equipment, unilateral: unilateral || t.unilateral }])))} className="min-h-11 text-sm text-accent-blue">Pareil pour tous</button>
+                {other && <p className="text-xs text-muted-foreground">Comptée à part : son propre record et sa propre courbe.</p>}
+                {halfOf(g) && <p className="text-xs text-muted-foreground">Environ la moitié du poids. Si c’était en unilatéral, touche « Unilatéral ».</p>}
+                {i === 0 && spread && (
+                  <button type="button" onClick={() => setTags(Object.fromEntries(Object.entries(tags).map(([k, t]) => [k, { ...t, equipment, unilateral: unilateral || t.unilateral, ...(t.equipment === equipment && (t.unilateral || !unilateral) ? {} : { other: false, same: false }) }])))} className="min-h-11 text-sm text-accent-blue">Mettre « {text(model)} » partout</button>
                 )}
               </div>
               <button type="button" aria-expanded={open} aria-label={`${range(days)} : ${open ? 'cacher' : 'voir'} ${plural(days.length)}`} onClick={() => setShown(open ? null : g)} className="flex min-h-11 w-full items-center gap-1 px-3 text-xs text-accent-blue">
@@ -110,7 +131,7 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Records, courbes et tonnage seront recalculés.{used.some(g => tags[g].equipment === 'halteres') && ' Aux haltères, le poids est lu comme celui d’un seul haltère.'}</p>
+      {used.some(g => tags[g].equipment === 'halteres') && <p className="mt-3 text-xs text-muted-foreground">Aux haltères, le poids est lu comme celui d’un seul haltère.</p>}
       {program && (
         <label className="mt-2 flex min-h-11 items-center gap-3 text-sm text-foreground">
           <input type="checkbox" className="h-5 w-5 shrink-0" checked={toProgram} onChange={e => setToProgram(e.target.checked)} />
