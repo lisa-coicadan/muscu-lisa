@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
@@ -67,6 +68,30 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     click('Garder pour les prochaines fois');
     const saved = update.mock.calls.map(c => c[0]).reverse().find(c => c.workoutTypes)?.workoutTypes[0].exercises[0];
     expect(saved?.equipment).toBe('elastique');
+  });
+
+  it('« Garder » ne change pas le matériel des séries déjà faites', () => {
+    const onSave = vi.fn();
+    // L'app rend au composant le programme modifié, comme dans Index.
+    const App = () => {
+      const [data, setData] = useState<AppData>({ ...DEFAULT_APP_DATA, workoutTypes: [{ id: 'wt1', name: 'Push', color: '189 94% 55%', exercises: [{ ...curl, equipment: 'barre' }] }] });
+      const update = useCallback((patch: Partial<AppData>) => setData(d => ({ ...d, ...patch })), []);
+      return <WorkoutTab data={data} onSaveSession={onSave} onUpdateData={update} />;
+    };
+    render(<App />);
+    click(/démarrer la séance/i);
+    const weight = screen.getAllByLabelText(/^Poids .*Curl pupitre/)[0];
+    fireEvent.change(weight, { target: { value: '30' } });
+    fireEvent.blur(weight);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Valider .*1/i })[0]);
+    click('Options de Curl pupitre');
+    pick('Curl pupitre', 'Haltères');
+    click('Garder pour les prochaines fois');
+    closeMenu();
+    click(/terminer la séance/i);
+    click(/enregistrer la séance/i);
+    const saved = onSave.mock.calls[0][0].sets.filter((x: { isWarmup?: boolean }) => !x.isWarmup);
+    expect(saved.map((x: { equipment?: string }) => x.equipment)).toEqual(['barre', ...saved.slice(1).map(() => 'halteres')]);
   });
 
   it('règle le matériel et l’unilatéral dans le pop-up, qui reste ouvert', () => {

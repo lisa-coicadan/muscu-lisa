@@ -95,7 +95,7 @@ describe('ajouter un exercice', () => {
   });
 
   it('lié en superset pendant la séance, il a sa colonne comme un superset prévu', () => {
-    start([curl]);
+    const { onSave } = start([curl]);
     click(/Ajouter un exercice/);
     fireEvent.change(screen.getByPlaceholderText(/exercice/i), { target: { value: 'Dips banc' } });
     fireEvent.keyDown(screen.getByPlaceholderText(/exercice/i), { key: 'Enter' });
@@ -110,6 +110,17 @@ describe('ajouter un exercice', () => {
     });
     // La note se garde dans le programme : sur celui des deux qui y est.
     expect(query('Ajouter une note pour Curl pupitre')).toBeInTheDocument();
+    // Matériel changé alors que tout est fait : la série ajoutée ensuite porte le nouveau.
+    screen.getAllByRole('button', { name: /^Valider la série/ }).forEach(b => fireEvent.click(b));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Dips banc' })).getByRole('button', { name: /^Matériel/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Machine' }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    click(/Ajouter une série/);
+    click(/terminer la séance/i);
+    click(/enregistrer la séance/i);
+    const dips = onSave.mock.calls[0][0].sets.filter((s: { exerciseName: string }) => s.exerciseName === 'Dips banc');
+    expect(dips.at(-1).equipment).toBe('machine');
+    expect(dips[0].equipment).not.toBe('machine');
   });
 
   it('un exercice jamais nommé n’est pas enregistré', () => {

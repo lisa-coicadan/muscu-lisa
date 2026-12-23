@@ -1476,8 +1476,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const work = sets.filter((s, i) => i <= index && s.exerciseId === row.exerciseId && !s.isWarmup && !s.dropSetStage).length - 1;
     const hint = field === 'reps' && direction > 0 && !row.reps ? Number(repsHint(index, work)) : 0;
     const template = selectedType?.exercises.find(e => e.id === row.exerciseId);
-    const tags = template && getEffectiveTags(template);
-    const value = hint || stepField(row, field, direction, weightStepOf(row, tags?.equipment, direction));
+    const tags = template ? getEffectiveTags(template) : row;
+    const value = hint || stepField(row, field, direction, weightStepOf(row, tags.equipment, direction));
     const before = takeEditStart(index, field) ?? row[field];
     if (value === undefined) return;
     const edited = sets.map((s, i) => (i === index ? { ...s, [field]: value } : s));
@@ -1578,7 +1578,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       return;
     }
     const templateEx = selectedType?.exercises.find(e => e.id === exerciseId);
-    const effectiveTags = templateEx ? getEffectiveTags(templateEx) : { equipment: lastSet?.equipment, unilateral: lastSet?.unilateral };
+    const effectiveTags = templateEx ? getEffectiveTags(templateEx) : tagOverrides[exerciseId] ?? { equipment: lastSet?.equipment, unilateral: lastSet?.unilateral };
 
     const newSet: SetLog = {
       exerciseId,
@@ -1664,8 +1664,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const bLast = lastSerie ? sets[lastSerie.bIdx] : undefined;
     const aTemplate = selectedType?.exercises.find(e => e.id === block.aId);
     const bTemplate = selectedType?.exercises.find(e => e.id === block.bId);
-    const aTags = aTemplate ? getEffectiveTags(aTemplate) : { equipment: aLast?.equipment, unilateral: aLast?.unilateral };
-    const bTags = bTemplate ? getEffectiveTags(bTemplate) : { equipment: bLast?.equipment, unilateral: bLast?.unilateral };
+    const aTags = aTemplate ? getEffectiveTags(aTemplate) : tagOverrides[block.aId] ?? { equipment: aLast?.equipment, unilateral: aLast?.unilateral };
+    const bTags = bTemplate ? getEffectiveTags(bTemplate) : tagOverrides[block.bId] ?? { equipment: bLast?.equipment, unilateral: bLast?.unilateral };
     const newA: SetLog = {
       exerciseId: block.aId, exerciseName: block.aName,
       setNumber: sets.filter(s => s.exerciseId === block.aId).length + 1,
@@ -1937,7 +1937,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const tags = tagOverrides[ex.id];
     if (!tags) return;
     const patch = (e: Exercise) => (e.id === ex.id ? { ...e, equipment: tags.equipment, unilateral: tags.unilateral } : e);
-    onUpdateData({ workoutTypes: data.workoutTypes.map(t => ({ ...t, exercises: t.exercises.map(patch) })) });
+    const workoutTypes = data.workoutTypes.map(t => ({ ...t, exercises: t.exercises.map(patch) }));
+    // Déjà appliqué aux séries à faire : l'effet de `programRef` ne doit pas réécrire les séries faites.
+    programRef.current = workoutTypes;
+    onUpdateData({ workoutTypes });
     setSelectedType(prev => (prev ? { ...prev, exercises: prev.exercises.map(patch) } : prev));
     setTagOverrides(prev => { const next = { ...prev }; delete next[ex.id]; return next; });
   };
