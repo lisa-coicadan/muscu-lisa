@@ -13,8 +13,6 @@ export interface ExerciseMenuAction {
   onSelect: () => void;
   /** Réglage actuellement en cours (mode activé, note présente…). */
   active?: boolean;
-  /** Réglage déjà visible sur la carte (la note) : pas de point sur « ⋯ ». */
-  shownOnCard?: boolean;
   /** L'action s'allume et s'éteint (drop set) : un interrupteur, qui laisse le pop-up ouvert. */
   toggle?: boolean;
   /** Valeur à garder visible menu fermé, ex. « RPE 7/10 ». */
@@ -47,8 +45,7 @@ interface ExerciseMenuProps {
 // La liste flotte par-dessus les séries (rien ne se décale) ; elle est rendue hors de la
 // carte pour ne jamais être rognée par le `glass-card`, passe au-dessus du bouton quand la
 // place manque en bas, et un toucher à côté la referme sans rien activer dessous. Menu
-// fermé, un point et les valeurs en cours signalent ce qui est réglé : ranger un bouton ne
-// doit pas cacher son état.
+// fermé, seules les valeurs en cours (RPE) restent écrites ; pas de point sur « ⋯ » (Lisa, 23/12).
 const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, children, className = 'mb-1', showAll }: ExerciseMenuProps) => {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -72,7 +69,6 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
     observer.observe(inner);
     return () => observer.disconnect();
   }, [inner]);
-  const hasActive = actions.some(a => a.active && !a.shownOnCard);
   const details = actions.map(a => a.detail).filter(Boolean);
 
   const renderList = (list: ExerciseMenuAction[], className?: string) => list.length > 0 && (
@@ -120,9 +116,6 @@ const ExerciseMenu = ({ label, actions, panel, summary, summaryColor, tool, chil
                 aria-label={label}
               >
                 <MoreHorizontal size={20} />
-                {hasActive && (
-                  <span data-active-dot aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent-blue" />
-                )}
               </button>
             </PopoverTrigger>
             <PopoverContent

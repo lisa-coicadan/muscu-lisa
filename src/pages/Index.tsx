@@ -194,9 +194,9 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background max-w-lg mx-auto relative overflow-x-hidden">
+    <div className="app-shell min-h-screen bg-background max-w-lg mx-auto relative overflow-x-hidden">
       {isDemoMode && (
-        <div className="sticky top-0 z-40 flex items-center gap-2 bg-accent-blue text-primary-foreground px-4 pb-2.5 pt-banner text-sm font-medium">
+        <div data-demo-bar className="sticky top-0 z-40 flex items-center gap-2 bg-accent-blue text-primary-foreground px-4 pb-2.5 pt-banner text-sm font-medium">
           <Briefcase size={14} className="shrink-0" />
           <span className="flex-1 min-w-0">Demo mode — fictional data, nothing is saved</span>
           <button

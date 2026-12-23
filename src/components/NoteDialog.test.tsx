@@ -14,22 +14,22 @@ describe('note d’un exercice', () => {
   it('enregistre le texte, et efface la note si elle est vide', () => {
     const { onSave, onClose } = open('Plus lourd');
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '  Barre plus basse ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Me le rappeler la prochaine fois' }));
     expect(onSave).toHaveBeenLastCalledWith('Barre plus basse');
     expect(onClose).toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer la note' }));
     expect(onSave).toHaveBeenLastCalledWith(undefined);
   });
 
-  it('« Annuler » ferme sans enregistrer', () => {
+  it('La croix ferme sans enregistrer', () => {
     const { onSave, onClose } = open();
-    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer sans enregistrer' }));
     expect(onClose).toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('clavier ouvert : la fenêtre tient dans la partie visible, « Enregistrer » au-dessus du texte', () => {
+  it('clavier ouvert : la fenêtre tient dans la partie visible, le bouton au-dessus du texte', () => {
     const vv = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0 });
     vi.stubGlobal('visualViewport', vv);
     open();
@@ -38,7 +38,7 @@ describe('note d’un exercice', () => {
     act(() => { vv.height = window.innerHeight - 340; vv.offsetTop = 12; vv.dispatchEvent(new Event('resize')); });
     expect(box).toHaveAttribute('data-keyboard', 'open');
     expect(box).toHaveStyle({ top: '12px', height: `${window.innerHeight - 340}px` });
-    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    const save = screen.getByRole('button', { name: 'Me le rappeler la prochaine fois' });
     expect(save.compareDocumentPosition(screen.getByRole('textbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

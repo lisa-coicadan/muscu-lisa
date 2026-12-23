@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StickyNote } from 'lucide-react';
+import { StickyNote, X } from 'lucide-react';
 
 interface NoteDialogProps {
   name: string;
@@ -11,7 +11,7 @@ interface NoteDialogProps {
 /** Barre « ✓ » que l'iPhone pose par-dessus la page, juste au-dessus du clavier. */
 const KEYBOARD_BAR = 60;
 
-// Note d'un exercice. « Enregistrer » est au-dessus du texte : avec le clavier ouvert, la
+// Note d'un exercice. Le bouton qui l'enregistre est au-dessus du texte : avec le clavier ouvert, la
 // fenêtre se pose juste au-dessus de lui et rien d'utile ne passe dessous.
 const NoteDialog = ({ name, initial, onSave, onClose }: NoteDialogProps) => {
   const [draft, setDraft] = useState(initial);
@@ -35,8 +35,8 @@ const NoteDialog = ({ name, initial, onSave, onClose }: NoteDialogProps) => {
       >
         <div role="dialog" aria-modal="true" aria-labelledby="reminder-note-title" className="glass-card w-full max-w-sm p-4" onClick={e => e.stopPropagation()}>
           <div className="mb-3 flex items-center justify-between gap-3">
-            <button type="button" onClick={onClose} className="min-h-11 rounded-xl bg-secondary px-4 text-sm font-medium text-secondary-foreground">Annuler</button>
-            <button type="button" onClick={() => { onSave(draft.trim() || undefined); onClose(); }} className="btn-neon min-h-11 rounded-xl px-5 text-sm font-medium">Enregistrer</button>
+            <button type="button" onClick={onClose} aria-label="Fermer sans enregistrer" className="touch-target -ml-2 grid shrink-0 place-items-center rounded-full text-muted-foreground active:text-foreground"><X size={22} aria-hidden /></button>
+            <button type="button" onClick={() => { onSave(draft.trim() || undefined); onClose(); }} className="btn-neon min-h-11 rounded-xl px-4 text-sm font-medium">{initial && !draft.trim() ? 'Effacer la note' : 'Me le rappeler la prochaine fois'}</button>
           </div>
           <h3 id="reminder-note-title" className="flex items-center gap-1.5 text-sm font-bold text-foreground">
             <StickyNote size={14} className="shrink-0 text-accent-blue" aria-hidden /> <span className="min-w-0 truncate">Note · {name}</span>

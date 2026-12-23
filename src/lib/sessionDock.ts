@@ -1,11 +1,11 @@
-// « Série en cours » (le bas de l'écran de séance) : ses deux réglages gardés d'une séance à
+// « Série en cours » (le bas de l'écran de séance) : son réglage gardé d'une séance à
 // l'autre, et les règles de ses boutons − et +. Préférences d'écran, comme le coin du chrono :
 // leur propre clé, jamais dans AppData (ni sauvegarde, ni compte).
-import type { SetLog } from './types';
+import type { ExerciseEquipment, SetLog } from './types';
+import { suggestEquipment } from './equipment';
 import { isAllowedReps } from './missedReps';
 import { isBodyweightOptionalExercise } from './exerciseNormalize';
 
-const DOCK_KEY = 'fitness-tracker-session-dock';
 const AUTO_REST_KEY = 'fitness-tracker-auto-rest';
 
 const read = (key: string): boolean => {
@@ -15,22 +15,31 @@ const write = (key: string, on: boolean) => {
   try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* stockage indisponible */ }
 };
 
-/** Remontée tant qu'elle ne l'a pas baissée. */
-export const loadDockOpen = () => read(DOCK_KEY);
-export const saveDockOpen = (on: boolean) => write(DOCK_KEY, on);
 /** Repos lancé à la validation d'une série, tant qu'elle ne l'a pas coupé. */
 export const loadAutoRest = () => read(AUTO_REST_KEY);
 export const saveAutoRest = (on: boolean) => write(AUTO_REST_KEY, on);
 
-export const WEIGHT_STEP = 2.5;
+const DEFAULT_STEP = 2.5;
+/** À partir de cette charge, on change les disques de 5 en 5. */
+const HEAVY_KG = 80;
+const ALWAYS_HEAVY = /hip[\s-]*th?rust|presse?\s+(à|a)\s+cuisse|leg\s*press/i;
+
+/** Ce qu'ajoute un toucher : 2 kg aux haltères, 5 kg sur les charges lourdes, 2,5 kg sinon. */
+export function weightStepOf(set: Pick<SetLog, 'exerciseName' | 'weight'>, equipment: ExerciseEquipment | undefined, direction: 1 | -1): number {
+  if (isBodyweightOptionalExercise(set.exerciseName)) return DEFAULT_STEP;
+  if ((equipment ?? suggestEquipment(set.exerciseName)) === 'halteres') return 2;
+  // En redescendant de 80, on retombe sur 77,5 : le même chemin qu'à l'aller.
+  const heavy = direction > 0 ? set.weight >= HEAVY_KG : set.weight > HEAVY_KG;
+  return heavy || ALWAYS_HEAVY.test(set.exerciseName) ? 5 : DEFAULT_STEP;
+}
 
 /** La valeur d'après un toucher sur − ou +, ou undefined quand elle n'est pas permise. */
-export function stepField(set: SetLog, field: 'weight' | 'reps', direction: 1 | -1): number | undefined {
+export function stepField(set: SetLog, field: 'weight' | 'reps', direction: 1 | -1, step = DEFAULT_STEP): number | undefined {
   if (field === 'reps') {
     const reps = set.reps + direction;
     return reps < 0 || !isAllowedReps(set, reps) ? undefined : reps;
   }
-  const weight = Math.round((set.weight + direction * WEIGHT_STEP) * 100) / 100;
+  const weight = Math.round((set.weight + direction * step) * 100) / 100;
   // Sous zéro, c'est une aide (élastique, machine) : seulement au poids du corps.
   if (weight >= 0 || isBodyweightOptionalExercise(set.exerciseName)) return weight;
   return set.weight > 0 ? 0 : undefined;

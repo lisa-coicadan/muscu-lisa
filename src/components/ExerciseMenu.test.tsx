@@ -35,9 +35,8 @@ describe('ExerciseMenu — actions secondaires rangées dans « ⋯ »', () => {
   });
 
   it('signale menu fermé ce qui est réglé', () => {
-    const { container } = render(<ExerciseMenu label="Options de Dips lestés" actions={actions({ active: true, detail: 'RPE 7' })} />);
+    render(<ExerciseMenu label="Options de Dips lestés" actions={actions({ active: true, detail: 'RPE 7' })} />);
     expect(screen.getByText('RPE 7')).toBeInTheDocument();
-    expect(container.querySelector('[data-active-dot]')).not.toBeNull();
   });
 
   it("n'annonce comme bascule que les actions qui s'activent et se désactivent", () => {
@@ -86,8 +85,8 @@ describe('ExerciseMenu — actions secondaires rangées dans « ⋯ »', () => {
     expect(settings.compareDocumentPosition(drop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("n'affiche ni point ni valeur quand rien n'est réglé", () => {
-    const { container } = render(<ExerciseMenu label="Options de Dips lestés" actions={actions()} />);
-    expect(container.querySelector('[data-active-dot]')).toBeNull();
+  it('jamais de point sur « ⋯ », même avec un drop set activé', () => {
+    render(<ExerciseMenu label="Options de Dips lestés" actions={actions({ toggle: true, active: true })} />);
+    expect(toggle().children).toHaveLength(1);
   });
 });

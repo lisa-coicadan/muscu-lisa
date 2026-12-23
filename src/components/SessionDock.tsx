@@ -7,6 +7,8 @@ const REST_BOTTOM = 'calc(env(safe-area-inset-bottom, 0px) + 72px)';
 
 /** Glisser d'au moins cette distance (px), ou d'un petit coup sec, baisse le bas de l'écran. */
 const CLOSE_AFTER = 70;
+/** Glisser le bouton vers le haut d'au moins cette distance (px) la remonte. */
+const OPEN_AFTER = 24;
 const FLICK = 0.5; // px par ms
 const SLIDE_MS = 320;
 const SLIDE_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -83,6 +85,7 @@ const SessionDock = ({ open, onOpenChange, title, header, slideKey, children, fo
   // Glisser vers le bas pour le baisser : il suit le doigt, puis part ou revient. Écouteurs
   // natifs : React ne permet pas de retenir le défilement de la page depuis onTouchMove.
   const [drag, setDrag] = useState<{ y: number; held: boolean }>({ y: 0, held: false });
+  const liftFrom = useRef<number | null>(null);
   const section = useRef<HTMLElement>(null);
   const middle = useRef<HTMLDivElement>(null);
   const change = useRef(onOpenChange);
@@ -178,8 +181,17 @@ const SessionDock = ({ open, onOpenChange, title, header, slideKey, children, fo
         <button
           type="button"
           onClick={() => onOpenChange(true)}
+          // Se remonte aussi en la glissant vers le haut.
+          onTouchStart={e => { liftFrom.current = e.touches[0].clientY; }}
+          onTouchMove={e => {
+            if (liftFrom.current === null || liftFrom.current - e.touches[0].clientY < OPEN_AFTER) return;
+            liftFrom.current = null;
+            onOpenChange(true);
+          }}
+          onTouchEnd={() => { liftFrom.current = null; }}
+          onTouchCancel={() => { liftFrom.current = null; }}
           aria-label={`Remonter « ${title} »`}
-          className="session-dock pointer-events-auto mx-auto flex min-h-11 items-center gap-2 !rounded-full px-5 text-sm font-semibold text-foreground"
+          className="session-dock pointer-events-auto mx-auto flex touch-none min-h-11 items-center gap-2 !rounded-full px-5 text-sm font-semibold text-foreground"
         >
           <ChevronUp size={18} aria-hidden /> {title}
         </button>

@@ -40,9 +40,9 @@ function saveCorner(corner: Corner) {
 
 // En bas : au-dessus de la barre d'onglets (64px + son filet), qui s'agrandit de la zone de
 // l'indicateur d'accueil sur les iPhone sans bouton — une distance fixe la chevauchait. En
-// haut : sous la barre d'état et sa bande floutée (même marge que `.pt-screen`).
+// haut : sous le bandeau de la séance, toujours visible (`.session-head`).
 export const BOTTOM_OFFSET = 'max(96px, calc(env(safe-area-inset-bottom, 0px) + 80px))';
-export const TOP_OFFSET = 'calc(env(safe-area-inset-top, 0px) + 32px)';
+export const TOP_OFFSET = 'calc(max(3rem, env(safe-area-inset-top, 0px) + 2rem) + 3.75rem)';
 
 function cornerStyle(corner: Corner): CSSProperties {
   const style: CSSProperties = { position: 'fixed' };
