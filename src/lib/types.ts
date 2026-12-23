@@ -395,6 +395,7 @@ export interface AppData {
   weeklyGoalHistory?: { from: string; goal: number }[];
   setupComplete: boolean;
   restDuration: number; // seconds
+  forceRestDuration?: number; // repos des 6 mouvements de force ; absent = 2 min 30
   bodyWeightLogs: BodyWeightLog[];
   programs?: Program[]; // multi-program support; migrated on load if absent
   activeProgramId?: string | null;

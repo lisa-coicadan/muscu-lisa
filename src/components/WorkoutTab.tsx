@@ -272,6 +272,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [pendingSession, setPendingSession] = useState<SessionLog | null>(null);
   const [historyExercise, setHistoryExercise] = useState<string | null>(null);
   const [restDuration, setRestDuration] = useState(data.restDuration || 90);
+  // Les mouvements de force ont leur propre repos (Lisa, 23/12/2026).
+  const [forceRestDuration, setForceRestDuration] = useState(data.forceRestDuration || 150);
+  const openIsForce = useRef(false);
+  const restSecondsFor = (force: boolean) => (force ? forceRestDuration : restDuration);
   // L'exercice ouvert (les autres sont repliés sur une ligne), et « Série en cours » en bas.
   const [openKey, setOpenKey] = useState<string | null>(null);
   // Baissée au début de chaque séance : on la remonte quand on veut s'en servir.
@@ -1205,7 +1209,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // Une séance remplie après coup (jour passé) n'a pas de repos à prendre.
     if (!autoRest || sets[idxs[0]].isTestMax || (selectedDate && selectedDate !== localToday())) return;
     restFor.current = key;
-    restTimerRef.current?.startWithDuration(restDuration, { quiet: true });
+    restTimerRef.current?.startWithDuration(restSecondsFor(idxs.some(i => isForceFocusExercise({ name: sets[i].exerciseName }))), { quiet: true });
   };
   // Une série et ses drop sets, ou un tour de superset : un seul geste pour tout valider.
   const toggleGroup = (idxs: number[]) => {
@@ -2953,7 +2957,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           } : undefined}
         />
         {/* Même `key` qu'en séance : ouvrir l'historique ne coupe pas le repos en cours. */}
-        {selectedType && <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restDuration} onRunningChange={onRestChange} />}
+        {selectedType && <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} onRunningChange={onRestChange} />}
         {selectedType && cardioTimers}
       </>
     );
@@ -3265,7 +3269,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             only={settingsOnly}
             onClose={() => { setMode('select'); setSettingsOnly(undefined); }}
           />
-          {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restDuration} />}
+          {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} />}
         </>
       )}
       {deloadPopupOpen && (
@@ -3728,6 +3732,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // « Série en cours » : la série à faire de l'exercice ouvert.
   const liveIdxs = openUnit ? openUnit.ids.flatMap(workOf) : [];
   const dockTest = liveIdxs.some(i => sets[i].isTestMax);
+  openIsForce.current = liveIdxs.some(i => isForceFocusExercise({ name: sets[i].exerciseName }));
   // En superset, un tour entier ; sinon la prochaine série, échauffements d'abord.
   const dockRound = openUnit?.block?.kind === 'superset'
     ? openUnit.block.series[nextPosition(openUnit.block.series.map(s => [s.aIdx, ...s.aDropIdxs, s.bIdx, ...s.bDropIdxs].every(i => sets[i].completed)))]
@@ -4053,8 +4058,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         </div>
         <SessionElapsedBadge startTime={startTime} />
         <SessionMenu
-          rest={restDuration}
-          onRestChange={seconds => { setRestDuration(seconds); onUpdateData({ restDuration: seconds }); }}
+          rest={restSecondsFor(openIsForce.current)}
+          force={openIsForce.current}
+          onRestChange={seconds => {
+            if (openIsForce.current) { setForceRestDuration(seconds); onUpdateData({ forceRestDuration: seconds }); }
+            else { setRestDuration(seconds); onUpdateData({ restDuration: seconds }); }
+          }}
           dockOpen={dockOpen}
           onDockChange={setDockOpen}
           onTestMax={!simple && selectedType?.exercises.some(offersOneRepMax) ? openTestDaySetup : undefined}
@@ -5137,7 +5146,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     <UndoToast open={!!programUndo} message="Programme modifié" onUndo={undoProgram} />
     {renderMissedDialog()}
     {mode === 'recap' && (
-      <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restDuration} slot={restSlot} slotSeconds={dockRest} docked={dockOpen && !!dock} onRunningChange={onRestChange} />
+      <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} slot={restSlot} slotSeconds={dockRest} docked={dockOpen && !!dock} onRunningChange={onRestChange} />
     )}
     {mode === 'recap' && cardioTimers}
     {dock}

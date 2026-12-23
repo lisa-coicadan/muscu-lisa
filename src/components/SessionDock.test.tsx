@@ -318,7 +318,7 @@ describe('le repos en grand', () => {
 
   it('prend la place de la série, avec le RPE en force, puis passe seul à la série d’après', () => {
     vi.useFakeTimers();
-    start([squat], { forceExercises: ['Squat'], restDuration: 60 });
+    start([squat], { forceExercises: ['Squat'], forceRestDuration: 60 });
     tap('Valider la série 1');
     expect(resting()).toHaveTextContent('1:00');
     expect(dock().queryByLabelText('Poids en cours, Squat')).not.toBeInTheDocument();
@@ -332,7 +332,7 @@ describe('le repos en grand', () => {
 
   it('un RPE pas encore noté quand le chrono sonne reste demandé, et ne part pas au premier geste', () => {
     vi.useFakeTimers();
-    start([squat], { forceExercises: ['Squat'], restDuration: 60 });
+    start([squat], { forceExercises: ['Squat'], forceRestDuration: 60 });
     tap('Valider la série 1');
     wait(61_000);
     fireEvent.change(dock().getByRole('slider'), { target: { value: '9' } });
