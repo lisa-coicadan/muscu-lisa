@@ -3939,12 +3939,16 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         </div>
         <SessionElapsedBadge startTime={startTime} />
         <SessionMenu
-          rest={restSecondsFor(openIsForce.current)}
-          force={openIsForce.current}
-          onRestChange={seconds => {
-            if (openIsForce.current) { setForceRestDuration(seconds); onUpdateData({ forceRestDuration: seconds }); }
-            else { setRestDuration(seconds); onUpdateData({ restDuration: seconds }); }
-          }}
+          {...(() => {
+            const changeRest = (seconds: number) => { setRestDuration(seconds); onUpdateData({ restDuration: seconds }); };
+            const changeForce = (seconds: number) => { setForceRestDuration(seconds); onUpdateData({ forceRestDuration: seconds }); };
+            const forces = sets.filter(s => s.exerciseName !== UNNAMED_EXERCISE).map(s => isForceFocusExercise({ name: s.exerciseName }));
+            // Mode Complet et séance mixte : les deux repos. Sinon une seule ligne, celle de l'exercice ouvert.
+            if (!simple && forces.includes(true) && forces.includes(false)) {
+              return { rest: restDuration, onRestChange: changeRest, forceRest: forceRestDuration, onForceRestChange: changeForce };
+            }
+            return { rest: restSecondsFor(openIsForce.current), onRestChange: openIsForce.current ? changeForce : changeRest };
+          })()}
           dockOpen={dockOpen}
           onDockChange={setDockOpen}
           onTestMax={!simple && selectedType?.exercises.some(offersOneRepMax) ? openTestDaySetup : undefined}
