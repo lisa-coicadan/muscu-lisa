@@ -200,6 +200,8 @@ export interface SetLog {
   // Mis à part parce que la machine habituelle a changé : le même repère pour toute l'ancienne
   // période, pour la remettre d'un bloc si elle redevient l'habituelle.
   otherMachineGroup?: string;
+  /** Réglages > Trier mes anciennes séances : « Je ne sais plus » le matériel. On ne le redemande pas. */
+  equipmentUnknown?: boolean;
   // Set live (WorkoutTab's "charge basse" banner, src/lib/loadAnomaly.ts) when this set's
   // e1RM comes in notably below her recent baseline on the same equipment variant, or
   // retroactively (ExerciseHistory's HistoryList) on an already-saved session. Purely

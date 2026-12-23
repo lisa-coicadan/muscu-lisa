@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { assignEquipment, equipmentKind, equipmentOptions, suggestEquipment, equipmentInDoubt, tonnageFactor, unspecifiedSessions } from './equipment';
+import { equipmentKind, equipmentOptions, suggestEquipment, equipmentInDoubt, tonnageFactor } from './equipment';
 import { computeSetTonnage } from './tonnage';
-import type { SessionLog } from './types';
 
 describe('matériel', () => {
   it('suggère selon le nom, jamais pour le poids du corps ni un exercice inconnu', () => {
@@ -31,17 +30,5 @@ describe('matériel', () => {
     expect(tonnageFactor({ exerciseName: 'Goblet squat', equipment: 'halteres' })).toBe(1);
     expect(tonnageFactor({ exerciseName: 'Développé couché', equipment: 'barre' })).toBe(1);
     expect(computeSetTonnage({ exerciseName: 'Développé haltères', equipment: 'halteres', weight: 12, reps: 30 }, undefined)).toBe(720);
-  });
-
-  it('attribue un matériel aux seules séances cochées', () => {
-    const session = (id: string, date: string): SessionLog => ({
-      id, date, sets: [{ exerciseName: 'Développé couché', weight: 20, reps: 8, completed: true }],
-    } as unknown as SessionLog);
-    const all = [session('a', '2026-11-01'), session('b', '2026-11-08')];
-    const found = unspecifiedSessions(all, 'Développé couché');
-    expect(found.map(f => f.sessionId)).toEqual(['b', 'a']);
-    const next = assignEquipment(all, [found[0]], 'halteres');
-    expect(next[1].sets[0].equipment).toBe('halteres');
-    expect(next[0].sets[0].equipment).toBeUndefined();
   });
 });

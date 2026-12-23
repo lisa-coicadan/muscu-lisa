@@ -1,7 +1,7 @@
-// Which equipment to propose for an exercise, which past sets lack one, and how many
+// Which equipment to propose for an exercise, and how many
 // "implements" a rep moves. Pure, no React.
-import { EQUIPMENT_LABELS, type ExerciseEquipment, type SessionLog, type SetLog } from './types';
-import { detectEquipmentFromName, resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
+import { EQUIPMENT_LABELS, type ExerciseEquipment } from './types';
+import { detectEquipmentFromName, splitEquipmentVariant } from './exerciseNormalize';
 
 /** 'none' : poids du corps, rien à demander. 'assist' : tractions/dips, on ne demande que l'aide. */
 export type EquipmentKind = 'equipment' | 'assist' | 'none';
@@ -129,31 +129,4 @@ export function tonnageFactor(set: { exerciseName: string; equipment?: ExerciseE
   if (set.unilateral || base === 'Rowing un bras') return 2;
   const equipment = set.equipment ?? detectEquipmentFromName(set.exerciseName);
   return equipment === 'halteres' && !SINGLE_DUMBBELL.includes(base) ? 2 : 1;
-}
-
-export interface UnspecifiedSession {
-  sessionId: string;
-  date: string;
-  indexes: number[];
-  sets: SetLog[];
-}
-
-/** Past sessions holding sets of this movement with no equipment at all, newest first. */
-export function unspecifiedSessions(sessions: SessionLog[], base: string): UnspecifiedSession[] {
-  return sessions
-    .map(s => {
-      const indexes = s.sets.flatMap((set, i) =>
-        set.completed && splitEquipmentVariant(set.exerciseName).base === base && resolveSetVariant(set).equipmentLabel === null ? [i] : []);
-      return { sessionId: s.id, date: s.date, indexes, sets: indexes.map(i => s.sets[i]) };
-    })
-    .filter(s => s.indexes.length > 0)
-    .sort((a, b) => b.date.localeCompare(a.date));
-}
-
-export function assignEquipment(sessions: SessionLog[], picked: UnspecifiedSession[], equipment: ExerciseEquipment): SessionLog[] {
-  return sessions.map(s => {
-    const target = picked.find(p => p.sessionId === s.id);
-    if (!target) return s;
-    return { ...s, sets: s.sets.map((set, i) => (target.indexes.includes(i) ? { ...set, equipment } : set)) };
-  });
 }

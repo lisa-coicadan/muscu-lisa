@@ -1,11 +1,10 @@
-// Trier les anciennes séances (Réglages > « Trier mes machines ») : avant `otherMachine.ts`, un
+// Trier les anciennes séances (Réglages > « Trier mes anciennes séances ») : avant `otherMachine.ts`, un
 // exercice fait sur deux machines différentes mélangeait ses charges. Ici on propose des groupes,
 // elle vérifie, puis on pose les marques. Aucune charge ni séance n'est modifiée. Fonctions pures.
 import type { SessionLog, SetLog, WorkoutType } from './types';
 import { topSet } from './effort';
-import { asUnilateral, closeEffort, machineCanDiffer, nearLoad, sameMachineKind } from './otherMachine';
+import { asUnilateral, closeEffort, isAboutHalf, machineCanDiffer, nearLoad, sameMachineKind } from './otherMachine';
 import { buildSetMethodResolver } from './setMethod';
-import { detectUnilateralFromName, splitEquipmentVariant } from './exerciseNormalize';
 
 export interface SortDay {
   /** La séance, et la marque déjà posée : deux machines le même jour font deux lignes. */
@@ -53,6 +52,17 @@ const distance = (machine: Machine, day: Day): number => {
 };
 const closest = (machines: Machine[], day: Day) =>
   machines.reduce<Machine | undefined>((best, m) => (!best || distance(m, day) < distance(best, day) ? m : best), undefined);
+
+/** Des charges proches, progression comprise : le numéro de groupe de chaque jour, du plus ancien au plus récent. */
+export function weightGroups(days: { weight: number; reps: number }[]): number[] {
+  const groups: Machine[] = [];
+  return days.map((d, i) => {
+    const day: Day = { id: String(i), date: '', vague: false, ...d };
+    const into = closest(groups.filter(g => fits(g, day)), day);
+    if (into) into.days.push(day); else groups.push({ days: [day] });
+    return groups.findIndex(g => g.days.includes(day));
+  });
+}
 
 function propose(set: SetLog, all: Day[]): SortProposal | null {
   let machines: Machine[] = [];
@@ -117,7 +127,7 @@ export function machinesToSort(sessions: SessionLog[], workoutTypes: WorkoutType
   for (const session of ordered) {
     const own = new Map<(typeof kinds)[number], Map<string, SetLog[]>>();
     for (const s of session.sets) {
-      if (!s.completed || s.timed || !(s.weight > 0) || !(s.reps > 0)) continue;
+      if (!s.completed || (s.equipmentUnknown && !s.equipment) || s.timed || !(s.weight > 0) || !(s.reps > 0)) continue;
       const kind = kindOf(s);
       if (!kind) continue;
       if (!own.has(kind)) own.set(kind, new Map());
@@ -133,19 +143,6 @@ export function machinesToSort(sessions: SessionLog[], workoutTypes: WorkoutType
   }
   return kinds.map(k => propose(k.set, k.days)).filter((p): p is SortProposal => !!p);
 }
-
-const median = (weights: number[]) => {
-  const sorted = [...weights].sort((a, b) => a - b);
-  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
-};
-/** Environ la moitié : souvent la même machine, un bras ou une jambe à la fois (un peu plus de la moitié, en général). */
-export function isAboutHalf(weights: number[], of: number[]): boolean {
-  const ratio = median(weights) / median(of);
-  return ratio >= 0.4 && ratio <= 0.65;
-}
-/** Déjà en unilatéral, par l'étiquette ou par le nom (« Rowing un bras ») : rien à proposer. */
-export const canBeUnilateral = (set: SetLog): boolean => 
-  !set.unilateral && !detectUnilateralFromName(set.exerciseName) && splitEquipmentVariant(set.exerciseName).base !== 'Rowing un bras';
 
 /** Pose les marques : `machineOf` dit la machine de chaque `SortDay.id`, `usual` celle qui compte.
  * `unilateral` : les groupes faits en unilatéral, sur la machine habituelle. */
@@ -169,4 +166,29 @@ export function keepTogether(sessions: SessionLog[], set: SetLog): SessionLog[] 
     if (!session.sets.some(s => s.otherMachine === undefined && sameMachineKind(s, set))) return session;
     return { ...session, sets: session.sets.map(s => (s.otherMachine === undefined && sameMachineKind(s, set) ? { ...s, otherMachine: false } : s)) };
   });
+}
+
+/**
+ * « Avant, c'était en unilatéral » : les séances (parmi `among`) à environ la moitié de cette charge,
+ * et celles d'où elles ont progressé, sur la machine habituelle.
+ */
+export function pastUnilateral(sessions: SessionLog[], among: SessionLog[], tags: SetLog, weight: number): SessionLog[] {
+  const days = [...among].sort((a, b) => a.date.localeCompare(b.date) || a.startTime - b.startTime).flatMap(session => {
+    const own = session.sets.filter(s => s.completed && !s.otherMachine && !s.timed && s.weight > 0 && s.reps > 0 && sameMachineKind(s, tags));
+    const top = session.isDeload ? undefined : topSet(own.filter(s => !s.isTestMax && !s.methodUsed && !s.isWarmup && !s.dropSetStage && !s.failed));
+    return own.length ? [{ id: session.id, top }] : [];
+  });
+  const normal = days.flatMap(d => (d.top ? [{ id: d.id, weight: d.top.weight, reps: d.top.reps }] : []));
+  const groups = weightGroups(normal);
+  const half = new Set(groups.filter((_, i) => isAboutHalf([normal[i].weight], [weight])));
+  const ids = new Set(normal.filter((_, i) => half.has(groups[i])).map(d => d.id));
+  // Deload, méthode : leur charge ne dit rien, ils suivent la séance ordinaire d'avant (ou d'après).
+  days.forEach((d, i) => {
+    if (d.top) return;
+    const beside = days.slice(0, i).reverse().find(x => x.top) ?? days.slice(i).find(x => x.top);
+    if (beside && ids.has(beside.id)) ids.add(d.id);
+  });
+  return sessions.map(session => (!ids.has(session.id) ? session : {
+    ...session, sets: session.sets.map(s => (!s.otherMachine && sameMachineKind(s, tags) ? { ...asUnilateral(s), otherMachine: false } : s)),
+  }));
 }

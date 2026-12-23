@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import WorkoutTab from './WorkoutTab';
 import ExerciseHistory from './ExerciseHistory';
 import SessionDetailView from './SessionDetailView';
@@ -293,5 +293,92 @@ describe('autre machine, dans la fiche', () => {
     rerender(view([...before, past('2026-12-10', 90, true)]));
     expect(screen.getByRole('button', { name: /^Autre machine 1/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^Autre machine 2/ })).toBeInTheDocument();
+  });
+});
+
+describe('moitié ou double : d’abord l’unilatéral', () => {
+  const sides = (spy: ReturnType<typeof vi.fn>) => (spy.mock.calls[0][0] as SessionLog).sets.map(s => !!s.unilateral);
+
+  it('la moitié : « Oui, en unilatéral » vaut pour toutes les séries, validées comprises', () => {
+    const { onSaveSession } = setup([past('2026-12-01', 40)]);
+    start();
+    lift('20');
+    expect(prompt()).toHaveTextContent('20 kg au lieu de 40, environ la moitié. C’est en unilatéral ?');
+    expect(screen.getAllByRole('button', { name: /^(Oui, en|Non, )/ }).map(b => b.textContent)).toEqual(['Oui, en unilatéral', 'Non, autre machine', 'Non, juste plus léger']);
+    click('Oui, en unilatéral');
+    expect(prompt()).toBeNull();
+    save();
+    expect(sides(onSaveSession)).toEqual([true, true]);
+    expect(flags(onSaveSession).some(Boolean)).toBe(false);
+  });
+
+  it('« Non, autre machine » compte à part, « Non, juste plus léger » compte normalement', () => {
+    const one = setup([past('2026-12-01', 40)]);
+    start(); lift('20'); click('Non, autre machine'); save();
+    expect(flags(one.onSaveSession)).toEqual([true, true]);
+    cleanup();
+    const two = setup([past('2026-12-01', 40)]);
+    start(); lift('20'); click('Non, juste plus léger'); save();
+    expect(flags(two.onSaveSession)).toEqual([false, false]);
+    expect(sides(two.onSaveSession)).toEqual([false, false]);
+  });
+
+  it('le double : « avant, c’était en unilatéral » corrige les séances passées, pas celle du jour', () => {
+    const { onUpdateData, onSaveSession } = setup([past('2026-11-24', 20), past('2026-12-01', 20)]);
+    start();
+    lift('40');
+    expect(prompt()).toHaveTextContent('40 kg au lieu de 20, environ le double. Avant, c’était en unilatéral ?');
+    click('Oui, avant c’était en unilatéral');
+    const fixed = onUpdateData.mock.calls.map(c => c[0].sessions).filter(Boolean).pop() as SessionLog[];
+    expect(fixed.every(s => s.sets.every(x => x.unilateral && x.weight === 20))).toBe(true);
+    expect(screen.getByText('Séances d’avant passées en unilatéral')).toBeInTheDocument();
+    save();
+    expect(sides(onSaveSession)).toEqual([false, false]);
+  });
+
+  it('un écart qui n’est ni la moitié ni le double garde la question de la machine', () => {
+    setup([past('2026-12-01', 40)]);
+    start();
+    lift('55');
+    expect(prompt()).toHaveTextContent('Tu es sur une autre machine ?');
+    expect(screen.queryByRole('button', { name: /unilatéral/ })).toBeNull();
+  });
+
+  it('« Annuler » remet aussi les séries validées', () => {
+    const { onSaveSession } = setup([past('2026-12-01', 40)]);
+    start(); lift('20'); click('Oui, en unilatéral');
+    click('Annuler');
+    expect(prompt()).toHaveTextContent('C’est en unilatéral ?');
+    save();
+    expect(sides(onSaveSession)).toEqual([false, false]);
+  });
+
+  it('une séance d’avant mise à part sans réponse revient aussi, avec le bon côté', () => {
+    const { onUpdateData } = setup([past('2026-12-01', 40), past('2026-12-08', 20, true)]);
+    start(); lift('20'); click('Oui, en unilatéral');
+    const fixed = onUpdateData.mock.calls.map(c => c[0].sessions).filter(Boolean).pop() as SessionLog[];
+    expect(fixed.map(s => [!!s.sets[0].unilateral, !!s.sets[0].otherMachine])).toEqual([[false, false], [true, false]]);
+  });
+
+  it('une fois le côté répondu, la question inverse n’est pas posée', () => {
+    const uni = past('2026-12-08', 12);
+    uni.sets.forEach(s => { s.unilateral = true; });
+    setup([past('2026-12-01', 40), uni]);
+    start(); lift('20'); click('Oui, en unilatéral');
+    expect(screen.queryByText(/C’est des deux côtés/)).toBeNull();
+  });
+
+  it('un matériel mis dans le programme pendant la séance vaut pour la séance en cours', () => {
+    const data = (equipment?: ExerciseEquipment): AppData => ({
+      ...DEFAULT_APP_DATA,
+      workoutTypes: [{ id: 'w', name: 'Jambes', color: '189 94% 55%', exercises: [{ id: 'a', name: 'Leg press', sets: 2, reps: 10, equipment }] }],
+    });
+    const onSaveSession = vi.fn();
+    const view = (d: AppData) => <WorkoutTab data={d} onSaveSession={onSaveSession} onUpdateData={vi.fn()} />;
+    const { rerender } = render(view(data()));
+    start(); lift('40');
+    rerender(view(data('machine')));
+    save();
+    expect((onSaveSession.mock.calls[0][0] as SessionLog).sets.map(s => s.equipment)).toEqual(['machine', 'machine']);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applySort, canBeUnilateral, isAboutHalf, keepTogether, machinesToSort as find } from './sortMachines';
-import { makeUsual, restoreMarks } from './otherMachine';
+import { applySort, keepTogether, machinesToSort as find, pastUnilateral } from './sortMachines';
+import { canBeUnilateral, isAboutHalf, makeUsual, restoreMarks } from './otherMachine';
 import { lastPerformance } from './prefill';
 import { suggestLoad } from './suggestion';
 import type { SessionLog, SetLog, WorkoutType } from './types';
@@ -185,5 +185,23 @@ describe('la variante unilatérale ne donne plus sa charge à l’autre', () => 
   });
   it('variante jamais faite : on garde la dernière charge connue', () => {
     expect(lastPerformance(past.slice(0, 2), 't', 'Leg press', true)?.weights).toEqual([40]);
+  });
+});
+
+describe('« avant, c’était en unilatéral »', () => {
+  const sides = (sessions: SessionLog[]) => sessions.map(s => !!s.sets[0].unilateral);
+  it('prend aussi le début de la progression, jamais une autre machine', () => {
+    const past = weeks([12, 15, 18, 20, 20]);
+    past[4].sets[0].otherMachine = true;
+    expect(sides(pastUnilateral(past, past, row(40), 40))).toEqual([true, true, true, true, false]);
+  });
+  it('laisse les séances à deux côtés, et celles d’après le jour rempli', () => {
+    const past = weeks([40, 20, 20]);
+    expect(sides(pastUnilateral(past, past.slice(0, 2), row(40), 40))).toEqual([false, true, false]);
+  });
+  it('un deload suit les séances ordinaires d’à côté', () => {
+    const past = weeks([20, 13, 20]);
+    past[1].isDeload = true;
+    expect(sides(pastUnilateral(past, past, row(40), 40))).toEqual([true, true, true]);
   });
 });

@@ -12,7 +12,8 @@ import { getWeekSets, advanceFiveThreeOne, isFiveThreeOneDone, fiveThreeOneMovem
 import { getClusterConfig, getMiniSeriesWeight } from '@/lib/cluster';
 import { getEmomConfig, getEmomWeight } from '@/lib/emom';
 import { buildExerciseBlocks } from '@/lib/superset';
-import { becomesUsual, lastOnOtherMachine, machineCanDiffer, machineNoun, makeUsual, restoreMarks, sameMachineKind, unusualLoad, type UnusualLoad } from '@/lib/otherMachine';
+import { pastUnilateral } from '@/lib/sortMachines';
+import { becomesUsual, lastOnOtherMachine, machineCanDiffer, machineNoun, makeUsual, restoreMarks, sameMachineKind, unusualLoad, type UnusualLoad, asUnilateral, backFromApart, sideGuess } from '@/lib/otherMachine';
 import { suggestLoad } from '@/lib/suggestion';
 import { dropFrom, DropRule, historyWeight, lastPerformance, propagateEdit, refreshDrops, reweightExercise, setToCopy, withWarmups } from '@/lib/prefill';
 import { isBodyweightOptionalExercise, bodyweightTonnageFraction, otherMachineLabel, splitEquipmentVariant, resolveSetVariant, detectEquipmentFromName, detectUnilateralFromName, formatWeightDisplay } from '@/lib/exerciseNormalize';
@@ -746,6 +747,31 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setProgramUndo(null);
   };
 
+  // Matériel mis dans le programme pendant la séance (Trier mes anciennes séances) : la séance en
+  // cours, qui en a une copie, le prend aussi ; pas ce qu'elle a réglé exprès pour aujourd'hui.
+  const programRef = useRef(data.workoutTypes);
+  useEffect(() => {
+    const before = programRef.current;
+    programRef.current = data.workoutTypes;
+    if (before === data.workoutTypes || !selectedType) return;
+    const exercisesOf = (types: WorkoutType[]) => types.find(t => t.id === selectedType.id)?.exercises ?? [];
+    const same = (a: { equipment?: ExerciseEquipment; unilateral?: boolean }, b: { equipment?: ExerciseEquipment; unilateral?: boolean }) =>
+      a.equipment === b.equipment && !!a.unilateral === !!b.unilateral;
+    const changed = new Map(exercisesOf(data.workoutTypes).flatMap(now => {
+      const was = exercisesOf(before).find(e => e.id === now.id);
+      return was && !same(was, now) && !tagOverrides[now.id] ? [[now.id, { was, now }] as const] : [];
+    }));
+    if (!changed.size) return;
+    setSelectedType(prev => prev && { ...prev, exercises: prev.exercises.map(e => {
+      const now = changed.get(e.id)?.now;
+      return now ? { ...e, equipment: now.equipment, unilateral: now.unilateral } : e;
+    }) });
+    setSets(prev => prev.map(s => {
+      const c = changed.get(s.exerciseId);
+      return c && s.exerciseName === c.now.name && same(s, c.was) ? { ...s, equipment: c.now.equipment, unilateral: c.now.unilateral } : s;
+    }));
+  }, [data.workoutTypes]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Exercices dont la charge du jour est radicalement différente de d'habitude. Pas pour une
   // méthode (charges calculées depuis le Training Max) ni pendant un deload (charges allégées).
   const unusual = useMemo(() => {
@@ -771,7 +797,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const liveSetOf = (exerciseId: string) => sets.filter(s => s.exerciseId === exerciseId).pop();
   const onOtherMachine = (exerciseId: string): boolean => { const live = liveSetOf(exerciseId); return !!live && isApart(live); };
   // « Annuler » après un changement de machine habituelle : les séances et leurs marques d'avant.
-  const [usualUndo, setUsualUndo] = useState<{ exerciseId: string; before: SessionLog[] } | null>(null);
+  const [usualUndo, setUsualUndo] = useState<{ exerciseId: string; before: SessionLog[]; message: string; side?: { tags: { equipment?: ExerciseEquipment; unilateral?: boolean }[]; override?: { equipment?: ExerciseEquipment; unilateral?: boolean } } } | null>(null);
   useEffect(() => {
     if (!usualUndo) return;
     const timer = setTimeout(() => setUsualUndo(null), 6000);
@@ -781,6 +807,12 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     if (!usualUndo) return;
     onUpdateData({ sessions: restoreMarks(data.sessions, usualUndo.before) });
     setMachineChoices(prev => { const next = { ...prev }; delete next[usualUndo.exerciseId]; return next; });
+    const { exerciseId, side } = usualUndo;
+    if (side) {
+      setTagOverrides(prev => { const next = { ...prev }; if (side.override) next[exerciseId] = side.override; else delete next[exerciseId]; return next; });
+      let i = 0;
+      setSets(prev => prev.map(s => (s.exerciseId === exerciseId ? { ...s, ...side.tags[Math.min(i++, side.tags.length - 1)] } : s)));
+    }
     setUsualUndo(null);
   };
   const chooseMachine = (exerciseId: string, other: boolean) => setMachineChoices(prev => ({ ...prev, [exerciseId]: other }));
@@ -1768,28 +1800,75 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // Un jour passé rempli après coup ne change pas la machine d'aujourd'hui.
     const again = freeSource.length === data.sessions.length && becomesUsual(freeSource, load.set, load.weight);
     const keep = () => {
-      setUsualUndo({ exerciseId, before: data.sessions });
+      setUsualUndo({ exerciseId, before: data.sessions, message: 'Machine habituelle changée' });
       onUpdateData({ sessions: makeUsual(data.sessions, load.set, load.weight) });
       chooseMachine(exerciseId, false);
     };
+    // Moitié ou double : d'abord un côté à la fois, puis une autre machine, puis un simple écart.
+    // Côté déjà changé pour cette séance : c'est répondu, on ne le redemande pas dans l'autre sens.
+    const override = tagOverrides[exerciseId];
+    const planned = selectedType?.exercises.find(e => e.id === exerciseId);
+    const side = override && !!override.unilateral !== !!planned?.unilateral ? null : sideGuess(load);
+    const answerSide = () => {
+      // Les séances d'avant mises à part à ce poids l'avaient été pour la même raison.
+      const settle = (sessions: SessionLog[]) => backFromApart(sessions, freeSource, load.set, load.weight, side === 'now');
+      if (side === 'before') {
+        setUsualUndo({ exerciseId, before: data.sessions, message: 'Séances d’avant passées en unilatéral' });
+        onUpdateData({ sessions: settle(pastUnilateral(data.sessions, freeSource, load.set, load.weight)) });
+        chooseMachine(exerciseId, false);
+        return;
+      }
+      // Les séries déjà validées aussi : elles ont été faites de la même façon.
+      const to = side === 'now' ? asUnilateral(load.set) : { ...load.set, unilateral: undefined };
+      const tags = { equipment: to.equipment, unilateral: to.unilateral };
+      setUsualUndo({
+        exerciseId, before: data.sessions, message: side === 'now' ? 'Passé en unilatéral' : 'Passé des deux côtés',
+        side: { tags: sets.filter(s => s.exerciseId === exerciseId).map(({ equipment, unilateral }) => ({ equipment, unilateral })), override },
+      });
+      const settled = settle(data.sessions);
+      if (settled.some((s, i) => s !== data.sessions[i])) onUpdateData({ sessions: settled });
+      // Matériel changé en cours d'exercice : la carte garde celui des séries qui restent.
+      const live = liveSetOf(exerciseId);
+      if (live && sameMachineKind(live, load.set)) setTagOverrides(prev => ({ ...prev, [exerciseId]: tags }));
+      setSets(prev => prev.map(s => (s.exerciseId === exerciseId && sameMachineKind(s, load.set) ? { ...s, ...tags } : s)));
+    };
+    const sideText = { now: 'Oui, en unilatéral', before: 'Oui, avant c’était en unilatéral', both: 'Oui, des deux côtés' };
+    const sideQuestion = side && {
+      now: 'environ la moitié. C’est en unilatéral ?',
+      before: 'environ le double. Avant, c’était en unilatéral ?',
+      both: 'environ le double. C’est des deux côtés ?',
+    }[side];
+    const main = 'min-h-11 flex-1 whitespace-nowrap rounded-lg bg-accent-blue px-2 text-sm font-semibold text-background';
+    const minor = 'min-h-11 shrink-0 px-2 text-xs text-muted-foreground';
     return (
       <div role="group" aria-label={`${label}, ${load.set.exerciseName}`} className="mb-2 rounded-xl bg-accent-blue/10 px-3 pb-1 pt-2.5">
         <p className="text-xs text-foreground">
           {name && <strong className="font-semibold">{name} : </strong>}
           {again
             ? `3 fois de suite vers ${kg(load.weight)} kg. C’est ta nouvelle ${noun} habituelle ?`
-            : `${kg(load.weight)} kg au lieu de ${kg(load.usual)}. Tu es sur une autre ${noun} ?`}
+            : `${kg(load.weight)} kg au lieu de ${kg(load.usual)}${sideQuestion ? `, ${sideQuestion}` : `. Tu es sur une autre ${noun} ?`}`}
           {/* En superset, la carte n'a pas de ligne « Dernière ». */}
           {name && last && ` Dernière fois : ${kg(last.weight)} kg × ${last.reps}.`}
         </p>
-        <div className="mt-2 flex items-center gap-1">
-          <button type="button" onClick={() => (again ? keep() : chooseMachine(exerciseId, true))} className="min-h-11 flex-1 whitespace-nowrap rounded-lg bg-accent-blue px-2 text-sm font-semibold text-background">
-            {again ? 'Oui, c’est la nouvelle' : 'Oui, compter à part'}
-          </button>
-          <button type="button" onClick={() => chooseMachine(exerciseId, again)} className="min-h-11 shrink-0 px-2 text-xs text-muted-foreground">
-            {again ? 'Non' : 'Non, la même'}
-          </button>
-        </div>
+        {side && !again ? (
+          <div className="mt-2">
+            <button type="button" onClick={answerSide} className={`${main} w-full`}>{sideText[side]}</button>
+            <div className="mt-1 flex items-center justify-between gap-1">
+              <button type="button" onClick={() => chooseMachine(exerciseId, true)} className="min-h-11 px-2 text-sm text-accent-blue">Non, autre {noun}</button>
+              <button type="button" onClick={() => chooseMachine(exerciseId, false)} className={minor}>Non, juste plus {load.weight < load.usual ? 'léger' : 'lourd'}</button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-2 flex items-center gap-1">
+            <button type="button" onClick={() => (again ? keep() : chooseMachine(exerciseId, true))} className={main}>
+              {again ? 'Oui, c’est la nouvelle' : 'Oui, compter à part'}
+            </button>
+            <button type="button" onClick={() => chooseMachine(exerciseId, again)} className={minor}>
+              {again ? 'Non' : 'Non, la même'}
+            </button>
+          </div>
+        )}
+        {side && again && <button type="button" onClick={answerSide} className="min-h-11 w-full px-2 text-sm text-accent-blue">{sideText[side].replace('Oui', 'Non')}</button>}
       </div>
     );
   };
@@ -5068,7 +5147,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     {/* Floating rest timer — rendered outside the animated wrapper so position:fixed
         stays anchored to the viewport (an animated `transform` ancestor makes iOS Safari
         treat `fixed` descendants as if they were `absolute` to that ancestor instead) */}
-    <UndoToast open={!!usualUndo && !programUndo} message="Machine habituelle changée" onUndo={undoUsual} />
+    <UndoToast open={!!usualUndo && !programUndo} message={usualUndo?.message ?? ''} onUndo={undoUsual} />
     <UndoToast open={!!programUndo} message="Programme modifié" onUndo={undoProgram} />
     {renderMissedDialog()}
     {mode === 'recap' && (

@@ -22,7 +22,7 @@ import { useStartupPull } from '@/hooks/useStartupPull';
 import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
 import { advancedSections } from '@/lib/settingsSections';
-import { machinesToSort } from '@/lib/sortMachines';
+import { sessionsToSort } from '@/lib/sortSessions';
 import { trackUsage, setUsageLogEnabled } from '@/lib/usageLog';
 import { sessionFeatures } from '@/lib/usageFeatures';
 
@@ -187,7 +187,7 @@ const Index = () => {
     setData(prev => ({ ...prev, ...withGoalHistory(prev, partial, todayIso()) }));
   }, []);
 
-  const toSort = useMemo(() => activeTab === 4 && machinesToSort(data.sessions, data.workoutTypes).length > 0, [activeTab, data.sessions, data.workoutTypes]);
+  const toSort = useMemo(() => activeTab === 4 && sessionsToSort(data.sessions, data.workoutTypes).length > 0, [activeTab, data.sessions, data.workoutTypes]);
 
   if (!data.setupComplete) {
     return <Onboarding onComplete={handleSetupComplete} onDemoRequest={handleDemoRequest} />;

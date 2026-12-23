@@ -4,7 +4,7 @@
 // record, ni dans la courbe, ni dans le conseil, ni dans les comparaisons. Fonctions pures.
 import type { ExerciseEquipment, SessionLog, SetLog } from './types';
 import { suggestEquipment } from './equipment';
-import { isBodyweightOptionalExercise } from './exerciseNormalize';
+import { detectUnilateralFromName, isBodyweightOptionalExercise, splitEquipmentVariant } from './exerciseNormalize';
 import { sameExercise } from './freeHistory';
 import { topSet } from './effort';
 
@@ -140,13 +140,30 @@ export function lastOnOtherMachine(sessions: SessionLog[], tags: Tags, weight: n
  * redemande à la 6e, pas à chaque séance.
  */
 export function becomesUsual(sessions: SessionLog[], tags: Tags, weight: number): boolean {
+  return (apartStreak(sessions, tags, weight).length + 1) % NEW_USUAL_AFTER === 0;
+}
+
+/** Les dernières séances de suite mises à part à ce poids. */
+function apartStreak(sessions: SessionLog[], tags: Tags, weight: number): string[] {
   const tops = newestFirst(sessions)
     .filter(s => !s.isDeload)
-    .map(s => topSet(ordinary(s.sets).filter(x => sameMachineKind(x, tags))))
-    .filter((s): s is SetLog => !!s);
-  const end = tops.findIndex(s => !s.otherMachine || !near(s.weight, weight));
-  const streak = (end === -1 ? tops.length : end) + 1;
-  return streak % NEW_USUAL_AFTER === 0;
+    .map(s => ({ id: s.id, top: topSet(ordinary(s.sets).filter(x => sameMachineKind(x, tags))) }))
+    .filter(s => !!s.top);
+  const end = tops.findIndex(({ top }) => !top!.otherMachine || !near(top!.weight, weight));
+  return (end === -1 ? tops : tops.slice(0, end)).map(s => s.id);
+}
+
+/**
+ * L'écart venait du côté, pas de la machine : les dernières séances de suite mises à part à ce poids
+ * reviennent sur l'habituelle, avec le bon côté. Celles rangées à la main dans les réglages restent.
+ */
+export function backFromApart(sessions: SessionLog[], among: SessionLog[], tags: Tags, weight: number, unilateral: boolean): SessionLog[] {
+  const ids = new Set(apartStreak(among, tags, weight));
+  return sessions.map(session => (!ids.has(session.id) ? session : {
+    ...session,
+    sets: session.sets.map(s => (s.otherMachine && !s.otherMachineGroup && sameMachineKind(s, tags)
+      ? { ...(unilateral ? asUnilateral(s) : { ...s, unilateral: undefined }), otherMachine: false, otherMachineGroup: undefined } : s)),
+  }));
 }
 
 /**
@@ -193,11 +210,11 @@ export function restoreMarks(sessions: SessionLog[], before: SessionLog[]): Sess
   return sessions.map(session => {
     const was = old.get(session.id);
     if (!was || was.sets.length !== session.sets.length) return session;
-    const KEYS = ['otherMachine', 'otherMachineGroup', 'equipment', 'unilateral'] as const;
+    const KEYS = ['otherMachine', 'otherMachineGroup', 'equipment', 'unilateral', 'equipmentUnknown'] as const;
     if (session.sets.every((s, i) => KEYS.every(k => s[k] === was.sets[i][k]))) return session;
     return { ...session, sets: session.sets.map((s, i) => {
-      const { otherMachine, otherMachineGroup, equipment, unilateral } = was.sets[i];
-      return { ...s, otherMachine, otherMachineGroup, equipment, unilateral };
+      const { otherMachine, otherMachineGroup, equipment, unilateral, equipmentUnknown } = was.sets[i];
+      return { ...s, otherMachine, otherMachineGroup, equipment, unilateral, equipmentUnknown };
     }) };
   });
 }
@@ -231,4 +248,31 @@ export function numberMachines(days: MachineDay[]): number[] {
   });
   // Un jour qui ne dit rien rejoint la machine la plus proche, sans en créer une.
   return numbers.map((n, i) => n || Math.max(1, known.indexOf(known.find(k => !!days[i].group && k.group === days[i].group) ?? closest(days[i], known)) + 1));
+}
+
+const median = (weights: number[]) => {
+  const sorted = [...weights].sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
+};
+/** Environ la moitié : souvent la même machine, un bras ou une jambe à la fois (un peu plus de la moitié, en général). */
+export function isAboutHalf(weights: number[], of: number[]): boolean {
+  const ratio = median(weights) / median(of);
+  return ratio >= 0.4 && ratio <= 0.65;
+}
+/** Déjà en unilatéral, par l'étiquette ou par le nom (« Rowing un bras ») : rien à proposer. */
+export const canBeUnilateral = (set: SetLog): boolean => 
+  !set.unilateral && !detectUnilateralFromName(set.exerciseName) && splitEquipmentVariant(set.exerciseName).base !== 'Rowing un bras';
+
+/**
+ * Une charge à la moitié ou au double de l'habitude vient d'abord d'un côté à la fois :
+ * `now` : aujourd'hui en unilatéral ; `before` : les fois d'avant l'étaient ; `both` : cochée
+ * unilatéral, mais faite des deux côtés. `null` : l'écart ne s'explique pas comme ça.
+ */
+export type SideGuess = 'now' | 'before' | 'both' | null;
+export function sideGuess({ weight, usual, set }: UnusualLoad): SideGuess {
+  // « Leg curl uni » : décocher n'y changerait rien, le nom le dit.
+  if (!canBeUnilateral({ ...set, unilateral: undefined })) return null;
+  if (set.unilateral) return isAboutHalf([usual], [weight]) ? 'both' : null;
+  if (isAboutHalf([weight], [usual])) return 'now';
+  return isAboutHalf([usual], [weight]) ? 'before' : null;
 }

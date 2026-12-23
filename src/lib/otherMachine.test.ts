@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual, numberMachines, restoreMarks, unusualLoad } from './otherMachine';
+import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual, numberMachines, backFromApart, restoreMarks, sideGuess, unusualLoad } from './otherMachine';
 import { lastPerformance } from './prefill';
 import { suggestLoad } from './suggestion';
 import { newRecords, olderRecords } from './statsPage';
@@ -240,5 +240,24 @@ describe('plus de deux machines', () => {
     expect(unusualLoad(all, [row(90)])).toMatchObject({ weight: 90, usual: 40 });
     expect(becomesUsual(all, row(90), 90)).toBe(false);
     expect(lastPerformance(all, 't', 'Leg press')?.weights).toEqual([40]);
+  });
+});
+
+describe('d’abord l’unilatéral', () => {
+  it('moitié, double, ou rien', () => {
+    const load = (weight: number, usual: number, more: Partial<SetLog> = {}) => sideGuess({ weight, usual, set: row(weight, 10, more) });
+    expect(load(20, 40)).toBe('now');
+    expect(load(40, 20)).toBe('before');
+    expect(load(55, 40)).toBeNull();
+    expect(load(40, 20, { unilateral: true })).toBe('both');
+    expect(load(20, 40, { unilateral: true })).toBeNull();
+  });
+  it('un nom qui dit déjà unilatéral : jamais « des deux côtés »', () => {
+    expect(sideGuess({ weight: 40, usual: 20, set: row(40, 10, { exerciseName: 'Leg curl uni', unilateral: true }) })).toBeNull();
+  });
+  it('la 3e fois de suite : les deux d’avant reviennent sur l’habituelle, avec le bon côté', () => {
+    const before = [session('2026-12-01', [row(40)]), session('2026-12-02', [row(20, 10, other)]), session('2026-12-03', [row(20, 10, other)])];
+    const next = backFromApart(before, before, row(20), 20, true);
+    expect(next.map(s => [!!s.sets[0].unilateral, !!s.sets[0].otherMachine])).toEqual([[false, false], [true, false], [true, false]]);
   });
 });

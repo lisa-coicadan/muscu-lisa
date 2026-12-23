@@ -378,7 +378,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   };
 
   const updateEditExerciseName = (exerciseId: string, name: string) => {
-    setEditSets(prev => prev.map(s => s.exerciseId === exerciseId ? { ...s, exerciseName: name, otherMachine: undefined } : s));
+    setEditSets(prev => prev.map(s => s.exerciseId === exerciseId ? { ...s, exerciseName: name, otherMachine: undefined, equipmentUnknown: undefined } : s));
   };
 
   const removeExercise = (exerciseId: string) => {
