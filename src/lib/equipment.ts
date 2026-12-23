@@ -114,9 +114,12 @@ export function equipmentInDoubt(name: string): boolean {
   return !(likely?.length === 1 && likely[0]);
 }
 
+/** Les matériels habituels de cet exercice, le plus courant d'abord. */
+export const likelyEquipment = (name: string): ExerciseEquipment[] => (LIKELY[baseOf(name)] ?? []).filter((e): e is ExerciseEquipment => !!e);
+
 export function equipmentOptions(name: string): ExerciseEquipment[] {
   if (equipmentKind(name) === 'assist') return ['elastique', 'machine'];
-  const likely = (LIKELY[baseOf(name)] ?? []).filter((e): e is ExerciseEquipment => !!e);
+  const likely = likelyEquipment(name);
   return [...likely, ...(Object.keys(EQUIPMENT_LABELS) as ExerciseEquipment[]).filter(e => !likely.includes(e))];
 }
 

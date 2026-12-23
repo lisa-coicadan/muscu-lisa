@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTags, forgetEquipment, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram } from './sortSessions';
+import { applyTags, forgetEquipment, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, variantGroups } from './sortSessions';
 import { restoreMarks } from './otherMachine';
 import type { SessionLog, SetLog } from './types';
 
@@ -107,8 +107,57 @@ describe('enregistrer', () => {
   it('programme : le matériel seul, un « Unilatéral » déjà coché reste, et annuler remet chacun comme avant', () => {
     const types = [{ id: 't', name: 'Jambes', color: '', exercises: [{ id: 'a', name: 'Leg press', sets: 3, reps: 10 }, { id: 'b', name: 'Leg press', sets: 3, reps: 10, unilateral: true }] }];
     const before = programLacks(types, 'Leg press');
-    const next = tagProgram(types, before.map(e => e.id), { equipment: 'machine' });
+    const next = tagProgram(types, Object.fromEntries(before.map(e => [e.id, { equipment: 'machine' as const }])));
     expect(next[0].exercises.map(e => [e.equipment, !!e.unilateral])).toEqual([['machine', false], ['machine', true]]);
     expect(untagProgram(next, before)[0].exercises.map(e => [e.equipment, !!e.unilateral])).toEqual([[undefined, false], [undefined, true]]);
+  });
+});
+
+describe('le même exercice fait deux fois dans la séance', () => {
+  // Capture de Lisa : développé militaire, 8 à 20 kg, à la barre et aux haltères le même jour.
+  const shot: [string, number, number][] = [
+    ['2026-03-29', 10, 10], ['2026-07-07', 10, 8], ['2026-07-07', 15, 6], ['2026-07-13', 8, 10], ['2026-07-13', 15, 6],
+    ['2026-07-20', 12, 8], ['2026-07-20', 15, 6], ['2026-07-27', 10, 10], ['2026-07-27', 15, 6], ['2026-08-03', 12, 6], ['2026-08-03', 15, 6],
+    ['2026-08-23', 17.5, 5], ['2026-11-16', 20, 6],
+  ];
+  const sessions = [...new Set(shot.map(s => s[0]))].map((date, i): SessionLog => ({
+    id: date, date, workoutTypeId: 't', workoutTypeName: 'Haut', startTime: i,
+    sets: shot.filter(s => s[0] === date).map(([, weight, reps], n) => row(weight, { exerciseId: `e${n}`, exerciseName: 'Développé militaire', reps })),
+  }));
+  it('la version lourde et la légère font deux groupes, barre et haltères déjà proposés', () => {
+    const item = items(sessions)[0];
+    const weightsOf = (equipment: string) => item.missing.filter(d => item.guesses[d.group].equipment === equipment).map(d => d.weight).sort((a, b) => a - b);
+    expect(item.guesses).toHaveLength(2);
+    expect(weightsOf('barre')).toEqual([15, 15, 15, 15, 15, 17.5, 20]);
+    expect(weightsOf('halteres')).toEqual([8, 10, 10, 10, 12, 12]);
+  });
+  it('deux fois à la même charge : un seul groupe', () => {
+    const twice = weeks([row(40)]);
+    twice[0].sets.push(row(40, { exerciseId: 'f' }));
+    expect(items(twice)[0].guesses).toHaveLength(1);
+  });
+  const day = (session: string, exercise: string, weight: number) => ({ session, exercise, weight, reps: 8 });
+  it('une progression après les séances doubles reste dans son groupe', () => {
+    const days = [day('a', 'x', 15), day('a', 'y', 10), ...[11, 12, 13, 14, 15].map((w, i) => day(`s${i}`, 'z', w))];
+    expect(variantGroups(days).groups).toEqual([0, 1, 1, 1, 1, 1, 1]);
+  });
+  it('deux charges voisines le même jour ne coupent pas une progression en deux', () => {
+    const days = [day('a', 'x', 35), day('b', 'x', 40), day('b', 'y', 42.5), day('c', 'x', 45), day('d', 'x', 50)];
+    expect(new Set(variantGroups(days).groups).size).toBe(1);
+  });
+  it('les mêmes lignes du programme restent ensemble même si l’une dépasse l’autre', () => {
+    const days = [day('a', 'x', 12), day('a', 'y', 15), day('b', 'x', 20), day('b', 'y', 15), day('c', 'x', 25), day('c', 'y', 15)];
+    expect(variantGroups(days).groups).toEqual([0, 1, 0, 1, 0, 1]);
+  });
+  it('un matériel déjà précisé à cette charge est gardé ; un squat n’est jamais proposé aux haltères', () => {
+    const twice = (name: string, more: SessionLog[] = []) => {
+      const s = weeks([row(24, { exerciseName: name })]);
+      s[0].sets.push(row(14, { exerciseName: name, exerciseId: 'f' }));
+      return items([...more, ...s])[0].guesses.map(g => g.equipment);
+    };
+    const known = [{ ...weeks([row(24, { equipment: 'halteres' })])[0], id: 'k', date: '2025-12-01' }];
+    known[0].sets.push(row(14, { equipment: 'halteres' }));
+    expect(twice('Développé couché', known)).toEqual(['halteres', 'halteres']);
+    expect(twice('Squat')).toEqual(['barre', 'barre']);
   });
 });

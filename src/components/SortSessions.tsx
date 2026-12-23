@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { EQUIPMENT_LABELS, type AppData, type Exercise, type ExerciseEquipment, type SessionLog, type WorkoutType } from '@/lib/types';
 import { applySort, keepTogether, type SortDay, type SortProposal } from '@/lib/sortMachines';
-import { applyTags, forgetEquipment, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, type GroupTags, type SortItem } from '@/lib/sortSessions';
+import { applyTags, forgetEquipment, machinesOf, programLacks, sessionsToSort, tagProgram, untagProgram, type GroupTags, type ProgramTags, type SortItem } from '@/lib/sortSessions';
 import { equipmentOptions } from '@/lib/equipment';
 import { canBeUnilateral, isAboutHalf, machineNoun, restoreMarks } from '@/lib/otherMachine';
 import { exerciseLabel } from '@/lib/freeHistory';
 
 type ListedDay = Pick<SortDay, 'id' | 'date' | 'weight' | 'reps'> & { low?: number };
-/** Le matériel à mettre aussi dans le programme. */
-type Tags = { equipment: ExerciseEquipment; unilateral?: boolean };
+/** Le matériel à mettre aussi dans le programme, par exercice. */
+type Tags = Record<string, ProgramTags>;
 type Edit = (sessions: SessionLog[]) => SessionLog[];
 const kg = (n: number) => String(n).replace('.', ',');
 const frDate = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -48,7 +48,7 @@ const DayList = ({ days, targets, extra, onMove }: { days: ListedDay[]; targets:
 };
 
 /** Première question : le matériel et le côté des séances qui n'en ont pas, par groupe de poids. */
-const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem; inProgram: number; next: (edit: Edit) => boolean; onNext: (edit: Edit, program?: Tags) => void; onForget: () => void }) => {
+const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem; inProgram: Exercise[]; next: (edit: Edit) => boolean; onNext: (edit: Edit, program?: Tags) => void; onForget: () => void }) => {
   const [groupOf, setGroupOf] = useState<Record<string, number>>(() => Object.fromEntries(item.missing.map(d => [d.id, d.group])));
   const [tags, setTags] = useState<Record<number, GroupTags>>(() => ({ ...item.guesses }));
   const [lastNumber, setLastNumber] = useState(item.guesses.length - 1);
@@ -59,8 +59,13 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
   const [toProgram, setToProgram] = useState(true);
   // Celui de la séance la plus récente.
   const latest = item.missing.map(d => tags[groupOf[d.id]]).find(t => t.equipment);
-  // Présent plusieurs fois dans le programme (deux jambes lundi, une jeudi) : on ne devine pas le côté.
-  const program: Tags | undefined = inProgram && latest ? { equipment: latest.equipment!, unilateral: (inProgram === 1 && latest.unilateral) || undefined } : undefined;
+  // Présent plusieurs fois dans le programme (barre et haltères, deux jambes lundi et une jeudi) :
+  // chacun prend le matériel de ses propres séances, et on ne devine pas le côté.
+  const program: Tags | undefined = inProgram.length && latest ? Object.fromEntries(inProgram.map(e => {
+    const own = item.missing.filter(d => d.exercise === e.id).map(d => tags[groupOf[d.id]]).find(t => t.equipment) ?? latest;
+    return [e.id, { equipment: own.equipment!, unilateral: (inProgram.length === 1 && own.unilateral) || undefined }];
+  })) : undefined;
+  const labels = [...new Set(Object.values(program ?? {}).map(t => `${EQUIPMENT_LABELS[t.equipment]}${t.unilateral ? ', unilatéral' : ''}`))];
   const ready = used.some(g => tags[g].equipment);
   const setTag = (g: number, patch: Partial<GroupTags>) => setTags({ ...tags, [g]: { ...tags[g], ...patch } });
   const move = (id: string, to: number) => {
@@ -109,7 +114,7 @@ const TagGroups = ({ item, inProgram, next, onNext, onForget }: { item: SortItem
       {program && (
         <label className="mt-2 flex min-h-11 items-center gap-3 text-sm text-foreground">
           <input type="checkbox" className="h-5 w-5 shrink-0" checked={toProgram} onChange={e => setToProgram(e.target.checked)} />
-          <span>Mettre aussi « {EQUIPMENT_LABELS[program.equipment]}{program.unilateral && ', unilatéral'} » dans mon programme</span>
+          <span>Mettre aussi « {labels.join(' » et « ')} » dans mon programme</span>
         </label>
       )}
       <button type="button" disabled={!ready} onClick={() => onNext(edit, toProgram ? program : undefined)} className="btn-neon touch-target mt-3 w-full rounded-2xl py-3 font-semibold disabled:opacity-40">{ready && next(edit) ? 'Suivant' : 'Enregistrer'}</button>
@@ -213,7 +218,7 @@ const SortCard = ({ item, sessions, workoutTypes, onCommit }: { item: SortItem; 
 
   if (item.missing.length && !edits.length) {
     const more = (edit: Edit) => machinesOf(edit(sessions), workoutTypes, item.base).length > 0;
-    return <TagGroups key={item.missing.map(d => d.id).join()} item={item} inProgram={programLacks(workoutTypes, item.base).length} next={more} onNext={(edit, tags) => { if (more(edit)) { setEdits([edit]); setProgram(tags); } else onCommit(edit, false, tags); }} onForget={() => onCommit(current => forgetEquipment(current, item.base))} />;
+    return <TagGroups key={item.missing.map(d => d.id).join()} item={item} inProgram={programLacks(workoutTypes, item.base)} next={more} onNext={(edit, tags) => { if (more(edit)) { setEdits([edit]); setProgram(tags); } else onCommit(edit, false, tags); }} onForget={() => onCommit(current => forgetEquipment(current, item.base))} />;
   }
   const proposal = proposals[0];
   if (!proposal) return null;
@@ -252,7 +257,7 @@ const SortSessions = ({ sessions, workoutTypes, onChange }: { sessions: SessionL
     const program = tags ? programLacks(workoutTypes, item.base) : [];
     setUndo({ before: sessions, label: nameOf(item), usually, program });
     setOpen(null);
-    onChange({ sessions: edit(sessions), ...(program.length ? { workoutTypes: tagProgram(workoutTypes, program.map(e => e.id), tags!) } : {}) });
+    onChange({ sessions: edit(sessions), ...(program.length ? { workoutTypes: tagProgram(workoutTypes, tags!) } : {}) });
   };
 
   const undoLast = () => {

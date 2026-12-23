@@ -250,7 +250,7 @@ export function numberMachines(days: MachineDay[]): number[] {
   return numbers.map((n, i) => n || Math.max(1, known.indexOf(known.find(k => !!days[i].group && k.group === days[i].group) ?? closest(days[i], known)) + 1));
 }
 
-const median = (weights: number[]) => {
+export const median = (weights: number[]) => {
   const sorted = [...weights].sort((a, b) => a - b);
   return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
 };

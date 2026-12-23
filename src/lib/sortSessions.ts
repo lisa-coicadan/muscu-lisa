@@ -1,15 +1,17 @@
 // Trier mes anciennes séances (Réglages) : d'abord le matériel qui manque, puis les machines
 // mélangées (sortMachines.ts). Un exercice n'apparaît qu'une fois. Aucune charge n'est modifiée.
 import type { Exercise, ExerciseEquipment, SessionLog, SetLog, WorkoutType } from './types';
-import { equipmentKind, suggestEquipment } from './equipment';
+import { equipmentKind, likelyEquipment, suggestEquipment } from './equipment';
 import { topSet } from './effort';
 import { detectUnilateralFromName, resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
 import { UNNAMED_EXERCISE } from './freeSession';
-import { machineCanDiffer, nearLoad } from './otherMachine';
+import { machineCanDiffer, median, nearLoad } from './otherMachine';
 import { machinesToSort, weightGroups, type SortProposal } from './sortMachines';
 
 export interface MissingDay {
   id: string;
+  /** La ligne du programme (`SetLog.exerciseId`). */
+  exercise: string;
   date: string;
   weight: number;
   reps: number;
@@ -50,11 +52,59 @@ function reader() {
 // Le même mouvement fait deux fois dans la séance (barre puis haltères) : deux lignes.
 const missingId = (session: SessionLog, s: SetLog) => `${session.id}|${oneSided(s) ? 1 : 0}|${s.exerciseId}`;
 
+interface VariantDay { session: string; exercise: string; weight: number; reps: number }
+/** Sous ce rapport, la version légère n'est pas la même que la lourde (10 et 15 kg, pas 40 et 42,5). */
+const CLEARLY_LIGHTER = 0.85;
+
+/**
+ * Un exercice noté deux fois dans la même séance (barre, puis haltères) l'a été de deux façons :
+ * la lourde et la légère font deux groupes, et chaque autre séance rejoint la plus proche.
+ * Sans séance double, on regroupe par charges proches. `heavy` et `light` : ces deux groupes.
+ */
+export function variantGroups(days: VariantDay[]): { groups: number[]; heavy?: number; light?: number } {
+  const bySession = new Map<string, number[]>();
+  days.forEach((d, i) => bySession.set(d.session, [...(bySession.get(d.session) ?? []), i]));
+  const doubles = [...bySession.values()].filter(own => own.length === 2)
+    .map(own => [...own].sort((a, b) => days[b].weight - days[a].weight))
+    .filter(([a, b]) => days[b].weight <= days[a].weight * CLEARLY_LIGHTER);
+  if (!doubles.length) return { groups: weightGroups(days) };
+  // Toujours les deux mêmes lignes du programme : elles disent qui est qui, même si l'une rattrape l'autre.
+  const [first, second] = doubles[0].map(i => days[i].exercise);
+  const samePair = first !== second && doubles.every(own => own.some(i => days[i].exercise === first) && own.some(i => days[i].exercise === second));
+  const sides = doubles.map(own => (samePair && days[own[0]].exercise !== first ? [own[1], own[0]] : own));
+  const middle = (side: number) => median(sides.map(own => days[own[side]].weight));
+  if (middle(1) > middle(0)) sides.forEach(own => own.reverse());
+
+  const side = new Map<number, number>();
+  sides.forEach(([a, b]) => { side.set(a, 0); side.set(b, 1); });
+  const range = [...side.keys()].map(i => days[i].weight);
+  const gap = (a: number, b: number) => Math.max(a, b) / Math.min(a, b);
+  // La dernière charge connue de ce côté-là : une progression ne change pas de groupe.
+  const nearest = (which: number, i: number) => days[[...side].filter(([, w]) => w === which).map(([j]) => j).reduce((best, j) => (Math.abs(j - i) < Math.abs(best - i) ? j : best))].weight;
+  const start = Math.min(...side.keys());
+  const alone = days.map((_, i) => i).filter(i => !side.has(i));
+  // Très loin des deux : une troisième façon.
+  const far = alone.filter(i => days[i].weight > Math.max(...range) * 2 || days[i].weight < Math.min(...range) / 2);
+  const near = alone.filter(i => !far.includes(i));
+  // D'abord vers le présent, puis en remontant le temps.
+  [...near.filter(i => i > start), ...near.filter(i => i < start).reverse()]
+    .forEach(i => {
+      // La même ligne du programme, à une charge voisine, la fois d'à côté : même façon.
+      const beside = [...side.keys()].filter(j => days[j].exercise === days[i].exercise).sort((a, b) => Math.abs(a - i) - Math.abs(b - i))[0];
+      const follows = beside !== undefined && gap(days[i].weight, days[beside].weight) <= 1 / CLEARLY_LIGHTER;
+      side.set(i, follows ? side.get(beside)! : gap(days[i].weight, nearest(0, i)) <= gap(days[i].weight, nearest(1, i)) ? 0 : 1);
+    });
+  weightGroups(far.map(i => days[i])).forEach((g, n) => side.set(far[n], 2 + g));
+  // Numérotés dans l'ordre d'apparition.
+  const order = [...new Set(days.map((_, i) => side.get(i)!))];
+  return { groups: days.map((_, i) => order.indexOf(side.get(i)!)), heavy: order.indexOf(0), light: order.indexOf(1) };
+}
+
 /** Les exercices à trier, le plus souvent fait d'abord. */
 export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType[]): SortItem[] {
   const read = reader();
   const ordered = [...sessions].sort((a, b) => a.date.localeCompare(b.date) || a.startTime - b.startTime);
-  const missing = new Map<string, (Omit<MissingDay, 'group'> & { unilateral: boolean; name: string })[]>();
+  const missing = new Map<string, (Omit<MissingDay, 'group'> & { unilateral: boolean; name: string; session: string; exercise: string })[]>();
   const known = new Map<string, { weight: number; equipment: ExerciseEquipment }[]>();
   const forgotten = new Set<string>();
   for (const session of ordered) {
@@ -76,7 +126,7 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
       const top = topSet(sets) ?? sets.reduce((best, s) => (s.weight > best.weight ? s : best));
       const low = Math.min(...sets.filter(s => !s.isWarmup && !s.dropSetStage).map(s => s.weight), top.weight);
       if (!missing.has(base)) missing.set(base, []);
-      missing.get(base)!.push({ id: missingId(session, top), date: session.date, weight: top.weight, reps: top.reps, unilateral: oneSided(top), name: top.exerciseName, ...(nearLoad(low, top.weight) ? {} : { low }) });
+      missing.get(base)!.push({ id: missingId(session, top), date: session.date, weight: top.weight, reps: top.reps, unilateral: oneSided(top), name: top.exerciseName, session: session.id, exercise: top.exerciseId, ...(nearLoad(low, top.weight) ? {} : { low }) });
     });
   }
   // « Je ne sais plus » vaut aussi pour les séances d'après.
@@ -87,9 +137,12 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
     const sides = [false, true].map(side => days.filter(d => d.unilateral === side));
     const numbers = new Map<string, number>();
     const guesses: GroupTags[] = [];
+    let pair: [number, number] | undefined;
     sides.forEach((own, side) => {
       const start = guesses.length;
-      weightGroups(own).forEach((g, i) => {
+      const found = variantGroups(own);
+      if (side === 0 && found.heavy !== undefined) pair = [found.heavy, found.light!];
+      found.groups.forEach((g, i) => {
         numbers.set(own[i].id, start + g);
         guesses[start + g] ??= { equipment: undefined, unilateral: side === 1 };
       });
@@ -100,7 +153,16 @@ export function sessionsToSort(sessions: SessionLog[], workoutTypes: WorkoutType
       const like = (known.get(base) ?? []).filter(k => nearLoad(k.weight, last.weight)).at(-1);
       guess.equipment = like?.equipment ?? suggestEquipment(last.name);
     });
-    items.set(base, { base, guesses, proposals: [], missing: days.map(({ id, date, weight, reps, low }) => ({ id, date, weight, reps, ...(low ? { low } : {}), group: numbers.get(id)! })).reverse() });
+    // Deux façons dans la même séance, même matériel deviné : barre pour la lourde, haltères pour la
+    // légère. Pas si elle a déjà précisé un matériel à cette charge précise.
+    if (pair && guesses[pair[0]].equipment === guesses[pair[1]].equipment && ['barre', 'halteres'].every(eq => likelyEquipment(base).includes(eq as ExerciseEquipment))) {
+      pair.forEach((g, light) => {
+        const last = days.filter(d => numbers.get(d.id) === g).at(-1)!;
+        const sure = (known.get(base) ?? []).some(k => k.equipment === guesses[g].equipment && Math.abs(k.weight - last.weight) <= 1);
+        if (!sure) guesses[g].equipment = light ? 'halteres' : 'barre';
+      });
+    }
+    items.set(base, { base, guesses, proposals: [], missing: days.map(({ id, exercise, date, weight, reps, low }) => ({ id, exercise, date, weight, reps, ...(low ? { low } : {}), group: numbers.get(id)! })).reverse() });
   });
   machinesToSort(sessions, workoutTypes).forEach(p => {
     const base = baseOf(p.set.exerciseName);
@@ -158,9 +220,10 @@ export const programLacks = (workoutTypes: WorkoutType[], base: string): Exercis
 const editProgram = (workoutTypes: WorkoutType[], ids: string[], edit: (e: Exercise) => Exercise): WorkoutType[] =>
   workoutTypes.map(t => (t.exercises.some(e => ids.includes(e.id)) ? { ...t, exercises: t.exercises.map(e => (ids.includes(e.id) ? edit(e) : e)) } : t));
 
-/** Écrit le matériel sur ces exercices du programme. Un « Unilatéral » déjà coché y reste. */
-export const tagProgram = (workoutTypes: WorkoutType[], ids: string[], tags: { equipment: ExerciseEquipment; unilateral?: boolean }): WorkoutType[] =>
-  editProgram(workoutTypes, ids, e => ({ ...e, equipment: tags.equipment, unilateral: tags.unilateral || e.unilateral }));
+export interface ProgramTags { equipment: ExerciseEquipment; unilateral?: boolean }
+/** Écrit le matériel sur ces exercices du programme, par identifiant. Un « Unilatéral » déjà coché y reste. */
+export const tagProgram = (workoutTypes: WorkoutType[], tags: Record<string, ProgramTags>): WorkoutType[] =>
+  editProgram(workoutTypes, Object.keys(tags), e => ({ ...e, equipment: tags[e.id].equipment, unilateral: tags[e.id].unilateral || e.unilateral }));
 
 /** Annule `tagProgram` : chaque exercice retrouve ce qu'il avait. */
 export const untagProgram = (workoutTypes: WorkoutType[], before: Exercise[]): WorkoutType[] =>

@@ -262,3 +262,26 @@ describe('Trier mes anciennes séances : plusieurs questions pour un exercice', 
     expect(screen.getByText('Tout est trié.')).toBeInTheDocument();
   });
 });
+
+describe('Trier mes anciennes séances : barre et haltères le même jour', () => {
+  const Both = () => {
+    const [sessions, setSessions] = useState<SessionLog[]>(() => [10, 11].map((d, i) => ({
+      id: `s${i}`, date: `2026-11-${d}`, workoutTypeId: 't', workoutTypeName: 'Haut', startTime: i,
+      sets: [['e', 15], ['f', 10]].map(([id, weight]) => ({ exerciseId: id as string, exerciseName: 'Développé militaire', setNumber: 1, reps: 8, weight: weight as number, completed: true })),
+    })));
+    const [types, setTypes] = useState<WorkoutType[]>([{ id: 't', name: 'Haut', color: '', exercises: ['e', 'f'].map(id => ({ id, name: 'Développé militaire', sets: 3, reps: 8 })) }]);
+    saved = sessions;
+    savedTypes = types;
+    return <SortSessions sessions={sessions} workoutTypes={types} onChange={p => { if (p.sessions) setSessions(p.sessions); if (p.workoutTypes) setTypes(p.workoutTypes); }} />;
+  };
+  it('déjà séparés : il n’y a qu’à enregistrer, et chaque ligne du programme prend le sien', () => {
+    render(<Both />);
+    click(/Développé militaire/);
+    expect(screen.getByLabelText('Matériel, 15 kg')).toHaveValue('barre');
+    expect(screen.getByLabelText('Matériel, 10 kg')).toHaveValue('halteres');
+    expect(screen.getByRole('checkbox', { name: 'Mettre aussi « Barre » et « Haltères » dans mon programme' })).toBeChecked();
+    click('Enregistrer');
+    expect(saved.map(s => s.sets.map(x => x.equipment))).toEqual([['barre', 'halteres'], ['barre', 'halteres']]);
+    expect(savedTypes[0].exercises.map(e => e.equipment)).toEqual(['barre', 'halteres']);
+  });
+});
