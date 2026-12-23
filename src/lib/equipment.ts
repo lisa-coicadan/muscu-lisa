@@ -133,3 +133,10 @@ export function tonnageFactor(set: { exerciseName: string; equipment?: ExerciseE
   const equipment = set.equipment ?? detectEquipmentFromName(set.exerciseName);
   return equipment === 'halteres' && !SINGLE_DUMBBELL.includes(base) ? 2 : 1;
 }
+
+/** À partir de cette charge, on change les disques de 5 en 5. */
+const HEAVY_KG = 80;
+const ALWAYS_HEAVY = /hip[\s-]*th?rust|presse?\s+(à|a)\s+cuisse|leg\s*press/i;
+
+/** Charge lourde, qui bouge par 5 kg : boutons − et + de la séance, et « Conseil ». Hors haltères. */
+export const isHeavyLoad = (name: string, weight: number): boolean => weight >= HEAVY_KG || ALWAYS_HEAVY.test(name);

@@ -2,7 +2,7 @@
 // l'autre, et les règles de ses boutons − et +. Préférences d'écran, comme le coin du chrono :
 // leur propre clé, jamais dans AppData (ni sauvegarde, ni compte).
 import type { ExerciseEquipment, SetLog } from './types';
-import { suggestEquipment } from './equipment';
+import { isHeavyLoad, suggestEquipment } from './equipment';
 import { isAllowedReps } from './missedReps';
 import { isBodyweightOptionalExercise } from './exerciseNormalize';
 
@@ -20,17 +20,13 @@ export const loadAutoRest = () => read(AUTO_REST_KEY);
 export const saveAutoRest = (on: boolean) => write(AUTO_REST_KEY, on);
 
 const DEFAULT_STEP = 2.5;
-/** À partir de cette charge, on change les disques de 5 en 5. */
-const HEAVY_KG = 80;
-const ALWAYS_HEAVY = /hip[\s-]*th?rust|presse?\s+(à|a)\s+cuisse|leg\s*press/i;
 
 /** Ce qu'ajoute un toucher : 2 kg aux haltères, 5 kg sur les charges lourdes, 2,5 kg sinon. */
 export function weightStepOf(set: Pick<SetLog, 'exerciseName' | 'weight'>, equipment: ExerciseEquipment | undefined, direction: 1 | -1): number {
   if (isBodyweightOptionalExercise(set.exerciseName)) return DEFAULT_STEP;
   if ((equipment ?? suggestEquipment(set.exerciseName)) === 'halteres') return 2;
   // En redescendant de 80, on retombe sur 77,5 : le même chemin qu'à l'aller.
-  const heavy = direction > 0 ? set.weight >= HEAVY_KG : set.weight > HEAVY_KG;
-  return heavy || ALWAYS_HEAVY.test(set.exerciseName) ? 5 : DEFAULT_STEP;
+  return isHeavyLoad(set.exerciseName, direction > 0 ? set.weight : set.weight - 0.01) ? 5 : DEFAULT_STEP;
 }
 
 /** La valeur d'après un toucher sur − ou +, ou undefined quand elle n'est pas permise. */

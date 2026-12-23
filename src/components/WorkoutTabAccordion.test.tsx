@@ -94,6 +94,24 @@ describe('ajouter un exercice', () => {
     expect(onSave.mock.calls[0][0].sets.filter((s: { exerciseName: string }) => s.exerciseName === 'Rowing barre').map((s: { reps: number }) => s.reps)).toEqual([8, 7, 6]);
   });
 
+  it('lié en superset pendant la séance, il a sa colonne comme un superset prévu', () => {
+    start([curl]);
+    click(/Ajouter un exercice/);
+    fireEvent.change(screen.getByPlaceholderText(/exercice/i), { target: { value: 'Dips banc' } });
+    fireEvent.keyDown(screen.getByPlaceholderText(/exercice/i), { key: 'Enter' });
+    const added = screen.queryByRole('button', { name: 'Options de Dips banc' });
+    if (!added) fireEvent.click(screen.getAllByRole('button', { name: /Dips banc/i })[0]);
+    click('Options de Dips banc');
+    click('Lier avec Curl pupitre');
+    ['Curl pupitre', 'Dips banc'].forEach(name => {
+      const column = within(screen.getByRole('group', { name }));
+      expect(column.getByRole('button', { name: `Historique de ${name}` })).toBeInTheDocument();
+      expect(column.getByRole('button', { name: /^Matériel/ })).toBeInTheDocument();
+    });
+    // La note se garde dans le programme : sur celui des deux qui y est.
+    expect(query('Ajouter une note pour Curl pupitre')).toBeInTheDocument();
+  });
+
   it('un exercice jamais nommé n’est pas enregistré', () => {
     const { onSave } = start([curl]);
     click(/Ajouter un exercice/);

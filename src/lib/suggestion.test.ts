@@ -14,7 +14,9 @@ const ask = (sessions: SessionLog[], more: Partial<Exercise> = {}, bodyWeight?: 
 
 describe('paliers', () => {
   it('dépendent du matériel et de la charge', () => {
-    expect([10, 100].map(w => weightStep(ex(), w))).toEqual([2.5, 2.5]);
+    expect([10, 77.5, 80, 100].map(w => weightStep(ex(), w))).toEqual([2.5, 2.5, 5, 5]);
+    expect(weightStep(ex({ name: 'hiptrust', equipment: 'barre' }), 60)).toBe(5);
+    expect(weightStep(ex({ name: 'Hip thrust', equipment: 'halteres' }), 24)).toBe(2);
     expect([20, 25].map(w => weightStep(ex({ equipment: 'machine' }), w))).toEqual([2.5, 5]);
     expect([10, 12].map(w => weightStep(ex({ equipment: 'halteres' }), w))).toEqual([1, 2]);
     expect(weightStep(ex({ name: 'Swing kettlebell' }), 16)).toBe(2);
@@ -45,6 +47,13 @@ describe('suggestLoad : hausse', () => {
     expect(ask([session('2026-01-01', [[20, 8]], { rpe: 6 })])).toMatchObject({ kind: 'reps' });
     expect(ask([session('2026-01-01', [[5, 8]], { rpe: 6, name: 'Dips' })], { name: 'Dips' }, 70)).toMatchObject({ kind: 'weight', delta: 1.25 });
     expect(ask([session('2026-01-01', [[0, 8]], { rpe: 6, name: 'Dips' })], { name: 'Dips' }, 70)).toBeUndefined();
+  });
+});
+
+describe('suggestLoad : charges lourdes', () => {
+  it('propose 5 kg de plus au hip thrust et à partir de 80 kg', () => {
+    expect(ask([session('2026-01-01', [[60, 8]], { rpe: 7, name: 'Hip thrust' })], { name: 'Hip thrust' })).toMatchObject({ kind: 'weight', delta: 5, from: 60 });
+    expect(ask([session('2026-01-01', [[100, 8]], { rpe: 7 })])).toMatchObject({ kind: 'weight', delta: 5, from: 100 });
   });
 });
 

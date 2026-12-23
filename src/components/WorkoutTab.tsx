@@ -2213,7 +2213,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           onToggle={() => updateTagOverride(ex, { unilateral: effective.unilateral ? undefined : true })} />
         <EquipmentRow name={ex.name} value={effective.equipment} onChange={equipment => updateTagOverride(ex, { equipment })} />
         <div className="px-1">
-          {!free && !!tagOverrides[ex.id] && (
+          {!free && !!tagOverrides[ex.id] && !ex.id.startsWith('temp-') && (
             <button
               type="button"
               onClick={() => setTagOverrides(prev => { const next = { ...prev }; delete next[ex.id]; return next; })}
@@ -2222,7 +2222,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
               Revenir au réglage par défaut
             </button>
           )}
-          {!free && !!tagOverrides[ex.id] && (
+          {!free && !!tagOverrides[ex.id] && !ex.id.startsWith('temp-') && (
             <button type="button" onClick={() => keepTags(ex)} className="min-h-11 w-full text-xs text-accent-blue underline">
               Garder pour les prochaines fois
             </button>
@@ -2316,7 +2316,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                 </span>
               </button>
             )}
-            {isOverridden && !free && (
+            {isOverridden && !free && !ex.id.startsWith('temp-') && (
               <button type="button" onClick={() => keepTags(ex)} className="min-h-11 w-full border-t border-border/70 px-3 text-left text-sm text-accent-blue">
                 Garder pour les prochaines fois
               </button>
@@ -4529,8 +4529,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             // One reminder note per superset (not one per exercise inside it) — attached
             // to the A exercise, same "A is canonical for the pair" convention as sets
             // count above. Absent for a temp/ad-hoc exercise with no template to attach to.
-            // En séance libre, un exercice de passage a droit au matériel et au RPE comme sur sa carte seule.
-            const standIn = (id: string, name: string): Exercise | undefined => (free ? { id, name, sets: 0, reps: 0 } : undefined);
+            // Un exercice de passage (ajouté pendant la séance) a droit au matériel et au RPE comme sur sa carte seule.
+            const standIn = (id: string, name: string): Exercise => ({ id, name, sets: 0, reps: 0, equipment: liveSetOf(id)?.equipment, unilateral: liveSetOf(id)?.unilateral });
+            // La note se garde dans le programme : sur le premier des deux qui y est.
+            const noteEx = free ? undefined : selectedType?.exercises.find(e => e.id === block.aId) ?? selectedType?.exercises.find(e => e.id === block.bId);
             const templateAEx = selectedType?.exercises.find(e => e.id === block.aId) ?? standIn(block.aId, block.aName);
             const templateBEx = selectedType?.exercises.find(e => e.id === block.bId) ?? standIn(block.bId, block.bName);
             return (
@@ -4564,7 +4566,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                   {/* Ce qui concerne les deux exercices ; le reste est dans la colonne de chacun. */}
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <p className="mr-auto min-w-0 truncate text-xs text-muted-foreground"><span className="sr-only">Superset</span> {block.series.length} série{block.series.length > 1 ? 's' : ''}</p>
-                    {!free && templateAEx && noteChip(templateAEx)}
+                    {noteEx && noteChip(noteEx)}
                     <CardChip onClick={() => unlinkSuperset(block.groupId)} aria-label={`Délier le superset ${block.aName} + ${block.bName}`} title="Délier ce superset">
                       <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
                     </CardChip>
@@ -4602,7 +4604,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     );
                   })}
                 </div>
-                {templateAEx && renderReminderNoteBanner(templateAEx)}
+                {noteEx && renderReminderNoteBanner(noteEx)}
                 {renderOtherMachine(block.aId, block.aName)}
                 {renderOtherMachine(block.bId, block.bName)}
 
@@ -4649,8 +4651,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         <div className="grid grid-cols-2 gap-3">
                           {rows.map((row, column) => (
                             <div key={row.role} className={`min-w-0 pb-1.5 ${column ? SECOND_COLUMN : ''}`}>
-                              <div className="flex items-center gap-1">
-                                <p className="min-w-0 flex-1 truncate py-1 text-xs text-foreground/80">{row.name}</p>
+                              <div className="flex items-center justify-center gap-1">
+                                <p className="min-w-0 truncate py-1 text-xs text-foreground/80">{row.name}</p>
                                 {isBodyweightOptionalExercise(row.name) && (
                                   <span className="flex shrink-0 items-center gap-1">
                                     <span className="text-[9px] text-muted-foreground">pdc</span>
@@ -4666,7 +4668,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                   </span>
                                 )}
                               </div>
-                              <div className="relative flex items-center gap-1">
+                              <div className="relative flex items-center justify-center gap-1">
                               <input
                                 type="text"
                                 inputMode="decimal"

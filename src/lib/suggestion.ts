@@ -3,7 +3,7 @@
 // séries lourdes sans que ce soit un échec) et la compare au programme actuel.
 import { Exercise, SessionLog, SetLog } from './types';
 import { sameSide } from './prefill';
-import { suggestEquipment } from './equipment';
+import { isHeavyLoad, suggestEquipment } from './equipment';
 import { isBodyweightOptionalExercise } from './exerciseNormalize';
 import { formatRpe, topSet } from './effort';
 
@@ -24,8 +24,8 @@ export function weightStep(ex: Pick<Exercise, 'name' | 'equipment'>, weight: num
   switch (ex.equipment ?? suggestEquipment(ex.name)) {
     case 'elastique': return undefined;
     case 'halteres': return weight <= 10 ? 1 : 2;
-    case 'machine': case 'poulie': case 'smith': return weight <= 20 ? 2.5 : 5;
-    default: return 2.5;
+    case 'machine': case 'poulie': case 'smith': return weight <= 20 && !isHeavyLoad(ex.name, weight) ? 2.5 : 5;
+    default: return isHeavyLoad(ex.name, weight) ? 5 : 2.5;
   }
 }
 
