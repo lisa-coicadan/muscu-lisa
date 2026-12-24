@@ -3931,6 +3931,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       className="px-4 pb-[27rem] animate-tab-fade"
       onClose={() => setShowAbandonConfirm(true)}
       canClose={() => false}
+      tabReturn="stay"
       onBlocked={() => setShowAbandonConfirm(true)}
     >
       {/* Toujours visible en haut, même en bas de la séance. */}
