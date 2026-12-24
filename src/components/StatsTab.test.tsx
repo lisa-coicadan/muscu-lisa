@@ -53,7 +53,8 @@ describe('Stats — résumé et onglets', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
     expect(screen.getByRole('list', { name: 'Records plus anciens' })).toBeInTheDocument();
     pick('1 sem');
-    expect(screen.queryByText('Évolution par séance')).not.toBeInTheDocument();
+    // Demandé par Lisa : au moins 10 séances par type, même sur 1 semaine.
+    expect(screen.getByText('Évolution par séance')).toBeInTheDocument();
     expect(screen.queryByText(/Les graphiques s'affichent/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Nouveaux records/ })).toBeInTheDocument();
     openTab('Régularité');
@@ -262,7 +263,7 @@ describe('Stats — résumé et onglets', () => {
     });
     render(<StatsTab data={{ ...DEFAULT_APP_DATA, sessions: [
       session('1', 25, 'Séance push 1', 'p1', 100), session('2', 12, 'Push force', 'p2', 100), session('d', 8, 'Push force', 'p2', 50, { isDeload: true }),
-      session('3', 2, 'Push force', 'p2', 110), session('4', 5, 'Abdos', 'p2', 20),
+      session('3', 2, 'Push force', 'p2', 110, { feeling: 1 }), session('4', 5, 'Abdos', 'p2', 20),
     ] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
     openTab('Volume');
     pick('1 mois');
@@ -271,12 +272,15 @@ describe('Stats — résumé et onglets', () => {
     expect(push).toHaveTextContent('+10');
     expect(push).toHaveAttribute('aria-expanded', 'true');
     expect(abs).toHaveTextContent('1 séance');
-    expect(screen.getAllByRole('button', { name: / : .* kg/ })).toHaveLength(3);
+    // La première n'a rien à quoi se comparer.
+    expect(screen.getAllByRole('button', { name: / : .* kg/ })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /\+10.*À plat$/ })).toBeInTheDocument();
     expect(screen.getAllByTestId('nouveau-programme')).toHaveLength(1);
-    expect(screen.getByText(/\+100 kg par rapport à la fois d'avant/)).toBeInTheDocument();
+    expect(screen.getByText(/\+10.*par rapport à ton habitude/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: /Exercice par exercice/ })).toHaveTextContent(/Squat.*1.000 → 1.100 kg/);
     fireEvent.click(abs);
     expect(push).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getAllByRole('button', { name: / : .* kg/ })).toHaveLength(1);
+    expect(screen.getByText(/Refais les mêmes exercices/)).toBeInTheDocument();
     fireEvent.click(abs);
     expect(screen.queryAllByRole('button', { name: / : .* kg/ })).toHaveLength(0);
   }, 20000);

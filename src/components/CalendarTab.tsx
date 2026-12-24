@@ -1,4 +1,5 @@
 import { todayIso as localToday } from '@/lib/today';
+import DeloadBadge from './DeloadBadge';
 import { cardioGoalDates, cardioPhrase, includedCardio } from '@/lib/sessionCardio';
 import { MACHINE_ICONS } from './SessionCardioSheet';
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -545,7 +546,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
                 <button key={session.id} onClick={() => setViewingSession(session)} className="pj-row">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: `hsl(${getColorForType(session.workoutTypeId)})` }} />
                   <div className="n">
-                    {session.workoutTypeName}
+                    {session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-2" />}
                     <small>
                       {session.duration ? `${formatSessionDuration(session.duration)} · ` : ''}{session.cardio ? `${includedCardio(session.cardio, session.duration)} · ` : ''}{seriesLabel(session)}
                       {(data.programs?.length ?? 0) > 1 && resolveProgramName(session, data) ? ` · ${resolveProgramName(session, data)}` : ''}

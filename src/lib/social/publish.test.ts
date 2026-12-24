@@ -35,6 +35,14 @@ describe('ce qui est publié aux amis', () => {
     expect(post).toMatchObject({ tonnage: 1100, record: 'Squat', compare: { verdict: 'better', rm: 9.9 } });
   });
 
+  it('séance de deload : dite aux amis, sans comparaison avec une séance normale', () => {
+    const light = { ...session('3', '2026-12-15', [set({ weight: 90 })]), isDeload: true };
+    const post = sessionPost(light, { ...data, sessions: [...data.sessions, light] });
+    expect(post).toMatchObject({ deload: true, compare: null });
+    expect(post.blocks![0].items[0].pct).toBeUndefined();
+    expect(sessionPost(data.sessions[1], data)).not.toHaveProperty('deload');
+  });
+
   it('dropset, temps et superset', () => {
     expect(setLines([set({ reps: 8, weight: 30 }), set({ reps: 6, weight: 22, dropSetStage: 1 })])).toEqual(['8 reps à 30 kg', 'Dropset :', '↳ 6 reps à 22 kg']);
     expect(setLines([set({ reps: 45, weight: 0, timed: true })])).toEqual(['45 sec']);

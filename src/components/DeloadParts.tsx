@@ -8,7 +8,7 @@ import './deload.css';
 const TYPES: [DeloadType, string][] = [['charges', 'Charges'], ['volume', 'Séries'], ['both', 'Les deux']];
 const INTENSITIES: [DeloadIntensity, string][] = [['light', 'Un peu moins'], ['medium', 'Nettement moins']];
 
-const Choice = <T extends string>({ label, options, value, onChange }: { label: string; options: [T, string][]; value?: T; onChange: (value: T) => void }) => (
+const Choice = <T extends string>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (value: T) => void }) => (
   <div className="deload-choice">
     <p aria-hidden="true">{label}</p>
     <div className="deload-seg" role="group" aria-label={label}>
@@ -19,18 +19,18 @@ const Choice = <T extends string>({ label, options, value, onChange }: { label: 
   </div>
 );
 
-/** Le choix du deload d'abord, puis ce qu'il change. Rien n'est choisi d'avance. */
+/** Le choix du deload d'abord, puis ce qu'il change. Le choix conseillé est déjà fait. */
 export const DeloadChanges = ({ data, type, intensity, onType, onIntensity }: {
-  data: AppData; type?: DeloadType; intensity?: DeloadIntensity;
+  data: AppData; type: DeloadType; intensity: DeloadIntensity;
   onType: (type: DeloadType) => void; onIntensity: (intensity: DeloadIntensity) => void;
 }) => {
-  const rows = type && intensity ? getDeloadPreview(data, type, intensity) : [];
+  const rows = getDeloadPreview(data, type, intensity);
   return (
     <div>
       <Choice label="Qu'est-ce qui baisse ?" options={TYPES} value={type} onChange={onType} />
       <Choice label="De combien ?" options={INTENSITIES} value={intensity} onChange={onIntensity} />
       {rows.length === 0 && (
-        <p className="py-3 text-sm text-muted-foreground">{type && intensity ? 'Toutes tes séances sont allégées.' : 'Fais tes deux choix pour voir ce qui change et commencer.'}</p>
+        <p className="py-3 text-sm text-muted-foreground">Toutes tes séances sont allégées.</p>
       )}
       {rows.map(row => (
         <div key={row.name} className="deload-row">
@@ -42,9 +42,9 @@ export const DeloadChanges = ({ data, type, intensity, onType, onIntensity }: {
   );
 };
 
-export const DeloadActions = ({ ready, onStart, onLater, onSkip }: { /** Les deux choix sont faits. */ ready: boolean; onStart: () => void; onLater: () => void; onSkip: () => void }) => (
+export const DeloadActions = ({ onStart, onLater, onSkip }: { onStart: () => void; onLater: () => void; onSkip: () => void }) => (
   <>
-    <button type="button" disabled={!ready} onClick={onStart} className="popup-main btn-neon disabled:opacity-40">Commencer le deload</button>
+    <button type="button" onClick={onStart} className="popup-main btn-neon">Commencer le deload</button>
     <div className="flex">
       <button type="button" onClick={onLater} className="popup-quiet flex-1">Dans une semaine</button>
       <button type="button" onClick={onSkip} className="popup-quiet flex-1">Pas besoin</button>

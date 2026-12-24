@@ -69,6 +69,7 @@ import EquipmentRow, { EquipmentChoices } from './EquipmentPicker';
 import SwitchRow from './SwitchRow';
 import NoteDialog from './NoteDialog';
 import SetDots from './SetDots';
+import DeloadBadge from './DeloadBadge';
 import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
 import CheckPulse, { Pulse } from './CheckPulse';
@@ -238,13 +239,13 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   );
   const freeCache = useMemo(() => new Map<string, FreeHistory | undefined>(), [freeSource, data.workoutTypes]); // eslint-disable-line react-hooks/exhaustive-deps
   /** La dernière fois de cet exercice, charges allégées pendant une semaine de deload. */
-  const freeLast = (tags: ExerciseTags): FreeHistory | undefined => {
+  const freeLast = (tags: ExerciseTags, asDone = false): FreeHistory | undefined => {
     const key = `${tags.exerciseName}|${tags.equipment ?? ''}|${tags.unilateral ?? ''}`;
     if (!freeCache.has(key)) freeCache.set(key, freeHistory(freeSource, data.workoutTypes, tags));
     const last = freeCache.get(key);
     const deload = getActiveDeload(data);
     // Charges venant d'un deload : déjà allégées, on ne les allège pas une deuxième fois.
-    if (!last || !deload || deload.type === 'volume' || last.deload) return last;
+    if (asDone || !last || !deload || deload.type === 'volume' || last.deload) return last;
     return { ...last, weights: last.weights.map(w => applyDeloadToWeight(w, deload.type, deload.intensity)) };
   };
   // Photo du prévu, prise au démarrage (voir lib/sessionPlan.ts).
@@ -536,6 +537,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     return ex.method;
   }, [methodOverrides, data, selectedType]);
 
+
   // Switches an exercise's technique for the current session only (never touches its
   // configured default) and regenerates its live sets in place, at the same position
   // in the flat `sets` array, so ordering and other exercises are undisturbed.
@@ -722,6 +724,42 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     if (!selectedType || !deload?.pendingWorkoutTypeIds.includes(selectedType.id) || deload.type === 'volume') return weight;
     return applyDeloadToWeight(weight, deload.type, deload.intensity);
   };
+
+  // Le deload qui allège la séance en cours, et la charge qu'il propose pour chaque série.
+  const deloadHere = useMemo(() => {
+    const active = getActiveDeload(data);
+    return active && selectedType && (free || active.pendingWorkoutTypeIds.includes(selectedType.id)) ? active : undefined;
+  }, [data, selectedType, free]);
+  const deloadWeights = useMemo(() => {
+    const byExercise = new Map<string, (position: number, set: SetLog) => number | undefined>();
+    const charges = !!deloadHere && deloadHere.type !== 'volume';
+    // Une petite charge peut ne pas baisser, une fois arrondie : elle reste blanche.
+    const lighter = (proposed?: number, usual?: number) => (proposed !== usual ? proposed : undefined);
+    selectedType?.exercises.forEach(ex => {
+      const method = getEffectiveMethod(ex);
+      if (method?.type === '531') {
+        // Sa semaine 4 est un deload à elle seule.
+        const plan = (selectedWeeks[ex.id] ?? method.currentWeek) === 4 ? getWeekSets(method.trainingMax, 4) : [];
+        byExercise.set(ex.id, position => plan[position]?.weight);
+      } else if (charges && method) {
+        const plan = buildSetsForExercise(ex, { ...method, trainingMax: applyDeloadToTrainingMax(method.trainingMax, deloadHere.type, deloadHere.intensity) }, 0);
+        const usual = buildSetsForExercise(ex, method, 0);
+        byExercise.set(ex.id, position => lighter(plan[position]?.weight, usual[position]?.weight));
+      } else if (charges) {
+        const caches = new Map<boolean, [ReturnType<typeof historyFor>, ReturnType<typeof lastPerformance>]>();
+        byExercise.set(ex.id, (position, set) => {
+          const side = !!set.unilateral;
+          if (!caches.has(side)) caches.set(side, [historyFor(selectedType.id, ex.name, side), lastPerformance(data.sessions, selectedType.id, ex.name, side)]);
+          const [proposed, last] = caches.get(side)!;
+          // Reprise d'une séance de deload : déjà allégée, il n'y a pas de charge habituelle à comparer.
+          if (last?.deload) return historyWeight(last, position);
+          return lighter(historyWeight(proposed, position) ?? configuredWeight(ex.id, ex.name), historyWeight(last, position) ?? ex.weight);
+        });
+      }
+    });
+    return byExercise;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deloadHere, selectedType, getEffectiveMethod, selectedWeeks, historyFor]);
 
   // Les séries de travail d'un exercice reconstruites en cours de séance.
   // Série reprise qui avait été ratée ou non validée : dit au-dessus d'elle, tant qu'elle reste à faire.
@@ -3572,9 +3610,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   });
 
   // Tous les exercices, dans l'ordre de l'écran : un seul est ouvert, les autres sur une ligne.
-  type Unit = { key: string; ids: string[]; name: string; detail: string; done: boolean; unnamed: boolean; kind: '531' | 'cluster' | 'emom' | 'single' | 'superset'; ex?: Exercise; block?: SingleBlock | SupersetBlock };
+  type Unit = { key: string; ids: string[]; name: string; detail: ReactNode; done: boolean; unnamed: boolean; kind: '531' | 'cluster' | 'emom' | 'single' | 'superset'; ex?: Exercise; block?: SingleBlock | SupersetBlock };
   const workOf = (id: string) => sets.map((_, i) => i).filter(i => sets[i].exerciseId === id && !sets[i].isWarmup);
-  const describe = (ids: string[], planned: string): Pick<Unit, 'detail' | 'done'> => {
+  const describe = (ids: string[], planned: ReactNode): Pick<Unit, 'detail' | 'done'> => {
     const rounds = workOf(ids[0]).filter(i => !sets[i].dropSetStage);
     const doneCount = rounds.filter(i => sets[i].completed).length;
     return { detail: doneCount ? `${doneCount}/${rounds.length}` : planned, done: ids.every(id => workOf(id).every(i => sets[i].completed)) };
@@ -3589,15 +3627,48 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const first = sets[workOf(id)[0]];
     return first?.amrap ? 'max' : first?.reps ? `${first.reps}${first.timed ? ' s' : ''}` : '—';
   };
+  // Semaine de deload : une charge préremplie plus légère, ou un nombre de séries réduit, s'écrit en jaune.
+  // Une charge changée à la main redevient blanche.
+  const lighterWeight = (index: number): boolean => {
+    const set = sets[index];
+    if (set.isWarmup || set.isTestMax || !set.weight) return false;
+    const own = workOf(set.exerciseId);
+    if (set.dropSetStage) {
+      const anchor = own.filter(i => i < index && !sets[i].dropSetStage).pop();
+      return !set.manualWeight && anchor !== undefined && lighterWeight(anchor);
+    }
+    const position = own.filter(i => !sets[i].dropSetStage).indexOf(index);
+    if (free) {
+      if (!deloadHere || deloadHere.type === 'volume') return false;
+      const [proposed, last] = [freeLast(set), freeLast(set, true)].map(h => h?.weights[position] ?? h?.weights[h.weights.length - 1]);
+      return set.weight === proposed && (proposed !== last || !!freeLast(set)?.deload);
+    }
+    return deloadWeights.get(set.exerciseId)?.(position, set) === set.weight;
+  };
+  /** Le nombre de séries habituel, quand le deload en a retiré. */
+  const usualSets = (id: string): number | undefined => {
+    const ex = selectedType?.exercises.find(e => e.id === id);
+    if (!ex || !deloadHere || free || getEffectiveMethod(ex) || !shouldReduceSets(deloadHere.type)) return undefined;
+    // Superset du programme : c'est le nombre de séries du premier exercice qui compte.
+    const first = ex.supersetGroupId && ex.supersetRole === 'B' ? selectedType?.exercises.find(e => e.supersetGroupId === ex.supersetGroupId && e.id !== id) : undefined;
+    const planned = first?.sets ?? ex.sets;
+    const now = workOf(id).filter(i => !sets[i].dropSetStage).length;
+    return now < planned && now === getDeloadSetCount(planned, deloadHere.intensity) ? planned : undefined;
+  };
+  const setCount = (id: string, count: number): ReactNode => (usualSets(id) ? <b className="text-warning">{count}</b> : count);
+  const fewerSets = (id: string, count: number) => {
+    const usual = usualSets(id);
+    return usual ? <span className="shrink-0 text-xs font-semibold text-warning">{count} série{count > 1 ? 's' : ''} au lieu de&nbsp;{usual}</span> : null;
+  };
   const units: Unit[] = [
     ...(['531', 'cluster', 'emom'] as const).flatMap(kind => (selectedType?.exercises ?? [])
       .filter(ex => (kind === '531' ? ex.method?.type : getEffectiveMethod(ex)?.type) === kind && workOf(ex.id).length > 0)
       .map((ex): Unit => ({ key: ex.id, ids: [ex.id], name: ex.name, unnamed: false, kind, ex, ...describe([ex.id], methodPlan(kind === '531' ? ex.method! : getEffectiveMethod(ex)!)) }))),
     ...blocks.map((block): Unit => (block.kind === 'superset'
       ? { key: block.groupId, ids: [block.aId, block.bId], name: `${block.aName} + ${block.bName}`, unnamed: [block.aName, block.bName].includes(UNNAMED_EXERCISE), kind: 'superset', block,
-          ...describe([block.aId, block.bId], `${block.series.length} × ${repsOf(block.aId)}/${repsOf(block.bId)}`) }
+          ...describe([block.aId, block.bId], <>{setCount(block.aId, block.series.length)} × {repsOf(block.aId)}/{repsOf(block.bId)}</>) }
       : { key: block.exerciseId, ids: [block.exerciseId], name: block.name, unnamed: block.name === UNNAMED_EXERCISE, kind: 'single', block,
-          ...describe([block.exerciseId], `${workOf(block.exerciseId).filter(i => !sets[i].dropSetStage).length} × ${repsOf(block.exerciseId)}`) })),
+          ...describe([block.exerciseId], <>{setCount(block.exerciseId, workOf(block.exerciseId).filter(i => !sets[i].dropSetStage).length)} × {repsOf(block.exerciseId)}</>) })),
   ];
   // Lié en superset, un exercice garde sa carte ouverte. Fini, il le reste jusqu'à « Suivant ».
   const openUnit = units.find(u => u.key === openKey) ?? units.find(u => openKey !== null && u.ids.includes(openKey)) ?? units.find(u => !u.done) ?? units[0];
@@ -3633,7 +3704,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     const label = `${field === 'weight' ? 'Poids' : 'Répétitions'} en cours, ${what}`;
     return field === 'weight' ? (
       <DockStepper
-        label={label} unit="kg" decimal placeholder="0"
+        label={label} unit="kg" decimal placeholder="0" lighter={lighterWeight(index)}
         value={weightDraft[index] ?? shownWeight(set)}
         onStep={d => stepSet(index, 'weight', d)}
         onChange={e => updateSet(index, 'weight', e.target.value)}
@@ -3767,7 +3838,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         };
         fields = (
           <div className="flex gap-2 pb-2">
-            <p className="flex min-w-0 flex-1 items-center justify-center rounded-2xl bg-foreground/[0.07] font-mono text-xl font-semibold text-foreground">{String(set.weight).replace('.', ',')} kg</p>
+            <p className={`flex min-w-0 flex-1 items-center justify-center rounded-2xl bg-foreground/[0.07] font-mono text-xl font-semibold ${lighterWeight(shown) ? 'text-warning' : 'text-foreground'}`}>{String(set.weight).replace('.', ',')} kg</p>
             <DockStepper label={`Répétitions en cours, ${set.exerciseName}`} unit="reps" value={reps} onStep={prepare} />
           </div>
         );
@@ -3941,6 +4012,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         </button>
         <div className="flex-1 min-w-0">
           <h1 className="text-xl font-bold text-foreground truncate">{selectedType?.name}</h1>
+          {/* Dessous : à côté, il coupait le nom de la séance. */}
+          {deloadHere && <DeloadBadge />}
           {free && <p className="text-xs" style={{ color: `hsl(${FREE_SESSION.color})` }}>Hors programme</p>}
         </div>
         <SessionElapsedBadge startTime={startTime} />
@@ -4003,7 +4076,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             {/* Où elle en est dans le programme : au bout de la ligne des séries. */}
             <div className="mb-3 flex items-center gap-3">
               {!isTestMaxActive && <SetDots states={liveSets.map(s => sets[s.globalIdx].completed)} next={liveSets.findIndex(s => s.globalIdx === nextSetOf(sets, ex.id))} className="min-w-0 flex-1" />}
-              <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+              <span className={`ml-auto shrink-0 whitespace-nowrap text-[11px] font-medium ${week === 4 ? 'text-warning' : 'text-muted-foreground'}`}>
                 Cycle {method.currentCycle} - {week === 4 ? 'deload' : `semaine ${week}`}
               </span>
             </div>
@@ -4034,7 +4107,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                             onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
                             onFocus={e => onWeightFocus(e, globalIdx)}
                             onBlur={e => finalizeSimpleWeightOnBlur(globalIdx, e.target.value)}
-                            className="w-14 bg-transparent text-foreground text-sm text-center outline-none font-mono"
+                            className={`w-14 bg-transparent text-sm text-center outline-none font-mono ${lighterWeight(globalIdx) ? 'text-warning' : 'text-foreground'}`}
                             placeholder="kg"
                             aria-label={`Poids série ${localIdx + 1}, ${ex.name} (kg)`}
                           />
@@ -4188,7 +4261,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 }`}
                                 aria-pressed={sets[s.globalIdx].completed}
                               >
-                                {sets[s.globalIdx].weight}kg × {sets[s.globalIdx].reps}{sets[s.globalIdx].failed && `/${sets[s.globalIdx].targetReps}`}
+                                <span className={lighterWeight(s.globalIdx) && !sets[s.globalIdx].completed ? 'text-warning' : ''}>{sets[s.globalIdx].weight}kg</span>&nbsp;× {sets[s.globalIdx].reps}{sets[s.globalIdx].failed && `/${sets[s.globalIdx].targetReps}`}
                               </button>
                               </Pulse>
                             </div>
@@ -4290,7 +4363,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                     parking={() => (modeRef.current === 'history' ? { current: emomParked.current, key: ex.id } : null)}
                     totalMinutes={durationMinutes}
                     onMinuteComplete={handleMinuteComplete}
-                    detail={sameEveryMinute ? `${first.weight} kg × ${plannedReps(first)}` : undefined}
+                    detail={!sameEveryMinute ? undefined : lighterWeight(liveSets[0].globalIdx) ? <><span className="text-warning">{first.weight} kg</span> × {plannedReps(first)}</> : `${first.weight} kg × ${plannedReps(first)}`}
                   />
                 </div>
                 <p className="mb-2 text-[11px] text-muted-foreground">Reps en moins : appui long.</p>
@@ -4468,7 +4541,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                   <DragHandle />
                   {/* Ce qui concerne les deux exercices ; le reste est dans la colonne de chacun. */}
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <p className="mr-auto min-w-0 truncate text-xs text-muted-foreground"><span className="sr-only">Superset</span> {block.series.length} série{block.series.length > 1 ? 's' : ''}</p>
+                    <p className={`mr-auto min-w-0 text-xs text-muted-foreground ${usualSets(block.aId) ? '' : 'truncate'}`}><span className="sr-only">Superset</span> {fewerSets(block.aId, block.series.length) ?? <>{block.series.length} série{block.series.length > 1 ? 's' : ''}</>}</p>
                     {noteEx && noteChip(noteEx)}
                     <CardChip onClick={() => unlinkSuperset(block.groupId)} aria-label={`Délier le superset ${block.aName} + ${block.bName}`} title="Délier ce superset">
                       <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
@@ -4579,7 +4652,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 onChange={e => updateSet(row.idx, 'weight', e.target.value)}
                                 onFocus={e => onWeightFocus(e, row.idx)}
                                 onBlur={e => finalizeWeightOnBlur(row.idx, e.target.value)}
-                                className="w-14 min-w-0 bg-background/60 rounded-md text-foreground text-sm text-center outline-none font-mono py-1"
+                                className={`w-14 min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(row.idx) ? 'text-warning' : 'text-foreground'}`}
                                 placeholder="kg"
                                 aria-label={`Poids série ${localIdx + 1}, ${row.name} (kg)`}
                               />
@@ -4625,7 +4698,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                   onChange={e => updateSet(dropIdx, 'weight', e.target.value)}
                                   onFocus={e => onWeightFocus(e, dropIdx)}
                                   onBlur={e => finalizeSimpleWeightOnBlur(dropIdx, e.target.value)}
-                                  className="w-14 bg-background/60 rounded-md text-foreground text-sm text-center outline-none font-mono py-1"
+                                  className={`w-14 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(dropIdx) ? 'text-warning' : 'text-foreground'}`}
                                   placeholder="kg"
                                   aria-label={`Poids Drop ${dropI + 1} ${row.role}, ${row.name} (kg)`}
                                 />
@@ -4830,7 +4903,10 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
               {isTestMaxActive && templateEx ? renderTestMaxRamp(templateEx, exerciseSets) : (
               <>
-              <SetDots states={exerciseSets.map(e => sets[e.globalIdx].completed)} next={exerciseSets.findIndex(e => e.globalIdx === nextSetOf(sets, exerciseId))} className="mb-2 ml-6" />
+              <div className="mb-2 ml-6 flex min-h-4 items-center gap-3">
+                <SetDots states={exerciseSets.map(e => sets[e.globalIdx].completed)} next={exerciseSets.findIndex(e => e.globalIdx === nextSetOf(sets, exerciseId))} className="min-w-0 flex-1" />
+                {fewerSets(exerciseId, exerciseSets.filter(e => !sets[e.globalIdx].dropSetStage).length)}
+              </div>
 
               {free && (() => {
                 const own = exerciseSets.map(e => sets[e.globalIdx]);
@@ -4907,7 +4983,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 onChange={e => updateSet(globalIdx, 'weight', e.target.value)}
                                 onFocus={e => onWeightFocus(e, globalIdx)}
                                 onBlur={e => finalizeWeightOnBlur(globalIdx, e.target.value)}
-                                className="w-12 min-w-0 bg-background/60 rounded-md text-foreground text-sm text-center outline-none font-mono py-1"
+                                className={`w-12 min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(globalIdx) ? 'text-warning' : 'text-foreground'}`}
                                 placeholder="kg"
                                 aria-label={`Poids ${rowLabel}, ${name} (kg)`}
                               />

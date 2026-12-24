@@ -583,9 +583,9 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
       )}
 
       {!simple && (
-        <button onClick={() => setSection('deload')} className="w-full glass-card px-4 min-h-[52px] mt-3 flex items-center gap-3 text-left text-sm">
-          <span className="flex-1">Semaine de deload</span>
-          <span className="text-xs text-muted-foreground">{!isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`}</span>
+        <button onClick={() => setSection('deload')} style={{ borderColor: 'hsl(var(--warning) / 0.5)', background: 'hsl(var(--warning) / 0.12)' }} className="w-full glass-card px-4 min-h-[60px] mt-3 flex items-center gap-3 text-left text-base">
+          <span className="flex-1 font-semibold text-warning">Semaine de deload</span>
+          <span className="text-sm text-foreground">{!isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`}</span>
           <span className="text-muted-foreground">›</span>
         </button>
       )}

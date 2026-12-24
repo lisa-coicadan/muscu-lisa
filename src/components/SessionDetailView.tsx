@@ -1,4 +1,5 @@
 import { todayIso as localToday } from '@/lib/today';
+import DeloadBadge from './DeloadBadge';
 import { trackUsage } from '@/lib/usageLog';
 import SkippedWork from './SkippedWork';
 import FitLine from './FitLine';
@@ -188,9 +189,13 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     return result;
   }, [earlierSessions, data.bodyWeightLogs, session, groupedExercises, sessionBodyWeight]);
 
+  // Baisse voulue par le deload : en jaune, jamais en rouge.
+  const down = session.isDeload ? 'text-warning' : 'text-destructive';
+
   // Overall session comparison
   const overallComparison = useMemo(() => {
-    if (isFreeSession(session)) return null;
+    // Allégée exprès : la dire « en dessous » serait trompeur (même règle que le récap).
+    if (isFreeSession(session) || session.isDeload) return null;
     const lastSession = earlierSessions.find(s => s.workoutTypeId === session.workoutTypeId);
     if (!lastSession) return null;
 
@@ -694,7 +699,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
       </div>
 
-      <h1 className="pj-big">{session.workoutTypeName}</h1>
+      <h1 className="pj-big">{session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-2" />}</h1>
       <p className="pj-sub">{sessionDate}{programName ? ` · ${programName}` : ''}</p>
 
       <div className="pj-hero">
@@ -757,8 +762,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
               ))}
               {prog && (
                 <div className="flex items-center gap-1.5 mt-2.5">
-                  {prog.e1rmDiff > 0 ? <TrendingUp size={13} className="text-success" /> : prog.e1rmDiff < 0 ? <TrendingDown size={13} className="text-destructive" /> : <Minus size={13} className="text-muted-foreground" />}
-                  <span className={`text-xs font-semibold ${prog.e1rmPct > 0 ? 'text-success' : prog.e1rmPct < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                  {prog.e1rmDiff > 0 ? <TrendingUp size={13} className="text-success" /> : prog.e1rmDiff < 0 ? <TrendingDown size={13} className={down} /> : <Minus size={13} className="text-muted-foreground" />}
+                  <span className={`text-xs font-semibold ${prog.e1rmPct > 0 ? 'text-success' : prog.e1rmPct < 0 ? down : 'text-muted-foreground'}`}>
                     {prog.e1rmPct !== 0 ? `${prog.e1rmPct > 0 ? '+' : ''}${prog.e1rmPct}% vs ${prog.ref ?? 'séance précédente'}` : prog.ref ? `Comme le ${prog.ref}` : 'Identique à la séance précédente'}
                   </span>
                 </div>
@@ -806,7 +811,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                     return (
                       <span key={name}>
                         {i > 0 && ' · '}
-                        <span className={pct > 0 ? 'text-success' : pct < 0 ? 'text-destructive' : undefined}>
+                        <span className={pct > 0 ? 'text-success' : pct < 0 ? down : undefined}>
                           {!prog ? '–' : pct === 0 ? '= Identique' : `${pct > 0 ? '↗ +' : '↘ '}${pct}%`}
                           {prog && refs.size > 1 && ` vs ${prog.ref}`}
                         </span>
