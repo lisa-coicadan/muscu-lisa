@@ -182,6 +182,18 @@ describe('RestTimer — panneau ouvert déplaçable au doigt', () => {
     expect(title()).toBeInTheDocument();
   });
 
+  it('place gardée dans les données : reprise à l’ouverture, suivie si elle change, et enregistrée au déplacement', () => {
+    const onCornerChange = vi.fn();
+    const view = render(<RestTimer savedCorner="top-left" onCornerChange={onCornerChange} />);
+    open();
+    expect(wrapper().style.left).toBe('16px');
+    expect(wrapper().style.right).toBe('');
+    view.rerender(<RestTimer savedCorner="bottom-right" onCornerChange={onCornerChange} />);
+    expect(wrapper().style.right).toBe('16px');
+    drag(title(), [800, 600], [200, 100]);
+    expect(onCornerChange).toHaveBeenCalledWith('top-left');
+  });
+
   it('ne se déplace pas quand le geste part d’un bouton', () => {
     render(<RestTimer />);
     open();

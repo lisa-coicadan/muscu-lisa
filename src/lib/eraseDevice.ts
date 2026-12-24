@@ -6,6 +6,8 @@ const PERSONAL_KEYS = [
   'fitness-tracker-data-backup', 'fitness-tracker-before-account',
   // Amis : fil et messages gardés pour l'affichage, épingles, choix et refus des notifications, envois en attente.
   'friends-cache', 'friends-pins', 'friends-seen', 'friends-publish-pending', 'notif-prefs', 'notif-optout',
+  // Chrono automatique : la personne suivante part du sien.
+  'fitness-tracker-auto-rest',
 ];
 
 /** Oublie à quel compte appartenaient les séances de ce téléphone (sauf `keepUserId`). */

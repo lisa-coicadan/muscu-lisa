@@ -180,6 +180,14 @@ describe('le repos automatique', () => {
     expect(resting()).not.toBeNull();
   });
 
+  it('coupé dans les données du compte : il l’est ici, même si ce téléphone disait le contraire', () => {
+    localStorage.setItem('fitness-tracker-auto-rest', 'on');
+    start([curl], { autoRest: false });
+    expect(dock().getByRole('checkbox', { name: 'Chrono automatique' })).not.toBeChecked();
+    tap('Valider la série 1');
+    expect(resting()).toBeNull();
+  });
+
   it('ne part ni pour un échauffement ni pour la toute dernière série', () => {
     start([{ ...curl, sets: 1 }]);
     fireEvent.click(screen.getByRole('button', { name: /échauffement/i }));

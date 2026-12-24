@@ -23,7 +23,7 @@ import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { forgetSyncStates } from '@/lib/eraseDevice';
 import { freshData, loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
-import { keepChoices } from '@/lib/keepChoices';
+import { keepOnImport } from '@/lib/keepChoices';
 import { toast } from '@/hooks/use-toast';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 import './onboarding.css';
@@ -89,7 +89,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
     // Deux pesées le même jour : la dernière notée compte, comme dans resolveBodyWeightAtDate.
     return [...logs].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
   }, [data.bodyWeightLogs]);
-  const [gender, setGender] = useState<Gender | undefined>(data.gender);
+  const [gender, setGender] = useState<Gender | undefined>(data.gender ?? undefined);
   // Réglages avancés (profil, objectifs, mode, RPE, Force) : chaque choix est enregistré dès qu'on
   // le fait, sans bouton. L'état local ne sert qu'à l'affichage. Seul « Mon programme » a encore
   // un bouton « Enregistrer les réglages ».
@@ -137,7 +137,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
       const saved = restoreMethods(data.workoutTypes, data.methodsBackup);
       setWorkoutTypes(restoreMethods(workoutTypes, methodsBackup));
       setMethodsBackup({});
-      onUpdateData({ experienceMode: mode, workoutTypes: saved, methodsBackup: undefined });
+      onUpdateData({ experienceMode: mode, workoutTypes: saved, methodsBackup: {} });
       markSaved(saved);
     }
     setExperienceMode(mode);
@@ -353,8 +353,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           // confirmée (compteurs affichés ci-dessus), saveData() ne doit pas la refuser au
           // prétexte qu'elle remplace des données par un fichier plus petit.
           clearStoredData();
-          // Les exercices déjà classés (Stats > Volume) et l'icône de profil restent, même si le fichier est plus ancien.
-          saveData(keepChoices(imported, data));
+          // Les exercices déjà classés (Stats > Volume) et les choix personnels restent, même si le fichier est plus ancien.
+          saveData(keepOnImport(imported, data));
           toast({ title: 'Sauvegarde restaurée', description: 'Rechargement…' });
           setTimeout(() => window.location.reload(), 400);
         },
@@ -442,7 +442,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
     // Simple : plus aucune méthode (mises de côté) ; Complet : on les remet.
     const modeTypes = simple
       ? disableMethods(workoutTypes, methodsBackup)
-      : { workoutTypes: restoreMethods(workoutTypes, methodsBackup), backup: undefined };
+      : { workoutTypes: restoreMethods(workoutTypes, methodsBackup), backup: {} };
     onUpdateData({ workoutTypes: modeTypes.workoutTypes, programs, activeProgramId, methodsBackup: modeTypes.backup });
     // Petit pulse du bouton pour confirmer, puis la page se referme.
     setSavedPulse(true);
@@ -681,7 +681,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
             <section className="glass-card p-4 mb-3">
               <div className="grid grid-cols-2 gap-2 mb-3">
                 {(['F', 'H'] as const).map(g => (
-                  <button key={g} aria-pressed={gender === g} onClick={() => { const next = gender === g ? undefined : g; setGender(next); onUpdateData({ gender: next }); }}
+                  <button key={g} aria-pressed={gender === g} onClick={() => { const next = gender === g ? undefined : g; setGender(next); onUpdateData({ gender: next ?? null }); }}
                     className={`touch-target rounded-full text-sm border ${gender === g ? 'border-primary text-primary bg-primary/10' : 'border-border text-foreground'}`}>
                     {g === 'F' ? 'Femme' : 'Homme'}
                   </button>

@@ -1,6 +1,6 @@
 // « Série en cours » (le bas de l'écran de séance) : son réglage gardé d'une séance à
-// l'autre, et les règles de ses boutons − et +. Préférences d'écran, comme le coin du chrono :
-// leur propre clé, jamais dans AppData (ni sauvegarde, ni compte).
+// l'autre, et les règles de ses boutons − et +. Le chrono automatique est gardé dans les données
+// (AppData.autoRest), donc dans le compte ; la clé du téléphone sert de secours.
 import type { ExerciseEquipment, SetLog } from './types';
 import { isHeavyLoad, suggestEquipment } from './equipment';
 import { isAllowedReps } from './missedReps';
@@ -8,15 +8,16 @@ import { isBodyweightOptionalExercise } from './exerciseNormalize';
 
 const AUTO_REST_KEY = 'fitness-tracker-auto-rest';
 
-const read = (key: string): boolean => {
-  try { return localStorage.getItem(key) !== 'off'; } catch { return true; }
+const read = (key: string): boolean | undefined => {
+  try { const v = localStorage.getItem(key); return v === null ? undefined : v !== 'off'; } catch { return undefined; }
 };
 const write = (key: string, on: boolean) => {
   try { localStorage.setItem(key, on ? 'on' : 'off'); } catch { /* stockage indisponible */ }
 };
 
 /** Repos lancé à la validation d'une série, tant qu'elle ne l'a pas coupé. */
-export const loadAutoRest = () => read(AUTO_REST_KEY);
+export const savedAutoRest = () => read(AUTO_REST_KEY);
+export const loadAutoRest = () => savedAutoRest() ?? true;
 export const saveAutoRest = (on: boolean) => write(AUTO_REST_KEY, on);
 
 const DEFAULT_STEP = 2.5;

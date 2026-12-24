@@ -18,7 +18,7 @@ export function useAutoPublish(data: AppData, isDemoMode: boolean) {
       getService: () => {
         if (!friendsEnabled() || !cloudAccountsAvailable() || !hasStoredAccountSession()) return null;
         const s = createSocialService(() => getSupabase());
-        return { signedIn: s.signedIn, publish: (d, removed) => s.publish(d, readPins(), removed) };
+        return { signedIn: s.signedIn, publish: (d, removed) => s.publish(d, d.profilePins ?? readPins(), removed) };
       },
       readPending: () => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as string[] | null; } catch { return null; } },
       writePending: (removed) => { try { if (removed) localStorage.setItem(PENDING_KEY, JSON.stringify(removed)); else localStorage.removeItem(PENDING_KEY); } catch { /* stockage plein */ } },

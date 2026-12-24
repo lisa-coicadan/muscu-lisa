@@ -12,6 +12,7 @@ import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTab from '@/components/StatsTab';
 import { withGoalHistory } from '@/lib/goalHistory';
+import { noteRemovals } from '@/lib/keepChoices';
 import { todayIso } from '@/lib/statsPage';
 import FriendsTab from '@/components/FriendsTab';
 import SettingsPanel from '@/components/SettingsPanel';
@@ -119,7 +120,7 @@ const Index = () => {
   }, [data.setupComplete]);
 
   const handleSetupComplete = useCallback((partial: Partial<AppData>) => {
-    setData(prev => ({ ...prev, ...withGoalHistory(prev, partial, todayIso()) }));
+    setData(prev => ({ ...prev, ...withGoalHistory(prev, noteRemovals(partial), todayIso()) }));
   }, []);
 
   const handleSaveSession = useCallback((session: SessionLog) => {
@@ -187,7 +188,7 @@ const Index = () => {
     if (partial.weeklyGoal != null && partial.weeklyGoal !== before.weeklyGoal) trackUsage('feature_use', 'goal_change');
     if (partial.cardioSessions && partial.cardioSessions.length > (before.cardioSessions?.length ?? 0)) trackUsage('feature_use', 'cardio_saved');
     // Un nouvel objectif vaut dès cette semaine : les semaines passées gardent le leur.
-    setData(prev => ({ ...prev, ...withGoalHistory(prev, partial, todayIso()) }));
+    setData(prev => ({ ...prev, ...withGoalHistory(prev, noteRemovals(partial), todayIso()) }));
   }, []);
 
   const toSort = useMemo(() => activeTab === 4 && sessionsToSort(data.sessions, data.workoutTypes).length > 0, [activeTab, data.sessions, data.workoutTypes]);

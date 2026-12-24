@@ -165,7 +165,7 @@ describe('Réglages — passer en Simple désactive les méthodes', () => {
     };
     const saved = saveWith(stripped, 'Complet');
     expect(saved.workoutTypes[0].exercises[0].method).toEqual(M531);
-    expect(saved.methodsBackup).toBeUndefined();
+    expect(saved.methodsBackup).toEqual({}); // vidé exprès : absent voudrait dire perdu
   });
 
   it('« Exercices en Force » s\'ouvre en Complet et disparaît en Simple', () => {
@@ -472,4 +472,11 @@ describe('Restaurer une sauvegarde depuis les Réglages', () => {
     expect(loadData().muscleChoices).toEqual(muscleChoices);
     vi.clearAllTimers();
   });
+});
+
+it('Profil : retirer son sexe s’enregistre comme un retrait voulu, et ne revient pas du compte', () => {
+  const onUpdateData = vi.fn();
+  render(<SettingsPanel data={{ ...data, gender: 'F' }} onUpdateData={onUpdateData} onClose={vi.fn()} only="advanced" startSection="profile" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Femme' }));
+  expect(onUpdateData).toHaveBeenLastCalledWith({ gender: null });
 });

@@ -40,7 +40,8 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
   const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
-  const [pins, setPins] = useState(readPins);
+  const [phonePins, setPhonePins] = useState(readPins);
+  const pins = data.profilePins ?? phonePins;
   const [push, setPush] = useState<PushState>();
   useEffect(() => {
     if (state !== 'ready' || !service?.client) return;
@@ -142,7 +143,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   return (
     <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps} bells
       push={push && { state: push, enable: async () => setPush(await enablePush(() => service!.client())) }}
-      onPins={(next) => { writePins(next); setPins(next); }} />
+      onPins={(next) => { writePins(next); setPhonePins(next); account.myAvatar?.onChange({ profilePins: next }); }} />
   );
 };
 

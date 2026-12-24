@@ -1,3 +1,4 @@
+import type { Corner } from './timerCorner';
 export interface FiveThreeOneMethod {
   type: '531';
   trainingMax: number;
@@ -402,7 +403,7 @@ export interface AppData {
   // Optional profile used only for the "Record de France" / niveau-percentile comparison
   // (src/lib/strengthStandards.ts) — genuinely optional, no default/migration needed since
   // every reader already guards on their presence.
-  gender?: Gender;
+  gender?: Gender | null; // null = retiré exprès (voir keepChoices.ts)
   // Separate from workoutTypes/sessions on purpose — cardio isn't counted in
   // `weeklyGoal`/`sessions`'s strength stats, it has its own goal + tracking.
   cardioSessions?: CardioSession[];
@@ -438,6 +439,10 @@ export interface AppData {
   profileIcon?: string;
   // Couleur de l'initiale quand aucune icône n'est choisie (ids de PROFILE_COLORS). Absent = blanc.
   profileColor?: string;
+  // Épingles du profil, chrono automatique, coin du chrono : absents = ceux du téléphone, sinon ceux de départ.
+  profilePins?: string[];
+  autoRest?: boolean;
+  timerCorner?: Corner;
   // Méthodes (5/3/1, Cluster, EMOM) retirées des exercices au passage en Simple, par id d'exercice :
   // repasser en Complet les remet (src/lib/experienceMode.ts). Absent = rien à restaurer.
   methodsBackup?: Record<string, ExerciseMethod>;

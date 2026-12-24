@@ -1,4 +1,5 @@
-import { NEVER_REMOVED } from '../keepChoices';
+import { keepsMethods, NEVER_REMOVED } from '../keepChoices';
+import { alignGoalHistory } from '../goalHistory';
 import { fingerprint } from './fingerprint';
 
 // Réglages modifiés sur deux appareils : on envoie seulement ce que CE téléphone a changé depuis son dernier envoi,
@@ -72,5 +73,7 @@ export function mergeSettings(local: Settings, cloud: Settings, base: SettingsBa
     if (before?.fp === fingerprint(mine)) { if (theirs !== undefined) out[k] = theirs; else if (lost) out[k] = mine; continue; }
     out[k] = LISTS.includes(k) && Array.isArray(mine) && Array.isArray(theirs) ? (k === 'bodyWeightLogs' ? mergeWeighIns : mergeList)(mine, theirs, before?.items ?? {}) : mine;
   }
-  return out;
+  // Méthodes mises de côté qui n'étaient plus que d'un côté : gardées seulement si le mode réuni est Simple.
+  if ((local.methodsBackup === undefined || cloud.methodsBackup === undefined) && !keepsMethods(out)) delete out.methodsBackup;
+  return local.weeklyGoalHistory === undefined || cloud.weeklyGoalHistory === undefined ? alignGoalHistory(out) : out;
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog } from '../types';
-import { keepChoices } from '../keepChoices';
+import { goalForWeek } from '../goalHistory';
+import { keepChoices, keepOnImport, NEVER_REMOVED, noteRemovals } from '../keepChoices';
 import { unknownExercises } from '../muscles';
 import { restoreFromBackup, saveData, loadData } from '../storage';
 import { runSync } from './engine';
@@ -159,4 +160,158 @@ describe('icône de profil : jamais perdue', () => {
     expect(keepChoices(base, icone('bot'))).toMatchObject({ profileIcon: 'bot', profileColor: 'cyan' });
     expect(keepChoices(icone('bear'), icone('bot')).profileIcon).toBe('bear');
   });
+});
+
+// Lisa, 24/12 : « corrige tout ». Chaque réglage facultatif, effacé du compte par une ancienne version.
+describe('autres réglages : jamais perdus', () => {
+  const REGLAGES: Partial<AppData> = {
+    gender: 'F', rpeLevel: 'all', forceRestDuration: 180, autoRest: false, timerCorner: 'top-left', profilePins: ['Total SBD'],
+    weeklyGoalHistory: [{ from: '', goal: 5 }], experienceMode: 'simple', deload: { lastDeloadCompletedAt: '2026-12-01' },
+    methodsBackup: { ex1: { type: '531', trainingMax: 80, currentCycle: 1, currentWeek: 2 } },
+    profileIcon: 'bot', profileColor: 'cyan', muscleChoices: { match: AUCUN },
+  };
+  it('la liste testée est celle des réglages protégés', () => {
+    expect(Object.keys(REGLAGES).sort()).toEqual([...NEVER_REMOVED].sort());
+  });
+
+  it.each(Object.keys(REGLAGES))('%s : le téléphone le garde et le remet dans le compte, une seule fois', async (k) => {
+    const c = compte(); const a = c.appareil();
+    const surA = { ...base, ...REGLAGES };
+    await a.sync(surA);
+    const { [k as keyof AppData]: _perdu, ...reste } = surA;
+    c.ancienneVersion({ ...reste, weeklyGoal: 5 } as AppData);
+    const apres = await a.ouvrir(surA);
+    expect(apres).toEqual({ ...surA, weeklyGoal: 5 });
+    await a.sync(apres);
+    expect(c.reglages()).toMatchObject({ ...REGLAGES, weeklyGoal: 5 });
+    const envois = c.envois();
+    expect(await a.ouvrir(apres)).toBe(apres);
+    expect(c.envois()).toBe(envois);
+  });
+
+  it.each(Object.keys(REGLAGES))('%s : effacé du compte pendant qu’un autre réglage part, il y revient', async (k) => {
+    const c = compte(); const a = c.appareil();
+    const surA = { ...base, weeklyGoal: 5, ...REGLAGES };
+    await a.sync(surA);
+    const { [k as keyof AppData]: _perdu, ...reste } = surA;
+    c.ancienneVersion(reste as AppData);
+    await a.sync({ ...surA, restDuration: 150 });
+    expect(c.reglages()).toMatchObject({ ...REGLAGES, restDuration: 150 });
+  });
+
+  it('un retrait voulu suit sur l’autre appareil (sexe, deload annulé, retour en Complet)', async () => {
+    const c = compte(); const a = c.appareil(), b = c.appareil();
+    const avant = { ...base, weeklyGoal: 5, ...REGLAGES };
+    await a.sync(avant);
+    const surB = await b.ouvrir({ ...base, weeklyGoal: 5 });
+    expect(surB).toMatchObject(REGLAGES);
+    await a.sync({ ...avant, gender: null, deload: {}, experienceMode: 'complete', methodsBackup: {} });
+    expect(await b.ouvrir(surB)).toMatchObject({ gender: null, deload: {}, experienceMode: 'complete', methodsBackup: {} });
+  });
+
+  it('repassé en Complet depuis une ancienne version (méthodes effacées du compte) : elles ne reviennent pas', async () => {
+    const c = compte(); const a = c.appareil();
+    const surA = { ...base, ...REGLAGES };
+    await a.sync(surA);
+    const { methodsBackup: _, ...reste } = surA;
+    c.ancienneVersion({ ...reste, experienceMode: 'complete' });
+    const apres = await a.ouvrir(surA);
+    expect(apres.experienceMode).toBe('complete');
+    expect(apres.methodsBackup).toBeUndefined();
+  });
+
+  it('même chose si un autre réglage part avant l’ouverture', async () => {
+    const c = compte(); const a = c.appareil();
+    const surA = { ...base, ...REGLAGES };
+    await a.sync(surA);
+    const { methodsBackup: _, ...reste } = surA;
+    c.ancienneVersion({ ...reste, experienceMode: 'complete' });
+    await a.sync({ ...surA, restDuration: 150 });
+    expect(c.reglages()).not.toHaveProperty('methodsBackup');
+  });
+
+  it('fichier plus ancien : choix personnels gardés ; mode, méthodes, objectifs passés et deload sont ceux du fichier', () => {
+    const apres = keepOnImport(base, { ...base, ...REGLAGES });
+    expect(apres).toMatchObject({ gender: 'F', rpeLevel: 'all', forceRestDuration: 180, autoRest: false, timerCorner: 'top-left', profilePins: ['Total SBD'] });
+    expect(apres).toMatchObject({ experienceMode: 'complete', methodsBackup: {}, weeklyGoalHistory: [], deload: {} });
+  });
+
+  it('fichier importé sur un appareil : l’autre le suit, sans remettre l’ancien mode ni l’ancien deload', async () => {
+    const c = compte(); const a = c.appareil(), b = c.appareil();
+    const avant = { ...base, ...REGLAGES };
+    await a.sync(avant);
+    const surB = await b.ouvrir(base);
+    await a.sync(keepOnImport({ ...base, weeklyGoal: 6 }, avant));
+    const apres = await b.ouvrir(surB);
+    expect(apres).toMatchObject({ weeklyGoal: 6, experienceMode: 'complete', methodsBackup: {}, weeklyGoalHistory: [], deload: {}, profileIcon: 'bot' });
+    await b.sync(apres);
+    expect(c.reglages()).toMatchObject({ experienceMode: 'complete', methodsBackup: {}, weeklyGoalHistory: [], deload: {} });
+  });
+
+  it('historique d’objectifs perdu avec un nouvel objectif : la semaine en cours suit le nouveau, les anciennes non', async () => {
+    const c = compte(); const a = c.appareil();
+    const surA: AppData = { ...base, weeklyGoal: 3, weeklyGoalHistory: [{ from: '', goal: 2 }, { from: '2026-01-05', goal: 3 }] };
+    await a.sync(surA);
+    c.ancienneVersion({ ...base, weeklyGoal: 5 });
+    const apres = await a.ouvrir(surA);
+    expect([goalForWeek(apres, '2099-01-05'), goalForWeek(apres, '2026-01-12'), goalForWeek(apres, '2025-12-29')]).toEqual([5, 3, 2]);
+    // Même chose si un autre réglage part avant l’ouverture.
+    const d = compte(); const b = d.appareil();
+    await b.sync(surA);
+    d.ancienneVersion({ ...base, weeklyGoal: 5 });
+    await b.sync({ ...surA, restDuration: 150 });
+    expect(goalForWeek(d.reglages() as unknown as AppData, '2099-01-05')).toBe(5);
+  });
+});
+
+describe('épingles, chrono automatique et place du chrono : du téléphone vers le compte', () => {
+  beforeEach(() => localStorage.clear());
+  const anciens = () => {
+    localStorage.setItem('friends-pins', '["Total SBD"]');
+    localStorage.setItem('fitness-tracker-auto-rest', 'off');
+    localStorage.setItem('fitness-tracker-timer-corner', 'top-left');
+  };
+  it('les choix déjà faits sur ce téléphone rejoignent les données puis le compte à l’ouverture', async () => {
+    const c = compte(); const a = c.appareil();
+    await a.sync(base); anciens();
+    const apres = await a.ouvrir(base);
+    expect(apres).toMatchObject({ profilePins: ['Total SBD'], autoRest: false, timerCorner: 'top-left' });
+    await a.sync(apres);
+    expect(c.reglages()).toMatchObject({ profilePins: ['Total SBD'], autoRest: false, timerCorner: 'top-left' });
+    const envois = c.envois();
+    expect(await a.ouvrir(apres)).toBe(apres);
+    expect(c.envois()).toBe(envois);
+  });
+  it('une vieille valeur du téléphone ne passe jamais devant celle du compte', async () => {
+    const c = compte(); const a = c.appareil(), b = c.appareil();
+    await b.sync(base);
+    await a.sync({ ...base, profilePins: ['Dernier record'], autoRest: true, timerCorner: 'bottom-left' });
+    saveData(base); anciens();
+    const surB = await b.ouvrir(loadData());
+    const attendu = { profilePins: ['Dernier record'], autoRest: true, timerCorner: 'bottom-left' };
+    expect(surB).toMatchObject(attendu);
+    await b.sync(surB);
+    expect(c.reglages()).toMatchObject(attendu);
+  });
+  it('rien de choisi, ou valeur illisible : rien n’est ajouté', async () => {
+    const c = compte(); const a = c.appareil();
+    await a.sync(base);
+    localStorage.setItem('friends-pins', '{abîmé'); localStorage.setItem('fitness-tracker-timer-corner', 'milieu');
+    expect(await a.ouvrir(base)).toBe(base);
+  });
+  it('téléphone neuf : tout revient du compte', async () => {
+    const c = compte();
+    await c.appareil().sync({ ...base, profilePins: ['Total SBD'], autoRest: false, timerCorner: 'top-left' });
+    expect(await c.appareil().ouvrir(base)).toMatchObject({ profilePins: ['Total SBD'], autoRest: false, timerCorner: 'top-left' });
+  });
+});
+
+it('deload annulé : noté comme annulé, le compte ne remet pas l’ancien état ; la remise à zéro n’est pas touchée', async () => {
+  const c = compte(); const a = c.appareil();
+  const reporte: AppData = { ...base, deload: { dismissedUntil: '2026-12-30' } };
+  await a.sync(reporte);
+  const annule = { ...reporte, ...noteRemovals({ deload: undefined }) };
+  expect((await a.ouvrir(annule)).deload).toEqual({});
+  expect(c.reglages()).toMatchObject({ deload: {} });
+  expect(noteRemovals({ deload: undefined, sessions: [] }).deload).toBeUndefined();
 });

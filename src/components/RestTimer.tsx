@@ -1,3 +1,4 @@
+import { saveCorner, savedCorner, type Corner } from '@/lib/timerCorner';
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, forwardRef, useImperativeHandle, memo, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Timer, Plus, Check } from 'lucide-react';
@@ -18,24 +19,9 @@ interface RestTimerProps {
   docked?: boolean;
   /** Prévenu dans le même geste que le départ ou la fin du repos. Doit garder la même identité. */
   onRunningChange?: (running: boolean) => void;
-}
-
-// Where she's dragged the floating timer to — a UI preference, not training data, so it
-// lives in its own localStorage key rather than AppData (no export/backup implications).
-type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-const CORNER_STORAGE_KEY = 'fitness-tracker-timer-corner';
-const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
-
-function loadCorner(): Corner {
-  try {
-    const stored = localStorage.getItem(CORNER_STORAGE_KEY);
-    if ((CORNERS as string[]).includes(stored || '')) return stored as Corner;
-  } catch { /* localStorage unavailable (private browsing, etc.) */ }
-  return 'bottom-right';
-}
-
-function saveCorner(corner: Corner) {
-  try { localStorage.setItem(CORNER_STORAGE_KEY, corner); } catch { /* ignore */ }
+  /** Coin gardé dans les données ; absent : celui du téléphone. */
+  savedCorner?: Corner;
+  onCornerChange?: (corner: Corner) => void;
 }
 
 // En bas : au-dessus de la barre d'onglets (64px + son filet), qui s'agrandit de la zone de
@@ -92,7 +78,7 @@ export interface RestTimerHandle {
 // reps/weight field, every drag reorder...) — without this, each of those re-renders
 // this too, on top of its own internal 1s tick, doubling up main-thread work at
 // unpredictable moments and making the countdown more likely to stall/skip a step.
-const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSeconds = 90, slot, slotSeconds, docked, onRunningChange }, ref) => {
+const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSeconds = 90, slot, slotSeconds, docked, onRunningChange, savedCorner: chosenCorner, onCornerChange }, ref) => {
   const [seconds, setSeconds] = useState(defaultSeconds);
   const [isRunning, setRunning] = useState(false);
   const setIsRunning = useCallback((running: boolean) => { setRunning(running); onRunningChange?.(running); }, [onRunningChange]);
@@ -104,7 +90,9 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
   const [customOpen, setCustomOpen] = useState(false);
   const [customMin, setCustomMin] = useState('');
   const [customSec, setCustomSec] = useState('');
-  const [corner, setCorner] = useState<Corner>(loadCorner);
+  const [corner, setCorner] = useState<Corner>(() => chosenCorner ?? savedCorner() ?? 'bottom-right');
+  // Place reçue du compte, ou changée depuis un autre écran.
+  useEffect(() => { if (chosenCorner) setCorner(chosenCorner); }, [chosenCorner]);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const endAtRef = useRef<number | null>(null);
   const scheduledBeepRef = useRef<OscillatorNode[]>([]);
@@ -392,6 +380,7 @@ const RestTimer = memo(forwardRef<RestTimerHandle, RestTimerProps>(({ defaultSec
       flightFromRef.current = rect ?? null;
       setCorner(next);
       saveCorner(next);
+      onCornerChange?.(next);
     }
     // Pas de clic à neutraliser après un déplacement du panneau, contrairement à la bulle.
     if (expanded) dragStateRef.current = null;

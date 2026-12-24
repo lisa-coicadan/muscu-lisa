@@ -8,7 +8,7 @@ import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check
 import { Checkbox } from '@/components/ui/checkbox';
 import type { AppData } from '@/lib/types';
 import { clearStoredData, saveData } from '@/lib/storage';
-import { keepChoices } from '@/lib/keepChoices';
+import { keepOnImport } from '@/lib/keepChoices';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile, type ExportOutcome } from '@/lib/backupFile';
 import { eraseDeviceAndRestart, forgetSyncStates } from '@/lib/eraseDevice';
 import { addMissingFromCloud, countOf } from '@/lib/cloudSync/cloudData';
@@ -678,7 +678,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           {imported.sessions.length} séance{imported.sessions.length > 1 ? 's' : ''} et {imported.workoutTypes.length} type{imported.workoutTypes.length > 1 ? 's' : ''} de séance.
           Ce fichier remplacera les données de ce téléphone, puis celles de ton compte.
         </p>
-        <button type="button" className={primaryBtn} onClick={() => onRestore(keepChoices(imported, data))}>Remplacer par ce fichier</button>
+        <button type="button" className={primaryBtn} onClick={() => onRestore(keepOnImport(imported, data))}>Remplacer par ce fichier</button>
         <button type="button" className={linkBtn} onClick={() => { setImported(null); reset('account'); }}>Annuler</button>
       </Shell>
     );

@@ -83,6 +83,7 @@ import ExerciseMenu, { ExerciseMenuAction } from './ExerciseMenu';
 import ExerciseRow from './ExerciseRow';
 import SessionDock, { DockStepper } from './SessionDock';
 import SessionMenu from './SessionMenu';
+import type { Corner } from '@/lib/timerCorner';
 import { cascadeOf, loadAutoRest, saveAutoRest, stepField, weightStepOf } from '@/lib/sessionDock';
 import PlateCalculator, { PlateTarget } from './PlateCalculator';
 import { repsUnit } from '@/lib/timedExercise';
@@ -282,8 +283,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   // Baissée au début de chaque séance : on la remonte quand on veut s'en servir.
   const [dockOpen, setDockOpen] = useState(false);
   useEffect(() => { if (mode === 'select') setDockOpen(false); }, [mode]);
-  const [autoRest, setAutoRestState] = useState(loadAutoRest);
-  const setAutoRest = (on: boolean) => { setAutoRestState(on); saveAutoRest(on); };
+  const [autoRest, setAutoRestState] = useState(() => data.autoRest ?? loadAutoRest());
+  // Réglage reçu du compte.
+  useEffect(() => { if (data.autoRest !== undefined) setAutoRestState(data.autoRest); }, [data.autoRest]);
+  const setAutoRest = (on: boolean) => { setAutoRestState(on); saveAutoRest(on); onUpdateData({ autoRest: on }); };
+  const saveTimerCorner = useCallback((timerCorner: Corner) => onUpdateData({ timerCorner }), [onUpdateData]);
   const [restSlot, setRestSlot] = useState<HTMLElement | null>(null);
   // Un repos décompte : « Série en cours » l'affiche en grand, avec le RPE de la série faite.
   const [resting, setResting] = useState(false);
@@ -2993,7 +2997,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           } : undefined}
         />
         {/* Même `key` qu'en séance : ouvrir l'historique ne coupe pas le repos en cours. */}
-        {selectedType && <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} onRunningChange={onRestChange} />}
+        {selectedType && <RestTimer key="rest" savedCorner={data.timerCorner} onCornerChange={saveTimerCorner} ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} onRunningChange={onRestChange} />}
         {selectedType && cardioTimers}
       </>
     );
@@ -3266,7 +3270,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
             only={settingsOnly}
             onClose={() => { setMode('select'); setSettingsOnly(undefined); }}
           />
-          {selectedType && <RestTimer ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} />}
+          {selectedType && <RestTimer savedCorner={data.timerCorner} onCornerChange={saveTimerCorner} ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} />}
         </>
       )}
       </>
@@ -5113,7 +5117,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     <UndoToast open={!!programUndo} message="Programme modifié" onUndo={undoProgram} />
     {renderMissedDialog()}
     {mode === 'recap' && (
-      <RestTimer key="rest" ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} slot={restSlot} slotSeconds={dockRest} docked={dockOpen && !!dock} onRunningChange={onRestChange} />
+      <RestTimer key="rest" savedCorner={data.timerCorner} onCornerChange={saveTimerCorner} ref={restTimerRef} defaultSeconds={restSecondsFor(openIsForce.current)} slot={restSlot} slotSeconds={dockRest} docked={dockOpen && !!dock} onRunningChange={onRestChange} />
     )}
     {mode === 'recap' && cardioTimers}
     {dock}

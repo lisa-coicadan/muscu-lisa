@@ -1,4 +1,5 @@
 // Objectif muscu « à date » : changer l'objectif ne réécrit pas les semaines passées.
+import { todayIso } from './today';
 import type { AppData } from './types';
 
 type Entry = NonNullable<AppData['weeklyGoalHistory']>[number];
@@ -22,4 +23,13 @@ export function withGoalHistory(prev: AppData, partial: Partial<AppData>, today:
 export function goalForWeek(data: Pick<AppData, 'weeklyGoal' | 'weeklyGoalHistory'>, weekMonday: string): number {
   const entry = [...(data.weeklyGoalHistory ?? [])].reverse().find(h => h.from <= weekMonday);
   return entry?.goal ?? data.weeklyGoal;
+}
+
+/** Historique retrouvé d'un côté et objectif venu de l'autre : l'objectif actuel compte dès la semaine en cours. */
+export function alignGoalHistory<T extends { weeklyGoal?: unknown; weeklyGoalHistory?: unknown }>(data: T, today = todayIso()): T {
+  const history = data.weeklyGoalHistory as Entry[] | undefined;
+  const goal = data.weeklyGoal;
+  if (!history?.length || typeof goal !== 'number' || history[history.length - 1].goal === goal) return data;
+  const from = monday(today);
+  return { ...data, weeklyGoalHistory: [...history.filter(h => h.from < from), { from, goal }] };
 }
