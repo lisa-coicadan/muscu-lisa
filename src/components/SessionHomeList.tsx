@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { PlannedSession, SessionLog, WorkoutType } from '@/lib/types';
 import { exerciseRows, lastDoneLabel, nextLogicalType } from '@/lib/sessionHome';
+import DeloadBadge from './DeloadBadge';
 import { formatCardioDistance, formatCardioDuration } from '@/lib/cardio';
 
 interface Props {
@@ -38,15 +39,15 @@ const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, delo
   const openId = choice?.key === key ? choice.id : initial;
   const toggle = (id: string) => setChoice({ key, id: openId === id ? null : id });
 
-  const row = (id: string, color: string, name: string, detail: string, chip?: string, warning?: boolean) => (
+  const row = (id: string, color: string, name: string, detail: string, chip?: string, deload?: boolean) => (
     <button
       onClick={() => toggle(id)}
       aria-expanded={false}
-      className={`glass-card w-full flex items-center gap-3 px-3.5 py-3 min-h-[62px] text-left ${press} ${warning ? 'border-warning/40 bg-warning/5' : ''}`}
+      className={`glass-card w-full flex items-center gap-3 px-3.5 py-3 min-h-[62px] text-left ${press} ${deload ? 'border-warning/40 bg-warning/5' : ''}`}
     >
       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: `hsl(${color})` }} />
       <span className="flex-1 min-w-0">
-        <span className="block text-foreground font-semibold">{name}</span>
+        <span className="flex flex-wrap items-center gap-x-2 text-foreground font-semibold">{name}{deload && <DeloadBadge />}</span>
         <span className="block text-xs text-muted-foreground truncate">{detail}</span>
       </span>
       {chip && <span className={chipClass} style={{ color: `hsl(${color})`, backgroundColor: `hsl(${color} / 0.12)` }}>{chip}</span>}
@@ -54,11 +55,11 @@ const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, delo
     </button>
   );
 
-  const card = (id: string, color: string, name: string, meta: string, chip: string | undefined, children: React.ReactNode, extra = '') => (
+  const card = (id: string, color: string, name: string, meta: string, chip: string | undefined, children: React.ReactNode, extra = '', deload = false) => (
     <div className={`glass-card p-4 ${extra}`} style={{ backgroundImage: `linear-gradient(165deg, hsl(${color} / 0.18), transparent 62%)` }}>
       <button onClick={() => toggle(id)} aria-expanded className="block w-full text-left min-h-[44px] mb-2">
         {chip && <span className={`${chipClass} inline-block mb-2`} style={{ color: `hsl(${color})`, backgroundColor: `hsl(${color} / 0.14)` }}>{chip}</span>}
-        <span className="block text-2xl font-bold tracking-tight text-foreground">{name}</span>
+        <span className="block text-2xl font-bold tracking-tight text-foreground">{name}{deload && <DeloadBadge className="ml-2" />}</span>
         <span className="block text-xs text-muted-foreground mt-0.5">{meta}</span>
       </button>
       {children}
@@ -102,10 +103,10 @@ const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, delo
             )}
             {!open
               ? row(type.id, type.color, type.name, type.exercises.map(e => e.name).join(' · '),
-                  isDeload ? 'Deload' : isPlanned ? 'Prévue' : isNext ? 'À faire' : undefined, isDeload)
+                  isPlanned ? 'Prévue' : isNext ? 'À faire' : undefined, isDeload)
               : card(type.id, type.color, type.name,
                   `${count} exercice${count > 1 ? 's' : ''} · ${lastDoneLabel(sessions, type.id, today)}`,
-                  isDeload ? 'Deload' : isPlanned ? "Prévue aujourd'hui" : isNext ? 'À faire ensuite' : undefined,
+                  isPlanned ? "Prévue aujourd'hui" : isNext ? 'À faire ensuite' : undefined,
                   <>
                     <ul>
                       {exerciseRows(type.exercises).map(line => (
@@ -119,7 +120,7 @@ const SessionHomeList = ({ types, sessions, plannedToday, pastDate, simple, delo
                       <Check size={14} /> Démarrer la séance
                     </button>
                   </>,
-                  isDeload ? 'border-warning/40' : isTestMax ? 'border-2 border-warning/50' : '')}
+                  isDeload ? 'border-warning/40' : isTestMax ? 'border-2 border-warning/50' : '', isDeload)}
           </div>
         );
       })}

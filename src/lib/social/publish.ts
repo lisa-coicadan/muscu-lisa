@@ -68,7 +68,8 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
   const sets = session.sets.filter(done);
   const earlier = sessionsBefore(data.sessions, session);
   // Une séance libre ne se compare à aucune autre : seulement exercice par exercice.
-  const previous = isFreeSession(session) ? undefined : earlier.find((s) => s.workoutTypeId === session.workoutTypeId);
+  // Allégée par un deload non plus : elle paraîtrait en baisse alors que c'est voulu.
+  const previous = isFreeSession(session) || session.isDeload ? undefined : earlier.find((s) => s.workoutTypeId === session.workoutTypeId);
   const template = data.workoutTypes.flatMap((w) => w.exercises);
   const pcts: number[] = [];
   const missing = skippedWork(session);
@@ -94,7 +95,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     // Sur une autre machine que d'habitude : ni record, ni pourcentage.
     if (best && !best.otherMachine) {
       const key = comparisonKey(best);
-      const before = isFreeSession(session)
+      const before = session.isDeload ? undefined : isFreeSession(session)
         ? bestSuccessfulSet((lastTimeFor(earlier, best, data.workoutTypes)?.sets ?? []).filter((s) => done(s) && s.weight > 0 && sameExercise(s, best)), e1rm)
         : previous && bestOf(previous.sets, key);
       if (before) { item.pct = pctBetween(e1rm(best), e1rm(before)); pcts.push(item.pct); }
@@ -138,6 +139,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     record,
     compare,
     skipped: missing.exercises.length || undefined,
+    ...(session.isDeload ? { deload: true } : {}),
     ...(session.cardio?.length ? { cardio: session.cardio.map(({ machine, customLabel, durationMinutes, distanceKm, level }) => ({ machine, customLabel, durationMinutes, distanceKm, level })) } : {}),
     ...(Object.keys(muscles).length ? { muscles, female: data.gender === 'F' } : {}),
     blocks,

@@ -41,19 +41,15 @@ describe('Carte deload de Séance', () => {
     expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
   });
 
-  it('se déplie, demande de choisir son deload, et garde ce choix au départ', () => {
+  it('se déplie sur le choix conseillé, et garde le choix fait au départ', () => {
     show(DeloadCard, { sessions: weeks(7) });
     const head = screen.getByRole('button', { name: /Conseillée cette semaine/ });
     expect(head).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(head);
     expect(head).toHaveAttribute('aria-expanded', 'true');
-    // Rien n'est choisi d'avance : impossible de commencer sans les deux choix.
-    const start = screen.getByRole('button', { name: 'Commencer le deload' });
-    expect(start).toBeDisabled();
-    click('Les deux');
-    expect(start).toBeDisabled();
-    click('Nettement moins');
-    expect(start).toBeEnabled();
+    // Le choix conseillé est déjà fait, et reste modifiable.
+    expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Nettement moins' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('2 × 55 kg')).toBeInTheDocument();
     click('Charges');
     click('Un peu moins');
@@ -104,11 +100,14 @@ describe('Page Semaine de deload', () => {
     expect(screen.queryByText(/Dernière séance en deload/)).not.toBeInTheDocument();
   });
 
-  it('« Fatigue » est écrit une seule fois, sur la dernière barre jaune ; rien sans séance fatiguée', () => {
+  it('« Fatigue » est écrit sur chaque barre jaune ; rien sans séance fatiguée', () => {
     const { container, unmount } = show(DeloadPage, { sessions: [done(1), done(2, { feeling: 1 }), done(3, { feeling: 2 }), done(4), done(5)] });
-    expect([...container.querySelectorAll('.deload-dots i')].map(b => [b.className, b.textContent])).toEqual([['', ''], ['', ''], ['weak', ''], ['weak', 'Fatigue'], ['', '']]);
+    expect([...container.querySelectorAll('.deload-dots i')].map(b => [b.className, b.textContent])).toEqual([['', ''], ['', ''], ['weak', 'Fatigue'], ['weak', 'Fatigue'], ['', '']]);
+    expect(screen.getByText('Tes 5 dernières séances')).toBeInTheDocument();
     unmount();
     show(DeloadPage, { sessions: weeks(4) });
+    expect(screen.getByText('RPE moyen sur 2 semaines')).toBeInTheDocument();
+    expect(screen.queryByText(/Zone jaune/)).not.toBeInTheDocument();
     expect(screen.queryByText('Fatigue')).not.toBeInTheDocument();
   });
 
@@ -123,25 +122,24 @@ describe('Page Semaine de deload', () => {
     show(DeloadPage, { sessions: weeks(4) });
     click('Commencer maintenant');
     expect(current.deload?.active).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Commencer le deload' })).toBeDisabled();
+    click('Charges');
     click('Annuler');
     expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
     click('Commencer maintenant');
+    // Un choix abandonné n'est pas gardé : on repart du conseil.
+    expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
     click('Séries');
     click('Un peu moins');
     click('Commencer le deload');
     expect(current.deload?.active).toMatchObject({ type: 'volume', intensity: 'light' });
   });
 
-  it('conseillée : le choix est aussi obligatoire', () => {
+  it('conseillée : montre d’abord le choix, déjà fait sur « Les deux » et « Nettement moins »', () => {
     show(DeloadPage, { sessions: weeks(7) });
     click('Commencer le deload');
     expect(current.deload?.active).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Commencer le deload' })).toBeDisabled();
-    click('Charges');
-    click('Nettement moins');
     click('Commencer le deload');
-    expect(current.deload?.active).toMatchObject({ type: 'charges', intensity: 'medium' });
+    expect(current.deload?.active).toMatchObject({ type: 'both', intensity: 'medium' });
   });
 
   it('en cours : les séances faites et restantes, réglable, puis arrêté', () => {
