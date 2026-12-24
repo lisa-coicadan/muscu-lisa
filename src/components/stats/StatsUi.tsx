@@ -152,7 +152,9 @@ export function roundTicks(min: number, max: number, steps = [1, 2, 5, 10, 20, 2
   return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
 }
 
-export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue', domain }: {
+export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue', domain, baseline }: {
+  /** Courbe : valeur repère, en trait plein, avec un fond vert au-dessus et rouge en dessous. */
+  baseline?: number;
   /** Courbe : premier et dernier jour de l'axe, quand plusieurs courbes partagent la même timeline. */
   domain?: [string, string];
   lineTone?: Tone;
@@ -198,7 +200,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
     <div className="flex gap-1">
       {ticks.length > 0 && (
         <div aria-hidden data-testid="ordonnees" className="relative h-28 w-6 shrink-0 text-right text-[9px] tabular-nums text-muted-foreground">
-          {marks.map(m => <span key={m.at} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${y(m.at)}%` }}>{m.label}</span>)}
+          {marks.map(m => <span key={m.at} className={`absolute right-0 -translate-y-1/2 whitespace-nowrap ${m.at === baseline ? 'text-[11px] font-bold text-foreground' : ''}`} style={{ top: `${y(m.at)}%` }}>{m.label}</span>)}
         </div>
       )}
       <div className="min-w-0 flex-1 px-2">
@@ -206,7 +208,14 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
           onPointerMove={scrub}>
           {kind === 'line' && (
             <svg aria-hidden className="absolute inset-x-0 top-0 h-28 w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-              {ticks.map(t => (
+              {baseline !== undefined && (
+                <>
+                  <rect x={0} width={100} y={0} height={y(baseline)} fill={color('success', 0.07)} />
+                  <rect x={0} width={100} y={y(baseline)} height={100 - y(baseline)} fill={color('danger', 0.07)} />
+                  <line data-testid="repere" x1={0} x2={100} y1={y(baseline)} y2={y(baseline)} stroke={color('neutral', 0.75)} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                </>
+              )}
+              {ticks.filter(t => t !== baseline).map(t => (
                 <line key={t} x1={0} x2={100} y1={y(t)} y2={y(t)} stroke={color('muted', 0.22)} strokeWidth={1} strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
               ))}
               {data.map((d, i) => d.mark && (

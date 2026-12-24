@@ -270,14 +270,19 @@ describe('Stats — résumé et onglets', () => {
     const push = screen.getByRole('button', { name: /^Push force/ });
     const abs = screen.getByRole('button', { name: /^Abdos/ });
     expect(push).toHaveTextContent('+10');
+    // Tout est fermé au départ, la séance la plus récente en premier.
+    expect(push).toHaveAttribute('aria-expanded', 'false');
+    expect(push.compareDocumentPosition(abs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(push);
     expect(push).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('repere')).toBeInTheDocument();
     expect(abs).toHaveTextContent('1 séance');
     // La première n'a rien à quoi se comparer.
     expect(screen.getAllByRole('button', { name: / : .* kg/ })).toHaveLength(2);
     expect(screen.getByRole('button', { name: /\+10.*À plat$/ })).toBeInTheDocument();
     expect(screen.getAllByTestId('nouveau-programme')).toHaveLength(1);
-    expect(screen.getByText(/\+10.*par rapport à ton habitude/)).toBeInTheDocument();
-    expect(screen.getByRole('list', { name: /Exercice par exercice/ })).toHaveTextContent(/Squat.*1.000 → 1.100 kg/);
+    expect(screen.getByText(/^10.*de plus que d'habitude$/)).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /^Squat/ })).toHaveTextContent(/^Squat1.0001.100$/);
     fireEvent.click(abs);
     expect(push).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByText(/Refais les mêmes exercices/)).toBeInTheDocument();
@@ -289,6 +294,8 @@ describe('Stats — résumé et onglets', () => {
     demoStats();
     openTab('Volume');
     pick('Tout');
+    // Tout est fermé au départ : on ouvre la première ligne.
+    fireEvent.click(document.querySelector('li > button[aria-expanded="false"]')!);
     fireEvent.click(screen.getAllByRole('button', { name: / : .* kg/ })[0]);
     fireEvent.click(screen.getAllByRole('button', { name: 'Voir ›' })[0]);
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();

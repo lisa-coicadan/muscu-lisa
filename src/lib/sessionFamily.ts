@@ -105,6 +105,8 @@ export type SessionPoint = {
   /** Écart avec l'habitude en %, sur les exercices déjà faits. null : rien à comparer. */
   change: number | null;
   exercises: ExerciseChange[];
+  /** Exercices jamais faits avant dans ce type de séance : pas comparés. */
+  firstTimes: string[];
 };
 export type SessionLine = { key: string; label: string; points: SessionPoint[] };
 
@@ -137,16 +139,17 @@ function compareToUsual(sessions: SessionLog[], bodyWeightAt: (date: string) => 
   const past = new Map<string, number[]>();
   return sessions.map(s => {
     const exercises: ExerciseChange[] = [];
+    const firstTimes: string[] = [];
     exerciseTonnages(s, bodyWeightAt(s.date)).forEach(({ id, name, kg }) => {
       const times = past.get(id) ?? [];
       if (times.length) {
         const recent = times.slice(-USUAL_TIMES);
         exercises.push({ name, now: kg, usual: recent.reduce((a, b) => a + b, 0) / recent.length });
-      }
+      } else firstTimes.push(name);
       past.set(id, [...times, kg]);
     });
     const now = exercises.reduce((a, e) => a + e.now, 0), usual = exercises.reduce((a, e) => a + e.usual, 0);
-    return { exercises, change: usual > 0 ? Math.round((now / usual - 1) * 100) : null };
+    return { exercises, firstTimes, change: usual > 0 ? Math.round((now / usual - 1) * 100) : null };
   });
 }
 

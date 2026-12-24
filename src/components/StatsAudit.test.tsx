@@ -189,7 +189,7 @@ describe('Volume : matériel différent', () => {
     openTab('Volume');
     expect(screen.queryByText(/Matériel différent/)).not.toBeInTheDocument();
     // Smith et barre sont deux exercices : rien à comparer, sans message d'alerte.
-    expect(screen.getByText('non comparable')).toBeInTheDocument();
+    expect(screen.getByText('2 séances, exercices différents')).toBeInTheDocument();
   });
 });
 
