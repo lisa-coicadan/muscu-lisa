@@ -92,6 +92,12 @@ describe('Page Semaine de deload', () => {
     expect(screen.queryByRole('button', { name: 'Commencer le deload' })).not.toBeInTheDocument();
   });
 
+  it('dit depuis quand les semaines sont comptées, pas la date d’une vieille séance allégée', () => {
+    show(DeloadPage, { sessions: [...weeks(3), done(140, { isDeload: true })], deload: { lastDeloadCompletedAt: '2026-11-20' } });
+    expect(screen.getByText('Semaines comptées depuis le 20 novembre')).toBeInTheDocument();
+    expect(screen.queryByText(/Dernière séance en deload/)).not.toBeInTheDocument();
+  });
+
   it('conseillée, repoussée : annonce la date choisie', () => {
     show(DeloadPage, { sessions: weeks(7) });
     expect(screen.getByText("C'est le moment de ton deload")).toBeInTheDocument();

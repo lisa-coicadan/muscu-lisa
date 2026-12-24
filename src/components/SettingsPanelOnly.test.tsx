@@ -26,6 +26,9 @@ describe('réglages en une seule section', () => {
     expect(screen.getByRole('heading', { name: 'Mon programme' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.getByText('Profil')).not.toBeVisible();
+    // Le deload fait partie du programme, plus des réglages avancés.
+    expect(screen.getAllByText('Semaine de deload')).toHaveLength(1);
+    expect(screen.getByText('Semaine de deload')).toBeVisible();
   });
 
   it('ouvert sur une page précise : elle s’affiche, et sa flèche referme tout', async () => {
