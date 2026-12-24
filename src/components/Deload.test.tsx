@@ -50,7 +50,7 @@ describe('Carte deload de Séance', () => {
     // Le choix conseillé est déjà fait, et reste modifiable.
     expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Nettement moins' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('2 × 55 kg')).toBeInTheDocument();
+    expect(screen.getByText('2 × 52,5 kg')).toBeInTheDocument();
     click('Charges');
     click('Un peu moins');
     expect(screen.getByText('4 × 55 kg')).toBeInTheDocument();
