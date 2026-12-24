@@ -282,7 +282,8 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.getByRole('button', { name: /\+10.*À plat$/ })).toBeInTheDocument();
     expect(screen.getAllByTestId('nouveau-programme')).toHaveLength(1);
     expect(screen.getByText(/^10.*de plus que d'habitude$/)).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /^Squat/ })).toHaveTextContent(/^Squat1.0001.100$/);
+    expect(screen.getByRole('row', { name: /^Squat/ })).toHaveTextContent(/^Squat1.000 kg1.100 kg$/);
+    expect(screen.getByRole('columnheader', { name: 'Moy. 2 dernières' })).toBeInTheDocument();
     fireEvent.click(abs);
     expect(push).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByText(/Refais les mêmes exercices/)).toBeInTheDocument();

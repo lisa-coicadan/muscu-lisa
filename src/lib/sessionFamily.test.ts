@@ -110,7 +110,7 @@ describe('écart avec l\'habitude, sur les mêmes exercices', () => {
     ]);
     expect(first).toMatchObject({ change: null, exercises: [] });
     expect(second.change).toBe(10);
-    expect(second.exercises).toEqual([{ name: 'RDL', now: 1100, usual: 1000 }]);
+    expect(second.exercises).toEqual([{ name: 'RDL', now: 1100, usual: 1000, times: 1 }]);
     expect(second.firstTimes).toEqual(['Leg curl']);
   });
 
@@ -124,6 +124,12 @@ describe('écart avec l\'habitude, sur les mêmes exercices', () => {
     expect(points([
       s('2026-11-08', 'Push', 'p', { id: 'soir', startTime: 2, sets: [{ ...b, equipment: 'barre' }] }), s('2026-11-08', 'Push', 'p', { id: 'matin', startTime: 1, sets: [a] }),
     ]).map(p => p.change)).toEqual([null, 10]);
+  });
+
+  it('deux types le même jour : le dernier fait en premier', () => {
+    expect(sessionLines({ ...DEFAULT_APP_DATA, workoutTypes: [], sessions: [
+      s('2026-11-01', 'Push', 'p'), s('2026-11-08', 'Push', 'p', { startTime: 1 }), s('2026-11-08', 'Pull', 'p', { startTime: 2 }),
+    ] }).map(l => l.label)).toEqual(['Pull', 'Push']);
   });
 
   it('un deload ne compte pas dans l\'habitude', () => {
