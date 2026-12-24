@@ -33,9 +33,15 @@ describe('onglet Moi : icône de profil', () => {
     const onChange = setup({ icon: 'bear' });
     openPopup();
     fireEvent.click(screen.getByRole('radio', { name: 'Initiale Rouge' }));
-    expect(onChange).toHaveBeenCalledWith({ profileIcon: undefined });
+    expect(onChange).toHaveBeenCalledWith({ profileIcon: '' });
     expect(onChange).toHaveBeenCalledWith({ profileColor: 'red' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('après un retour à l\'initiale, sa couleur est bien cochée dans le choix', () => {
+    setup({ icon: '', color: 'red' });
+    openPopup();
+    expect(screen.getByRole('radio', { name: 'Initiale Rouge' })).toBeChecked();
   });
 
   it('la croix et Échap ferment sans rien changer', async () => {

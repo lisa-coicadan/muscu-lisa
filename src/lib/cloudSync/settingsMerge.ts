@@ -1,3 +1,4 @@
+import { NEVER_REMOVED } from '../keepChoices';
 import { fingerprint } from './fingerprint';
 
 // Réglages modifiés sur deux appareils : on envoie seulement ce que CE téléphone a changé depuis son dernier envoi,
@@ -60,14 +61,15 @@ export function mergeSettings(local: Settings, cloud: Settings, base: SettingsBa
   const out: Settings = {};
   for (const k of new Set([...Object.keys(cloud), ...Object.keys(local)])) {
     const mine = local[k], theirs = cloud[k], before = base[k];
-    if (mine === undefined) { if (!before) out[k] = theirs; continue; }
+    const lost = (NEVER_REMOVED as readonly string[]).includes(k); // absent d'un côté : une perte, jamais une suppression
+    if (mine === undefined) { if (!before || lost) out[k] = theirs; continue; }
     if (k === CHOICES && isMap(mine)) {
       // Repère d'une ancienne version, sans détail par nom : si rien n'a changé ici, le compte gagne en cas de désaccord.
       const known = before?.items ?? (before?.fp === fingerprint(mine) ? fingerprints(mine) : {});
       out[k] = mergeChoices(mine, isMap(theirs) ? theirs : {}, known);
       continue;
     }
-    if (before?.fp === fingerprint(mine)) { if (theirs !== undefined) out[k] = theirs; continue; }
+    if (before?.fp === fingerprint(mine)) { if (theirs !== undefined) out[k] = theirs; else if (lost) out[k] = mine; continue; }
     out[k] = LISTS.includes(k) && Array.isArray(mine) && Array.isArray(theirs) ? (k === 'bodyWeightLogs' ? mergeWeighIns : mergeList)(mine, theirs, before?.items ?? {}) : mine;
   }
   return out;

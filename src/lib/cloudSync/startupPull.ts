@@ -1,5 +1,5 @@
 import type { AppData } from '../types';
-import { keepMuscleChoices } from '../muscleChoices';
+import { keepChoices } from '../keepChoices';
 import type { SyncResult } from './engine';
 import { fingerprint } from './fingerprint';
 import { computePlan, guardTripped, hasContent, settingsData, SETTINGS_EXCLUDED_KEYS } from './plan';
@@ -112,10 +112,10 @@ export async function pullFromAccount(deps: PullDeps): Promise<PullOutcome> {
   const missing = localIds.filter((id) => !cloudIds.has(id)).length;
   if (guardTripped(missing, localIds.length, countOf(cloud))) return skip('would-lose');
 
-  // Les classements d'exercices que le compte n'a plus restent sur le téléphone ; l'état noté est alors celui du
+  // Les classements d'exercices et l'icône de profil que le compte n'a plus restent sur le téléphone ; l'état noté est alors celui du
   // compte, pour que le prochain envoi les y remette.
   const fromCloud = mergeFromCloud(local, cloud);
-  const merged = keepMuscleChoices(fromCloud, local);
+  const merged = keepChoices(fromCloud, local);
   const kept = merged !== fromCloud;
   const cloudSettings = settingsData(fromCloud);
   if (contentFingerprint(merged) === contentFingerprint(local)) {
