@@ -336,7 +336,7 @@ describe('getDeloadPreview', () => {
 
   it('deux exercices avant et après, puis le 5/3/1', () => {
     expect(getDeloadPreview(data({ workoutTypes }), 'both', 'medium')).toEqual([
-      { name: 'Développé couché', before: '4 × 60', after: '2 × 55 kg' },
+      { name: 'Développé couché', before: '4 × 60', after: '2 × 52,5 kg' },
       { name: 'Pompes', before: '3', after: '2 séries' },
       { name: 'Squat 5/3/1', after: 'sa semaine 4' },
     ]);
@@ -356,7 +356,9 @@ describe('applyDeloadToWeight', () => {
     expect(applyDeloadToWeight(100, 'charges', 'light')).toBe(92.5); // 92 -> nearest 2.5
     expect(applyDeloadToWeight(100, 'charges', 'medium')).toBe(87.5); // 88 -> nearest 2.5
     expect(applyDeloadToWeight(100, 'both', 'light')).toBe(95); // 95 already on the grid
-    expect(applyDeloadToWeight(100, 'both', 'medium')).toBe(92.5); // 92 -> nearest 2.5
+    expect(applyDeloadToWeight(100, 'both', 'medium')).toBe(87.5); // 88 -> nearest 2.5
+    expect(applyDeloadToWeight(40, 'both', 'medium')).toBe(35); // demande de Lisa : 40 kg -> 35 kg
+    expect(applyDeloadToWeight(40, 'both', 'light')).toBe(38);
   });
 
   it('leaves weight untouched for a volume-only deload', () => {
@@ -384,8 +386,8 @@ describe('applyDeloadToTrainingMax', () => {
     expect(applyDeloadToTrainingMax(100, 'volume', 'medium')).toBe(100);
   });
 
-  it('reduces by the "both" fraction (a smaller cut than charges-only)', () => {
-    expect(applyDeloadToTrainingMax(100, 'both', 'medium')).toBe(92.5); // 100*(1-0.08)=92
+  it('reduces by the "both" fraction', () => {
+    expect(applyDeloadToTrainingMax(100, 'both', 'medium')).toBe(87.5); // 100*(1-0.12)=88
   });
 
   it('reduces by the light-intensity fraction', () => {
