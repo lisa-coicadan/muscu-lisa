@@ -59,7 +59,7 @@ What an app like Hevy or Strong can't credibly offer, and what keeps Lisa buildi
 ## Evidence on Hand
 
 - `README.md` — a real, maintained case-study writeup of the product's purpose, feature set, and build history since March 2026.
-- `screenshots/` — real product screenshots on disk (`calendar.png`, `squat-cycle.png`, `session-complete.png`, `supersets-config.png`, `stats-volume-rpe.png`, `stats-records.png`), usable as genuine evidence, not placeholders.
+- `docs/captures-readme/` — real product screenshots on disk (`calendar.png`, `squat-cycle.png`, `session-complete.png`, `supersets-config.png`, `stats-volume-rpe.png`, `stats-records.png`), usable as genuine evidence, not placeholders.
 - No testimonials, case studies, press, or third-party proof exist, and none should be fabricated — this is a personal/small-circle tool, not a marketed product.
 
 ## Product Principles

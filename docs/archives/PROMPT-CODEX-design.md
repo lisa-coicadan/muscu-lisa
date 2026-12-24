@@ -18,7 +18,7 @@ MODE BRAINSTORM : tu ne modifies AUCUN fichier et tu ne lances aucune commande q
 3. Propose un classement par impact visuel pour un nouvel utilisateur, et par risque (ce qui touche la logique ou les données = risque élevé).
 4. Pose-moi des questions, une à la fois, pour que je tranche. Ne décide pas à ma place.
 
-Écris le résultat dans docs/BRAINSTORM-DESIGN.md (c'est le seul fichier que tu as le droit de créer). Parle-moi en français simple, je ne lis pas le code.
+Écris le résultat dans docs/idees/BRAINSTORM-DESIGN.md (c'est le seul fichier que tu as le droit de créer). Parle-moi en français simple, je ne lis pas le code.
 ```
 
 ---
@@ -26,7 +26,7 @@ MODE BRAINSTORM : tu ne modifies AUCUN fichier et tu ne lances aucune commande q
 ## Prompt 2 : réaliser UN écran validé (à répéter écran par écran)
 
 ```
-Lis AGENTS.md et docs/BRAINSTORM-DESIGN.md. Je valide ces choix pour l'écran « <NOM DE L'ÉCRAN> » : <COLLE ICI TES CHOIX>.
+Lis AGENTS.md et docs/idees/BRAINSTORM-DESIGN.md. Je valide ces choix pour l'écran « <NOM DE L'ÉCRAN> » : <COLLE ICI TES CHOIX>.
 
 Règles : modifie uniquement <FICHIERS DE CET ÉCRAN>, rien d'autre. Crée une branche locale codex/<nom-ecran>. Ne touche à aucun fichier interdit de AGENTS.md. Ne supprime aucun bouton fonctionnel. Zones de clic 44 px minimum.
 
@@ -36,7 +36,7 @@ Quand tu as fini : lance `npx tsc -p tsconfig.app.json --noEmit` et `npm test`, 
 ---
 
 ## Comment l'utiliser (résumé)
-1. Brainstorm d'abord : Codex lit, te questionne, tu réponds. Tu obtiens `docs/BRAINSTORM-DESIGN.md`.
+1. Brainstorm d'abord : Codex lit, te questionne, tu réponds. Tu obtiens `docs/idees/BRAINSTORM-DESIGN.md`.
 2. Tu choisis les 4 ou 5 écrans prioritaires. Un écran = une session Codex = une branche `codex/...`.
 3. Tu regardes le résultat dans « Muscu DEV » (`git push` à faire plus tard avec Claude, ou toi : `git push origin codex/<nom>:dev`).
 4. Tu dis « validé » à Claude quand il reviendra, pour enregistrer la validation (hook dev-gate).

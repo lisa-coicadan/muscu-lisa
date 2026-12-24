@@ -2,7 +2,7 @@
 
 ## Cadre de cette lecture
 
-Analyse en lecture seule du code actuel des écrans, complétée par quelques captures déjà présentes dans `screenshots/`. Je n’ai lancé ni l’application ni de vérification automatisée ; je ne peux donc pas confirmer le rendu actuel sur un iPhone. Les captures semblent provenir d’une version plus ancienne : elles affichent notamment des libellés anglais et des couleurs différentes. Je les considère comme des archives, pas comme une représentation fiable de l’interface actuelle.
+Analyse en lecture seule du code actuel des écrans, complétée par quelques captures déjà présentes dans `docs/captures-readme/`. Je n’ai lancé ni l’application ni de vérification automatisée ; je ne peux donc pas confirmer le rendu actuel sur un iPhone. Les captures semblent provenir d’une version plus ancienne : elles affichent notamment des libellés anglais et des couleurs différentes. Je les considère comme des archives, pas comme une représentation fiable de l’interface actuelle.
 
 Le fichier `.claude/skills/frontend-design/SKILL.md` existe mais est vide. J’ai appliqué les principes lisibles des deux autres guides : clarifier le chemin principal, garder une densité adaptée à une app d’action, révéler les options avancées au bon moment, utiliser des commandes tactiles confortables et donner un retour immédiat. La palette sombre cyan / violet / magenta reste une contrainte fixe.
 

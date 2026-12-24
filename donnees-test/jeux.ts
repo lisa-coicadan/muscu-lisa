@@ -1,4 +1,4 @@
-// Jeux de données FICTIFS pour l'environnement de test (voir SUIVI-TESTS.md).
+// Jeux de données FICTIFS pour l'environnement de test (voir docs/archives/SUIVI-TESTS.md).
 // Toutes les dates sont relatives au jour passé en paramètre : régénérer les fichiers le jour
 // du test garde les séances « prévues aujourd'hui », le rappel de pesée et le deload actifs.
 // Rien ici n'est embarqué dans l'application.

@@ -1,6 +1,6 @@
 # Fiches de test détaillées (référence)
 
-Ce fichier garde, pour chaque modification, les étapes complètes et le résultat attendu. **Tu n'as pas besoin de le lire** : le programme d'essai à suivre est dans `SUIVI-TESTS.md`. Les protections du projet (`.claude/hooks/test-journal` et `.claude/hooks/dev-gate`) lisent ce fichier pour savoir quelles modifications ont une fiche et quoi faire essayer avant un envoi vers `main`.
+Ce fichier garde, pour chaque modification, les étapes complètes et le résultat attendu. **Tu n'as pas besoin de le lire** : le programme d'essai à suivre est dans `docs/archives/SUIVI-TESTS.md`. Les protections du projet (`.claude/hooks/test-journal` et `.claude/hooks/dev-gate`) lisent ce fichier pour savoir quelles modifications ont une fiche et quoi faire essayer avant un envoi vers `main`.
 
 Dans les fiches, « Muscu TEST » veut dire « Muscu DEV » (`dev.muscu-lisa.fr`) et `01` à `07` sont les fichiers du dossier « Données de test Muscu » (fabriqués par `npx vite-node donnees-test/generer.ts`).
 

@@ -1,5 +1,5 @@
 // Vérifie que les jeux de données de donnees-test/ se chargent dans l'app et provoquent bien
-// les situations que SUIVI-TESTS.md demande de contrôler.
+// les situations que docs/archives/SUIVI-TESTS.md demande de contrôler.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fichiersDeTest, jeuAncienFormat, jeuCardioFinDeSeance, jeuCasLimites, jeuComplet, jeuDebut, jeuSeanceEnCours, jeuStatistiques } from '../../donnees-test/jeux';
 import { parseBackupFile } from './backupFile';

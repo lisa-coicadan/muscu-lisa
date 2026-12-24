@@ -52,14 +52,14 @@ Claude Code training/certification: **Claude Code in Action** — completed. **C
 
 | Lovable era (Mar–May 2026) | Claude Code era (Jul 2026–) |
 |---|---|
-| ![Squat-only 5/3/1, English UI, "Edit with Lovable" watermark](screenshots/squat-cycle.png) | ![5/3/1 generalized to any exercise, contextual RPE reminder, live timer](screenshots/active-session-rpe.png) |
-| ![Single squat PR](screenshots/stats-records.png) | ![Full PR board across every lift, theoretical vs. actual 1RM](screenshots/stats-force.png) |
+| ![Squat-only 5/3/1, English UI, "Edit with Lovable" watermark](docs/captures-readme/squat-cycle.png) | ![5/3/1 generalized to any exercise, contextual RPE reminder, live timer](docs/captures-readme/active-session-rpe.png) |
+| ![Single squat PR](docs/captures-readme/stats-records.png) | ![Full PR board across every lift, theoretical vs. actual 1RM](docs/captures-readme/stats-force.png) |
 
 ### More screens
 
 | Home | Session picker |
 |---|---|
-| ![Home screen](screenshots/home.png) | ![Session picker with training methods](screenshots/session-list.png) |
+| ![Home screen](docs/captures-readme/home.png) | ![Session picker with training methods](docs/captures-readme/session-list.png) |
 
 ---
 

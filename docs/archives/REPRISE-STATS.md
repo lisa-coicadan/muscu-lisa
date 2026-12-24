@@ -34,7 +34,7 @@
 - Pas de titres qui répètent l'onglet ni de textes inutiles.
 - Charges en blanc, hausse en vert, baisse en rouge, flèches plutôt que « hausse de / baisse de ».
 - Revenir d'une fiche ramène au même endroit.
-- Animations courtes (moins de 300 ms), selon `IDEES-UX.md`.
+- Animations courtes (moins de 300 ms), selon `docs/idees/IDEES-UX.md`.
 - Garder le look néon actuel.
 
 ## À essayer sur son iPhone
