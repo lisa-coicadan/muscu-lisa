@@ -7,6 +7,7 @@ import { generateDemoData } from '@/lib/demoData';
 import Onboarding from '@/components/Onboarding';
 import { opensKeyboard } from '@/lib/keyboardFocus';
 import BottomTabBar from '@/components/BottomTabBar';
+import { returnToTabBase } from '@/lib/tabReturn';
 import CalendarTab from '@/components/CalendarTab';
 import WorkoutTab from '@/components/WorkoutTab';
 import StatsTab from '@/components/StatsTab';
@@ -234,8 +235,17 @@ const Index = () => {
       {!keyboardOpen && (
         <BottomTabBar
           activeTab={activeTab}
-          // Retoucher l'onglet affiché remonte aussi en haut.
-          onTabChange={(tab) => { setReconnect(false); if (tab === activeTab) window.scrollTo(0, 0); setActiveTab(tab); }}
+          // Retoucher l'onglet affiché ramène à sa page de base, en haut.
+          onTabChange={(tab) => {
+            setReconnect(false);
+            if (tab === activeTab) {
+              returnToTabBase();
+              window.scrollTo(0, 0);
+              // Amis remet son fil où on l'avait laissé juste après la fermeture : on repasse derrière.
+              requestAnimationFrame(() => window.scrollTo(0, 0));
+            }
+            setActiveTab(tab);
+          }}
           sessionProgress={sessionProgress}
           withMe={withMe}
         />

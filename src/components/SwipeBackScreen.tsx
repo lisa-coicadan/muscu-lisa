@@ -1,7 +1,8 @@
-import { CSSProperties, ReactNode, useCallback } from 'react';
+import { CSSProperties, ReactNode, useCallback, useEffect, useRef } from 'react';
 import { useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { useRememberedScreen } from '@/hooks/useRememberedScreen';
 import { ScreenId, markRevealed, recallScreen } from '@/lib/screenMemory';
+import { registerPage } from '@/lib/tabReturn';
 import ScreenUnderlay from './ScreenUnderlay';
 
 interface SwipeBackScreenProps {
@@ -17,6 +18,8 @@ interface SwipeBackScreenProps {
   className?: string;
   /** Page déjà en plein écran fixe : elle ne doit pas être repositionnée pendant le glissement. */
   fixed?: boolean;
+  /** Onglet déjà affiché retouché : 'stay' = page de base (la séance en cours), fonction = à faire au lieu de fermer. */
+  tabReturn?: 'stay' | (() => void);
   children: ReactNode;
 }
 
@@ -32,7 +35,7 @@ const LIFTED: CSSProperties = {
 // composant plutôt que le hook seul : l'état du glissement disparaît avec la page, il ne
 // peut pas laisser la suivante décalée hors de l'écran. Quand deux pages se succèdent au
 // même endroit de l'arbre, leur donner des `key` différentes.
-const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, fixed = false, children }: SwipeBackScreenProps) => {
+const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, fixed = false, tabReturn, children }: SwipeBackScreenProps) => {
   const { panelRef, panelStyle, dragX, dragging, revealing } = useSwipeToClose({
     onClose: () => {
       if (under && recallScreen(under)) markRevealed(under);
@@ -47,6 +50,17 @@ const SwipeBackScreen = ({ onClose, canClose, onBlocked, id, under, className, f
     nodeRef.current = node;
     panelRef(node);
   }, [nodeRef, panelRef]);
+
+  // Même règle que le glissement : une page qui ne peut pas se fermer affiche sa confirmation.
+  const closeFromTab = useRef<() => boolean>(() => false);
+  closeFromTab.current = () => {
+    if (tabReturn === 'stay') return false;
+    if (tabReturn) { tabReturn(); return false; }
+    if (canClose && !canClose()) { onBlocked?.(); return false; }
+    onClose();
+    return true;
+  };
+  useEffect(() => registerPage({ element: () => nodeRef.current, close: () => closeFromTab.current() }), [nodeRef]);
 
   const snapshot = revealing && under ? recallScreen(under) : undefined;
 

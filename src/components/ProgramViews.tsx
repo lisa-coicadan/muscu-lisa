@@ -11,6 +11,7 @@ import { withNameDetectedTags } from '@/lib/exerciseNormalize';
 import { currentChannel } from '@/lib/appChannel';
 import { ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react';
 import SessionList, { hasBlankCells } from './SessionList';
+import LeaveConfirmDialog from './LeaveConfirmDialog';
 import SwipeBackScreen from './SwipeBackScreen';
 
 // « Oui, je l'ajuste à partir du bilan » n'est pas terminé : réservé à « Muscu DEV ».
@@ -39,9 +40,13 @@ export const ProgramCard = ({ program, data, onNew, onReview }: { program: Progr
   );
 };
 
-const Screen = ({ title, subtitle, onBack, children }: { title: string; subtitle?: React.ReactNode; onBack: () => void; children: React.ReactNode }) => (
-  // `key` : chaque page glisse à son arrivée et repart d'une position neuve.
-  <SwipeBackScreen key={title} fixed onClose={onBack} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in">
+/** `onQuit` : saisie en cours. Retoucher l'onglet demande alors confirmation au lieu de tout perdre. */
+const Screen = ({ title, subtitle, onBack, onQuit, children }: { title: string; subtitle?: React.ReactNode; onBack: () => void; onQuit?: () => void; children: React.ReactNode }) => {
+  const [asking, setAsking] = useState(false);
+  return (
+  <>
+  {/* `key` : chaque page glisse à son arrivée et repart d'une position neuve. */}
+  <SwipeBackScreen key={title} fixed onClose={onBack} tabReturn={onQuit && (() => setAsking(true))} className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-24 animate-page-in">
   <div role="region" aria-label={title}>
     <button onClick={onBack} className="touch-target text-accent-blue" aria-label="Retour"><ArrowLeft size={20} /></button>
     <h2 className="text-2xl font-extrabold text-center text-foreground">{title}</h2>
@@ -49,7 +54,12 @@ const Screen = ({ title, subtitle, onBack, children }: { title: string; subtitle
     <div className="mt-5 space-y-3">{children}</div>
   </div>
   </SwipeBackScreen>
-);
+  {asking && onQuit && (
+    <LeaveConfirmDialog description="Le nouveau programme que tu prépares sera perdu." onLeave={() => { setAsking(false); onQuit(); }} onCancel={() => setAsking(false)} />
+  )}
+  </>
+  );
+};
 
 interface OldProps {
   data: AppData;
@@ -200,6 +210,9 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     setStep(previous);
   };
 
+  // Dès la deuxième étape, il y a quelque chose à perdre.
+  const quit = history.length > 0 ? onBack : undefined;
+
   const readNotes = () => {
     const drafts = draftsFromNotes(text);
     if (drafts.every(d => d.exercises.length === 0)) return setError('Aucun exercice reconnu.');
@@ -244,7 +257,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
 
   if (step === 'structure') {
     return (
-      <Screen title="Tu gardes la même structure ?" subtitle={`Aujourd’hui : ${own.map(t => t.name).join(', ') || 'aucune séance'}.`} onBack={back}>
+      <Screen title="Tu gardes la même structure ?" subtitle={`Aujourd’hui : ${own.map(t => t.name).join(', ') || 'aucune séance'}.`} onBack={back} onQuit={quit}>
         {reviewEnabled() && (
           <button className="w-full text-left rounded-3xl p-4 bg-gradient-to-br from-accent-blue/15 to-accent-purple/10" onClick={() => go('review')}>
             <b className="block">Oui, je l’ajuste à partir du bilan</b>
@@ -262,7 +275,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
 
   if (step === 'notes') {
     return (
-      <Screen title="Colle tes notes" subtitle="Tu vérifies ensuite ce que l’app a lu." onBack={back}>
+      <Screen title="Colle tes notes" subtitle="Tu vérifies ensuite ce que l’app a lu." onBack={back} onQuit={quit}>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={10} aria-label="Tes notes"
           placeholder={'Push\nDéveloppé couché 4x6\nDéveloppé militaire 4x8'}
           className="w-full bg-secondary rounded-2xl p-3 text-base font-mono outline-none" />
@@ -275,7 +288,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   if (step === 'pick' && picks) {
     const done = draftsDone(picks);
     return (
-      <Screen title="Vérifions ensemble" subtitle="Ce programme est indicatif, tu pourras toujours le changer en séance." onBack={back}>
+      <Screen title="Vérifions ensemble" subtitle="Ce programme est indicatif, tu pourras toujours le changer en séance." onBack={back} onQuit={quit}>
         <DraftsReview drafts={picks} onChange={setPicks} />
         {!done && <p className="text-center text-xs font-semibold text-destructive" role="status">Remplis les champs manquants pour continuer.</p>}
         <button className={cta} onClick={() => finishNotes(picks)} disabled={!done}>Continuer</button>
@@ -287,7 +300,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     const summary = programSummary(program, types, data.sessions);
     const total = own.reduce((n, t) => n + t.exercises.length, 0);
     return (
-      <Screen title="Bilan" subtitle={`${summary.count} séances faites · ${cycles(programCycles(program, types, data.sessions))}`} onBack={back}>
+      <Screen title="Bilan" subtitle={`${summary.count} séances faites · ${cycles(programCycles(program, types, data.sessions))}`} onBack={back} onQuit={quit}>
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center">Rien à signaler : aucun exercice ne stagne, ne baisse ou n’est souvent sauté.</p>
         ) : (
@@ -343,7 +356,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
 
   if (step === 'edit') {
     return (
-      <Screen title="Ton nouveau programme" subtitle="Vérifie chaque séance." onBack={back}>
+      <Screen title="Ton nouveau programme" subtitle="Vérifie chaque séance." onBack={back} onQuit={quit}>
         <input value={name} onChange={e => setName(e.target.value)} aria-label="Nom du programme" className="w-full bg-secondary rounded-xl min-h-[44px] px-3 text-base font-bold" />
         <SessionList types={draft} onChange={setDraft} simple={simple} openIds={draft.slice(0, 1).map(t => t.id)} />
         <button className={ghost} onClick={() => setDraft(d => [...d, { id: `wt${Date.now()}`, name: '', color: WORKOUT_COLORS[d.length % WORKOUT_COLORS.length], exercises: [] }])}>Ajouter une séance</button>
@@ -362,7 +375,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
     const asDraft = { name: current.name, sets: current.sets, reps: current.reps, method: method.type, settings } as unknown as DraftExercise;
     const last = tmIdx + 1 >= withMax.length;
     return (
-      <Screen title={`Ton Training Max · ${METHOD_LABELS[method.type]}`} subtitle="Il sert à calculer tes charges." onBack={() => (tmIdx > 0 ? setTmIdx(tmIdx - 1) : back())}>
+      <Screen title={`Ton Training Max · ${METHOD_LABELS[method.type]}`} subtitle="Il sert à calculer tes charges." onBack={() => (tmIdx > 0 ? setTmIdx(tmIdx - 1) : back())} onQuit={quit}>
         {withMax.length > 1 && <p className="text-center text-xs text-muted-foreground">Exercice {tmIdx + 1} sur {withMax.length}</p>}
         <MethodCard
           key={current.id}
@@ -381,7 +394,7 @@ export const NewProgram = ({ data, program, types, simple, onActivate, onBack }:
   }
 
   return (
-    <Screen title="C’est prêt." subtitle={name} onBack={back}>
+    <Screen title="C’est prêt." subtitle={name} onBack={back} onQuit={quit}>
       <div className="glass-card divide-y divide-border">
         {draft.map(t => (
           <div key={t.id} className="p-3 flex justify-between text-sm"><span>{t.name || 'Séance'}</span><span className="text-muted-foreground">{countExerciseBlocks(t.exercises)} exercice{countExerciseBlocks(t.exercises) > 1 ? 's' : ''}</span></div>
