@@ -87,7 +87,14 @@ describe('règle de couleurs — page Statistiques', () => {
   });
 
   it('dessine les données en bleu, le progrès en vert, la baisse en rouge', () => {
-    expect(source).toContain("stroke={color('blue')}");
+    // Bleu sauf demande contraire ; seule « Évolution par séance » est en blanc (maquette B choisie par Lisa).
+    expect(source).toContain("lineTone = 'blue'");
+    expect(source).toContain('stroke={color(lineTone)}');
+    expect(source).not.toContain('lineTone="');
+    const lines = readFileSync('src/components/stats/SessionLines.tsx', 'utf-8');
+    expect(lines).toContain('lineTone="neutral"');
+    expect(lines).toContain("pct > 0 ? 'text-success' : pct < 0 ? 'text-destructive'");
+    expect(lines).not.toMatch(/accent-purple|btn-neon|text-primary|bg-primary/);
     expect(source).toContain("success: '--success', danger: '--destructive'");
   });
 
