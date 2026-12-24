@@ -78,7 +78,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
             onType={type => onUpdateData({ deload: { ...data.deload, active: { ...active, type } } })}
             onIntensity={intensity => onUpdateData({ deload: { ...data.deload, active: { ...active, intensity } } })} />
         </div>
-        <button type="button" onClick={() => apply(buildDeloadDeactivatePatch(data), 'Deload arrêté')} className="popup-quiet mt-3">Arrêter le deload</button>
+        <button type="button" onClick={() => apply(buildDeloadDeactivatePatch(data), 'Deload arrêté')} className="popup-quiet danger mt-3">Arrêter le deload</button>
         {toast}
       </div>
     );

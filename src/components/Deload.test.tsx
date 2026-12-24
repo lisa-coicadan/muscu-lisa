@@ -144,6 +144,7 @@ describe('Page Semaine de deload', () => {
     expect(screen.getByRole('img', { name: 'Faite' })).toBeInTheDocument();
     click('Séries');
     expect(current.deload?.active?.type).toBe('volume');
+    expect(screen.getByRole('button', { name: 'Arrêter le deload' })).toHaveClass('danger');
     click('Arrêter le deload');
     expect(current.deload?.active).toBeUndefined();
     expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
