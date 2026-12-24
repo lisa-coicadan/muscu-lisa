@@ -577,10 +577,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       </div>
       {avatarOpen && myAvatar && (
         <ProfileIconPopup
-          value={myAvatar.icon ?? null}
+          value={myAvatar.icon || null}
           name={myName}
           color={myAvatar.color}
-          onChange={(icon) => myAvatar.onChange({ profileIcon: withProfileIcon<{ profileIcon?: string }>({}, icon).profileIcon })}
+          // Initiale choisie : icône vide enregistrée (et non absente), pour la distinguer d'une icône perdue.
+          onChange={(icon) => myAvatar.onChange({ profileIcon: withProfileIcon<{ profileIcon?: string }>({}, icon).profileIcon ?? '' })}
           onColorChange={(c) => myAvatar.onChange({ profileColor: withProfileColor<{ profileColor?: string }>({}, c).profileColor })}
           onClose={() => setAvatarOpen(false)}
         />

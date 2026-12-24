@@ -2,7 +2,7 @@
 // facile à toucher qu'un point de courbe. Mouvements courts, voir « Statistiques » dans index.css.
 import { ReactNode, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { PERIOD_LABELS, Period } from '@/lib/statsPage';
+import { PERIOD_LABELS, Period, shortDate } from '@/lib/statsPage';
 
 // Couleurs : bleu = la donnée, vert = réussi ou en progrès, rouge = en baisse, orange = sauté,
 // incomplet ou deload. Le magenta reste à « où je suis ».
@@ -106,11 +106,13 @@ export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs leading-relaxed text-muted-foreground">{children}</p>
 );
 
-export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
+export const Readout = ({ date, value, source, tone, onOpen, note, average, bare }: {
+  /** Sans fond : posé dans un cadre qui a le sien. */
+  bare?: boolean;
   date: string; value: ReactNode; source: ReactNode; tone: Tone; onOpen?: () => void; note?: ReactNode;
   average?: { value: ReactNode; source: string };
 }) => (
-  <div className="flex items-center gap-3 rounded-xl bg-secondary/70 px-3 py-2.5" aria-live="polite">
+  <div className={`flex items-center gap-3 px-3 py-2.5 ${bare ? '' : 'rounded-xl bg-secondary/70'}`} aria-live="polite">
     <div className="min-w-0 flex-1">
       <p className="text-[11px] text-muted-foreground">{date}</p>
       <p className="text-lg font-bold leading-tight tabular-nums" style={{ color: color(tone) }}>{value}</p>
@@ -135,7 +137,7 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
   </div>
 );
 
-export type Datum = { key: string; label: string; value: number | null; /** Barre : part de la valeur faite en fin de séance de muscu, empilée en haut. */ extra?: number; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record battu : une étoile à la place du point. */ star?: boolean; /** Courbe : trait vertical à ce point (nouveau programme). */ mark?: boolean };
+export type Datum = { key: string; label: string; value: number | null; /** Barre : part de la valeur faite en fin de séance de muscu, empilée en haut. */ extra?: number; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record battu : une étoile à la place du point. */ star?: boolean; /** Courbe : trait vertical à ce point (nouveau programme). */ mark?: boolean; /** Courbe : couleur du point seul. */ dot?: string };
 
 // Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
 const DENSE = 7;
@@ -150,7 +152,9 @@ export function roundTicks(min: number, max: number, steps = [1, 2, 5, 10, 20, 2
   return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
 }
 
-export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue' }: {
+export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue', domain }: {
+  /** Courbe : premier et dernier jour de l'axe, quand plusieurs courbes partagent la même timeline. */
+  domain?: [string, string];
   lineTone?: Tone;
   /** Courbe à l'envers : la plus petite valeur en haut (allure : plus bas = plus rapide = mieux). */
   inverted?: boolean;
@@ -175,11 +179,12 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
   const y = (v: number) => (max === min ? 50 : 8 + (inverted ? (v - min) / span : 1 - (v - min) / span) * 84);
   // Courbe : l'abscisse suit le calendrier, une pause se voit comme un trou.
   const times = kind === 'line' && data.every(d => d.date) ? data.map(d => Date.parse(d.date!)) : null;
-  const range = times ? Math.max(...times) - Math.min(...times) : 0;
-  const x = (i: number) => (range ? 3 + ((times![i] - Math.min(...times!)) / range) * 94 : ((i + 0.5) / data.length) * 100);
+  const from = domain && times ? Date.parse(domain[0]) : times ? Math.min(...times) : 0;
+  const range = times ? (domain ? Date.parse(domain[1]) : Math.max(...times)) - from : 0;
+  const x = (i: number) => (range ? 3 + ((times![i] - from) / range) * 94 : ((i + 0.5) / data.length) * 100);
   // Tout tient dans la largeur, sans défiler : on glisse le doigt pour choisir une colonne.
   const dense = data.length > DENSE;
-  const ends = dense || (range > 0 && data.length > 1);
+  const ends = dense || (range > 0 && (data.length > 1 || !!domain));
   const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (!box.width) return;
@@ -240,7 +245,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
                           <span aria-hidden data-testid="etoile" className={`block shrink-0 leading-none text-warning ${active ? 'stats-pulse text-2xl' : data.length > 20 ? 'text-base' : 'text-lg'}`}>★</span>
                         ) : (
                         <span className={`block shrink-0 border-2 ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
-                          style={{ width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: color(own), background: active ? 'hsl(var(--card))' : color(own) }} />
+                          style={{ width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: d.dot ?? color(own), background: active ? 'hsl(var(--card))' : d.dot ?? color(own) }} />
                         )}
                       </span>
                     )}
@@ -252,7 +257,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
           </div>
           {ends && (
             <p aria-hidden className="mt-1 flex h-4 justify-between text-[10px] text-muted-foreground">
-              <span>{data[0].label}</span><span>{data[data.length - 1].label}</span>
+              <span>{domain ? shortDate(domain[0]) : data[0].label}</span><span>{domain ? shortDate(domain[1]) : data[data.length - 1].label}</span>
             </p>
           )}
         </div>

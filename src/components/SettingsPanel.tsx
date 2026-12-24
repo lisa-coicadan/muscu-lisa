@@ -23,7 +23,7 @@ import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { forgetSyncStates } from '@/lib/eraseDevice';
 import { freshData, loadData, saveData, clearStoredData, readBackup, restoreFromBackup, DataBackup } from '@/lib/storage';
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
-import { keepMuscleChoices } from '@/lib/muscleChoices';
+import { keepChoices } from '@/lib/keepChoices';
 import { toast } from '@/hooks/use-toast';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 import './onboarding.css';
@@ -353,8 +353,8 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           // confirmée (compteurs affichés ci-dessus), saveData() ne doit pas la refuser au
           // prétexte qu'elle remplace des données par un fichier plus petit.
           clearStoredData();
-          // Les exercices déjà classés (Stats > Volume) restent, même si le fichier est plus ancien.
-          saveData(keepMuscleChoices(imported, data));
+          // Les exercices déjà classés (Stats > Volume) et l'icône de profil restent, même si le fichier est plus ancien.
+          saveData(keepChoices(imported, data));
           toast({ title: 'Sauvegarde restaurée', description: 'Rechargement…' });
           setTimeout(() => window.location.reload(), 400);
         },

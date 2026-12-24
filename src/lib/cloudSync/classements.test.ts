@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog } from '../types';
-import { keepMuscleChoices } from '../muscleChoices';
+import { keepChoices } from '../keepChoices';
 import { unknownExercises } from '../muscles';
 import { restoreFromBackup, saveData, loadData } from '../storage';
 import { runSync } from './engine';
@@ -110,12 +110,53 @@ describe('classement des exercices : jamais perdu', () => {
   });
 
   it('fichier ou copie de secours sans classement : ceux du téléphone restent', () => {
-    expect(keepMuscleChoices(base, classe({ match: AUCUN })).muscleChoices).toEqual({ match: AUCUN });
-    expect(keepMuscleChoices(classe({ match: DOS }), classe({ match: AUCUN })).muscleChoices).toEqual({ match: DOS });
-    expect(keepMuscleChoices(base, base)).toBe(base);
+    expect(keepChoices(base, classe({ match: AUCUN })).muscleChoices).toEqual({ match: AUCUN });
+    expect(keepChoices(classe({ match: DOS }), classe({ match: AUCUN })).muscleChoices).toEqual({ match: DOS });
+    expect(keepChoices(base, base)).toBe(base);
     saveData(base);
     saveData(classe({ match: AUCUN }));
     restoreFromBackup();
     expect(loadData().muscleChoices).toEqual({ match: AUCUN });
+  });
+});
+
+// Même défaut pour l'icône de profil : elle disparaissait parfois (Lisa, 24/12).
+describe('icône de profil : jamais perdue', () => {
+  const icone = (profileIcon: string, d = base): AppData => ({ ...d, profileIcon, profileColor: 'cyan' });
+
+  it('effacée du compte par une ancienne version : le téléphone la garde et la remet dans le compte', async () => {
+    const c = compte(); const a = c.appareil();
+    await a.sync(icone('bot'));
+    c.ancienneVersion({ ...base, weeklyGoal: 5 });
+    const apres = await a.ouvrir(icone('bot'));
+    expect(apres).toMatchObject({ weeklyGoal: 5, profileIcon: 'bot', profileColor: 'cyan' });
+    await a.sync(apres);
+    expect(c.reglages()).toMatchObject({ weeklyGoal: 5, profileIcon: 'bot', profileColor: 'cyan' });
+  });
+
+  it('effacée du compte pendant qu’un autre réglage part : elle y revient', async () => {
+    const c = compte(); const a = c.appareil();
+    await a.sync(icone('bot'));
+    c.ancienneVersion(base);
+    await a.sync({ ...icone('bot'), restDuration: 150 });
+    expect(c.reglages()).toMatchObject({ profileIcon: 'bot', restDuration: 150 });
+  });
+
+  it('retour voulu à l’initiale, ou autre icône : suivi sur l’autre appareil', async () => {
+    const c = compte(); const a = c.appareil(), b = c.appareil();
+    await a.sync(icone('bot'));
+    let surB = await b.ouvrir(base);
+    expect(surB.profileIcon).toBe('bot');
+    await a.sync(icone('bear'));
+    surB = await b.ouvrir(surB);
+    expect(surB.profileIcon).toBe('bear');
+    await a.sync(icone(''));
+    surB = await b.ouvrir(surB);
+    expect(surB.profileIcon).toBe('');
+  });
+
+  it('fichier sans icône : celle du téléphone reste ; avec une icône : celle du fichier', () => {
+    expect(keepChoices(base, icone('bot'))).toMatchObject({ profileIcon: 'bot', profileColor: 'cyan' });
+    expect(keepChoices(icone('bear'), icone('bot')).profileIcon).toBe('bear');
   });
 });

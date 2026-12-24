@@ -434,7 +434,7 @@ export interface AppData {
   // donc rien à migrer pour les comptes existants.
   experienceMode?: 'simple' | 'complete';
   // Icône de profil choisie dans la banque de src/lib/profileIcons.ts (à la place de l'initiale).
-  // Absent = l'initiale ; un id inconnu est ignoré à l'affichage, donc rien à migrer.
+  // Absent ou vide = l'initiale (vide = choisie exprès, voir keepChoices.ts) ; un id inconnu est ignoré à l'affichage, donc rien à migrer.
   profileIcon?: string;
   // Couleur de l'initiale quand aucune icône n'est choisie (ids de PROFILE_COLORS). Absent = blanc.
   profileColor?: string;

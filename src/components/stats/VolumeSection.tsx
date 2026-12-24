@@ -90,7 +90,7 @@ const VolumeSection = ({ data, today, period, onPeriod, onOpenSession, recordsTi
 
       {!simple && <MuscleSection period={period} data={data} today={today} onUpdateData={onUpdateData} />}
 
-      {period !== 'week' && <SessionLines data={data} today={today} period={period} onOpen={openById} />}
+      <SessionLines data={data} today={today} period={period} simple={simple} onOpen={openById} />
     </div>
   );
 };
