@@ -3656,9 +3656,9 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     return now < planned && now === getDeloadSetCount(planned, deloadHere.intensity) ? planned : undefined;
   };
   const setCount = (id: string, count: number): ReactNode => (usualSets(id) ? <b className="text-warning">{count}</b> : count);
-  const fewerSets = (id: string, count: number) => {
+  const fewerSets = (id: string, count: number, twoLines = false) => {
     const usual = usualSets(id);
-    return usual ? <span className="shrink-0 text-xs font-semibold text-warning">{count} série{count > 1 ? 's' : ''} au lieu de&nbsp;{usual}</span> : null;
+    return usual ? <span className={`shrink-0 whitespace-nowrap text-xs font-semibold text-warning ${twoLines ? 'block text-center leading-tight' : ''}`}>{count} série{count > 1 ? 's' : ''} au {twoLines && <br />}lieu de {usual}</span> : null;
   };
   const units: Unit[] = [
     ...(['531', 'cluster', 'emom'] as const).flatMap(kind => (selectedType?.exercises ?? [])
@@ -4541,7 +4541,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                   <DragHandle />
                   {/* Ce qui concerne les deux exercices ; le reste est dans la colonne de chacun. */}
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <p className={`mr-auto min-w-0 text-xs text-muted-foreground ${usualSets(block.aId) ? '' : 'truncate'}`}><span className="sr-only">Superset</span> {fewerSets(block.aId, block.series.length) ?? <>{block.series.length} série{block.series.length > 1 ? 's' : ''}</>}</p>
+                    <p className={`mr-auto min-w-0 text-xs text-muted-foreground ${usualSets(block.aId) ? '' : 'truncate'}`}><span className="sr-only">Superset</span> {fewerSets(block.aId, block.series.length, true) ?? <>{block.series.length} série{block.series.length > 1 ? 's' : ''}</>}</p>
                     {noteEx && noteChip(noteEx)}
                     <CardChip onClick={() => unlinkSuperset(block.groupId)} aria-label={`Délier le superset ${block.aName} + ${block.bName}`} title="Délier ce superset">
                       <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
