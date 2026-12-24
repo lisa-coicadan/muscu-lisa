@@ -5,7 +5,8 @@ import type { AppData, SessionLog } from './types';
 import { resolveProgramName } from './types';
 import { isFreeSession } from './freeSession';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
-import { resolveSetVariantName } from './exerciseNormalize';
+import { resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
+import { FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
 import { RpeTone, rpeTone } from './exerciseProgress';
 import { FEELINGS } from './feeling';
 import { inPeriod, Period } from './statsPage';
@@ -109,17 +110,26 @@ export type SessionLine = { key: string; label: string; points: SessionPoint[] }
 
 type Row = { s: SessionLog; name: string; id: string; variant: string; program: string; programName?: string };
 
+// Un grand mouvement noté sans matériel, puis « barre » : le même exercice (comme `equipmentChanges`).
+const exerciseId = (x: SessionLog['sets'][number]) => {
+  const { base } = splitEquipmentVariant(x.exerciseName);
+  const bare = !resolveSetVariant(x).equipmentLabel && FORCE_ELIGIBLE_MOVEMENTS.some(m => m === base);
+  return resolveSetVariantName(bare ? { ...x, equipment: 'barre' } : x);
+};
+
 // Les exercices d'une séance : regroupés par variante (barre, machine…), nommés comme elle les écrit.
 const exerciseTonnages = (s: SessionLog, bodyWeight: number | undefined) => {
   const byName = new Map<string, { name: string; sets: SessionLog['sets'] }>();
   s.sets.forEach(x => {
-    const id = resolveSetVariantName(x);
+    const id = exerciseId(x);
     byName.set(id, { name: x.exerciseName.trim(), sets: [...(byName.get(id)?.sets ?? []), x] });
   });
   return [...byName].map(([id, e]) => ({ id, name: e.name, kg: computeSessionTonnage(e.sets, bodyWeight) })).filter(e => e.kg > 0);
 };
 
 const USUAL_TIMES = 3;
+// Des mots qui disent comment on s'entraîne, pas quoi.
+const VAGUE = /^(?:force|volume|lourde?|legere?|hypertrophie|intense|rapide|semaine|maison|salle|new|nouveau|nouvelle)$/;
 
 // Chaque séance face à l'habitude, sur les mêmes exercices : le total seul dépend surtout de ceux
 // qu'on a eu le temps de faire (un hip thrust sauté = 5 t de moins).
@@ -143,17 +153,19 @@ function compareToUsual(sessions: SessionLog[], bodyWeightAt: (date: string) => 
 // Anciennes « jambes » quand le programme en cours sépare cuisses et fesses : chaque nom rejoint
 // celle qui lui ressemble, par un mot commun (« squat ») ou par ses exercices.
 function joinOldLegs(families: Map<string, Row[]>, active: string | null | undefined) {
-  const latest = [...families.values()].flat().reduce<Row | undefined>((a, r) => (a && a.s.date > r.s.date ? a : r), undefined);
   const inProgram = (family: string, program: string) => (families.get(family) ?? []).filter(r => r.program === program);
-  const current = active && [...families.values()].some(rows => rows.some(r => r.program === active)) ? active : latest?.program;
+  const all = [...families.values()].flat().sort((a, b) => b.s.date.localeCompare(a.s.date));
+  const now = active && all.some(r => r.program === active) ? active : all[0]?.program;
+  if (!now || inProgram('legs', now).length || inProgram('lower', now).length) return;
+  // Le programme le plus récent qui sépare les deux : un nouveau programme à peine commencé ne défait rien.
+  const current = [...new Set(all.map(r => r.program))].find(p => inProgram('cuisses', p).length && inProgram('fesses', p).length);
   if (!current) return;
   const targets = ['cuisses', 'fesses'].map(family => ({ family, rows: inProgram(family, current) }));
-  if (targets.some(t => !t.rows.length) || inProgram('legs', current).length || inProgram('lower', current).length) return;
 
   // Part des séances où chaque exercice apparaît.
   const profile = (rows: Row[]) => {
     const seen = new Map<string, number>();
-    rows.forEach(r => new Set(r.s.sets.filter(x => x.completed && !x.isWarmup).map(resolveSetVariantName))
+    rows.forEach(r => new Set(r.s.sets.filter(x => x.completed && !x.isWarmup).map(exerciseId))
       .forEach(id => seen.set(id, (seen.get(id) ?? 0) + 1 / rows.length)));
     return seen;
   };
@@ -162,7 +174,7 @@ function joinOldLegs(families: Map<string, Row[]>, active: string | null | undef
     const dot = [...a].reduce((t, [id, v]) => t + v * (b.get(id) ?? 0), 0);
     return dot / (norm(a) * norm(b) || 1);
   };
-  const words = (rows: Row[]) => new Set(rows.flatMap(r => r.variant.split(' ')).filter(w => w.length > 1));
+  const words = (rows: Row[]) => new Set(rows.flatMap(r => r.variant.split(' ')).filter(w => w.length > 1 && !VAGUE.test(w)));
   ['legs', 'lower'].forEach(family => {
     const byName = new Map<string, Row[]>();
     (families.get(family) ?? []).forEach(r => byName.set(r.id, [...(byName.get(r.id) ?? []), r]));
@@ -173,7 +185,7 @@ function joinOldLegs(families: Map<string, Row[]>, active: string | null | undef
       const target = named.length === 1 ? named[0] : scored[0].score >= 0.3 && scored[0].score > scored[1].score ? scored[0] : null;
       if (!target) return;
       families.set(family, families.get(family)!.filter(r => r.id !== id));
-      families.set(target.family, [...families.get(target.family)!, ...rows].sort((a, b) => a.s.date.localeCompare(b.s.date)));
+      families.set(target.family, [...families.get(target.family)!, ...rows].sort((a, b) => a.s.date.localeCompare(b.s.date) || (a.s.startTime ?? 0) - (b.s.startTime ?? 0)));
     });
     if (!families.get(family)?.length) families.delete(family);
   });
@@ -188,7 +200,7 @@ function joinOldLegs(families: Map<string, Row[]>, active: string | null | undef
 export function sessionLines(data: AppData): SessionLine[] {
   const types = new Map(data.workoutTypes.map(t => [t.id, t]));
   const families = new Map<string, Row[]>();
-  [...data.sessions].filter(s => s.date && !isFreeSession(s)).sort((a, b) => a.date.localeCompare(b.date)).forEach(s => {
+  [...data.sessions].filter(s => s.date && !isFreeSession(s)).sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? 0) - (b.startTime ?? 0)).forEach(s => {
     const type = types.get(s.workoutTypeId);
     const name = type?.name ?? s.workoutTypeName ?? '';
     const { family, variant } = sessionFamily(name);

@@ -80,8 +80,11 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
             const expanded = l.key === openKey;
             const shown = comparable(l.points);
             const last = l.points[l.points.length - 1];
-            const selected: SessionPoint = shown.find(p => p.sessionId === picked) ?? shown[shown.length - 1] ?? last;
+            const selected: SessionPoint = shown.find(p => p.sessionId === picked) ?? shown.find(p => p.sessionId === last.sessionId) ?? last;
             const form = forms.get(selected.sessionId);
+            // Hors « Tout », la grande courbe commence à sa propre première séance : un type rare
+            // ne tasse pas les points des autres.
+            const own: [string, string] = period === 'all' ? domain : [l.points[0].date, today];
             const marked = shown.some(p => p.newProgram);
             return (
               <li key={l.key}>
@@ -101,7 +104,7 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
                       <Empty>Refais les mêmes exercices une deuxième fois pour voir ta courbe.</Empty>
                     ) : (
                       <>
-                        <Chart kind="line" axis lineTone="neutral" domain={domain} ticksOf={percentTicks} selected={selected.sessionId} onSelect={setPicked} format={percent}
+                        <Chart kind="line" axis lineTone="neutral" domain={own} ticksOf={percentTicks} selected={selected.sessionId} onSelect={setPicked} format={percent}
                           data={shown.map(p => ({
                             key: p.sessionId, label: shortDate(p.date), date: p.date, value: p.change, tone: 'neutral', mark: p.newProgram, dot: dotOf(p.sessionId),
                             aria: `${shortDate(p.date)} : ${percent(p.change)}, ${formatLoad(p.tonnage)} kg${forms.get(p.sessionId) ? `, ${forms.get(p.sessionId)!.label}` : ''}${p.newProgram ? ', nouveau programme' : ''}`,
@@ -119,9 +122,10 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
                     )}
                     <div className="rounded-xl bg-secondary/70">
                       <Readout date={shortDate(selected.date)} value={`${formatLoad(selected.tonnage)} kg`} tone="neutral" bare
-                        note={(selected.change !== null || form) && (
+                        note={(
                           <p className="flex flex-wrap gap-x-2 text-[11px] font-semibold">
-                            {selected.change !== null && <span className={trendClass(selected.change)}>{selected.change === 0 ? 'Comme d\'habitude' : `${percent(selected.change)} par rapport à ton habitude`}</span>}
+                            {selected.change === null ? <span className="text-muted-foreground">Rien à comparer : exercices nouveaux</span>
+                              : <span className={trendClass(selected.change)}>{selected.change === 0 ? 'Comme d\'habitude' : `${percent(selected.change)} par rapport à ton habitude`}</span>}
                             {form && <span style={{ color: RPE_TONE_COLOR[form.tone] }}>{form.label}</span>}
                           </p>
                         )}

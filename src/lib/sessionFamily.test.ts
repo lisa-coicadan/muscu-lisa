@@ -118,6 +118,13 @@ describe('écart avec l\'habitude, sur les mêmes exercices', () => {
     expect(points(list)[4].change).toBe(10);
   });
 
+  it('« squat » puis « squat » noté à la barre : le même exercice ; deux séances le même jour dans l\'ordre', () => {
+    const [a] = sets(['Squat', 100]), [b] = sets(['Squat', 110]);
+    expect(points([
+      s('2026-11-08', 'Push', 'p', { id: 'soir', startTime: 2, sets: [{ ...b, equipment: 'barre' }] }), s('2026-11-08', 'Push', 'p', { id: 'matin', startTime: 1, sets: [a] }),
+    ]).map(p => p.change)).toEqual([null, 10]);
+  });
+
   it('un deload ne compte pas dans l\'habitude', () => {
     expect(points([
       s('2026-11-01', 'Push', 'p', { sets: sets(['RDL', 100]) }), s('2026-11-04', 'Push', 'p', { sets: sets(['RDL', 10]), isDeload: true }),
@@ -133,6 +140,16 @@ describe('anciennes jambes', () => {
   it('rejoignent cuisses et fesses, par le nom ou par les exercices', () => {
     const now = [s('2026-11-01', 'CUISSE (squat)', 'p2', { sets: sets(['Presse', 90]) }), s('2026-11-03', 'FESSES', 'p2', { sets: hip })];
     expect(lines([...old, ...now])).toEqual({ FESSES: ['10-03', '11-03'], 'CUISSE (squat)': ['10-01', '11-01'] });
+  });
+
+  it('restent réunies quand un nouveau programme commence à peine', () => {
+    const now = [s('2026-11-01', 'CUISSE (squat)', 'p2', { sets: squat }), s('2026-11-03', 'FESSES', 'p2', { sets: hip })];
+    expect(Object.keys(lines([...old, ...now, s('2026-12-01', 'Push', 'p3')], { activeProgramId: 'p3' })).sort()).toEqual(['CUISSE (squat)', 'FESSES', 'Push']);
+  });
+
+  it('un mot vague (« force ») ne l\'emporte pas sur les exercices', () => {
+    expect(lines([s('2026-10-01', 'Jambes force', 'p1', { sets: hip }), s('2026-11-01', 'Cuisses force', 'p2', { sets: squat }), s('2026-11-03', 'Fessiers', 'p2', { sets: hip })]))
+      .toEqual({ Fessiers: ['10-01', '11-03'], 'Cuisses force': ['11-01'] });
   });
 
   it('restent à part si rien ne se ressemble, ou si le programme en cours a encore des jambes', () => {
