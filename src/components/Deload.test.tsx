@@ -104,6 +104,14 @@ describe('Page Semaine de deload', () => {
     expect(screen.queryByText(/Dernière séance en deload/)).not.toBeInTheDocument();
   });
 
+  it('« Fatigue » est écrit une seule fois, sur la dernière barre jaune ; rien sans séance fatiguée', () => {
+    const { container, unmount } = show(DeloadPage, { sessions: [done(1), done(2, { feeling: 1 }), done(3, { feeling: 2 }), done(4), done(5)] });
+    expect([...container.querySelectorAll('.deload-dots i')].map(b => [b.className, b.textContent])).toEqual([['', ''], ['', ''], ['weak', ''], ['weak', 'Fatigue'], ['', '']]);
+    unmount();
+    show(DeloadPage, { sessions: weeks(4) });
+    expect(screen.queryByText('Fatigue')).not.toBeInTheDocument();
+  });
+
   it('conseillée, repoussée : annonce la date choisie', () => {
     show(DeloadPage, { sessions: weeks(7) });
     expect(screen.getByText("C'est le moment de ton deload")).toBeInTheDocument();

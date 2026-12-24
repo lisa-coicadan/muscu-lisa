@@ -125,8 +125,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
         </div>
         <div className="deload-signal">
           <p><b>Forme</b><b>{plan.ratedCount === 0 ? 'Aucune note' : `${plan.weakCount} faible${plan.weakCount > 1 ? 's' : ''} sur ${form.length}`}</b></p>
-          <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''} />)}</div>
-          <small>Tes 5 dernières séances, la plus récente à droite. En jaune : « À plat » ou « En dessous ». Fatigue à partir de 3.</small>
+          <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''}>{i === form.lastIndexOf(true) && <em>Fatigue</em>}</i>)}</div>
         </div>
       </div>
 
