@@ -1,5 +1,6 @@
 import { todayIso } from './today';
 import { AppData, DEFAULT_APP_DATA, Exercise } from './types';
+import { keepMuscleChoices } from './muscleChoices';
 
 const STORAGE_KEY = 'fitness-tracker-data';
 const BACKUP_KEY = 'fitness-tracker-data-backup';
@@ -214,8 +215,9 @@ export function readBackup(): DataBackup | null {
 export function restoreFromBackup(): AppData | null {
   const backup = readBackup();
   if (!backup) return null;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(backup.data));
-  return backup.data;
+  const restored = keepMuscleChoices(backup.data, loadData());
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+  return restored;
 }
 
 export function updateData(updater: (data: AppData) => AppData): AppData {

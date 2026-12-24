@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import SettingsPanel from './SettingsPanel';
 import { Toaster } from '@/components/ui/toaster';
+import { loadData } from '@/lib/storage';
 import { AppData, DEFAULT_APP_DATA } from '@/lib/types';
 
 const data = {
@@ -453,5 +454,22 @@ describe('Réinitialiser l’app', () => {
     const after = { ...full, ...onUpdateData.mock.calls[0][0] };
     expect(after).toMatchObject({ gender: undefined, experienceMode: undefined, weeklyGoalHistory: undefined, sessions: [], workoutTypes: [], rpeScaleV2: true, forceExerciseSelectionAcknowledged: true });
     expect(localStorage.getItem('fitness-tracker-cloud-sync-lea')).toBeNull();
+  });
+});
+
+describe('Restaurer une sauvegarde depuis les Réglages', () => {
+  afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+  it('un fichier sans classement d’exercices garde ceux déjà faits (Stats > Volume)', async () => {
+    const muscleChoices = { 'machine tirage': { p: ['Dos'], s: ['Biceps'] } };
+    render(<SettingsPanel data={{ ...data, muscleChoices }} onUpdateData={vi.fn()} onClose={vi.fn()} only="advanced" startSection="backup" />);
+    const text = JSON.stringify({ sessions: [], workoutTypes: data.workoutTypes });
+    const file = new File([text], 'a.json', { type: 'application/json' });
+    Object.defineProperty(file, 'text', { value: async () => text });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    const restore = await screen.findByRole('button', { name: 'Restaurer' });
+    vi.useFakeTimers(); // le rechargement de la page n'a pas lieu
+    fireEvent.click(restore);
+    expect(loadData().muscleChoices).toEqual(muscleChoices);
+    vi.clearAllTimers();
   });
 });
