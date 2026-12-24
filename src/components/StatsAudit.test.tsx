@@ -194,14 +194,17 @@ describe('Volume : matériel différent', () => {
 });
 
 describe('Volume : évolution discrète', () => {
-  it('montre la hausse en vert et la baisse en rouge avec une flèche, sans colorer les barres', () => {
-    show(data({ sessions: [session('1', '2026-11-20'), session('2', '2026-12-01', [set({ weight: 120 })]), session('3', '2026-12-08', [set({ weight: 90 })])] }));
+  it('montre la hausse en vert et la baisse en rouge avec une flèche, face à la moyenne des autres séances', () => {
+    const three = (last: number) => data({ sessions: [session('1', '2026-11-20'), session('2', '2026-12-01', [set({ weight: 120 })]), session('3', '2026-12-08', [set({ weight: last })])] });
+    const { unmount } = show(three(90));
     openTab('Volume');
-    expect(screen.getByRole('img', { name: 'Baisse de 25 %' })).toHaveClass('text-destructive');
-    expect(screen.queryByText(/séance d'avant/)).not.toBeInTheDocument();
+    // 450 kg face à une moyenne de 550.
+    expect(screen.getByText('−18 %')).toHaveClass('text-destructive');
     expect(screen.queryByText('En baisse')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^1 déc\. : / }));
-    expect(screen.getByRole('img', { name: 'Hausse de 20 %' })).toHaveClass('text-success');
+    unmount();
+    show(three(132));
+    openTab('Volume');
+    expect(screen.getByText('+20 %')).toHaveClass('text-success');
   });
 });
 

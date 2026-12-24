@@ -135,7 +135,7 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average }: {
   </div>
 );
 
-export type Datum = { key: string; label: string; value: number | null; /** Barre : part de la valeur faite en fin de séance de muscu, empilée en haut. */ extra?: number; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record battu : une étoile à la place du point. */ star?: boolean };
+export type Datum = { key: string; label: string; value: number | null; /** Barre : part de la valeur faite en fin de séance de muscu, empilée en haut. */ extra?: number; tone?: Tone; square?: boolean; aria: string; /** Courbe : place le point à sa vraie date. */ date?: string; /** Record battu : une étoile à la place du point. */ star?: boolean; /** Courbe : trait vertical à ce point (nouveau programme). */ mark?: boolean };
 
 // Au-delà, les dates et les valeurs de chaque colonne se chevaucheraient.
 const DENSE = 7;
@@ -150,7 +150,8 @@ export function roundTicks(min: number, max: number, steps = [1, 2, 5, 10, 20, 2
   return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
 }
 
-export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted }: {
+export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue' }: {
+  lineTone?: Tone;
   /** Courbe à l'envers : la plus petite valeur en haut (allure : plus bas = plus rapide = mieux). */
   inverted?: boolean;
   /** Ordonnées et lignes pointillées (courbes). */
@@ -192,7 +193,7 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
     <div className="flex gap-1">
       {ticks.length > 0 && (
         <div aria-hidden data-testid="ordonnees" className="relative h-28 w-6 shrink-0 text-right text-[9px] tabular-nums text-muted-foreground">
-          {marks.map(m => <span key={m.at} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(m.at)}%` }}>{m.label}</span>)}
+          {marks.map(m => <span key={m.at} className="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={{ top: `${y(m.at)}%` }}>{m.label}</span>)}
         </div>
       )}
       <div className="min-w-0 flex-1 px-2">
@@ -203,7 +204,10 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
               {ticks.map(t => (
                 <line key={t} x1={0} x2={100} y1={y(t)} y2={y(t)} stroke={color('muted', 0.22)} strokeWidth={1} strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
               ))}
-              <polyline points={line} fill="none" stroke={color('blue')} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              {data.map((d, i) => d.mark && (
+                <line key={d.key} data-testid="nouveau-programme" x1={x(i)} x2={x(i)} y1={0} y2={100} stroke={color('muted', 0.7)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              ))}
+              <polyline points={line} fill="none" stroke={color(lineTone)} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </svg>
           )}
           <div className={range ? 'relative h-28' : 'relative flex'}>

@@ -53,8 +53,7 @@ describe('Stats — résumé et onglets', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Voir plus/ }));
     expect(screen.getByRole('list', { name: 'Records plus anciens' })).toBeInTheDocument();
     pick('1 sem');
-    expect(screen.queryByText('Tonnage par séance comparable')).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Séance comparée' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Évolution par séance')).not.toBeInTheDocument();
     expect(screen.queryByText(/Les graphiques s'affichent/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Nouveaux records/ })).toBeInTheDocument();
     openTab('Régularité');
@@ -255,7 +254,34 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText('◆ Vrai 1RM testé')).not.toBeInTheDocument();
   });
 
-  it('touche une barre de tonnage puis « Voir » ouvre la séance', () => {
+  it('Évolution par séance : une ligne par type, la grande courbe s\'ouvre au toucher, sans deload, avec le trait de nouveau programme', () => {
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    const session = (id: string, offset: number, name: string, programId: string, weight: number, extra = {}) => ({
+      id, date: day(offset), workoutTypeId: id, workoutTypeName: name, programId, startTime: 0,
+      sets: [{ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 10, weight, completed: true }], ...extra,
+    });
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, sessions: [
+      session('1', 25, 'Séance push 1', 'p1', 100), session('2', 12, 'Push force', 'p2', 100), session('d', 8, 'Push force', 'p2', 50, { isDeload: true }),
+      session('3', 2, 'Push force', 'p2', 110), session('4', 5, 'Abdos', 'p2', 20),
+    ] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Volume');
+    pick('1 mois');
+    const push = screen.getByRole('button', { name: /^Push force/ });
+    const abs = screen.getByRole('button', { name: /^Abdos/ });
+    expect(push).toHaveTextContent('+10');
+    expect(push).toHaveAttribute('aria-expanded', 'true');
+    expect(abs).toHaveTextContent('1 séance');
+    expect(screen.getAllByRole('button', { name: / : .* kg/ })).toHaveLength(3);
+    expect(screen.getAllByTestId('nouveau-programme')).toHaveLength(1);
+    expect(screen.getByText(/\+100 kg par rapport à la fois d'avant/)).toBeInTheDocument();
+    fireEvent.click(abs);
+    expect(push).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('button', { name: / : .* kg/ })).toHaveLength(1);
+    fireEvent.click(abs);
+    expect(screen.queryAllByRole('button', { name: / : .* kg/ })).toHaveLength(0);
+  }, 20000);
+
+  it('touche un point de tonnage puis « Voir » ouvre la séance', () => {
     demoStats();
     openTab('Volume');
     pick('Tout');
