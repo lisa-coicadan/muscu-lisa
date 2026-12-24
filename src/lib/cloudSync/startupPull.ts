@@ -1,4 +1,5 @@
 import type { AppData } from '../types';
+import { keepMuscleChoices } from '../muscleChoices';
 import type { SyncResult } from './engine';
 import { fingerprint } from './fingerprint';
 import { computePlan, guardTripped, hasContent, settingsData, SETTINGS_EXCLUDED_KEYS } from './plan';
@@ -111,15 +112,24 @@ export async function pullFromAccount(deps: PullDeps): Promise<PullOutcome> {
   const missing = localIds.filter((id) => !cloudIds.has(id)).length;
   if (guardTripped(missing, localIds.length, countOf(cloud))) return skip('would-lose');
 
-  const merged = mergeFromCloud(local, cloud);
-  if (contentFingerprint(merged) === contentFingerprint(local)) return skip('identical');
+  // Les classements d'exercices que le compte n'a plus restent sur le téléphone ; l'état noté est alors celui du
+  // compte, pour que le prochain envoi les y remette.
+  const fromCloud = mergeFromCloud(local, cloud);
+  const merged = keepMuscleChoices(fromCloud, local);
+  const kept = merged !== fromCloud;
+  const cloudSettings = settingsData(fromCloud);
+  if (contentFingerprint(merged) === contentFingerprint(local)) {
+    if (kept) store.save({ ...store.load(), settings: fingerprint(cloudSettings), settingsBase: settingsBaseOf(cloudSettings) });
+    return skip('identical');
+  }
 
   return {
     kind: 'update',
     data: merged,
     commit: () => {
       if (hasContent(local) && !deps.keepCopy(local)) return false;
-      store.save(syncedState(merged, store.load(), now().toISOString()));
+      const state = syncedState(merged, store.load(), now().toISOString());
+      store.save(kept ? { ...state, settings: fingerprint(cloudSettings), settingsBase: settingsBaseOf(cloudSettings) } : state);
       return true;
     },
   };

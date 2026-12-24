@@ -383,7 +383,8 @@ describe('parcours de compte', () => {
 
     it('exporter et importer sont dans « Mon compte » ; l’import demande confirmation', async () => {
       const onSaveFile = vi.fn(async () => 'cancelled' as const); const onRestore = vi.fn();
-      render(<FriendsTab data={inApp()} service={member()} onSaveFile={onSaveFile} onRestore={onRestore} showImport />);
+      const muscleChoices = { 'machine tirage': { p: ['Dos'], s: [] } };
+      render(<FriendsTab data={{ ...inApp(), muscleChoices }} service={member()} onSaveFile={onSaveFile} onRestore={onRestore} showImport />);
       await screen.findByText('Léa');
       click('Exporter mes données');
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export annulé'));
@@ -394,6 +395,7 @@ describe('parcours de compte', () => {
       expect(onRestore).not.toHaveBeenCalled();
       click('Remplacer par ce fichier');
       expect(onRestore).toHaveBeenCalledTimes(1);
+      expect(onRestore.mock.calls[0][0].muscleChoices).toEqual(muscleChoices); // exercices déjà classés : gardés
     });
 
     it('chez les amis (hors « Muscu DEV ») : export seulement, pas d’import', async () => {

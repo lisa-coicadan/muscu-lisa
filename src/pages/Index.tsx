@@ -56,6 +56,8 @@ const Index = () => {
   // Un autre onglet s'ouvre en haut. En effet (pas au clic) pour que la page quittée soit
   // mémorisée avec son vrai défilement avant qu'on remonte.
   useLayoutEffect(() => {
+    // Un réglage ouvert depuis Moi se ferme quand on change d'onglet : il resterait sinon par-dessus.
+    setAdvanced(null);
     window.scrollTo(0, 0);
   }, [activeTab]);
 
