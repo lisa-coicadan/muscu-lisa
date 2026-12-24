@@ -10,12 +10,12 @@ const plain = (name: string) => name.toLowerCase().replace(/œ/g, 'oe').normaliz
   .replace(/([a-z])(\d)/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').trim();
 
 // Des noms d'exercices ou de zones qui contiennent un mot de type sans en être un.
-const NOT_A_TYPE = /\b(?:back|front) squats?\b|\b(?:leg|chest|push|shoulder) press\b|\bleg (?:curls?|extensions?)\b|\b(?:push|pull|chin) ?ups?\b|\bpull ?(?:over|down)s?\b|\bpush jerk\b|\b(?:tirage|curl) \w+\b/g;
+const NOT_A_TYPE = /\b(?:back|front) squats?\b|\b(?:leg|chest|push|shoulder) press\b|\bleg (?:curls?|extensions?)\b|\b(?:push|pull|chin) ?ups?\b|\bpull ?(?:over|down)s?\b|\bpush jerk\b|\btirages? (?:vertical|horizontal|poulie|menton|buste|poitrine|haltere|barre|serre|large|prise|assis|nuque)\w*\b|\bcurls? \w+\b/g;
 
 const WORDS: [string, RegExp][] = [
   ['full', /^(?:fullbody|fullbodies|fb)$/],
-  ['push', /^(?:push|pushs|pushes|pushing|pousse|pousser|poussee|poussees)$/],
-  ['pull', /^(?:pull|pulls|pulling|tirer|tire|tirage|tirages)$/],
+  ['push', /^(?:push|pushs|pushes|pushing|pushday|pousse|pousser|poussee|poussees)$/],
+  ['pull', /^(?:pull|pulls|pulling|pullday|tirer|tire|tirage|tirages)$/],
   ['legs', /^(?:legs?|legday|jambes?)$/],
   ['upper', /^(?:uppers?|upperbody|haut)$/],
   ['lower', /^(?:lowers?|lowerbody|bas)$/],
@@ -31,11 +31,19 @@ const WORDS: [string, RegExp][] = [
 const FILLER = /^(?:seances?|sceances?|entrainements?|workouts?|sessions?|jours?|days?|body|corps|du|de|des|la|le|les|et|and|the)$/;
 
 const normalize = (name: string) => plain(name)
+  .replace(/\b(?:parties?|trains?|membres?|corps) (?:hautes?|superieure?s?)\b/g, 'upper')
+  .replace(/\b(?:parties?|trains?|membres?|corps) (?:basses?|inferieure?s?)\b/g, 'lower')
+  .replace(/\b(?:chaine posterieure|posterior chain)\b/g, 'fesses')
+  .replace(/\bavant bras\b/g, 'bras')
+  .replace(/\b(?:arrieres?|avant|rear|front) (?:d )?(?=epaules?\b|delt|shoulders?\b)/g, '')
   .replace(/\bfull bod(?:y|ies)\b|\b(?:corps|total) (?:entier|complet|body)\b/g, 'fullbody')
   .replace(/\bischios? jambiers?\b/g, 'ischios')
   .replace(/\b(?:haut|bas|milieu) (?:du |des |de la )?(?=(?:dos|pecs?|pectoraux|poitrine)\b)/g, '')
   .replace(/\b(push|pull|legs?|upper|lower)([a-d])\b/g, (all, word: string, letter: string) => `${word} ${letter}`)
   .replace(NOT_A_TYPE, ' ');
+
+// « a lourd » et « a » : la même séance A.
+const letterOf = (variant: string) => variant.split(' ').find(t => /^[a-d]$/.test(t));
 
 const has = (set: Set<string>, ...words: string[]) => words.every(w => set.has(w));
 
@@ -63,7 +71,8 @@ export function sessionFamily(name: string): { family: string; variant: string }
     if (isLow && high.length) family = null;
     else if (m !== 'full' && !isLow && low.length) family = null;
     // « Lower fessiers », « Jambes quadri » : la précision désigne la séance.
-    else family = isLow && low.length === 1 ? low[0] : m;
+    // Sauf « Legs A (quadri) » et « Legs B (fessiers) » : la lettre dit que ce sont deux Legs.
+    else family = isLow && low.length === 1 && !letterOf(variant) ? low[0] : m;
   } else if (main.length === 2 && found.has('upper') && !low.length && (found.has('push') || found.has('pull'))) {
     family = found.has('push') ? 'push' : 'pull';
   } else if (main.length === 2 && has(found, 'legs', 'lower') && !high.length) {
@@ -74,7 +83,7 @@ export function sessionFamily(name: string): { family: string; variant: string }
     const only = (...allowed: string[]) => high.every(w => allowed.includes(w));
     if (has(found, 'pecs', 'dos')) family = high.length === 2 ? 'pecs-dos' : 'upper';
     else if (found.has('pecs') && high.length > 1 && only('pecs', 'epaules', 'triceps')) family = 'push';
-    else if (has(found, 'dos', 'biceps') && high.length === 2) family = 'pull';
+    else if (found.has('dos') && (found.has('biceps') || found.has('bras')) && only('dos', 'biceps', 'bras', 'epaules')) family = 'pull';
     else if (found.has('epaules') && high.length === 2 && only('epaules', 'bras', 'biceps', 'triceps')) family = 'epaules-bras';
     else family = high.join('+');
   }
@@ -105,13 +114,14 @@ export function sessionLines(data: AppData): SessionLine[] {
     const name = type?.name ?? s.workoutTypeName ?? '';
     const { family, variant } = sessionFamily(name);
     const programName = resolveProgramName(s, data);
-    const row = { s, name, id: plain(name), variant, programName, program: s.programId ?? type?.programId ?? programName ?? '' };
+    const row = { s, name, id: plain(name), variant, programName, program: s.programId ?? type?.programId ?? data.programs?.find(p => p.name === programName)?.id ?? programName ?? '' };
     families.set(family, [...(families.get(family) ?? []), row]);
   });
 
   const lines: SessionLine[] = [];
   families.forEach((rows, family) => {
-    const current = rows[rows.length - 1].program;
+    // Le programme actif s'il a déjà une séance de ce type, sinon celui de la dernière.
+    const current = rows.some(r => r.program === data.activeProgramId) ? data.activeProgramId! : rows[rows.length - 1].program;
     // Les séances que le programme en cours propose encore ; à défaut, celles qu'on y a faites.
     const live = data.workoutTypes.filter(t => !t.hidden && (t.programId ?? '') === current && sessionFamily(t.name).family === family).map(t => t.name);
     const names = live.length ? live : rows.filter(r => r.program === current).map(r => r.name);
@@ -119,7 +129,10 @@ export function sessionLines(data: AppData): SessionLine[] {
     const matches = (r: Row) => heads.filter(h => h.id === r.id);
     const follows = (r: Row) => {
       const same = matches(r);
-      return same.length ? same : heads.filter(h => h.variant && h.variant === r.variant);
+      if (same.length) return same;
+      const exact = heads.filter(h => h.variant && h.variant === r.variant);
+      const letter = letterOf(r.variant);
+      return exact.length || !letter ? exact : heads.filter(h => letterOf(h.variant) === letter);
     };
     const buckets = new Map<string, { label: string; rows: Row[] }>(heads.map(h => [h.id, { label: h.label, rows: [] }]));
     rows.forEach(r => {
@@ -139,11 +152,11 @@ export function sessionLines(data: AppData): SessionLine[] {
     });
     buckets.forEach((b, id) => {
       const kept = b.rows.filter(r => !r.s.isDeload && !r.s.sets.some(x => x.isTestMax));
-      const points = kept.map((r, i) => ({
+      const points = kept.map(r => ({ r, tonnage: computeSessionTonnage(r.s.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, r.s.date)) })).filter(p => p.tonnage > 0).map(({ r, tonnage }, i, done) => ({
         sessionId: r.s.id, date: r.s.date, typeName: r.name, programName: r.programName,
-        tonnage: computeSessionTonnage(r.s.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, r.s.date)),
-        newProgram: i > 0 && !!r.program && !!kept[i - 1].program && r.program !== kept[i - 1].program,
-      })).filter(p => p.tonnage > 0);
+        tonnage,
+        newProgram: i > 0 && !!r.program && !!done[i - 1].r.program && r.program !== done[i - 1].r.program,
+      }));
       if (points.length) lines.push({ key: `${family}|${id}`, label: b.label, points });
     });
   });

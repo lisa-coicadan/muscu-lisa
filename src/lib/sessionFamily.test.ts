@@ -7,12 +7,12 @@ const fam = (n: string) => sessionFamily(n).family;
 
 describe('type d\'une séance d\'après son nom', () => {
   it.each([
-    ['push', ['Push', 'PUSH A', 'push1', 'PushB', 'Séance push 1', 'Push force', 'Push day', 'Poussée', 'Push (pecs épaules triceps)', 'Pecs triceps', 'Pecs / épaules / triceps', 'Upper push']],
-    ['pull', ['Pull', 'Pull B', 'Tirage', 'Jour tirer', 'Dos biceps', 'Pull - dos & biceps']],
-    ['legs', ['Leg', 'Legs', 'Leg day', 'Jambes', 'Séance jambe 2', 'Quadri ischios', 'Cuisses fesses', 'Legs (quadri, ischios)']],
-    ['upper', ['Upper', 'Upper body A', 'Haut du corps', 'Haut', 'Upper pecs dos', 'Pecs dos épaules']],
-    ['lower', ['Lower', 'Lower body', 'Bas du corps 2', 'Bas']],
-    ['fesses', ['Fesses', 'Fessiers', 'Fesses ischios', 'Fessiers / ischio-jambiers', 'Glutes', 'Lower fessiers']],
+    ['push', ['Push', 'PUSH A', 'push1', 'PushB', 'Séance push 1', 'Push force', 'Push day', 'Poussée', 'Push (pecs épaules triceps)', 'Pecs triceps', 'Pecs / épaules / triceps', 'Upper push', 'Pushday']],
+    ['pull', ['Pull', 'Pull B', 'Tirage', 'Jour tirer', 'Dos biceps', 'Pull - dos & biceps', 'Tirage A', 'Tirage force', 'Dos bras', 'Dos biceps avant-bras', 'Dos / biceps / arrière épaules', 'Pullday']],
+    ['legs', ['Leg', 'Legs', 'Leg day', 'Jambes', 'Séance jambe 2', 'Quadri ischios', 'Cuisses fesses', 'Legs (quadri, ischios)', 'Legs A (quadri)', 'Legs B (fessiers)']],
+    ['upper', ['Upper', 'Upper body A', 'Haut du corps', 'Haut', 'Upper pecs dos', 'Pecs dos épaules', 'Partie haute', 'Train supérieur', 'Membres supérieurs']],
+    ['lower', ['Lower', 'Lower body', 'Bas du corps 2', 'Bas', 'Partie basse', 'Train inférieur', 'Lower A quadri']],
+    ['fesses', ['Fesses', 'Fessiers', 'Fesses ischios', 'Fessiers / ischio-jambiers', 'Glutes', 'Lower fessiers', 'Chaîne postérieure']],
     ['cuisses', ['Cuisses', 'Quadriceps', 'Quads', 'Jambes quadri']],
     ['epaules-bras', ['Épaules bras', 'Epaule / bras', 'Shoulders & arms', 'Épaules biceps triceps']],
     ['pecs-dos', ['Pecs dos', 'Dos pecs', 'Chest & back', 'Pectoraux - dos']],
@@ -23,7 +23,7 @@ describe('type d\'une séance d\'après son nom', () => {
   });
 
   it('ne confond pas un exercice, un mélange ou un autre nom avec un type', () => {
-    ['Squat lourd', 'Back squat', 'Leg press', 'Push ups', 'Push pull', 'Jambes épaules', 'Abdos'].forEach(n => expect(fam(n)).toMatch(/^=/));
+    ['Squat lourd', 'Back squat', 'Leg press', 'Tirage vertical', 'Push ups', 'Push pull', 'Jambes épaules', 'Abdos'].forEach(n => expect(fam(n)).toMatch(/^=/));
     expect(new Set(['Push', 'Pull', 'Legs', 'Lower', 'Cuisses', 'Fesses'].map(fam)).size).toBe(6);
     expect(fam('Haut du dos')).toBe('dos');
   });
@@ -55,6 +55,23 @@ describe('lignes par type de séance', () => {
       s('2026-10-01', 'Push A', 'p1'), s('2026-10-03', 'Push B', 'p1'), s('2026-10-05', 'Push C', 'p1'),
       s('2026-11-01', 'Poussée 1', 'p2'), s('2026-11-03', 'Poussée 2', 'p2'),
     ])).toEqual({ 'Poussée 2': ['10-03', '11-03'], 'Poussée 1': ['10-01', '11-01'], 'Push C': ['10-05'] });
+  });
+
+  it('A suit A même quand un mot s\'ajoute à la lettre', () => {
+    expect(lines([s('2026-10-01', 'Legs A', 'p1'), s('2026-10-03', 'Legs B', 'p1'), s('2026-11-01', 'Legs A (quadri) lourd', 'p2'), s('2026-11-03', 'Legs B (fessiers)', 'p2')]))
+      .toEqual({ 'Legs B (fessiers)': ['10-03', '11-03'], 'Legs A (quadri) lourd': ['10-01', '11-01'] });
+  });
+
+  it('une séance d\'un ancien programme ne réunit pas A et B du programme actif', () => {
+    expect(Object.keys(lines([s('2026-11-01', 'Push A', 'p2'), s('2026-11-03', 'Push B', 'p2'), s('2026-11-05', 'Push', 'p1')], { activeProgramId: 'p2' })).sort())
+      .toEqual(['Push A', 'Push B']);
+  });
+
+  it('garde le trait si la première séance du nouveau programme est à 0 kg', () => {
+    const empty = s('2026-11-01', 'Push', 'p2');
+    empty.sets[0].weight = 0;
+    const [l] = sessionLines({ ...DEFAULT_APP_DATA, sessions: [s('2026-10-01', 'Push', 'p1'), empty, s('2026-11-05', 'Push', 'p2')] });
+    expect(l.points.map(p => p.newProgram)).toEqual([false, true]);
   });
 
   it('A et B d\'avant se rejoignent dans une Push seule', () => {
