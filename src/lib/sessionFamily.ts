@@ -107,6 +107,8 @@ export type SessionPoint = {
   exercises: ExerciseChange[];
   /** Exercices jamais faits avant dans ce type de séance : pas comparés. */
   firstTimes: string[];
+  /** Kg soulevés par exercice. */
+  lifts: { id: string; kg: number }[];
 };
 export type SessionLine = { key: string; label: string; points: SessionPoint[] };
 
@@ -140,7 +142,8 @@ function compareToUsual(sessions: SessionLog[], bodyWeightAt: (date: string) => 
   return sessions.map(s => {
     const exercises: ExerciseChange[] = [];
     const firstTimes: string[] = [];
-    exerciseTonnages(s, bodyWeightAt(s.date)).forEach(({ id, name, kg }) => {
+    const lifts = exerciseTonnages(s, bodyWeightAt(s.date));
+    lifts.forEach(({ id, name, kg }) => {
       const times = past.get(id) ?? [];
       if (times.length) {
         const recent = times.slice(-USUAL_TIMES);
@@ -149,7 +152,7 @@ function compareToUsual(sessions: SessionLog[], bodyWeightAt: (date: string) => 
       past.set(id, [...times, kg]);
     });
     const now = exercises.reduce((a, e) => a + e.now, 0), usual = exercises.reduce((a, e) => a + e.usual, 0);
-    return { exercises, firstTimes, change: usual > 0 ? Math.round((now / usual - 1) * 100) : null };
+    return { exercises, firstTimes, lifts: lifts.map(({ id, kg }) => ({ id, kg })), change: usual > 0 ? Math.round((now / usual - 1) * 100) : null };
   });
 }
 
@@ -262,6 +265,25 @@ export function sessionLines(data: AppData): SessionLine[] {
   });
   // Le dernier pratiqué d'abord.
   return lines.sort((a, b) => b.points[b.points.length - 1].date.localeCompare(a.points[a.points.length - 1].date));
+}
+
+/**
+ * Évolution en % du début à la fin des séances montrées : pour chaque exercice, la moyenne de ses
+ * premières fois face à celle de ses dernières (3 au plus, jamais la même séance des deux côtés).
+ * Un exercice fait une seule fois ne compte pas. null : rien à comparer.
+ */
+export function evolution(points: Pick<SessionPoint, 'lifts'>[]): number | null {
+  const times = new Map<string, number[]>();
+  points.forEach(p => p.lifts.forEach(({ id, kg }) => times.set(id, [...(times.get(id) ?? []), kg])));
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+  let start = 0, end = 0;
+  times.forEach(list => {
+    const count = Math.min(USUAL_TIMES, Math.floor(list.length / 2));
+    if (!count) return;
+    start += mean(list.slice(0, count));
+    end += mean(list.slice(-count));
+  });
+  return start > 0 ? Math.round((end / start - 1) * 100) : null;
 }
 
 /** Combien de séances de chaque type on montre au moins, même si la période en compte moins. */

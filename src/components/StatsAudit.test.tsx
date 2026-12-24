@@ -194,17 +194,17 @@ describe('Volume : matériel différent', () => {
 });
 
 describe('Volume : évolution discrète', () => {
-  it('montre la hausse en vert et la baisse en rouge avec une flèche, face à l\'habitude', () => {
+  it('montre la hausse en vert et la baisse en rouge avec une flèche, du début à la fin', () => {
     const three = (last: number) => data({ sessions: [session('1', '2026-11-20'), session('2', '2026-12-01', [set({ weight: 120 })]), session('3', '2026-12-08', [set({ weight: last })])] });
     const { unmount } = show(three(90));
     openTab('Volume');
-    // 450 kg face à une moyenne de 550.
-    expect(screen.getAllByText('−18 %')[0]).toHaveClass('text-destructive');
+    // 450 kg à la fin, 500 au début (500 → 600 → 450).
+    expect(screen.getAllByText('−10 %')[0]).toHaveClass('text-destructive');
     expect(screen.queryByText('En baisse')).not.toBeInTheDocument();
     unmount();
     show(three(132));
     openTab('Volume');
-    expect(screen.getAllByText('+20 %')[0]).toHaveClass('text-success');
+    expect(screen.getAllByText('+32 %')[0]).toHaveClass('text-success');
   });
 });
 

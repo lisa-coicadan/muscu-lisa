@@ -4,15 +4,16 @@ import type { AppData } from '@/lib/types';
 import { formatLoad } from '@/lib/formatLoad';
 import { Period, shortDate } from '@/lib/statsPage';
 import { RPE_TONE_COLOR } from '@/lib/exerciseProgress';
-import { MIN_SHOWN, sessionForm, sessionLines, SessionPoint, shownLines } from '@/lib/sessionFamily';
+import { evolution, sessionForm, sessionLines, SessionPoint, shownLines } from '@/lib/sessionFamily';
 import { Chart, ChartCard, Empty, Readout, roundTicks } from './StatsUi';
 
 const percent = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}\u00a0%`;
 const trendClass = (pct: number) => (pct > 0 ? 'text-success' : pct < 0 ? 'text-destructive' : 'text-muted-foreground');
 
-// La ligne « 0 » (l'habitude) est toujours à l'écran.
+// Au moins de −20 à +20 % : un petit écart reste petit à l'œil. La ligne « 0 » est toujours à l'écran.
+const MIN_SCALE = 20;
 const percentTicks = (min: number, max: number) =>
-  roundTicks(Math.min(min, 0), Math.max(max, 0), [5, 10, 20, 50, 100, 200, 500]).map(at => ({ at, label: percent(at) }));
+  roundTicks(Math.min(min, -MIN_SCALE), Math.max(max, MIN_SCALE), [5, 10, 20, 50, 100, 200, 500]).map(at => ({ at, label: percent(at) }));
 
 type Compared = SessionPoint & { change: number };
 // Une séance sans rien à comparer n'a pas de point : son changement de programme passe à la suivante.
@@ -29,9 +30,9 @@ const comparable = (points: SessionPoint[]) => {
 const Spark = ({ points, domain, dot }: { points: Compared[]; domain: [string, string]; dot?: string }) => {
   if (!points.length) return <span aria-hidden className="w-[92px] shrink-0" />;
   const values = points.map(p => p.change);
-  const min = Math.min(...values, 0), span = Math.max(...values, 0) - min;
+  const min = Math.min(...values, -MIN_SCALE), span = Math.max(...values, MIN_SCALE) - min;
   const start = Date.parse(domain[0]), range = Date.parse(domain[1]) - start;
-  const y = (v: number) => (span ? 28 - ((v - min) / span) * 24 : 16);
+  const y = (v: number) => 28 - ((v - min) / span) * 24;
   const at = points.map(p => [4 + (range ? (Date.parse(p.date) - start) / range : 1) * 84, y(p.change)]);
   const [cx, cy] = at[at.length - 1];
   return (
@@ -60,12 +61,12 @@ const Details = ({ point }: { point: SessionPoint }) => {
   return (
     <div className="mx-3 border-t border-border pb-2 pt-2">
       <table className="w-full text-xs tabular-nums">
-        <caption className="pb-1 text-left text-[11px] leading-snug text-muted-foreground">Kg soulevés (poids × répétitions), sur les exercices que tu avais déjà faits</caption>
+        <caption className="sr-only">Kg soulevés par exercice</caption>
         <thead>
           <tr className="text-[10px] leading-tight text-muted-foreground">
             <th scope="col" className="text-left font-normal"><span className="sr-only">Exercice</span></th>
-            <th scope="col" className="w-[84px] pb-1 text-right align-bottom font-normal">Moyenne des 3 dernières fois</th>
-            <th scope="col" className="w-[72px] pb-1 text-right align-bottom font-normal">Cette séance</th>
+            <th scope="col" className="w-[88px] whitespace-nowrap pb-1 text-right font-normal">Moy. 3 dernières</th>
+            <th scope="col" className="w-[76px] whitespace-nowrap pb-1 text-right font-normal">Cette séance</th>
           </tr>
         </thead>
         <tbody>
@@ -101,10 +102,7 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
 
   return (
     <ChartCard title="Évolution par séance"
-      subtitle={<>
-        Le % dit si ta dernière séance est au-dessus ou en dessous de ton habitude. Habitude = la moyenne de tes 3 dernières fois, exercice par exercice.
-        {period !== 'all' && ` Au moins ${MIN_SHOWN} séances par type.`}
-      </>}>
+      subtitle="Le % : tes dernières séances face aux premières, sur les mêmes exercices.">
       {!lines.length ? (
         <Empty>{all.length ? 'Pas de séance depuis 3 mois. Essaie « Tout ».' : 'Pas encore de données.'}</Empty>
       ) : (
@@ -128,7 +126,7 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
                     <span className="block text-[11px] tabular-nums text-muted-foreground">{shortDate(last.date)} · {formatLoad(last.tonnage)} kg</span>
                   </span>
                   <Spark points={shown} domain={domain} dot={shown.length ? dotOf(shown[shown.length - 1].sessionId) : undefined} />
-                  <span className="w-[68px] shrink-0 text-right"><Trend pct={last.change} count={l.points.length} /></span>
+                  <span className="w-[68px] shrink-0 text-right"><Trend pct={evolution(l.points)} count={l.points.length} /></span>
                   <ChevronDown size={14} aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
                 </button>
                 {expanded && (
@@ -144,7 +142,6 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
                           }))} />
                         <p className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                           <span className="font-semibold text-foreground">0 % = ton habitude</span>
-                          <span>Points, ta forme :</span>
                           {FORM_LEGEND.map(([tone, label]) => (
                             <span key={tone} className="flex items-center gap-1.5">
                               <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: RPE_TONE_COLOR[tone] }} />{label}
