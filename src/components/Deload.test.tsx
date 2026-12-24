@@ -27,6 +27,10 @@ const show = (Screen: typeof DeloadCard, data: Partial<AppData>) => {
   };
   return render(<App />);
 };
+const after = () => {
+  const value = document.querySelector('.deload-values b')!;
+  return [value.textContent, [...value.querySelectorAll('.text-warning')].map(e => e.textContent)];
+};
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
@@ -50,10 +54,14 @@ describe('Carte deload de Séance', () => {
     // Le choix conseillé est déjà fait, et reste modifiable.
     expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Nettement moins' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('2 × 52,5 kg')).toBeInTheDocument();
+    // En jaune après la flèche : seulement ce qui baisse.
+    expect(after()).toEqual(['2 × 52,5 kg', ['2', '52,5 kg']]);
     click('Charges');
     click('Un peu moins');
-    expect(screen.getByText('4 × 55 kg')).toBeInTheDocument();
+    expect(after()).toEqual(['4 × 55 kg', ['55 kg']]);
+    click('Séries');
+    expect(after()).toEqual(['3 × 60 kg', ['3']]);
+    click('Charges');
     click('Commencer le deload');
     expect(current.deload?.active).toMatchObject({ type: 'charges', intensity: 'light', pendingWorkoutTypeIds: ['a', 'b'], expiresAt: '2027-01-05' });
     expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
