@@ -1,4 +1,5 @@
 import SessionBody from '@/components/SessionBody';
+import DeloadBadge from './DeloadBadge';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
 import { friendsEnabled } from '@/lib/friendsLaunch';
@@ -316,17 +317,19 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
   });
 
+  // Baisse voulue par le deload : en jaune, jamais en rouge.
+  const down = session.isDeload ? 'text-warning' : 'text-destructive';
   const progressBadge = (prog?: (typeof progressions)[string]) => prog && (
     <span className="flex shrink-0 items-center gap-1">
       {prog.e1rmDiff > 0 ? (
         <TrendingUp size={12} className="text-success" />
       ) : prog.e1rmDiff < 0 ? (
-        <TrendingDown size={12} className="text-destructive" />
+        <TrendingDown size={12} className={down} />
       ) : (
         <Minus size={12} className="text-muted-foreground" />
       )}
       <span className={`text-xs font-medium ${
-        prog.e1rmDiff > 0 ? 'text-success' : prog.e1rmDiff < 0 ? 'text-destructive' : 'text-muted-foreground'
+        prog.e1rmDiff > 0 ? 'text-success' : prog.e1rmDiff < 0 ? down : 'text-muted-foreground'
       }`}>
         {prog.weightDiff !== 0 && `${prog.weightDiff > 0 ? '+' : ''}${prog.weightDiff}kg`}
         {prog.repDiff !== 0 && ` ${prog.repDiff > 0 ? '+' : ''}${prog.repDiff} rep${Math.abs(prog.repDiff) > 1 ? 's' : ''}`}
@@ -393,9 +396,9 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
       <header className="mb-4 text-center">
         <h1 className="text-[28px] font-bold leading-tight text-foreground">
-          {readOnly ? session.workoutTypeName : 'Bravo, c’est fait 🎉'}
+          {readOnly ? <>{session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-2" />}</> : 'Bravo, c’est fait 🎉'}
         </h1>
-        <p className="mt-1 text-xs text-muted-foreground">{readOnly ? sessionDate : `${session.workoutTypeName} · ${sessionDate}`}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{readOnly ? sessionDate : <>{session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-1.5" />} · {sessionDate}</>}</p>
         <p className="mt-5 text-[64px] font-bold leading-none tracking-tight text-foreground">{formatLoad(totalVolume)}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           kg soulevés · {logicalSetsCount} série{logicalSetsCount > 1 ? 's' : ''} · <span className="whitespace-nowrap">{formatSessionDuration(readOnly ? session.duration : duration)}</span>

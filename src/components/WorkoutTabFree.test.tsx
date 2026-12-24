@@ -129,6 +129,7 @@ describe('Séance libre dans l’onglet Séance', () => {
     start();
     pickBench();
     expect(Number(field(/^Poids Série 1/).value)).toBeLessThan(24);
+    expect(field(/^Poids Série 1/)).toHaveClass('text-warning');
     reps(1, '10');
     click('Valider Série 1');
     fireEvent.click(finish());

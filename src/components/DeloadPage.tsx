@@ -4,7 +4,7 @@ import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { RPE_FLOOR } from '@/lib/effort';
 import {
-  DELOAD_CYCLE_WEEKS, HIGH_EFFORT, buildDeloadAcceptPatch, buildDeloadDeactivatePatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
+  DELOAD_CYCLE_WEEKS, HIGH_EFFORT, RECOMMENDED_INTENSITY, RECOMMENDED_TYPE, buildDeloadAcceptPatch, buildDeloadDeactivatePatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
   deloadEnd, getActiveDeload, getDeloadProgress, getRecentForm, shouldShowDeloadRecommendation,
 } from '@/lib/deload';
 import { DeloadActions, DeloadChanges, DeloadRing } from './DeloadParts';
@@ -22,8 +22,8 @@ const Ring = ({ children, value, caption }: { children: ReactNode; value: number
 
 /** Mon programme > Semaine de deload : où elle en est, ou le deload en cours. */
 const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (partial: Partial<AppData>) => void }) => {
-  const [draftType, setDraftType] = useState<DeloadType>();
-  const [draftIntensity, setDraftIntensity] = useState<DeloadIntensity>();
+  const [draftType, setDraftType] = useState<DeloadType>(RECOMMENDED_TYPE);
+  const [draftIntensity, setDraftIntensity] = useState<DeloadIntensity>(RECOMMENDED_INTENSITY);
   // « Commencer » ouvre d'abord le choix du deload.
   const [choosing, setChoosing] = useState(false);
   const page = useRef<HTMLDivElement>(null);
@@ -32,12 +32,11 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
 
   const active = getActiveDeload(data);
   const { show, plan } = shouldShowDeloadRecommendation(data);
-  const ready = !!draftType && !!draftIntensity;
   // Le choix (et l'écran qui suit) se lit depuis le haut, pas depuis le bas où se trouvait le bouton.
   const choose = (open: boolean) => {
     setChoosing(open);
-    setDraftType(undefined);
-    setDraftIntensity(undefined);
+    setDraftType(RECOMMENDED_TYPE);
+    setDraftIntensity(RECOMMENDED_INTENSITY);
     const scroller = page.current?.closest('.overflow-y-auto');
     if (scroller) scroller.scrollTop = 0;
   };
@@ -92,7 +91,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
         <div className="deload-group">
           <DeloadChanges data={data} type={draftType} intensity={draftIntensity} onType={setDraftType} onIntensity={setDraftIntensity} />
         </div>
-        <button type="button" disabled={!ready} onClick={start} className="popup-main btn-neon mt-5 disabled:opacity-40">Commencer le deload</button>
+        <button type="button" onClick={start} className="popup-main btn-neon mt-5">Commencer le deload</button>
         <button type="button" onClick={() => choose(false)} className="popup-quiet">Annuler</button>
       </div>
     );
@@ -121,18 +120,18 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
             <i style={{ left: `${((HIGH_EFFORT - RPE_FLOOR) / (10 - RPE_FLOOR)) * 100}%` }} />
             {plan.effort !== null && <u style={{ left: `${Math.min(97, Math.max(3, ((plan.effort - RPE_FLOOR) / (10 - RPE_FLOOR)) * 100))}%` }} />}
           </div>
-          <small>RPE moyen sur 2 semaines. Zone jaune : effort élevé, à partir de {HIGH_EFFORT}.</small>
+          <small>RPE moyen sur 2 semaines</small>
         </div>
         <div className="deload-signal">
           <p><b>Forme</b><b>{plan.ratedCount === 0 ? 'Aucune note' : `${plan.weakCount} faible${plan.weakCount > 1 ? 's' : ''} sur ${form.length}`}</b></p>
-          <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''}>{i === form.lastIndexOf(true) && <em>Fatigue</em>}</i>)}</div>
+          <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''}>{weak && <em>Fatigue</em>}</i>)}</div>
         </div>
       </div>
 
       {plan.lastDeload && <p className="mt-4 text-center text-sm text-muted-foreground">Semaines comptées depuis le {day(plan.lastDeload)}</p>}
       {show ? (
         <div className="deload-dock">
-          <DeloadActions ready onStart={() => choose(true)}
+          <DeloadActions onStart={() => choose(true)}
             onLater={() => apply(buildDeloadDismissPatch(data), 'Reproposé dans une semaine')}
             onSkip={() => apply(buildDeloadSkipPatch(data), 'On en reparle dans 8 semaines')} />
         </div>

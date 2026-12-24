@@ -33,6 +33,8 @@ export interface PostData {
   blocks?: { superset?: boolean; items: PostExercise[] }[];
   /** Exercices prévus non faits : les amis n'en reçoivent que le nombre. */
   skipped?: number;
+  /** Séance faite pendant une semaine de deload. */
+  deload?: boolean;
   /** Séries par muscle travaillé pendant la séance (pour le petit corps), et le sexe du corps dessiné. */
   muscles?: Record<string, number>;
   female?: boolean;

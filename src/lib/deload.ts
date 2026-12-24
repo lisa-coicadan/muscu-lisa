@@ -94,6 +94,10 @@ export function getFatigueCriterion(sessions: SessionLog[], now: Date, lastDeloa
 // Effort : RPE moyen des 14 derniers jours, deload exclu.
 // ---------------------------------------------------------------------------------------
 
+/** Choisis d'avance : surtout moins de séries, un peu moins lourd (consensus d'entraîneurs, Bell et al. 2023). */
+export const RECOMMENDED_TYPE: DeloadType = 'both';
+export const RECOMMENDED_INTENSITY: DeloadIntensity = 'medium';
+
 export const HIGH_EFFORT = 9;
 const EFFORT_WINDOW_DAYS = 14;
 // Une seule séance notée ne dit rien d'une tendance.

@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { DragHandle } from './SortableBlock';
 
 interface ExerciseRowProps {
   name: string;
   /** « 3 × 10 », puis « 1/3 » dès qu'une série est faite. */
-  detail: string;
+  detail: ReactNode;
   done: boolean;
   onOpen: () => void;
 }

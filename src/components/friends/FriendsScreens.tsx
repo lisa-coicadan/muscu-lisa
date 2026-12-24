@@ -1,6 +1,7 @@
 // Écrans de l'onglet Amis (version « Muscu DEV »). La source des données est donnée en propriété :
 // les vrais comptes (FriendsLive) ou les personnes inventées (demoModel).
 import { SupersetTitle } from '../SupersetRecap';
+import DeloadBadge from '@/components/DeloadBadge';
 import SessionCardioLines from '@/components/SessionCardioLines';
 import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
@@ -594,7 +595,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {myPosts.length ? (
         <div className={`${card} divide-y divide-border/60`}>
           {myPosts.map((p) => (
-            <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
+            <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}{p.data.deload && <DeloadBadge className="ml-2" />}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
           ))}
         </div>
       ) : <p className={`px-1 ${small}`}>Tes séances partagées apparaîtront ici.</p>}
@@ -657,7 +658,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <div key={postKey(post)} className={`${card} mt-3 p-4 ${who.relation === 'me' ? '!border-accent-blue/60 !bg-accent-blue/10' : ''}`}>
             <div className="-mx-4 -mt-2"><Row who={who} title={who.relation === 'me' ? <span className="text-accent-blue">Ta séance</span> : undefined} sub={postAge(post.date, post.data.at)} onAvatar={() => openProfile(who)} onOpen={open} /></div>
             <button type="button" onClick={open} className="w-full text-left">
-              <b className="block text-lg text-foreground">{post.data.title}</b>
+              <b className="block text-lg text-foreground">{post.data.title}{post.data.deload && <DeloadBadge className="ml-2" />}</b>
               {post.data.caption && <span className="text-foreground">« {post.data.caption} »</span>}
               <PostStats post={post} />
               {post.data.record && <span className="mt-3 block text-sm font-semibold text-success">★ Record : {post.data.record}</span>}
@@ -684,7 +685,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return (
           <>
             <div className="-mx-4"><Row who={who} sub={postAge(post.date, post.data.at)} onAvatar={() => openProfile(who)} /></div>
-            <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}</h1>
+            <h1 className="mt-2 text-3xl font-bold text-foreground">{d.title}{d.deload && <DeloadBadge className="ml-2" />}</h1>
             {d.caption && <p className="mt-1 text-foreground">« {d.caption} »</p>}
             <PostStats post={post} />
             <SessionBody muscles={d.muscles} female={d.female} />
@@ -767,7 +768,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 <h2 className={h2}>Séances</h2>
                 <div className={`${card} divide-y divide-border/60`}>
                   {model.posts.filter((p) => p.userId === who.id).slice(0, 5).map((p) => (
-                    <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
+                    <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}{p.data.deload && <DeloadBadge className="ml-2" />}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
                   ))}
                 </div>
                 <button type="button" className="mx-auto mt-4 flex min-h-11 items-center gap-2 font-semibold text-destructive"

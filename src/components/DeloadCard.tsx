@@ -2,7 +2,7 @@ import { PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
 import { isSimpleMode } from '@/lib/experienceMode';
-import { DELOAD_CYCLE_WEEKS, DeloadPlan, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch, shouldShowDeloadRecommendation } from '@/lib/deload';
+import { DELOAD_CYCLE_WEEKS, DeloadPlan, RECOMMENDED_INTENSITY, RECOMMENDED_TYPE, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch, shouldShowDeloadRecommendation } from '@/lib/deload';
 import { DeloadActions, DeloadChanges, DeloadRing } from './DeloadParts';
 import { weekColor } from './deloadRing';
 import { useDeloadUndo } from './useDeloadUndo';
@@ -131,8 +131,8 @@ function whyText(plan: DeloadPlan): string {
 }
 
 const Unfolding = ({ data, plan, apply }: { data: AppData; plan: DeloadPlan; apply: ReturnType<typeof useDeloadUndo>['apply'] }) => {
-  const [type, setType] = useState<DeloadType>();
-  const [intensity, setIntensity] = useState<DeloadIntensity>();
+  const [type, setType] = useState<DeloadType>(RECOMMENDED_TYPE);
+  const [intensity, setIntensity] = useState<DeloadIntensity>(RECOMMENDED_INTENSITY);
   const { open, body, chevron, handle } = useUnfold();
   // `inert` n'est pas encore connu de React 18 : posé à la main pour sortir le contenu replié du clavier.
   useEffect(() => { body.current?.toggleAttribute('inert', !open); }, [open, body]);
@@ -150,7 +150,7 @@ const Unfolding = ({ data, plan, apply }: { data: AppData; plan: DeloadPlan; app
         <div className="px-4 pb-1.5">
           <p className="pb-2 text-[0.9375rem] text-foreground/80">{whyText(plan)}</p>
           <DeloadChanges data={data} type={type} intensity={intensity} onType={setType} onIntensity={setIntensity} />
-          <DeloadActions ready={!!type && !!intensity}
+          <DeloadActions
             onStart={() => apply(buildDeloadAcceptPatch(data, type, intensity).deload, 'Deload commencé')}
             onLater={() => apply(buildDeloadDismissPatch(data), 'Reproposé dans une semaine')}
             onSkip={() => apply(buildDeloadSkipPatch(data), 'On en reparle dans 8 semaines')}

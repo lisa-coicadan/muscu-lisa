@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { getSharedAudioContext, scheduleBeep, scheduleFinalBeep, cancelBeep, holdAudioAwake, releaseSoon } from '@/lib/beep';
 import OrbitRing from './OrbitRing';
@@ -10,7 +10,7 @@ interface EmomTimerProps {
   // final minute — lets the caller auto-check the matching set.
   onMinuteComplete?: (minuteNumber: number) => void;
   // Charge et reps communes à toutes les minutes, affichées sous le chrono.
-  detail?: string;
+  detail?: ReactNode;
   /** Chrono laissé en quittant l'écran, à reprendre là où il en est. */
   parked?: EmomParked;
   /** Où garder le chrono quand l'écran est quitté un instant (historique d'un exercice) ; null = l'arrêter. */

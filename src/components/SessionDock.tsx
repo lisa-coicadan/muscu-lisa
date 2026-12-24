@@ -206,6 +206,8 @@ interface DockStepperProps {
   value: string | number;
   placeholder?: string;
   decimal?: boolean;
+  /** Allégé par le deload : écrit en jaune. */
+  lighter?: boolean;
   /** Repère du champ à remplir (voir askMissingReps). */
   dataReps?: number;
   onStep: (direction: 1 | -1) => void;
@@ -217,7 +219,7 @@ interface DockStepperProps {
 const stepButton = 'grid h-[52px] w-11 shrink-0 place-items-center rounded-2xl text-foreground active:bg-accent-blue/20';
 
 // − valeur + : au pouce, ou en touchant le chiffre pour l'écrire.
-export const DockStepper = ({ label, unit, value, placeholder, decimal, dataReps, onStep, onChange, onFocus, onBlur }: DockStepperProps) => (
+export const DockStepper = ({ label, unit, value, placeholder, decimal, lighter, dataReps, onStep, onChange, onFocus, onBlur }: DockStepperProps) => (
   <div className="flex min-w-0 flex-1 items-center rounded-2xl bg-foreground/[0.07]">
     <button type="button" onClick={() => onStep(-1)} aria-label={`Moins, ${label}`} className={stepButton}><Minus size={18} aria-hidden /></button>
     <label className="min-w-0 flex-1 text-center leading-none">
@@ -232,7 +234,7 @@ export const DockStepper = ({ label, unit, value, placeholder, decimal, dataReps
           onFocus={onFocus}
           onBlur={onBlur}
           aria-label={label}
-          className="h-8 w-full min-w-0 bg-transparent text-center font-mono text-xl font-semibold text-foreground outline-none placeholder:text-muted-foreground"
+          className={`h-8 w-full min-w-0 bg-transparent text-center font-mono text-xl font-semibold outline-none placeholder:text-muted-foreground ${lighter ? 'text-warning' : 'text-foreground'}`}
         />
       ) : <span className="block h-8 font-mono text-xl font-semibold leading-8 text-foreground" aria-label={label}>{value}</span>}
       <span aria-hidden className="block pb-1 text-[11px] text-muted-foreground">{unit}</span>
