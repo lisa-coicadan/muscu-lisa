@@ -103,6 +103,7 @@ describe('Page Semaine de deload', () => {
   it('« Fatigue » est écrit sur chaque barre jaune ; rien sans séance fatiguée', () => {
     const { container, unmount } = show(DeloadPage, { sessions: [done(1), done(2, { feeling: 1 }), done(3, { feeling: 2 }), done(4), done(5)] });
     expect([...container.querySelectorAll('.deload-dots i')].map(b => [b.className, b.textContent])).toEqual([['', ''], ['', ''], ['weak', 'Fatigue'], ['weak', 'Fatigue'], ['', '']]);
+    expect(screen.getByText('Tes 5 dernières séances')).toBeInTheDocument();
     unmount();
     show(DeloadPage, { sessions: weeks(4) });
     expect(screen.getByText('RPE moyen sur 2 semaines')).toBeInTheDocument();

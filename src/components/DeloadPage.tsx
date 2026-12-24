@@ -125,6 +125,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
         <div className="deload-signal">
           <p><b>Forme</b><b>{plan.ratedCount === 0 ? 'Aucune note' : `${plan.weakCount} faible${plan.weakCount > 1 ? 's' : ''} sur ${form.length}`}</b></p>
           <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''}>{weak && <em>Fatigue</em>}</i>)}</div>
+          {form.length > 0 && <small>{form.length > 1 ? `Tes ${form.length} dernières séances` : 'Ta dernière séance'}</small>}
         </div>
       </div>
 
