@@ -539,8 +539,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           ['rpe', 'Effort (RPE)', RPE_LEVELS.find(l => l.value === shownRpe)!.label],
         ]],
         ...(simple && !toSort ? [] : [['Entraînement', [
-          ...(simple ? [] : [['force', 'Exercices en Force', String(forceExercises.length)] as [string, string, string],
-          ['deload', 'Semaine de deload', !isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`] as [string, string, string]]),
+          ...(simple ? [] : [['force', 'Exercices en Force', String(forceExercises.length)] as [string, string, string]]),
           ...(toSort ? [['machines', 'Trier mes anciennes séances', String(toSort)] as [string, string, string]] : []),
         ]]] as [string, [string, string, string][]][]),
         ['Application', [
@@ -579,6 +578,14 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           onNew={() => setView('new')}
           onReview={() => setView('review')}
         />
+      )}
+
+      {!simple && (
+        <button onClick={() => setSection('deload')} className="w-full glass-card px-4 min-h-[52px] mt-3 flex items-center gap-3 text-left text-sm">
+          <span className="flex-1">Semaine de deload</span>
+          <span className="text-xs text-muted-foreground">{!isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`}</span>
+          <span className="text-muted-foreground">›</span>
+        </button>
       )}
 
       <h3 className="text-sm font-bold text-foreground mt-5 mb-2">Mes séances</h3>

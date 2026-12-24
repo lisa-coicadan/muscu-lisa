@@ -423,6 +423,7 @@ describe('Réglages — deload en pause sur la version de tout le monde', () => 
   it('en production, la ligne affiche « À venir » et ouvre un écran « à venir »', () => {
     vi.stubEnv('VITE_APP_CHANNEL', 'prod');
     renderPanel();
+    fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
     expect(screen.getByRole('button', { name: /Semaine de deload.*À venir/ })).toBeInTheDocument();
     row(/^Semaine de deload/);
     expect(screen.getByTestId('deload-coming-soon')).toBeInTheDocument();
@@ -432,6 +433,7 @@ describe('Réglages — deload en pause sur la version de tout le monde', () => 
   it('en version d’essai, le deload reste disponible', () => {
     vi.stubEnv('VITE_APP_CHANNEL', 'dev');
     renderPanel();
+    fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
     row(/^Semaine de deload/);
     expect(screen.queryByTestId('deload-coming-soon')).not.toBeInTheDocument();
     expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();

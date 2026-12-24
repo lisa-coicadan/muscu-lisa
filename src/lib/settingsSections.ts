@@ -5,7 +5,7 @@ export type SettingsSections = [group: string, rows: [key: string, label: string
 /** `toSort` : d'anciennes séances sans matériel, ou qui mélangent plusieurs machines (sortSessions.ts). */
 export function advancedSections(simple: boolean, toSort = false): SettingsSections {
   const training: SettingsSections[number][1] = [
-    ...(simple ? [] : [['force', 'Exercices en Force'], ['deload', 'Semaine de deload']] as [string, string][]),
+    ...(simple ? [] : [['force', 'Exercices en Force']] as [string, string][]),
     ...(toSort ? [['machines', 'Trier mes anciennes séances']] as [string, string][] : []),
   ];
   return [

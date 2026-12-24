@@ -20,7 +20,7 @@ const Ring = ({ children, value, caption }: { children: ReactNode; value: number
   </div>
 );
 
-/** Réglages > Semaine de deload : où elle en est, ou le deload en cours. */
+/** Mon programme > Semaine de deload : où elle en est, ou le deload en cours. */
 const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (partial: Partial<AppData>) => void }) => {
   const [draftType, setDraftType] = useState<DeloadType>('both');
   const [draftIntensity, setDraftIntensity] = useState<DeloadIntensity>('medium');
@@ -73,7 +73,6 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
   // Repoussé : la date choisie prime sur celle du calcul.
   const postponed = plan.due && !show ? data.deload?.dismissedUntil : undefined;
   const form = getRecentForm(data.sessions);
-  const lastDeload = data.sessions.filter(s => s.isDeload).map(s => s.date).sort().pop();
   const detail = postponed ? '' : plan.early && show ? 'Tes signaux le conseillent plus tôt' : plan.aligned ? 'Avec la semaine 4 de ton 5/3/1' : '';
 
   return (
@@ -111,7 +110,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
         </div>
       </div>
 
-      {lastDeload && <p className="mt-4 text-center text-sm text-muted-foreground">Dernière séance en deload : {day(lastDeload)}</p>}
+      {plan.lastDeload && <p className="mt-4 text-center text-sm text-muted-foreground">Semaines comptées depuis le {day(plan.lastDeload)}</p>}
       {show ? (
         <div className="deload-dock">
           <DeloadActions onStart={start}
