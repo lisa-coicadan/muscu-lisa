@@ -204,7 +204,7 @@ describe('compareCardioSession', () => {
   });
 });
 
-import { cardioHasPace, cardioAsksDistance, cardioPaceParts, formatCardioClock } from './cardio';
+import { cardioHasPace, cardioAsksDistance, cardioPaceParts, formatCardioClock, postPace } from './cardio';
 
 describe('bilan cardio : mesures par sport', () => {
   it('seuls course, vélo et natation ont une allure', () => {
@@ -226,5 +226,19 @@ describe('bilan cardio : mesures par sport', () => {
   it('chrono lisible', () => {
     expect(formatCardioClock(27.5)).toBe('27:30');
     expect(formatCardioClock(78 + 42 / 60)).toBe('1:18:42');
+  });
+});
+
+describe('postPace (fil Amis)', () => {
+  it('donne l’allure dans l’unité du sport', () => {
+    expect(postPace('Course à pied', 26, 5)).toEqual(['5:12 /km', 'allure']);
+    expect(postPace('Vélo', 60, 25)).toEqual(['25,0 km/h', 'vitesse']);
+    expect(postPace('Natation', 20, 1)).toEqual(['2:00 /100 m', 'allure']);
+  });
+  it('rien sans distance, sans durée, ni pour Hyrox ou une activité libre', () => {
+    expect(postPace('Course à pied', 26, undefined)).toBeNull();
+    expect(postPace('Course à pied', undefined, 5)).toBeNull();
+    expect(postPace('Hyrox', 70, 8)).toBeNull();
+    expect(postPace('Randonnée', 120, 9)).toBeNull();
   });
 });

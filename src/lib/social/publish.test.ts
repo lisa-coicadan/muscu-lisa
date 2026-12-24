@@ -126,6 +126,12 @@ describe('légende et les 12 épingles', () => {
     expect(buildPosts(one)[0]).toMatchObject({ data: { caption: 'Enfin !' } });
     expect(JSON.stringify(buildPosts(one))).not.toContain('secret');
   });
+
+  it('cardio : même règle, la légende part et jamais la note', () => {
+    const one: AppData = { ...full, sessions: [], cardioSessions: [{ ...run, notes: 'secret', friendCaption: ' Au soleil ' }] };
+    expect(buildPosts(one)[0]).toMatchObject({ data: { kind: 'c', caption: 'Au soleil' } });
+    expect(JSON.stringify(buildPosts(one))).not.toContain('secret');
+  });
 });
 
 describe('ce qui n’a pas été fait, côté amis', () => {

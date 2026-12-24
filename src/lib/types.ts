@@ -330,6 +330,8 @@ export interface CardioSession {
   feeling?: Feeling;
   feelingReasons?: FeelingReason[];
   notes?: string;
+  // Comme SessionLog.friendCaption : lu par les amis, alors que `notes` reste pour soi.
+  friendCaption?: string;
 }
 
 // A session picked ahead of time on a future calendar day, purely for visibility — no

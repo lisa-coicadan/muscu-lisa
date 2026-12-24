@@ -153,6 +153,16 @@ export function cardioPaceParts(activityType: CardioActivityType, paceMinPerKm: 
   return { value: `${m}:${s.toString().padStart(2, '0')}`, unit: activityType === 'Natation' ? '/100 m' : '/km' };
 }
 
+/** Allure (ou vitesse à vélo) d'une séance publiée, d'après son titre : le nom du sport.
+ *  Rien pour Hyrox et « Autre », ni sans distance : même règle que le bilan. */
+export function postPace(title: string, durationMinutes: number | undefined, distanceKm: number | undefined): [value: string, label: string] | null {
+  const type = PACE_ACTIVITIES.find(a => a === title);
+  const pace = type ? calculatePaceMinPerKm(durationMinutes ?? 0, distanceKm) : null;
+  if (!type || pace === null) return null;
+  const { value, unit } = cardioPaceParts(type, pace);
+  return [`${value} ${unit}`, type === 'Vélo' ? 'vitesse' : 'allure'];
+}
+
 // Chrono lisible : « 27:30 » sous l'heure, « 1:18:42 » au-delà.
 export function formatCardioClock(totalMinutes: number): string {
   const total = Math.round(totalMinutes * 60);

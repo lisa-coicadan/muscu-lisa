@@ -177,6 +177,21 @@ describe('Récap d’une séance libre', () => {
   });
 });
 
+describe('Séance libre : les deux textes de fin', () => {
+  it('légende pour les amis et note pour soi, enregistrées à part', () => {
+    const { onSaveSession } = setup();
+    start();
+    pickBench();
+    reps(1, '11');
+    click('Valider Série 1');
+    fireEvent.click(finish());
+    fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: 'Avec Sam' } });
+    fireEvent.change(screen.getByLabelText('Ma note · pour moi seulement'), { target: { value: 'épaule raide' } });
+    click(/Enregistrer la séance/);
+    expect(onSaveSession.mock.calls[0][0]).toMatchObject({ workoutTypeId: 'libre', friendCaption: 'Avec Sam', notes: 'épaule raide' });
+  });
+});
+
 describe('Séance libre : corrections après relecture', () => {
   const draftOf = (workoutTypeId: string, more = {}) => ({ workoutTypeId, startTime: Date.now(), selectedWeeks: {}, sets: [set('Développé couché', 24, { exerciseId: 'temp-1', equipment: 'halteres', completed: true })], ...more }) as unknown as AppData['draftSession'];
 

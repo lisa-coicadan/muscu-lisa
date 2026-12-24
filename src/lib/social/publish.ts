@@ -61,6 +61,9 @@ const isAssisted = (s: SetLog): boolean => {
 };
 const pctBetween = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : 0);
 
+/** Le texte écrit pour les amis. La note personnelle (`notes`) ne part jamais. */
+const captionOf = (s: { friendCaption?: string }) => s.friendCaption?.trim().slice(0, 300) || undefined;
+
 export function sessionPost(session: SessionLog, data: AppData): PostData {
   const sets = session.sets.filter(done);
   const earlier = sessionsBefore(data.sessions, session);
@@ -127,7 +130,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
     kind: 'm',
     title: session.workoutTypeName,
     at: session.endTime ?? session.startTime ?? undefined,
-    caption: session.friendCaption?.trim().slice(0, 300) || undefined,
+    caption: captionOf(session),
     duration: session.duration,
     reps: sets.filter((s) => !s.timed).reduce((n, s) => n + s.reps, 0),
     sets: countSeries(session.sets, sessionMethodOf(data.workoutTypes, session.methodSettings)),
@@ -152,6 +155,7 @@ export function buildPosts(data: AppData): { id: string; post_date: string; data
       data: {
         kind: 'c' as const,
         title: c.activityType === 'Autre' ? c.customActivityLabel || 'Cardio' : c.activityType,
+        caption: captionOf(c),
         duration: c.durationMinutes,
         distanceKm: c.distanceKm,
       },

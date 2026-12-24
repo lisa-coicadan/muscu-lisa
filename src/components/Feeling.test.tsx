@@ -124,11 +124,13 @@ describe('écran Séance', () => {
     fireEvent.change(screen.getByPlaceholderText('5'), { target: { value: '5' } });
     click(/voir le bilan/i);
     click('Au top');
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'canal' } });
+    fireEvent.change(screen.getByLabelText('Ma note · pour moi seulement'), { target: { value: 'canal' } });
+    fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: ' Au soleil ' } });
     click(/enregistrer la séance/i);
     const saved = onUpdateData.mock.calls[0][0].cardioSessions[0];
     expect(saved.feeling).toBe(5);
     expect(saved.notes).toBe('canal');
+    expect(saved.friendCaption).toBe('Au soleil');
     expect(saved.difficulty).toBeUndefined();
   });
 

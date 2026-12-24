@@ -4,7 +4,7 @@ import { SupersetTitle } from '../SupersetRecap';
 import SessionCardioLines from '@/components/SessionCardioLines';
 import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
-import { formatCardioDuration, formatKm, formatSessionDuration } from '@/lib/cardio';
+import { formatCardioDuration, formatKm, formatSessionDuration, postPace } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bell, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
@@ -528,7 +528,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
 
   const PostStats = ({ post }: { post: Post }) => {
     const d = post.data;
-    if (d.kind === 'c') return <Stats items={[[d.distanceKm ? formatKm(d.distanceKm) : '—', 'distance'], [formatCardioDuration(d.duration ?? 0), 'durée']]} />;
+    if (d.kind === 'c') {
+      const pace = postPace(d.title, d.duration, d.distanceKm);
+      return <Stats items={[[d.distanceKm ? formatKm(d.distanceKm) : '—', 'distance'], ...(pace ? [pace] : []), [formatCardioDuration(d.duration ?? 0), 'durée']]} />;
+    }
     // Les séries ; une séance publiée par une ancienne version n'a que ses répétitions.
     const count: [string, string] = d.sets != null ? [String(d.sets), d.sets > 1 ? 'séries' : 'série'] : [String(d.reps ?? 0), 'répétitions'];
     return (

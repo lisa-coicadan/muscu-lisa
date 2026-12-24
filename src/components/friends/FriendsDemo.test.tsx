@@ -170,6 +170,13 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText(/31\.3/)).not.toBeInTheDocument();
   });
 
+  it('une course montre son allure, entre la distance et la durée', () => {
+    render(<FriendsDemo />);
+    const value = screen.getByText('6:02 /km');
+    expect(value.nextElementSibling).toHaveTextContent('allure');
+    expect(value.closest('.grid')).toHaveTextContent(/5,2 km.*6:02 \/km.*31min20/);
+  });
+
   it('le tonnage du fil tient sur une ligne (« 10 848 kg » jamais coupé)', () => {
     render(<FriendsDemo />);
     expect(screen.getAllByText(/^10\s?848 kg$/)[0]).toHaveClass('whitespace-nowrap');

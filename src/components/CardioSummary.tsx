@@ -7,6 +7,8 @@ import {
 import { FeelingRecord } from '@/lib/feeling';
 import SwipeBackScreen from './SwipeBackScreen';
 import FeelingPicker from './FeelingPicker';
+import SessionNotes from './SessionNotes';
+import { friendsEnabled } from '@/lib/friendsLaunch';
 
 interface CardioSummaryProps {
   activityType: CardioActivityType;
@@ -17,6 +19,8 @@ interface CardioSummaryProps {
   previousSessions: CardioSession[]; // déjà filtrées sur le même sport
   mood: FeelingRecord;
   onMoodChange: (mood: FeelingRecord) => void;
+  caption: string;
+  onCaptionChange: (caption: string) => void;
   notes: string;
   onNotesChange: (notes: string) => void;
   onSave: () => void;
@@ -45,8 +49,9 @@ const pctVsAverage = (m: CardioComparisonMetric | null): number | null =>
 // sans jugement de performance (plus court n'est pas forcément mieux).
 const CardioSummary = ({
   activityType, label, date, durationMinutes, distanceKm, previousSessions,
-  mood, onMoodChange, notes, onNotesChange, onSave, onBack,
+  mood, onMoodChange, caption, onCaptionChange, notes, onNotesChange, onSave, onBack,
 }: CardioSummaryProps) => {
+  const sharing = friendsEnabled();
   const hasPace = cardioHasPace(activityType);
   const comparison = compareCardioSession({ durationMinutes, distanceKm }, previousSessions);
   const paceValue = calculatePaceMinPerKm(durationMinutes, distanceKm);
@@ -126,21 +131,24 @@ const CardioSummary = ({
           )}
         </header>
 
+        {sharing && <SessionNotes idPrefix="cardio" caption={caption} onCaptionChange={onCaptionChange} notes={notes} onNotesChange={onNotesChange} />}
         <h2 className="mb-2 px-1 text-base font-bold text-foreground">Pour finir</h2>
         <div className="glass-card divide-y divide-border/70">
           <div className="p-4">
             <FeelingPicker value={mood} onChange={onMoodChange} />
           </div>
-          <div className="p-4">
-            <label htmlFor="cardio-notes" className="mb-1.5 block text-xs text-muted-foreground">Notes</label>
-            <textarea
-              id="cardio-notes"
-              value={notes}
-              onChange={e => onNotesChange(e.target.value)}
-              placeholder="Comment s'est passée la séance ?"
-              className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
-            />
-          </div>
+          {!sharing && (
+            <div className="p-4">
+              <label htmlFor="cardio-notes" className="mb-1.5 block text-xs text-muted-foreground">Notes</label>
+              <textarea
+                id="cardio-notes"
+                value={notes}
+                onChange={e => onNotesChange(e.target.value)}
+                placeholder="Comment s'est passée la séance ?"
+                className="w-full bg-secondary text-foreground rounded-xl px-3 py-2.5 text-sm outline-none resize-none min-h-[80px]"
+              />
+            </div>
+          )}
         </div>
       </SwipeBackScreen>
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 bg-gradient-to-t from-background from-60% to-transparent px-4 pb-3 pt-6">

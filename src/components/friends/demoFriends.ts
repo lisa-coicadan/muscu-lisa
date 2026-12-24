@@ -80,7 +80,7 @@ function initial(now: Date): SocialModel {
         { userId: 'Noa', text: 'Les 80, enfin 🔥', at: now.getTime() - 30 * 60000 },
         { userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
       ] },
-      { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Footing du soir', duration: 31 + 1 / 3, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
+      { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Course à pied', caption: 'Petit footing du soir', duration: 31 + 1 / 3, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
       // Cardio en fin de séance : une distance, deux machines, et un nom libre.
       { userId: 'Alix', id: 'a', date: today, data: { ...PLAIN, title: 'Haut du corps', duration: 74, cardio: [{ machine: 'Rameur', durationMinutes: 8, distanceKm: 2 }] }, likedBy: ['Sam'], comments: [{ userId: 'Sam', text: 'Le rameur après, chapeau.', at: now.getTime() - 70 * 60000 }] },
       { userId: 'Noa', id: 'n2', date: before(1), data: { ...PLAIN, title: 'Jambes', duration: 81, cardio: [{ machine: 'Tapis', durationMinutes: 15, distanceKm: 1.9 }, { machine: 'Escaliers', durationMinutes: 10, level: 5 }] }, likedBy: [], comments: [] },

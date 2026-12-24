@@ -7,16 +7,16 @@ const prev = (activityType: CardioActivityType, durationMinutes: number, distanc
   ({ id: 'p', date: '2026-12-01', activityType, durationMinutes, distanceKm });
 
 const show = (activityType: CardioActivityType, durationMinutes: number, distanceKm: number | undefined, previous: CardioSession[] = []) => {
-  const onSave = vi.fn(), onNotesChange = vi.fn();
+  const onSave = vi.fn(), onNotesChange = vi.fn(), onCaptionChange = vi.fn();
   render(
     <CardioSummary
       activityType={activityType} label={activityType} date="2026-12-09"
       durationMinutes={durationMinutes} distanceKm={distanceKm} previousSessions={previous}
-      mood={{}} onMoodChange={vi.fn()} notes="" onNotesChange={onNotesChange}
+      mood={{}} onMoodChange={vi.fn()} caption="" onCaptionChange={onCaptionChange} notes="" onNotesChange={onNotesChange}
       onSave={onSave} onBack={vi.fn()}
     />,
   );
-  return { onSave, onNotesChange };
+  return { onSave, onNotesChange, onCaptionChange };
 };
 
 describe('bilan cardio', () => {
@@ -47,12 +47,14 @@ describe('bilan cardio', () => {
     expect(screen.queryByText(/allure/i)).not.toBeInTheDocument();
   });
 
-  it('« Pour finir » reprend les visages et les notes du bilan muscu', () => {
-    const { onSave, onNotesChange } = show('Autre', 45, undefined);
+  it('« Pour finir » et les deux textes du bilan muscu : légende pour les amis, note pour moi', () => {
+    const { onSave, onNotesChange, onCaptionChange } = show('Autre', 45, undefined);
     expect(screen.getByText('Pour finir')).toBeInTheDocument();
     expect(screen.getByText('Comment tu t’es senti·e ?')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'canal' } });
+    fireEvent.change(screen.getByLabelText('Ma note · pour moi seulement'), { target: { value: 'canal' } });
     expect(onNotesChange).toHaveBeenCalledWith('canal');
+    fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: 'Au soleil' } });
+    expect(onCaptionChange).toHaveBeenCalledWith('Au soleil');
     fireEvent.click(screen.getByText(/Enregistrer la séance/));
     expect(onSave).toHaveBeenCalled();
   });

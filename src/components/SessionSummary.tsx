@@ -29,6 +29,7 @@ import EffortPicker from './EffortPicker';
 import { topSet } from '@/lib/effort';
 import SwipeBackScreen from './SwipeBackScreen';
 import FeelingPicker from './FeelingPicker';
+import SessionNotes from './SessionNotes';
 import { describeFeeling, FeelingRecord } from '@/lib/feeling';
 import LeaveConfirmDialog from './LeaveConfirmDialog';
 
@@ -513,18 +514,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
       {!readOnly && (
         <>
           {sharing && (
-            <>
-              <div className="mb-3 rounded-[22px] border border-accent-blue/30 bg-accent-blue/5 p-4">
-                <label htmlFor="summary-caption" className="mb-2 block text-lg font-semibold text-foreground">Légende pour les amis</label>
-                <textarea id="summary-caption" value={caption} rows={3} maxLength={300} onChange={e => setCaption(e.target.value)}
-                  placeholder="Raconte ta séance à tes potes" className="w-full resize-none rounded-[14px] bg-secondary px-3.5 py-3 text-base text-foreground outline-none" />
-              </div>
-              <div className="mb-4 rounded-[22px] border border-border p-4">
-                <label htmlFor="summary-notes" className="mb-2 block text-[13px] font-semibold text-muted-foreground">Ma note · pour moi seulement</label>
-                <textarea id="summary-notes" value={notes} rows={1} onChange={e => setNotes(e.target.value)}
-                  className="min-h-[48px] w-full resize-none rounded-[14px] bg-secondary px-3.5 py-3 text-base text-muted-foreground outline-none" />
-              </div>
-            </>
+            <SessionNotes idPrefix="summary" caption={caption} onCaptionChange={setCaption} notes={notes} onNotesChange={setNotes} />
           )}
           <h2 className="mb-2 px-1 text-base font-bold text-foreground">Pour finir</h2>
           <div className="glass-card divide-y divide-border/70">

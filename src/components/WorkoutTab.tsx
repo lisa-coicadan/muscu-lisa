@@ -399,6 +399,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [cardioDistance, setCardioDistance] = useState('');
   const [cardioMood, setCardioMood] = useState<FeelingRecord>({});
   const [cardioNotes, setCardioNotes] = useState('');
+  const [cardioCaption, setCardioCaption] = useState('');
   const [cardioRecapOpen, setCardioRecapOpen] = useState(false);
   const [confirmLeaveCardio, setConfirmLeaveCardio] = useState(false);
   // « Depuis une capture » : date lue sur l'image (sinon le jour choisi) et état de la lecture.
@@ -414,6 +415,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setCardioDistance('');
     setCardioMood({});
     setCardioNotes('');
+    setCardioCaption('');
     setCardioRecapOpen(false);
     setCardioDate(null);
     setCaptureStatus('idle');
@@ -421,7 +423,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
 
   // Quelque chose a été saisi ou changé dans le formulaire cardio, et pas encore enregistré.
   const isCardioDirty = cardioActivityType !== 'Course à pied' || cardioMood.feeling !== undefined || cardioDate !== null
-    || [cardioCustomLabel, cardioDurationMin, cardioDurationSec, cardioDistance, cardioNotes].some(v => v.trim() !== '');
+    || [cardioCustomLabel, cardioDurationMin, cardioDurationSec, cardioDistance, cardioNotes, cardioCaption].some(v => v.trim() !== '');
   const leaveCardio = () => { setConfirmLeaveCardio(false); resetCardioForm(); setMode('select'); };
   const requestLeaveCardio = () => { if (isCardioDirty) setConfirmLeaveCardio(true); else leaveCardio(); };
 
@@ -471,6 +473,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       distanceKm: cardioDistanceKm,
       ...cardioMood,
       notes: cardioNotes.trim() || undefined,
+      friendCaption: cardioCaption.trim() || undefined,
     };
     const donePlan = data.plannedSessions?.find(p => p.date === session.date && p.cardio?.activityType === session.activityType);
     onUpdateData({
@@ -3244,6 +3247,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         previousSessions={(data.cardioSessions || []).filter(s => s.activityType === cardioActivityType)}
         mood={cardioMood}
         onMoodChange={setCardioMood}
+        caption={cardioCaption}
+        onCaptionChange={setCardioCaption}
         notes={cardioNotes}
         onNotesChange={setCardioNotes}
         onSave={saveCardioSession}
