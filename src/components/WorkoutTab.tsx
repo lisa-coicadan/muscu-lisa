@@ -90,7 +90,9 @@ import { sessionMuscles } from '@/lib/muscles';
 
 
 // Superset : un filet sépare les colonnes des deux exercices, sans décaler les chiffres.
-const SECOND_COLUMN = '-ml-1.5 border-l border-border pl-[5px]';
+const SECOND_COLUMN = 'border-l border-border pl-[3px]';
+// Poids × reps, puis 44 px pour l'unité ou la poubelle : un drop s'aligne sous sa série.
+const SUPERSET_ROW = 'grid grid-cols-[minmax(0,3.125rem)_0.5rem_minmax(0,2.5rem)_2.75rem] items-center justify-center gap-0.5';
 
 interface WorkoutTabProps {
   data: AppData;
@@ -4624,7 +4626,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                           </div>
                         </div>
                         {/* Les deux exercices côte à côte, chacun sous sa colonne du haut. */}
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2">
                           {rows.map((row, column) => (
                             <div key={row.role} className={`min-w-0 pb-1.5 ${column ? SECOND_COLUMN : ''}`}>
                               <div className="flex items-center justify-center gap-1">
@@ -4644,7 +4646,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                   </span>
                                 )}
                               </div>
-                              <div className="relative flex items-center justify-center gap-1">
+                              <div className={SUPERSET_ROW}>
                               <input
                                 type="text"
                                 inputMode="decimal"
@@ -4652,7 +4654,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 onChange={e => updateSet(row.idx, 'weight', e.target.value)}
                                 onFocus={e => onWeightFocus(e, row.idx)}
                                 onBlur={e => finalizeWeightOnBlur(row.idx, e.target.value)}
-                                className={`w-14 min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(row.idx) ? 'text-warning' : 'text-foreground'}`}
+                                className={`w-full min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(row.idx) ? 'text-warning' : 'text-foreground'}`}
                                 placeholder="kg"
                                 aria-label={`Poids série ${localIdx + 1}, ${row.name} (kg)`}
                               />
@@ -4664,20 +4666,54 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                                 onChange={e => updateSet(row.idx, 'reps', e.target.value)}
                                 onFocus={e => e.target.select()}
                                 onBlur={e => finalizeRepsOnBlur(row.idx, e.target.value)}
-                                className={`w-11 min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${
+                                className={`w-full min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${
                                   sets[row.idx].amrap ? 'text-foreground placeholder:text-muted-foreground' : free ? 'text-foreground placeholder:text-muted-foreground/60' : 'text-foreground'
                                 }`}
                                 aria-label={`Répétitions série ${localIdx + 1}, ${row.name}`}
                                 data-reps={row.idx}
                                 placeholder={repsHint(row.idx, localIdx) ?? (sets[row.idx].amrap ? 'Max' : sets[row.idx].timed ? 'sec' : 'reps')}
                               />
-                              <span className="shrink-0 text-[10px] text-muted-foreground">{repsUnit(sets[row.idx])}</span>
+                              <span className="text-center text-[10px] text-muted-foreground">{repsUnit(sets[row.idx])}</span>
                               </div>
                               {renderLastTime(row.name, localIdx, row.idx)}
+                              {row.dropIdxs.map((dropIdx, dropI) => (
+                                <div key={dropIdx} className={`mt-1.5 ${SUPERSET_ROW}`} data-drop={row.role}>
+                                  <span className="col-span-3 text-center text-[11px] font-medium leading-4 text-muted-foreground">Drop {dropI + 1}</span>
+                                  <button
+                                    onClick={() => removeSet(dropIdx)}
+                                    className="touch-target col-start-4 row-span-2 row-start-1 inline-flex items-end justify-center pb-1.5 text-muted-foreground active:text-destructive"
+                                    aria-label={`Supprimer Drop ${dropI + 1} ${row.role}`}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={weightDraft[dropIdx] ?? shownWeight(sets[dropIdx])}
+                                    onChange={e => updateSet(dropIdx, 'weight', e.target.value)}
+                                    onFocus={e => onWeightFocus(e, dropIdx)}
+                                    onBlur={e => finalizeSimpleWeightOnBlur(dropIdx, e.target.value)}
+                                    className={`w-full min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(dropIdx) ? 'text-warning' : 'text-foreground'}`}
+                                    placeholder="kg"
+                                    aria-label={`Poids Drop ${dropI + 1} ${row.role}, ${row.name} (kg)`}
+                                  />
+                                  <span className="text-muted-foreground text-xs">×</span>
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    value={repsDraft[dropIdx] ?? (sets[dropIdx].reps || '')}
+                                    onChange={e => updateSet(dropIdx, 'reps', e.target.value)}
+                                    onFocus={e => e.target.select()}
+                                    onBlur={e => finalizeRepsOnBlur(dropIdx, e.target.value)}
+                                    className="w-full min-w-0 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 text-foreground"
+                                    aria-label={`Répétitions Drop ${dropI + 1} ${row.role}, ${row.name}`}
+                                  />
+                                </div>
+                              ))}
                             {dropSetPickerFor === block.groupId && (
                               <button
                                 onClick={() => addDropSet(row.role === 'A' ? block.aId : block.bId, row.name, row.idx)}
-                                className="btn-secondary-outline mt-1 w-full min-h-8 flex items-center justify-center gap-1 rounded-lg text-[10px] font-medium"
+                                className="btn-secondary-outline mx-auto mt-1.5 w-[calc(100%-0.75rem)] min-h-11 flex items-center justify-center gap-1 rounded-lg text-[10px] font-medium"
                               >
                                 <TrendingDown size={10} /> + Drop set
                               </button>
@@ -4687,41 +4723,6 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
                         </div>
                         {rows.map(row => (
                           <div key={row.role}>
-                            {row.dropIdxs.map((dropIdx, dropI) => (
-                              <div key={dropIdx} className="flex items-center gap-2 py-1">
-                                <span className="text-[10px] font-bold text-accent-blue w-4">Δ</span>
-                                <span className="flex-1 min-w-0 text-[11px] text-accent-blue font-medium truncate"><span>Drop {dropI + 1}</span> · {row.name}</span>
-                                <input
-                                  type="text"
-                                  inputMode="decimal"
-                                  value={weightDraft[dropIdx] ?? shownWeight(sets[dropIdx])}
-                                  onChange={e => updateSet(dropIdx, 'weight', e.target.value)}
-                                  onFocus={e => onWeightFocus(e, dropIdx)}
-                                  onBlur={e => finalizeSimpleWeightOnBlur(dropIdx, e.target.value)}
-                                  className={`w-14 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 ${lighterWeight(dropIdx) ? 'text-warning' : 'text-foreground'}`}
-                                  placeholder="kg"
-                                  aria-label={`Poids Drop ${dropI + 1} ${row.role}, ${row.name} (kg)`}
-                                />
-                                <span className="text-muted-foreground text-xs">×</span>
-                                <input
-                                  type="number"
-                                  inputMode="numeric"
-                                  value={repsDraft[dropIdx] ?? (sets[dropIdx].reps || '')}
-                                  onChange={e => updateSet(dropIdx, 'reps', e.target.value)}
-                                  onFocus={e => e.target.select()}
-                                  onBlur={e => finalizeRepsOnBlur(dropIdx, e.target.value)}
-                                  className="w-12 bg-background/60 rounded-md text-sm text-center outline-none font-mono py-1 text-foreground"
-                                  aria-label={`Répétitions Drop ${dropI + 1} ${row.role}, ${row.name}`}
-                                />
-                                <button
-                                  onClick={() => removeSet(dropIdx)}
-                                  className="touch-target inline-flex items-center justify-center text-muted-foreground active:text-destructive"
-                                  aria-label={`Supprimer Drop ${dropI + 1} ${row.role}`}
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              </div>
-                            ))}
                             {sets[row.idx].completed && ratesSetsFor(data, row.name) && <p className="truncate px-3 pt-2 text-[11px] text-muted-foreground">{row.name}</p>}
                             {renderSetRpeSlider(row.name, row.idx, `Série ${localIdx + 1}`)}
                           </div>

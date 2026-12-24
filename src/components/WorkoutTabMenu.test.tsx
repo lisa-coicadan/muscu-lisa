@@ -187,6 +187,35 @@ describe("menu ⋯ de la carte d'exercice en séance", () => {
     expect(screen.getByText('Drop 1')).toBeInTheDocument();
   });
 
+  it('superset : chaque drop se range sous son exercice, avec sa poubelle et le « + » dessous', () => {
+    start([curl, rows]);
+    click('Options de Curl pupitre');
+    click('Lier avec Rowing poulie');
+    click('Options du superset Curl pupitre + Rowing poulie');
+    flip('Activer le mode drop set pour ce superset');
+    closeMenu();
+    const column = (name: string) => screen.getByLabelText(`Poids série 1, ${name} (kg)`).parentElement!.parentElement!;
+    const add = (name: string) => fireEvent.click(within(column(name)).getByRole('button', { name: /\+ Drop set/ }));
+    add('Rowing poulie');
+    add('Rowing poulie');
+    add('Curl pupitre');
+
+    const left = within(column('Curl pupitre'));
+    const right = within(column('Rowing poulie'));
+    expect(left.getAllByText(/^Drop \d$/).map(e => e.textContent)).toEqual(['Drop 1']);
+    expect(right.getAllByText(/^Drop \d$/).map(e => e.textContent)).toEqual(['Drop 1', 'Drop 2']);
+    expect(left.getByLabelText('Poids Drop 1 A, Curl pupitre (kg)')).toBeInTheDocument();
+    expect(right.getByLabelText('Répétitions Drop 2 B, Rowing poulie')).toBeInTheDocument();
+    const plus = right.getByRole('button', { name: /\+ Drop set/ });
+    expect(right.getByText('Drop 2').compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const bin = right.getByRole('button', { name: 'Supprimer Drop 2 B' });
+    expect(bin).toHaveClass('touch-target');
+    fireEvent.click(bin);
+    expect(right.queryByText('Drop 2')).not.toBeInTheDocument();
+    expect(left.getByText('Drop 1')).toBeInTheDocument();
+  });
+
   it('superset : une ligne pour les deux, puis une colonne par exercice avec ce qui le concerne', () => {
     start([curl, rows]);
     click('Options de Curl pupitre');
