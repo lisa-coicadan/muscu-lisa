@@ -15,9 +15,9 @@ const exercises: Exercise[] = [
   { id: 'b', name: 'Curl haltères', sets: 4, reps: 10, weight: 20, supersetGroupId: 'g', supersetRole: 'B' },
 ];
 const past: SessionLog = { id: 's', date: '2026-08-01', workoutTypeId: 'w', workoutTypeName: 'Haut', sets: [set('x', 'Développé couché', 100)], startTime: 0 };
-const start = (type?: DeloadType, extra: Exercise[] = []) => {
+const start = (type?: DeloadType, extra: Exercise[] = [], experienceMode: AppData['experienceMode'] = 'complete') => {
   const data: AppData = {
-    ...DEFAULT_APP_DATA, experienceMode: 'complete', programs: [], activeProgramId: undefined, sessions: [past],
+    ...DEFAULT_APP_DATA, experienceMode, programs: [], activeProgramId: undefined, sessions: [past],
     workoutTypes: [{ id: 'w', name: 'Haut', color: '0 0% 0%', exercises: [...exercises, ...extra] }],
     deload: type && { active: { type, intensity: 'medium', pendingWorkoutTypeIds: ['w'], acceptedAt: today } },
   };
@@ -70,6 +70,34 @@ describe('Deload en jaune pendant la séance', () => {
     start('charges');
     expect(yellow('Poids Série 1, Développé couché (kg)')).toBe(true);
     expect(screen.queryByText(/au lieu de/)).not.toBeInTheDocument();
+  });
+
+  it('en mode Simple, un deload commencé en Complet n’allège rien et ne se voit pas', () => {
+    expect(start('both', [], 'simple')).toBe(false);
+    expect(screen.queryByText('Deload')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Poids Série 1, Développé couché (kg)')).toHaveValue('100');
+    expect(screen.queryByText(/au lieu de/)).not.toBeInTheDocument();
+  });
+
+  it('commencée allégée puis passée en Simple : reste enregistrée comme séance de deload', () => {
+    const complete: AppData = {
+      ...DEFAULT_APP_DATA, experienceMode: 'complete', programs: [], activeProgramId: undefined, sessions: [past],
+      workoutTypes: [{ id: 'w', name: 'Haut', color: '0 0% 0%', exercises: [{ id: 'x', name: 'Développé couché', sets: 4, reps: 8 }] }],
+      deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['w'], acceptedAt: today } },
+    };
+    const onSaveSession = vi.fn();
+    const onUpdateData = vi.fn();
+    const tab = (d: AppData) => <WorkoutTab data={d} onSaveSession={onSaveSession} onUpdateData={onUpdateData} />;
+    const { rerender } = render(tab(complete));
+    fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valider Série 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Valider Série 2' }));
+    expect(onUpdateData.mock.calls.some(([p]) => p.draftSession?.lightened)).toBe(true);
+    rerender(tab({ ...complete, experienceMode: 'simple' }));
+    fireEvent.click(screen.getByRole('button', { name: /terminer la séance/i }));
+    fireEvent.click(screen.getByRole('button', { name: /enregistrer la séance/i }));
+    expect(onSaveSession.mock.calls[0][0].isDeload).toBe(true);
+    expect(onUpdateData.mock.calls.some(([p]) => p.deload && !p.deload.active)).toBe(true);
   });
 
   it('sans deload : rien en jaune', () => {

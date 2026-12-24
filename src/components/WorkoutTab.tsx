@@ -231,6 +231,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [pendingStart, setPendingStart] = useState<(() => void) | null>(null);
   const [sets, setSets] = useState<SetLog[]>([]);
   const [startTime, setStartTime] = useState(Date.now());
+  // Commencée allégée par un deload (voir savingDeload).
+  const [lightened, setLightened] = useState(false);
   const [selectedWeeks, setSelectedWeeks] = useState<Record<string, number>>({});
   // Séance libre (voir lib/freeSession.ts) : hors programme, exercices ajoutés un par un.
   const free = selectedType?.id === FREE_SESSION.id;
@@ -650,6 +652,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       selectedDate: selectedDate ?? undefined,
       selectedWeeks,
       exerciseDifficulty,
+      ...(lightened ? { lightened } : {}),
       plan: sessionPlan,
       ...(sessionCardio.length ? { cardio: sessionCardio } : {}),
       ...(Object.keys(methodOverrides).length ? { methodOverrides } : {}),
@@ -658,7 +661,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
       ...(keptTrueMaxes.length ? { trueMaxes: keptTrueMaxes } : {}),
     };
     onUpdateData({ draftSession: draft });
-  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, sessionCardio, methodOverrides, tagOverrides, machineChoices, keptTrueMaxes, onUpdateData]);
+  }, [mode, selectedType, sets, startTime, selectedDate, selectedWeeks, exerciseDifficulty, sessionPlan, lightened, sessionCardio, methodOverrides, tagOverrides, machineChoices, keptTrueMaxes, onUpdateData]);
 
   const activeProgramId = data.activeProgramId ?? null;
   const activeTypes = data.workoutTypes.filter(t =>
@@ -1014,6 +1017,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // chosen deload type calls for.
     const deloadActive = getActiveDeload(data);
     const isDeloadPending = !!deloadActive?.pendingWorkoutTypeIds.includes(type.id);
+    setLightened(isDeloadPending || (!!deloadActive && type.id === FREE_SESSION.id));
     const deloadReduceCharge = isDeloadPending && deloadActive!.type !== 'volume';
     const deloadReduceSets = isDeloadPending && shouldReduceSets(deloadActive!.type);
     const deloadWeight = (w: number) => deloadReduceCharge ? applyDeloadToWeight(w, deloadActive!.type, deloadActive!.intensity) : w;
@@ -1172,6 +1176,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     setResumedDate(draft.selectedDate ?? null);
     setSelectedType(type);
     setSets(draft.sets);
+    setLightened(!!draft.lightened);
     // Un brouillon d'avant n'a pas de photo : on ne la fabrique pas après coup.
     setSessionPlan(draft.plan);
     setSessionCardio(draft.cardio ?? []);
@@ -2802,8 +2807,11 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   };
 
   // Une séance libre pendant un deload est allégée elle aussi, sans prendre la place d'une séance prévue.
+  // Passée en mode Simple avant la fin, une séance commencée allégée reste une séance de deload :
+  // sinon ses petites charges deviendraient la référence.
+  const savingDeload = () => getActiveDeload(lightened ? { ...data, experienceMode: 'complete' } : data);
   const isDeloadSession = (session: SessionLog) => {
-    const active = getActiveDeload(data);
+    const active = savingDeload();
     return !!active && (active.pendingWorkoutTypeIds.includes(session.workoutTypeId) || isFreeSession(session));
   };
 
@@ -2812,7 +2820,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     // still pending in the active deload at the moment it's actually saved — powers the
     // orange "Deload" day highlight in Calendrier (see consumeDeloadOnSessionSave below
     // for how the pending list itself is shrunk).
-    const wasDeloadPending = !!getActiveDeload(data)?.pendingWorkoutTypeIds.includes(session.workoutTypeId);
+    const wasDeloadPending = !!savingDeload()?.pendingWorkoutTypeIds.includes(session.workoutTypeId);
     const finalSession = isDeloadSession(session) ? { ...session, isDeload: true } : session;
     onSaveSession(finalSession);
 

@@ -418,26 +418,23 @@ describe('Réglages — page derrière', () => {
   });
 });
 
-describe('Réglages — deload en pause sur la version de tout le monde', () => {
+describe('Réglages — deload ouvert à tout le monde', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it('en production, la ligne affiche « À venir » et ouvre un écran « à venir »', () => {
-    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
+  it.each(['prod', 'dev'])('version %s : la page du deload est disponible', channel => {
+    vi.stubEnv('VITE_APP_CHANNEL', channel);
     renderPanel();
     fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
-    expect(screen.getByRole('button', { name: /Semaine de deload.*À venir/ })).toBeInTheDocument();
+    expect(screen.queryByText('À venir')).not.toBeInTheDocument();
     row(/^Semaine de deload/);
-    expect(screen.getByTestId('deload-coming-soon')).toBeInTheDocument();
-    expect(screen.queryByText(/Prochain deload/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
   });
 
-  it('en version d’essai, le deload reste disponible', () => {
-    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
-    renderPanel();
+  it('en mode Simple, la ligne n’existe pas, même en production', () => {
+    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
+    render(<SettingsPanel data={{ ...data, experienceMode: 'simple' }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Mon programme' }));
-    row(/^Semaine de deload/);
-    expect(screen.queryByTestId('deload-coming-soon')).not.toBeInTheDocument();
-    expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
+    expect(screen.queryByText(/deload/i)).not.toBeInTheDocument();
   });
 });
 

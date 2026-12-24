@@ -396,9 +396,9 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
       <header className="mb-4 text-center">
         <h1 className="text-[28px] font-bold leading-tight text-foreground">
-          {readOnly ? <>{session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-2" />}</> : 'Bravo, c’est fait 🎉'}
+          {readOnly ? <>{session.workoutTypeName}{session.isDeload && !simple && <DeloadBadge className="ml-2" />}</> : 'Bravo, c’est fait 🎉'}
         </h1>
-        <p className="mt-1 text-xs text-muted-foreground">{readOnly ? sessionDate : <>{session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-1.5" />} · {sessionDate}</>}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{readOnly ? sessionDate : <>{session.workoutTypeName}{session.isDeload && !simple && <DeloadBadge className="ml-1.5" />} · {sessionDate}</>}</p>
         <p className="mt-5 text-[64px] font-bold leading-none tracking-tight text-foreground">{formatLoad(totalVolume)}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           kg soulevés · {logicalSetsCount} série{logicalSetsCount > 1 ? 's' : ''} · <span className="whitespace-nowrap">{formatSessionDuration(readOnly ? session.duration : duration)}</span>

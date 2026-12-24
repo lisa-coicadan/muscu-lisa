@@ -282,6 +282,8 @@ export interface SessionLog {
 // (handleSummaryComplete) or she explicitly abandons the session. Never itself a real
 // session: Calendrier/Stats/history all read AppData.sessions, never this field.
 export interface DraftSession {
+  /** Commencée allégée par un deload : le reste même si on passe en mode Simple avant la fin. */
+  lightened?: boolean;
   workoutTypeId: string;
   sets: SetLog[];
   startTime: number;
