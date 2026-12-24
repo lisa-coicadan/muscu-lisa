@@ -41,14 +41,20 @@ describe('Carte deload de Séance', () => {
     expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
   });
 
-  it('se déplie, « Régler » change l’exemple, et le choix est gardé au départ', () => {
+  it('se déplie, demande de choisir son deload, et garde ce choix au départ', () => {
     show(DeloadCard, { sessions: weeks(7) });
     const head = screen.getByRole('button', { name: /Conseillée cette semaine/ });
     expect(head).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(head);
     expect(head).toHaveAttribute('aria-expanded', 'true');
+    // Rien n'est choisi d'avance : impossible de commencer sans les deux choix.
+    const start = screen.getByRole('button', { name: 'Commencer le deload' });
+    expect(start).toBeDisabled();
+    click('Les deux');
+    expect(start).toBeDisabled();
+    click('Nettement moins');
+    expect(start).toBeEnabled();
     expect(screen.getByText('2 × 55 kg')).toBeInTheDocument();
-    click('Régler');
     click('Charges');
     click('Un peu moins');
     expect(screen.getByText('4 × 55 kg')).toBeInTheDocument();
@@ -105,13 +111,37 @@ describe('Page Semaine de deload', () => {
     expect(screen.getByText('Prochain deload vers le 30 décembre')).toBeInTheDocument();
   });
 
+  it('« Commencer maintenant » demande d’abord quel deload, avant de pouvoir commencer', () => {
+    show(DeloadPage, { sessions: weeks(4) });
+    click('Commencer maintenant');
+    expect(current.deload?.active).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Commencer le deload' })).toBeDisabled();
+    click('Annuler');
+    expect(screen.getByText(/Prochain deload vers le/)).toBeInTheDocument();
+    click('Commencer maintenant');
+    click('Séries');
+    click('Un peu moins');
+    click('Commencer le deload');
+    expect(current.deload?.active).toMatchObject({ type: 'volume', intensity: 'light' });
+  });
+
+  it('conseillée : le choix est aussi obligatoire', () => {
+    show(DeloadPage, { sessions: weeks(7) });
+    click('Commencer le deload');
+    expect(current.deload?.active).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Commencer le deload' })).toBeDisabled();
+    click('Charges');
+    click('Nettement moins');
+    click('Commencer le deload');
+    expect(current.deload?.active).toMatchObject({ type: 'charges', intensity: 'medium' });
+  });
+
   it('en cours : les séances faites et restantes, réglable, puis arrêté', () => {
     const active = { type: 'both' as const, intensity: 'medium' as const, pendingWorkoutTypeIds: ['b'], acceptedAt: ago(2), expiresAt: '2027-01-03' };
     show(DeloadPage, { sessions: [...weeks(7), done(1, { isDeload: true })], deload: { active } });
     expect(screen.getByText('Encore 1 séance en deload')).toBeInTheDocument();
     expect(screen.getByText('Fin au plus tard le 3 janvier')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Faite' })).toBeInTheDocument();
-    click('Régler');
     click('Séries');
     expect(current.deload?.active?.type).toBe('volume');
     click('Arrêter le deload');

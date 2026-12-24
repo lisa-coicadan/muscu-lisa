@@ -131,8 +131,8 @@ function whyText(plan: DeloadPlan): string {
 }
 
 const Unfolding = ({ data, plan, apply }: { data: AppData; plan: DeloadPlan; apply: ReturnType<typeof useDeloadUndo>['apply'] }) => {
-  const [type, setType] = useState<DeloadType>('both');
-  const [intensity, setIntensity] = useState<DeloadIntensity>('medium');
+  const [type, setType] = useState<DeloadType>();
+  const [intensity, setIntensity] = useState<DeloadIntensity>();
   const { open, body, chevron, handle } = useUnfold();
   // `inert` n'est pas encore connu de React 18 : posé à la main pour sortir le contenu replié du clavier.
   useEffect(() => { body.current?.toggleAttribute('inert', !open); }, [open, body]);
@@ -150,7 +150,7 @@ const Unfolding = ({ data, plan, apply }: { data: AppData; plan: DeloadPlan; app
         <div className="px-4 pb-1.5">
           <p className="pb-2 text-[0.9375rem] text-foreground/80">{whyText(plan)}</p>
           <DeloadChanges data={data} type={type} intensity={intensity} onType={setType} onIntensity={setIntensity} />
-          <DeloadActions
+          <DeloadActions ready={!!type && !!intensity}
             onStart={() => apply(buildDeloadAcceptPatch(data, type, intensity).deload, 'Deload commencé')}
             onLater={() => apply(buildDeloadDismissPatch(data), 'Reproposé dans une semaine')}
             onSkip={() => apply(buildDeloadSkipPatch(data), 'On en reparle dans 8 semaines')}
