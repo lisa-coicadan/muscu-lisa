@@ -385,7 +385,7 @@ describe('Réglages avancés — chaque page enregistre tout de suite, sans bout
     vi.stubEnv('VITE_APP_CHANNEL', 'dev');
     const saved = start();
     open('deload');
-    fireEvent.click(screen.getByRole('button', { name: 'Commencer maintenant' }));
+    ['Commencer maintenant', 'Les deux', 'Nettement moins', 'Commencer le deload'].forEach(name => fireEvent.click(screen.getByRole('button', { name })));
     expect(saved().deload).toBeTruthy();
     leave();
     open('deload');

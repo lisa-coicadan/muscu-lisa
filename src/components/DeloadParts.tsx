@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
 import { getDeloadPreview } from '@/lib/deload';
 import './deload.css';
@@ -6,49 +5,46 @@ import './deload.css';
 // Briques communes à la carte de Séance (DeloadCard) et à la page Semaine de deload
 // (DeloadPage). Le mode Simple est décidé par ces deux écrans.
 
-const TYPES: [DeloadType, string][] = [['both', 'Les deux'], ['charges', 'Charges'], ['volume', 'Séries']];
+const TYPES: [DeloadType, string][] = [['charges', 'Charges'], ['volume', 'Séries'], ['both', 'Les deux']];
 const INTENSITIES: [DeloadIntensity, string][] = [['light', 'Un peu moins'], ['medium', 'Nettement moins']];
 
-const Choice = <T extends string>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (value: T) => void }) => (
-  <div className="deload-seg" role="group" aria-label={label}>
-    {options.map(([key, text]) => (
-      <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>
-    ))}
+const Choice = <T extends string>({ label, options, value, onChange }: { label: string; options: [T, string][]; value?: T; onChange: (value: T) => void }) => (
+  <div className="deload-choice">
+    <p aria-hidden="true">{label}</p>
+    <div className="deload-seg" role="group" aria-label={label}>
+      {options.map(([key, text]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>
+      ))}
+    </div>
   </div>
 );
 
-/** « Ce qui change », avec les options rangées derrière « Régler ». */
+/** Le choix du deload d'abord, puis ce qu'il change. Rien n'est choisi d'avance. */
 export const DeloadChanges = ({ data, type, intensity, onType, onIntensity }: {
-  data: AppData; type: DeloadType; intensity: DeloadIntensity;
+  data: AppData; type?: DeloadType; intensity?: DeloadIntensity;
   onType: (type: DeloadType) => void; onIntensity: (intensity: DeloadIntensity) => void;
 }) => {
-  const [open, setOpen] = useState(false);
-  const rows = getDeloadPreview(data, type, intensity);
+  const rows = type && intensity ? getDeloadPreview(data, type, intensity) : [];
   return (
     <div>
-      {rows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Toutes tes séances sont allégées.</p>}
+      <Choice label="Qu'est-ce qui baisse ?" options={TYPES} value={type} onChange={onType} />
+      <Choice label="De combien ?" options={INTENSITIES} value={intensity} onChange={onIntensity} />
+      {rows.length === 0 && (
+        <p className="py-3 text-sm text-muted-foreground">{type && intensity ? 'Toutes tes séances sont allégées.' : 'Fais tes deux choix pour voir ce qui change et commencer.'}</p>
+      )}
       {rows.map(row => (
         <div key={row.name} className="deload-row">
           <span>{row.name}</span>
           <span className="deload-values">{row.before && <>{row.before} → </>}<b>{row.after}</b></span>
         </div>
       ))}
-      <button type="button" className="min-h-[44px] pr-4 font-semibold text-accent-blue" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-        {open ? 'Terminé' : 'Régler'}
-      </button>
-      <div className={`deload-options ${open ? 'open' : ''}`}>
-        <div>
-          <Choice label="Ce qui baisse" options={TYPES} value={type} onChange={onType} />
-          <Choice label="De combien" options={INTENSITIES} value={intensity} onChange={onIntensity} />
-        </div>
-      </div>
     </div>
   );
 };
 
-export const DeloadActions = ({ onStart, onLater, onSkip }: { onStart: () => void; onLater: () => void; onSkip: () => void }) => (
+export const DeloadActions = ({ ready, onStart, onLater, onSkip }: { /** Les deux choix sont faits. */ ready: boolean; onStart: () => void; onLater: () => void; onSkip: () => void }) => (
   <>
-    <button type="button" onClick={onStart} className="popup-main btn-neon">Commencer le deload</button>
+    <button type="button" disabled={!ready} onClick={onStart} className="popup-main btn-neon disabled:opacity-40">Commencer le deload</button>
     <div className="flex">
       <button type="button" onClick={onLater} className="popup-quiet flex-1">Dans une semaine</button>
       <button type="button" onClick={onSkip} className="popup-quiet flex-1">Pas besoin</button>
