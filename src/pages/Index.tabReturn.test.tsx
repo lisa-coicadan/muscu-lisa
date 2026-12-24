@@ -91,6 +91,18 @@ describe('retoucher l’onglet affiché ramène à sa page de base', () => {
     expect(query('Fermer les réglages')).toBeInTheDocument();
   });
 
+  it.each(['Calendrier', 'Stats', 'Séance', 'Amis'])('un réglage ouvert depuis Moi se ferme en passant à %s', (tab) => {
+    render(<Index />);
+    tap('Moi');
+    if (!query('Objectifs')) tap('Réglages');
+    tap('Objectifs');
+    expect(screen.getByRole('region', { name: 'Réglage' })).toBeInTheDocument();
+    tap(tab);
+    expect(screen.queryByRole('region', { name: 'Réglage' })).not.toBeInTheDocument();
+    tap('Moi');
+    expect(screen.queryByRole('region', { name: 'Réglage' })).not.toBeInTheDocument();
+  });
+
   it('Moi > Réglages > Espace admin > une personne : tout se ferme en une fois', async () => {
     const service = {
       getSession: async () => ({ userId: 'u1', email: 'moi@ex.fr' }),
