@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
 import { getDeloadPreview } from '@/lib/deload';
 import './deload.css';
@@ -19,6 +20,14 @@ const Choice = <T extends string>({ label, options, value, onChange }: { label: 
   </div>
 );
 
+/** « 2 × 35 kg » : en jaune, seulement ce qui baisse vraiment (les séries, la charge ou les deux). */
+const Lightened = ({ before, after }: { before?: string; after: string }) => {
+  const usual = before?.split(' × ') ?? [];
+  return after.split(' × ').map((part, i) => (
+    <Fragment key={i}>{i > 0 && ' × '}<span className={parseFloat(part.replace(',', '.')) === parseFloat(usual[i]?.replace(',', '.') ?? '') ? undefined : 'text-warning'}>{part}</span></Fragment>
+  ));
+};
+
 /** Le choix du deload d'abord, puis ce qu'il change. Le choix conseillé est déjà fait. */
 export const DeloadChanges = ({ data, type, intensity, onType, onIntensity }: {
   data: AppData; type: DeloadType; intensity: DeloadIntensity;
@@ -35,7 +44,7 @@ export const DeloadChanges = ({ data, type, intensity, onType, onIntensity }: {
       {rows.map(row => (
         <div key={row.name} className="deload-row">
           <span>{row.name}</span>
-          <span className="deload-values">{row.before && <>{row.before} → </>}<b>{row.after}</b></span>
+          <span className="deload-values">{row.before && <>{row.before} → </>}<b><Lightened {...row} /></b></span>
         </div>
       ))}
     </div>

@@ -258,7 +258,7 @@ export function shouldShowDeloadRecommendation(data: AppData, now: Date = todayU
 
 const CHARGE_REDUCTION: Record<DeloadIntensity, { charges: number; both: number }> = {
   light: { charges: 0.08, both: 0.05 },
-  medium: { charges: 0.12, both: 0.08 },
+  medium: { charges: 0.12, both: 0.12 },
 };
 
 export function getDeloadChargeFraction(type: DeloadType, intensity: DeloadIntensity): number {

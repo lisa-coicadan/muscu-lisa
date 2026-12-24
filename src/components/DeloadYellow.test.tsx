@@ -54,8 +54,8 @@ describe('Deload en jaune pendant la séance', () => {
 
   it('une petite charge que l’arrondi laisse pareille reste blanche', () => {
     const pair = { sets: 4, reps: 10, supersetGroupId: 'h' };
-    start('both', [{ ...pair, id: 'c', name: 'Élévations', weight: 3, supersetRole: 'A' }, { ...pair, id: 'd', name: 'Oiseau', weight: 20, supersetRole: 'B' }]);
-    expect(screen.getAllByLabelText('Poids série 1, Élévations (kg)')[0]).toHaveValue('3');
+    start('both', [{ ...pair, id: 'c', name: 'Élévations', weight: 2, supersetRole: 'A' }, { ...pair, id: 'd', name: 'Oiseau', weight: 20, supersetRole: 'B' }]);
+    expect(screen.getAllByLabelText('Poids série 1, Élévations (kg)')[0]).toHaveValue('2');
     expect(yellow('Poids série 1, Élévations (kg)')).toBe(false);
     expect(yellow('Poids série 1, Oiseau (kg)')).toBe(true);
   });
