@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionFamily, sessionForm, sessionLines, shownLines } from './sessionFamily';
+import { evolution, sessionFamily, sessionForm, sessionLines, shownLines } from './sessionFamily';
 import { AppData, DEFAULT_APP_DATA, SessionLog, WorkoutType } from './types';
 import { FREE_SESSION } from './freeSession';
 
@@ -131,6 +131,17 @@ describe('écart avec l\'habitude, sur les mêmes exercices', () => {
       s('2026-11-01', 'Push', 'p', { sets: sets(['RDL', 100]) }), s('2026-11-04', 'Push', 'p', { sets: sets(['RDL', 10]), isDeload: true }),
       s('2026-11-08', 'Push', 'p', { sets: sets(['RDL', 100]) }),
     ]).map(p => p.change)).toEqual([null, 0]);
+  });
+});
+
+describe('évolution du début à la fin', () => {
+  const evo = (...weeks: [string, number][][]) => evolution(points(weeks.map((w, i) => s(`2026-0${i + 1}-01`, 'Push', 'p', { sets: sets(...w) }))));
+  it('moyenne des 3 premières fois face aux 3 dernières, et pas seulement la dernière', () => {
+    expect(evo([['Dips', 90]], [['Dips', 100]], [['Dips', 110]], [['Dips', 500]], [['Dips', 130]], [['Dips', 130]], [['Dips', 100]])).toBe(20);
+  });
+  it('jamais la même séance des deux côtés, et un exercice fait une seule fois ne compte pas', () => {
+    expect(evo([['RDL', 100], ['Hip thrust', 500]], [['RDL', 300]], [['RDL', 110], ['Leg curl', 30]])).toBe(10);
+    expect(evo([['RDL', 100]], [['Leg curl', 30]])).toBeNull();
   });
 });
 
