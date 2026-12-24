@@ -188,23 +188,23 @@ describe('Volume : matériel différent', () => {
     show(data({ sessions: [session('1', '2026-12-01'), session('2', '2026-12-08', [set({ equipment: 'smith' })])] }));
     openTab('Volume');
     expect(screen.queryByText(/Matériel différent/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^1 déc\. : / }));
-    expect(screen.queryByText(/Matériel différent/)).not.toBeInTheDocument();
+    // Smith et barre sont deux exercices : rien à comparer, sans message d'alerte.
+    expect(screen.getByText('non comparable')).toBeInTheDocument();
   });
 });
 
 describe('Volume : évolution discrète', () => {
-  it('montre la hausse en vert et la baisse en rouge avec une flèche, face à la moyenne des autres séances', () => {
+  it('montre la hausse en vert et la baisse en rouge avec une flèche, face à l\'habitude', () => {
     const three = (last: number) => data({ sessions: [session('1', '2026-11-20'), session('2', '2026-12-01', [set({ weight: 120 })]), session('3', '2026-12-08', [set({ weight: last })])] });
     const { unmount } = show(three(90));
     openTab('Volume');
     // 450 kg face à une moyenne de 550.
-    expect(screen.getByText('−18 %')).toHaveClass('text-destructive');
+    expect(screen.getAllByText('−18 %')[0]).toHaveClass('text-destructive');
     expect(screen.queryByText('En baisse')).not.toBeInTheDocument();
     unmount();
     show(three(132));
     openTab('Volume');
-    expect(screen.getByText('+20 %')).toHaveClass('text-success');
+    expect(screen.getAllByText('+20 %')[0]).toHaveClass('text-success');
   });
 });
 

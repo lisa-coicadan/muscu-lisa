@@ -5,6 +5,10 @@ import type { AppData, SessionLog } from './types';
 import { resolveProgramName } from './types';
 import { isFreeSession } from './freeSession';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
+import { resolveSetVariantName } from './exerciseNormalize';
+import { RpeTone, rpeTone } from './exerciseProgress';
+import { FEELINGS } from './feeling';
+import { inPeriod, Period } from './statsPage';
 
 const plain = (name: string) => name.toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/([a-z])(\d)/g, '$1 $2').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -91,14 +95,89 @@ export function sessionFamily(name: string): { family: string; variant: string }
   return family ? { family, variant } : { family: `=${plain(name).replace(/s$/, '')}`, variant: '' };
 }
 
+/** Un exercice face à la moyenne de ses 3 dernières fois dans ce type de séance, en kg. */
+export type ExerciseChange = { name: string; now: number; usual: number };
 export type SessionPoint = {
   sessionId: string; date: string; tonnage: number; typeName: string; programName?: string;
   /** Première séance de la ligne dans un nouveau programme. */
   newProgram: boolean;
+  /** Écart avec l'habitude en %, sur les exercices déjà faits. null : rien à comparer. */
+  change: number | null;
+  exercises: ExerciseChange[];
 };
 export type SessionLine = { key: string; label: string; points: SessionPoint[] };
 
 type Row = { s: SessionLog; name: string; id: string; variant: string; program: string; programName?: string };
+
+// Les exercices d'une séance : regroupés par variante (barre, machine…), nommés comme elle les écrit.
+const exerciseTonnages = (s: SessionLog, bodyWeight: number | undefined) => {
+  const byName = new Map<string, { name: string; sets: SessionLog['sets'] }>();
+  s.sets.forEach(x => {
+    const id = resolveSetVariantName(x);
+    byName.set(id, { name: x.exerciseName.trim(), sets: [...(byName.get(id)?.sets ?? []), x] });
+  });
+  return [...byName].map(([id, e]) => ({ id, name: e.name, kg: computeSessionTonnage(e.sets, bodyWeight) })).filter(e => e.kg > 0);
+};
+
+const USUAL_TIMES = 3;
+
+// Chaque séance face à l'habitude, sur les mêmes exercices : le total seul dépend surtout de ceux
+// qu'on a eu le temps de faire (un hip thrust sauté = 5 t de moins).
+function compareToUsual(sessions: SessionLog[], bodyWeightAt: (date: string) => number | undefined) {
+  const past = new Map<string, number[]>();
+  return sessions.map(s => {
+    const exercises: ExerciseChange[] = [];
+    exerciseTonnages(s, bodyWeightAt(s.date)).forEach(({ id, name, kg }) => {
+      const times = past.get(id) ?? [];
+      if (times.length) {
+        const recent = times.slice(-USUAL_TIMES);
+        exercises.push({ name, now: kg, usual: recent.reduce((a, b) => a + b, 0) / recent.length });
+      }
+      past.set(id, [...times, kg]);
+    });
+    const now = exercises.reduce((a, e) => a + e.now, 0), usual = exercises.reduce((a, e) => a + e.usual, 0);
+    return { exercises, change: usual > 0 ? Math.round((now / usual - 1) * 100) : null };
+  });
+}
+
+// Anciennes « jambes » quand le programme en cours sépare cuisses et fesses : chaque nom rejoint
+// celle qui lui ressemble, par un mot commun (« squat ») ou par ses exercices.
+function joinOldLegs(families: Map<string, Row[]>, active: string | null | undefined) {
+  const latest = [...families.values()].flat().reduce<Row | undefined>((a, r) => (a && a.s.date > r.s.date ? a : r), undefined);
+  const inProgram = (family: string, program: string) => (families.get(family) ?? []).filter(r => r.program === program);
+  const current = active && [...families.values()].some(rows => rows.some(r => r.program === active)) ? active : latest?.program;
+  if (!current) return;
+  const targets = ['cuisses', 'fesses'].map(family => ({ family, rows: inProgram(family, current) }));
+  if (targets.some(t => !t.rows.length) || inProgram('legs', current).length || inProgram('lower', current).length) return;
+
+  // Part des séances où chaque exercice apparaît.
+  const profile = (rows: Row[]) => {
+    const seen = new Map<string, number>();
+    rows.forEach(r => new Set(r.s.sets.filter(x => x.completed && !x.isWarmup).map(resolveSetVariantName))
+      .forEach(id => seen.set(id, (seen.get(id) ?? 0) + 1 / rows.length)));
+    return seen;
+  };
+  const likeness = (a: Map<string, number>, b: Map<string, number>) => {
+    const norm = (m: Map<string, number>) => Math.sqrt([...m.values()].reduce((t, v) => t + v * v, 0));
+    const dot = [...a].reduce((t, [id, v]) => t + v * (b.get(id) ?? 0), 0);
+    return dot / (norm(a) * norm(b) || 1);
+  };
+  const words = (rows: Row[]) => new Set(rows.flatMap(r => r.variant.split(' ')).filter(w => w.length > 1));
+  ['legs', 'lower'].forEach(family => {
+    const byName = new Map<string, Row[]>();
+    (families.get(family) ?? []).forEach(r => byName.set(r.id, [...(byName.get(r.id) ?? []), r]));
+    byName.forEach((rows, id) => {
+      const own = words(rows), mine = profile(rows);
+      const named = targets.filter(t => [...words(t.rows)].some(w => own.has(w)));
+      const scored = targets.map(t => ({ ...t, score: likeness(mine, profile(t.rows)) })).sort((a, b) => b.score - a.score);
+      const target = named.length === 1 ? named[0] : scored[0].score >= 0.3 && scored[0].score > scored[1].score ? scored[0] : null;
+      if (!target) return;
+      families.set(family, families.get(family)!.filter(r => r.id !== id));
+      families.set(target.family, [...families.get(target.family)!, ...rows].sort((a, b) => a.s.date.localeCompare(b.s.date)));
+    });
+    if (!families.get(family)?.length) families.delete(family);
+  });
+}
 
 /**
  * Une ligne par type de séance. Si le programme en cours a plusieurs séances d'un même type (Push A,
@@ -118,6 +197,9 @@ export function sessionLines(data: AppData): SessionLine[] {
     families.set(family, [...(families.get(family) ?? []), row]);
   });
 
+  joinOldLegs(families, data.activeProgramId);
+
+  const bodyWeightAt = (date: string) => resolveBodyWeightAtDate(data.bodyWeightLogs, date);
   const lines: SessionLine[] = [];
   families.forEach((rows, family) => {
     // Le programme actif s'il a déjà une séance de ce type, sinon celui de la dernière.
@@ -152,7 +234,10 @@ export function sessionLines(data: AppData): SessionLine[] {
     });
     buckets.forEach((b, id) => {
       const kept = b.rows.filter(r => !r.s.isDeload && !r.s.sets.some(x => x.isTestMax));
-      const points = kept.map(r => ({ r, tonnage: computeSessionTonnage(r.s.sets, resolveBodyWeightAtDate(data.bodyWeightLogs, r.s.date)) })).filter(p => p.tonnage > 0).map(({ r, tonnage }, i, done) => ({
+      const lifted = kept.map(r => ({ r, tonnage: computeSessionTonnage(r.s.sets, bodyWeightAt(r.s.date)) })).filter(p => p.tonnage > 0);
+      const compared = compareToUsual(lifted.map(p => p.r.s), bodyWeightAt);
+      const points = lifted.map(({ r, tonnage }, i, done) => ({
+        ...compared[i],
         sessionId: r.s.id, date: r.s.date, typeName: r.name, programName: r.programName,
         tonnage,
         newProgram: i > 0 && !!r.program && !!done[i - 1].r.program && r.program !== done[i - 1].r.program,
@@ -164,10 +249,25 @@ export function sessionLines(data: AppData): SessionLine[] {
   return lines.sort((a, b) => b.points[b.points.length - 1].date.localeCompare(a.points[a.points.length - 1].date));
 }
 
-/** La dernière séance face à la moyenne des autres, en %. Une seule séance : rien à comparer. */
-export function lastVersusOthers(points: { tonnage: number }[]): number | null {
-  if (points.length < 2) return null;
-  const others = points.slice(0, -1);
-  const mean = others.reduce((a, p) => a + p.tonnage, 0) / others.length;
-  return mean > 0 ? Math.round(((points[points.length - 1].tonnage - mean) / mean) * 100) : null;
+/** Combien de séances de chaque type on montre au moins, même si la période en compte moins. */
+export const MIN_SHOWN = 10;
+
+/**
+ * Les séances à montrer : celles de la période, et au moins les 10 dernières. Hors « Tout », un type
+ * plus fait depuis 3 mois n'apparaît pas.
+ */
+export function shownLines(lines: SessionLine[], period: Period, today: string): SessionLine[] {
+  return lines.flatMap(l => {
+    const points = l.points.filter(p => p.date <= today);
+    if (!points.length || !inPeriod(points[points.length - 1].date, period === 'all' ? 'all' : 'quarter', today)) return [];
+    const count = Math.max(points.filter(p => inPeriod(p.date, period, today)).length, MIN_SHOWN);
+    return [{ ...l, points: points.slice(-count) }];
+  });
+}
+
+/** La forme : le ressenti, sinon l'ancienne note /10 lue comme un RPE (masquée en mode Simple). */
+export function sessionForm(s: Pick<SessionLog, 'feeling' | 'difficulty'>, simple = false): { tone: RpeTone; label: string } | null {
+  if (s.feeling) return { tone: s.feeling >= 4 ? 'easy' : s.feeling >= 2 ? 'medium' : 'hard', label: FEELINGS.find(f => f.value === s.feeling)!.label };
+  if (s.difficulty && !simple) return { tone: rpeTone(s.difficulty), label: `RPE ${s.difficulty}` };
+  return null;
 }

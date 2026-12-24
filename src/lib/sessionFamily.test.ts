@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastVersusOthers, sessionFamily, sessionLines } from './sessionFamily';
+import { sessionFamily, sessionForm, sessionLines, shownLines } from './sessionFamily';
 import { AppData, DEFAULT_APP_DATA, SessionLog, WorkoutType } from './types';
 import { FREE_SESSION } from './freeSession';
 
@@ -99,10 +99,70 @@ describe('lignes par type de séance', () => {
   });
 });
 
-describe('dernière séance face à la moyenne des autres', () => {
-  it('calcule, et ne dit rien avec une seule séance', () => {
-    expect(lastVersusOthers([{ tonnage: 5900 }, { tonnage: 5850 }, { tonnage: 6150 }])).toBe(5);
-    expect(lastVersusOthers([{ tonnage: 5900 }])).toBeNull();
-    expect(lastVersusOthers([])).toBeNull();
+const sets = (...list: [string, number][]) => list.map(([exerciseName, weight], i) => ({ exerciseId: exerciseName, exerciseName, setNumber: i + 1, reps: 10, weight, completed: true }));
+const points = (sessions: SessionLog[], extra: Partial<AppData> = {}) => sessionLines({ ...DEFAULT_APP_DATA, workoutTypes: [], ...extra, sessions })[0].points;
+
+describe('écart avec l\'habitude, sur les mêmes exercices', () => {
+  it('ignore un exercice sauté ou nouveau', () => {
+    const [first, second] = points([
+      s('2026-11-01', 'Fesses', 'p', { sets: sets(['RDL', 100], ['Hip thrust', 500]) }),
+      s('2026-11-08', 'Fesses', 'p', { sets: sets(['RDL', 110], ['Leg curl', 30]) }),
+    ]);
+    expect(first).toMatchObject({ change: null, exercises: [] });
+    expect(second.change).toBe(10);
+    expect(second.exercises).toEqual([{ name: 'RDL', now: 1100, usual: 1000 }]);
+  });
+
+  it('compare à la moyenne des 3 dernières fois, même anciennes', () => {
+    const list = [900, 100, 110, 120, 121].map((w, i) => s(`2026-0${i + 1}-01`, 'Push', 'p', { sets: sets(['Dips machine', w]) }));
+    expect(points(list)[4].change).toBe(10);
+  });
+
+  it('un deload ne compte pas dans l\'habitude', () => {
+    expect(points([
+      s('2026-11-01', 'Push', 'p', { sets: sets(['RDL', 100]) }), s('2026-11-04', 'Push', 'p', { sets: sets(['RDL', 10]), isDeload: true }),
+      s('2026-11-08', 'Push', 'p', { sets: sets(['RDL', 100]) }),
+    ]).map(p => p.change)).toEqual([null, 0]);
+  });
+});
+
+describe('anciennes jambes', () => {
+  const squat = sets(['Squat', 80], ['Fentes', 20]), hip = sets(['Hip thrust', 150], ['RDL', 60]);
+  const old = [s('2026-10-01', 'jambes (squat)', 'p1', { sets: squat }), s('2026-10-03', 'jambes 2', 'p1', { sets: hip })];
+
+  it('rejoignent cuisses et fesses, par le nom ou par les exercices', () => {
+    const now = [s('2026-11-01', 'CUISSE (squat)', 'p2', { sets: sets(['Presse', 90]) }), s('2026-11-03', 'FESSES', 'p2', { sets: hip })];
+    expect(lines([...old, ...now])).toEqual({ FESSES: ['10-03', '11-03'], 'CUISSE (squat)': ['10-01', '11-01'] });
+  });
+
+  it('restent à part si rien ne se ressemble, ou si le programme en cours a encore des jambes', () => {
+    const other = s('2026-10-05', 'jambes 3', 'p1', { sets: sets(['Mollets', 50]) });
+    const now = [s('2026-11-01', 'Cuisses', 'p2', { sets: squat }), s('2026-11-03', 'Fesses', 'p2', { sets: hip })];
+    expect(lines([other, ...now])).toHaveProperty('jambes 3');
+    expect(Object.keys(lines([...old, ...now, s('2026-11-05', 'Legs', 'p2', { sets: squat })])).sort()).toEqual(['Cuisses', 'Fesses', 'Legs']);
+  });
+});
+
+describe('séances montrées', () => {
+  const day = (i: number) => new Date(Date.UTC(2026, 10, 1 + i * 3)).toISOString().slice(0, 10);
+  const all = sessionLines({ ...DEFAULT_APP_DATA, workoutTypes: [], sessions: [
+    ...Array.from({ length: 14 }, (_, i) => s(day(i), 'Push', 'p')), s('2026-03-01', 'Haut du corps', 'p'),
+  ] });
+  it('au moins 10 par type, toutes sur « Tout », et un type arrêté seulement sur « Tout »', () => {
+    const count = (p: 'week' | 'month' | 'quarter' | 'all') => shownLines(all, p, '2026-12-12').map(l => [l.label, l.points.length]);
+    expect(count('week')).toEqual([['Push', 10]]);
+    expect(count('month')).toEqual([['Push', 10]]);
+    expect(count('quarter')).toEqual([['Push', 14]]);
+    expect(count('all')).toEqual([['Push', 14], ['Haut du corps', 1]]);
+  });
+});
+
+describe('forme', () => {
+  it('suit les couleurs choisies par Lisa, l\'ancien RPE servant pour les vieilles séances', () => {
+    expect([5, 4, 3, 2, 1].map(f => sessionForm({ feeling: f as 1 })!.tone)).toEqual(['easy', 'easy', 'medium', 'medium', 'hard']);
+    expect([5, 6, 7, 8, 9, 10].map(d => sessionForm({ difficulty: d })!.tone)).toEqual(['easy', 'easy', 'medium', 'medium', 'hard', 'hard']);
+    expect(sessionForm({ feeling: 1, difficulty: 5 })!.tone).toBe('hard');
+    expect(sessionForm({})).toBeNull();
+    expect(sessionForm({ difficulty: 9 }, true)).toBeNull();
   });
 });
