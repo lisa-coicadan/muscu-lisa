@@ -111,6 +111,7 @@ describe('écart avec l\'habitude, sur les mêmes exercices', () => {
     expect(first).toMatchObject({ change: null, exercises: [] });
     expect(second.change).toBe(10);
     expect(second.exercises).toEqual([{ name: 'RDL', now: 1100, usual: 1000 }]);
+    expect(second.firstTimes).toEqual(['Leg curl']);
   });
 
   it('compare à la moyenne des 3 dernières fois, même anciennes', () => {
