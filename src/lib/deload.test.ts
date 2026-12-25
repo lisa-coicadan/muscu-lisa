@@ -9,7 +9,6 @@ import {
   getDeloadProgress,
   getRecentForm,
   shouldShowDeloadRecommendation,
-  isDeloadAvailable,
   applyDeloadToWeight,
   applyDeloadToTrainingMax,
   getDeloadSetCount,
@@ -579,19 +578,20 @@ describe('getActiveDeload', () => {
   });
 });
 
-describe('deload en pause en production', () => {
+describe('deload : ouvert à tous, absent en mode Simple', () => {
   afterEach(() => vi.unstubAllEnvs());
   const active = { ...DEFAULT_APP_DATA, deload: { active: { type: 'both', intensity: 'medium', pendingWorkoutTypeIds: ['a'] } } } as AppData;
 
-  it('en production : aucun deload actif et aucune recommandation', () => {
-    vi.stubEnv('VITE_APP_CHANNEL', 'prod');
-    expect(isDeloadAvailable()).toBe(false);
-    expect(getActiveDeload(active)).toBeUndefined();
-    expect(shouldShowDeloadRecommendation(active).show).toBe(false);
-  });
-  it('en version d’essai : le deload actif est lu normalement', () => {
-    vi.stubEnv('VITE_APP_CHANNEL', 'dev');
-    expect(isDeloadAvailable()).toBe(true);
+  it.each(['prod', 'dev'])('version %s : le deload actif est lu', channel => {
+    vi.stubEnv('VITE_APP_CHANNEL', channel);
     expect(getActiveDeload(active)).toBeDefined();
+  });
+  it('mode Simple : ni deload actif, ni recommandation ; il revient en Complet', () => {
+    const due = data({ sessions: Array.from({ length: 7 }, (_, i) => session({ date: new Date(Date.UTC(2026, 5, 20 - i * 7)).toISOString().slice(0, 10) })) });
+    const now = new Date('2026-06-27');
+    expect(shouldShowDeloadRecommendation(due, now).show).toBe(true);
+    expect(shouldShowDeloadRecommendation({ ...due, experienceMode: 'simple' }, now).show).toBe(false);
+    expect(getActiveDeload({ ...active, experienceMode: 'simple' })).toBeUndefined();
+    expect(getActiveDeload({ ...active, experienceMode: 'complete' })).toBeDefined();
   });
 });

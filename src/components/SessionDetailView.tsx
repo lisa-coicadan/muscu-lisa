@@ -699,7 +699,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
       </div>
 
-      <h1 className="pj-big">{session.workoutTypeName}{session.isDeload && <DeloadBadge className="ml-2" />}</h1>
+      <h1 className="pj-big">{session.workoutTypeName}{session.isDeload && !simple && <DeloadBadge className="ml-2" />}</h1>
       <p className="pj-sub">{sessionDate}{programName ? ` · ${programName}` : ''}</p>
 
       <div className="pj-hero">

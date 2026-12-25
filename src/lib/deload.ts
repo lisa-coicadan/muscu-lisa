@@ -1,5 +1,6 @@
 import { todayUtc } from './today';
 import { AppData, DeloadIntensity, DeloadState, DeloadType, SessionLog, WorkoutType } from './types';
+import { isSimpleMode } from './experienceMode';
 import { roundWeightSmart } from './weightRounding';
 import { isWeakSession } from './feeling';
 import { historyWeight, lastPerformance } from './prefill';
@@ -247,7 +248,7 @@ export const isDeloadSnoozed = (data: AppData, now: Date = todayUtc()): boolean 
 
 export function shouldShowDeloadRecommendation(data: AppData, now: Date = todayUtc()): { show: boolean; plan: DeloadPlan } {
   const plan = getDeloadPlan(data, now);
-  return { show: isDeloadAvailable() && !getActiveDeload(data, now) && !isDeloadSnoozed(data, now) && plan.due, plan };
+  return { show: !isSimpleMode(data) && !getActiveDeload(data, now) && !isDeloadSnoozed(data, now) && plan.due, plan };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -389,12 +390,9 @@ export function getDeloadProgress(data: AppData, now: Date = todayUtc()): { id: 
 
 // Lu partout où il faut savoir si un deload est en cours : passé sa date de fin, il ne
 // s'applique plus, même si aucune séance n'est venue le refermer.
-// Le deload est en pause sur la version de tout le monde (« Muscu Lisa ») : il reste actif sur
-// « Muscu DEV » le temps d'être retravaillé. Sans valeur de canal (tests), il est disponible.
-export const isDeloadAvailable = (): boolean => import.meta.env.VITE_APP_CHANNEL !== 'prod';
-
+// En mode Simple il n'existe pas : un deload commencé en Complet n'allège plus rien et ne se voit pas.
 export function getActiveDeload(data: AppData, now: Date = todayUtc()): DeloadState['active'] | undefined {
-  if (!isDeloadAvailable()) return undefined;
+  if (isSimpleMode(data)) return undefined;
   const active = data.deload?.active;
   if (!active) return undefined;
   const end = deloadEnd(active);

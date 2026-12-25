@@ -34,7 +34,7 @@ import ForceExercisesPicker from './ForceExercisesPicker';
 import SimpleModeDialog from './SimpleModeDialog';
 import InstallDialog, { isStandalone } from './InstallGuide';
 import { canShowInstallHelp } from '@/lib/migration';
-import { DELOAD_CYCLE_WEEKS, isDeloadAvailable, getActiveDeload, shouldShowDeloadRecommendation } from '@/lib/deload';
+import { DELOAD_CYCLE_WEEKS, getActiveDeload, shouldShowDeloadRecommendation } from '@/lib/deload';
 import DeloadPage from './DeloadPage';
 import { currentChannel } from '@/lib/appChannel';
 import { readAppVersion } from '@/lib/appVersion';
@@ -585,7 +585,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
       {!simple && (
         <button onClick={() => setSection('deload')} style={{ borderColor: 'hsl(var(--warning) / 0.5)', background: 'hsl(var(--warning) / 0.12)' }} className="w-full glass-card px-4 min-h-[60px] mt-3 flex items-center gap-3 text-left text-base">
           <span className="flex-1 font-semibold text-warning">Semaine de deload</span>
-          <span className="text-sm text-foreground">{!isDeloadAvailable() ? 'À venir' : activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`}</span>
+          <span className="text-sm text-foreground">{activeDeload ? 'Actif' : deloadRec.show ? 'Conseillée' : `Semaine ${Math.min(deloadRec.plan.week, DELOAD_CYCLE_WEEKS)} sur ${DELOAD_CYCLE_WEEKS}`}</span>
           <span className="text-muted-foreground">›</span>
         </button>
       )}
@@ -735,14 +735,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
           </>)}
           {section === 'deload' && (<>
 
-      {!simple && !isDeloadAvailable() && (
-        <div className="text-center py-6" data-testid="deload-coming-soon">
-          <h2 className="text-2xl font-bold text-foreground mb-1">Semaine de deload</h2>
-          <p className="text-sm font-semibold text-primary mb-2">À venir</p>
-          <p className="text-sm text-muted-foreground">Cette fonction est en cours de refonte. Elle revient bientôt, sans rien perdre de tes séances.</p>
-        </div>
-      )}
-      {!simple && isDeloadAvailable() && <DeloadPage data={data} onUpdateData={onUpdateData} />}
+      {!simple && <DeloadPage data={data} onUpdateData={onUpdateData} />}
 
           </>)}
           {section === 'backup' && (<>
