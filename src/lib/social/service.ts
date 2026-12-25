@@ -208,6 +208,10 @@ export function createSocialService(getClient: () => Promise<Client>) {
       must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: `${record.name}, ${record.line}`.slice(0, 300), kind: 'bravo', ref: record.id }));
       void notify(c, { kind: 'motivation', to: userId });
     },
+    async uncheer(userId, record) {
+      const { c, id } = await mine();
+      must(await c.from('motivations').delete().match({ from_user: id, to_user: userId, kind: 'bravo', ref: record.id }));
+    },
     async compare(userId) {
       const { c } = await mine();
       return (must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>;

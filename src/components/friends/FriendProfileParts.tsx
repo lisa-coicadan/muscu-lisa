@@ -19,9 +19,11 @@ export const Records = ({ records, cheered, onCheer }: { records: FriendRecord[]
           <span className={`block ${small}`}>{r.name} · {postAge(r.date)}</span>
           <b className="block text-success">{r.line}</b>
         </div>
-        {cheered(r)
-          ? <span className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-semibold text-success">✓ Félicité</span>
-          : onCheer && <button type="button" aria-label={`Féliciter pour ${r.name}`} onClick={() => onCheer(r)} className="min-h-11 shrink-0 rounded-full bg-accent-blue/15 px-4 text-sm font-semibold text-accent-blue transition-transform active:scale-[0.97]">Féliciter</button>}
+        {/* Un second appui annule. */}
+        {onCheer && (
+          <button type="button" aria-pressed={cheered(r)} aria-label={`Féliciter pour ${r.name}`} onClick={() => onCheer(r)}
+            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-transform active:scale-[0.97] ${cheered(r) ? 'text-success' : 'bg-accent-blue/15 text-accent-blue'}`}>{cheered(r) ? '✓ Félicité' : 'Féliciter'}</button>
+        )}
       </div>
     ))}
   </div>
@@ -120,12 +122,14 @@ export const Duel = ({ mine, theirs, name, me, them, compare }: {
       </div>
       <ul className={`${card} mt-3 divide-y divide-border/60 px-4`}>
         {rows.map((r) => {
-          // Dernière ligne : le niveau quand il existe, sinon seulement qui est devant.
-          const under = (l: Lift, who: Side) => (r.mine.level && r.theirs.level ? LEVEL_LABELS[l.level!].name : r.fair === who ? 'Plus fort' : r.fair === 'same' ? 'Égalité' : '');
+          // Exercices de force : la note sur 100 et le niveau. Les autres : l'avance du plus fort, en %.
+          const noted = r.mine.note != null && r.theirs.note != null;
+          const under = (l: Lift, who: Side) => (noted ? `${l.note}/100` : r.fair === who ? `+${r.gap} %` : r.fair === 'same' ? 'Égalité' : '');
           const cell = (l: Lift, who: Side) => (
             <span className={who === 'them' ? 'text-right' : ''}>
               <b className={`block tabular-nums ${color(r.load === who || r.load === 'same')}`}>{kilos(l)}</b>
-              <span className={`block text-[13px] font-semibold ${color(r.fair === who || r.fair === 'same')}`}>{under(l, who)}</span>
+              <span className={`block text-sm font-semibold tabular-nums ${color(r.fair === who || r.fair === 'same')}`}>{under(l, who)}</span>
+              {noted && l.level && <span className="block text-xs text-muted-foreground">{LEVEL_LABELS[l.level].name}</span>}
             </span>
           );
           return (
@@ -137,6 +141,9 @@ export const Duel = ({ mine, theirs, name, me, them, compare }: {
           );
         })}
       </ul>
+      {rows.some((r) => r.fair) && (
+        <p className="mt-3 px-1 text-xs text-muted-foreground">Note sur 100 à gabarit égal : Novice 30, Intermédiaire 50, Avancé 70, Élite 90. En %, l’avance du plus fort sur les exercices sans niveau.</p>
+      )}
     </>
   );
 };

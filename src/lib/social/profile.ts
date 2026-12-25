@@ -8,7 +8,7 @@ import { MUSCLES, muscleVolume } from '@/lib/muscles';
 import { addDays, comparisonKey, movementLevel, mondayOf } from '@/lib/statsPage';
 import { STANDARD_MOVEMENTS, type StandardMovement } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from '@/lib/tonnage';
-import { levelScore, loadScore, roughLevel, roughLoad } from './strength';
+import { levelScore, levelNote, loadScore, roughLevel, roughLoad } from './strength';
 import type { FriendProgram, Lift } from './model';
 
 // Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
@@ -81,9 +81,11 @@ export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<strin
   const lifts = kept.map(([key, { lift, e1rm, name }]) => {
     if (!weight || !data.gender) return lift;
     if (isStandard(key)) {
-      scores[key] = roughLevel(levelScore(data.gender, key, e1rm / weight));
+      const score = levelScore(data.gender, key, e1rm / weight);
+      scores[key] = roughLevel(score);
+      const note = levelNote(score);
       const level = movementLevel(data, key);
-      return level ? { ...lift, level } : lift;
+      return level ? { ...lift, level, note } : { ...lift, note };
     }
     // Pompes, dips entre deux bancs… : le poids du corps fait déjà partie de la charge, on ne compare que le lest.
     const score = isBodyweightOptionalExercise(name) ? null : loadScore(data.gender, weight, name, e1rm, data.muscleChoices);
@@ -94,14 +96,14 @@ export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<strin
 }
 
 export type Side = 'me' | 'them' | 'same';
-export interface DuelRow { key: string; mine: Lift; theirs: Lift; load: Side; /** À gabarit égal ; absent quand on ne sait pas. */ fair?: Side }
+export interface DuelRow { key: string; mine: Lift; theirs: Lift; load: Side; /** À gabarit égal ; absent quand on ne sait pas. */ fair?: Side; /** Avance du plus fort, en %. */ gap?: number }
 const side = (n: number): Side => (n > 0 ? 'me' : n < 0 ? 'them' : 'same');
 
-/** Exercices en commun, ceux de force d'abord. `fair` : réponse du serveur (1 : moi, -1 : l'autre, 0 : égalité). */
+/** Exercices en commun, ceux de force d'abord. `fair` : réponse du serveur (positif : moi, négatif : l'autre, 0 : égalité). */
 export function duel(mine: Lift[] = [], theirs: Lift[] = [], fair: Record<string, number> = {}): DuelRow[] {
   const order = (k: string) => { const i = (STANDARD_MOVEMENTS as string[]).indexOf(k); return i < 0 ? 99 : i; };
   return mine.flatMap((a) => {
     const b = theirs.find((x) => x.key === a.key);
-    return b ? [{ key: a.key, mine: a, theirs: b, load: side(a.w - b.w || a.r - b.r), ...(a.key in fair ? { fair: side(fair[a.key]) } : {}) }] : [];
+    return b ? [{ key: a.key, mine: a, theirs: b, load: side(a.w - b.w || a.r - b.r), ...(a.key in fair ? { fair: side(fair[a.key]), gap: Math.abs(fair[a.key]) } : {}) }] : [];
   }).sort((a, b) => order(a.key) - order(b.key));
 }

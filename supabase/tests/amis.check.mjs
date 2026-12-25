@@ -160,8 +160,13 @@ await denied('… une seule fois', `insert into motivations (from_user,to_user,b
 await denied('On ne répond pas à des félicitations', `insert into motivations (from_user,to_user,body,reply_to) values ('${B}','${A}','Merci','${bravo}')`);
 await db.query(`insert into friend_strength values ('${B}','{"Squat":2,"Hip thrust":1.005,"Curl":0.2}')`);
 check('La place d’une amie à gabarit égal ne se lit pas', (await rows(`select 1 from friend_strength where user_id='${A}'`)).length === 0);
-check('Mais on sait qui est devant', JSON.stringify((await rows(`select compare_strength('${A}') c`))[0].c) === JSON.stringify({ Curl: 1, Squat: -1, 'Hip thrust': 0 }));
+check('Mais on sait qui est devant, et de combien', JSON.stringify((await rows(`select compare_strength('${A}') c`))[0].c) === JSON.stringify({ Curl: 100, Squat: -50, 'Hip thrust': 0 }));
 await denied('Écrire la place d’une autre : refusé', `update friend_strength set data='{}' where user_id='${A}'`);
+await denied('On n’annule pas les félicitations d’une autre', `delete from motivations where kind='bravo'`);
+await as(A);
+await denied('On n’efface pas une question ni une motivation', `delete from motivations where kind<>'bravo'`);
+check('On annule ses propres félicitations', (await db.query(`delete from motivations where kind='bravo'`)).affectedRows === 1);
+await db.query(`insert into motivations (from_user,to_user,body,kind,ref) values ('${A}','${B}','Squat','bravo','s1:Squat')`);
 await as(C);
 check('C (pas amie) ne voit pas l’échange ni la comparaison', (await rows(`select 1 from motivations where kind<>'motivation'`)).length === 0
   && JSON.stringify((await rows(`select compare_strength('${A}') c`))[0].c) === '{}');

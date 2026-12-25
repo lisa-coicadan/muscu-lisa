@@ -52,12 +52,12 @@ const DEMO_ICONS: Record<string, { icon: string; iconColor: string }> = {
 };
 
 const DEMO_LIFTS: Stats['lifts'] = [
-  { key: 'Squat', w: 105, r: 5, level: 'intermediaire' }, { key: 'Développé couché', w: 80, r: 3, level: 'intermediaire' },
-  { key: 'Soulevé de terre', w: 130, r: 2, level: 'intermediaire' }, { key: 'Hip thrust', w: 100, r: 8 }, { key: 'Curl biceps haltères', w: 14, r: 10 },
+  { key: 'Squat', w: 105, r: 5, level: 'intermediaire', note: 60 }, { key: 'Développé couché', w: 80, r: 3, level: 'intermediaire', note: 60 },
+  { key: 'Soulevé de terre', w: 130, r: 2, level: 'intermediaire', note: 60 }, { key: 'Hip thrust', w: 100, r: 8 }, { key: 'Curl biceps haltères', w: 14, r: 10 },
 ];
 const MY_LIFTS: Stats['lifts'] = [
-  { key: 'Squat', w: 72.5, r: 5, level: 'avance' }, { key: 'Développé couché', w: 42.5, r: 4, level: 'avance' },
-  { key: 'Soulevé de terre', w: 92.5, r: 3, level: 'avance' }, { key: 'Hip thrust', w: 110, r: 8 }, { key: 'Curl biceps haltères', w: 6, r: 12 },
+  { key: 'Squat', w: 72.5, r: 5, level: 'avance', note: 75 }, { key: 'Développé couché', w: 42.5, r: 4, level: 'avance', note: 75 },
+  { key: 'Soulevé de terre', w: 92.5, r: 3, level: 'avance', note: 75 }, { key: 'Hip thrust', w: 110, r: 8 }, { key: 'Curl biceps haltères', w: 6, r: 12 },
 ];
 const DEMO_PROGRAM: Stats['program'] = { name: 'Force hiver', week: 6, sessions: [
   { name: 'Haut du corps', exercises: [{ name: 'Développé couché', plan: '4 × 6' }, { name: 'Rowing haltère', plan: '4 × 10' }, { name: 'Curl biceps', plan: '3 × 12' }] },
@@ -129,7 +129,8 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
       async askProgram(id, text) { setModel((m) => ({ ...m, programNotes: [{ id: String(Date.now()), from: 'Moi', to: id, text, at: Date.now() }, ...(m.programNotes ?? [])] })); },
       async cheer(id, r) { setModel((m) => ({ ...m, cheered: [...(m.cheered ?? []), `${id}/${r.id}`] })); },
-      async compare() { return { Squat: 1, 'Développé couché': 1, 'Soulevé de terre': 1, 'Hip thrust': 1, 'Curl biceps haltères': -1 }; },
+      async uncheer(id, r) { setModel((m) => ({ ...m, cheered: m.cheered?.filter((k) => k !== `${id}/${r.id}`) })); },
+      async compare() { return { Squat: 40, 'Développé couché': 25, 'Soulevé de terre': 30, 'Hip thrust': 100, 'Curl biceps haltères': -5 }; },
       async friendsOf(id) { return ['Moi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
     };
   }, []);

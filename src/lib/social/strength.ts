@@ -18,7 +18,9 @@ export function levelScore(gender: Gender, movement: StandardMovement, ratio: nu
  * Valeurs envoyées au serveur, volontairement peu précises : un ami qui bricolerait ses propres valeurs pour deviner
  * les miennes ne remonterait qu'à un poids approximatif. Le niveau s'arrondit en dessous, pour ne jamais en passer un.
  */
-export const roughLevel = (score: number) => Math.floor(score * 10 + 1e-9) / 10;
+export const roughLevel = (score: number) => Math.floor(score * 4 + 1e-9) / 4;
+/** Note sur 100, de 5 en 5 : Débutant 10, Novice 30, Intermédiaire 50, Avancé 70, Élite 90. */
+export const levelNote = (score: number) => Math.min(100, Math.max(0, roughLevel(score) * 20 + 10));
 export const roughLoad = (score: number) => Number((1.05 ** Math.round(Math.log(score) / Math.log(1.05))).toPrecision(4));
 
 const LOWER: Muscle[] = ['Fessiers', 'Quadriceps', 'Ischios', 'Adducteurs', 'Mollets', 'Lombaires'];

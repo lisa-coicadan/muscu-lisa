@@ -123,7 +123,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
     };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
-      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), askProgram: a.askProgram && then(a.askProgram), cheer: a.cheer && then(a.cheer), compare: a.compare, friendsOf: a.friendsOf, bell: a.bell && then(a.bell), 
+      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), askProgram: a.askProgram && then(a.askProgram), cheer: a.cheer && then(a.cheer), uncheer: a.uncheer && then(a.uncheer), compare: a.compare, friendsOf: a.friendsOf, bell: a.bell && then(a.bell), 
       notifPref: a.notifPref && (async (kind, on) => {
         prefWrites.current++;
         try { await a.notifPref!(kind, on); } finally { prefWrites.current++; }

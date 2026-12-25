@@ -46,7 +46,7 @@ export type Pin = [title: string, value: string, record?: boolean];
 /** Programme en cours, sans aucune charge. */
 export interface FriendProgram { name: string; week: number; sessions: { name: string; exercises: { name: string; plan: string }[] }[] }
 /** Plus lourde charge sur un exercice, et le niveau quand il existe (jamais le poids du corps). */
-export interface Lift { key: string; w: number; r: number; level?: LevelKey }
+export interface Lift { key: string; w: number; r: number; level?: LevelKey; /** Note sur 100, de 5 en 5. */ note?: number }
 export interface FriendRecord { id: string; name: string; line: string; date: string }
 export interface Stats {
   muscuGoal: number;
@@ -98,9 +98,11 @@ export interface SocialActions {
   motivate(userId: string, text: string, replyTo?: string): Promise<void>;
   /** Question ou conseil sur le programme d'un ami. */
   askProgram?(userId: string, text: string): Promise<void>;
-  /** Félicite un record, une seule fois, sans réponse possible. */
+  /** Félicite un record, sans réponse possible. */
   cheer?(userId: string, record: FriendRecord): Promise<void>;
-  /** Qui est devant à gabarit égal, par exercice : 1 moi, -1 l'autre, 0 égalité. */
+  /** Annule des félicitations envoyées par erreur. */
+  uncheer?(userId: string, record: FriendRecord): Promise<void>;
+  /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. */
   compare?(userId: string): Promise<Record<string, number>>;
   friendsOf(userId: string): Promise<string[]>;
   bell?(userId: string, on: boolean): Promise<void>;

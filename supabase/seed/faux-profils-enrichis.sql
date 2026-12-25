@@ -6,11 +6,11 @@ update public.friend_stats s set data = s.data || jsonb_build_object(
   'records', jsonb_build_array(
     jsonb_build_object('id', 'faux:couche', 'name', 'Développé couché', 'line', '3 reps à 80 kg', 'date', current_date - 1),
     jsonb_build_object('id', 'faux:squat', 'name', 'Squat', 'line', '5 reps à 105 kg', 'date', current_date - 6)),
-  'lifts', '[{"key":"Squat","w":105,"r":5,"level":"intermediaire"},{"key":"Développé couché","w":80,"r":3,"level":"intermediaire"},{"key":"Soulevé de terre","w":130,"r":2,"level":"intermediaire"},{"key":"Tractions lestées","w":10,"r":5,"level":"intermediaire"},{"key":"Hip thrust","w":100,"r":8},{"key":"Hip thrust barre","w":100,"r":8}]'::jsonb)
+  'lifts', '[{"key":"Squat","w":105,"r":5,"level":"intermediaire","note":60},{"key":"Développé couché","w":80,"r":3,"level":"intermediaire","note":60},{"key":"Soulevé de terre","w":130,"r":2,"level":"intermediaire","note":60},{"key":"Tractions lestées","w":10,"r":5,"level":"intermediaire","note":60},{"key":"Hip thrust","w":100,"r":8},{"key":"Hip thrust barre","w":100,"r":8}]'::jsonb)
 from auth.users u where u.id = s.user_id and u.email like '%@faux-profil.invalid';
 
 insert into public.friend_strength (user_id, data)
-select u.id, '{"Squat":2.6,"Développé couché":2.4,"Soulevé de terre":2.4,"Tractions lestées":2.4,"Hip thrust":1.551,"Hip thrust barre":1.551}'::jsonb
+select u.id, '{"Squat":2.5,"Développé couché":2.5,"Soulevé de terre":2.5,"Tractions lestées":2.5,"Hip thrust":1.551,"Hip thrust barre":1.551}'::jsonb
 from auth.users u where u.email like '%@faux-profil.invalid' and exists (select 1 from public.friend_stats s where s.user_id = u.id)
 on conflict (user_id) do update set data = excluded.data;
 

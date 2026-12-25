@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
 import { duel, friendProgram, monthMuscles, strengthOf } from './profile';
-import { levelScore, loadScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
+import { levelNote, levelScore, loadScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
 import { buildStats, lastRecords } from './publish';
 import { getLevel, LEVEL_ORDER, LEVEL_THRESHOLDS, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
 
@@ -28,7 +28,8 @@ describe('à gabarit égal', () => {
   });
 
   it('les valeurs envoyées sont arrondies, sans jamais franchir un niveau', () => {
-    expect([roughLevel(2.99), roughLevel(3), roughLevel(-0.05)]).toEqual([2.9, 3, -0.1]);
+    expect([roughLevel(2.99), roughLevel(3), roughLevel(-0.05)]).toEqual([2.75, 3, -0.25]);
+    expect([levelNote(-1), levelNote(0), levelNote(2.99), levelNote(3), levelNote(4), levelNote(9)]).toEqual([0, 10, 65, 70, 90, 100]);
     expect(roughLoad(1.5)).toBe(roughLoad(1.51));
     expect(roughLoad(1.5)).toBeLessThan(roughLoad(1.6));
   });
@@ -53,7 +54,7 @@ describe('mes meilleures charges', () => {
   it('garde la plus lourde réussie, sans ratée, échauffement, autre machine, chrono ni assisté', () => {
     const { lifts, scores } = strengthOf(d);
     expect(lifts.map((l) => [l.key, l.w, l.r])).toEqual([['Squat', 80, 2], ['Hip thrust', 110, 8]]);
-    expect(lifts[0].level).toBe('avance');
+    expect(lifts[0]).toMatchObject({ level: 'avance', note: 75 });
     expect(Object.keys(scores)).toEqual(['Squat', 'Hip thrust']);
   });
 

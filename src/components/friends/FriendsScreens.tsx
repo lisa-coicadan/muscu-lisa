@@ -295,7 +295,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const [failed, setFailed] = useState(false);
   const [writing, setWriting] = useState<{ who: Person; reply?: string; program?: boolean } | null>(null);
   // Félicitations affichées tout de suite, retirées si l'envoi échoue.
-  const [cheeredNow, setCheeredNow] = useState<string[]>([]);
+  const [cheeredNow, setCheeredNow] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState('');
   const [theirs, setTheirs] = useState<Record<string, string[]>>({});
 
@@ -374,10 +374,19 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     const { who, reply, program } = writing;
     if (await run(program ? actions.askProgram!(who.id, message.trim()) : actions.motivate(who.id, message.trim(), reply))) setWriting(null);
   };
+  const hasCheered = (key: string) => cheeredNow[key] ?? !!model.cheered?.includes(key);
+  // Un second appui pendant l'envoi ne compte pas.
+  const cheering = useRef(new Set<string>());
   const cheer = (who: Person, r: FriendRecord) => {
     const key = `${who.id}/${r.id}`;
-    setCheeredNow((c) => [...c, key]);
-    void run(actions.cheer!(who.id, r)).then((ok) => { if (!ok) setCheeredNow((c) => c.filter((k) => k !== key)); });
+    if (cheering.current.has(key)) return;
+    cheering.current.add(key);
+    const on = !hasCheered(key);
+    setCheeredNow((c) => ({ ...c, [key]: on }));
+    void run((on ? actions.cheer! : actions.uncheer!)(who.id, r)).then((ok) => {
+      cheering.current.delete(key);
+      if (!ok) setCheeredNow((c) => ({ ...c, [key]: !on }));
+    });
   };
   const writingTitle = writing && (writing.reply ? `Répondre à ${writing.who.name}` : writing.program ? `Question ou conseil à ${writing.who.name}` : `Motiver ${writing.who.name}`);
 
@@ -788,7 +797,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 {!!stats?.records?.length && (
                   <>
                     <h2 className={h2}>Derniers records</h2>
-                    <Records records={stats.records} cheered={(r) => [...(model.cheered ?? []), ...cheeredNow].includes(`${who.id}/${r.id}`)} onCheer={actions.cheer && ((r) => cheer(who, r))} />
+                    <Records records={stats.records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={actions.cheer && ((r) => cheer(who, r))} />
                   </>
                 )}
                 {stats?.muscles && (
