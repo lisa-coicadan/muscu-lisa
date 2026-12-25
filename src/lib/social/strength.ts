@@ -14,6 +14,13 @@ export function levelScore(gender: Gender, movement: StandardMovement, ratio: nu
   return i + (ratio - t[i]) / (t[i + 1] - t[i]);
 }
 
+/**
+ * Valeurs envoyées au serveur, volontairement peu précises : un ami qui bricolerait ses propres valeurs pour deviner
+ * les miennes ne remonterait qu'à un poids approximatif. Le niveau s'arrondit en dessous, pour ne jamais en passer un.
+ */
+export const roughLevel = (score: number) => Math.floor(score * 10 + 1e-9) / 10;
+export const roughLoad = (score: number) => Number((1.05 ** Math.round(Math.log(score) / Math.log(1.05))).toPrecision(4));
+
 const LOWER: Muscle[] = ['Fessiers', 'Quadriceps', 'Ischios', 'Adducteurs', 'Mollets', 'Lombaires'];
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 // Écart femmes/hommes de nos propres niveaux, du Novice à l'Avancé : environ 0,59 en haut du corps, 0,78 en bas.

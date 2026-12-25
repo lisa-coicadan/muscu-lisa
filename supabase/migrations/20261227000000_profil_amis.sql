@@ -16,7 +16,7 @@ returns boolean language sql stable security definer set search_path = public as
     where m.id = original and m.reply_to is null and m.kind <> 'bravo' and m.to_user = auth.uid() and m.from_user = target);
 $$;
 
--- Ma place à gabarit égal, calculée avec mon poids : lisible par moi seule. Les amis n'en obtiennent que « qui est devant ».
+-- Ma place à gabarit égal, calculée avec mon poids puis arrondie par l'app : lisible par moi seule. Les amis n'en obtiennent que « qui est devant ».
 create table public.friend_strength (
   user_id uuid primary key references auth.users (id) on delete cascade,
   data jsonb not null check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 20000)

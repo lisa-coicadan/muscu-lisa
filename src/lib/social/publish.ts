@@ -92,7 +92,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
         : previous && bestOf(previous.sets, key);
       if (before) { item.pct = pctBetween(e1rm(best), e1rm(before)); pcts.push(item.pct); }
       const all = earlier.flatMap((s) => s.sets).filter((s) => done(s) && s.weight > 0 && comparisonKey(s) === key);
-      if (all.length && e1rm(best) > Math.max(...all.map(e1rm))) { item.record = true; item.best = setLines([best])[0]; record ??= item.name; }
+      if (all.length && !isAssisted(best) && e1rm(best) > Math.max(...all.map(e1rm))) { item.record = true; item.best = setLines([{ ...best, dropSetStage: undefined }])[0]; record ??= item.name; }
     }
     return item;
   });

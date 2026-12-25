@@ -8,7 +8,7 @@ import { MUSCLES, muscleVolume } from '@/lib/muscles';
 import { addDays, comparisonKey, movementLevel, mondayOf } from '@/lib/statsPage';
 import { STANDARD_MOVEMENTS, type StandardMovement } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from '@/lib/tonnage';
-import { levelScore, loadScore } from './strength';
+import { levelScore, loadScore, roughLevel, roughLoad } from './strength';
 import type { FriendProgram, Lift } from './model';
 
 // Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
@@ -81,13 +81,13 @@ export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<strin
   const lifts = kept.map(([key, { lift, e1rm, name }]) => {
     if (!weight || !data.gender) return lift;
     if (isStandard(key)) {
-      scores[key] = levelScore(data.gender, key, e1rm / weight);
+      scores[key] = roughLevel(levelScore(data.gender, key, e1rm / weight));
       const level = movementLevel(data, key);
       return level ? { ...lift, level } : lift;
     }
     // Pompes, dips entre deux bancs… : le poids du corps fait déjà partie de la charge, on ne compare que le lest.
     const score = isBodyweightOptionalExercise(name) ? null : loadScore(data.gender, weight, name, e1rm, data.muscleChoices);
-    if (score !== null) scores[key] = score;
+    if (score !== null) scores[key] = roughLoad(score);
     return lift;
   });
   return { lifts, scores };

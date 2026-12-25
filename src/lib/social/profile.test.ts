@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
 import { duel, friendProgram, monthMuscles, strengthOf } from './profile';
-import { levelScore, loadScore, WOMEN_COEF } from './strength';
+import { levelScore, loadScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
 import { buildStats, lastRecords } from './publish';
 import { getLevel, LEVEL_ORDER, LEVEL_THRESHOLDS, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
 
@@ -25,6 +25,12 @@ describe('à gabarit égal', () => {
   it('coefficient tiré de nos niveaux : plus grand écart en haut du corps', () => {
     expect(WOMEN_COEF.upper).toBeCloseTo(0.588, 2);
     expect(WOMEN_COEF.lower).toBeCloseTo(0.778, 2);
+  });
+
+  it('les valeurs envoyées sont arrondies, sans jamais franchir un niveau', () => {
+    expect([roughLevel(2.99), roughLevel(3), roughLevel(-0.05)]).toEqual([2.9, 3, -0.1]);
+    expect(roughLoad(1.5)).toBe(roughLoad(1.51));
+    expect(roughLoad(1.5)).toBeLessThan(roughLoad(1.6));
   });
 
   it('marche autant à 100 kg qu’à 6 kg', () => {
@@ -85,6 +91,16 @@ describe('programme, muscles et records', () => {
       ],
     }), '2026-12-25');
     expect(p).toEqual({ name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }, { name: 'Gainage', plan: '3 × 30 sec' }] }] });
+  });
+
+  it('record sur un palier de dropset : la vraie série, jamais « Dropset : »', () => {
+    const sessions = [session('a', '2026-12-01', [set('Squat', 50, 5)]), session('b', '2026-12-02', [set('Squat', 60, 5), set('Squat', 55, 15, { dropSetStage: 1 })])];
+    expect(lastRecords(data({ sessions }))[0].line).toBe('15 reps à 55 kg');
+  });
+
+  it('plus d’aide sur un exercice assisté n’est pas un record', () => {
+    const helped = (w: number) => [set('Tractions lestées', w, 6, { equipment: 'elastique' })];
+    expect(lastRecords(data({ sessions: [session('a', '2026-12-01', helped(20)), session('b', '2026-12-02', helped(30))] }))).toEqual([]);
   });
 
   it('30 jours pile, aujourd’hui compris', () => {
