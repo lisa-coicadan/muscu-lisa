@@ -26,6 +26,12 @@ describe('notifications : qui prévenir', () => {
     expect(await say({ kind: 'motivation', reply_to: 'x' })).toBe('Sam t’a répondu : « Texte »');
   });
 
+  it('féliciter, annuler, féliciter : une seule notification par record', async () => {
+    const key = async (id: string, ref: string) => (await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, { ...db, lastMotivation: async () => ({ id, body: 'Squat', reply_to: null, kind: 'bravo', ref }) }))?.key;
+    expect(await key('m1', 's1:Squat')).toBe(await key('m2', 's1:Squat'));
+    expect(await key('m1', 's1:Squat')).not.toBe(await key('m3', 's2:Squat'));
+  });
+
   it('n’invente rien : sans la ligne en base, pas d’envoi', async () => {
     expect(await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, db)).toBeNull();
   });
