@@ -171,9 +171,13 @@ await db.exec(`reset role; delete from motivations where kind<>'motivation'; del
 await db.exec('reset role');
 const seed = readFileSync(path.join(root, 'seed', 'faux-profils.sql'), 'utf8');
 await db.exec(seed); await db.exec(seed);
+const rich = readFileSync(path.join(root, 'seed', 'faux-profils-enrichis.sql'), 'utf8');
+await db.exec(rich); await db.exec(rich);
 await as(A);
 check('Avec les faux profils, A a 4 amis et 1 demande',
   (await rows(`select accepted, count(*)::int n from friendships where '${A}' in (user_a,user_b) group by accepted order by accepted`)).map((r) => r.n).join() === '1,4');
+check('Faux profils enrichis : programme visible, une question et un bravo reçus une seule fois',
+  (await rows(`select 1 from friend_stats where data->'program' is not null`)).length === 4 && (await rows(`select 1 from motivations where kind<>'motivation' and to_user='${A}'`)).length === 2);
 check('A voit leurs séances', (await rows(`select 1 from posts where user_id <> '${A}'`)).length >= 8);
 
 console.log(`\n${ok} ok, ${ko} échec(s)`);
