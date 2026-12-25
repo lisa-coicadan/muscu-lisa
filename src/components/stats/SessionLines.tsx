@@ -54,6 +54,12 @@ const Trend = ({ pct, count }: { pct: number | null; count: number }) => {
   );
 };
 
+// « Moy. 3 dernières » seulement si c'est vrai pour tous les exercices du tableau.
+const usualLabel = (times: number[]) => {
+  if (new Set(times).size > 1) return 'Moy. dernières fois';
+  return times[0] === 1 ? 'Dernière fois' : `Moy. ${times[0]} dernières`;
+};
+
 // D'où vient le % : les kg soulevés (poids × répétitions) de chaque exercice, face à l'habitude.
 const Details = ({ point }: { point: SessionPoint }) => {
   const total = (k: 'now' | 'usual') => point.exercises.reduce((a, e) => a + e[k], 0);
@@ -65,7 +71,7 @@ const Details = ({ point }: { point: SessionPoint }) => {
         <thead>
           <tr className="text-[10px] leading-tight text-muted-foreground">
             <th scope="col" className="text-left font-normal"><span className="sr-only">Exercice</span></th>
-            <th scope="col" className="w-[88px] whitespace-nowrap pb-1 text-right font-normal">Moy. 3 dernières</th>
+            <th scope="col" className="w-[96px] whitespace-nowrap pb-1 text-right font-normal">{usualLabel(point.exercises.map(e => e.times))}</th>
             <th scope="col" className="w-[76px] whitespace-nowrap pb-1 text-right font-normal">Cette séance</th>
           </tr>
         </thead>
@@ -73,8 +79,8 @@ const Details = ({ point }: { point: SessionPoint }) => {
           {rows.map((e, i) => (
             <tr key={i} className={`border-t border-border ${i === point.exercises.length ? 'font-bold' : ''}`}>
               <th scope="row" className="break-words py-1.5 text-left font-[inherit] text-foreground">{e.name}</th>
-              <td className="py-1.5 text-right text-muted-foreground">{formatLoad(Math.round(e.usual))}</td>
-              <td className={`py-1.5 text-right font-bold ${trendClass(Math.round(e.now) - Math.round(e.usual))}`}>{formatLoad(Math.round(e.now))}</td>
+              <td className="py-1.5 text-right text-muted-foreground">{formatLoad(Math.round(e.usual))} kg</td>
+              <td className={`py-1.5 text-right font-bold ${trendClass(Math.round(e.now) - Math.round(e.usual))}`}>{formatLoad(Math.round(e.now))} kg</td>
             </tr>
           ))}
         </tbody>
