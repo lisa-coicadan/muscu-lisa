@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
-import { getDeloadPreview } from '@/lib/deload';
+import { DeloadPlan, HIGH_EFFORT, getDeloadPreview, getRecentForm } from '@/lib/deload';
+import { RPE_FLOOR } from '@/lib/effort';
 import './deload.css';
 
 // Briques communes à la carte de Séance (DeloadCard) et à la page Semaine de deload
@@ -48,6 +49,28 @@ export const DeloadChanges = ({ data, type, intensity, onType, onIntensity }: {
         </div>
       ))}
     </div>
+  );
+};
+
+/** Pourquoi faire un deload : l'effort (RPE) et la forme des dernières séances. */
+export const DeloadSignals = ({ data, plan }: { data: AppData; plan: DeloadPlan }) => {
+  const form = getRecentForm(data.sessions);
+  return (
+    <>
+      <div className="deload-signal">
+        <p><b>Effort</b><b>{plan.effort === null ? 'Aucune note' : String(plan.effort).replace('.', ',')}</b></p>
+        <div className="deload-track" aria-hidden="true">
+          <i style={{ left: `${((HIGH_EFFORT - RPE_FLOOR) / (10 - RPE_FLOOR)) * 100}%` }} />
+          {plan.effort !== null && <u style={{ left: `${Math.min(97, Math.max(3, ((plan.effort - RPE_FLOOR) / (10 - RPE_FLOOR)) * 100))}%` }} />}
+        </div>
+        <small>RPE moyen sur 2 semaines</small>
+      </div>
+      <div className="deload-signal">
+        <p><b>Forme</b><b>{plan.ratedCount === 0 ? 'Aucune note' : `${plan.weakCount} faible${plan.weakCount > 1 ? 's' : ''} sur ${form.length}`}</b></p>
+        <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''}>{weak && <em>Fatigue</em>}</i>)}</div>
+        {form.length > 0 && <small>{form.length > 1 ? `Tes ${form.length} dernières séances` : 'Ta dernière séance'}</small>}
+      </div>
+    </>
   );
 };
 
