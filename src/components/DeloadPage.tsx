@@ -2,12 +2,11 @@ import { ReactNode, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
 import { isSimpleMode } from '@/lib/experienceMode';
-import { RPE_FLOOR } from '@/lib/effort';
 import {
-  DELOAD_CYCLE_WEEKS, HIGH_EFFORT, RECOMMENDED_INTENSITY, RECOMMENDED_TYPE, buildDeloadAcceptPatch, buildDeloadDeactivatePatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
-  deloadEnd, getActiveDeload, getDeloadProgress, getRecentForm, shouldShowDeloadRecommendation,
+  DELOAD_CYCLE_WEEKS, RECOMMENDED_INTENSITY, RECOMMENDED_TYPE, buildDeloadAcceptPatch, buildDeloadDeactivatePatch, buildDeloadDismissPatch, buildDeloadSkipPatch,
+  deloadEnd, deloadReason, getActiveDeload, getDeloadProgress, shouldShowDeloadRecommendation,
 } from '@/lib/deload';
-import { DeloadActions, DeloadChanges, DeloadRing } from './DeloadParts';
+import { DeloadActions, DeloadChanges, DeloadRing, DeloadSignals } from './DeloadParts';
 import { RING_DELOAD, RING_EMPTY, weekColor } from './deloadRing';
 import { useDeloadUndo } from './useDeloadUndo';
 
@@ -91,7 +90,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
         <div className="deload-group">
           <DeloadChanges data={data} type={draftType} intensity={draftIntensity} onType={setDraftType} onIntensity={setDraftIntensity} />
         </div>
-        <button type="button" onClick={start} className="popup-main btn-neon mt-5">Commencer le deload</button>
+        <button type="button" onClick={start} className="popup-main btn-neon mt-5">Valider</button>
         <button type="button" onClick={() => choose(false)} className="popup-quiet">Annuler</button>
       </div>
     );
@@ -100,8 +99,7 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
   const week = Math.min(plan.week, DELOAD_CYCLE_WEEKS);
   // Repoussé : la date choisie prime sur celle du calcul.
   const postponed = plan.due && !show ? data.deload?.dismissedUntil : undefined;
-  const form = getRecentForm(data.sessions);
-  const detail = postponed ? '' : plan.early && show ? 'Tes signaux le conseillent plus tôt' : plan.aligned ? 'Avec la semaine 4 de ton 5/3/1' : '';
+  const detail = postponed || (plan.early && !show) ? '' : deloadReason(plan);
 
   return (
     <div ref={page}>
@@ -113,25 +111,11 @@ const DeloadPage = ({ data, onUpdateData }: { data: AppData; onUpdateData: (part
       {detail && <p className="text-center text-sm text-muted-foreground">{detail}</p>}
 
       <h3 className="deload-label">Tes signaux</h3>
-      <div className="deload-group">
-        <div className="deload-signal">
-          <p><b>Effort</b><b>{plan.effort === null ? 'Aucune note' : String(plan.effort).replace('.', ',')}</b></p>
-          <div className="deload-track" aria-hidden="true">
-            <i style={{ left: `${((HIGH_EFFORT - RPE_FLOOR) / (10 - RPE_FLOOR)) * 100}%` }} />
-            {plan.effort !== null && <u style={{ left: `${Math.min(97, Math.max(3, ((plan.effort - RPE_FLOOR) / (10 - RPE_FLOOR)) * 100))}%` }} />}
-          </div>
-          <small>RPE moyen sur 2 semaines</small>
-        </div>
-        <div className="deload-signal">
-          <p><b>Forme</b><b>{plan.ratedCount === 0 ? 'Aucune note' : `${plan.weakCount} faible${plan.weakCount > 1 ? 's' : ''} sur ${form.length}`}</b></p>
-          <div className="deload-dots" aria-hidden="true">{form.map((weak, i) => <i key={i} className={weak ? 'weak' : ''}>{weak && <em>Fatigue</em>}</i>)}</div>
-          {form.length > 0 && <small>{form.length > 1 ? `Tes ${form.length} dernières séances` : 'Ta dernière séance'}</small>}
-        </div>
-      </div>
+      <div className="deload-group"><DeloadSignals data={data} plan={plan} /></div>
 
       {plan.lastDeload && <p className="mt-4 text-center text-sm text-muted-foreground">Semaines comptées depuis le {day(plan.lastDeload)}</p>}
       {show ? (
-        <div className="deload-dock">
+        <div className="mt-5">
           <DeloadActions onStart={() => choose(true)}
             onLater={() => apply(buildDeloadDismissPatch(data), 'Reproposé dans une semaine')}
             onSkip={() => apply(buildDeloadSkipPatch(data), 'On en reparle dans 8 semaines')} />

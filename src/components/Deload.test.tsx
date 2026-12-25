@@ -51,6 +51,14 @@ describe('Carte deload de Séance', () => {
     expect(head).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(head);
     expect(head).toHaveAttribute('aria-expanded', 'true');
+    // D'abord pourquoi (effort et forme), sans aucun choix ; « Commencer » les montre.
+    expect(screen.getByText('Semaine 8 sur 8.')).toBeInTheDocument();
+    expect(screen.getByText('RPE moyen sur 2 semaines')).toBeInTheDocument();
+    expect(screen.getByText('Tes 5 dernières séances')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Les deux' })).not.toBeInTheDocument();
+    click('Commencer le deload');
+    expect(current.deload?.active).toBeUndefined();
+    expect(screen.queryByText('RPE moyen sur 2 semaines')).not.toBeInTheDocument();
     // Le choix conseillé est déjà fait, et reste modifiable.
     expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Nettement moins' })).toHaveAttribute('aria-pressed', 'true');
@@ -62,7 +70,7 @@ describe('Carte deload de Séance', () => {
     click('Séries');
     expect(after()).toEqual(['3 × 60 kg', ['3']]);
     click('Charges');
-    click('Commencer le deload');
+    click('Valider');
     expect(current.deload?.active).toMatchObject({ type: 'charges', intensity: 'light', pendingWorkoutTypeIds: ['a', 'b'], expiresAt: '2027-01-05' });
     expect(screen.queryByRole('region', { name: 'Semaine de deload' })).not.toBeInTheDocument();
   });
@@ -89,7 +97,30 @@ describe('Carte deload de Séance', () => {
   it('plus tôt : dit pourquoi', () => {
     show(DeloadCard, { sessions: weeks(5, { feeling: 1 }) });
     expect(screen.getByText('Fatigue élevée')).toBeInTheDocument();
-    expect(screen.getByText('5 de tes 5 dernières séances en petite forme.')).toBeInTheDocument();
+    expect(screen.getByText('Semaine 6 sur 8. Proposé plus tôt à cause de ta fatigue.')).toBeInTheDocument();
+    expect(screen.getByText('5 faibles sur 5')).toBeInTheDocument();
+  });
+
+  it('en 7e semaine avec de la fatigue : même numéro que la page, et la vraie raison', () => {
+    const sessions = weeks(6, { feeling: 1 });
+    const { unmount } = show(DeloadCard, { sessions });
+    expect(screen.getByText('Fatigue élevée')).toBeInTheDocument();
+    expect(screen.getByText('Semaine 7 sur 8. Proposé plus tôt à cause de ta fatigue.')).toBeInTheDocument();
+    unmount();
+    show(DeloadPage, { sessions });
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('Proposé plus tôt à cause de ta fatigue')).toBeInTheDocument();
+  });
+
+  it('« Annuler » dans les choix revient aux raisons, sans rien commencer', () => {
+    show(DeloadCard, { sessions: weeks(7) });
+    click('Commencer le deload');
+    click('Séries');
+    click('Annuler');
+    expect(current.deload?.active).toBeUndefined();
+    expect(screen.getByText('RPE moyen sur 2 semaines')).toBeInTheDocument();
+    click('Commencer le deload');
+    expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -138,7 +169,7 @@ describe('Page Semaine de deload', () => {
     expect(screen.getByRole('button', { name: 'Les deux' })).toHaveAttribute('aria-pressed', 'true');
     click('Séries');
     click('Un peu moins');
-    click('Commencer le deload');
+    click('Valider');
     expect(current.deload?.active).toMatchObject({ type: 'volume', intensity: 'light' });
   });
 
@@ -146,7 +177,7 @@ describe('Page Semaine de deload', () => {
     show(DeloadPage, { sessions: weeks(7) });
     click('Commencer le deload');
     expect(current.deload?.active).toBeUndefined();
-    click('Commencer le deload');
+    click('Valider');
     expect(current.deload?.active).toMatchObject({ type: 'both', intensity: 'medium' });
   });
 

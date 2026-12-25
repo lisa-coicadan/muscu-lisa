@@ -181,7 +181,7 @@ export interface DeloadPlan {
   week: number;
   /** Il est temps, maintenant. */
   due: boolean;
-  /** Proposé avant la 8e semaine à cause de la fatigue ou de l'effort. */
+  /** Proposé avant la semaine prévue, à cause de la fatigue ou de l'effort. */
   early: boolean;
   /** Lundi de la semaine prévue pour le deload. */
   date: string;
@@ -226,8 +226,9 @@ export function getDeloadPlan(data: AppData, now: Date = todayUtc()): DeloadPlan
   const from = signals === 2 ? EARLY_WEEK_BOTH_SIGNALS : EARLY_WEEK_ONE_SIGNAL;
   if (signals > 0 && week >= from && week < target) {
     // La semaine 4 du 5/3/1 est la prochaine : autant l'attendre.
+    const planned = target;
     target = !isProgramDeload(week) && isProgramDeload(week + 1) ? week + 1 : week;
-    early = target < DELOAD_CYCLE_WEEKS - 1;
+    early = target < planned;
   }
 
   const monday = parseISODate(mondayKey(toISODate(now)));
@@ -242,6 +243,12 @@ export function getDeloadPlan(data: AppData, now: Date = todayUtc()): DeloadPlan
     lastDeload,
   };
 }
+
+/** Pourquoi maintenant, en une ligne ; vide quand c'est simplement la 8e semaine. */
+export const deloadReason = (plan: DeloadPlan): string => {
+  if (plan.early) return `Proposé plus tôt à cause de ${[plan.fatigue && 'ta fatigue', plan.highEffort && 'ton effort élevé'].filter(Boolean).join(' et de ')}`;
+  return plan.aligned ? 'Avec la semaine 4 de ton 5/3/1' : '';
+};
 
 export const isDeloadSnoozed = (data: AppData, now: Date = todayUtc()): boolean =>
   !!data.deload?.dismissedUntil && toISODate(now) < data.deload.dismissedUntil;

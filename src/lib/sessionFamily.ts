@@ -97,7 +97,7 @@ export function sessionFamily(name: string): { family: string; variant: string }
 }
 
 /** Un exercice face à la moyenne de ses 3 dernières fois dans ce type de séance, en kg. */
-export type ExerciseChange = { name: string; now: number; usual: number };
+export type ExerciseChange = { name: string; now: number; usual: number; /** Combien de fois avant, 3 au plus. */ times: number };
 export type SessionPoint = {
   sessionId: string; date: string; tonnage: number; typeName: string; programName?: string;
   /** Première séance de la ligne dans un nouveau programme. */
@@ -107,6 +107,7 @@ export type SessionPoint = {
   exercises: ExerciseChange[];
   /** Exercices jamais faits avant dans ce type de séance : pas comparés. */
   firstTimes: string[];
+  startTime?: number;
   /** Kg soulevés par exercice. */
   lifts: { id: string; kg: number }[];
 };
@@ -147,7 +148,7 @@ function compareToUsual(sessions: SessionLog[], bodyWeightAt: (date: string) => 
       const times = past.get(id) ?? [];
       if (times.length) {
         const recent = times.slice(-USUAL_TIMES);
-        exercises.push({ name, now: kg, usual: recent.reduce((a, b) => a + b, 0) / recent.length });
+        exercises.push({ name, now: kg, usual: recent.reduce((a, b) => a + b, 0) / recent.length, times: recent.length });
       } else firstTimes.push(name);
       past.set(id, [...times, kg]);
     });
@@ -256,15 +257,16 @@ export function sessionLines(data: AppData): SessionLine[] {
       const compared = compareToUsual(lifted.map(p => p.r.s), bodyWeightAt);
       const points = lifted.map(({ r, tonnage }, i, done) => ({
         ...compared[i],
-        sessionId: r.s.id, date: r.s.date, typeName: r.name, programName: r.programName,
+        sessionId: r.s.id, date: r.s.date, startTime: r.s.startTime, typeName: r.name, programName: r.programName,
         tonnage,
         newProgram: i > 0 && !!r.program && !!done[i - 1].r.program && r.program !== done[i - 1].r.program,
       }));
       if (points.length) lines.push({ key: `${family}|${id}`, label: b.label, points });
     });
   });
-  // Le dernier pratiqué d'abord.
-  return lines.sort((a, b) => b.points[b.points.length - 1].date.localeCompare(a.points[a.points.length - 1].date));
+  // Le dernier pratiqué d'abord, à l'heure près pour deux séances le même jour.
+  const last = (l: SessionLine) => l.points[l.points.length - 1];
+  return lines.sort((a, b) => last(b).date.localeCompare(last(a).date) || (last(b).startTime ?? 0) - (last(a).startTime ?? 0));
 }
 
 /**

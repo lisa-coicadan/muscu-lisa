@@ -2,8 +2,8 @@ import { PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AppData, DeloadIntensity, DeloadType } from '@/lib/types';
 import { isSimpleMode } from '@/lib/experienceMode';
-import { DELOAD_CYCLE_WEEKS, DeloadPlan, RECOMMENDED_INTENSITY, RECOMMENDED_TYPE, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch, shouldShowDeloadRecommendation } from '@/lib/deload';
-import { DeloadActions, DeloadChanges, DeloadRing } from './DeloadParts';
+import { DELOAD_CYCLE_WEEKS, DeloadPlan, RECOMMENDED_INTENSITY, RECOMMENDED_TYPE, buildDeloadAcceptPatch, buildDeloadDismissPatch, buildDeloadSkipPatch, deloadReason, shouldShowDeloadRecommendation } from '@/lib/deload';
+import { DeloadActions, DeloadChanges, DeloadRing, DeloadSignals } from './DeloadParts';
 import { weekColor } from './deloadRing';
 import { useDeloadUndo } from './useDeloadUndo';
 
@@ -120,26 +120,26 @@ function useUnfold() {
 const signalsText = ({ fatigue, highEffort }: DeloadPlan) =>
   fatigue && highEffort ? 'Fatigue et effort élevés' : fatigue ? 'Fatigue élevée' : 'Effort élevé';
 
-function whyText(plan: DeloadPlan): string {
-  const signals = [
-    plan.highEffort && plan.effort !== null ? `effort moyen de ${String(plan.effort).replace('.', ',')} sur 2 semaines` : '',
-    plan.fatigue ? `${plan.weakCount} de tes 5 dernières séances en petite forme` : '',
-  ].filter(Boolean).join(', et ');
-  if (plan.early) return `${signals[0].toUpperCase()}${signals.slice(1)}.`;
-  const done = plan.week - 1;
-  return `${done} semaines d'entraînement sans deload${plan.aligned ? ', et ton 5/3/1 est à sa semaine 4' : ''}.`;
-}
-
 const Unfolding = ({ data, plan, apply }: { data: AppData; plan: DeloadPlan; apply: ReturnType<typeof useDeloadUndo>['apply'] }) => {
   const [type, setType] = useState<DeloadType>(RECOMMENDED_TYPE);
   const [intensity, setIntensity] = useState<DeloadIntensity>(RECOMMENDED_INTENSITY);
+  // « Commencer » montre d'abord les choix ; « Valider » lance le deload.
+  const [choosing, setChoosing] = useState(false);
+  const choose = (on: boolean) => {
+    setChoosing(on);
+    setType(RECOMMENDED_TYPE);
+    setIntensity(RECOMMENDED_INTENSITY);
+  };
   const { open, body, chevron, handle } = useUnfold();
+  // Le même numéro de semaine que la page Semaine de deload.
+  const week = Math.min(plan.week, DELOAD_CYCLE_WEEKS);
+  const reason = deloadReason(plan);
   // `inert` n'est pas encore connu de React 18 : posé à la main pour sortir le contenu replié du clavier.
   useEffect(() => { body.current?.toggleAttribute('inert', !open); }, [open, body]);
   return (
     <section className="deload-card" aria-label="Semaine de deload">
       <button type="button" className="deload-head" aria-expanded={open} {...handle}>
-        <span className="deload-mini"><DeloadRing parts={DELOAD_CYCLE_WEEKS} color={weekColor(plan.early ? plan.week : DELOAD_CYCLE_WEEKS)} width={11} /></span>
+        <span className="deload-mini"><DeloadRing parts={DELOAD_CYCLE_WEEKS} color={weekColor(week)} width={11} /></span>
         <span className="flex-1">
           <b>{plan.early ? 'Un deload te ferait du bien' : 'Semaine de deload'}</b>
           <small>{plan.early ? signalsText(plan) : 'Conseillée cette semaine'}</small>
@@ -148,13 +148,23 @@ const Unfolding = ({ data, plan, apply }: { data: AppData; plan: DeloadPlan; app
       </button>
       <div ref={body} className="deload-body">
         <div className="px-4 pb-1.5">
-          <p className="pb-2 text-[0.9375rem] text-foreground/80">{whyText(plan)}</p>
-          <DeloadChanges data={data} type={type} intensity={intensity} onType={setType} onIntensity={setIntensity} />
-          <DeloadActions
-            onStart={() => apply(buildDeloadAcceptPatch(data, type, intensity).deload, 'Deload commencé')}
-            onLater={() => apply(buildDeloadDismissPatch(data), 'Reproposé dans une semaine')}
-            onSkip={() => apply(buildDeloadSkipPatch(data), 'On en reparle dans 8 semaines')}
-          />
+          {choosing ? (
+            <>
+              <DeloadChanges data={data} type={type} intensity={intensity} onType={setType} onIntensity={setIntensity} />
+              <button type="button" onClick={() => apply(buildDeloadAcceptPatch(data, type, intensity).deload, 'Deload commencé')} className="popup-main btn-neon mt-2">Valider</button>
+              <button type="button" onClick={() => choose(false)} className="popup-quiet">Annuler</button>
+            </>
+          ) : (
+            <>
+              <p className="text-[0.9375rem] text-foreground/80">Semaine {week} sur {DELOAD_CYCLE_WEEKS}{reason && `. ${reason}`}.</p>
+              <DeloadSignals data={data} plan={plan} />
+              <DeloadActions
+                onStart={() => choose(true)}
+                onLater={() => apply(buildDeloadDismissPatch(data), 'Reproposé dans une semaine')}
+                onSkip={() => apply(buildDeloadSkipPatch(data), 'On en reparle dans 8 semaines')}
+              />
+            </>
+          )}
         </div>
       </div>
     </section>
