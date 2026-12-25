@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import FriendsScreens from './FriendsScreens';
+import { Duel } from './FriendProfileParts';
 import type { SocialActions, SocialModel, Stats } from '@/lib/social/model';
 
 const stats = (more: Partial<Stats>): Stats => ({ muscuGoal: 3, cardioGoal: 0, sessions: 5, tonnage: 1, distanceKm: 0, done: [], pins: [], ...more });
@@ -95,7 +96,13 @@ describe('profil d’un ami', () => {
     setup({ compare: async () => { throw new Error('non'); } }); openSam();
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
     expect(screen.getByText('105 kg')).toBeInTheDocument();
+    expect(screen.getByText('T’inquiète, je sais que t’es plus fort que Sam 😉')).toBeInTheDocument();
     expect(screen.queryByText('À gabarit égal')).toBeNull();
+  });
+
+  it('clin d’œil accordé : « plus forte » pour une femme', () => {
+    render(<Duel female mine={[{ key: 'Squat', w: 70, r: 5 }]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} />);
+    expect(screen.getByText('T’inquiète, je sais que t’es plus forte que Sam 😉')).toBeInTheDocument();
   });
 
   it('notifications : on répond à une question, jamais à des félicitations', () => {

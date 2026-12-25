@@ -852,7 +852,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return (
           <>
             <h1 className="text-3xl font-bold text-foreground">Qui est le plus fort ?</h1>
-            <Duel mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))} />
+            <Duel female={me.stats?.female} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))} />
           </>
         );
       }

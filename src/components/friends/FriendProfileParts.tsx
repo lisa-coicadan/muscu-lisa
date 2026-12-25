@@ -90,8 +90,8 @@ const exact = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
 const ahead = (gap: number) => `${gap < 100 ? `${gap} %` : `${exact(Math.round(10 + gap / 10) / 10)}×`} plus fort`;
 const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w ? `+${exact(l.w)} kg` : 'sans lest') : `${exact(l.w)} kg`);
 
-export const Duel = ({ mine, theirs, name, me, them, compare }: {
-  mine?: Lift[]; theirs?: Lift[]; name: string; me: ReactNode; them: ReactNode; compare?: () => Promise<Record<string, number>>;
+export const Duel = ({ female, mine, theirs, name, me, them, compare }: {
+  /** Moi : « plus forte ». */ female?: boolean; mine?: Lift[]; theirs?: Lift[]; name: string; me: ReactNode; them: ReactNode; compare?: () => Promise<Record<string, number>>;
 }) => {
   const [fair, setFair] = useState<Record<string, number>>();
   // Une seule lecture à l'ouverture. Sans réponse, seules les charges s'affichent.
@@ -143,9 +143,11 @@ export const Duel = ({ mine, theirs, name, me, them, compare }: {
           );
         })}
       </ul>
-      {rows.some((r) => r.fair) && (
-        <p className="mt-3 text-center text-xs text-muted-foreground">Notes et % à gabarit égal</p>
-      )}
+      <div className="mt-4 text-center text-muted-foreground">
+        {rows.some((r) => r.fair) && <p className="text-xs">Notes et % à gabarit égal, estimations approximatives</p>}
+        {/* Petit clin d'œil demandé par Lisa. */}
+        <p className="mt-2 text-sm">T’inquiète, je sais que t’es plus {female ? 'forte' : 'fort'} que {name} 😉</p>
+      </div>
     </>
   );
 };
