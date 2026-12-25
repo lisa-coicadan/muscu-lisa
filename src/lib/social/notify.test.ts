@@ -19,6 +19,13 @@ describe('notifications : qui prévenir', () => {
     expect(await plan('moi', 'Sam', { kind: 'like', postUser: 'moi', postId: 's' }, db)).toBeNull();
   });
 
+  it('question sur le programme, félicitations et réponse ont chacune leur phrase', async () => {
+    const say = async (m: object) => (await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, { ...db, lastMotivation: async () => ({ id: 'm', body: 'Texte', reply_to: null, ...m }) }))?.body;
+    expect(await say({ kind: 'program' })).toBe('Sam t’a écrit sur ton programme : « Texte »');
+    expect(await say({ kind: 'bravo' })).toBe('Sam te félicite pour ton record : Texte');
+    expect(await say({ kind: 'motivation', reply_to: 'x' })).toBe('Sam t’a répondu : « Texte »');
+  });
+
   it('n’invente rien : sans la ligne en base, pas d’envoi', async () => {
     expect(await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, db)).toBeNull();
   });

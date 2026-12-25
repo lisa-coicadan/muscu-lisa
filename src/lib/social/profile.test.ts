@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
+import { duel, friendProgram, monthMuscles, strengthOf } from './profile';
+import { levelScore, loadScore, WOMEN_COEF } from './strength';
+import { buildStats, lastRecords } from './publish';
+import { getLevel, LEVEL_ORDER, LEVEL_THRESHOLDS, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
+
+const set = (exerciseName: string, weight: number, reps: number, more: Partial<SetLog> = {}): SetLog => ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps, weight, completed: true, ...more });
+const session = (id: string, date: string, sets: SetLog[]) => ({ id, date, workoutTypeId: 'w', workoutTypeName: 'Full', startTime: 1, sets });
+const data = (more: Partial<AppData>): AppData => ({ ...DEFAULT_APP_DATA, gender: 'F', bodyWeightLogs: [{ id: 'b', date: '2026-01-01', weight: 57.3 }], ...more } as AppData);
+
+describe('à gabarit égal', () => {
+  it('la place dans les niveaux suit exactement nos seuils, pour chaque genre et mouvement', () => {
+    for (const g of ['F', 'H'] as const) for (const m of STANDARD_MOVEMENTS) LEVEL_ORDER.forEach((l, i) => {
+      const t = LEVEL_THRESHOLDS[g][m][l];
+      if (t < 0) return;
+      expect(levelScore(g, m, t)).toBeCloseTo(i);
+      expect(getLevel(g, m, t)).toBe(l);
+    });
+    expect(levelScore('F', 'Squat', 0.2)).toBeLessThan(0);
+    expect(levelScore('F', 'Tractions lestées', -0.3)).toBeLessThan(1);
+    expect(levelScore('H', 'Squat', 2.6)).toBeGreaterThan(4);
+  });
+
+  it('coefficient tiré de nos niveaux : plus grand écart en haut du corps', () => {
+    expect(WOMEN_COEF.upper).toBeCloseTo(0.588, 2);
+    expect(WOMEN_COEF.lower).toBeCloseTo(0.778, 2);
+  });
+
+  it('marche autant à 100 kg qu’à 6 kg', () => {
+    const f = (name: string, w: number) => loadScore('F', 57, name, w)!, h = (name: string, w: number) => loadScore('H', 80, name, w)!;
+    // Équivalent homme de 80 kg : 100 kg au hip thrust → 180 kg ; 6 kg au curl → 14,3 kg.
+    expect(f('Hip thrust', 100)).toBeGreaterThan(h('Hip thrust', 175));
+    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 185));
+    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 14));
+    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 15));
+    expect(loadScore('F', 57, 'Truc inventé', 20)).toBeNull();
+  });
+});
+
+describe('mes meilleures charges', () => {
+  const d = data({ sessions: [session('a', '2026-12-01', [
+    set('Squat', 70, 5), set('Squat', 80, 2), set('Squat', 90, 1, { failed: true }), set('Squat', 95, 1, { isWarmup: true }),
+    set('Hip thrust', 110, 8), set('Hip thrust', 150, 8, { otherMachine: true }), set('Gainage', 10, 60, { timed: true }), set('Tractions lestées', -20, 6),
+  ])] });
+
+  it('garde la plus lourde réussie, sans ratée, échauffement, autre machine, chrono ni assisté', () => {
+    const { lifts, scores } = strengthOf(d);
+    expect(lifts.map((l) => [l.key, l.w, l.r])).toEqual([['Squat', 80, 2], ['Hip thrust', 110, 8]]);
+    expect(lifts[0].level).toBe('avance');
+    expect(Object.keys(scores)).toEqual(['Squat', 'Hip thrust']);
+  });
+
+  it('sans poids ou sans genre : seulement la charge', () => {
+    for (const x of [{ ...d, gender: null }, { ...d, bodyWeightLogs: [] }]) {
+      const { lifts, scores } = strengthOf(x);
+      expect(lifts[0]).toEqual({ key: 'Squat', w: 80, r: 2 });
+      expect(scores).toEqual({});
+    }
+  });
+
+  it('mon poids et ma place à gabarit égal ne partent jamais dans ce que lisent les amis', () => {
+    const text = JSON.stringify(buildStats(d));
+    expect(text).not.toContain('57.3');
+    expect(text).not.toContain('scores');
+  });
+});
+
+describe('duel', () => {
+  it('exercices en commun, force d’abord ; plus de kilos gagne, puis plus de répétitions', () => {
+    const rows = duel([{ key: 'Curl', w: 6, r: 10 }, { key: 'Squat', w: 70, r: 5 }, { key: 'Seul', w: 1, r: 1 }], [{ key: 'Curl', w: 6, r: 12 }, { key: 'Squat', w: 60, r: 9 }], { Squat: -1 });
+    expect(rows.map((r) => [r.key, r.load, r.fair])).toEqual([['Squat', 'me', 'them'], ['Curl', 'them', undefined]]);
+    expect(duel(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe('programme, muscles et records', () => {
+  it('le programme en cours, sans aucune charge ni note, sans les séances cachées', () => {
+    const p = friendProgram(data({
+      programs: [{ id: 'p', name: 'Force hiver', startedAt: '2026-11-18' }], activeProgramId: 'p',
+      workoutTypes: [
+        { id: 'w', name: 'Haut', color: 'x', programId: 'p', exercises: [{ id: '1', name: 'Rowing', sets: 4, reps: 10, weight: 33, reminderNote: 'secret' }, { id: '2', name: 'Gainage', sets: 3, reps: 30, timed: true }] },
+        { id: 'v', name: 'Cachée', color: 'x', programId: 'p', hidden: true, exercises: [{ id: '3', name: 'Squat', sets: 1, reps: 1 }] },
+        { id: 'z', name: 'Autre programme', color: 'x', programId: 'q', exercises: [{ id: '4', name: 'Squat', sets: 1, reps: 1 }] },
+      ],
+    }), '2026-12-25');
+    expect(p).toEqual({ name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }, { name: 'Gainage', plan: '3 × 30 sec' }] }] });
+  });
+
+  it('30 jours pile, aujourd’hui compris', () => {
+    const at = (date: string) => monthMuscles(data({ sessions: [session('a', date, [set('Hip thrust', 100, 8)])] }), '2026-12-25');
+    expect(at('2026-11-26')).toMatchObject({ Fessiers: 1 });
+    expect(at('2026-11-25')).toBeUndefined();
+  });
+
+  it('les trois derniers records, avec la série du record', () => {
+    const sessions = [50, 55, 60, 65, 70].map((w, i) => session(`s${i}`, `2026-12-0${i + 1}`, [set('Squat', 40, 5), set('Squat', w, 5)]));
+    expect(lastRecords(data({ sessions })).map((r) => [r.id, r.line, r.date])).toEqual([
+      ['s4:Squat', '5 reps à 70 kg', '2026-12-05'], ['s3:Squat', '5 reps à 65 kg', '2026-12-04'], ['s2:Squat', '5 reps à 60 kg', '2026-12-03']]);
+  });
+});

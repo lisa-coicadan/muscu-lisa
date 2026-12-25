@@ -64,7 +64,9 @@ export function createAutoPublish(deps: AutoPublishDeps) {
         if (left) { left.forEach((id) => removed.add(id)); schedule(0); }
         return;
       }
-      if (before.sessions === data.sessions && before.cardioSessions === data.cardioSessions) return;
+      // Le programme, le poids et le genre changent aussi ce que voient mes amis.
+      const SHOWN = ['sessions', 'cardioSessions', 'workoutTypes', 'programs', 'activeProgramId', 'bodyWeightLogs', 'gender'] as const;
+      if (SHOWN.every((k) => before[k] === data[k])) return;
       const was = ids(before), now = ids(data);
       // Seules les séances supprimées une à une (voir `remove`) sont retirées chez mes amis. Des séances qui
       // disparaissent autrement (app réinitialisée, sauvegarde importée) n'effacent rien, ni leurs commentaires.

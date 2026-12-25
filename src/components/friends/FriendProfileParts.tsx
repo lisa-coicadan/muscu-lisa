@@ -1,0 +1,142 @@
+// Morceaux du profil d'un ami : derniers records, muscles, programme et « Qui est le plus fort ? ».
+import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import BodyMap from '@/components/stats/BodyMap';
+import { postAge } from '@/lib/friends';
+import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
+import { LEVEL_LABELS } from '@/lib/strengthStandards';
+import type { FriendProgram, FriendRecord, Lift, ProgramNote } from '@/lib/social/model';
+import { duel, type Side } from '@/lib/social/profile';
+
+const card = 'rounded-3xl bg-card border border-border/60';
+const small = 'text-[13px] text-muted-foreground';
+
+export const Records = ({ records, cheered, onCheer }: { records: FriendRecord[]; cheered: (r: FriendRecord) => boolean; onCheer?: (r: FriendRecord) => void }) => (
+  <div className={`${card} divide-y divide-border/60 px-4`}>
+    {records.map((r) => (
+      <div key={r.id} className="flex items-center gap-2 py-2.5">
+        <div className="min-w-0 flex-1">
+          <span className={`block ${small}`}>{r.name} · {postAge(r.date)}</span>
+          <b className="block text-success">{r.line}</b>
+        </div>
+        {cheered(r)
+          ? <span className="inline-flex min-h-11 shrink-0 items-center px-3 text-sm font-semibold text-success">✓ Félicité</span>
+          : onCheer && <button type="button" aria-label={`Féliciter pour ${r.name}`} onClick={() => onCheer(r)} className="min-h-11 shrink-0 rounded-full bg-accent-blue/15 px-4 text-sm font-semibold text-accent-blue transition-transform active:scale-[0.97]">Féliciter</button>}
+      </div>
+    ))}
+  </div>
+);
+
+export const MonthBody = ({ muscles, female }: { muscles: Record<string, number>; female?: boolean }) => {
+  const order = Object.entries(muscles).sort((a, b) => b[1] - a[1]);
+  const max = order[0]?.[1] ?? 1;
+  return (
+    <div className={`${card} p-4`}>
+      <BodyMap female={!!female} height="h-52" fill={(m) => (muscles[m]
+        ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * (muscles[m] / max))}%, hsl(var(--body)))` : undefined)} />
+      <p className="mt-3 text-center text-foreground"><span className="text-muted-foreground">Surtout </span><b>{order.slice(0, 3).map(([m]) => m.toLowerCase()).join(', ')}</b></p>
+    </div>
+  );
+};
+
+export const ProgramSessions = ({ program }: { program: FriendProgram }) => {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <div className={`${card} divide-y divide-border/60`}>
+      {program.sessions.map((s, i) => (
+        <div key={i}>
+          <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left">
+            <b className="text-foreground">{s.name}</b>
+            <span className={`flex shrink-0 items-center gap-1 ${small}`}>{s.exercises.length} exercice{s.exercises.length > 1 ? 's' : ''}
+              <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`} /></span>
+          </button>
+          <div className={`grid transition-[grid-template-rows] duration-300 ${open === i ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+            <div className={`overflow-hidden ${open === i ? '' : 'invisible'}`}>
+              <ul className="space-y-2.5 px-4 pb-4">
+                {s.exercises.map((e, j) => (
+                  <li key={j} className="flex justify-between gap-3 text-sm"><span className="text-foreground">{e.name}</span><span className="shrink-0 tabular-nums text-muted-foreground">{e.plan}</span></li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const Message = ({ who, text, at }: { who: string; text: string; at: number }) => (
+  <div className="py-3">
+    <span className={`flex justify-between gap-2 ${small}`}><b className="text-foreground">{who}</b>{postAge('', at)}</span>
+    <p className="mt-0.5 break-words text-foreground">{text}</p>
+  </div>
+);
+export const ProgramTalk = ({ notes, nameOf }: { notes: ProgramNote[]; nameOf: (id: string) => string }) => (
+  <div className="mt-4 space-y-2">
+    {notes.map((n) => (
+      <div key={n.id} className={`${card} divide-y divide-border/60 px-4`}>
+        <Message who={nameOf(n.from)} text={n.text} at={n.at} />
+        {n.reply && <Message who={nameOf(n.to)} text={n.reply.text} at={n.reply.at} />}
+      </div>
+    ))}
+  </div>
+);
+
+// Charge exacte (42,5 kg) : arrondie, une différence d'un demi-kilo passerait pour une égalité.
+const exact = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w ? `+${exact(l.w)} kg` : 'sans lest') : `${exact(l.w)} kg`);
+
+export const Duel = ({ mine, theirs, name, me, them, compare }: {
+  mine?: Lift[]; theirs?: Lift[]; name: string; me: ReactNode; them: ReactNode; compare?: () => Promise<Record<string, number>>;
+}) => {
+  const [fair, setFair] = useState<Record<string, number>>();
+  // Une seule lecture à l'ouverture. Sans réponse, seules les charges s'affichent.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; compare?.().then((f) => { if (live) setFair(f); }).catch(() => {}); return () => { live = false; }; }, []);
+  const rows = duel(mine, theirs, fair);
+  if (!rows.length) return <p className={`mt-4 px-1 ${small}`}>Aucun exercice en commun pour l’instant.</p>;
+  const count = (k: 'load' | 'fair', s: Side) => rows.filter((r) => r[k] === s).length;
+  const color = (on: boolean) => (on ? 'text-success' : 'text-muted-foreground');
+  const score = (title: string, sub: string, k: 'load' | 'fair') => {
+    const [a, b] = [count(k, 'me'), count(k, 'them')];
+    return (
+      <div role="group" aria-label={`${title} : toi ${a}, ${name} ${b}`} className="grid grid-cols-[52px_1fr_52px] items-center py-2.5 text-center">
+        <b className={`text-3xl tabular-nums ${color(a > b)}`}>{a}</b>
+        <span><b className="block text-foreground">{title}</b><span className="text-xs text-muted-foreground">{sub}</span></span>
+        <b className={`text-3xl tabular-nums ${color(b > a)}`}>{b}</b>
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className={`${card} mt-4 px-4 pb-1 pt-4`}>
+        <div className="flex justify-between">
+          {[[me, 'Toi'], [them, name]].map(([icon, n], i) => <span key={i} className="flex min-w-[52px] flex-col items-center gap-1">{icon}<b className="text-sm text-foreground">{n}</b></span>)}
+        </div>
+        <div className="divide-y divide-border/60">
+          {score('À la charge', 'le plus de kilos', 'load')}
+          {rows.some((r) => r.fair) && score('À gabarit égal', 'selon le genre et le poids', 'fair')}
+        </div>
+      </div>
+      <ul className={`${card} mt-3 divide-y divide-border/60 px-4`}>
+        {rows.map((r) => {
+          // Dernière ligne : le niveau quand il existe, sinon seulement qui est devant.
+          const under = (l: Lift, who: Side) => (r.mine.level && r.theirs.level ? LEVEL_LABELS[l.level!].name : r.fair === who ? 'Plus fort' : r.fair === 'same' ? 'Égalité' : '');
+          const cell = (l: Lift, who: Side) => (
+            <span className={who === 'them' ? 'text-right' : ''}>
+              <b className={`block tabular-nums ${color(r.load === who || r.load === 'same')}`}>{kilos(l)}</b>
+              <span className={`block text-[13px] font-semibold ${color(r.fair === who || r.fair === 'same')}`}>{under(l, who)}</span>
+            </span>
+          );
+          return (
+            <li key={r.key} className="grid grid-cols-[1fr_minmax(0,1.2fr)_1fr] items-center gap-2 py-3">
+              {cell(r.mine, 'me')}
+              <span className="text-center text-sm font-semibold text-foreground">{r.key}</span>
+              {cell(r.theirs, 'them')}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+};

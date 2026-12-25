@@ -145,6 +145,28 @@ await as(B); await db.query(`insert into comments (post_user,post_id,user_id,bod
 check('Direct en panne : le commentaire est quand même enregistré', (await rows(`select 1 from comments where body='Malgré la panne'`)).length === 1);
 await db.exec(`reset role; delete from posts where id in ('d1','d2'); delete from friendships where user_a='${A}' and user_b='${B}'`);
 
+// Profil des amis : question sur le programme, félicitations, comparaison à gabarit égal.
+await db.exec(`insert into friendships (user_a,user_b,accepted) values ('${A}','${B}',true)`);
+await as(A);
+await db.query(`insert into motivations (from_user,to_user,body,kind) values ('${A}','${B}','Question programme','program')`);
+await db.query(`insert into motivations (from_user,to_user,body,kind,ref) values ('${A}','${B}','Squat','bravo','s1:Squat')`);
+await denied('Un record ne se félicite qu’une fois', `insert into motivations (from_user,to_user,body,kind,ref) values ('${A}','${B}','Squat','bravo','s1:Squat')`);
+await db.query(`insert into friend_strength values ('${A}','{"Squat":3,"Hip thrust":1,"Curl":0.1,"Seule":1}')`);
+await as(B);
+const prog = (await rows(`select id from motivations where kind='program'`))[0].id, bravo = (await rows(`select id from motivations where kind='bravo'`))[0].id;
+await db.query(`insert into motivations (from_user,to_user,body,reply_to) values ('${B}','${A}','Réponse','${prog}')`);
+check('On répond à une question sur le programme', (await rows(`select 1 from motivations where reply_to='${prog}'`)).length === 1);
+await denied('… une seule fois', `insert into motivations (from_user,to_user,body,reply_to) values ('${B}','${A}','Encore','${prog}')`);
+await denied('On ne répond pas à des félicitations', `insert into motivations (from_user,to_user,body,reply_to) values ('${B}','${A}','Merci','${bravo}')`);
+await db.query(`insert into friend_strength values ('${B}','{"Squat":2,"Hip thrust":1.005,"Curl":0.2}')`);
+check('La place d’une amie à gabarit égal ne se lit pas', (await rows(`select 1 from friend_strength where user_id='${A}'`)).length === 0);
+check('Mais on sait qui est devant', JSON.stringify((await rows(`select compare_strength('${A}') c`))[0].c) === JSON.stringify({ Curl: 1, Squat: -1, 'Hip thrust': 0 }));
+await denied('Écrire la place d’une autre : refusé', `update friend_strength set data='{}' where user_id='${A}'`);
+await as(C);
+check('C (pas amie) ne voit pas l’échange ni la comparaison', (await rows(`select 1 from motivations where kind<>'motivation'`)).length === 0
+  && JSON.stringify((await rows(`select compare_strength('${A}') c`))[0].c) === '{}');
+await db.exec(`reset role; delete from motivations where kind<>'motivation'; delete from friend_strength; delete from friendships where user_a='${A}' and user_b='${B}'`);
+
 // Les faux profils s'installent sans erreur et deux fois de suite.
 await db.exec('reset role');
 const seed = readFileSync(path.join(root, 'seed', 'faux-profils.sql'), 'utf8');

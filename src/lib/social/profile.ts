@@ -1,0 +1,107 @@
+// Le profil que voient mes amis : programme sans les charges, muscles des 30 derniers jours, records, meilleures charges.
+import { type AppData, type Exercise, type SetLog } from '@/lib/types';
+import { getClusterConfig } from '@/lib/cluster';
+import { getEmomConfig } from '@/lib/emom';
+import { equipmentKind } from '@/lib/equipment';
+import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
+import { MUSCLES, muscleVolume } from '@/lib/muscles';
+import { addDays, comparisonKey, movementLevel, mondayOf } from '@/lib/statsPage';
+import { STANDARD_MOVEMENTS, type StandardMovement } from '@/lib/strengthStandards';
+import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { levelScore, loadScore } from './strength';
+import type { FriendProgram, Lift } from './model';
+
+// Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
+// (bouton « − ») ou en positif sur un exercice « assisté ».
+const HELPED = ['assisté', "à l'élastique", 'à la machine'];
+export const isAssisted = (s: SetLog): boolean => {
+  const label = splitEquipmentVariant(s.exerciseName).variantLabel ?? '';
+  return label === 'assisté' || (s.weight < 0 && isBodyweightOptionalExercise(s.exerciseName))
+    || (equipmentKind(s.exerciseName) === 'assist' && (s.equipment === 'elastique' || s.equipment === 'machine' || HELPED.includes(label)));
+};
+
+export const activeProgram = (data: AppData) => data.programs?.find((p) => p.id === data.activeProgramId);
+
+export function programWeek(data: AppData, today: string): number {
+  const program = activeProgram(data);
+  const start = program?.startedAt ?? data.sessions.filter((s) => s.programId === program?.id).map((s) => s.date).sort()[0];
+  if (!start) return 1;
+  return Math.max(1, Math.round((Date.parse(mondayOf(today)) - Date.parse(mondayOf(start))) / 604800000) + 1);
+}
+
+/** « 4 × 6 », « 3 × 30 sec », « 5/3/1 »… jamais de charge. */
+function plan(ex: Exercise): string {
+  if (ex.method?.type === '531') return '5/3/1';
+  if (ex.method?.type === 'cluster') return `Cluster · ${getClusterConfig(ex.method).numSeries} séries`;
+  if (ex.method?.type === 'emom') return `EMOM · ${getEmomConfig(ex.method).durationMinutes} min`;
+  return `${ex.sets} × ${ex.amrap ? 'max' : `${ex.reps}${ex.timed ? ' sec' : ''}`}`;
+}
+
+export function friendProgram(data: AppData, today: string): FriendProgram | undefined {
+  const program = activeProgram(data);
+  const sessions = data.workoutTypes.filter((w) => !w.hidden && w.exercises.length && w.programId === program?.id)
+    .map((w) => ({ name: w.name, exercises: w.exercises.map((e) => ({ name: e.name, plan: plan(e) })) }));
+  return program && sessions.length ? { name: program.name, week: programWeek(data, today), sessions } : undefined;
+}
+
+/** Séries par muscle sur 30 jours, aujourd'hui compris. Seulement ce qui a travaillé : jamais « pas assez ». */
+export function monthMuscles(data: AppData, today: string): Record<string, number> | undefined {
+  const from = addDays(today, -29);
+  const { sets } = muscleVolume({ ...data, sessions: data.sessions.filter((s) => s.date >= from && s.date <= today) }, today, 'all');
+  const worked = MUSCLES.filter((m) => sets[m] > 0);
+  return worked.length ? Object.fromEntries(worked.map((m) => [m, sets[m]])) : undefined;
+}
+
+export const MAX_LIFTS = 80;
+const isStandard = (key: string): key is StandardMovement => (STANDARD_MOVEMENTS as string[]).includes(key);
+
+/**
+ * Ma plus lourde charge par exercice (`lifts`, lue par mes amis), et ma place à gabarit égal (`scores`).
+ * `scores` se calcule avec mon poids : il part dans une table que moi seule peux lire, le serveur ne dit que qui est devant.
+ */
+export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<string, number> } {
+  const weight = latestBodyWeightLog(data.bodyWeightLogs)?.weight;
+  const best = new Map<string, { lift: Lift; e1rm: number; times: number; name: string }>();
+  for (const session of data.sessions) {
+    const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
+    for (const s of session.sets) {
+      if (!s.completed || s.failed || s.isWarmup || s.timed || s.otherMachine || !(s.reps > 0) || isAssisted(s)) continue;
+      const key = comparisonKey(s);
+      if (!(s.weight > 0 || (s.weight === 0 && isBodyweightOptionalExercise(s.exerciseName)))) continue;
+      const e1rm = computeBodyweightAdjustedE1RM(s, bw);
+      const was = best.get(key);
+      if (!was) { best.set(key, { lift: { key, w: s.weight, r: s.reps }, e1rm, times: 1, name: s.exerciseName }); continue; }
+      was.times++;
+      was.e1rm = Math.max(was.e1rm, e1rm);
+      if (s.weight > was.lift.w || (s.weight === was.lift.w && s.reps > was.lift.r)) was.lift = { key, w: s.weight, r: s.reps };
+    }
+  }
+  const scores: Record<string, number> = {};
+  const kept = [...best].sort(([a, x], [b, y]) => Number(isStandard(b)) - Number(isStandard(a)) || y.times - x.times).slice(0, MAX_LIFTS);
+  const lifts = kept.map(([key, { lift, e1rm, name }]) => {
+    if (!weight || !data.gender) return lift;
+    if (isStandard(key)) {
+      scores[key] = levelScore(data.gender, key, e1rm / weight);
+      const level = movementLevel(data, key);
+      return level ? { ...lift, level } : lift;
+    }
+    // Pompes, dips entre deux bancs… : le poids du corps fait déjà partie de la charge, on ne compare que le lest.
+    const score = isBodyweightOptionalExercise(name) ? null : loadScore(data.gender, weight, name, e1rm, data.muscleChoices);
+    if (score !== null) scores[key] = score;
+    return lift;
+  });
+  return { lifts, scores };
+}
+
+export type Side = 'me' | 'them' | 'same';
+export interface DuelRow { key: string; mine: Lift; theirs: Lift; load: Side; /** À gabarit égal ; absent quand on ne sait pas. */ fair?: Side }
+const side = (n: number): Side => (n > 0 ? 'me' : n < 0 ? 'them' : 'same');
+
+/** Exercices en commun, ceux de force d'abord. `fair` : réponse du serveur (1 : moi, -1 : l'autre, 0 : égalité). */
+export function duel(mine: Lift[] = [], theirs: Lift[] = [], fair: Record<string, number> = {}): DuelRow[] {
+  const order = (k: string) => { const i = (STANDARD_MOVEMENTS as string[]).indexOf(k); return i < 0 ? 99 : i; };
+  return mine.flatMap((a) => {
+    const b = theirs.find((x) => x.key === a.key);
+    return b ? [{ key: a.key, mine: a, theirs: b, load: side(a.w - b.w || a.r - b.r), ...(a.key in fair ? { fair: side(fair[a.key]) } : {}) }] : [];
+  }).sort((a, b) => order(a.key) - order(b.key));
+}

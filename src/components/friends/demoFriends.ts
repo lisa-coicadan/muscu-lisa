@@ -1,7 +1,7 @@
 // Personnes et séances INVENTÉES, gardées en mémoire : pour essayer les écrans sans compte.
 import { useMemo, useState } from 'react';
 import type { Kind } from '@/lib/friends';
-import { periodRange, type Person, type Pin, type Post, type PostData, type Relation, type SocialActions, type SocialModel } from '@/lib/social/model';
+import { periodRange, type Person, type Pin, type Post, type PostData, type Relation, type SocialActions, type SocialModel, type Stats } from '@/lib/social/model';
 
 export const DEMO_PINS: Pin[] = [
   ['Meilleur 1RM estimé', 'Squat · 122 kg'],
@@ -51,17 +51,33 @@ const DEMO_ICONS: Record<string, { icon: string; iconColor: string }> = {
   Alix: { icon: 'flame', iconColor: 'amber' }, Lou: { icon: 'cat', iconColor: 'violet' },
 };
 
+const DEMO_LIFTS: Stats['lifts'] = [
+  { key: 'Squat', w: 105, r: 5, level: 'intermediaire' }, { key: 'Développé couché', w: 80, r: 3, level: 'intermediaire' },
+  { key: 'Soulevé de terre', w: 130, r: 2, level: 'intermediaire' }, { key: 'Hip thrust', w: 100, r: 8 }, { key: 'Curl biceps haltères', w: 14, r: 10 },
+];
+const MY_LIFTS: Stats['lifts'] = [
+  { key: 'Squat', w: 72.5, r: 5, level: 'avance' }, { key: 'Développé couché', w: 42.5, r: 4, level: 'avance' },
+  { key: 'Soulevé de terre', w: 92.5, r: 3, level: 'avance' }, { key: 'Hip thrust', w: 110, r: 8 }, { key: 'Curl biceps haltères', w: 6, r: 12 },
+];
+const DEMO_PROGRAM: Stats['program'] = { name: 'Force hiver', week: 6, sessions: [
+  { name: 'Haut du corps', exercises: [{ name: 'Développé couché', plan: '4 × 6' }, { name: 'Rowing haltère', plan: '4 × 10' }, { name: 'Curl biceps', plan: '3 × 12' }] },
+  { name: 'Jambes', exercises: [{ name: 'Squat', plan: '5/3/1' }, { name: 'Hip thrust', plan: '4 × 8' }, { name: 'Gainage', plan: '3 × 45 sec' }] },
+] };
+
 function initial(now: Date): SocialModel {
+  const today = periodRange('week', now)[0];
+  const before = (days: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const person = (name: string, relation: Relation, friendCount: number, muscuGoal: number, cardioGoal: number, week: string, last: string): Person => ({
     id: name, name, relation, friendCount, ...DEMO_ICONS[name],
     stats: {
       muscuGoal, cardioGoal, sessions: 127, tonnage: 412000, distanceKm: 86,
       done: [...spread(now, 'week', week), ...spread(now, 'last', last)],
       pins: DEMO_PINS.slice(0, 3),
+      program: DEMO_PROGRAM, lifts: relation === 'me' ? MY_LIFTS : DEMO_LIFTS,
+      muscles: { Dos: 12, Quadriceps: 10, Pectoraux: 9, Épaules: 6, Triceps: 5, Fessiers: 5, Biceps: 4 },
+      records: [{ id: 'r1', name: 'Développé couché', line: '3 reps à 80 kg', date: today }, { id: 'r2', name: 'Squat', line: '5 reps à 105 kg', date: before(6) }],
     },
   });
-  const today = periodRange('week', now)[0];
-  const before = (days: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   return {
     me: 'Moi',
     people: [
@@ -111,6 +127,9 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
         change(post, (p) => ({ ...p, comments: p.comments.map((x) => (x.userId === c.userId && x.at === c.at ? { ...x, likedBy } : x)) }));
       },
       async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
+      async askProgram(id, text) { setModel((m) => ({ ...m, programNotes: [{ id: String(Date.now()), from: 'Moi', to: id, text, at: Date.now() }, ...(m.programNotes ?? [])] })); },
+      async cheer(id, r) { setModel((m) => ({ ...m, cheered: [...(m.cheered ?? []), `${id}/${r.id}`] })); },
+      async compare() { return { Squat: 1, 'Développé couché': 1, 'Soulevé de terre': 1, 'Hip thrust': 1, 'Curl biceps haltères': -1 }; },
       async friendsOf(id) { return ['Moi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
     };
   }, []);

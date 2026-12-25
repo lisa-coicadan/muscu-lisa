@@ -1,0 +1,97 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import FriendsScreens from './FriendsScreens';
+import type { SocialActions, SocialModel, Stats } from '@/lib/social/model';
+
+const stats = (more: Partial<Stats>): Stats => ({ muscuGoal: 3, cardioGoal: 0, sessions: 5, tonnage: 1, distanceKm: 0, done: [], pins: [], ...more });
+const model: SocialModel = {
+  me: 'moi', posts: [], bells: [],
+  people: [
+    { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me', stats: stats({ lifts: [{ key: 'Squat', w: 72.5, r: 5, level: 'avance' }, { key: 'Hip thrust', w: 110, r: 8 }] }) },
+    { id: 'sam', name: 'Sam', friendCount: 1, relation: 'friend', stats: stats({
+      lifts: [{ key: 'Squat', w: 105, r: 5, level: 'intermediaire' }, { key: 'Hip thrust', w: 100, r: 8 }],
+      program: { name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }] }] },
+      records: [{ id: 's1:Squat', name: 'Squat', line: '5 reps à 105 kg', date: '2026-12-20' }], muscles: { Dos: 4, Biceps: 2 } }) },
+  ],
+  notes: [
+    { id: 'b', userId: 'sam', kind: 'bravo', text: 'Squat, 5 reps à 70 kg', at: 2 },
+    { id: 'p', userId: 'sam', kind: 'program', text: 'Pourquoi 5 × 5 ?', at: 1 },
+  ],
+  programNotes: [{ id: 'q', from: 'moi', to: 'sam', text: 'Combien de repos ?', at: 1, reply: { text: 'Deux minutes', at: 2 } }],
+};
+const setup = (more: Partial<SocialActions> = {}) => {
+  const ok = () => vi.fn(async () => {});
+  const actions = { ask: ok(), accept: ok(), remove: ok(), like: ok(), comment: ok(), motivate: ok(), askProgram: ok(), cheer: ok(), bell: ok(), compare: vi.fn(async () => ({ Squat: 1, 'Hip thrust': 1 })), friendsOf: async () => [], ...more } as SocialActions;
+  render(<FriendsScreens model={model} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} bells />);
+  return actions;
+};
+const openSam = () => {
+
+  fireEvent.click(screen.getByRole('button', { name: /^Profil de Sam/ }));
+};
+
+describe('profil d’un ami', () => {
+  it('la cloche est à côté du nom', () => {
+    const a = setup(); openSam();
+    const bell = screen.getByRole('switch', { name: 'Notifications des séances de Sam' });
+    expect(bell.parentElement).toContainElement(screen.getByRole('heading', { name: 'Sam' }));
+    fireEvent.click(bell);
+    expect(a.bell).toHaveBeenCalledWith('sam', true);
+  });
+
+  it('féliciter : un appui, une seule fois ; le bouton revient si l’envoi échoue', async () => {
+    const a = setup(); openSam();
+    fireEvent.click(screen.getByRole('button', { name: 'Féliciter pour Squat' }));
+    expect(a.cheer).toHaveBeenCalledWith('sam', expect.objectContaining({ id: 's1:Squat' }));
+    expect(screen.getByText('✓ Félicité')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Féliciter/ })).toBeNull();
+  });
+  it('envoi raté : on peut réessayer', async () => {
+    setup({ cheer: vi.fn(async () => { throw new Error('non'); }) }); openSam();
+    fireEvent.click(screen.getByRole('button', { name: 'Féliciter pour Squat' }));
+    expect(await screen.findByRole('button', { name: 'Féliciter pour Squat' })).toBeInTheDocument();
+  });
+
+  it('programme : séances dépliables, question envoyée, échange visible', async () => {
+    const a = setup(); openSam();
+    fireEvent.click(screen.getByRole('button', { name: /Son programme/ }));
+    const row = screen.getByRole('button', { name: /Haut/ });
+    fireEvent.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('4 × 10')).toBeInTheDocument();
+    expect(screen.getByText('Deux minutes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Question ou conseil' }));
+    const box = screen.getByRole('dialog', { name: 'Question ou conseil à Sam' });
+    fireEvent.change(within(box).getByRole('textbox'), { target: { value: 'Et le cardio ?' } });
+    fireEvent.click(within(box).getByRole('button', { name: 'Envoyer' }));
+    expect(a.askProgram).toHaveBeenCalledWith('sam', 'Et le cardio ?');
+    expect(a.motivate).not.toHaveBeenCalled();
+  });
+
+  it('qui est le plus fort : vert du côté du plus fort, à la charge puis à gabarit égal', async () => {
+    setup(); openSam();
+    fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
+    expect(await screen.findByRole('group', { name: 'À gabarit égal : toi 2, Sam 0' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'À la charge : toi 1, Sam 1' })).toBeInTheDocument();
+    expect(screen.getByText('105 kg')).toHaveClass('text-success');
+    expect(screen.getByText('72,5 kg')).not.toHaveClass('text-success');
+    expect(screen.getByText('Avancé')).toHaveClass('text-success');
+    expect(screen.getByText('Intermédiaire')).not.toHaveClass('text-success');
+    expect(screen.getByText('Plus fort')).toHaveClass('text-success');
+  });
+  it('comparaison injoignable : les charges restent affichées', () => {
+    setup({ compare: async () => { throw new Error('non'); } }); openSam();
+    fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
+    expect(screen.getByText('105 kg')).toBeInTheDocument();
+    expect(screen.queryByText('À gabarit égal')).toBeNull();
+  });
+
+  it('notifications : on répond à une question, jamais à des félicitations', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    const bravo = screen.getByText(/te félicite/).closest('.rounded-3xl') as HTMLElement;
+    expect(within(bravo).queryByRole('button', { name: 'Répondre' })).toBeNull();
+    const ask = screen.getByText(/t’a écrit sur ton programme/).closest('.rounded-3xl') as HTMLElement;
+    expect(within(ask).getByRole('button', { name: 'Répondre' })).toBeInTheDocument();
+  });
+});

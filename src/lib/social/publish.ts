@@ -11,13 +11,13 @@ import { formatLoad } from '@/lib/formatLoad';
 import { formatKm } from '@/lib/cardio';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
-import { equipmentKind } from '@/lib/equipment';
-import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
+import { splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { sessionMuscles } from '@/lib/muscles';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise } from '@/lib/freeHistory';
-import type { Pin, PostData, PostExercise, Stats } from './model';
+import { activeProgram, friendProgram, isAssisted, monthMuscles, programWeek, strengthOf } from './profile';
+import type { FriendRecord, Pin, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
 const METHOD = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' } as const;
@@ -51,14 +51,6 @@ const byExercise = (sets: SetLog[]) => {
 const e1rm = (s: SetLog) => computeBodyweightAdjustedE1RM(s, undefined);
 const bestOf = (sets: SetLog[], key: string) =>
   bestSuccessfulSet(sets.filter((s) => done(s) && s.weight > 0 && comparisonKey(s) === key), e1rm);
-// Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
-// (bouton « − ») ou en positif sur un exercice « assisté ».
-const HELPED = ['assisté', "à l'élastique", 'à la machine'];
-const isAssisted = (s: SetLog): boolean => {
-  const label = splitEquipmentVariant(s.exerciseName).variantLabel ?? '';
-  return label === 'assisté' || (s.weight < 0 && isBodyweightOptionalExercise(s.exerciseName))
-    || (equipmentKind(s.exerciseName) === 'assist' && (s.equipment === 'elastique' || s.equipment === 'machine' || HELPED.includes(label)));
-};
 const pctBetween = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : 0);
 
 /** Le texte écrit pour les amis. La note personnelle (`notes`) ne part jamais. */
@@ -100,7 +92,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
         : previous && bestOf(previous.sets, key);
       if (before) { item.pct = pctBetween(e1rm(best), e1rm(before)); pcts.push(item.pct); }
       const all = earlier.flatMap((s) => s.sets).filter((s) => done(s) && s.weight > 0 && comparisonKey(s) === key);
-      if (all.length && e1rm(best) > Math.max(...all.map(e1rm))) { item.record = true; record ??= item.name; }
+      if (all.length && e1rm(best) > Math.max(...all.map(e1rm))) { item.record = true; item.best = setLines([best])[0]; record ??= item.name; }
     }
     return item;
   });
@@ -233,13 +225,8 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   const gain = [...before].map(([k, w]) => [k, now.get(k)! - w] as const).sort((a, b) => b[1] - a[1])[0];
   const sbd = ['Squat', 'Développé couché', 'Soulevé de terre'].map((m) => now.get(m));
 
-  const program = data.programs?.find((p) => p.id === data.activeProgramId);
-  let programLabel: string | undefined;
-  if (program) {
-    const start = program.startedAt ?? data.sessions.filter((s) => s.programId === program.id).map((s) => s.date).sort()[0];
-    const week = start ? Math.floor((monday(today).getTime() - monday(start).getTime()) / 604800000 + 0.5) + 1 : 1;
-    programLabel = `${program.name} · semaine ${Math.max(1, week)}`;
-  }
+  const program = activeProgram(data);
+  const programLabel = program && `${program.name} · semaine ${programWeek(data, today)}`;
 
   const cardio = data.cardioSessions ?? [];
   const month = [...cardio, ...finisherEntries(data.sessions)].filter((c) => c.date.startsWith(today.slice(0, 7))).reduce((n, c) => n + (c.distanceKm ?? 0), 0);
@@ -266,7 +253,19 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   return pins.filter(Boolean) as Pin[];
 }
 
-export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string): Stats {
+/** Les trois derniers records, parmi les séances publiées. */
+export function lastRecords(data: AppData): FriendRecord[] {
+  const out: FriendRecord[] = [];
+  for (const s of [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)) {
+    for (const x of sessionPost(s, data).blocks?.flatMap((b) => b.items) ?? []) {
+      if (x.record) out.push({ id: `${s.id}:${x.name}`.slice(0, 200), name: x.name, line: x.best ?? x.lines[0], date: s.date });
+    }
+    if (out.length >= 3) break;
+  }
+  return out.slice(0, 3);
+}
+
+export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string, today = iso(new Date())): Stats {
   const cardio = data.cardioSessions ?? [];
   const tonnage = data.sessions.reduce((n, s) => n + computeSessionTonnage(s.sets, undefined), 0);
   return {
@@ -281,5 +280,10 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joine
     done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const, t: s.endTime })), ...cardioGoalDates(data).map((d) => ({ d, k: 'c' as const }))]
       .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 80),
     pins: availablePins(data).filter((p) => chosen.includes(p[0])).slice(0, 3),
+    program: friendProgram(data, today),
+    muscles: monthMuscles(data, today),
+    female: data.gender === 'F',
+    records: lastRecords(data),
+    lifts: strengthOf(data).lifts,
   };
 }

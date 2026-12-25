@@ -3,6 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
+import { strengthOf } from './profile';
 import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
 import { trackUsage } from '../usageLog';
 import { withTimeout } from './withTimeout';
@@ -72,6 +73,8 @@ export function createSocialService(getClient: () => Promise<Client>) {
     let posts = buildPosts(data);
     // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
     must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
+    // Calculé avec mon poids : une table à part, que moi seule peux lire. Un échec ici ne bloque pas le partage.
+    await c.from('friend_strength').upsert({ user_id: id, data: strengthOf(data).scores }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
     if (!posts.length) return;
     // Supprimée depuis un autre appareil, mais encore sur celui-ci : on ne la remontre pas aux amis.
@@ -93,7 +96,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
   type LikeRow = Ref & { created_at: string };
   type CommentRow = Ref & { id: string; body: string; created_at: string };
   type CommentLikeRow = { comment_id: string; user_id: string; created_at: string };
-  type NoteRow = { id: string; from_user: string; to_user: string; body: string; reply_to: string | null; created_at: string };
+  type NoteRow = { id: string; from_user: string; to_user: string; body: string; reply_to: string | null; created_at: string; kind: 'motivation' | 'program' | 'bravo'; ref: string | null };
   type StatsRow = { user_id: string; data: Person['stats'] };
   type PostRow = { user_id: string; id: string; post_date: string; data: Post['data'] };
 
@@ -108,7 +111,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       c.from('posts').select('user_id,id,post_date,data').order('post_date', { ascending: false }).limit(60),
       c.from('likes').select('post_user,post_id,user_id,created_at').gte('created_at', recent),
       c.from('comments').select('id,post_user,post_id,user_id,body,created_at').gte('created_at', recent).order('created_at'),
-      c.from('motivations').select('id,from_user,to_user,body,reply_to,created_at').order('created_at', { ascending: false }).limit(50),
+      c.from('motivations').select('id,from_user,to_user,body,reply_to,created_at,kind,ref').order('created_at', { ascending: false }).limit(200),
       c.from('bells').select('friend_id'),
       // Pas encore de ligne (ou table pas encore créée) : tout est activé.
       c.from('notif_prefs').select('requests,likes,comments,motivation').maybeSingle(),
@@ -146,9 +149,14 @@ export function createSocialService(getClient: () => Promise<Client>) {
     const answered = new Set(notes.filter((n) => n.reply_to).map((n) => n.reply_to));
     const received: Note[] = notes.filter((n) => n.to_user === id).map((n) => ({
       id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
-      kind: n.reply_to ? 'reply' : 'motivation', answered: answered.has(n.id),
+      kind: n.reply_to ? 'reply' : n.kind, answered: answered.has(n.id),
     }));
-    return { me: id, people: persons, posts: feed, notes: received, bells: bellRows.map((b) => b.friend_id), prefs: Array.isArray(prefRes) ? undefined : prefRes };
+    const programNotes = notes.filter((n) => n.kind === 'program' && !n.reply_to).map((n) => {
+      const r = notes.find((x) => x.reply_to === n.id);
+      return { id: n.id, from: n.from_user, to: n.to_user, text: n.body, at: Date.parse(n.created_at), ...(r ? { reply: { text: r.body, at: Date.parse(r.created_at) } } : {}) };
+    });
+    const cheered = notes.filter((n) => n.kind === 'bravo' && n.from_user === id).map((n) => `${n.to_user}/${n.ref}`);
+    return { me: id, people: persons, posts: feed, programNotes, cheered, notes: received, bells: bellRows.map((b) => b.friend_id), prefs: Array.isArray(prefRes) ? undefined : prefRes };
   }
 
   const actions: SocialActions = {
@@ -189,6 +197,20 @@ export function createSocialService(getClient: () => Promise<Client>) {
       must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: text.slice(0, 300), reply_to: replyTo ?? null }));
       void notify(c, { kind: 'motivation', to: userId });
       trackUsage('feature_use', 'friend_motivate');
+    },
+    async askProgram(userId, text) {
+      const { c, id } = await mine();
+      must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: text.slice(0, 300), kind: 'program' }));
+      void notify(c, { kind: 'motivation', to: userId });
+    },
+    async cheer(userId, record) {
+      const { c, id } = await mine();
+      must(await c.from('motivations').insert({ from_user: id, to_user: userId, body: `${record.name}, ${record.line}`.slice(0, 300), kind: 'bravo', ref: record.id }));
+      void notify(c, { kind: 'motivation', to: userId });
+    },
+    async compare(userId) {
+      const { c } = await mine();
+      return (must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>;
     },
     async bell(userId, on) {
       const { c, id } = await mine();

@@ -1,6 +1,7 @@
 // Ce que les écrans Amis affichent, qu'il vienne des vrais comptes ou des personnes inventées.
 import type { Kind, PeriodEntry } from '@/lib/friends';
 import type { SessionCardio } from '@/lib/types';
+import type { LevelKey } from '@/lib/strengthStandards';
 import { monthGoal } from '@/lib/monthGoal';
 
 export interface PostExercise {
@@ -9,6 +10,8 @@ export interface PostExercise {
   unilateral?: boolean;
   method?: string;
   record?: boolean;
+  /** La série du record. */
+  best?: string;
   lines: string[];
   pct?: number;
   /** Séries prévues non faites (nombre seulement). */
@@ -40,6 +43,11 @@ export interface PostData {
   female?: boolean;
 }
 export type Pin = [title: string, value: string, record?: boolean];
+/** Programme en cours, sans aucune charge. */
+export interface FriendProgram { name: string; week: number; sessions: { name: string; exercises: { name: string; plan: string }[] }[] }
+/** Plus lourde charge sur un exercice, et le niveau quand il existe (jamais le poids du corps). */
+export interface Lift { key: string; w: number; r: number; level?: LevelKey }
+export interface FriendRecord { id: string; name: string; line: string; date: string }
 export interface Stats {
   muscuGoal: number;
   cardioGoal: number;
@@ -54,7 +62,16 @@ export interface Stats {
   /** `t` : heure de fin, pour départager une égalité. */
   done: { d: string; k: Kind; t?: number }[];
   pins: Pin[];
+  program?: FriendProgram;
+  /** Séries par muscle sur 30 jours, et le sexe du corps dessiné. */
+  muscles?: Record<string, number>;
+  female?: boolean;
+  /** Les trois derniers records, le plus récent d'abord. */
+  records?: FriendRecord[];
+  lifts?: Lift[];
 }
+/** Question ou conseil sur un programme : lisible par nous deux seulement, une réponse au plus. */
+export interface ProgramNote { id: string; from: string; to: string; text: string; at: number; reply?: { text: string; at: number } }
 
 export type Relation = 'me' | 'friend' | 'incoming' | 'sent' | 'none';
 export interface Person { id: string; name: string; /** Mon pseudo, quand je suis la personne (le nom affiché est « Moi »). */ pseudo?: string; friendCount: number; relation: Relation; stats?: Stats; /** Icône de profil (comptes d'essai pour l'instant). */ icon?: string; iconColor?: string }
@@ -62,11 +79,11 @@ export interface Comment { id?: string; userId: string; text: string; at: number
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {
   id: string; userId: string; text: string; at: number; answered?: boolean;
-  kind: 'motivation' | 'reply' | 'like' | 'commentLike' | 'comment' | 'request';
+  kind: 'motivation' | 'program' | 'bravo' | 'reply' | 'like' | 'commentLike' | 'comment' | 'request';
   /** Séance concernée (« auteur/id ») pour un j'aime (séance ou commentaire) ou un commentaire. */
   post?: string;
 }
-export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; /** Amis dont je veux être averti des séances. */ bells?: string[]; /** Types de notifications que je veux recevoir (gardés sur mon compte). */ prefs?: Record<'requests' | 'likes' | 'comments' | 'motivation', boolean> }
+export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; programNotes?: ProgramNote[]; /** Records déjà félicités par moi (« ami/record »). */ cheered?: string[]; /** Amis dont je veux être averti des séances. */ bells?: string[]; /** Types de notifications que je veux recevoir (gardés sur mon compte). */ prefs?: Record<'requests' | 'likes' | 'comments' | 'motivation', boolean> }
 
 export interface SocialActions {
   ask(userId: string): Promise<void>;
@@ -79,6 +96,12 @@ export interface SocialActions {
   /** Aimer un commentaire, ou retirer son j'aime. */
   likeComment?(post: Post, comment: Comment): Promise<void>;
   motivate(userId: string, text: string, replyTo?: string): Promise<void>;
+  /** Question ou conseil sur le programme d'un ami. */
+  askProgram?(userId: string, text: string): Promise<void>;
+  /** Félicite un record, une seule fois, sans réponse possible. */
+  cheer?(userId: string, record: FriendRecord): Promise<void>;
+  /** Qui est devant à gabarit égal, par exercice : 1 moi, -1 l'autre, 0 égalité. */
+  compare?(userId: string): Promise<Record<string, number>>;
   friendsOf(userId: string): Promise<string[]>;
   bell?(userId: string, on: boolean): Promise<void>;
   /** Choisit de recevoir ou non un type de notification (le serveur le respecte). */

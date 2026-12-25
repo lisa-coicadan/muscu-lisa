@@ -7,7 +7,7 @@ export type Event =
 export interface Db {
   like(user: string, postUser: string, postId: string): Promise<boolean>;
   lastComment(user: string, postUser: string, postId: string): Promise<{ id: string; body: string } | null>;
-  lastMotivation(from: string, to: string): Promise<{ id: string; body: string; reply_to: string | null } | null>;
+  lastMotivation(from: string, to: string): Promise<{ id: string; body: string; reply_to: string | null; kind?: string } | null>;
   requestPending(from: string, to: string): Promise<boolean>;
   post(user: string, postId: string): Promise<{ post_date: string; visible: boolean; data?: { title?: string } } | null>;
   bellListeners(friend: string): Promise<string[]>;
@@ -46,7 +46,8 @@ async function planAll(me: string, name: string, e: Event, db: Db, now: Date): P
     }
     case 'motivation': {
       const m = await db.lastMotivation(me, e.to);
-      return m && { to: [e.to], key: `motivation:${m.id}`, open: 'inbox', title: TITLE, body: `${name} ${m.reply_to ? 't’a répondu' : 'te motive'} : ${quote(m.body)}` };
+      return m && { to: [e.to], key: `motivation:${m.id}`, open: 'inbox', title: TITLE, body: m.kind === 'bravo' ? `${name} te félicite pour ton record : ${m.body}`
+        : `${name} ${m.reply_to ? 't’a répondu' : m.kind === 'program' ? 't’a écrit sur ton programme' : 'te motive'} : ${quote(m.body)}` };
     }
     case 'request':
       if (!(await db.requestPending(me, e.to))) return null;
