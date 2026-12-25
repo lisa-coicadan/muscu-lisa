@@ -86,6 +86,8 @@ export const ProgramTalk = ({ notes, nameOf }: { notes: ProgramNote[]; nameOf: (
 
 // Charge exacte (42,5 kg) : arrondie, une différence d'un demi-kilo passerait pour une égalité.
 const exact = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+/** « 20 % plus fort », puis « 2× plus fort » à partir du double. */
+const ahead = (gap: number) => `${gap < 100 ? `${gap} %` : `${exact(Math.round(10 + gap / 10) / 10)}×`} plus fort`;
 const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w ? `+${exact(l.w)} kg` : 'sans lest') : `${exact(l.w)} kg`);
 
 export const Duel = ({ mine, theirs, name, me, them, compare }: {
@@ -124,7 +126,7 @@ export const Duel = ({ mine, theirs, name, me, them, compare }: {
         {rows.map((r) => {
           // Exercices de force : la note sur 100 et le niveau. Les autres : l'avance du plus fort, en %.
           const noted = r.mine.note != null && r.theirs.note != null;
-          const under = (l: Lift, who: Side) => (noted ? `${l.note}/100` : r.fair === who ? `+${r.gap} %` : r.fair === 'same' ? 'Égalité' : '');
+          const under = (l: Lift, who: Side) => (noted ? `${l.note}/100` : r.fair === who ? ahead(r.gap!) : r.fair === 'same' ? 'Égalité' : '');
           const cell = (l: Lift, who: Side) => (
             <span className={who === 'them' ? 'text-right' : ''}>
               <b className={`block tabular-nums ${color(r.load === who || r.load === 'same')}`}>{kilos(l)}</b>
@@ -142,7 +144,7 @@ export const Duel = ({ mine, theirs, name, me, them, compare }: {
         })}
       </ul>
       {rows.some((r) => r.fair) && (
-        <p className="mt-3 px-1 text-xs text-muted-foreground">Note sur 100 à gabarit égal : Novice 30, Intermédiaire 50, Avancé 70, Élite 90. En %, l’avance du plus fort sur les exercices sans niveau.</p>
+        <p className="mt-3 text-center text-xs text-muted-foreground">Notes et % à gabarit égal</p>
       )}
     </>
   );

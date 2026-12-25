@@ -84,7 +84,12 @@ describe('profil d’un ami', () => {
     expect(screen.getByText('72,5 kg')).not.toHaveClass('text-success');
     expect(screen.getByText('75/100')).toHaveClass('text-success');
     expect(screen.getByText('60/100')).not.toHaveClass('text-success');
-    expect(screen.getByText('+95 %')).toHaveClass('text-success');
+    expect(screen.getByText('95 % plus fort')).toHaveClass('text-success');
+  });
+  it('à partir du double : « 2× plus fort »', async () => {
+    setup({ compare: async () => ({ 'Hip thrust': -150 }) }); openSam();
+    fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
+    expect(await screen.findByText('2,5× plus fort')).toHaveClass('text-success');
   });
   it('comparaison injoignable : les charges restent affichées', () => {
     setup({ compare: async () => { throw new Error('non'); } }); openSam();
