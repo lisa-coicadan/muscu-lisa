@@ -10,9 +10,14 @@ export interface AutoPublishDeps {
   /** null = rien en attente ; sinon les séances supprimées qui restent à retirer (liste souvent vide). */
   readPending: () => string[] | null;
   writePending: (removed: string[] | null) => void;
+  /** Le profil en ligne date d'une version qui n'envoyait pas tout (programme, muscles, charges) : à renvoyer une fois. */
+  outdated?: () => boolean;
+  markSent?: () => void;
 }
 /** Une correction peut arriver en plusieurs fois (légende tapée) : on attend la fin. Une nouvelle séance part tout de suite. */
 export const EDIT_DELAY_MS = 1500;
+/** À l'ouverture : on laisse d'abord le compte mettre le téléphone à jour. */
+export const OUTDATED_DELAY_MS = 5000;
 export const PUBLISH_RETRY_MS = [3_000, 10_000, 30_000, 60_000];
 
 const ids = (d: AppData) => new Set([...d.sessions, ...(d.cardioSessions ?? [])].map((s) => s.id));
@@ -38,6 +43,7 @@ export function createAutoPublish(deps: AutoPublishDeps) {
         // Compte gardé mais pas joignable (jeton à renouveler sans réseau) : on réessaiera.
         if (!(await service.signedIn())) throw new Error('not signed in');
         await service.publish(sent, gone);
+        deps.markSent?.();
       }
       gone.forEach((id) => removed.delete(id));
       failures = 0; waiting = false;
@@ -62,6 +68,7 @@ export function createAutoPublish(deps: AutoPublishDeps) {
       if (!before) {
         const left = deps.readPending();
         if (left) { left.forEach((id) => removed.add(id)); schedule(0); }
+        else if (data.sessions.length && deps.outdated?.()) schedule(OUTDATED_DELAY_MS);
         return;
       }
       // Le programme, le poids et le genre changent aussi ce que voient mes amis.

@@ -8,6 +8,9 @@ import { readPins } from '@/lib/social/pinChoice';
 import { createSocialService } from '@/lib/social/service';
 
 const PENDING_KEY = 'friends-publish-pending';
+/** À augmenter quand le profil envoyé aux amis gagne une rubrique : chaque app le renvoie alors une fois, dès l'ouverture. */
+const PROFILE_FORMAT = '2';
+const FORMAT_KEY = 'friends-profile-format';
 
 /** Séance validée, corrigée ou supprimée : mes amis le voient tout de suite. Sans compte ou en démo : rien.
  *  Rend la fonction à appeler quand je supprime une séance. */
@@ -22,6 +25,8 @@ export function useAutoPublish(data: AppData, isDemoMode: boolean) {
       },
       readPending: () => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as string[] | null; } catch { return null; } },
       writePending: (removed) => { try { if (removed) localStorage.setItem(PENDING_KEY, JSON.stringify(removed)); else localStorage.removeItem(PENDING_KEY); } catch { /* stockage plein */ } },
+      outdated: () => { try { return localStorage.getItem(FORMAT_KEY) !== PROFILE_FORMAT; } catch { return false; } },
+      markSent: () => { try { localStorage.setItem(FORMAT_KEY, PROFILE_FORMAT); } catch { /* stockage plein */ } },
     });
     ctl.current = c;
     const wake = () => { if (document.visibilityState !== 'hidden') c.retryNow(); };

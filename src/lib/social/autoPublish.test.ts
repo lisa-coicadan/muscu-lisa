@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
-import { createAutoPublish, EDIT_DELAY_MS, PUBLISH_RETRY_MS } from './autoPublish';
+import { createAutoPublish, EDIT_DELAY_MS, OUTDATED_DELAY_MS, PUBLISH_RETRY_MS } from './autoPublish';
 
 const s = (id: string, more = {}) => ({ id, date: '2026-12-21', sets: [], workoutTypeId: 'w', workoutTypeName: 'Dos', ...more }) as unknown as AppData['sessions'][number];
 const app = (...sessions: AppData['sessions']): AppData => ({ ...DEFAULT_APP_DATA, sessions, cardioSessions: [] });
@@ -29,6 +29,23 @@ describe('publication dès que la séance est validée', () => {
     c.notify(next); await tick();
     expect(publish).toHaveBeenCalledExactlyOnceWith(next, []);
     expect(pending()).toBeNull();
+  });
+
+  it('profil envoyé par une ancienne version : renvoyé une seule fois, dès l’ouverture', async () => {
+    let sent = false;
+    const publish = vi.fn(async () => {});
+    const open = (data: AppData, account = true) => {
+      const c = createAutoPublish({ getService: () => (account ? { signedIn: async () => true, publish } : null), readPending: () => null, writePending: () => {}, outdated: () => !sent, markSent: () => { sent = true; } });
+      c.notify(data); return c;
+    };
+    // Sans compte, ou téléphone encore vide : rien ne part, et ce n'est pas considéré comme fait.
+    open(base, false); open(app()); await tick(OUTDATED_DELAY_MS);
+    expect(publish).not.toHaveBeenCalled();
+    expect(sent).toBe(false);
+    open(base); await tick(OUTDATED_DELAY_MS);
+    expect(publish).toHaveBeenCalledExactlyOnceWith(base, []);
+    open(base); await tick(OUTDATED_DELAY_MS);
+    expect(publish).toHaveBeenCalledTimes(1);
   });
 
   it('un changement qui ne touche aucune séance ne publie rien', async () => {
