@@ -98,7 +98,12 @@ export const Duel = ({ female, mine, theirs, name, me, them, compare }: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { let live = true; compare?.().then((f) => { if (live) setFair(f); }).catch(() => {}); return () => { live = false; }; }, []);
   const rows = duel(mine, theirs, fair);
-  if (!rows.length) return <p className={`mt-4 px-1 ${small}`}>Aucun exercice en commun pour l’instant.</p>;
+  if (!rows.length) return (
+    <div className={`${card} mt-4 px-6 py-10 text-center`}>
+      <p className="font-semibold text-foreground">Égalité parfaite, personne n’a rien soulevé pareil 🤝</p>
+      <p className={`mt-2 ${small}`}>Aucun exercice en commun pour l’instant.</p>
+    </div>
+  );
   const count = (k: 'load' | 'fair', s: Side) => rows.filter((r) => r[k] === s).length;
   const color = (on: boolean) => (on ? 'text-success' : 'text-muted-foreground');
   const score = (title: string, sub: string, k: 'load' | 'fair') => {

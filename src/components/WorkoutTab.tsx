@@ -74,6 +74,7 @@ import { parseDecimalInput, sanitizeDecimalInput } from '@/lib/decimalInput';
 import { announceSessionStart, setSessionInProgress } from '@/lib/migration';
 import CheckPulse, { Pulse } from './CheckPulse';
 import SavedCheckOverlay from './SavedCheckOverlay';
+import { sessionWink } from '@/lib/wink';
 import SessionHomeList from './SessionHomeList';
 import SwipeBackScreen from './SwipeBackScreen';
 import UndoToast from './UndoToast';
@@ -356,6 +357,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
   const [bodyweightEdited, setBodyweightEdited] = useState(false);
   const [showSavedCheck, setShowSavedCheck] = useState(false);
   const [savedDetail, setSavedDetail] = useState('');
+  const [savedWink, setSavedWink] = useState<string>();
   // « Autre machine » (true) ou « Non, même machine » (false), répondu pour cette séance ; sans réponse,
   // c'est l'écart de charge qui décide (lib/otherMachine.ts).
   const [machineChoices, setMachineChoices] = useState<Record<string, boolean>>({});
@@ -2886,6 +2888,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
     }
 
     setSavedDetail(session.workoutTypeName);
+    setSavedWink(sessionWink(finalSession, data));
     setShowSavedCheck(true);
     setMode('select');
     setSelectedType(null);
@@ -3270,7 +3273,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
           </span>
         </button>
       </RememberedScreen>
-      {showSavedCheck && <SavedCheckOverlay detail={savedDetail} onDone={() => setShowSavedCheck(false)} />}
+      {showSavedCheck && <SavedCheckOverlay detail={savedDetail} wink={savedWink} onDone={() => setShowSavedCheck(false)} />}
       {tmDialog}
       {mode === 'settings' && (
         <>

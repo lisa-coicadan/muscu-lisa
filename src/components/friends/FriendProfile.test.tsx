@@ -100,6 +100,12 @@ describe('profil d’un ami', () => {
     expect(screen.queryByText('À gabarit égal')).toBeNull();
   });
 
+  it('aucun exercice en commun : égalité parfaite', () => {
+    render(<Duel mine={[]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} />);
+    expect(screen.getByText(/Égalité parfaite/)).toBeInTheDocument();
+    expect(screen.getByText('Aucun exercice en commun pour l’instant.')).toBeInTheDocument();
+  });
+
   it('clin d’œil accordé : « plus forte » pour une femme', () => {
     render(<Duel female mine={[{ key: 'Squat', w: 70, r: 5 }]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} />);
     expect(screen.getByText('T’inquiète, je sais que t’es plus forte que Sam 😉')).toBeInTheDocument();
