@@ -1,0 +1,69 @@
+import type { UsualPace } from '@/lib/cardioUsual';
+import type { CardioActivityType } from '@/lib/types';
+import { formatCardioDistance } from '@/lib/cardio';
+import { formatHours, shortDate } from '@/lib/statsPage';
+import { gainText, gainTone } from './cardioGain';
+
+// Au-delà, les chiffres se toucheraient : seule la sortie choisie garde les siens.
+const CROWDED = 14;
+
+/** Deux barres par sortie, qui se chevauchent : égales à l'allure d'habitude. Le bout qui dépasse
+ *  est vert (la distance : plus vite) ou orange (la durée : moins vite). */
+const DistanceDurationChart = ({ data, type, selected, onSelect }: {
+  data: UsualPace[]; type: CardioActivityType | null; selected?: string; onSelect: (id: string) => void;
+}) => {
+  const max = Math.max(...data.flatMap(d => [d.bars.duration, d.bars.distance]), 1);
+  const height = (v: number) => (v / max) * 86;
+  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (!box.width) return;
+    const i = Math.floor(((e.clientX - box.left) / box.width) * data.length);
+    const found = data[Math.min(Math.max(i, 0), data.length - 1)];
+    if (found.session.id !== selected) onSelect(found.session.id);
+  };
+  const distanceOf = (d: UsualPace) => formatCardioDistance(d.session.distanceKm!, d.session.activityType);
+  return (
+    // Même marge à gauche que les ordonnées de l'allure, juste en dessous.
+    <div className="pl-9 pr-2">
+      <div className="flex" style={{ touchAction: 'pan-y' }} onPointerMove={scrub}>
+        {data.map(d => {
+          const active = d.session.id === selected;
+          const shown = data.length <= CROWDED || active;
+          const { duration, distance } = d.bars;
+          const low = Math.min(duration, distance), high = Math.max(duration, distance);
+          const tone = gainTone(d.gain);
+          const text = `whitespace-nowrap tabular-nums text-[9px] leading-3 ${active ? 'font-bold text-foreground' : ''}`;
+          return (
+            <button key={d.session.id} type="button" onClick={() => onSelect(d.session.id)} aria-pressed={active}
+              aria-label={`${shortDate(d.session.date)} : ${distanceOf(d)} en ${formatHours(d.session.durationMinutes)}, ${gainText(d, type)}`}
+              className={`flex min-w-0 flex-1 flex-col items-center ${active ? 'relative z-10' : 'opacity-70'}`}>
+              <span className="relative block h-32 w-full">
+                <span className="absolute bottom-0 left-1/2 h-full w-[86%] max-w-6 -translate-x-1/2">
+                  {d.usual === null
+                    ? <span className="absolute bottom-0 left-[19%] w-[62%] rounded-t-[3px] bg-muted-foreground/45" style={{ height: `${height(duration)}%` }} />
+                    : (
+                      <>
+                        <span data-testid="barre-duree" className="absolute bottom-0 left-0 w-[62%] rounded-t-[3px] bg-accent-purple/75" style={{ height: `${height(duration)}%` }} />
+                        <span data-testid="barre-distance" className="absolute bottom-0 right-0 w-[62%] rounded-t-[3px] bg-accent-blue/65" style={{ height: `${height(distance)}%` }} />
+                        {!!d.gain && (
+                          <span data-testid={d.gain > 0 ? 'plus-vite' : 'moins-vite'} className={`absolute w-[62%] rounded-[3px] ${d.gain > 0 ? 'right-0' : 'left-0'}`}
+                            style={{ bottom: `${height(low)}%`, height: `max(${height(high) - height(low)}%, 2px)`, background: `hsl(var(${tone}))` }} />
+                        )}
+                      </>
+                    )}
+                </span>
+                {shown && <span className={`absolute left-1/2 -translate-x-1/2 text-foreground ${text}`} style={{ bottom: `calc(${height(high)}% + 2px)` }}>{distanceOf(d).replace(/ k?m$/, '')}</span>}
+              </span>
+              <span className={`mt-1 h-3 ${text} ${active ? '' : 'text-muted-foreground'}`}>{shown && Math.round(d.session.durationMinutes)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p aria-hidden className="mt-1 flex h-4 justify-between text-[10px] text-muted-foreground">
+        <span>{shortDate(data[0].session.date)}</span>{data.length > 1 && <span>{shortDate(data[data.length - 1].session.date)}</span>}
+      </p>
+    </div>
+  );
+};
+
+export default DistanceDurationChart;
