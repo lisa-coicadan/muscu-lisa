@@ -11,13 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { variante: [garde, abandon, page], lot: [1, 2, 3, 4] }
+      matrix: { lot: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
-      - run: npm ci && npm run build
-        env: { VITE_SUPABASE_URL: "http://compte-fictif.test", VITE_SUPABASE_PUBLISHABLE_KEY: cle-fictive }
-      - run: node essai/blocage.mjs vrai 3 ${{ matrix.variante }}
-        timeout-minutes: 6
+      - run: npm ci
+      - run: npx playwright test e2e/mise-a-jour.spec.ts --repeat-each=6 --retries=0 --trace off
         continue-on-error: true
+        env: { CHROME_EXE: /usr/bin/google-chrome }

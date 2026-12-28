@@ -52,7 +52,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (event.request.mode !== 'navigate' || url.pathname !== '/') return;
   const network = fromNetwork(event.request);
-  network.catch(() => {}); // échec traité plus bas, ou arrivé après l'ouverture de la page gardée
+  // Tant que le réseau n'a pas fini de répondre, cette version reste en place : si la suivante prend la main pendant
+  // ce temps, le navigateur peut ne jamais répondre à la page qui s'ouvre, et elle reste blanche (28/12/2026).
+  // Un échec est traité plus bas, ou arrive après l'ouverture de la page gardée.
+  event.waitUntil(network.catch(() => {}));
   event.respondWith((async () => {
     let timer;
     const late = new Promise((resolve) => { timer = setTimeout(resolve, NETWORK_WAIT_MS); });

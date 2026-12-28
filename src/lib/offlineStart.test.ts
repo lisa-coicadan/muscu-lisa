@@ -13,8 +13,9 @@ const handlers = (caches: unknown, fetcher: unknown, active: unknown = {}) => {
 const open = (fetcher: () => Promise<unknown>, saved: unknown = page('gardée'), url = 'https://exemple.test/', mode = 'navigate') => {
   const match = vi.fn(async () => saved);
   let answer: Promise<unknown> | undefined;
-  handlers({ match }, fetcher).fetch({ request: { mode, url, method: 'GET' }, respondWith: (r: Promise<unknown>) => { answer = r; } });
-  return { answer, match };
+  const waitUntil = vi.fn((_work: Promise<unknown>) => {});
+  handlers({ match }, fetcher).fetch({ request: { mode, url, method: 'GET' }, respondWith: (r: Promise<unknown>) => { answer = r; }, waitUntil });
+  return { answer, match, waitUntil };
 };
 const body = async (answer: Promise<unknown> | undefined) => ((await answer) as { body: string }).body;
 const never = () => new Promise<never>(() => {});
@@ -45,6 +46,18 @@ describe('ouverture de l’app sans réseau', () => {
     const { answer } = open(never);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await body(answer)).toBe('gardée');
+  });
+
+  it('page gardée ouverte avant la réponse du réseau : la version suivante attend cette réponse pour prendre la main', async () => {
+    const { answer, waitUntil } = open(() => new Promise((r) => setTimeout(() => r(page('en ligne')), 3300)));
+    const free = vi.fn();
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    void waitUntil.mock.calls[0][0].then(free);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await body(answer)).toBe('gardée');
+    expect(free).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(free).toHaveBeenCalled();
   });
 
   it('serveur en panne : ouvre la page gardée', async () => {
