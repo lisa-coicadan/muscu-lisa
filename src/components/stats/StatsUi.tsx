@@ -6,10 +6,10 @@ import { PERIOD_LABELS, Period, shortDate } from '@/lib/statsPage';
 
 // Couleurs : bleu = la donnée, vert = réussi ou en progrès, rouge = en baisse, orange = sauté,
 // incomplet ou deload. Le magenta reste à « où je suis ».
-export type Tone = 'blue' | 'violet' | 'strength' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
+export type Tone = 'blue' | 'strength' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
 
 const TONE_VAR: Record<Tone, string> = {
-  blue: '--accent-blue', violet: '--accent-purple', strength: '--primary', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
+  blue: '--accent-blue', strength: '--primary', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
 };
 // « prévu » est le même bleu, en retrait, derrière le réalisé.
 const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${tone === 'planned' ? alpha * 0.45 : alpha})`;

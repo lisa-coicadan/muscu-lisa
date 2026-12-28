@@ -132,7 +132,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
           <>
             <DistanceDurationChart data={compared} type={stats.paceType} selected={pace.session.id} onSelect={setPickedPace} />
             <Legend items={[
-              { label: 'Minutes', tone: 'violet' }, { label: stats.paceType === 'Natation' ? 'Mètres' : 'Km', tone: 'blue' }, { label: 'Plus vite', tone: 'success' }, { label: 'Moins vite', tone: 'warning' },
+              { label: 'Minutes', tone: 'neutral' }, { label: stats.paceType === 'Natation' ? 'Mètres' : 'Km', tone: 'blue' }, { label: 'Plus vite', tone: 'success' }, { label: 'Moins vite', tone: 'warning' },
               ...(compared.some(p => p.gain === null) ? [{ label: 'Pas encore comparable', tone: 'muted' as const }] : []),
             ]} />
             <div className="border-t border-border pt-3">

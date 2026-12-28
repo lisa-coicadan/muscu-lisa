@@ -43,7 +43,7 @@ const DistanceDurationChart = ({ data, type, selected, onSelect }: {
                     ? <span className="absolute bottom-0 left-[19%] w-[62%] rounded-t-[3px] bg-muted-foreground/45" style={{ height: `${height(duration)}%` }} />
                     : (
                       <>
-                        <span data-testid="barre-duree" className="absolute bottom-0 left-0 w-[62%] rounded-t-[3px] bg-accent-purple/75" style={{ height: `${height(duration)}%` }} />
+                        <span data-testid="barre-duree" className="absolute bottom-0 left-0 w-[62%] rounded-t-[3px] bg-foreground/80" style={{ height: `${height(duration)}%` }} />
                         <span data-testid="barre-distance" className="absolute bottom-0 right-0 w-[62%] rounded-t-[3px] bg-accent-blue/65" style={{ height: `${height(distance)}%` }} />
                         {!!d.gain && (
                           <span data-testid={d.gain > 0 ? 'plus-vite' : 'moins-vite'} className={`absolute w-[62%] rounded-[3px] ${d.gain > 0 ? 'right-0' : 'left-0'}`}
