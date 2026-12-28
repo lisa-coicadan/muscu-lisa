@@ -147,6 +147,9 @@ const Gauge = ({ r, big }: { r: Ranked; big?: boolean }) => (
   </div>
 );
 
+// Rose : seulement les méthodes de force ; le dropset est en bleu (choix de Lisa).
+const methodColor = (method: string) => (method === 'Dropset' ? 'bg-accent-blue/15 text-accent-blue' : 'bg-primary/15 text-primary');
+
 const Exercise = ({ ex }: { ex: PostExercise }) => (
   <div>
     <b className="text-foreground">{ex.name}</b>
@@ -154,7 +157,7 @@ const Exercise = ({ ex }: { ex: PostExercise }) => (
     <div className="mt-1 flex items-center gap-1.5 text-[11px] font-bold">
       {ex.unilateral && <span className="rounded-full bg-accent-blue/15 px-2 py-0.5 text-accent-blue">Unilatéral</span>}
       <span className="ml-auto flex gap-1.5">
-        {ex.method && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">{ex.method}</span>}
+        {ex.method && <span className={`rounded-full px-2 py-0.5 ${methodColor(ex.method)}`}>{ex.method}</span>}
         {ex.equipment && <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-muted-foreground">{ex.equipment}</span>}
       </span>
     </div>
@@ -175,7 +178,7 @@ const Superset = ({ items }: { items: PostExercise[] }) => (
           <span className="mr-auto text-base font-normal tabular-nums text-foreground">{ex.lines[0]}</span>
           {ex.record && <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">★ Record</span>}
           {ex.unilateral && <span className="rounded-full bg-accent-blue/15 px-2 py-0.5 text-accent-blue">Unilatéral</span>}
-          {ex.method && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-primary">{ex.method}</span>}
+          {ex.method && <span className={`rounded-full px-2 py-0.5 ${methodColor(ex.method)}`}>{ex.method}</span>}
           {ex.equipment && <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-muted-foreground">{ex.equipment}</span>}
         </div>
         {ex.lines.slice(1).map((l, i) => <p key={i} className="mt-1 text-left tabular-nums text-foreground">{l}</p>)}

@@ -1,6 +1,8 @@
 // Morceaux du profil d'un ami : derniers records, muscles, programme et « Qui est le plus fort ? ».
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import FitLine from '@/components/FitLine';
+import { Plus } from '@/components/SupersetRecap';
 import BodyMap from '@/components/stats/BodyMap';
 import { postAge } from '@/lib/friends';
 import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
@@ -42,17 +44,32 @@ export const MonthBody = ({ muscles, female }: { muscles: Record<string, number>
 };
 
 const tag = 'rounded-full px-2 py-0.5 text-[11px] font-bold';
+const tagged = (e: ProgramExercise) => !!(e.method || e.dropset || e.unilateral || e.equipment);
+// Rose : seulement les méthodes de force (choix de Lisa).
+const Tags = ({ e }: { e: ProgramExercise }) => (
+  <>
+    {e.method && <span className={`${tag} bg-primary/15 text-primary`}>{e.method}</span>}
+    {e.dropset && <span className={`${tag} bg-accent-blue/15 text-accent-blue`}>Dropset</span>}
+    {e.unilateral && <span className={`${tag} bg-accent-blue/15 text-accent-blue`}>Unilatéral</span>}
+    {e.equipment && <span className={`${tag} bg-foreground/10 text-muted-foreground`}>{e.equipment}</span>}
+  </>
+);
 const ProgramLine = ({ e }: { e: ProgramExercise }) => (
   <div className="text-sm">
     <div className="flex justify-between gap-3"><span className="min-w-0 break-words text-foreground">{e.name}</span><span className="shrink-0 tabular-nums text-muted-foreground">{e.plan}</span></div>
-    {(e.method || e.dropset || e.unilateral || e.equipment) && (
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        {e.method && <span className={`${tag} bg-primary/15 text-primary`}>{e.method}</span>}
-        {e.dropset && <span className={`${tag} bg-primary/15 text-primary`}>Dropset</span>}
-        {e.unilateral && <span className={`${tag} bg-accent-blue/15 text-accent-blue`}>Unilatéral</span>}
-        {e.equipment && <span className={`${tag} bg-foreground/10 text-muted-foreground`}>{e.equipment}</span>}
+    {tagged(e) && <div className="mt-1 flex flex-wrap gap-1.5"><Tags e={e} /></div>}
+  </div>
+);
+/** Superset : « A + B » sur une ligne, puis étiquettes et séries dans le même ordre, elles aussi reliées par un « + ». */
+const ProgramPair = ({ pair }: { pair: ProgramExercise[] }) => (
+  <div className="text-sm">
+    <FitLine min={11} wrap className="text-foreground">{pair.map((e, i) => <Fragment key={i}>{i > 0 && <Plus />}{e.name}</Fragment>)}</FitLine>
+    <div className="mt-1 flex items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {pair.some(tagged) && pair.map((e, i) => <Fragment key={i}>{i > 0 && <Plus />}{tagged(e) ? <Tags e={e} /> : <span className="text-muted-foreground">–</span>}</Fragment>)}
       </div>
-    )}
+      <span className="shrink-0 tabular-nums text-muted-foreground">{pair.map((e) => e.plan).join(' + ')}</span>
+    </div>
   </div>
 );
 /** Les deux exercices d'un superset forment un seul bloc. */
@@ -80,10 +97,7 @@ export const ProgramSessions = ({ program }: { program: FriendProgram }) => {
             <div className={`overflow-hidden ${open === i ? '' : 'invisible'}`}>
               <ul className="space-y-2.5 px-4 pb-4">
                 {blocks.map((b, j) => (b.length > 1 ? (
-                  <li key={j} className="space-y-2 border-l-2 border-primary/40 pl-3">
-                    <span className="block text-xs text-muted-foreground">Superset</span>
-                    {b.map((e, k) => <ProgramLine key={k} e={e} />)}
-                  </li>
+                  <li key={j}><ProgramPair pair={b} /></li>
                 ) : <li key={j}><ProgramLine e={b[0]} /></li>))}
               </ul>
             </div>
