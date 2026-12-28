@@ -16,6 +16,12 @@ let lastChannel: Promise<unknown> = Promise.resolve();
 // Une seule publication à la fois, dans l'ordre des demandes : une ancienne ne peut pas réécrire par-dessus une plus récente.
 let lastPublish: Promise<unknown> = Promise.resolve();
 
+// Le calcul à gabarit égal a changé (28/12/2026) : un ami dont l'app n'est pas à jour a encore les anciennes notes, d'une
+// autre échelle. Le serveur ne compare que des noms identiques : ce préfixe évite de mélanger les deux.
+const SCALE = '2:';
+export const versioned = (scores: Record<string, number>) => Object.fromEntries(Object.entries(scores).map(([k, v]) => [SCALE + k, v]));
+export const unversioned = (gaps: Record<string, number>) => Object.fromEntries(Object.entries(gaps).filter(([k]) => k.startsWith(SCALE)).map(([k, v]) => [k.slice(SCALE.length), v]));
+
 export function createSocialService(getClient: () => Promise<Client>) {
   const me = async () => {
     const c = await getClient();
@@ -74,7 +80,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
     // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
     must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(data, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     // Calculé avec mon poids : une table à part, que moi seule peux lire. Un échec ici ne bloque pas le partage.
-    await c.from('friend_strength').upsert({ user_id: id, data: strengthOf(data).scores }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
+    await c.from('friend_strength').upsert({ user_id: id, data: versioned(strengthOf(data).scores) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
     if (!posts.length) return;
     // Supprimée depuis un autre appareil, mais encore sur celui-ci : on ne la remontre pas aux amis.
@@ -218,7 +224,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
     },
     async compare(userId) {
       const { c } = await mine();
-      return (must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>;
+      return unversioned((must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>);
     },
     async bell(userId, on) {
       const { c, id } = await mine();

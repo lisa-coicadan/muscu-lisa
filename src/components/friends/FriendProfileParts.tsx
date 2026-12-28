@@ -4,7 +4,6 @@ import { ChevronDown } from 'lucide-react';
 import BodyMap from '@/components/stats/BodyMap';
 import { postAge } from '@/lib/friends';
 import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
-import { LEVEL_LABELS } from '@/lib/strengthStandards';
 import type { FriendProgram, FriendRecord, Lift, ProgramExercise, ProgramNote } from '@/lib/social/model';
 import { duel, type Side } from '@/lib/social/profile';
 
@@ -113,23 +112,32 @@ export const ProgramTalk = ({ notes, nameOf }: { notes: ProgramNote[]; nameOf: (
 const exact = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 /** « 20 % plus fort », puis « 2× plus fort » à partir du double. */
 const ahead = (gap: number) => `${gap < 100 ? `${gap} %` : `${exact(Math.round(10 + gap / 10) / 10)}×`} plus fort`;
-const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w ? `+${exact(l.w)} kg` : 'sans lest') : `${exact(l.w)} kg`);
+const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w > 0 ? `+${exact(l.w)} kg` : l.w ? `aide ${exact(-l.w)} kg` : 'sans lest') : `${exact(l.w)} kg`);
 
-export const Duel = ({ female, mine, theirs, name, me, them, compare }: {
+export const Duel = ({ female, mine, theirs, name, me, them, compare, specify = [], onSpecify }: {
   /** Moi : « plus forte ». */ female?: boolean; mine?: Lift[]; theirs?: Lift[]; name: string; me: ReactNode; them: ReactNode; compare?: () => Promise<Record<string, number>>;
+  /** Mes exercices sans matériel que mon ami fait aussi, et la page des réglages où les préciser. */ specify?: string[]; onSpecify?: () => void;
 }) => {
   const [fair, setFair] = useState<Record<string, number>>();
   // Une seule lecture à l'ouverture. Sans réponse, seules les charges s'affichent.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { let live = true; compare?.().then((f) => { if (live) setFair(f); }).catch(() => {}); return () => { live = false; }; }, []);
   const rows = duel(mine, theirs, fair);
-  if (!rows.length) return (
+  const n = specify.length;
+  const fix = n > 0 && onSpecify && (
+    <div className="mt-4 text-center">
+      <p className={small}>{n > 1 ? `${n} exercices sans matériel, impossibles à comparer` : `${specify[0]} : matériel non précisé, impossible à comparer`}</p>
+      <button type="button" onClick={onSpecify} className="mt-2 min-h-11 w-full rounded-full bg-accent-blue/15 px-4 font-semibold text-accent-blue transition-transform active:scale-[0.97]">Préciser le matériel</button>
+    </div>
+  );
+  if (!rows.length) return (<>
     <div className={`${card} mt-4 px-6 py-10 text-center`}>
       <p className="font-semibold text-foreground">Égalité parfaite, personne n’a rien soulevé pareil 🤝</p>
       <p className={`mt-2 ${small}`}>Aucun exercice en commun pour l’instant.</p>
-      <p className={small}>On compare la barre, les haltères et le poids du corps.</p>
+      <p className={small}>On compare la barre, la Smith, les haltères et le poids du corps.</p>
     </div>
-  );
+    {fix}
+  </>);
   const count = (k: 'load' | 'fair', s: Side) => rows.filter((r) => r[k] === s).length;
   const color = (on: boolean) => (on ? 'text-success' : 'text-muted-foreground');
   const score = (title: string, sub: string, k: 'load' | 'fair') => {
@@ -155,14 +163,12 @@ export const Duel = ({ female, mine, theirs, name, me, them, compare }: {
       </div>
       <ul className={`${card} mt-3 divide-y divide-border/60 px-4`}>
         {rows.map((r) => {
-          // Exercices de force : la note sur 100 et le niveau. Les autres : l'avance du plus fort, en %.
-          const noted = r.mine.note != null && r.theirs.note != null;
-          const under = (l: Lift, who: Side) => (noted ? `${l.note}/100` : r.fair === who ? ahead(r.gap!) : r.fair === 'same' ? 'Égalité' : '');
+          // L'avance du plus fort à gabarit égal, en %.
+          const under = (who: Side) => (r.fair === who ? ahead(r.gap!) : r.fair === 'same' ? 'Égalité' : '');
           const cell = (l: Lift, who: Side) => (
             <span className={who === 'them' ? 'text-right' : ''}>
               <b className={`block tabular-nums ${color(r.load === who || r.load === 'same')}`}>{kilos(l)}</b>
-              <span className={`block text-sm font-semibold tabular-nums ${color(r.fair === who || r.fair === 'same')}`}>{under(l, who)}</span>
-              {noted && l.level && <span className="block text-xs text-muted-foreground">{LEVEL_LABELS[l.level].name}</span>}
+              <span className={`block text-sm font-semibold tabular-nums ${color(r.fair === who || r.fair === 'same')}`}>{under(who)}</span>
             </span>
           );
           return (
@@ -175,10 +181,11 @@ export const Duel = ({ female, mine, theirs, name, me, them, compare }: {
         })}
       </ul>
       <div className="mt-4 text-center text-muted-foreground">
-        {rows.some((r) => r.fair) && <p className="text-xs">Notes et % à gabarit égal, estimations approximatives</p>}
+        {rows.some((r) => r.fair) && <p className="text-xs">% à gabarit et genre égaux, estimations approximatives</p>}
         {/* Petit clin d'œil demandé par Lisa. */}
         <p className="mt-2 text-sm">T’inquiète, je sais que t’es plus {female ? 'forte' : 'fort'} que {name} 😉</p>
       </div>
+      {fix}
     </>
   );
 };

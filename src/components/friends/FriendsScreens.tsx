@@ -14,7 +14,7 @@ import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
 import { Duel, MonthBody, ProgramSessions, ProgramTalk, Records } from './FriendProfileParts';
-import { duel } from '@/lib/social/profile';
+import { duel, toSpecify } from '@/lib/social/profile';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
 import type { AppData } from '@/lib/types';
 import { rememberScreen, type ScreenId } from '@/lib/screenMemory';
@@ -233,10 +233,13 @@ export interface FriendsScreensProps {
   meRoot?: boolean;
   /** Ouvre un réglage avancé (Profil, Objectifs…) ; `advancedSections` donne les lignes à afficher. */
   onAdvanced?: (section: string) => void;
+  /** Mes exercices sans matériel, et la page des réglages où les préciser (« Qui est le plus fort ? »). */
+  unsorted?: string[];
+  onSpecify?: () => void;
   advancedSections?: [group: string, rows: [key: string, label: string][]][];
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, onSpecify }: FriendsScreensProps) => {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
   // J'aime affiché tout de suite, sans attendre la réponse du serveur (retiré si l'envoi échoue).
@@ -781,6 +784,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const friend = who.relation === 'friend';
         const stats = who.stats;
         const common = friend ? duel(me.stats?.lifts, stats?.lifts).length : 0;
+        const missing = friend && onSpecify ? toSpecify(unsorted, me.stats?.lifts, stats?.lifts).length : 0;
         const link = (name: 'program' | 'duel', Icon: typeof Bell, title: string, sub: string) => (
           <button type="button" onClick={() => go({ name, who: who.id })} className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left">
             <Icon size={20} className="shrink-0 text-accent-blue" aria-hidden="true" />
@@ -829,10 +833,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <>
                 {stats && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(stats.sessions), 'séances'], [tonnes(stats.tonnage), 'soulevées'], [formatKm(stats.distanceKm), 'parcourus']]} /></div>}
                 <button type="button" className={`${PINK} mt-3 w-full`} onClick={() => motivate(who)}>Motiver</button>
-                {stats && (stats.program || common > 0) && (
+                {stats && (stats.program || common > 0 || missing > 0) && (
                   <div className={`${card} mt-3 divide-y divide-border/60`}>
                     {stats.program && link('program', Dumbbell, 'Son programme', `${stats.program.name} · semaine ${stats.program.week} · ${stats.program.sessions.length} séance${stats.program.sessions.length > 1 ? 's' : ''}`)}
-                    {common > 0 && link('duel', Trophy, 'Qui est le plus fort ?', `${common} exercice${common > 1 ? 's' : ''} en commun`)}
+                    {(common > 0 || missing > 0) && link('duel', Trophy, 'Qui est le plus fort ?', common ? `${common} exercice${common > 1 ? 's' : ''} en commun` : `${missing} exercice${missing > 1 ? 's' : ''} à préciser`)}
                   </div>
                 )}
                 {!!stats?.records?.length && (
@@ -893,7 +897,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return (
           <>
             <h1 className="text-3xl font-bold text-foreground">Qui est le plus fort ?</h1>
-            <Duel female={me.stats?.female} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))} />
+            <Duel female={me.stats?.female} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))}
+              specify={toSpecify(unsorted, me.stats?.lifts, who.stats?.lifts)} onSpecify={onSpecify} />
           </>
         );
       }

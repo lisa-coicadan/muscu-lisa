@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
-import { duel, friendProgram, isComparable, monthMuscles, strengthOf } from './profile';
-import { levelNote, levelScore, loadScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
+import { duel, friendProgram, isComparable, monthMuscles, strengthOf, toSpecify } from './profile';
+import { levelNote, levelScore, fairScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
 import { buildStats, lastRecords } from './publish';
 import { getLevel, LEVEL_ORDER, LEVEL_THRESHOLDS, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
 
@@ -35,13 +35,13 @@ describe('à gabarit égal', () => {
   });
 
   it('marche autant à 100 kg qu’à 6 kg', () => {
-    const f = (name: string, w: number) => loadScore('F', 57, name, w)!, h = (name: string, w: number) => loadScore('H', 80, name, w)!;
-    // Équivalent homme de 80 kg : 100 kg au hip thrust → 180 kg ; 6 kg au curl → 14,3 kg.
-    expect(f('Hip thrust', 100)).toBeGreaterThan(h('Hip thrust', 175));
-    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 185));
-    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 14));
-    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 15));
-    expect(loadScore('F', 57, 'Truc inventé', 20)).toBeNull();
+    const f = (name: string, w: number) => fairScore('F', 57, name, w)!, h = (name: string, w: number) => fairScore('H', 80, name, w)!;
+    // Équivalent homme de 80 kg : 100 kg au hip thrust → 174 kg ; 6 kg au curl → 13,8 kg.
+    expect(f('Hip thrust', 100)).toBeGreaterThan(h('Hip thrust', 170));
+    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 178));
+    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 13));
+    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 14.5));
+    expect(fairScore('F', 57, 'Truc inventé', 20)).toBeNull();
   });
 });
 
@@ -51,11 +51,10 @@ describe('mes meilleures charges', () => {
     set('Hip thrust', 110, 8, { equipment: 'barre' }), set('Hip thrust', 150, 8, { equipment: 'barre', otherMachine: true }), set('Gainage', 10, 60, { timed: true }), set('Tractions lestées', -20, 6),
   ])] });
 
-  it('garde la plus lourde réussie, sans ratée, échauffement, autre machine, chrono ni assisté', () => {
+  it('garde la plus lourde réussie, sans ratée, échauffement, autre machine, ni chrono ; une traction aidée garde son aide', () => {
     const { lifts, scores } = strengthOf(d);
-    expect(lifts.map((l) => [l.key, l.w, l.r])).toEqual([['Squat', 80, 2], ['Hip thrust Barre', 110, 8]]);
-    expect(lifts[0]).toMatchObject({ level: 'avance', note: 75 });
-    expect(Object.keys(scores)).toEqual(['Squat', 'Hip thrust Barre']);
+    expect(lifts.map((l) => [l.key, l.w, l.r])).toEqual([['Squat', 80, 2], ['Tractions lestées', -20, 6], ['Hip thrust Barre', 110, 8]]);
+    expect(Object.keys(scores)).toEqual(['Squat', 'Tractions lestées', 'Hip thrust Barre']);
   });
 
   it('sans poids ou sans genre : seulement la charge', () => {
@@ -88,8 +87,13 @@ describe('exercices comparés entre amis', () => {
     for (const k of ['Squat', 'Développé couché', 'Développé couché Haltères', 'Développé couché aux haltères', 'Hip thrust Barre', 'Curl barre EZ Barre', 'Extension triceps Haltères', 'Goblet Squat', 'Tractions lestées', 'Dips lestés', 'Muscle up', 'Pompes']) expect([k, isComparable(k)]).toEqual([k, true]);
   });
 
-  it('jamais machine, poulie, Smith, élastique ni assisté', () => {
-    for (const k of ['Leg press', 'Leg curl', 'Développé couché Machine', 'Squat Smith', 'Squat Autre Smith', 'Curl biceps Poulie', 'Curl barre EZ Poulie', 'Tirage vertical', 'Tirage vertical Barre', 'Face pull', 'Élévations latérales Élastique', 'Tractions lestées assisté', 'Dips lestés Machine']) expect([k, isComparable(k)]).toEqual([k, false]);
+  it('Smith : comparée, à part de la barre', () => {
+    for (const k of ['Squat Smith', 'Développé couché Smith', 'Hip thrust Smith']) expect([k, isComparable(k)]).toEqual([k, true]);
+    expect(keys(set('Squat', 60, 5, { equipment: 'smith' }), set('Squat', 50, 5)).sort()).toEqual(['Squat', 'Squat Smith']);
+  });
+
+  it('jamais machine, poulie, autre Smith ni élastique', () => {
+    for (const k of ['Leg press', 'Leg curl', 'Développé couché Machine', 'Squat Autre Smith', 'Curl biceps Poulie', 'Curl barre EZ Poulie', 'Tirage vertical', 'Tirage vertical Barre', 'Face pull', 'Élévations latérales Élastique', 'Tractions lestées assisté', 'Dips lestés Machine']) expect([k, isComparable(k)]).toEqual([k, false]);
   });
 
   it('matériel non précisé : écarté, on ne devine pas', () => {
@@ -131,9 +135,58 @@ describe('un même exercice noté de deux façons', () => {
     }
   });
 
-  it('barre guidée, multipower, belt squat, trap bar… : écartés', () => {
-    for (const n of ['Squat barre guidée', 'Développé couché barre guidée', 'Squat multipower', 'Belt squat', 'Développé couché convergent', 'Trap bar deadlift', 'Squat kettlebell', 'Squat TRX']) expect([n, key(n)]).toEqual([n, undefined]);
-    expect(key('Squat smith', { unilateral: false })).toBeUndefined();
+  it('barre guidée et multipower : une Smith ; belt squat, trap bar… : écartés', () => {
+    for (const n of ['Belt squat', 'Développé couché convergent', 'Trap bar deadlift', 'Squat kettlebell', 'Squat TRX']) expect([n, key(n)]).toEqual([n, undefined]);
+    for (const n of ['Squat barre guidée', 'Squat multipower', 'Squat smith']) expect(key(n, { unilateral: false })).toBe('Squat Smith');
+  });
+});
+
+describe('calcul à gabarit et genre égaux', () => {
+  /** Avance de a sur b, en %. */
+  type Who = ['F' | 'H', number, string, SetLog['weight'], number, Partial<SetLog>?];
+  const score = ([gender, weight, n, w, reps, more]: Who) => Object.values(strengthOf(data({ gender, bodyWeightLogs: [{ date: '2026-01-01', weight }], sessions: [session('a', '2026-12-01', [set(n, w, reps, more)])] })).scores)[0];
+  const lead = (a: Who, b: Who) => Math.round((score(a) / score(b) - 1) * 100);
+
+  it('même personne, même charge : égalité ; 20 % de charge en plus : environ 20 % d’avance', () => {
+    expect(lead(['H', 80, 'Squat', 100, 5], ['H', 80, 'Squat', 100, 5])).toBe(0);
+    expect(Math.abs(lead(['H', 80, 'Squat', 120, 5], ['H', 80, 'Squat', 100, 5]) - 20)).toBeLessThanOrEqual(5);
+  });
+  it('à charge égale, le plus léger est devant ; mais pas juste parce qu’il est léger', () => {
+    expect(lead(['H', 60, 'Squat', 100, 1], ['H', 90, 'Squat', 100, 1])).toBeGreaterThan(20);
+    // 2 fois son poids à 60 kg, 1,8 fois à 100 kg : le second est un peu plus fort (avant, l'inverse).
+    expect(lead(['H', 100, 'Squat', 180, 1], ['H', 60, 'Squat', 120, 1])).toBeGreaterThan(0);
+  });
+  it('à gabarit égal et charge égale, la femme est devant', () => {
+    for (const n of ['Squat', 'Développé couché', 'Tractions lestées', 'Pompes']) expect(lead(['F', 65, n, 20, 5], ['H', 65, n, 20, 5])).toBeGreaterThan(0);
+  });
+  it('tractions : aide < sans rien < lest, et plus de répétitions vaut plus', () => {
+    const of = (w: number, reps: number, more = {}) => score(['F', 60, 'Tractions', w, reps, more]);
+    const order = [of(-30, 5), of(-15, 5), of(0, 5), of(0, 10), of(20, 5)];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(5);
+    // Même aide, notée en négatif ou en positif sur la machine assistée.
+    expect(of(15, 5, { equipment: 'machine' })).toBe(of(-15, 5));
+  });
+  it('aide non chiffrée : pas de comparaison', () => {
+    expect(score(['F', 60, 'Tractions', 0, 5, { equipment: 'elastique' }])).toBeUndefined();
+  });
+  it('pompes à l’élastique ou à la machine, tractions australiennes : pas de comparaison', () => {
+    for (const equipment of ['elastique', 'machine'] as const) expect(score(['F', 60, 'Pompes', 20, 5, { equipment }])).toBeUndefined();
+    expect(score(['F', 60, 'Tractions australiennes', 0, 10])).toBeUndefined();
+  });
+  it('au-delà de 12 répétitions, une charge ne gagne plus rien', () => {
+    expect(score(['H', 80, 'Squat', 60, 25])).toBe(score(['H', 80, 'Squat', 60, 12]));
+  });
+});
+
+describe('matériel à préciser', () => {
+  it('seulement les exercices que mon ami fait aussi, avec un matériel comparable', () => {
+    const l = (key: string) => ({ key, w: 50, r: 5 });
+    expect(toSpecify(['Hip thrust', 'Curl biceps', 'Rowing'], [], [l('Hip thrust Barre'), l('Curl biceps Poulie'), l('Squat')])).toEqual(['Hip thrust']);
+    expect(toSpecify(['Curl biceps unilatéral'], [], [l('Curl biceps Haltères · unilatéral')])).toEqual(['Curl biceps']);
+    expect(toSpecify(undefined, undefined)).toEqual([]);
+    // Déjà comparé, ou compté à la barre d'office : rien à préciser.
+    expect(toSpecify(['Hip thrust', 'Squat'], [l('Hip thrust Barre')], [l('Hip thrust Barre'), l('Squat Smith')])).toEqual([]);
   });
 });
 

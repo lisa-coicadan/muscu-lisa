@@ -1,16 +1,16 @@
 // Le profil que voient mes amis : programme sans les charges, muscles des 30 derniers jours, records, meilleures charges.
-import { EQUIPMENT_LABELS, type AppData, type Exercise, type SetLog } from '@/lib/types';
+import { calculate1RM, EQUIPMENT_LABELS, type AppData, type Exercise, type SetLog } from '@/lib/types';
 import { getWeekSets } from '@/lib/531';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { equipmentInDoubt, equipmentKind, likelyEquipment, suggestEquipment } from '@/lib/equipment';
-import { detectEquipmentFromName, foldAccents, isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
+import { bodyweightTonnageFraction, detectEquipmentFromName, foldAccents, isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { MUSCLES, muscleVolume } from '@/lib/muscles';
-import { addDays, comparisonKey, movementLevel, mondayOf } from '@/lib/statsPage';
+import { addDays, comparisonKey, mondayOf } from '@/lib/statsPage';
 import { STANDARD_MOVEMENTS, type StandardMovement } from '@/lib/strengthStandards';
-import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from '@/lib/tonnage';
-import { levelScore, levelNote, loadScore, roughLevel, roughLoad } from './strength';
+import { resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { fairScore, roughLoad } from './strength';
 import type { FriendProgram, Lift, ProgramExercise } from './model';
 
 // Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
@@ -81,13 +81,14 @@ export const MAX_LIFTS = 80;
 const isStandard = (key: string): key is StandardMovement => (STANDARD_MOVEMENTS as string[]).includes(key);
 
 /**
- * « Qui est le plus fort ? » (choix de Lisa, 28/12/2026) : barre, haltères et poids du corps seulement. Machine, poulie,
- * Smith et élastique changent trop d'une salle à l'autre. Matériel non précisé : écarté, sauf s'il n'y en a qu'un possible.
+ * « Qui est le plus fort ? » (choix de Lisa, 28/12/2026) : barre, Smith (barre vide comptée 10 kg), haltères et poids du corps.
+ * Machine, poulie et élastique changent trop d'une salle à l'autre. Matériel non précisé : écarté, sauf s'il n'y en a qu'un possible.
  */
 export function isComparable(key: string): boolean {
   const { base, variantLabel } = splitEquipmentVariant(key);
   if (variantLabel === 'assisté') return false;
   const written = detectEquipmentFromName(key);
+  if (written === 'smith') return !key.includes('Autre Smith');
   if (written === 'halteres') return true;
   if (written === 'barre') {
     // « Tirage vertical barre » : la barre est accrochée à une poulie.
@@ -106,13 +107,17 @@ const ONE_SIDE = /\b(un|1) (seul )?bras\b|\b(une|1) (seule )?(jambe|main)\b|\b(s
 // Déjà d'un seul côté par définition : rien à préciser, case cochée ou non.
 const ALWAYS_ONE_SIDE = /un bras|concentration|b[uû]cheron/i;
 // Rangés avec le squat, le couché ou le soulevé de terre par leur nom, mais faits sur un autre matériel.
-const NOT_FREE = /\bguidee?s?\b|\bmultipower\b|\bconvergente?\b|\bbelt squat\b|\btrx\b|\bkettlebells?\b|\btrap[ -]?bar\b|\bhexagonale\b/;
+// « Barre guidée » : une Smith.
+const GUIDED = /\bguidee?s?\b|\bmultipower\b/;
+const NOT_FREE = /\bconvergente?\b|\bbelt squat\b|\baustraliennes?\b|\btrx\b|\bkettlebells?\b|\btrap[ -]?bar\b|\bhexagonale\b/;
 
 /** Une seule clé par mouvement + matériel + côté, que ce soit coché ou écrit dans le nom. `null` : pas comparable. */
 function duelKey(s: SetLog): string | null {
   const name = foldAccents(s.exerciseName);
   if (NOT_FREE.test(name)) return null;
-  const full = comparisonKey({ ...s, equipment: s.equipment ?? detectEquipmentFromName(s.exerciseName) });
+  // Tractions, dips, pompes : une seule ligne, avec lest, sans rien ou avec aide. Seule la charge change.
+  const full = isBodyweightOptionalExercise(s.exerciseName) ? `${splitEquipmentVariant(s.exerciseName).base}${s.unilateral ? ' · unilatéral' : ''}`
+    : comparisonKey({ ...s, equipment: GUIDED.test(name) ? 'smith' : s.equipment ?? detectEquipmentFromName(s.exerciseName) });
   let key = full.replace(/( ·)? unilatéral/g, '');
   // « Goblet squat » ne se fait qu'aux haltères : le préciser ne change rien.
   const likely = likelyEquipment(key);
@@ -122,46 +127,55 @@ function duelKey(s: SetLog): string | null {
   return oneSide && !ALWAYS_ONE_SIDE.test(key) ? `${key} · unilatéral` : key;
 }
 
+/** Au-delà, un 1RM estimé grimpe trop vite (20 répétitions à 60 kg ne valent pas 100 kg). Au poids du corps, tout compte. */
+const MAX_REPS = 12;
+
 /**
  * Ma plus lourde charge par exercice (`lifts`, lue par mes amis), et ma place à gabarit égal (`scores`).
  * `scores` se calcule avec mon poids : il part dans une table que moi seule peux lire, le serveur ne dit que qui est devant.
+ * Aidé (élastique, machine) : la charge est négative, « −20 kg » porte 20 kg de moins que le corps.
  */
 export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<string, number> } {
-  const weight = latestBodyWeightLog(data.bodyWeightLogs)?.weight;
-  const best = new Map<string, { lift: Lift; e1rm: number; times: number; name: string }>();
+  const best = new Map<string, { lift: Lift; score: number; times: number }>();
   for (const session of data.sessions) {
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
     for (const s of session.sets) {
-      if (!s.completed || s.failed || s.isWarmup || s.timed || s.otherMachine || !(s.reps > 0) || isAssisted(s)) continue;
+      if (!s.completed || s.failed || s.isWarmup || s.timed || s.otherMachine || !(s.reps > 0)) continue;
+      const body = isBodyweightOptionalExercise(s.exerciseName);
+      const helped = isAssisted(s);
+      // Pompes à l'élastique ou à la machine : impossible de savoir si ça aide ou si ça freine.
+      if (body && equipmentKind(s.exerciseName) !== 'assist' && ['elastique', 'machine', 'poulie', 'smith'].includes(s.equipment ?? detectEquipmentFromName(s.exerciseName) ?? '')) continue;
+      // Aide non chiffrée : impossible de savoir ce qui a été soulevé.
+      if (helped && !s.weight) continue;
+      const w = helped ? -Math.abs(s.weight) : s.weight;
+      if (!body && !(w > 0)) continue;
       const key = duelKey(s);
       if (!key) continue;
-      if (!(s.weight > 0 || (s.weight === 0 && isBodyweightOptionalExercise(s.exerciseName)))) continue;
-      const e1rm = computeBodyweightAdjustedE1RM(s, bw);
+      const total = body ? (bw ?? 0) * bodyweightTonnageFraction(s.exerciseName) + w : w;
+      const score = (bw && data.gender && fairScore(data.gender, bw, s.exerciseName, calculate1RM(total, body ? s.reps : Math.min(s.reps, MAX_REPS)), data.muscleChoices)) || 0;
       const was = best.get(key);
-      if (!was) { best.set(key, { lift: { key, w: s.weight, r: s.reps }, e1rm, times: 1, name: s.exerciseName }); continue; }
+      if (!was) { best.set(key, { lift: { key, w, r: s.reps }, score, times: 1 }); continue; }
       was.times++;
-      was.e1rm = Math.max(was.e1rm, e1rm);
-      if (s.weight > was.lift.w || (s.weight === was.lift.w && s.reps > was.lift.r)) was.lift = { key, w: s.weight, r: s.reps };
+      was.score = Math.max(was.score, score);
+      if (w > was.lift.w || (w === was.lift.w && s.reps > was.lift.r)) was.lift = { key, w, r: s.reps };
     }
   }
-  const scores: Record<string, number> = {};
   const kept = [...best].sort(([a, x], [b, y]) => Number(isStandard(b)) - Number(isStandard(a)) || y.times - x.times).slice(0, MAX_LIFTS);
-  const lifts = kept.map(([key, { lift, e1rm, name }]) => {
-    if (!weight || !data.gender) return lift;
-    if (isStandard(key)) {
-      const score = levelScore(data.gender, key, e1rm / weight);
-      scores[key] = roughLevel(score);
-      const note = levelNote(score);
-      const level = movementLevel(data, key);
-      return level ? { ...lift, level, note } : { ...lift, note };
-    }
-    // Pompes, dips entre deux bancs… : le poids du corps fait déjà partie de la charge, on ne compare que le lest.
-    const score = isBodyweightOptionalExercise(name) ? null : loadScore(data.gender, weight, name, e1rm, data.muscleChoices);
-    if (score !== null) scores[key] = roughLoad(score);
-    return lift;
-  });
-  return { lifts, scores };
+  return {
+    lifts: kept.map(([, { lift }]) => lift),
+    scores: Object.fromEntries(kept.filter(([, x]) => x.score > 0).map(([key, x]) => [key, roughLoad(x.score)])),
+  };
 }
+
+/** Le mouvement sans matériel ni côté : « Curl biceps Haltères · unilatéral » donne « Curl biceps ». */
+const movementOf = (key: string) => splitEquipmentVariant(key).base.replace(/( ·)? unilatéral$/, '');
+/** Mes exercices sans matériel (`unsorted`) que mon ami fait aussi : les préciser permettrait de les comparer. */
+export const toSpecify = (unsorted: string[] = [], mine: Lift[] = [], theirs: Lift[] = []): string[] => {
+  const known = new Set(theirs.filter((l) => isComparable(l.key)).map((l) => movementOf(l.key)));
+  // Déjà comparé, ou compté à la barre sans précision (squat, couché, soulevé de terre) : rien à demander.
+  const done = new Set(duel(mine, theirs).map((r) => movementOf(r.key)));
+  return [...new Set(unsorted.map(movementOf))].filter((m) => known.has(m) && !done.has(m) && !isComparable(m));
+};
 
 export type Side = 'me' | 'them' | 'same';
 export interface DuelRow { key: string; mine: Lift; theirs: Lift; load: Side; /** À gabarit égal ; absent quand on ne sait pas. */ fair?: Side; /** Avance du plus fort, en %. */ gap?: number }

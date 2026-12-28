@@ -142,8 +142,7 @@ describe('profil d’un ami', () => {
     expect(screen.getByRole('group', { name: 'À la charge : toi 1, Sam 1' })).toBeInTheDocument();
     expect(screen.getByText('105 kg')).toHaveClass('text-success');
     expect(screen.getByText('72,5 kg')).not.toHaveClass('text-success');
-    expect(screen.getByText('75/100')).toHaveClass('text-success');
-    expect(screen.getByText('60/100')).not.toHaveClass('text-success');
+    expect(screen.getByText('40 % plus fort')).toHaveClass('text-success');
     expect(screen.getByText('95 % plus fort')).toHaveClass('text-success');
   });
   it('à partir du double : « 2× plus fort »', async () => {
@@ -163,6 +162,24 @@ describe('profil d’un ami', () => {
     render(<Duel mine={[]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} />);
     expect(screen.getByText(/Égalité parfaite/)).toBeInTheDocument();
     expect(screen.getByText('Aucun exercice en commun pour l’instant.')).toBeInTheDocument();
+  });
+
+  it('matériel à préciser : bouton vers les réglages, avec ou sans exercice en commun', () => {
+    const go = vi.fn(), l = [{ key: 'Squat', w: 70, r: 5 }];
+    for (const mine of [l, []]) {
+      const { unmount } = render(<Duel mine={mine} theirs={l} name="Sam" me={null} them={null} specify={['Hip thrust']} onSpecify={go} />);
+      expect(screen.getByText('Hip thrust : matériel non précisé, impossible à comparer')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Préciser le matériel' }));
+      unmount();
+    }
+    expect(go).toHaveBeenCalledTimes(2);
+    render(<Duel mine={l} theirs={l} name="Sam" me={null} them={null} specify={[]} onSpecify={go} />);
+    expect(screen.queryByRole('button', { name: 'Préciser le matériel' })).toBeNull();
+  });
+  it('traction aidée : l’aide est affichée', () => {
+    render(<Duel mine={[{ key: 'Tractions lestées', w: -20, r: 5 }]} theirs={[{ key: 'Tractions lestées', w: 0, r: 5 }]} name="Sam" me={null} them={null} />);
+    expect(screen.getByText('aide 20 kg')).toBeInTheDocument();
+    expect(screen.getByText('sans lest')).toHaveClass('text-success');
   });
 
   it('clin d’œil accordé : « plus forte » pour une femme', () => {

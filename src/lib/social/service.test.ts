@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 import { todayIso } from '@/lib/today';
-import { createSocialService } from './service';
+import { createSocialService, unversioned, versioned } from './service';
 
 type Client = Awaited<ReturnType<Parameters<typeof createSocialService>[0]>>;
 const settle = () => new Promise((r) => setTimeout(r, 0));
@@ -124,4 +124,9 @@ describe('réponse reçue', () => {
       ['reply', 'Deux minutes', { text: 'Combien de repos ?', program: true }], ['reply', 'Promis', { text: 'Allez !' }], ['reply', 'Trop vieux', undefined],
     ]);
   });
+});
+
+it('notes à gabarit égal : jamais mélangées avec celles de l’ancien calcul', () => {
+  expect(versioned({ Squat: 6.2 })).toEqual({ '2:Squat': 6.2 });
+  expect(unversioned({ '2:Squat': 20, 'Hip thrust': -15 })).toEqual({ Squat: 20 });
 });

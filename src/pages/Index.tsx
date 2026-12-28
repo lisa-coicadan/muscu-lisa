@@ -40,6 +40,7 @@ const Index = () => {
   // Version d'essai : onglet Moi (compte, notifications, réglages avancés) à côté d'Amis.
   const withMe = friendsEnabled();
   const [advanced, setAdvanced] = useState<string | null>(null);
+  const openSort = useCallback(() => setAdvanced('machines'), []);
   // Venue de « Reconnecte-toi » : l'onglet Amis s'ouvre directement sur la connexion.
   const [reconnect, setReconnect] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -229,7 +230,7 @@ const Index = () => {
       </div>
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
-      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} />}
+      {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} onSpecify={openSort} />}
       {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple', toSort)} />}
       {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" startSection={advanced} onClose={() => setAdvanced(null)} />}
       {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (

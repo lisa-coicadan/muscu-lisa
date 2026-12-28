@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Comparer sans décourager</title>
-<meta name="claude:search" content="Maquette de l'écran « Qui est le plus fort ? » d'une application de musculation. Trois façons de comparer deux amis sans décourager le moins fort, à voir dans trois situations avec un sélecteur, puis la liste des phrases proposées. Fond sombre, écrans de téléphone côte à côte.">
+<meta name="claude:search" content="Maquette v2 de l’écran « Qui est le plus fort ? » d’une application de musculation : comparer deux amis à gabarit et genre égaux sans décourager. Trois façons d’afficher le reste à gagner ou les progrès, dans trois situations au choix, puis les phrases et les tableaux de calcul. Fond sombre.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--line:hsl(240 12% 20%);--ink:hsl(0 0% 96%);--dim:hsl(240 8% 66%);--blue:hsl(189 94% 55%);--green:hsl(145 85% 50%);--pink:hsl(322 100% 60%)}
@@ -37,60 +37,53 @@ b{font-variant-numeric:tabular-nums}.win{color:var(--green)}
 .lines{display:grid;gap:0 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .lines section{border-top:1px solid var(--line);padding:18px 0}.lines h3{font-size:16px;color:var(--dim);font-weight:500;margin-bottom:6px}.lines p{font-size:18px;font-weight:500;padding:5px 0}
 ul{padding-left:20px;margin:12px 0 0;max-width:68ch}li{margin:8px 0}
+.s2{font-size:14px;font-weight:600;grid-column:1/-1;text-align:center;color:var(--blue)}
+.row{grid-template-columns:1.1fr 1.2fr 1.1fr}.row small{display:block;font-size:13px;font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;max-width:820px;margin-top:14px;font-size:15px}td,th{text-align:left;padding:10px 12px 10px 0;border-top:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500;border:0}
+.old{color:var(--dim);text-decoration:line-through;font-size:15px!important}
 </style></head><body><main>
-<h1>Comparer sans jamais décourager</h1>
-<p class="dim">Voici ce que verrait la personne la moins forte. Choisis une situation, les trois écrans changent. Sam et ses charges sont inventés pour l’exemple.</p>
+<h1>Qui est le plus fort ? Version 2</h1>
+<p class="dim">Le même écran qu’avant, en plus encourageant. Tout est comparé à gabarit et genre égaux, et celui qui est devant est en vert, toi ou l’autre. Exemple inventé : toi, une femme de 60 kg, et Sam, un homme de 80 kg.</p>
 <div id="pick" role="group" aria-label="Situation"></div>
 <div id="opts"></div>
-<div class="advice"><h3>Mon conseil</h3>
-<p>L’écran A d’habitude, et l’écran B tout seul dès que l’autre est devant partout. On garde le plaisir de se comparer quand il y a match, et quand il n’y en a pas, on regarde ses propres progrès.</p></div>
-<h2>Les phrases</h2><p class="dim">Une seule à la fois, et pas toujours la même.</p>
+<div class="advice"><h3>Mon conseil : l’écran 3</h3>
+<p>« Encore 5 kg » donne envie quand c’est proche. « Encore 30 kg » décourage. L’écran 3 montre donc ce qu’il reste jusqu’à 10 kg, et tes progrès au-delà.</p></div>
+<h2>Les phrases à remplacer</h2>
 <div class="lines" id="lines"></div>
-<h2>Ce qui disparaît, quel que soit ton choix</h2>
-<ul>
-<li>Le score « 0 à 3 » en grand, quand on perd.</li>
-<li>Tes kilos en gris à côté de ceux de l’autre en vert. Les tiens restent toujours en blanc.</li>
-<li>« 2× plus fort » écrit du côté de l’autre. Le détail reste à un appui, pour les passionnés.</li>
-<li>« T’inquiète, je sais que t’es plus fort que Sam 😉 » quand l’écart est grand : ça sonne comme une moquerie.</li>
-</ul>
-<h2>Les règles pour rester honnête</h2>
-<ul>
-<li>« Devant » n’est écrit que si c’est vrai. Personne ne gagne pour faire plaisir.</li>
-<li>Les progrès viennent de tes propres séances. Pas de progrès sur un exercice : on affiche ta charge, sans commentaire.</li>
-<li>Tes progrès ne s’affichent que sur ton téléphone. Sam ne les voit pas sur cet écran.</li>
-</ul>
+<h2>« 2× plus fort », dit autrement</h2>
+<p class="dim">Dans la maquette : « devant de 55 % », puis « devant, ×2 ». Le chiffre reste, sans dire que l’autre est faible.</p>
+<h2>Tractions, dips et pompes : le tableau</h2>
+<p class="dim">On compte ce qui est vraiment soulevé. Exemple pour une personne de 60 kg.</p>
+<div class="scroll"><table><tr><th>Série notée</th><th>Vraiment soulevé</th></tr>
+<tr><td>Traction, aide de 20 kg</td><td>60 − 20 = 40 kg</td></tr><tr><td>Traction sans rien</td><td>60 kg</td></tr><tr><td>Traction lestée, +10 kg</td><td>60 + 10 = 70 kg</td></tr><tr><td>Dips</td><td>comme les tractions</td></tr><tr><td>Pompe</td><td>65 % du poids, soit 39 kg</td></tr><tr><td>Aide sans chiffre (élastique non noté)</td><td>pas comparé</td></tr></table></div>
+<h2>Le calcul, vérifié sur des cas simples</h2>
+<p class="dim">Une seule répétition au squat, à la barre.</p>
+<div class="scroll"><table id="calc"></table></div>
 </main>
 <script>{
 const kg=n=>String(n).replace('.',',')+' kg';
-// [exercice, moi, Sam, ma première charge]
+const G={up:.588*.928,low:.778*.928},eq=(m,z)=>m*(80/60)**(2/3)/G[z];
+// [exercice, zone, moi, Sam, ma première charge]
 const S=[
- {n:'C’est serré',a:'Si serré que la barre hésite encore 🤏',b:'Ton toi de septembre demande une revanche 😏',c:'Personne ne touche à votre barre 🤝',
-  x:[['Squat',60,62.5,50],['Développé couché',40,37.5,35],['Hip thrust',100,90,80]]},
- {n:'Gros écart',a:'Au hip thrust, Sam prend des notes 📝',b:'Ton toi de septembre n’aurait pas suivi 😏',c:'Le canapé du voisin peut trembler 🛋️',
-  x:[['Squat',45,105,35],['Développé couché',25,80,20],['Hip thrust',90,85,70]]},
- {n:'Derrière partout',a:'Les courbatures, elles, vous traitent pareil 🤝',b:'Sam, c’est Sam. Toi, tu as déjà battu ton toi de septembre 😏',c:'Pour les déménagements, on sait qui appeler 📦',
-  x:[['Soulevé de terre',50,130,40],['Squat',40,105,30],['Développé couché',22.5,80,20]]}];
-const row=([e,m,t])=>`<div class="row"><b class="${m>t?'win':''}">${kg(m)}</b><span>${e}</span><b>${kg(t)}</b></div>`;
-const group=(t,l)=>l.length?`<div class="lab">${t}</div><div class="card">${l.map(row).join('')}</div>`:'';
-const O=[
- ['A. Chacun son terrain','On commence par là où tu es devant. Pas de score, pas de pourcentage.',s=>{
-  const w=s.x.filter(r=>r[1]>r[2]),l=s.x.filter(r=>r[1]<=r[2]);
-  return `<h4>Toi et Sam</h4><p class="say">${s.a}</p><div class="who"><span>Toi</span><span>Sam</span></div>${group('Ton terrain',w)}${group(w.length?'Le terrain de Sam':'Du plus proche au plus lointain',l)}<span class="more">Voir le détail</span>`}],
- ['B. Toi contre toi','Tes progrès en grand, la charge de l’autre en petit.',s=>
-  `<h4>Toi et Sam</h4><p class="say">${s.b}</p><div class="card">${s.x.map(([e,m,t,d])=>`<div class="mine"><div><b>${e}</b><b class="win">+${kg(Math.round((m-d)*10)/10)}</b></div><div><span class="k">${kg(m)}</span><span class="small">Sam : ${kg(t)}</span></div></div>`).join('')}</div><p class="small">En vert : tes kilos gagnés depuis septembre.</p><span class="more">Voir le détail</span>`],
- ['C. En équipe','On additionne vos charges au lieu de les opposer.',s=>{
-  const sum=s.x.reduce((a,r)=>a+r[1]+r[2],0);
-  return `<h4>Toi et Sam</h4><div class="big">${kg(sum)}</div><p class="small">à vous deux, sur ${s.x.length} exercices</p><p class="say" style="margin-top:16px">${s.c}</p><div class="card">${s.x.map(([e,m,t])=>`<div class="team"><b>${e}</b><b>${kg(m+t)}</b></div>`).join('')}</div><span class="more">Voir chacun de son côté</span>`}]];
+ {n:'C’est serré',a:'Si serré que la barre hésite encore 🤏',x:[['Squat','low',60,105,50],['Développé couché','up',35,75,30],['Hip thrust','low',80,120,65]]},
+ {n:'Gros écart',a:'Au hip thrust, Sam prend des notes 📝',x:[['Squat','low',40,105,30],['Développé couché','up',20,80,17.5],['Hip thrust','low',80,120,65]]},
+ {n:'Derrière partout',a:'Les courbatures, elles, vous traitent pareil 🤝',x:[['Soulevé de terre','low',50,130,40],['Squat','low',35,105,25],['Développé couché','up',17.5,80,15]]}];
+const calc=([e,z,m,t,d])=>{const r=eq(m,z)/t,me=r>1,g=Math.max(5,Math.round(((me?r:1/r)-1)*20)*5);
+ let need=Math.floor(m/2.5)*2.5;while(eq(need,z)<=t)need+=2.5;return{e,m,t,me,left:need-m,up:m-d,txt:g<100?`devant de ${g} %`:`devant, ×${String(Math.round(10+g/10)/10).replace('.',',')}`}};
+const row=(o,f)=>`<div class="row"><b class="${o.me?'win':''}">${kg(o.m)}${o.me?`<small>${o.txt}</small>`:''}</b><span>${o.e}</span><b class="${o.me?'':'win'}">${kg(o.t)}${o.me?'':`<small>${o.txt}</small>`}</b>${o.me?'':`<div class="s2">${f(o)}</div>`}</div>`;
+const left=o=>`Encore ${kg(o.left)} pour passer devant`,up=o=>`+${kg(o.up)} depuis septembre`;
+const O=[['1. Ce qu’il te reste','Les kilos qui manquent, à ton gabarit, pour battre l’autre.',left],['2. Tes progrès','Ce que tu as gagné sur l’exercice.',up],['3. L’un ou l’autre','Ce qu’il reste quand c’est proche, tes progrès sinon.',o=>o.left<=10?left(o):up(o)]];
 const L=[
- ['Quand c’est serré',['Si serré que la barre hésite encore 🤏','Ça se joue à un bon petit-déjeuner 🥐']],
- ['Quand tu es devant sur un seul exercice',['Au hip thrust, Sam prend des notes 📝','Le hip thrust, c’est chez toi 🏠']],
- ['Quand l’autre est devant partout',['Les courbatures, elles, vous traitent pareil 🤝','Sam, c’est Sam. Toi, tu as déjà battu ton toi de septembre 😏','La barre de Sam est lourde. Surtout à ranger 🙃']],
- ['Quand tu débutes, sans progrès à montrer',['Première charge notée. Elle ne sait pas ce qui l’attend 😌','Chapitre 1. Sam a juste commencé le livre avant 📖']],
- ['Ce que voit le plus fort',['Tu es devant. Reste sympa, Sam sait où tu t’entraînes 😇','Belle avance. Un « Motiver » à Sam, ça ne pèse rien 💌']],
- ['Quand vous n’avez aucun exercice en commun',['Rien en commun, à part la salle. Un squat et on en reparle 🏋️']]];
-const $=i=>document.getElementById(i);let cur=2;
+ ['Sam, c’est Sam. Toi, tu as déjà battu ton toi de septembre 😏',['Sam ferait bien de profiter de la vue 😏','Sam a pris de l’avance. Toi, tu as pris goût 😌']],
+ ['Chapitre 1. Sam a juste commencé le livre avant 📖',['Point de départ posé. Sam peut commencer à regarder derrière 👀','Premier chiffre noté. Il va vite se sentir seul 🥹']],
+ ['Belle avance. Un « Motiver » à Sam, ça ne pèse rien 💌',['Tu es devant. Évite juste de siffloter 😙','Tu es devant. Fais semblant d’être surpris 🎭']],
+ ['T’inquiète, je sais que t’es plus fort que Sam 😉 (gros écart)',['La salle ferme tard, tu as le temps 🌙','Je n’ai rien vu, je regardais les disques 🙈']]];
+const $=i=>document.getElementById(i);let cur=1;
 const draw=()=>{$('pick').innerHTML=S.map((s,i)=>`<button type="button" id="s${i}" aria-pressed="${i===cur}">${s.n}</button>`).join('');
- $('opts').innerHTML=O.map(([t,d,f])=>`<section class="opt"><h3>${t}</h3><p class="dim">${d}</p><div class="phone">${f(S[cur])}</div></section>`).join('')};
+ $('opts').innerHTML=O.map(([t,d,f])=>`<section class="opt"><h3>${t}</h3><p class="dim">${d}</p><div class="phone"><h4>Qui est le plus fort ?</h4><p class="say">${S[cur].a}</p><div class="who"><span>Toi</span><span>Sam</span></div><div class="card">${S[cur].x.map(x=>row(calc(x),f)).join('')}</div><p class="small" style="text-align:center">À gabarit et genre égaux, estimation</p></div></section>`).join('')};
 $('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.id.slice(1);draw();$('s'+cur).focus()}});
-draw();$('lines').innerHTML=L.map(([t,l])=>`<section><h3>${t}</h3>${l.map(x=>`<p>${x}</p>`).join('')}</section>`).join('');
+draw();$('lines').innerHTML=L.map(([t,l])=>`<section><p class="old">${t}</p>${l.map(x=>`<p>${x}</p>`).join('')}</section>`).join('');
+const sc=(g,w,k)=>k/w**(2/3)/(g==='F'?G.low:1),P={F:'Femme',H:'Homme'};
+$('calc').innerHTML='<tr><th>Première personne</th><th>Deuxième personne</th><th>Résultat</th></tr>'+[
+ [['H',60,100],['H',90,100]],[['H',100,180],['H',60,120]],[['F',60,70],['H',80,117.5]],[['F',65,80],['H',65,80]]].map(([a,b])=>{const r=sc(...a)/sc(...b),p=Math.round((Math.max(r,1/r)-1)*20)*5,n=([g,w,k])=>`${P[g]} de ${w} kg, ${kg(k)}`;return `<tr><td>${n(a)}</td><td>${n(b)}</td><td>${p?`${r>1?'La première':'La deuxième'} devant de ${p} %`:'Égalité, à peu de chose près'}</td></tr>`}).join('');
 }</script></body></html>

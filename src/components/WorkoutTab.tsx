@@ -38,6 +38,7 @@ import { RAMP_STAGES, FALLBACK_SET_NUMBER, generateRampPlan, generateAssistedRam
 import { roundWeightSmart } from '@/lib/weightRounding';
 import { shouldShowBodyweightReminder, buildBodyweightReminderSnoozePatch } from '@/lib/bodyweightReminder';
 import { suggestEquipment } from '@/lib/equipment';
+import { SMITH_HINT, showSmithHint } from '@/lib/smithHint';
 import { getWarmupPercentages, applyBarbellFirstStage, getRecommendedWarmupCount } from '@/lib/warmup';
 import {
   consumeDeloadOnSessionSave, reconcileExpiredDeload, getDeloadTargetWorkoutTypes, applyDeloadToWeight, applyDeloadToTrainingMax,
@@ -2384,6 +2385,7 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         {isOverridden && !free && (
           <span className={`text-[9px] text-muted-foreground ${paired ? '-mt-2 w-full text-center' : ''}`}>(pour cette séance)</span>
         )}
+        {showSmithHint(own, data.sessions) && <span className={`w-full text-[11px] leading-snug text-muted-foreground ${paired ? '-mt-1 text-center' : ''}`}>{SMITH_HINT}</span>}
       </div>
     );
   };
