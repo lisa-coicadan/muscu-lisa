@@ -152,7 +152,9 @@ export function roundTicks(min: number, max: number, steps = [1, 2, 5, 10, 20, 2
   return Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
 }
 
-export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue', domain, baseline }: {
+export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, shortFormat, inverted, lineTone = 'blue', domain, baseline, reference }: {
+  /** Courbe : seconde courbe, en pointillé, avec une valeur par point (null : pas de repère). */
+  reference?: (number | null)[];
   /** Courbe : valeur repère, en trait plein, avec un fond vert au-dessus et rouge en dessous. */
   baseline?: number;
   /** Courbe : premier et dernier jour de l'axe, quand plusieurs courbes partagent la même timeline. */
@@ -169,8 +171,10 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
   data: Datum[]; kind: 'bar' | 'line'; selected?: string; onSelect: (key: string) => void; format: (v: number) => string;
 }) => {
   const values = data.map(d => d.value).filter((v): v is number => v !== null);
+  // Les ordonnées couvrent aussi le repère en pointillé.
+  const scale = [...values, ...(reference ?? []).filter((v): v is number => v !== null)];
   const marks = axis && values.length
-    ? ticksOf?.(Math.min(...values), Math.max(...values)) ?? roundTicks(Math.min(...values), Math.max(...values)).map(t => ({ at: t, label: String(t) }))
+    ? ticksOf?.(Math.min(...scale), Math.max(...scale)) ?? roundTicks(Math.min(...scale), Math.max(...scale)).map(t => ({ at: t, label: String(t) }))
     : [];
   const ticks = marks.map(m => m.at);
   const max = ticks.length ? ticks[ticks.length - 1] : Math.max(...values, 0);
@@ -221,6 +225,9 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
               {data.map((d, i) => d.mark && (
                 <line key={d.key} data-testid="nouveau-programme" x1={x(i)} x2={x(i)} y1={0} y2={100} stroke={color('muted', 0.7)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
               ))}
+              {reference && (
+                <polyline data-testid="habitude" points={reference.flatMap((v, i) => (v === null ? [] : [`${x(i)},${y(v)}`])).join(' ')} fill="none" stroke={color('neutral', 0.8)} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              )}
               <polyline points={line} fill="none" stroke={color(lineTone)} strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </svg>
           )}
@@ -275,11 +282,13 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
   );
 };
 
-export const Legend = ({ items }: { items: { label: string; tone: Tone }[] }) => (
+export const Legend = ({ items }: { items: { label: string; tone: Tone; /** Trait en pointillé au lieu d'un rond. */ dashed?: boolean }[] }) => (
   <p className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
     {items.map(i => (
       <span key={i.label} className="flex items-center gap-1.5">
-        <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: color(i.tone) }} />{i.label}
+        {i.dashed
+          ? <span aria-hidden className="w-4 border-t-2 border-dashed" style={{ borderColor: color(i.tone) }} />
+          : <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: color(i.tone) }} />}{i.label}
       </span>
     ))}
   </p>

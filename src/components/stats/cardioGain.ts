@@ -1,5 +1,9 @@
 import type { UsualPace } from '@/lib/cardioUsual';
 import type { CardioActivityType } from '@/lib/types';
+import { formatCardioDistance } from '@/lib/cardio';
+
+/** Une seule décimale : « 8,2 km » ; la natation reste en mètres. */
+export const shortDistance = (km: number, type: CardioActivityType) => formatCardioDistance(type === 'Natation' ? km : Math.round(km * 10) / 10, type);
 
 /** Variable de couleur : vert = plus vite, orange = moins vite, gris = pas encore comparable, bleu = pareil. */
 export const gainTone = (gain: number | null) =>
