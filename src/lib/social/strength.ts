@@ -1,6 +1,7 @@
 // « Qui est le plus fort ? » : comparer deux personnes de genre et de poids différents.
 import type { Gender } from '@/lib/types';
 import { LEVEL_ORDER, LEVEL_THRESHOLDS, type StandardMovement } from '@/lib/strengthStandards';
+import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { musclesOf, type Muscle } from '@/lib/muscles';
 
 /** Place dans nos niveaux, avec des virgules : 2,5 = à mi-chemin entre Intermédiaire et Avancé. */
@@ -30,13 +31,36 @@ const gap = (movements: StandardMovement[]) => mean(movements.flatMap((m) =>
   (['novice', 'intermediaire', 'avance'] as const).map((l) => LEVEL_THRESHOLDS.F[m][l] / LEVEL_THRESHOLDS.H[m][l])));
 export const WOMEN_COEF = { upper: gap(['Développé couché']), lower: gap(['Squat', 'Soulevé de terre']) };
 
+// À poids du corps égal, l'écart de nos niveaux ; or une femme pèse en moyenne moins lourd (environ 60 contre 75 kg), ce
+// que `size` compte déjà en partie.
+const LIGHTER = (60 / 75) ** (1 / 3);
+// Poids du corps : l'écart se mesure sur la charge totale (corps + lest), du niveau Intermédiaire à Élite.
+const bodyGap = (m: StandardMovement) => mean((['intermediaire', 'avance', 'elite'] as const).map((l) => (1 + LEVEL_THRESHOLDS.F[m][l]) / (1 + LEVEL_THRESHOLDS.H[m][l])));
+
 /**
- * Exercice sans niveau : la charge rapportée au poids et au coefficient femmes/hommes. C'est un rapport, il marche
- * donc autant pour 100 kg au hip thrust que pour 6 kg aux haltères. `null` : muscles inconnus, rien à dire.
+ * La force ne grandit pas aussi vite que le poids : à 100 kg on ne soulève pas deux fois plus qu'à 50. Diviser par le poids
+ * avantageait donc les plus légers. On divise par poids^(2/3), la règle habituelle, que nos records de France suivent aussi.
  */
-export function loadScore(gender: Gender, bodyweightKg: number, exercise: string, e1rm: number, choices?: Parameters<typeof musclesOf>[1]): number | null {
-  const main = musclesOf(exercise, choices)?.[0] ?? [];
-  if (!main.length || !(bodyweightKg > 0) || !(e1rm > 0)) return null;
-  const lower = main.filter((m) => LOWER.includes(m)).length * 2 >= main.length;
-  return e1rm / bodyweightKg / (gender === 'F' ? WOMEN_COEF[lower ? 'lower' : 'upper'] : 1);
+export const size = (bodyweightKg: number) => bodyweightKg ** (2 / 3);
+
+/**
+ * Note à gabarit et genre égaux. C'est un rapport : 20 % de plus veut dire 20 % de charge en plus, à la barre, à la Smith,
+ * aux haltères ou au poids du corps. `total` : charge vraiment soulevée (corps compris pour tractions, dips, pompes).
+ * `null` : muscles inconnus, rien à dire.
+ */
+export function fairScore(gender: Gender, bodyweightKg: number, exercise: string, total: number, choices?: Parameters<typeof musclesOf>[1]): number | null {
+  if (!(bodyweightKg > 0) || !(total > 0)) return null;
+  const body: StandardMovement | null = !isBodyweightOptionalExercise(exercise) ? null
+    : (['Tractions lestées', 'Muscle up'] as const).find((m) => m === splitEquipmentVariant(exercise).base) ?? 'Dips lestés';
+  let coef = 1;
+  if (gender === 'F') {
+    if (body) coef = bodyGap(body);
+    else {
+      const main = musclesOf(exercise, choices)?.[0] ?? [];
+      if (!main.length) return null;
+      coef = WOMEN_COEF[main.filter((m) => LOWER.includes(m)).length * 2 >= main.length ? 'lower' : 'upper'];
+    }
+    coef *= LIGHTER;
+  } else if (!body && !musclesOf(exercise, choices)?.[0]?.length) return null;
+  return total / size(bodyweightKg) / coef;
 }

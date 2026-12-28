@@ -37,6 +37,19 @@ const save = () => {
 };
 const flags = (spy: ReturnType<typeof vi.fn>) => (spy.mock.calls[0][0] as SessionLog).sets.map(s => s.otherMachine);
 
+describe('Smith : rappel de la barre vide', () => {
+  const hint = () => screen.queryByText('Compte 10 kg pour la barre vide, pour comparer à égalité');
+  it('affiché pendant les 3 premières séances à la Smith, puis plus', () => {
+    setup([past('2027-01-01', 40, undefined, 'smith'), past('2027-01-02', 40, undefined, 'smith')], {}, 'smith');
+    start();
+    expect(hint()).toBeInTheDocument();
+    cleanup();
+    setup(['01', '02', '03'].map(d => past(`2027-01-${d}`, 40, undefined, 'smith')), {}, 'smith');
+    start();
+    expect(hint()).toBeNull();
+  });
+});
+
 describe('autre machine, dans la séance', () => {
   it('rien à choisir avant, rien d’affiché au poids habituel', () => {
     setup([past('2026-12-01', 40)]);

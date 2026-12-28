@@ -11,6 +11,7 @@ import { createSocialService, type SocialService } from '@/lib/social/service';
 import type { SocialActions, SocialModel } from '@/lib/social/model';
 import FriendsDemo, { type AccountProps } from './FriendsDemo';
 import FriendsScreens from './FriendsScreens';
+import { sessionsToSort } from '@/lib/sortSessions';
 
 const defaultService = () => (cloudAccountsAvailable() && hasStoredAccountSession() ? createSocialService(() => getSupabase()) : null);
 
@@ -35,7 +36,9 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const [visit, setVisit] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const service = useMemo(() => (given !== undefined ? given : defaultService()), [given, visit]);
-  const accountProps = { ...account, onAccountClosed: () => setVisit((v) => v + 1) };
+  const unsorted = useMemo(() => (account.onSpecify ? sessionsToSort(data.sessions, data.workoutTypes).filter((i) => i.missing.length).map((i) => i.base) : []),
+    [account.onSpecify, data.sessions, data.workoutTypes]);
+  const accountProps = { ...account, unsorted, onAccountClosed: () => setVisit((v) => v + 1) };
   // Où se connecter : « Réglages » dans l'onglet Moi, « Mon compte » sinon.
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
