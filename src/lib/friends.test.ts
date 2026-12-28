@@ -33,7 +33,7 @@ describe('classement entre amis', () => {
     expect(myChallenge(week, 'Sam').title).toBe('Objectif atteint');
     // Il me manque 3 séances, mais une seule suffit pour doubler.
     const duo: PeriodEntry[] = [{ name: 'A', done: ['m'], muscuGoal: 4, cardioGoal: 0 }, { name: 'Moi', done: ['m'], muscuGoal: 4, cardioGoal: 0 }];
-    expect(myChallenge(duo, 'Moi')).toEqual({ place: 2, title: 'Encore 1 séance de muscu', detail: 'pour passer devant A.' });
+    expect(myChallenge(duo, 'Moi')).toEqual({ place: 1, title: 'Encore 1 séance de muscu', detail: 'pour passer devant A.' });
   });
 });
 
@@ -87,5 +87,26 @@ describe('date d’une séance dans le fil', () => {
   it('sans heure connue, le jour seulement', () => {
     expect(postAge('2026-12-18', undefined, now)).toBe('hier');
     expect(postAge('2026-12-10', undefined, now)).toBe('10 déc.');
+  });
+});
+
+describe('début de période et ex æquo', () => {
+  const p = (name: string, done: number, goal: number, since?: number): PeriodEntry =>
+    ({ name, done: Array(done).fill('m'), muscuGoal: goal, cardioGoal: 0, since });
+  const nobody = [p('A', 0, 6), p('Moi', 0, 5), p('B', 0, 3)];
+  it('aucune séance : aucun rang, et le titre invite à commencer', () => {
+    expect(rank(nobody).map((r) => r.place)).toEqual([0, 0, 0]);
+    expect(myChallenge(nobody, 'Moi')).toEqual({ place: 0, title: 'La semaine commence, qui ouvre le bal ?', detail: '' });
+    expect(myChallenge(nobody, 'Moi', 'month').title).toBe('Le mois commence, qui ouvre le bal ?');
+  });
+  it('même part de l’objectif : même rang, le suivant saute une place', () => {
+    const list = [p('C', 1, 4), p('A', 3, 6, 2), p('B', 2, 4, 1), p('Zéro', 0, 6)];
+    expect(rank(list).map((r) => [r.name, r.place])).toEqual([['A', 1], ['B', 1], ['C', 3], ['Zéro', 0]]);
+  });
+  it('objectif atteint : la taille départage, même taille = ex æquo', () => {
+    expect(rank([p('Petit', 3, 3), p('Grand', 5, 5), p('Pareil', 5, 5)]).map((r) => r.place)).toEqual([1, 1, 3]);
+  });
+  it('à 0 quand d’autres ont commencé : sans rang, et le défi vise le dernier classé', () => {
+    expect(myChallenge([p('A', 1, 6), p('Moi', 0, 5)], 'Moi')).toEqual({ place: 0, title: 'Encore 1 séance de muscu', detail: 'pour passer devant A.' });
   });
 });

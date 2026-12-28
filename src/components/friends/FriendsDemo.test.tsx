@@ -1,4 +1,6 @@
 import { openTarget } from '@/lib/notifOpen';
+import FriendsScreens from './FriendsScreens';
+import type { SocialActions } from '@/lib/social/model';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import FriendsDemo from './FriendsDemo';
@@ -216,7 +218,7 @@ describe('onglet Amis en essai', () => {
     click(/Classement de la semaine/);
     click('Période précédente');
     expect(screen.getByText(/^Semaine dernière · /)).toBeInTheDocument();
-    expect(screen.getByText("Tu as gagné")).toBeInTheDocument();
+    expect(screen.getByText("Tu as gagné avec Noa")).toBeInTheDocument();
   });
 
   it('classement : Semaine ou Mois, avec une flèche pour reculer et une pour revenir', () => {
@@ -448,5 +450,22 @@ describe('Moi > Réglages : une icône par ligne', () => {
     for (const name of ['Mes épingles', 'Notifications', 'Profil', 'Exercices en Force']) {
       expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg svg')).not.toBeNull();
     }
+  });
+});
+
+describe('début de semaine, personne n’a commencé', () => {
+  it('aucune médaille, et le titre invite à ouvrir le bal', () => {
+    const none = { muscuGoal: 3, cardioGoal: 0, sessions: 0, tonnage: 0, distanceKm: 0, done: [], pins: [] };
+    const model = { me: 'moi', posts: [], bells: [], notes: [], programNotes: [], people: [
+      { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me' as const, stats: none },
+      { id: 'sam', name: 'Sam', friendCount: 1, relation: 'friend' as const, stats: { ...none, muscuGoal: 6 } },
+    ] };
+    render(<FriendsScreens model={model} actions={{} as SocialActions} pinChoices={[]} pins={[]} onPins={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Profil de Sam' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Classement de la semaine/ }));
+    expect(screen.getAllByText('La semaine commence, qui ouvre le bal ?').length).toBeGreaterThan(0);
+    expect(screen.queryByText('1er')).not.toBeInTheDocument();
+    // La ligne commence directement par la personne, sans colonne vide à gauche.
+    for (const row of document.querySelectorAll('ol > li')) expect(row.firstElementChild!.tagName).toBe('BUTTON');
   });
 });
