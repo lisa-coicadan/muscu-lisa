@@ -5,6 +5,7 @@ const db: Db = {
   like: async () => true,
   lastComment: async () => ({ id: 'c1', body: 'Bravo' }),
   lastMotivation: async () => null,
+  motivationBody: async () => 'Allez, on y va jeudi ?',
   requestPending: async () => true,
   post: async () => ({ post_date: '2026-12-17', visible: true, data: { title: 'Jambes' } }),
   bellListeners: async () => ['ami'],
@@ -23,7 +24,7 @@ describe('notifications : qui prévenir', () => {
     const say = async (m: object) => (await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, { ...db, lastMotivation: async () => ({ id: 'm', body: 'Texte', reply_to: null, ...m }) }))?.body;
     expect(await say({ kind: 'program' })).toBe('Sam t’a écrit sur ton programme : « Texte »');
     expect(await say({ kind: 'bravo' })).toBe('Sam te félicite pour ton record : Texte');
-    expect(await say({ kind: 'motivation', reply_to: 'x' })).toBe('Sam t’a répondu : « Texte »');
+    expect(await say({ kind: 'motivation', reply_to: 'x' })).toBe('Sam t’a répondu : « Texte »\nTon message : « Allez, on y va jeudi ? »');
   });
 
   it('féliciter, annuler, féliciter : une seule notification par record', async () => {

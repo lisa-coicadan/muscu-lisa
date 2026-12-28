@@ -105,3 +105,23 @@ describe('publier', () => {
     expect(f.deleted).toEqual([]);
   });
 });
+
+describe('réponse reçue', () => {
+  it('garde le message auquel on me répond', async () => {
+    const row = (id: string, from_user: string, to_user: string, body: string, reply_to: string | null, kind = 'motivation') => ({ id, from_user, to_user, body, reply_to, kind, created_at: '2026-12-20T10:00:00Z', ref: null });
+    const rows: Record<string, unknown> = { motivations: [
+      row('r1', 'sam', 'moi', 'Deux minutes', 'q1'), row('q1', 'moi', 'sam', 'Combien de repos ?', null, 'program'),
+      row('r2', 'sam', 'moi', 'Promis', 'm1'), row('m1', 'moi', 'sam', 'Allez !', null), row('r3', 'sam', 'moi', 'Trop vieux', 'absent'),
+    ] };
+    const query = (table: string) => {
+      const q: Record<string, unknown> = { data: rows[table] ?? [], error: null };
+      for (const m of ['select', 'order', 'limit', 'gte', 'maybeSingle']) q[m] = () => q;
+      return q;
+    };
+    const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'moi' } } } }) }, from: query, rpc: async () => ({ data: [], error: null }) } as unknown as Client;
+    const { notes } = await createSocialService(async () => client).load();
+    expect(notes.map((n) => [n.kind, n.text, n.original])).toEqual([
+      ['reply', 'Deux minutes', { text: 'Combien de repos ?', program: true }], ['reply', 'Promis', { text: 'Allez !' }], ['reply', 'Trop vieux', undefined],
+    ]);
+  });
+});

@@ -5,7 +5,7 @@ import BodyMap from '@/components/stats/BodyMap';
 import { postAge } from '@/lib/friends';
 import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import type { FriendProgram, FriendRecord, Lift, ProgramNote } from '@/lib/social/model';
+import type { FriendProgram, FriendRecord, Lift, ProgramExercise, ProgramNote } from '@/lib/social/model';
 import { duel, type Side } from '@/lib/social/profile';
 
 const card = 'rounded-3xl bg-card border border-border/60';
@@ -41,28 +41,56 @@ export const MonthBody = ({ muscles, female }: { muscles: Record<string, number>
   );
 };
 
+const tag = 'rounded-full px-2 py-0.5 text-[11px] font-bold';
+const ProgramLine = ({ e }: { e: ProgramExercise }) => (
+  <div className="text-sm">
+    <div className="flex justify-between gap-3"><span className="min-w-0 break-words text-foreground">{e.name}</span><span className="shrink-0 tabular-nums text-muted-foreground">{e.plan}</span></div>
+    {(e.method || e.dropset || e.unilateral || e.equipment) && (
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {e.method && <span className={`${tag} bg-primary/15 text-primary`}>{e.method}</span>}
+        {e.dropset && <span className={`${tag} bg-primary/15 text-primary`}>Dropset</span>}
+        {e.unilateral && <span className={`${tag} bg-accent-blue/15 text-accent-blue`}>Unilatéral</span>}
+        {e.equipment && <span className={`${tag} bg-foreground/10 text-muted-foreground`}>{e.equipment}</span>}
+      </div>
+    )}
+  </div>
+);
+/** Les deux exercices d'un superset forment un seul bloc. */
+const programBlocks = (exercises: ProgramExercise[]) => exercises.reduce<ProgramExercise[][]>((all, e) => {
+  const last = all[all.length - 1];
+  if (e.superset != null && last?.[0].superset === e.superset) last.push(e);
+  else all.push([e]);
+  return all;
+}, []);
+
 export const ProgramSessions = ({ program }: { program: FriendProgram }) => {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className={`${card} divide-y divide-border/60`}>
-      {program.sessions.map((s, i) => (
+      {program.sessions.map((s, i) => {
+        const blocks = programBlocks(s.exercises);
+        return (
         <div key={i}>
           <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left">
             <b className="text-foreground">{s.name}</b>
-            <span className={`flex shrink-0 items-center gap-1 ${small}`}>{s.exercises.length} exercice{s.exercises.length > 1 ? 's' : ''}
+            <span className={`flex shrink-0 items-center gap-1 ${small}`}>{blocks.length} exercice{blocks.length > 1 ? 's' : ''}
               <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-300 ${open === i ? 'rotate-180' : ''}`} /></span>
           </button>
           <div className={`grid transition-[grid-template-rows] duration-300 ${open === i ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
             <div className={`overflow-hidden ${open === i ? '' : 'invisible'}`}>
               <ul className="space-y-2.5 px-4 pb-4">
-                {s.exercises.map((e, j) => (
-                  <li key={j} className="flex justify-between gap-3 text-sm"><span className="text-foreground">{e.name}</span><span className="shrink-0 tabular-nums text-muted-foreground">{e.plan}</span></li>
-                ))}
+                {blocks.map((b, j) => (b.length > 1 ? (
+                  <li key={j} className="space-y-2 border-l-2 border-primary/40 pl-3">
+                    <span className="block text-xs text-muted-foreground">Superset</span>
+                    {b.map((e, k) => <ProgramLine key={k} e={e} />)}
+                  </li>
+                ) : <li key={j}><ProgramLine e={b[0]} /></li>))}
               </ul>
             </div>
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 };

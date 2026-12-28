@@ -8,6 +8,8 @@ export interface Db {
   like(user: string, postUser: string, postId: string): Promise<boolean>;
   lastComment(user: string, postUser: string, postId: string): Promise<{ id: string; body: string } | null>;
   lastMotivation(from: string, to: string): Promise<{ id: string; body: string; reply_to: string | null; kind?: string; ref?: string | null } | null>;
+  /** Le message auquel une réponse répond. */
+  motivationBody(id: string): Promise<string | null>;
   requestPending(from: string, to: string): Promise<boolean>;
   post(user: string, postId: string): Promise<{ post_date: string; visible: boolean; data?: { title?: string } } | null>;
   bellListeners(friend: string): Promise<string[]>;
@@ -46,9 +48,10 @@ async function planAll(me: string, name: string, e: Event, db: Db, now: Date): P
     }
     case 'motivation': {
       const m = await db.lastMotivation(me, e.to);
+      const original = m?.reply_to ? await db.motivationBody(m.reply_to) : null;
       // Annuler puis féliciter à nouveau le même record ne renvoie pas la notification.
       return m && { to: [e.to], key: m.kind === 'bravo' && m.ref ? `bravo:${me}:${e.to}:${m.ref}` : `motivation:${m.id}`, open: 'inbox', title: TITLE, body: m.kind === 'bravo' ? `${name} te félicite pour ton record : ${m.body}`
-        : `${name} ${m.reply_to ? 't’a répondu' : m.kind === 'program' ? 't’a écrit sur ton programme' : 'te motive'} : ${quote(m.body)}` };
+        : `${name} ${m.reply_to ? 't’a répondu' : m.kind === 'program' ? 't’a écrit sur ton programme' : 'te motive'} : ${quote(m.body)}${original ? `\nTon message : ${quote(original)}` : ''}` };
     }
     case 'request':
       if (!(await db.requestPending(me, e.to))) return null;

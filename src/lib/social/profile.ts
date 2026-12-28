@@ -1,5 +1,7 @@
 // Le profil que voient mes amis : programme sans les charges, muscles des 30 derniers jours, records, meilleures charges.
-import { type AppData, type Exercise, type SetLog } from '@/lib/types';
+import { EQUIPMENT_LABELS, type AppData, type Exercise, type SetLog } from '@/lib/types';
+import { getWeekSets } from '@/lib/531';
+import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
 import { equipmentKind } from '@/lib/equipment';
@@ -9,7 +11,7 @@ import { addDays, comparisonKey, movementLevel, mondayOf } from '@/lib/statsPage
 import { STANDARD_MOVEMENTS, type StandardMovement } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { levelScore, levelNote, loadScore, roughLevel, roughLoad } from './strength';
-import type { FriendProgram, Lift } from './model';
+import type { FriendProgram, Lift, ProgramExercise } from './model';
 
 // Assisté (élastique, machine) : la charge notée aide au lieu de peser, qu'elle ait été saisie en négatif
 // (bouton « − ») ou en positif sur un exercice « assisté ».
@@ -29,18 +31,41 @@ export function programWeek(data: AppData, today: string): number {
   return Math.max(1, Math.round((Date.parse(mondayOf(today)) - Date.parse(mondayOf(start))) / 604800000) + 1);
 }
 
-/** « 4 × 6 », « 3 × 30 sec », « 5/3/1 »… jamais de charge. */
+/** « 4 × 6 », « 3 × 30 sec », « 4 × (2+2+2) »… jamais de charge. La méthode est donnée à part. */
 function plan(ex: Exercise): string {
-  if (ex.method?.type === '531') return '5/3/1';
-  if (ex.method?.type === 'cluster') return `Cluster · ${getClusterConfig(ex.method).numSeries} séries`;
-  if (ex.method?.type === 'emom') return `EMOM · ${getEmomConfig(ex.method).durationMinutes} min`;
+  if (ex.method?.type === '531') return getWeekSets(0, ex.method.currentWeek).map((s) => s.reps).join(' / ');
+  // Réglée au moment de la séance : les valeurs par défaut ne sont pas son programme.
+  if (ex.method?.parametrizeAtSession) return 'réglé en séance';
+  if (ex.method?.type === 'cluster') {
+    const { numSeries, miniSeries } = getClusterConfig(ex.method);
+    return `${numSeries} × (${miniSeries.map((m) => m.reps).join('+')})`;
+  }
+  if (ex.method?.type === 'emom') {
+    const { durationMinutes, repsPerMinute } = getEmomConfig(ex.method);
+    return `${durationMinutes} min × ${repsPerMinute} rep${repsPerMinute > 1 ? 's' : ''}`;
+  }
   return `${ex.sets} × ${ex.amrap ? 'max' : `${ex.reps}${ex.timed ? ' sec' : ''}`}`;
+}
+
+const METHOD_LABELS = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' } as const;
+
+function programExercises(exercises: Exercise[]): ProgramExercise[] {
+  const blocks = buildExerciseBlocks(exercises);
+  const pair = new Map(blocks.flatMap((b, i) => (b.isSuperset ? b.exerciseIds.map((id) => [id, i] as const) : [])));
+  return flattenBlocks(blocks, exercises).map((e) => ({
+    name: e.name, plan: plan(e),
+    ...(e.method ? { method: METHOD_LABELS[e.method.type] } : {}),
+    ...(e.dropSet ? { dropset: true } : {}),
+    ...(e.equipment ? { equipment: EQUIPMENT_LABELS[e.equipment] } : {}),
+    ...(e.unilateral ? { unilateral: true } : {}),
+    ...(pair.has(e.id) ? { superset: pair.get(e.id) } : {}),
+  }));
 }
 
 export function friendProgram(data: AppData, today: string): FriendProgram | undefined {
   const program = activeProgram(data);
   const sessions = data.workoutTypes.filter((w) => !w.hidden && w.exercises.length && w.programId === program?.id)
-    .map((w) => ({ name: w.name, exercises: w.exercises.map((e) => ({ name: e.name, plan: plan(e) })) }));
+    .map((w) => ({ name: w.name, exercises: programExercises(w.exercises) }));
   return program && sessions.length ? { name: program.name, week: programWeek(data, today), sessions } : undefined;
 }
 

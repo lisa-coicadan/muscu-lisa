@@ -11,11 +11,12 @@ const model: SocialModel = {
     { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me', stats: stats({ lifts: [{ key: 'Squat', w: 72.5, r: 5, level: 'avance', note: 75 }, { key: 'Hip thrust', w: 110, r: 8 }] }) },
     { id: 'sam', name: 'Sam', friendCount: 1, relation: 'friend', stats: stats({
       lifts: [{ key: 'Squat', w: 105, r: 5, level: 'intermediaire', note: 60 }, { key: 'Hip thrust', w: 100, r: 8 }],
-      program: { name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }] }] },
+      program: { name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }, { name: 'Curl', plan: '3 × 12', superset: 1 }, { name: 'Dips', plan: '3 × 8', superset: 1, method: 'EMOM', dropset: true, unilateral: true, equipment: 'Machine' }] }] },
       records: [{ id: 's1:Squat', name: 'Squat', line: '5 reps à 105 kg', date: '2026-12-20' }], muscles: { Dos: 4, Biceps: 2 } }) },
   ],
   notes: [
     { id: 'b', userId: 'sam', kind: 'bravo', text: 'Squat, 5 reps à 70 kg', at: 2 },
+    { id: 'r', userId: 'sam', kind: 'reply', text: 'Deux minutes', at: 1, original: { text: 'Combien de repos ?', program: true } },
     { id: 'p', userId: 'sam', kind: 'program', text: 'Pourquoi 5 × 5 ?', at: 1 },
   ],
   programNotes: [{ id: 'q', from: 'moi', to: 'sam', text: 'Combien de repos ?', at: 1, reply: { text: 'Deux minutes', at: 2 } }],
@@ -30,6 +31,42 @@ const openSam = () => {
 
   fireEvent.click(screen.getByRole('button', { name: /^Profil de Sam/ }));
 };
+
+describe('bouton « + »', () => {
+  const people = [...model.people,
+    { id: 'max', name: 'Max', friendCount: 3, relation: 'none' as const }, { id: 'rob', name: 'Robin', friendCount: 1, relation: 'sent' as const },
+    { id: 'cha', name: 'Charlie', friendCount: 2, relation: 'incoming' as const }];
+  const open = () => {
+    const ok = () => vi.fn(async () => {});
+    const actions = { ask: ok(), accept: ok(), remove: ok(), friendsOf: async () => [] } as unknown as SocialActions;
+    render(<FriendsScreens model={{ ...model, people }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter des amis' }));
+    return { actions, page: screen.getByRole('heading', { name: 'Ajouter des amis' }).parentElement as HTMLElement };
+  };
+  it('montre les autres utilisateurs, jamais mes amis ; demander et annuler', () => {
+    const { actions, page } = open();
+    expect(within(page).queryByText('Sam')).toBeNull();
+    fireEvent.click(within(page).getByRole('button', { name: 'Ajouter' }));
+    expect(actions.ask).toHaveBeenCalledWith('max');
+    fireEvent.click(within(page).getByRole('button', { name: 'Demande envoyée' }));
+    expect(actions.remove).toHaveBeenCalledWith('rob');
+  });
+  it('recherche par pseudo', () => {
+    const { page } = open();
+    fireEvent.change(within(page).getByRole('textbox', { name: 'Rechercher' }), { target: { value: 'MAX ' } });
+    expect(within(page).getByText('Max')).toBeInTheDocument();
+    expect(within(page).queryByText('Robin')).toBeNull();
+    fireEvent.change(within(page).getByRole('textbox', { name: 'Rechercher' }), { target: { value: 'zzz' } });
+    expect(within(page).getByText('Personne à ajouter pour l’instant.')).toBeInTheDocument();
+  });
+  it('les demandes reçues sont en haut : accepter ou refuser', () => {
+    const { actions, page } = open();
+    fireEvent.click(within(page).getByRole('button', { name: 'Accepter' }));
+    expect(actions.accept).toHaveBeenCalledWith('cha');
+    fireEvent.click(within(page).getByRole('button', { name: 'Refuser Charlie' }));
+    expect(actions.remove).toHaveBeenCalledWith('cha');
+  });
+});
 
 describe('profil d’un ami', () => {
   it('la cloche est à côté du nom', () => {
@@ -74,6 +111,24 @@ describe('profil d’un ami', () => {
     fireEvent.click(within(box).getByRole('button', { name: 'Envoyer' }));
     expect(a.askProgram).toHaveBeenCalledWith('sam', 'Et le cardio ?');
     expect(a.motivate).not.toHaveBeenCalled();
+  });
+
+  it('programme : un superset compte pour un exercice, les étiquettes sont affichées', () => {
+    setup(); openSam();
+    fireEvent.click(screen.getByRole('button', { name: /Son programme/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Haut.*2 exercices/ }));
+    const pair = screen.getByText('Superset').closest('li') as HTMLElement;
+    for (const t of ['Curl', 'Dips', 'EMOM', 'Dropset', 'Unilatéral', 'Machine']) expect(within(pair).getByText(t)).toBeInTheDocument();
+    expect(within(pair).queryByText('Rowing')).toBeNull();
+  });
+
+  it('réponse reçue : mon message d’origine est rappelé', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
+    const reply = screen.getByText(/t’a répondu/).closest('.rounded-3xl') as HTMLElement;
+    expect(within(reply).getByText('Ton message sur son programme')).toBeInTheDocument();
+    expect(within(reply).getByText(/Combien de repos/)).toBeInTheDocument();
+    expect(within(reply).getByText(/Deux minutes/)).toBeInTheDocument();
   });
 
   it('qui est le plus fort : vert du côté du plus fort, à la charge puis à gabarit égal', async () => {

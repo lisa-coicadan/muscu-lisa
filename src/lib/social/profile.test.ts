@@ -94,6 +94,32 @@ describe('programme, muscles et records', () => {
     expect(p).toEqual({ name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }, { name: 'Gainage', plan: '3 × 30 sec' }] }] });
   });
 
+  it('méthodes, supersets, dropset, matériel et unilatéral, toujours sans charge', () => {
+    const p = friendProgram(data({
+      programs: [{ id: 'p', name: 'Force' }], activeProgramId: 'p',
+      workoutTypes: [{ id: 'w', name: 'Haut', color: 'x', programId: 'p', exercises: [
+        { id: '1', name: 'Squat', sets: 3, reps: 5, equipment: 'barre', method: { type: '531', trainingMax: 987, currentCycle: 1, currentWeek: 3 } },
+        // Le partenaire B est rangé avant A : on les remet dans l'ordre, côte à côte.
+        { id: '2', name: 'Triceps', sets: 3, reps: 15, weight: 987, supersetGroupId: 'g', supersetRole: 'B', dropSet: {} },
+        { id: '3', name: 'Rowing', sets: 4, reps: 10, unilateral: true },
+        { id: '4', name: 'Biceps', sets: 3, reps: 12, supersetGroupId: 'g', supersetRole: 'A' },
+        { id: '5', name: 'Couché', sets: 1, reps: 1, method: { type: 'cluster', trainingMax: 987, numSeries: 5, miniSeries: [{ reps: 2, percentage: 0.8 }, { reps: 1, percentage: 0.9 }] } },
+        { id: '6', name: 'Tractions', sets: 1, reps: 1, method: { type: 'emom', trainingMax: 987, durationMinutes: 12, repsPerMinute: 3 } },
+        { id: '7', name: 'Dips', sets: 1, reps: 1, method: { type: 'emom', trainingMax: 987, parametrizeAtSession: true } },
+      ] }],
+    }), '2026-12-25')!;
+    expect(p.sessions[0].exercises).toEqual([
+      { name: 'Squat', plan: '5 / 3 / 1+', method: '5/3/1', equipment: 'Barre' },
+      { name: 'Biceps', plan: '3 × 12', superset: 1 },
+      { name: 'Triceps', plan: '3 × 15', superset: 1, dropset: true },
+      { name: 'Rowing', plan: '4 × 10', unilateral: true },
+      { name: 'Couché', plan: '5 × (2+1)', method: 'Cluster' },
+      { name: 'Tractions', plan: '12 min × 3 reps', method: 'EMOM' },
+      { name: 'Dips', plan: 'réglé en séance', method: 'EMOM' },
+    ]);
+    expect(JSON.stringify(p)).not.toContain('987');
+  });
+
   it('record sur un palier de dropset : la vraie série, jamais « Dropset : »', () => {
     const sessions = [session('a', '2026-12-01', [set('Squat', 50, 5)]), session('b', '2026-12-02', [set('Squat', 60, 5), set('Squat', 55, 15, { dropSetStage: 1 })])];
     expect(lastRecords(data({ sessions }))[0].line).toBe('15 reps à 55 kg');

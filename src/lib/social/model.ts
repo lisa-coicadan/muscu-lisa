@@ -43,8 +43,10 @@ export interface PostData {
   female?: boolean;
 }
 export type Pin = [title: string, value: string, record?: boolean];
+/** Un exercice du programme. `superset` : même numéro pour les deux exercices, toujours voisins. */
+export interface ProgramExercise { name: string; plan: string; method?: string; dropset?: boolean; equipment?: string; unilateral?: boolean; superset?: number }
 /** Programme en cours, sans aucune charge. */
-export interface FriendProgram { name: string; week: number; sessions: { name: string; exercises: { name: string; plan: string }[] }[] }
+export interface FriendProgram { name: string; week: number; sessions: { name: string; exercises: ProgramExercise[] }[] }
 /** Plus lourde charge sur un exercice, et le niveau quand il existe (jamais le poids du corps). */
 export interface Lift { key: string; w: number; r: number; level?: LevelKey; /** Note sur 100, de 5 en 5. */ note?: number }
 export interface FriendRecord { id: string; name: string; line: string; date: string }
@@ -79,6 +81,8 @@ export interface Comment { id?: string; userId: string; text: string; at: number
 export interface Post { userId: string; id: string; date: string; data: PostData; likedBy: string[]; likedAt?: Record<string, number>; comments: Comment[] }
 export interface Note {
   id: string; userId: string; text: string; at: number; answered?: boolean;
+  /** Pour une réponse : mon message d'origine, et s'il portait sur son programme. */
+  original?: { text: string; program?: boolean };
   kind: 'motivation' | 'program' | 'bravo' | 'reply' | 'like' | 'commentLike' | 'comment' | 'request';
   /** Séance concernée (« auteur/id ») pour un j'aime (séance ou commentaire) ou un commentaire. */
   post?: string;

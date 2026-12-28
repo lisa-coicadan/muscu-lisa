@@ -60,8 +60,8 @@ const MY_LIFTS: Stats['lifts'] = [
   { key: 'Soulevé de terre', w: 92.5, r: 3, level: 'avance', note: 75 }, { key: 'Hip thrust', w: 110, r: 8 }, { key: 'Curl biceps haltères', w: 6, r: 12 },
 ];
 const DEMO_PROGRAM: Stats['program'] = { name: 'Force hiver', week: 6, sessions: [
-  { name: 'Haut du corps', exercises: [{ name: 'Développé couché', plan: '4 × 6' }, { name: 'Rowing haltère', plan: '4 × 10' }, { name: 'Curl biceps', plan: '3 × 12' }] },
-  { name: 'Jambes', exercises: [{ name: 'Squat', plan: '5/3/1' }, { name: 'Hip thrust', plan: '4 × 8' }, { name: 'Gainage', plan: '3 × 45 sec' }] },
+  { name: 'Haut du corps', exercises: [{ name: 'Développé couché', plan: '4 × (2+2+2)', method: 'Cluster', equipment: 'Barre' }, { name: 'Rowing haltère', plan: '4 × 10', unilateral: true, equipment: 'Haltères' }, { name: 'Curl biceps', plan: '3 × 12', superset: 2, equipment: 'Poulie' }, { name: 'Extension triceps', plan: '3 × 15', superset: 2, dropset: true, equipment: 'Poulie' }] },
+  { name: 'Jambes', exercises: [{ name: 'Squat', plan: '5 / 3 / 1+', method: '5/3/1', equipment: 'Barre' }, { name: 'Hip thrust', plan: '4 × 8' }, { name: 'Gainage', plan: '3 × 45 sec' }] },
 ] };
 
 function initial(now: Date): SocialModel {
@@ -105,7 +105,7 @@ function initial(now: Date): SocialModel {
     ],
     notes: [
       { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },
-      { id: '2', userId: 'Lou', text: 'Promis, demain j’y retourne.', at: now.getTime() - 26 * 3600000, kind: 'reply' },
+      { id: '2', userId: 'Lou', text: 'Promis, demain j’y retourne.', at: now.getTime() - 26 * 3600000, kind: 'reply', original: { text: 'Une petite séance cette semaine ?' } },
     ],
   };
 }
