@@ -11,7 +11,7 @@ import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio'
 import { formatCardioDuration, formatSessionDuration } from '@/lib/cardio';
 import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
-import { useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
+import { Fragment, useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
@@ -39,6 +39,7 @@ import { formatRpe } from '@/lib/effort';
 import FeelingPicker from './FeelingPicker';
 import SessionNotes, { SavedNotes } from './SessionNotes';
 import CardChip from './CardChip';
+import Collapse from './Collapse';
 import { EquipmentChoices } from './EquipmentPicker';
 import FreeExerciseName from './FreeExerciseName';
 import { ExerciseTags, freeHistory } from '@/lib/freeHistory';
@@ -446,6 +447,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         timed: last?.timed || undefined, equipment, unilateral,
       }))]);
       setOpenExercise(exerciseId);
+      // L'exercice ajouté est en bas : on l'amène à l'écran une fois l'autre carte repliée.
+      setTimeout(() => document.querySelector(`[data-exercise="${exerciseId}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 320);
     }
     setNaming(null);
   };
@@ -495,11 +498,27 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       setMethodDlg({ exerciseId, name, method, filled: known?.type === kind, sets: working.length, reps: working[0]?.reps ?? 0 });
     };
     const addButton = 'flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium leading-tight transition-transform active:scale-95';
-    // La carte du dessus se replie en même temps : on garde celle qu'on vient de toucher sous les yeux.
-    const openCard = (id: string, row: HTMLElement) => {
-      const place = row.parentElement, at = place ? [...place.children].indexOf(row) : -1;
-      setOpenExercise(id);
-      requestAnimationFrame(() => place?.children[at]?.scrollIntoView?.({ block: 'start' }));
+    // Une carte s'ouvre pendant que l'autre se replie : la ligne touchée reste à la même hauteur de l'écran.
+    const toggleCard = (id: string, open: boolean, target: HTMLElement) => {
+      const card = target.closest<HTMLElement>('.pj-exo'), page = target.closest<HTMLElement>('.overflow-y-auto');
+      setOpenExercise(open ? id : null);
+      if (!card || !page) return;
+      const top = card.getBoundingClientRect().top, end = performance.now() + 380;
+      let free = false;
+      const release = () => { free = true; };
+      page.addEventListener('touchstart', release, { once: true, passive: true });
+      page.addEventListener('wheel', release, { once: true, passive: true });
+      const hold = () => {
+        if (free || !card.isConnected || performance.now() > end) {
+          page.removeEventListener('touchstart', release);
+          page.removeEventListener('wheel', release);
+          return;
+        }
+        const drift = card.getBoundingClientRect().top - top;
+        if (Math.abs(drift) >= 0.5) page.scrollTop += drift;
+        requestAnimationFrame(hold);
+      };
+      requestAnimationFrame(hold);
     };
     const seriesText = (sets: SetLog[]) => {
       const work = sets.filter(x => !x.isWarmup && !x.dropSetStage);
@@ -655,15 +674,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
 
     const renderSingleCard = ([name, sets]: [string, SetLog[]]) => {
       const exerciseId = sets[0].exerciseId;
-      const methodNow = methodNowOf(sets);
-      const methodLabel = methodNow === '531' ? '5/3/1' : methodNow === 'cluster' ? 'Cluster' : methodNow === 'emom' ? 'EMOM' : '';
       return (
         <>
-          <div className="flex items-center gap-1">
-            {renderName(name, sets, 'flex-1 text-left')}
-            {methodLabel && <span className="text-sm font-semibold text-[#ff1fa9]">{methodLabel}</span>}
-            {renderMenu(name, sets)}
-          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <CardChip onClick={() => addWarmup(exerciseId)}><Plus size={12} className="text-accent-blue" aria-hidden /> Échauffement</CardChip>
             {renderEquipment(name, sets)}
@@ -672,7 +684,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           {sets.map((s, i) => {
             const part = setParts(s, name, i + 1);
             return (
-              <div key={editSets.indexOf(s)} className={leavingSets.includes(s) ? 'row-leaving' : ''}>
+              // L'échauffement se détache des séries de travail par un filet et un peu d'air.
+              <div key={editSets.indexOf(s)} data-after-warmup={(!s.isWarmup && !!sets[i - 1]?.isWarmup) || undefined}
+                className={`${leavingSets.includes(s) ? 'row-leaving' : ''} ${!s.isWarmup && sets[i - 1]?.isWarmup ? 'mt-3 border-t border-border pt-1.5' : ''}`}>
                 <div className="pj-eset">
                   <span className="s">{s.isWarmup ? 'É' : `S${sets.slice(0, i + 1).filter(x => !x.isWarmup).length}`}</span>
                   {part.weight}<small>kg ×</small>{part.reps}<small>{repsUnit(s)}</small>
@@ -694,12 +708,6 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       const rows = supersetRows(a[1], b[1]);
       return (
         <>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">Superset</p>
-            <CardChip onClick={() => unpairGroup(a[1][0].supersetGroupId!)} aria-label={`Délier le superset ${a[0]} + ${b[0]}`}>
-              <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
-            </CardChip>
-          </div>
           <div className="grid grid-cols-2">
             {sides.map(([name, sets], column) => (
               <div key={sets[0].exerciseId} role="group" aria-label={name} className={`flex min-w-0 flex-col items-center px-1 text-center ${column ? 'border-l border-border' : ''}`}>
@@ -709,7 +717,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
             ))}
           </div>
           {rows.map((row, r) => (
-            <div key={r} className="mt-1.5 rounded-xl bg-white/[0.04] pt-1.5">
+            <Fragment key={r}>
+            {r > 0 && !(row.a ?? row.b)!.isWarmup && (rows[r - 1].a ?? rows[r - 1].b)!.isWarmup && <div data-after-warmup className="mt-3 border-t border-border pt-1.5" />}
+            <div className="mt-1.5 rounded-xl bg-white/[0.04] pt-1.5">
               <p className="px-3 text-[11px] font-semibold text-muted-foreground">{row.label}</p>
               <div className="grid grid-cols-2">
                 {[row.a, row.b].map((s, column) => {
@@ -731,6 +741,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                 })}
               </div>
             </div>
+            </Fragment>
           ))}
           {sides.map(([name, sets]) => renderEffort(name, sets, 'mt-2', true))}
           <button onClick={() => addSupersetRound(a, b)} className="pj-more"><Plus size={14} /> Ajouter une série</button>
@@ -742,7 +753,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       <>
       <SwipeBackScreen
         fixed
-        className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-0 animate-page-in motion-reduce:animate-none"
+        className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain [overflow-anchor:none] px-4 pt-screen pb-0 animate-page-in motion-reduce:animate-none"
         onClose={cancelEdit}
         canClose={() => !dirty}
         onBlocked={() => setConfirmLeaveEdit(true)}
@@ -783,19 +794,38 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           const label = pair.map(([name]) => name).join(' + ');
           const isOpen = ids.includes(openExercise ?? '');
           if (naming && ids.includes(naming)) return <div key={ids[0]} className="mb-2.5">{nameCard(pair.find(([, sets]) => sets[0].exerciseId === naming)![0])}</div>;
-          if (!isOpen) {
-            return (
-              <button key={ids[0]} type="button" aria-expanded={false} aria-label={`Ouvrir ${label}`} onClick={e => openCard(ids[0], e.currentTarget)}
-                className="pj-exo flex min-h-[52px] w-full scroll-mt-14 items-center gap-3 !py-2 text-left">
-                <span className="line-clamp-2 min-w-0 flex-1 font-bold text-foreground">{label}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{pair.length > 1 ? 'superset · ' : ''}{seriesText(pair[0][1])}</span>
-                <ChevronDown size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              </button>
-            );
-          }
+          const [name, sets] = pair[0];
+          const paired = pair.length > 1;
+          const method = paired ? 'none' : methodNowOf(sets);
+          const toggle = (e: React.MouseEvent<HTMLElement>) => toggleCard(ids[0], !isOpen, e.currentTarget);
           return (
-            <div key={ids[0]} className="pj-exo scroll-mt-14" role="group" aria-label={label}>
-              {pair.length > 1 ? renderSupersetCard(pair[0], pair[1]) : renderSingleCard(pair[0])}
+            <div key={ids[0]} data-exercise={ids[0]} className="pj-exo scroll-mt-14 !py-2" {...(isOpen && { role: 'group', 'aria-label': label })}>
+              <div className="flex min-h-11 items-center gap-1">
+                <h4 className="min-w-0 flex-1">
+                  <button type="button" aria-expanded={isOpen} aria-label={`${isOpen ? 'Refermer' : 'Ouvrir'} ${label}`} onClick={toggle} className="flex min-h-11 w-full items-center gap-3 text-left">
+                    <span className={`line-clamp-2 min-w-0 flex-1 ${isOpen && paired ? 'text-xs font-medium text-muted-foreground' : ''}`}>{isOpen && paired ? 'Superset' : label}</span>
+                    {!isOpen && <span className="shrink-0 text-xs font-normal text-muted-foreground">{paired ? 'superset · ' : ''}{seriesText(sets)}</span>}
+                  </button>
+                </h4>
+                {isOpen && !paired && (
+                  <>
+                    {method !== 'none' && <span className="text-sm font-semibold text-[#ff1fa9]">{method === '531' ? '5/3/1' : method === 'cluster' ? 'Cluster' : 'EMOM'}</span>}
+                    {ids[0].startsWith('edit-') && (
+                      <button type="button" onClick={() => setNaming(ids[0])} aria-label={`Changer le nom de ${name}`} className="touch-target grid shrink-0 place-items-center text-muted-foreground"><Pencil size={14} /></button>
+                    )}
+                    {renderMenu(name, sets)}
+                  </>
+                )}
+                {isOpen && paired && (
+                  <CardChip onClick={() => unpairGroup(sets[0].supersetGroupId!)} aria-label={`Délier le superset ${label}`}>
+                    <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
+                  </CardChip>
+                )}
+                <button type="button" tabIndex={-1} aria-hidden="true" onClick={toggle} className="grid h-11 w-7 shrink-0 place-items-center text-muted-foreground">
+                  <ChevronDown size={16} className={`transition-transform duration-300 motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+              <Collapse open={isOpen}>{paired ? renderSupersetCard(pair[0], pair[1]) : renderSingleCard(pair[0])}</Collapse>
             </div>
           );
         })}

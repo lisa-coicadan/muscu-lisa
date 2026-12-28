@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CalendarTab from './CalendarTab';
 import SessionDetailView from './SessionDetailView';
 import { todayIso } from '@/lib/today';
@@ -95,13 +95,39 @@ describe('Modifier une séance de muscu', () => {
   };
   const paired = [set('b', 'Élévations latérales', 1, { supersetGroupId: 'g', supersetRole: 'A' }), set('b', 'Élévations latérales', 2, { supersetGroupId: 'g', supersetRole: 'A' }), set('c', 'Extension triceps', 1, { supersetGroupId: 'g', supersetRole: 'B' })];
 
-  it('un seul exercice ouvert à la fois, les autres sur une ligne', () => {
+  it('un seul exercice ouvert à la fois, les autres sur une ligne', async () => {
     open();
     expect(screen.getByLabelText('Poids série 1, Développé couché')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ouvrir Extension triceps' })).toHaveTextContent('2 × 10');
     click('Ouvrir Extension triceps');
     expect(screen.getByLabelText('Poids série 1, Extension triceps')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Poids série 1, Développé couché')).not.toBeInTheDocument();
+    // L'autre se replie en glissant, puis disparaît ; retoucher le nom referme.
+    await waitFor(() => expect(screen.queryByLabelText('Poids série 1, Développé couché')).not.toBeInTheDocument());
+    click('Refermer Extension triceps');
+    await waitFor(() => expect(screen.queryByLabelText('Poids série 1, Extension triceps')).not.toBeInTheDocument());
+  });
+
+  it('la ligne touchée reste à sa place pendant que l’autre se replie', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'cancelAnimationFrame'] });
+    try {
+      open();
+      const row = screen.getByRole('button', { name: 'Ouvrir Extension triceps' });
+      const page = row.closest<HTMLElement>('.overflow-y-auto')!;
+      let above = 500; // hauteur de ce qui est au-dessus : elle fond pendant l'animation
+      page.scrollTop = 300;
+      row.closest<HTMLElement>('.pj-exo')!.getBoundingClientRect = () => ({ top: above - page.scrollTop }) as DOMRect;
+      fireEvent.click(row);
+      above = 420;
+      act(() => { vi.advanceTimersByTime(50); });
+      expect(above - page.scrollTop).toBe(200);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('un filet sépare l’échauffement des séries de travail, une seule fois', () => {
+    open();
+    expect(document.querySelectorAll('[data-after-warmup]')).toHaveLength(0);
+    click('Échauffement');
+    expect(document.querySelectorAll('[data-after-warmup]')).toHaveLength(1);
   });
 
   it('une valeur tapée est gardée quand on replie l’exercice', () => {
