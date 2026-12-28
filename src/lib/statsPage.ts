@@ -29,6 +29,14 @@ export { todayIso };
 export const shortDate = (d: string) =>
   toUtc(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+// Période en court : « 18 au 27 déc. » dans le même mois, « 28/11 au 5/12 » sinon.
+export const shortRange = (from: string, to: string) => {
+  if (from === to) return shortDate(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))} au ${shortDate(to)}`;
+  const dayMonth = (d: string) => `${Number(d.slice(8))}/${d.slice(5, 7)}`;
+  return `${dayMonth(from)} au ${dayMonth(to)}`;
+};
+
 // 7 et 30 jours glissants, aujourd'hui compris (jamais vide le lundi) ; Tout = pas de borne.
 export const periodStart = (period: Period, today: string): string | null =>
   period === 'week' ? addDays(today, -6) : period === 'month' ? addDays(today, -29) : period === 'quarter' ? addDays(today, -89) : null;
