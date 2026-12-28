@@ -368,9 +368,10 @@ export function goalWeeks(data: AppData, period: Period, today: string) {
   return { hit: shown.filter(Boolean).length, total: shown.length, streak: missed === -1 ? weeks.length : missed, best };
 }
 
-// Plus grand nombre de jours d'affilée sans muscu ni cardio sur la période. Aujourd'hui n'est
-// pas fini : il ne compte pas.
-export function longestPause(data: AppData, period: Period, today: string): number | null {
+// Plus grand nombre de jours d'affilée sans muscu ni cardio sur la période, avec le premier et le
+// dernier jour de cet arrêt (le plus récent si plusieurs ont la même durée). Aujourd'hui n'est pas
+// fini : il ne compte pas.
+export function longestPauseSpan(data: AppData, period: Period, today: string): { days: number; from: string | null; to: string | null } | null {
   const dates = new Set([...data.sessions, ...(data.cardioSessions ?? [])].map(s => s.date));
   if (!dates.size) return null;
   // Les jours d'avant la toute première séance ne sont pas une pause.
@@ -378,13 +379,19 @@ export function longestPause(data: AppData, period: Period, today: string): numb
   const start = periodStart(period, today);
   const first = start && start > oldest ? start : oldest;
   let run = 0;
-  let best = 0;
+  let runFrom = first;
+  const best: { days: number; from: string | null; to: string | null } = { days: 0, from: null, to: null };
   for (let d = first; d < today; d = addDays(d, 1)) {
-    run = dates.has(d) ? 0 : run + 1;
-    best = Math.max(best, run);
+    if (dates.has(d)) { run = 0; continue; }
+    if (!run) runFrom = d;
+    run += 1;
+    if (run >= best.days) Object.assign(best, { days: run, from: runFrom, to: d });
   }
   return best;
 }
+
+export const longestPause = (data: AppData, period: Period, today: string): number | null =>
+  longestPauseSpan(data, period, today)?.days ?? null;
 
 // Type du programme actif fait il y a le plus longtemps (days = null : jamais fait).
 export function neglectedType(data: AppData, today: string): { name: string; days: number | null } | null {

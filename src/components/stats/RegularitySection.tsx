@@ -1,5 +1,5 @@
 import type { AppData, SessionLog } from '@/lib/types';
-import { addDays, coverage, goalWeeks, longestPause, Period, PERIOD_LABELS, plannedRows, programSplit, setsByWeek, shortDate } from '@/lib/statsPage';
+import { addDays, coverage, goalWeeks, longestPauseSpan, Period, PERIOD_LABELS, plannedRows, programSplit, setsByWeek, shortDate } from '@/lib/statsPage';
 import SplitPie from './SplitPie';
 import { ChartCard, Empty, PairChart, Ratio, SectionHead, Tile, Tiles } from './StatsUi';
 
@@ -9,7 +9,7 @@ const RegularitySection = ({ data, today, period: chosen, onPeriod, onOpenSessio
   // Une seule semaine ne dit rien de la régularité.
   const period: Period = chosen === 'week' ? 'month' : chosen;
   const weeks = goalWeeks(data, period, today);
-  const pause = longestPause(data, period, today);
+  const pause = longestPauseSpan(data, period, today);
   // Part des répétitions prévues réellement faites, et écart avec la période d'avant.
   const planned = plannedRows(data.sessions, period, today, data.workoutTypes);
   const share = (p: { repsDone: number; repsPlanned: number }) => (p.repsPlanned ? Math.round((p.repsDone / p.repsPlanned) * 100) : null);
@@ -38,8 +38,8 @@ const RegularitySection = ({ data, today, period: chosen, onPeriod, onOpenSessio
             value={weeks?.total ? <Ratio className="text-primary" done={weeks.hit} goal={weeks.total} /> : '—'}
             progress={weeks?.total ? { done: weeks.hit, goal: weeks.total } : undefined}
             hint={weeks ? (period === 'all' ? 'depuis le début' : period === 'quarter' ? '13 dernières semaines' : '4 dernières semaines') : 'aucun objectif défini'} />
-          <Tile label="Plus longue pause" value={pause === null ? '—' : plural(pause, 'jour')}
-            hint={periodLabel} />
+          <Tile label="Plus longue pause" value={pause === null ? '—' : plural(pause.days, 'jour')}
+            hint={!pause?.from ? periodLabel : pause.from === pause.to ? `le ${shortDate(pause.from)}` : `du ${shortDate(pause.from)} au ${shortDate(pause.to!)}`} />
           <Tile label="Répétitions faites / prévues"
             value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}
             hint={reps === null ? 'pas encore de données comparables' : repsTrend}
