@@ -101,7 +101,9 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
         const best = done.length > 0 ? done.reduce((top, s) => (s.e1rm > top.e1rm ? s : top), done[0]) : undefined;
         const missed = working.length - done.length;
         const seriesCount = countRows(sets);
-        // Les meilleures séries (à égalité de 1RM estimé) : en vert dans la séance ouverte, comme « meilleure série » en haut de la fiche.
+        // Les meilleures séries de la séance (à égalité de 1RM estimé) : en gras. En vert seulement dans la séance
+        // du record, comme « meilleure série » en haut de la fiche : un record égalé n'est vert que la dernière fois.
+        const bestTone = `font-semibold ${date === recordDate ? 'text-success' : 'text-foreground'}`;
         const isBest = (s: HistoryEntry) => !s.failed && !!best && s.e1rm === best.e1rm;
         const toggle = () => setOpenDate(isOpen ? null : date);
 
@@ -213,7 +215,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
               <div className="flex cursor-pointer items-baseline gap-2 pb-2.5 text-xs text-muted-foreground" onClick={toggle}>
                 <span className="min-w-0 flex-1">
                   {seriesCount} série{seriesCount > 1 ? 's' : ''}
-                  {best && <> · meilleure <span className="font-mono font-semibold text-success">{pillLabel(best, bodyweightOptional)}</span></>}
+                  {best && <> · meilleure <span className={`font-mono ${bestTone}`}>{pillLabel(best, bodyweightOptional)}</span></>}
                   {missed > 0 && <span className="text-destructive"> · {missed} raté{missed > 1 ? 's' : ''}</span>}
                 </span>
                 {!sets.some(s => s.in531) && tonnage > 0 && (
@@ -242,7 +244,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
                     <p className="mb-1 text-[11px] font-semibold text-muted-foreground">Séries de travail</p>
                     {working.map((s, i) => (
                       <p key={i} className="flex justify-between py-0.5 font-mono text-sm">
-                        <span className={isBest(s) ? 'font-semibold text-success' : 'text-foreground'}>
+                        <span className={isBest(s) ? bestTone : 'text-foreground'}>
                           {setLabel(s, bodyweightOptional)}
                           {s.failed && <span className="ml-2 font-sans text-[11px] text-destructive">Raté</span>}
                         </span>
