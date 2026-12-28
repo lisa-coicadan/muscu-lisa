@@ -13,8 +13,9 @@ const handlers = (caches: unknown, fetcher: unknown, active: unknown = {}) => {
 const open = (fetcher: () => Promise<unknown>, saved: unknown = page('gardée'), url = 'https://exemple.test/', mode = 'navigate') => {
   const match = vi.fn(async () => saved);
   let answer: Promise<unknown> | undefined;
-  handlers({ match }, fetcher).fetch({ request: { mode, url, method: 'GET' }, respondWith: (r: Promise<unknown>) => { answer = r; } });
-  return { answer, match };
+  const waitUntil = vi.fn((_work: Promise<unknown>) => {});
+  handlers({ match }, fetcher).fetch({ request: { mode, url, method: 'GET' }, respondWith: (r: Promise<unknown>) => { answer = r; }, waitUntil });
+  return { answer, match, waitUntil };
 };
 const body = async (answer: Promise<unknown> | undefined) => ((await answer) as { body: string }).body;
 const never = () => new Promise<never>(() => {});
@@ -45,6 +46,30 @@ describe('ouverture de l’app sans réseau', () => {
     const { answer } = open(never);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await body(answer)).toBe('gardée');
+  });
+
+  it('la version en place y reste 3 secondes après l’ouverture d’une page : remplacée pile à cet instant, la page restait blanche', async () => {
+    const { answer, waitUntil } = open(never);
+    const free = vi.fn();
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    void waitUntil.mock.calls[0][0].then(free);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await body(answer)).toBe('gardée');
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(free).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(free).toHaveBeenCalled();
+  });
+
+  it('la demande trop lente est abandonnée quand la page gardée s’ouvre, jamais sans page gardée', async () => {
+    const signals: AbortSignal[] = [];
+    const slow = (_r?: unknown, init?: { signal: AbortSignal }) => { signals.push(init!.signal); return new Promise((r) => setTimeout(() => r(page('en ligne')), 6000)); };
+    open(slow);
+    const none = open(slow, null);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(signals.map((s) => s.aborted)).toEqual([true, false]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await body(none.answer)).toBe('en ligne');
   });
 
   it('serveur en panne : ouvre la page gardée', async () => {

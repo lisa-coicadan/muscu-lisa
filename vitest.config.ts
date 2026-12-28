@@ -16,9 +16,9 @@ export default defineConfig({
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/components/ui/**", "src/**/*.test.{ts,tsx}", "src/test/**"],
       reporter: ["text-summary"],
-      // Planchers : la part du code couverte ne doit pas baisser (mesurée à 66 / 81 / 49 %
-      // le 30/11/2026). À relever quand elle monte, jamais à abaisser sans son accord.
-      thresholds: { statements: 66, branches: 81, functions: 49, lines: 66 },
+      // Planchers : la part du code couverte ne doit pas baisser (mesurée à 94 / 90 / 81 %
+      // le 28/12/2026). À relever quand elle monte, jamais à abaisser sans son accord.
+      thresholds: { statements: 93, branches: 89, functions: 80, lines: 93 },
     },
   },
   resolve: {

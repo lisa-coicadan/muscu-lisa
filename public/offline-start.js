@@ -7,6 +7,9 @@ const NETWORK_WAIT_MS = 3000;
 // 1. L'installation attend que cette page ait fini (plus que NETWORK_WAIT_MS) avant de prendre la main.
 // 2. Les fichiers de la version précédente sont gardés une version de plus : sans eux, sa page resterait vide.
 const TAKEOVER_WAIT_MS = 5000;
+// 3. La version en place y reste le temps qu'une page finisse de s'ouvrir. Remplacée pile à cet instant, le navigateur
+//    peut ne jamais répondre à cette page, qui reste blanche jusqu'à la prochaine ouverture (reproduit le 28/12/2026).
+const OPENING_MS = 3000;
 const PREVIOUS = 'fichiers-version-precedente';
 
 const savedShell = () => caches.match(SHELL, { ignoreSearch: true });
@@ -35,8 +38,8 @@ self.addEventListener('install', (event) => {
 });
 
 // La page entière doit arriver dans le délai, pas seulement le début de la réponse.
-async function fromNetwork(request) {
-  const response = await fetch(request);
+async function fromNetwork(request, signal) {
+  const response = await fetch(request, { signal });
   if (response.status) await response.clone().text(); // status 0 : redirection, rendue telle quelle au navigateur
   return response;
 }
@@ -51,15 +54,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (event.request.mode !== 'navigate' || url.pathname !== '/') return;
-  const network = fromNetwork(event.request);
+  const stop = new AbortController();
+  const network = fromNetwork(event.request, stop.signal);
   network.catch(() => {}); // échec traité plus bas, ou arrivé après l'ouverture de la page gardée
-  event.respondWith((async () => {
+  const answer = (async () => {
     let timer;
     const late = new Promise((resolve) => { timer = setTimeout(resolve, NETWORK_WAIT_MS); });
     try {
       const response = await Promise.race([network, late]);
       if (response && !isBroken(response)) return response;
     } catch (e) { /* pas de réseau */ } finally { clearTimeout(timer); }
-    return (await savedShell().catch(() => undefined)) || network;
-  })());
+    const saved = await savedShell().catch(() => undefined);
+    // Demande devenue inutile : laissée en cours, elle ferait attendre la prochaine ouverture derrière elle.
+    if (saved) stop.abort();
+    return saved || network;
+  })();
+  event.respondWith(answer);
+  event.waitUntil(answer.catch(() => {}).then(() => new Promise((resolve) => setTimeout(resolve, OPENING_MS))));
 });

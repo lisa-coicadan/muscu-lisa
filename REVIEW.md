@@ -23,7 +23,7 @@ C'est toujours **Important**, même si le changement semble petit.
 - `SortableBlock.tsx` : vérifier Séance (`WorkoutTab`), Réglages (`SettingsPanel`) et l'assistant (`SetupWizard`).
 - Image de séance partagée (`SessionDetailView.tsx`) : transparence en `hsl(x / 0.12)`, jamais `hsla(x, 0.12)`.
 - Écran Séance : zones de clic d'au moins 44 px, aucun contrôle (Valider, poubelle…) supprimé pour gagner de la place.
-- Calculs (`src/lib/*.ts`) : chaque nouvelle règle a son test à côté ; aucun test affaibli sans l'accord de Lisa.
+- Calculs (`src/lib/*.ts`) : chaque nouvelle règle a son test à côté ; aucun test affaibli sans l'accord de Lisa (`node scripts/garde-tests.mjs` ; les accords notés dans `.github/accords-tests.json` doivent venir d'une vraie réponse d'elle). Une valeur attendue changée pour suivre le code, sans demande de Lisa, est Important.
 
 ## À ignorer
 
