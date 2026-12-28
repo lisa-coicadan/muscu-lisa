@@ -204,15 +204,14 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   const favorite = [...count].sort((a, b) => b[1] - a[1])[0];
 
   const recent = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS);
-  let last: string | undefined;
   let monthRecords = 0;
   for (const s of recent) {
-    const inMonth = s.date.startsWith(today.slice(0, 7));
-    if (last && !inMonth) continue;
-    const records = sessionPost(s, data).blocks?.flatMap((b) => b.items).filter((x) => x.record) ?? [];
-    if (inMonth) monthRecords += records.length;
-    if (!last && records[0]) last = `${records[0].name} · ${records[0].lines[0]}`;
+    if (!s.date.startsWith(today.slice(0, 7))) continue;
+    monthRecords += (sessionPost(s, data).blocks?.flatMap((b) => b.items) ?? []).filter((x) => x.record).length;
   }
+
+  const [newest] = lastRecords(data);
+  const last = newest && `${newest.name} · ${newest.line}`;
 
   // Progression : charge maxi d'aujourd'hui contre celle d'il y a 3 mois, sur le mouvement qui a le plus monté.
   const limit = new Date(`${today}T12:00:00`);
@@ -267,10 +266,28 @@ function sinceEqualled(record: FriendRecord, s: SessionLog, data: AppData): Frie
   return { ...record, line: setLines([{ ...now.latest.set, dropSetStage: undefined }])[0], date: now.latest.date };
 }
 
-/** Les trois derniers records, parmi les séances publiées. */
+/** Les séances anciennes dont un record vient d'être égalé dans une séance récente. */
+function equalledOrigins(recent: SessionLog[], older: SessionLog[]): SessionLog[] {
+  const reached = new Map<string, { value: number; session: SessionLog }>();
+  // De la plus ancienne à la plus récente : on garde la première fois où le record a été atteint.
+  for (const s of [...older].reverse()) for (const x of s.sets) {
+    if (!done(x) || !(x.weight > 0)) continue;
+    const key = comparisonKey(x), value = e1rm(x);
+    if (value > (reached.get(key)?.value ?? -Infinity)) reached.set(key, { value, session: s });
+  }
+  const origins = recent.flatMap((s) => s.sets.filter((x) => done(x) && x.weight > 0)).flatMap((x) => {
+    const r = reached.get(comparisonKey(x));
+    return r && r.value === e1rm(x) ? [r.session] : [];
+  });
+  return [...new Set(origins)];
+}
+
+/** Les trois derniers records, parmi les séances publiées et ceux qu'elles égalent. */
 export function lastRecords(data: AppData): FriendRecord[] {
   const out: FriendRecord[] = [];
-  for (const s of [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)) {
+  const sorted = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date));
+  const recent = sorted.slice(0, PUBLISHED_SESSIONS);
+  for (const s of [...recent, ...equalledOrigins(recent, sorted.slice(PUBLISHED_SESSIONS))]) {
     for (const x of sessionPost(s, data).blocks?.flatMap((b) => b.items) ?? []) {
       if (x.record) out.push(sinceEqualled({ id: `${s.id}:${x.name}`.slice(0, 200), name: x.name, line: x.best ?? x.lines[0], date: s.date }, s, data));
     }

@@ -36,6 +36,17 @@ describe('forcer la mise à jour', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('réseau coupé pendant la réinstallation : tout est refait à la prochaine ouverture, l’app reste utilisable hors ligne', async () => {
+    online();
+    const forced = forceUpdate();
+    await vi.waitFor(() => expect(listeners).toHaveLength(1));
+    worker.state = 'redundant';
+    listeners[0]();
+    expect(await forced).toBe(true);
+    expect(unregister).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('réinstallation impossible : recharge quand même', async () => {
     online();
     register.mockRejectedValueOnce(new Error('refusé'));

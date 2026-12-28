@@ -143,6 +143,13 @@ describe('programme, muscles et records', () => {
     expect(lastRecords(data({ sessions })).map((r) => [r.id, r.date])).toEqual([['b:Squat', '2026-12-10'], ['d:Rowing', '2026-11-04']]);
   });
 
+  it('record vieux de plus de 30 séances, égalé hier : il remonte dans les derniers records', () => {
+    const at = (i: number) => new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10);
+    const sessions = [session('a', at(0), [set('Squat', 50, 5)]), session('b', at(1), [set('Squat', 60, 5)]),
+      ...Array.from({ length: 40 }, (_, i) => session(`r${i}`, at(i + 2), [set('Rowing', 30, 5)])), session('z', at(42), [set('Squat', 60, 5)])];
+    expect(lastRecords(data({ sessions })).map((r) => [r.id, r.date])).toEqual([['b:Squat', at(42)]]);
+  });
+
   it('les trois derniers records, avec la série du record', () => {
     const sessions = [50, 55, 60, 65, 70].map((w, i) => session(`s${i}`, `2026-12-0${i + 1}`, [set('Squat', 40, 5), set('Squat', w, 5)]));
     expect(lastRecords(data({ sessions })).map((r) => [r.id, r.line, r.date])).toEqual([

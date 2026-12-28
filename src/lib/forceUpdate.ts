@@ -19,14 +19,14 @@ const INSTALL_TIMEOUT_MS = 20000;
 /** Réinstalle le service worker par-dessus l'ancien, sans jamais le désinscrire : l'iPhone oublierait alors
  *  l'abonnement aux notifications et l'app redemanderait de les activer après chaque mise à jour forcée.
  *  L'adresse unique oblige une installation complète, même si la version n'a pas changé. */
-async function reinstallWorker(): Promise<void> {
+async function reinstallWorker(): Promise<boolean> {
   const registration = await navigator.serviceWorker.register(`/sw.js?force=${Date.now()}`, { scope: '/' });
   const worker = registration.installing ?? registration.waiting;
-  if (!worker) return;
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, INSTALL_TIMEOUT_MS);
+  if (!worker) return false;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), INSTALL_TIMEOUT_MS);
     worker.addEventListener('statechange', () => {
-      if (worker.state === 'activated' || worker.state === 'redundant') { clearTimeout(timer); resolve(); }
+      if (worker.state === 'activated' || worker.state === 'redundant') { clearTimeout(timer); resolve(worker.state === 'activated'); }
     });
   });
 }
@@ -41,8 +41,12 @@ export async function forceUpdate(): Promise<boolean> {
       const names = await caches.keys();
       await Promise.all(names.map((n) => caches.delete(n)));
     }
-    if ('serviceWorker' in navigator) await reinstallWorker();
-  } catch { /* la page vient toujours du réseau : recharger suffit alors */
+    // Réseau coupé en route : la copie est vide et l'ancien service worker ne la referait pas. On le désinscrit
+    // alors, pour une installation complète à la prochaine ouverture (quitte à redemander les notifications).
+    if ('serviceWorker' in navigator && !(await reinstallWorker().catch(() => false))) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((r) => r.unregister()));
+    }
   } finally {
     window.location.reload();
   }

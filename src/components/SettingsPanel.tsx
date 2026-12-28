@@ -422,6 +422,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
         `entraînement) mais ne touche à aucune séance enregistrée.`,
       confirmLabel: 'Forcer la mise à jour',
       onConfirm: async () => {
+        toast({ title: 'Mise à jour en cours…', description: 'L’app se recharge toute seule dans quelques secondes.' });
         if (!(await forceUpdate())) toast({ title: 'Pas de réseau', description: 'Réessaie avec une connexion : rien n’a été effacé.', variant: 'destructive' });
       },
     });
