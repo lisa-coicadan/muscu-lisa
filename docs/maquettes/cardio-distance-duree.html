@@ -1,0 +1,39 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maquette : distance et durée</title>
+<style>
+:root{--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--sec:hsl(240 12% 15%);--bd:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 8% 62%);--blue:hsl(189 94% 55%);--ok:hsl(145 85% 50%)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;padding:20px 16px}
+main{display:flex;flex-wrap:wrap;gap:24px 20px;justify-content:center;align-items:flex-start}
+.col{width:100%;max-width:358px}.cap{font-size:14px;font-weight:600;margin:0 2px 8px;min-height:38px;display:flex;align-items:flex-end}
+.card{border:1px solid var(--bd);background:var(--card);border-radius:16px;padding:16px}
+h3{font-size:14px;margin:0}.sub,.leg,small{font-size:11px;color:var(--mut)}.sub{margin:2px 0 10px}
+svg{display:block;width:100%;touch-action:pan-y}svg text{font:9px 'Space Grotesk',-apple-system,sans-serif;fill:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 12px}.leg i{display:inline-block;width:8px;height:8px;border-radius:9px;margin-right:6px}.leg i.l{height:0;width:14px;border-radius:0;border-top:2px dashed var(--fg);vertical-align:3px}
+.read{background:var(--sec);border-radius:12px;padding:10px 12px;display:flex;gap:12px}.read>div{flex:1;min-width:0}.read>div+div{border-left:1px solid var(--bd);padding-left:12px;text-align:right}
+.read b{display:block;font-size:18px;line-height:1.25}.read small{display:block}.v{font-size:12px;font-weight:600;margin:10px 2px 0;line-height:1.4}
+</style><main></main><script>
+// Données inventées : [date, km, minutes]
+const RUNS=[['3 oct.',5,31],['8 oct.',5.2,32],['14 oct.',8,52],['19 oct.',5,30.4],['25 oct.',7.6,49.5],['31 oct.',5.4,33.2],['6 nov.',8.4,54.2],['12 nov.',5,29.6],['18 nov.',8.1,51],['24 nov.',4.8,29.3],['30 nov.',7.8,49.8],['7 déc.',5.1,29.8],['13 déc.',12,81],['19 déc.',8.2,50.8],['26 déc.',5.2,30.1]];
+const p=s=>`${Math.floor(Math.round(s)/60)}:${String(Math.round(s)%60).padStart(2,'0')}/km`,k=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1}),d=m=>m>=60?`${Math.floor(m/60)}h ${Math.round(m%60)}min`:`${Math.round(m)} min`;
+// Comparaison : les 5 dernières sorties d'avant, à 20 % près en distance ; il en faut 3.
+const judge=(R,i)=>{const near=R.slice(0,i).filter(r=>Math.abs(r[1]-R[i][1])<=R[i][1]*.2+1e-9).slice(-5);const pace=R[i][2]*60/R[i][1];if(near.length<3)return{pace,n:near.length};const ref=near.reduce((a,r)=>a+r[2],0)*60/near.reduce((a,r)=>a+r[1],0);return{pace,n:near.length,ref,gain:Math.round(ref)-Math.round(pace)}};
+function mount(cap,R,first,bars){const col=document.createElement('div');col.className='col';document.querySelector('main').append(col);
+const W=326,H=200,L=34,B=22,mx=Math.ceil(Math.max(...R.map(r=>r[1]))/2)*2+1,my=Math.ceil(Math.max(...R.map(r=>r[2]))/15)*15+5,X=v=>L+v/mx*(W-L-6),Y=v=>H-B-v/my*(H-B-8);
+const bw=(W-8)/Math.max(R.length,8),BX=i=>4+bw*(i+.5),top=Math.max(...R.map(q=>q[1])),BH=v=>v/top*(H-62);
+const draw=s=>{const J=R.map((_,i)=>judge(R,i)),j=J[s],r=R[s];let g='';
+for(let t=0;t<my;t+=15)g+=`<line x1="${L}" x2="${W-6}" y1="${Y(t)}" y2="${Y(t)}" stroke="hsl(240 8% 58%/.22)" stroke-dasharray="2 4"/><text x="${L-5}" y="${Y(t)+3}" text-anchor="end">${t}</text>`;
+for(let t=0;t<mx;t+=2)g+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle">${t}${t+2>=mx?' km':''}</text>`;
+g+=`<text x="${L+4}" y="9">min</text>`;
+if(j.ref){const a=r[1]*.8,b=Math.min(r[1]*1.2,mx);g+=`<line x1="${X(a)}" y1="${Y(a*j.ref/60)}" x2="${X(b)}" y2="${Y(b*j.ref/60)}" stroke="var(--fg)" stroke-width="2" stroke-dasharray="5 4"/>`}
+R.forEach((q,i)=>{const o=J[i],c=o.gain>0?'var(--ok)':'var(--blue)',a=i===s;g+=`<circle cx="${X(q[1])}" cy="${Y(q[2])}" r="${a?7:4.5}" fill="${a||!o.ref?'var(--card)':c}" stroke="${c}" stroke-width="2"/>`});
+if(bars){g='';R.forEach((q,i)=>{const o=J[i],c=o.gain>0?'var(--ok)':'var(--blue)',a=i===s,h=BH(q[1]),w=Math.min(bw*.7,14);g+=`<rect x="${BX(i)-w/2}" y="${H-34-h}" width="${w}" height="${h}" rx="4" fill="${c}" opacity="${a?1:.6}"/><text x="${BX(i)}" y="${H-38-h}" text-anchor="middle" style="fill:var(--fg);font-weight:${a?700:400}">${k(q[1])}</text><text x="${BX(i)}" y="${H-22}" text-anchor="middle" style="${a?'fill:var(--fg);font-weight:700':''}">${Math.round(q[2])}</text>`});g+=`<text x="4" y="${H-5}">${R[0][0]}</text><text x="${BX(R.length-1)+bw/2}" y="${H-5}" text-anchor="end">${R[R.length-1][0]}</text>`}
+const long=s>=3&&R.slice(0,s).every(q=>q[1]<r[1]);
+const v=j.ref?(j.gain>0?`<span style="color:var(--ok)">${j.gain} s/km plus vite que d’habitude sur cette distance</span>`:j.gain<0?`${-j.gain} s/km de plus que d’habitude sur cette distance`:'Même allure que d’habitude sur cette distance'):long?'Ta plus longue sortie jusque-là':`Pas encore de comparaison : ${j.n} sortie${j.n>1?'s':''} proche${j.n>1?'s':''} avant celle-ci, il en faut 3`;
+col.innerHTML=`<p class="cap">${cap}</p><section class="card"><h3>Distance et durée</h3><p class="sub">${bars?'Course à pied · en haut les km, en bas les minutes':'Course à pied · un point par sortie'}</p><svg viewBox="0 0 ${W} ${H}">${g}</svg>
+<div class="leg"><span><i style="background:var(--ok)"></i>Plus rapide que d’habitude</span><span><i style="background:var(--blue)"></i>Les autres</span>${bars?'':'<span><i style="border:2px solid var(--blue)"></i>Pas encore comparable</span><span><i class="l"></i>Ton allure habituelle</span>'}</div>
+<div class="read"><div><small>${r[0]}</small><b style="color:${j.gain>0?'var(--ok)':'var(--blue)'}">${p(j.pace)}</b><small>${k(r[1])} km en ${d(r[2])}</small></div><div><small>D’habitude</small><b>${j.ref?p(j.ref):'—'}</b><small>${j.ref?`${j.n} sorties de ${k(r[1]*.8)} à ${k(r[1]*1.2)} km`:'pas assez de sorties'}</small></div></div><p class="v">${v}</p></section>`;
+const svg=col.querySelector('svg');svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height,D=R.map((q,i)=>bars?Math.abs(BX(i)-x):Math.hypot(X(q[1])-x,Y(q[2])-y));draw(D.indexOf(Math.min(...D)))}};draw(first)}
+mount('A1. Une sortie plus rapide que d’habitude',RUNS,13,1);
+mount('A2. Plus long mais moins vite : pas de rouge',RUNS,12,1);
+mount('A3. Au début, trop peu de sorties',RUNS.slice(0,3),2,1);
+mount('B. L’autre version : un nuage de points',RUNS,13);
+</script></html>
