@@ -46,7 +46,7 @@ describe('Calendrier — volet d’un jour', () => {
 
   it('un jour qui a déjà un cardio permet d’enregistrer un autre cardio', () => {
     const update = show({ cardioSessions: [{ id: 'c', date: today, activityType: 'Vélo', durationMinutes: 30 }] });
-    click('Ajouter une séance');
+    click('Ajouter une autre séance ce jour');
     click('Cardio');
     // Aujourd'hui, avec déjà quelque chose d'enregistré : le cardio est enregistré, un « prévu » ne se verrait pas.
     set('Minutes', '20');

@@ -4,7 +4,7 @@ import { trackUsage } from '@/lib/usageLog';
 import SkippedWork from './SkippedWork';
 import FitLine from './FitLine';
 import { SupersetSeries, SupersetTitle } from './SupersetRecap';
-import { pairSupersets } from '@/lib/superset';
+import { makeSupersetId, pairSupersets, supersetRows } from '@/lib/superset';
 import SessionCardioLines from './SessionCardioLines';
 import SessionCardioSheet, { MACHINE_ICONS } from './SessionCardioSheet';
 import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio';
@@ -26,7 +26,7 @@ import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjust
 import { fairPair } from '@/lib/otherMachine';
 import { comparisonKey } from '@/lib/statsPage';
 import { isForceFocusExercise, ratesEachSet } from '@/lib/strengthStandards';
-import { Trash2, Share2, Plus, TrendingUp, TrendingDown, Minus, ChevronLeft, Pencil } from 'lucide-react';
+import { Trash2, Share2, Plus, TrendingUp, TrendingDown, Minus, ChevronLeft, ChevronDown, Pencil, Activity, Unlink2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatLoad } from '@/lib/formatLoad';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
@@ -37,7 +37,14 @@ import RpeSlider from './RpeSlider';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { formatRpe } from '@/lib/effort';
 import FeelingPicker from './FeelingPicker';
-import SessionNotes from './SessionNotes';
+import SessionNotes, { SavedNotes } from './SessionNotes';
+import CardChip from './CardChip';
+import { EquipmentChoices } from './EquipmentPicker';
+import FreeExerciseName from './FreeExerciseName';
+import { ExerciseTags, freeHistory } from '@/lib/freeHistory';
+import { EQUIPMENT_LABELS } from '@/lib/types';
+import { roundWeightSmart } from '@/lib/weightRounding';
+import { applyBarbellFirstStage, getRecommendedWarmupCount, getWarmupPercentages } from '@/lib/warmup';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import { useScrollLock } from '@/lib/useScrollLock';
 import LegacyDifficulty from './LegacyDifficulty';
@@ -102,6 +109,10 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // committing it, forcing a full select-all to overwrite instead of just deleting.
   const [editRepsDraft, setEditRepsDraft] = useState<Record<number, string>>({});
   const [editDuration, setEditDuration] = useState(0);
+  // Un seul exercice (ou superset) ouvert à la fois, comme pendant la séance.
+  const [openExercise, setOpenExercise] = useState<string | null>(null);
+  // La carte de recherche : 'new' pour un ajout, sinon l'exercice ajouté dont on change le nom.
+  const [naming, setNaming] = useState<string | null>(null);
   const [editCardio, setEditCardio] = useState<SessionCardio[]>([]);
   const [cardioSheet, setCardioSheet] = useState<'new' | SessionCardio | null>(null);
   const [editMood, setEditMood] = useState<FeelingRecord>({});
@@ -240,6 +251,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     // and then hitting "Annuler" would leave the change applied anyway.
     setEditSets(completedSets.map(s => ({ ...s })));
     setEditDuration(session.duration || 0);
+    setOpenExercise(completedSets[0]?.exerciseId ?? null);
+    setNaming(null);
     setEditCardio(session.cardio ?? []);
     setCardioSheet(null);
     setEditMood({ feeling: session.feeling, feelingReasons: session.feelingReasons });
@@ -363,40 +376,78 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     setEditSets(updated);
   };
 
-  const removeEditSet = (index: number) => setEditSets(prev => prev.filter((_, i) => i !== index));
-
-  const addEditSet = (exerciseId: string, exerciseName: string) => {
-    const existing = editSets.filter(s => s.exerciseId === exerciseId);
+  const withAddedSet = (list: SetLog[], exerciseId: string, exerciseName: string): SetLog[] => {
+    const existing = list.filter(s => s.exerciseId === exerciseId);
     const lastSet = existing[existing.length - 1];
-    let insertIndex = editSets.length;
-    for (let i = editSets.length - 1; i >= 0; i--) {
-      if (editSets[i].exerciseId === exerciseId) { insertIndex = i + 1; break; }
+    let insertIndex = list.length;
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].exerciseId === exerciseId) { insertIndex = i + 1; break; }
     }
     const newSet: SetLog = {
       exerciseId, exerciseName, setNumber: existing.length + 1,
       reps: lastSet?.reps || 10, weight: lastSet?.weight || 0, completed: true,
-      // Même autre machine que les séries voisines, sinon cette charge compterait comme l'habituelle.
-      ...(lastSet?.otherMachine !== undefined ? { otherMachine: lastSet.otherMachine, otherMachineGroup: lastSet.otherMachineGroup, equipment: lastSet.equipment, unilateral: lastSet.unilateral } : {}),
+      // Même matériel, même comptage et même superset que les séries voisines, sinon elle compterait à part.
+      ...(lastSet && {
+        equipment: lastSet.equipment, unilateral: lastSet.unilateral, timed: lastSet.timed, methodUsed: lastSet.methodUsed,
+        supersetGroupId: lastSet.supersetGroupId, supersetRole: lastSet.supersetRole,
+      }),
+      ...(lastSet?.otherMachine !== undefined ? { otherMachine: lastSet.otherMachine, otherMachineGroup: lastSet.otherMachineGroup } : {}),
     };
-    const updated = [...editSets];
+    const updated = [...list];
     updated.splice(insertIndex, 0, newSet);
-    setEditSets(updated);
+    return updated;
   };
+  const addEditSet = (exerciseId: string, exerciseName: string) => setEditSets(prev => withAddedSet(prev, exerciseId, exerciseName));
+  // Un tour de plus : une série pour chacun des deux exercices.
+  const addSupersetRound = (...sides: [string, SetLog[]][]) =>
+    setEditSets(prev => sides.reduce((list, [name, sets]) => withAddedSet(list, sets[0].exerciseId, name), prev));
 
-  const addNewExercise = () => {
-    const newId = `edit-${Date.now()}`;
-    setEditSets(prev => [...prev, {
-      exerciseId: newId, exerciseName: 'Nouvel exercice', setNumber: 1,
-      reps: 10, weight: 0, completed: true,
-    }]);
-  };
-
-  const updateEditExerciseName = (exerciseId: string, name: string) => {
-    setEditSets(prev => prev.map(s => s.exerciseId === exerciseId ? { ...s, exerciseName: name, otherMachine: undefined, equipmentUnknown: undefined } : s));
-  };
+  // Même échauffement qu'en séance : la montée complète la première fois, puis un palier de plus.
+  const addWarmup = (exerciseId: string) => setEditSets(prev => {
+    const own = prev.filter(s => s.exerciseId === exerciseId);
+    const warmups = own.filter(s => s.isWarmup);
+    const work = own.find(s => !s.isWarmup);
+    const base = warmups[warmups.length - 1] ?? work;
+    if (!base) return prev;
+    const stage = (weight: number, i: number): SetLog => ({
+      exerciseId, exerciseName: base.exerciseName, setNumber: i + 1, reps: base.reps || 5, weight, completed: true, isWarmup: true,
+      equipment: base.equipment, unilateral: base.unilateral, methodUsed: base.methodUsed,
+      supersetGroupId: base.supersetGroupId, supersetRole: base.supersetRole,
+      ...(base.otherMachine !== undefined ? { otherMachine: base.otherMachine, otherMachineGroup: base.otherMachineGroup } : {}),
+    });
+    if (warmups.length) {
+      const at = prev.lastIndexOf(base) + 1;
+      return [...prev.slice(0, at), stage(base.weight, warmups.length), ...prev.slice(at)];
+    }
+    const rounded = getWarmupPercentages(getRecommendedWarmupCount(base.weight)).map(p => roundWeightSmart(base.weight * p));
+    const barbell = base.equipment === 'barre' || /barre/i.test(base.exerciseName);
+    const at = prev.indexOf(own[0]);
+    return [...prev.slice(0, at), ...(barbell ? applyBarbellFirstStage(rounded) : rounded).map(stage), ...prev.slice(at)];
+  });
 
   const removeExercise = (exerciseId: string) => {
-    setEditSets(prev => prev.filter(s => s.exerciseId !== exerciseId));
+    setEditSets(prev => {
+      // Le partenaire d'un superset redevient un exercice seul.
+      const group = prev.find(s => s.exerciseId === exerciseId)?.supersetGroupId;
+      return prev.filter(s => s.exerciseId !== exerciseId)
+        .map(s => (group && s.supersetGroupId === group ? { ...s, supersetGroupId: undefined, supersetRole: undefined } : s));
+    });
+  };
+
+  // Choisi par la recherche, comme en séance : un ajout reprend les séries de la dernière fois.
+  const pickExercise = ({ exerciseName, equipment, unilateral }: ExerciseTags) => {
+    if (naming && naming !== 'new') {
+      setEditSets(prev => prev.map(s => s.exerciseId === naming ? { ...s, exerciseName, equipment, unilateral, otherMachine: undefined, equipmentUnknown: undefined } : s));
+    } else {
+      const exerciseId = `edit-${Date.now()}`;
+      const last = freeHistory(earlierSessions, data.workoutTypes, { exerciseName, equipment, unilateral });
+      setEditSets(prev => [...prev, ...(last?.weights ?? [0]).map((weight, i): SetLog => ({
+        exerciseId, exerciseName, setNumber: i + 1, reps: last?.reps[i] || (last?.timed ? 30 : 10), weight, completed: true,
+        timed: last?.timed || undefined, equipment, unilateral,
+      }))]);
+      setOpenExercise(exerciseId);
+    }
+    setNaming(null);
   };
 
   // --- Share as image (même image que le bouton de fin de séance) ---
@@ -413,8 +464,15 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     const patchExercise = (exerciseId: string, patch: Partial<SetLog>, onlyWorking = false) =>
       setEditSets(prev => prev.map(st => st.exerciseId === exerciseId && !(onlyWorking && st.isWarmup) ? { ...st, ...patch } : st));
     const pairExercises = (a: string, b: string) => {
-      const gid = `ss-${Date.now()}`;
-      setEditSets(prev => prev.map(st => st.exerciseId === a ? { ...st, supersetGroupId: gid, supersetRole: 'A' as const } : st.exerciseId === b ? { ...st, supersetGroupId: gid, supersetRole: 'B' as const } : st));
+      const gid = makeSupersetId();
+      // Les deux exercices deviennent voisins : c'est ainsi que le récap reconnaît un superset.
+      setEditSets(prev => {
+        const second = prev.filter(st => st.exerciseId === b).map(st => ({ ...st, supersetGroupId: gid, supersetRole: 'B' as const }));
+        const rest = prev.filter(st => st.exerciseId !== b).map(st => st.exerciseId === a ? { ...st, supersetGroupId: gid, supersetRole: 'A' as const } : st);
+        const at = rest.reduce((last, st, k) => (st.exerciseId === a ? k : last), -1) + 1;
+        return [...rest.slice(0, at), ...second, ...rest.slice(at)];
+      });
+      setOpenExercise(a);
     };
     const unpairGroup = (gid: string) =>
       setEditSets(prev => prev.map(st => st.supersetGroupId === gid ? { ...st, supersetGroupId: undefined, supersetRole: undefined } : st));
@@ -436,6 +494,250 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       const working = sets.filter(x => !x.isWarmup);
       setMethodDlg({ exerciseId, name, method, filled: known?.type === kind, sets: working.length, reps: working[0]?.reps ?? 0 });
     };
+    const addButton = 'flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium leading-tight transition-transform active:scale-95';
+    // La carte du dessus se replie en même temps : on garde celle qu'on vient de toucher sous les yeux.
+    const openCard = (id: string, row: HTMLElement) => {
+      const place = row.parentElement, at = place ? [...place.children].indexOf(row) : -1;
+      setOpenExercise(id);
+      requestAnimationFrame(() => place?.children[at]?.scrollIntoView?.({ block: 'start' }));
+    };
+    const seriesText = (sets: SetLog[]) => {
+      const work = sets.filter(x => !x.isWarmup && !x.dropSetStage);
+      const same = work.every(x => x.reps === work[0].reps);
+      return work.length && same && !work[0].timed ? `${work.length} × ${work[0].reps}` : `${work.length} série${work.length > 1 ? 's' : ''}`;
+    };
+    const nameCard = (initial: string) => (
+      <FreeExerciseName
+        title={initial ? 'Changer d’exercice' : 'Exercice'}
+        initial={initial}
+        sessions={earlierSessions}
+        workoutTypes={data.workoutTypes}
+        autoFocus
+        onPick={pickExercise}
+        onCancel={initial ? () => setNaming(null) : undefined}
+        onRemove={initial ? undefined : () => setNaming(null)}
+      />
+    );
+    const methodNowOf = (sets: SetLog[]) => editMethods[sets[0].exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none');
+
+    // Le nom : un exercice ajouté ici peut encore en changer, les autres gardent le leur.
+    const renderName = (name: string, sets: SetLog[], className: string) => sets[0].exerciseId.startsWith('edit-') ? (
+      <button type="button" onClick={() => setNaming(sets[0].exerciseId)} aria-label={`Changer le nom de ${name}`} className={`flex min-h-11 min-w-0 items-center gap-1.5 font-bold text-foreground ${className}`}>
+        <span className="line-clamp-2">{name}</span><Pencil size={12} className="shrink-0 text-muted-foreground" />
+      </button>
+    ) : <h4 className={`min-w-0 ${className}`}>{name}</h4>;
+
+    const renderMenu = (name: string, sets: SetLog[]) => {
+      const exerciseId = sets[0].exerciseId;
+      const working = sets.filter(s => !s.isWarmup);
+      const methodNow = methodNowOf(sets);
+      const hasMethod = methodNow !== 'none';
+      const groupId = sets[0].supersetGroupId;
+      const partners = editGrouped
+        .filter(([, ss]) => ss[0].exerciseId !== exerciseId && !ss[0].supersetGroupId && methodNowOf(ss) === 'none')
+        .map(([n, ss]) => ({ id: ss[0].exerciseId, name: n }));
+      return (
+        <EditExerciseMenu
+          name={name}
+          equipment={sets[0].equipment}
+          unilateral={working.length > 0 && working.every(s => s.unilateral)}
+          dropset={working.some(s => s.dropSetStage)}
+          timed={working.some(s => s.timed)}
+          maxReps={working.length > 0 && working.every(s => s.amrap)}
+          method={hasMethod ? methodNow as MethodKind : undefined}
+          inSuperset={!!groupId}
+          partners={partners}
+          showMethods={!simple && !exerciseId.startsWith('edit-')}
+          onEquipment={v => patchExercise(exerciseId, { equipment: v, otherMachine: undefined })}
+          onFlag={(flag, on) => {
+            if (flag === 'unilateral') patchExercise(exerciseId, { unilateral: on || undefined }, true);
+            else if (flag === 'dropset') patchExercise(exerciseId, { dropSetStage: on ? 1 : undefined }, true);
+            else patchExercise(exerciseId, { timed: on || undefined, amrap: undefined }, true);
+          }}
+          onMaxReps={on => patchExercise(exerciseId, { amrap: on || undefined }, true)}
+          onMethod={m => {
+            if (!m) {
+              setEditMethods(prev => ({ ...prev, [exerciseId]: 'none' }));
+              setEditMethodSettings(prev => { const next = { ...prev }; delete next[exerciseId]; return next; });
+            } else openMethodDialog(exerciseId, name, m, sets);
+          }}
+          onPair={partnerId => pairExercises(exerciseId, partnerId)}
+          onUnpair={() => groupId && unpairGroup(groupId)}
+          onRemove={() => removeExercise(exerciseId)}
+        />
+      );
+    };
+
+    const renderEquipment = (name: string, sets: SetLog[]) => {
+      const { exerciseId, equipment, otherMachine } = sets[0];
+      const text = otherMachine ? otherMachineLabel(sets[0]) : equipment ? EQUIPMENT_LABELS[equipment] : 'Matériel';
+      return (
+        <Popover>
+          <PopoverTrigger asChild>
+            <CardChip aria-label={equipment || otherMachine ? `Matériel de ${name} : ${text}, modifier` : `Matériel de ${name}, choisir`}>
+              <span className="truncate">{text}</span><ChevronDown size={12} aria-hidden="true" />
+            </CardChip>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-56 p-1" onOpenAutoFocus={ev => ev.preventDefault()}>
+            <EquipmentChoices value={equipment} onChange={v => patchExercise(exerciseId, { equipment: v, otherMachine: undefined })} />
+          </PopoverContent>
+        </Popover>
+      );
+    };
+
+    const renderEffort = (name: string, sets: SetLog[], className: string, named = false) => simple || ratesEachSet(name, data.forceExercises) ? null : (
+      <div key={sets[0].exerciseId} className={className}>
+        {named && <p className="truncate text-xs text-muted-foreground">{name}</p>}
+        <RpeSlider
+          value={editExerciseDifficulty[sets[0].exerciseId]}
+          onChange={rpe => setEditExerciseDifficulty(prev => ({ ...prev, [sets[0].exerciseId]: rpe }))}
+          label={`RPE, ${name}`}
+          className="py-1"
+        />
+      </div>
+    );
+
+    // Les morceaux d'une série : les mêmes dans une carte simple et dans une colonne de superset.
+    const setParts = (s: SetLog, name: string, n: number) => {
+      const gi = editSets.indexOf(s);
+      const tone = s.rpe !== undefined ? RPE_TONE_COLOR[rpeTone(s.rpe)] : undefined;
+      return {
+        weight: (
+          <input
+            type="text"
+            inputMode="decimal"
+            value={editWeightDraft[gi] ?? s.weight}
+            aria-label={`Poids série ${n}, ${name}`}
+            onChange={e => updateEditSet(gi, 'weight', e.target.value)}
+            onFocus={e => e.target.select()}
+            onBlur={e => finalizeEditWeightOnBlur(gi, e.target.value)}
+            placeholder="kg"
+          />
+        ),
+        reps: (
+          <input
+            type="number"
+            style={{ width: 46 }}
+            value={editRepsDraft[gi] ?? (s.failed ? s.reps : (s.reps || ''))}
+            aria-label={`${s.timed ? 'Secondes' : 'Répétitions'} série ${n}, ${name}`}
+            onChange={e => updateEditSet(gi, 'reps', e.target.value)}
+            onFocus={e => e.target.select()}
+            onBlur={e => finalizeEditRepsOnBlur(gi, e.target.value)}
+            placeholder={s.timed ? 'sec' : 'reps'}
+          />
+        ),
+        rpe: !simple && ratesEachSet(name, data.forceExercises) && !s.isWarmup && (
+          <Popover>
+            <PopoverTrigger
+              className="min-h-11 min-w-11 whitespace-nowrap rounded-lg text-xs font-semibold active:scale-95"
+              style={{ color: tone ?? 'hsl(var(--muted-foreground))' }}
+              aria-label={`RPE série ${n}, ${name}`}
+            >
+              RPE {s.rpe !== undefined ? formatRpe(s.rpe) : '–'}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-3" onOpenAutoFocus={ev => ev.preventDefault()}>
+              <RpeSlider value={s.rpe} onChange={rpe => updateEditSetTags(gi, { rpe })} label={`Curseur RPE série ${n}, ${name}`} />
+            </PopoverContent>
+          </Popover>
+        ),
+        trash: (
+          <button onClick={() => leaveSet(s)} className="x active:text-destructive" aria-label={`Supprimer la série ${n}, ${name}`}>
+            <Trash2 size={18} />
+          </button>
+        ),
+        failed: s.failed && (
+          <p className="mt-1 text-[11px] text-destructive">
+            Échec{getPlannedReps(s) !== undefined ? ` · moins de ${getPlannedReps(s)} rep${getPlannedReps(s)! > 1 ? 's' : ''}` : ''}
+          </p>
+        ),
+      };
+    };
+
+    const renderSingleCard = ([name, sets]: [string, SetLog[]]) => {
+      const exerciseId = sets[0].exerciseId;
+      const methodNow = methodNowOf(sets);
+      const methodLabel = methodNow === '531' ? '5/3/1' : methodNow === 'cluster' ? 'Cluster' : methodNow === 'emom' ? 'EMOM' : '';
+      return (
+        <>
+          <div className="flex items-center gap-1">
+            {renderName(name, sets, 'flex-1 text-left')}
+            {methodLabel && <span className="text-sm font-semibold text-[#ff1fa9]">{methodLabel}</span>}
+            {renderMenu(name, sets)}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CardChip onClick={() => addWarmup(exerciseId)}><Plus size={12} className="text-accent-blue" aria-hidden /> Échauffement</CardChip>
+            {renderEquipment(name, sets)}
+          </div>
+          {renderEffort(name, sets, 'mt-1')}
+          {sets.map((s, i) => {
+            const part = setParts(s, name, i + 1);
+            return (
+              <div key={editSets.indexOf(s)} className={leavingSets.includes(s) ? 'row-leaving' : ''}>
+                <div className="pj-eset">
+                  <span className="s">{s.isWarmup ? 'É' : `S${sets.slice(0, i + 1).filter(x => !x.isWarmup).length}`}</span>
+                  {part.weight}<small>kg ×</small>{part.reps}<small>{repsUnit(s)}</small>
+                  <span className="ml-auto" />
+                  {part.rpe}{part.trash}
+                </div>
+                {part.failed && <div className="pl-10">{part.failed}</div>}
+              </div>
+            );
+          })}
+          <button onClick={() => addEditSet(exerciseId, name)} className="pj-more"><Plus size={14} /> Ajouter une série</button>
+        </>
+      );
+    };
+
+    // Superset : une seule carte, les deux exercices côte à côte, une ligne par tour.
+    const renderSupersetCard = (a: [string, SetLog[]], b: [string, SetLog[]]) => {
+      const sides = [a, b];
+      const rows = supersetRows(a[1], b[1]);
+      return (
+        <>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground">Superset</p>
+            <CardChip onClick={() => unpairGroup(a[1][0].supersetGroupId!)} aria-label={`Délier le superset ${a[0]} + ${b[0]}`}>
+              <Unlink2 size={14} className="text-accent-blue" aria-hidden /> Délier
+            </CardChip>
+          </div>
+          <div className="grid grid-cols-2">
+            {sides.map(([name, sets], column) => (
+              <div key={sets[0].exerciseId} role="group" aria-label={name} className={`flex min-w-0 flex-col items-center px-1 text-center ${column ? 'border-l border-border' : ''}`}>
+                {renderName(name, sets, 'flex min-h-11 items-center justify-center !text-sm leading-tight')}
+                <div className="flex max-w-full items-center">{renderEquipment(name, sets)}{renderMenu(name, sets)}</div>
+              </div>
+            ))}
+          </div>
+          {rows.map((row, r) => (
+            <div key={r} className="mt-1.5 rounded-xl bg-white/[0.04] pt-1.5">
+              <p className="px-3 text-[11px] font-semibold text-muted-foreground">{row.label}</p>
+              <div className="grid grid-cols-2">
+                {[row.a, row.b].map((s, column) => {
+                  const [name, sets] = sides[column];
+                  const part = s && setParts(s, name, sets.indexOf(s) + 1);
+                  return (
+                    <div key={column} className={`min-w-0 px-1 ${column ? 'border-l border-border' : ''}`}>
+                      {part ? (
+                        <div className={leavingSets.includes(s!) ? 'row-leaving' : ''}>
+                          <div className="pj-eset !mt-0 justify-center !gap-1 !bg-transparent !p-0">{part.weight}<small>×</small>{part.reps}<small className="text-[10px]">{repsUnit(s!)}</small></div>
+                          <div className="pj-eset !mt-0 justify-center !bg-transparent !p-0">{part.rpe}{part.trash}</div>
+                          {part.failed && <div className="pb-1.5 text-center">{part.failed}</div>}
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => addEditSet(sets[0].exerciseId, name)} aria-label={`Ajouter une série à ${name}`} className="grid min-h-11 w-full place-items-center text-accent-blue"><Plus size={16} /></button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          {sides.map(([name, sets]) => renderEffort(name, sets, 'mt-2', true))}
+          <button onClick={() => addSupersetRound(a, b)} className="pj-more"><Plus size={14} /> Ajouter une série</button>
+        </>
+      );
+    };
+
     return (
       <>
       <SwipeBackScreen
@@ -476,135 +778,29 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
 
         <div className="pj-sec">Exercices</div>
-        {editGrouped.map(([name, sets]) => {
-          const exerciseId = sets[0].exerciseId;
-          const isTemp = exerciseId.startsWith('edit-');
-          const globalIndices = sets.map(s => editSets.indexOf(s));
-          const working = sets.filter(s => !s.isWarmup);
-          const methodNow = editMethods[exerciseId] ?? (resolveMethod(sets[0])?.type ?? 'none');
-          const hasMethod = methodNow !== 'none';
-          const methodLabel = methodNow === '531' ? '5/3/1' : methodNow === 'cluster' ? 'Cluster' : methodNow === 'emom' ? 'EMOM' : '';
-          const groupId = sets[0].supersetGroupId;
-          const partners = editGrouped
-            .filter(([n, ss]) => ss[0].exerciseId !== exerciseId && !ss[0].supersetGroupId && (editMethods[ss[0].exerciseId] ?? resolveMethod(ss[0])?.type ?? 'none') === 'none')
-            .map(([n, ss]) => ({ id: ss[0].exerciseId, name: n }));
-          const perSetRpe = !simple && ratesEachSet(name, data.forceExercises);
-          return (
-            <div key={exerciseId} className="pj-exo">
-              <div className="flex items-center gap-1">
-                {isTemp ? (
-                  <input
-                    value={name}
-                    onChange={e => updateEditExerciseName(exerciseId, e.target.value)}
-                    className="bg-transparent text-foreground font-bold outline-none flex-1 text-base min-h-[44px] min-w-0"
-                    placeholder="Nom de l'exercice"
-                  />
-                ) : (
-                  <h4 className="flex-1 min-w-0">{name}</h4>
-                )}
-                {hasMethod && <span className="text-sm font-semibold text-[#ff1fa9]">{methodLabel}</span>}
-                <EditExerciseMenu
-                  name={name}
-                  equipment={sets[0].equipment}
-                  unilateral={working.length > 0 && working.every(s => s.unilateral)}
-                  dropset={working.some(s => s.dropSetStage)}
-                  timed={working.some(s => s.timed)}
-                  maxReps={working.length > 0 && working.every(s => s.amrap)}
-                  method={hasMethod ? methodNow as MethodKind : undefined}
-                  inSuperset={!!groupId}
-                  partners={partners}
-                  showMethods={!simple && !isTemp}
-                  onEquipment={v => patchExercise(exerciseId, { equipment: v, otherMachine: undefined })}
-                  onFlag={(flag, on) => {
-                    if (flag === 'unilateral') patchExercise(exerciseId, { unilateral: on || undefined }, true);
-                    else if (flag === 'dropset') patchExercise(exerciseId, { dropSetStage: on ? 1 : undefined }, true);
-                    else patchExercise(exerciseId, { timed: on || undefined, amrap: undefined }, true);
-                  }}
-                  onMaxReps={on => patchExercise(exerciseId, { amrap: on || undefined }, true)}
-                  onMethod={m => {
-                    if (!m) {
-                      setEditMethods(prev => ({ ...prev, [exerciseId]: 'none' }));
-                      setEditMethodSettings(prev => { const next = { ...prev }; delete next[exerciseId]; return next; });
-                    } else openMethodDialog(exerciseId, name, m, sets);
-                  }}
-                  onPair={partnerId => pairExercises(exerciseId, partnerId)}
-                  onUnpair={() => groupId && unpairGroup(groupId)}
-                  onRemove={() => removeExercise(exerciseId)}
-                />
-              </div>
-              {simple || perSetRpe ? null : (
-                <RpeSlider
-                  value={editExerciseDifficulty[exerciseId]}
-                  onChange={rpe => setEditExerciseDifficulty(prev => ({ ...prev, [exerciseId]: rpe }))}
-                  label={`RPE, ${name}`}
-                  className="mt-1 py-1"
-                />
-              )}
-              {sets.map((s, localIdx) => {
-                const gi = globalIndices[localIdx];
-                const tone = s.rpe !== undefined ? RPE_TONE_COLOR[rpeTone(s.rpe)] : undefined;
-                return (
-                  <div key={gi} className={leavingSets.includes(s) ? 'row-leaving' : ''}>
-                    <div className="pj-eset">
-                      <span className="s">{s.isWarmup ? 'É' : `S${localIdx + 1}`}</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={editWeightDraft[gi] ?? s.weight}
-                        aria-label={`Poids série ${localIdx + 1}, ${name}`}
-                        onChange={e => updateEditSet(gi, 'weight', e.target.value)}
-                        onFocus={e => e.target.select()}
-                        onBlur={e => finalizeEditWeightOnBlur(gi, e.target.value)}
-                        placeholder="kg"
-                      />
-                      <small>kg ×</small>
-                      <input
-                        type="number"
-                        style={{ width: 52 }}
-                        value={editRepsDraft[gi] ?? (s.failed ? s.reps : (s.reps || ''))}
-                        aria-label={`${s.timed ? 'Secondes' : 'Répétitions'} série ${localIdx + 1}, ${name}`}
-                        onChange={e => updateEditSet(gi, 'reps', e.target.value)}
-                        onFocus={e => e.target.select()}
-                        onBlur={e => finalizeEditRepsOnBlur(gi, e.target.value)}
-                        placeholder={s.timed ? 'sec' : 'reps'}
-                      />
-                      <small>{repsUnit(s)}</small>
-                      <span className="ml-auto" />
-                      {perSetRpe && !s.isWarmup && (
-                        <Popover>
-                          <PopoverTrigger
-                            className="min-h-11 min-w-11 rounded-lg px-2 text-xs font-semibold active:scale-95"
-                            style={{ color: tone ?? 'hsl(var(--muted-foreground))' }}
-                            aria-label={`RPE série ${localIdx + 1}, ${name}`}
-                          >
-                            RPE {s.rpe !== undefined ? formatRpe(s.rpe) : '—'}
-                          </PopoverTrigger>
-                          <PopoverContent align="end" className="w-64 p-3" onOpenAutoFocus={ev => ev.preventDefault()}>
-                            <RpeSlider value={s.rpe} onChange={rpe => updateEditSetTags(gi, { rpe })} label={`Curseur RPE série ${localIdx + 1}, ${name}`} />
-                          </PopoverContent>
-                        </Popover>
-                      )}
-                      <button onClick={() => leaveSet(s)} className="x" style={{ color: 'hsl(var(--destructive))' }} aria-label={`Supprimer la série ${localIdx + 1}, ${name}`}>
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                    {s.failed && (
-                      <p className="text-[11px] text-destructive mt-1 pl-10">
-                        Échec{getPlannedReps(s) !== undefined ? ` · moins de ${getPlannedReps(s)} rep${getPlannedReps(s)! > 1 ? 's' : ''}` : ''}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-              <button onClick={() => addEditSet(exerciseId, name)} className="pj-more">
-                <Plus size={14} /> Ajouter une série
+        {pairSupersets(editGrouped).map(pair => {
+          const ids = pair.map(([, sets]) => sets[0].exerciseId);
+          const label = pair.map(([name]) => name).join(' + ');
+          const isOpen = ids.includes(openExercise ?? '');
+          if (naming && ids.includes(naming)) return <div key={ids[0]} className="mb-2.5">{nameCard(pair.find(([, sets]) => sets[0].exerciseId === naming)![0])}</div>;
+          if (!isOpen) {
+            return (
+              <button key={ids[0]} type="button" aria-expanded={false} aria-label={`Ouvrir ${label}`} onClick={e => openCard(ids[0], e.currentTarget)}
+                className="pj-exo flex min-h-[52px] w-full scroll-mt-14 items-center gap-3 !py-2 text-left">
+                <span className="line-clamp-2 min-w-0 flex-1 font-bold text-foreground">{label}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{pair.length > 1 ? 'superset · ' : ''}{seriesText(pair[0][1])}</span>
+                <ChevronDown size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
+            );
+          }
+          return (
+            <div key={ids[0]} className="pj-exo scroll-mt-14" role="group" aria-label={label}>
+              {pair.length > 1 ? renderSupersetCard(pair[0], pair[1]) : renderSingleCard(pair[0])}
             </div>
           );
         })}
-        <button onClick={addNewExercise} className="pj-add"><Plus size={16} /> Ajouter un exercice</button>
-
-        <div className="pj-sec">Cardio en fin de séance</div>
+        {naming === 'new' && <div className="mb-2.5">{nameCard('')}</div>}
+        {editCardio.length > 0 && <div className="pj-sec">Cardio en fin de séance</div>}
         {editCardio.map(c => {
           const Icon = MACHINE_ICONS[c.machine] ?? MACHINE_ICONS.Autre;
           return (
@@ -615,11 +811,18 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
                 <span className="block text-xs text-muted-foreground">{[formatCardioDuration(c.durationMinutes), cardioDetail(c)].filter(Boolean).join(' · ')}</span>
               </button>
               <button type="button" onClick={() => setEditCardio(prev => prev.filter(x => x.id !== c.id))} aria-label={`Retirer ${machineLabel(c)}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center text-destructive"><Trash2 size={18} /></button>
+                className="flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground active:text-destructive"><Trash2 size={18} /></button>
             </div>
           );
         })}
-        <button onClick={() => setCardioSheet('new')} className="pj-add"><Plus size={16} /> Ajouter du cardio</button>
+        <div className="mt-1 grid grid-cols-2 gap-2">
+          <button onClick={() => setNaming('new')} className={`btn-secondary-outline ${addButton}`}>
+            <Plus size={16} className="shrink-0" aria-hidden /> Ajouter un exercice
+          </button>
+          <button onClick={() => setCardioSheet('new')} className={`btn-secondary-outline ${addButton}`} aria-label={editCardio.length ? 'Ajouter un autre cardio' : undefined}>
+            <Activity size={16} className="shrink-0" aria-hidden /> {editCardio.length ? 'Autre cardio' : 'Finir par du cardio'}
+          </button>
+        </div>
 
         <div className="pj-sec">Pour finir</div>
         <div className="pj-info" style={{ display: 'block' }}>
@@ -856,7 +1059,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
 
       <SkippedWork session={session} />
 
-      {(feelingText || session.notes) && <div className="pj-sec">Pour finir</div>}
+      {(feelingText || session.notes || (sharing && session.friendCaption)) && <div className="pj-sec">Pour finir</div>}
       {feelingText && (
         <div className="pj-info">
           <span className="text-muted-foreground">Forme</span>
@@ -866,7 +1069,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           </div>
         </div>
       )}
-      {session.notes && <div className="pj-note"><p className="text-xs text-muted-foreground mb-1">Notes</p>{session.notes}</div>}
+      <SavedNotes caption={sharing ? session.friendCaption : undefined} notes={session.notes} />
 
       <button onClick={enterEditMode} className="pj-btn pj-blue" aria-label="Modifier la séance"><Pencil size={18} /> Modifier</button>
       {onAddAnother && (

@@ -13,7 +13,7 @@ const edit = (difficulty?: number) => {
   const data = { ...DEFAULT_APP_DATA, cardioSessions: [cardio(difficulty)] } as AppData;
   render(<CalendarTab data={data} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateCardioSession={onUpdateCardioSession} onUpdateData={vi.fn()} />);
   click(/aujourd'hui/i);
-  fireEvent.click(screen.getByText('Vélo').closest('button')!);
+  click('Modifier la séance');
   return onUpdateCardioSession;
 };
 
@@ -40,6 +40,7 @@ describe('cardio — corriger à la main l’ancienne note de difficulté', () =
     const save = edit(8);
     click('Retirer l’ancienne note');
     click('Annuler');
+    click('Quitter sans enregistrer');
     expect(save).not.toHaveBeenCalled();
   });
 

@@ -23,4 +23,12 @@ const SessionNotes = ({ idPrefix, caption, onCaptionChange, notes, onNotesChange
   </>
 );
 
+/** Les deux mêmes textes, relus dans le récap d'une séance enregistrée. */
+export const SavedNotes = ({ caption, notes }: { caption?: string; notes?: string }) => (
+  <>
+    {caption && <div className="pj-note mb-2 border border-accent-blue/30"><p className="mb-1 text-xs text-accent-blue">Légende pour les amis</p>{caption}</div>}
+    {notes && <div className="pj-note"><p className="mb-1 text-xs text-muted-foreground">Ma note · pour moi seulement</p>{notes}</div>}
+  </>
+);
+
 export default SessionNotes;

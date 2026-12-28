@@ -52,7 +52,7 @@ describe('Page du jour', () => {
 
   it('que du cardio : durée, distance et allure, sans tonnage ni nombre de séances', () => {
     showCal({ cardioSessions: [{ id: 'c', date: today, activityType: 'Natation', durationMinutes: 30, distanceKm: 1 }] });
-    expect(screen.getByText('Durée totale').nextSibling).toHaveTextContent('30 min');
+    expect(screen.getByText('Durée').nextSibling).toHaveTextContent('30 min');
     expect(screen.getByText('Distance').nextSibling).toHaveTextContent('1000 m');
     expect(screen.getByText('Allure').nextSibling).toHaveTextContent('3min00/100 m');
     expect(screen.queryByText('Tonnage musculation')).toBeNull();

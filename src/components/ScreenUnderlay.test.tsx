@@ -46,7 +46,7 @@ describe('Page précédente visible pendant le glissement', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   const openDay = () => {
-    render(<CalendarTab data={{ ...data, cardioSessions: [loggedOn15] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    render(<CalendarTab data={{ ...data, cardioSessions: [loggedOn15, { ...loggedOn15, id: 'autre' }] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
     fireEvent.click(screen.getByText('15'));
     return arrow('Retour au calendrier');
   };
@@ -99,6 +99,13 @@ describe('Page précédente visible pendant le glissement', () => {
   it('par la flèche, le fondu habituel est conservé', () => {
     fireEvent.click(openDay());
     expect(screen.getByRole('heading', { name: 'Calendrier' }).closest('.px-4')).toHaveClass('animate-tab-fade');
+  });
+
+  it('récap d\'une séance cardio seule ce jour-là : le mois dessous', () => {
+    render(<CalendarTab data={{ ...data, cardioSessions: [loggedOn15] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    fireEvent.click(screen.getByText('15'));
+    drag(arrow('Retour, Calendrier'), 40);
+    expect(underlay()).toHaveTextContent('Calendrier');
   });
 
   it('historique d\'un exercice depuis Stats : les statistiques dessous', () => {

@@ -4,25 +4,21 @@ import { cardioGoalDates, cardioPhrase, includedCardio } from '@/lib/sessionCard
 import { MACHINE_ICONS } from './SessionCardioSheet';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { AppData, SessionLog, CardioSession, CardioActivityType, PlannedSession, resolveProgramName } from '@/lib/types';
-import { ChevronLeft, ChevronRight, Plus, Trash2, X, Activity } from 'lucide-react';
+import { Activity, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatCardioDuration, formatSessionDuration, calculatePaceMinPerKm, formatKm, formatPaceFor, formatCardioDistance } from '@/lib/cardio';
 import { isSimpleMode } from '@/lib/experienceMode';
 import SessionDetailView from './SessionDetailView';
+import CardioDetailView from './CardioDetailView';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
 import SwipeBackScreen from './SwipeBackScreen';
 import RememberedScreen from './RememberedScreen';
-import FeelingPicker from './FeelingPicker';
-import LegacyDifficulty from './LegacyDifficulty';
 import FeelingLine from './FeelingLine';
-import DurationWheels from './DurationWheels';
 import DaySheet from './DaySheet';
-import { useScrollLock } from '@/lib/useScrollLock';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { formatLoad } from '@/lib/formatLoad';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { FREE_SESSION, isFreeSession } from '@/lib/freeSession';
 import { monthGoal } from '@/lib/monthGoal';
-import { FeelingRecord } from '@/lib/feeling';
 
 interface CalendarTabProps {
   data: AppData;
@@ -35,21 +31,6 @@ interface CalendarTabProps {
   onUpdateData: (partial: Partial<AppData>) => void;
 }
 
-// Draft shape mirrors WorkoutTab's cardio logging form fields (min/sec split, distance in
-// the activity's display unit rather than the stored km) so editing reuses the exact same
-// parsing/display conventions as logging.
-interface CardioEditDraft {
-  activityType: CardioActivityType;
-  customLabel: string;
-  durationMin: string;
-  durationSec: string;
-  distance: string;
-  mood: FeelingRecord;
-  difficulty: number | undefined;
-  date: string;
-  notes: string;
-}
-
 const CARDIO_SHORT: Record<CardioActivityType, string> = { 'Course à pied': 'Course', Natation: 'Nage', 'Vélo': 'Vélo', Hyrox: 'Hyrox', Autre: 'Autre' };
 
 const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDeleteSession, onDeleteCardioSession, onUpdateCardioSession, onUpdateData }: CalendarTabProps) => {
@@ -57,53 +38,10 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [confirmDeleteCardioId, setConfirmDeleteCardioId] = useState<string | null>(null);
-  const [editingCardio, setEditingCardio] = useState<CardioSession | null>(null);
-  const [cardioDraft, setCardioDraft] = useState<CardioEditDraft | null>(null);
+  const [viewingCardioId, setViewingCardioId] = useState<string | null>(null);
   // Volet « Ajouter une séance » ouvert depuis la page d'un jour qui en a déjà une.
   const [adding, setAdding] = useState(false);
-  useScrollLock(!!editingCardio);
 
-  const openCardioEdit = (cardio: CardioSession) => {
-    const totalSeconds = Math.round(cardio.durationMinutes * 60);
-    const distanceDisplay = cardio.distanceKm === undefined
-      ? ''
-      : String(cardio.activityType === 'Natation' ? Math.round(cardio.distanceKm * 1000) : cardio.distanceKm);
-    setEditingCardio(cardio);
-    setCardioDraft({
-      activityType: cardio.activityType,
-      customLabel: cardio.customActivityLabel || '',
-      durationMin: String(Math.floor(totalSeconds / 60)),
-      durationSec: String(totalSeconds % 60),
-      distance: distanceDisplay,
-      mood: { feeling: cardio.feeling, feelingReasons: cardio.feelingReasons },
-      difficulty: cardio.difficulty,
-      date: cardio.date,
-      notes: cardio.notes || '',
-    });
-  };
-
-  const saveCardioEdit = () => {
-    if (!editingCardio || !cardioDraft) return;
-    const durationMinutes = (parseInt(cardioDraft.durationMin, 10) || 0) + (parseInt(cardioDraft.durationSec, 10) || 0) / 60;
-    // Jamais d'activité sans date : elle disparaîtrait du calendrier.
-    if (durationMinutes <= 0 || !cardioDraft.date) return;
-    const distanceRaw = cardioDraft.distance.trim() === '' ? undefined : parseFloat(cardioDraft.distance) || undefined;
-    const distanceKm = distanceRaw === undefined ? undefined : cardioDraft.activityType === 'Natation' ? distanceRaw / 1000 : distanceRaw;
-    onUpdateCardioSession?.({
-      ...editingCardio,
-      activityType: cardioDraft.activityType,
-      customActivityLabel: cardioDraft.activityType === 'Autre' ? cardioDraft.customLabel.trim() || undefined : undefined,
-      durationMinutes,
-      distanceKm,
-      ...cardioDraft.mood,
-      difficulty: cardioDraft.difficulty,
-      date: cardioDraft.date,
-      notes: cardioDraft.notes.trim() || undefined,
-    });
-    setEditingCardio(null);
-    setCardioDraft(null);
-  };
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   // Default focus to the safe action, and let Escape back out — same expectations any
   // confirm dialog needs, easy to miss when a modal is hand-rolled instead of using a
@@ -271,6 +209,32 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     );
   };
 
+  // Une séance cardio : touchée dans la page du jour, ou seule ce jour-là. Même récap qu'en muscu.
+  const dayCardio = selectedDate ? cardioByDate[selectedDate] || [] : [];
+  const onlyCardio = dayCardio.length === 1 && !sessionsByDate[selectedDate!]?.length ? dayCardio[0] : undefined;
+  const cardioShown = dayCardio.find(c => c.id === viewingCardioId) ?? onlyCardio;
+  if (cardioShown) {
+    const back = () => { setViewingCardioId(null); if (onlyCardio) setSelectedDate(null); };
+    return (
+      <>
+        <CardioDetailView
+          key={cardioShown.id}
+          cardio={cardioShown}
+          data={data}
+          backLabel={onlyCardio ? 'Calendrier' : 'Retour'}
+          onClose={back}
+          onAddAnother={() => setAdding(true)}
+          onUpdate={updated => {
+            onUpdateCardioSession?.(updated);
+            if (updated.date !== selectedDate) { setViewingCardioId(updated.id); setSelectedDate(updated.date); }
+          }}
+          onDelete={onDeleteCardioSession && (id => { onDeleteCardioSession(id); setViewingCardioId(null); setSelectedDate(null); })}
+        />
+        {adding && daySheet(selectedDate!, () => { setAdding(false); setViewingCardioId(null); })}
+      </>
+    );
+  }
+
   // Une seule séance de muscu ce jour-là (et aucune activité cardio) : on ouvre directement
   // son récap, avec la possibilité de la modifier.
   if (selectedDate && !viewingSession) {
@@ -341,148 +305,6 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
                   className="popup-quiet danger"
                 >
                   Supprimer
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {confirmDeleteCardioId && (
-          <div
-            className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in"
-            onClick={() => setConfirmDeleteCardioId(null)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="delete-cardio-title"
-              className="popup-card"
-              onClick={e => e.stopPropagation()}
-            >
-              <h3 id="delete-cardio-title" className="popup-title">Supprimer l'activité ?</h3>
-              <p className="popup-text">
-                Supprimer cette activité cardio ? Cette action est irréversible.
-              </p>
-              <div className="popup-actions">
-                <button onClick={() => setConfirmDeleteCardioId(null)} className="popup-main btn-neon">
-                  Annuler
-                </button>
-                <button
-                  onClick={() => { onDeleteCardioSession?.(confirmDeleteCardioId); setConfirmDeleteCardioId(null); }}
-                  className="popup-quiet danger"
-                >
-                  Supprimer
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {editingCardio && cardioDraft && (
-          <div
-            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6 animate-fade-in"
-            onClick={() => { setEditingCardio(null); setCardioDraft(null); }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="edit-cardio-title"
-              className="glass-card p-5 max-w-sm w-full max-h-[85vh] overflow-y-auto"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 id="edit-cardio-title" className="text-lg font-bold text-foreground">Modifier l'activité</h3>
-                <button
-                  onClick={() => { setEditingCardio(null); setCardioDraft(null); }}
-                  aria-label="Fermer"
-                  className="text-muted-foreground p-1"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <label className="text-xs text-muted-foreground mb-1.5 block">Type d'activité</label>
-              <select
-                value={cardioDraft.activityType}
-                onChange={e => {
-                  const activityType = e.target.value as CardioActivityType;
-                  // La natation se saisit en mètres, le reste en kilomètres : la distance suit.
-                  const wasSwim = cardioDraft.activityType === 'Natation', swim = activityType === 'Natation';
-                  const n = parseFloat(cardioDraft.distance);
-                  const distance = wasSwim === swim || !n ? cardioDraft.distance : String(swim ? Math.round(n * 1000) : n / 1000);
-                  setCardioDraft({ ...cardioDraft, activityType, distance });
-                }}
-                className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none mb-3"
-              >
-                {CARDIO_ACTIVITY_TYPES.map(({ type }) => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-              {cardioDraft.activityType === 'Autre' && (
-                <input
-                  value={cardioDraft.customLabel}
-                  onChange={e => setCardioDraft({ ...cardioDraft, customLabel: e.target.value })}
-                  placeholder="Quel type d'activité ?"
-                  className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none mb-3"
-                />
-              )}
-
-              <label className="text-xs text-muted-foreground mb-1.5 block">Date</label>
-              <input
-                type="date"
-                value={cardioDraft.date}
-                onChange={e => e.target.value && setCardioDraft({ ...cardioDraft, date: e.target.value })}
-                className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none mb-3"
-              />
-
-              <label className="text-xs text-muted-foreground mb-1.5 block">Durée</label>
-              <div className="mb-3">
-                <DurationWheels
-                  withSeconds
-                  totalSeconds={(parseInt(cardioDraft.durationMin, 10) || 0) * 60 + (parseInt(cardioDraft.durationSec, 10) || 0)}
-                  onChange={total => setCardioDraft({ ...cardioDraft, durationMin: String(Math.floor(total / 60)), durationSec: String(total % 60) })}
-                />
-              </div>
-
-              <label className="text-xs text-muted-foreground mb-1.5 block">
-                Distance ({cardioDraft.activityType === 'Natation' ? 'm' : 'km'}) — facultatif
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={cardioDraft.distance}
-                onChange={e => setCardioDraft({ ...cardioDraft, distance: e.target.value })}
-                className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none font-mono text-center mb-3"
-              />
-
-              {!isSimpleMode(data) && (
-                <div className="mb-3">
-                  <FeelingPicker value={cardioDraft.mood} onChange={mood => setCardioDraft({ ...cardioDraft, mood })} />
-                  <LegacyDifficulty value={cardioDraft.difficulty} onChange={difficulty => setCardioDraft({ ...cardioDraft, difficulty })} />
-                </div>
-              )}
-
-              <label className="text-xs text-muted-foreground mb-1.5 block">Notes</label>
-              <textarea
-                value={cardioDraft.notes}
-                onChange={e => setCardioDraft({ ...cardioDraft, notes: e.target.value })}
-                rows={2}
-                className="w-full bg-secondary text-foreground rounded-lg px-3 py-2 text-sm outline-none mb-4 resize-none"
-              />
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => { setEditingCardio(null); setCardioDraft(null); }}
-                  className="flex-1 bg-secondary text-secondary-foreground font-medium py-2.5 rounded-xl text-sm"
-                >
-                  Annuler
-                </button>
-                <button
-                  onClick={saveCardioEdit}
-                  disabled={(parseInt(cardioDraft.durationMin, 10) || 0) + (parseInt(cardioDraft.durationSec, 10) || 0) <= 0}
-                  className="flex-1 btn-neon font-medium py-2.5 rounded-xl text-sm disabled:opacity-40"
-                >
-                  Enregistrer
                 </button>
               </div>
             </div>
@@ -568,25 +390,19 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
               {dayCardioSessions.map(cardio => {
                 const pace = calculatePaceMinPerKm(cardio.durationMinutes, cardio.distanceKm);
                 return (
-                  <div key={cardio.id} className="pj-row">
+                  <button key={cardio.id} onClick={() => setViewingCardioId(cardio.id)} className="pj-row">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-accent-blue" />
-                    <button onClick={() => openCardioEdit(cardio)} className="n text-left">
+                    <div className="n">
                       {cardio.activityType === 'Autre' ? (cardio.customActivityLabel || 'Autre') : cardio.activityType}
                       <small>
                         {formatCardioDuration(cardio.durationMinutes)}
                         {cardio.distanceKm !== undefined ? ` · ${formatCardioDistance(cardio.distanceKm, cardio.activityType)}` : ''}
                       </small>
                       <FeelingLine record={cardio} className="mt-0.5" />
-                    </button>
+                    </div>
                     {pace !== null && <div className="v">{formatPaceFor(pace, cardio.activityType)}</div>}
-                    <button
-                      onClick={() => setConfirmDeleteCardioId(cardio.id)}
-                      aria-label={`Supprimer l'activité ${cardio.activityType}`}
-                      className="p-2.5 text-muted-foreground hover:text-destructive transition-colors rounded-xl"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
+                    <ChevronRight size={16} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                  </button>
                 );
               })}
             </div>

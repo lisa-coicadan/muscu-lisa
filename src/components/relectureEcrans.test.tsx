@@ -19,7 +19,7 @@ describe('Calendrier : modifier un cardio', () => {
     const save = vi.fn();
     render(<CalendarTab data={{ ...DEFAULT_APP_DATA, cardioSessions: [{ id: 'c', date: todayIso(), activityType: 'Course à pied', durationMinutes: 50, distanceKm: 10, ...c }] }} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateCardioSession={save} onUpdateData={vi.fn()} />);
     click(/aujourd'hui/i);
-    fireEvent.click(screen.getByText(c.activityType ?? 'Course à pied').closest('button')!);
+    click('Modifier la séance');
     return save;
   };
   it('la date ne peut pas être vidée', () => {
@@ -49,10 +49,13 @@ it('séance passée : « Curl marteau » ne se mélange pas à « Curl » pendan
   render(<SessionDetailView session={s} data={{ ...DEFAULT_APP_DATA, sessions: [s] }} onClose={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />);
   click(/Modifier/);
   click(/Ajouter un exercice/);
-  const champ = () => screen.getByPlaceholderText("Nom de l'exercice");
+  const champ = () => screen.getByLabelText('Exercice');
   fireEvent.change(champ(), { target: { value: 'Curl' } });
   fireEvent.change(champ(), { target: { value: 'Curl marteau' } });
   expect(champ()).toHaveValue('Curl marteau');
+  click(/Garder « Curl marteau »/);
+  expect(screen.getByRole('button', { name: 'Ouvrir Curl' })).toBeInTheDocument();
+  expect(screen.getByRole('group', { name: 'Curl marteau' })).toBeInTheDocument();
 });
 
 it('fiche d’un exercice : la progression du record ne compare pas haltères et machine', () => {
