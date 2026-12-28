@@ -19,7 +19,8 @@ interface Props {
   /** Séance mise en évidence et ouverte (venue du « Voir la séance » du graphique). */
   focusDate?: string | null;
   /** Séance du record affiché en haut de la fiche : sur fond vert. */
-  recordDate?: string;
+  /** Tous les jours où le record a été fait ou égalé : fond vert. */
+  recordDates?: string[];
   onUpdateSetVariant: (targets: Map<string, number[]>, patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => void;
 }
 
@@ -49,7 +50,7 @@ const pillLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${s.reps}×
 
 const setLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${s.reps} × ${formatWeightDisplayFor(s.weight, bodyweightOptional)}`;
 
-const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate, recordDate, onUpdateSetVariant }: Props) => {
+const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate, recordDates, onUpdateSetVariant }: Props) => {
   const [openDate, setOpenDate] = useState<string | null>(focusDate ?? null);
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const focusRef = useRef<HTMLDivElement | null>(null);
@@ -101,9 +102,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
         const best = done.length > 0 ? done.reduce((top, s) => (s.e1rm > top.e1rm ? s : top), done[0]) : undefined;
         const missed = working.length - done.length;
         const seriesCount = countRows(sets);
-        // Les meilleures séries de la séance (à égalité de 1RM estimé) : en gras. En vert seulement dans la séance
-        // du record, comme « meilleure série » en haut de la fiche : un record égalé n'est vert que la dernière fois.
-        const bestTone = `font-semibold ${date === recordDate ? 'text-success' : 'text-foreground'}`;
+        // Les meilleures séries (à égalité de 1RM estimé) : en vert dans la séance ouverte, comme « meilleure série » en haut de la fiche.
         const isBest = (s: HistoryEntry) => !s.failed && !!best && s.e1rm === best.e1rm;
         const toggle = () => setOpenDate(isOpen ? null : date);
 
@@ -113,8 +112,8 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
             role="listitem"
             ref={isFocus ? focusRef : undefined}
             data-session-date={date}
-            data-record={date === recordDate || undefined}
-            className={`rounded-xl px-3 ${date === recordDate ? 'bg-success/15' : isFocus ? 'bg-white/[0.06]' : 'bg-card'}`}
+            data-record={recordDates?.includes(date) || undefined}
+            className={`rounded-xl px-3 ${recordDates?.includes(date) ? 'bg-success/15' : isFocus ? 'bg-white/[0.06]' : 'bg-card'}`}
           >
             <div className="flex min-h-11 items-center gap-2 pt-1">
               <button
@@ -215,7 +214,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
               <div className="flex cursor-pointer items-baseline gap-2 pb-2.5 text-xs text-muted-foreground" onClick={toggle}>
                 <span className="min-w-0 flex-1">
                   {seriesCount} série{seriesCount > 1 ? 's' : ''}
-                  {best && <> · meilleure <span className={`font-mono ${bestTone}`}>{pillLabel(best, bodyweightOptional)}</span></>}
+                  {best && <> · meilleure <span className="font-mono font-semibold text-success">{pillLabel(best, bodyweightOptional)}</span></>}
                   {missed > 0 && <span className="text-destructive"> · {missed} raté{missed > 1 ? 's' : ''}</span>}
                 </span>
                 {!sets.some(s => s.in531) && tonnage > 0 && (
@@ -244,7 +243,7 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
                     <p className="mb-1 text-[11px] font-semibold text-muted-foreground">Séries de travail</p>
                     {working.map((s, i) => (
                       <p key={i} className="flex justify-between py-0.5 font-mono text-sm">
-                        <span className={isBest(s) ? bestTone : 'text-foreground'}>
+                        <span className={isBest(s) ? 'font-semibold text-success' : 'text-foreground'}>
                           {setLabel(s, bodyweightOptional)}
                           {s.failed && <span className="ml-2 font-sans text-[11px] text-destructive">Raté</span>}
                         </span>

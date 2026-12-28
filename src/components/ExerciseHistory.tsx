@@ -152,13 +152,14 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   }, [variantGroups]);
   const overallPR = overallBest?.e1rm ?? 0;
   // Record égalé depuis, avec le même matériel (« Barre » et sans précision : le même) : on montre la dernière fois.
-  const overallPRSet = useMemo(() => {
+  const record = useMemo(() => {
     if (!overallBest) return null;
     const own = variantGroups.find(g => g.history.includes(overallBest))!;
     const barbell = (g: VariantGroup) => g.label === null || g.label === EQUIPMENT_LABELS.barre;
     const same = variantGroups.filter(g => g === own || (barbell(g) && barbell(own))).flatMap(g => g.history);
-    return latestRecord(same.filter(h => !h.isWarmup && !h.failed && !h.otherMachine), h => h.e1rm)!.latest;
+    return latestRecord(same.filter(h => !h.isWarmup && !h.failed && !h.otherMachine), h => h.e1rm);
   }, [variantGroups, overallBest]);
+  const overallPRSet = record?.latest ?? null;
 
   const showSubGroups = variantGroups.length > 1;
 
@@ -436,7 +437,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                 sessions={data.sessions}
                 bodyweightOptional={bodyweightOptional}
                 focusDate={focusDate}
-                recordDate={overallPR > 0 ? overallPRSet?.date : undefined}
+                recordDates={overallPR > 0 ? record?.equals.map(h => h.date) : undefined}
                 onUpdateSetVariant={updateSetVariant}
               />
             </div>
