@@ -123,6 +123,39 @@ describe('Modifier une séance passée', () => {
     expect(screen.queryByText(/Pas de chrono/)).not.toBeInTheDocument();
   });
 
+  it('une seule page défile : le récap dessous est figé, puis libéré', () => {
+    open();
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('laisse la place de la barre d\'onglets sous « Enregistrer », pour lire la note jusqu\'au bout', () => {
+    open();
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    expect(save.parentElement!.nextElementSibling).toBe(screen.getByTestId('edit-bottom-space'));
+  });
+
+  it('la légende pour les amis et la note perso se modifient, chacune de son côté', () => {
+    const onUpdate = open({ ...push('a'), friendCaption: 'Avant', notes: 'Épaule fragile' });
+    expect(screen.getByLabelText('Légende pour les amis')).toHaveValue('Avant');
+    expect(screen.getByLabelText(/Ma note/)).toHaveValue('Épaule fragile');
+    fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: ' Enfin les 80 ' } });
+    fireEvent.change(screen.getByLabelText(/Ma note/), { target: { value: 'Mieux dormi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onUpdate.mock.calls[0][0]).toMatchObject({ friendCaption: 'Enfin les 80', notes: 'Mieux dormi' });
+  });
+
+  it('vider la légende la retire, et quitter après l\'avoir changée demande confirmation', () => {
+    const onUpdate = open({ ...push('a'), friendCaption: 'Avant' });
+    fireEvent.change(screen.getByLabelText('Légende pour les amis'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('dialog', { name: 'Quitter sans enregistrer ?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuer à modifier' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onUpdate.mock.calls[0][0].friendCaption).toBeUndefined();
+  });
+
   it('la date se choisit avec le calendrier de base du téléphone', () => {
     const onUpdate = open(push('a', 40, '2026-03-10'));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-03-12' } });

@@ -19,7 +19,8 @@ interface Props {
   /** Séance mise en évidence et ouverte (venue du « Voir la séance » du graphique). */
   focusDate?: string | null;
   /** Séance du record affiché en haut de la fiche : sur fond vert. */
-  recordDate?: string;
+  /** Tous les jours où le record a été fait ou égalé : fond vert. */
+  recordDates?: string[];
   onUpdateSetVariant: (targets: Map<string, number[]>, patch: { equipment?: ExerciseEquipment; unilateral?: boolean; otherMachine?: boolean }) => void;
 }
 
@@ -49,7 +50,7 @@ const pillLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${s.reps}×
 
 const setLabel = (s: HistoryEntry, bodyweightOptional: boolean) => `${s.reps} × ${formatWeightDisplayFor(s.weight, bodyweightOptional)}`;
 
-const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate, recordDate, onUpdateSetVariant }: Props) => {
+const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate, recordDates, onUpdateSetVariant }: Props) => {
   const [openDate, setOpenDate] = useState<string | null>(focusDate ?? null);
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const focusRef = useRef<HTMLDivElement | null>(null);
@@ -111,8 +112,8 @@ const ExerciseSessionList = ({ entries, sessions, bodyweightOptional, focusDate,
             role="listitem"
             ref={isFocus ? focusRef : undefined}
             data-session-date={date}
-            data-record={date === recordDate || undefined}
-            className={`rounded-xl px-3 ${date === recordDate ? 'bg-success/15' : isFocus ? 'bg-white/[0.06]' : 'bg-card'}`}
+            data-record={recordDates?.includes(date) || undefined}
+            className={`rounded-xl px-3 ${recordDates?.includes(date) ? 'bg-success/15' : isFocus ? 'bg-white/[0.06]' : 'bg-card'}`}
           >
             <div className="flex min-h-11 items-center gap-2 pt-1">
               <button

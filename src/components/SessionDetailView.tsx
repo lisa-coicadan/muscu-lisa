@@ -37,6 +37,9 @@ import RpeSlider from './RpeSlider';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { formatRpe } from '@/lib/effort';
 import FeelingPicker from './FeelingPicker';
+import SessionNotes from './SessionNotes';
+import { friendsEnabled } from '@/lib/friendsLaunch';
+import { useScrollLock } from '@/lib/useScrollLock';
 import LegacyDifficulty from './LegacyDifficulty';
 import SessionBody from '@/components/SessionBody';
 import { sessionMuscles } from '@/lib/muscles';
@@ -76,6 +79,9 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   const resolveMethod = useMemo(() => buildSetMethodResolver(data.workoutTypes), [data.workoutTypes]);
   const [editing, setEditing] = useState(false);
   useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
+  // Le récap reste monté sous la modification : figé, sinon les deux pages défilent.
+  useScrollLock(editing);
+  const sharing = friendsEnabled();
   // La séance, puis sa modification, s'ouvrent chacune en haut.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -101,6 +107,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   const [editMood, setEditMood] = useState<FeelingRecord>({});
   const [editDifficulty, setEditDifficulty] = useState<number | undefined>(undefined);
   const [editNotes, setEditNotes] = useState('');
+  const [editCaption, setEditCaption] = useState('');
   const [editDate, setEditDate] = useState('');
   const [leavingSets, setLeavingSets] = useState<SetLog[]>([]);
   const [editMethodSettings, setEditMethodSettings] = useState<Record<string, ExerciseMethod>>({});
@@ -238,6 +245,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     setEditMood({ feeling: session.feeling, feelingReasons: session.feelingReasons });
     setEditDifficulty(session.difficulty);
     setEditNotes(session.notes || '');
+    setEditCaption(session.friendCaption || '');
     setEditDate(session.date);
     setEditExerciseDifficulty(session.exerciseDifficulty || {});
     setEditMethods({});
@@ -248,7 +256,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     editInitial.current = JSON.stringify({
       editSets: completedSets.map(s => ({ ...s })), editDuration: session.duration || 0, editCardio: session.cardio ?? [],
       editMood: { feeling: session.feeling, feelingReasons: session.feelingReasons },
-      editDifficulty: session.difficulty, editNotes: session.notes || '', editDate: session.date,
+      editDifficulty: session.difficulty, editNotes: session.notes || '', editCaption: session.friendCaption || '', editDate: session.date,
       editExerciseDifficulty: session.exerciseDifficulty || {}, editMethods: {}, editMethodSettings: {},
     });
     setEditing(true);
@@ -279,6 +287,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       difficulty: editDifficulty,
       exerciseDifficulty: mergedExerciseDifficulty,
       notes: editNotes,
+      ...(sharing && { friendCaption: editCaption.trim() || undefined }),
       methodSettings: (() => {
         const merged: Record<string, ExerciseMethod> = { ...(session.methodSettings || {}), ...editMethodSettings };
         Object.entries(editMethods).forEach(([id, m]) => { if (m === 'none') delete merged[id]; });
@@ -398,7 +407,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   // =========== EDIT LAYER (page qui arrive par-dessus le récap) ===========
   const editLayer = editing ? (() => {
     const editGrouped = groupEditSets(editSets);
-    const currentSnapshot = JSON.stringify({ editSets, editDuration, editCardio, editMood, editDifficulty, editNotes, editDate, editExerciseDifficulty, editMethods, editMethodSettings });
+    const currentSnapshot = JSON.stringify({ editSets, editDuration, editCardio, editMood, editDifficulty, editNotes, editCaption, editDate, editExerciseDifficulty, editMethods, editMethodSettings });
     const dirty = currentSnapshot !== editInitial.current;
     const requestCancel = () => { if (dirty) setConfirmLeaveEdit(true); else cancelEdit(); };
     const patchExercise = (exerciseId: string, patch: Partial<SetLog>, onlyWorking = false) =>
@@ -431,7 +440,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       <>
       <SwipeBackScreen
         fixed
-        className="fixed inset-0 z-40 bg-background overflow-y-auto px-4 pt-screen pb-0 animate-page-in motion-reduce:animate-none"
+        className="fixed inset-0 z-40 bg-background overflow-y-auto overscroll-contain px-4 pt-screen pb-0 animate-page-in motion-reduce:animate-none"
         onClose={cancelEdit}
         canClose={() => !dirty}
         onBlocked={() => setConfirmLeaveEdit(true)}
@@ -617,16 +626,24 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <FeelingPicker value={editMood} onChange={setEditMood} />
           {!simple && <LegacyDifficulty value={editDifficulty} onChange={setEditDifficulty} />}
         </div>
-        <textarea
-          aria-label="Notes"
-          value={editNotes}
-          onChange={e => setEditNotes(e.target.value)}
-          placeholder="Comment s'est passée la séance ?"
-          className="pj-ta"
-        />
+        {sharing ? (
+          <div className="mt-3">
+            <SessionNotes idPrefix="edit" caption={editCaption} onCaptionChange={setEditCaption} notes={editNotes} onNotesChange={setEditNotes} />
+          </div>
+        ) : (
+          <textarea
+            aria-label="Notes"
+            value={editNotes}
+            onChange={e => setEditNotes(e.target.value)}
+            placeholder="Comment s'est passée la séance ?"
+            className="pj-ta"
+          />
+        )}
         <div className="pj-dock-in">
           <button onClick={saveEdit} className="btn-neon">Enregistrer</button>
         </div>
+        {/* La place de la barre d'onglets : sans elle, « Enregistrer » reste posé sur la note. */}
+        <div aria-hidden="true" data-testid="edit-bottom-space" className="h-[calc(4rem+env(safe-area-inset-bottom,0px))]" />
       </SwipeBackScreen>
       {cardioSheet && (
         <SessionCardioSheet

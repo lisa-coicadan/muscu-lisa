@@ -260,6 +260,13 @@ describe('Historique — lignes de séance : icônes, stylo, tonnage', () => {
     expect(screen.getByText(/5 × 30 kg/)).not.toHaveClass('text-success');
   });
 
+  it('record égalé : toutes les séances à égalité sont sur fond vert, les autres non', () => {
+    const { container } = show('Curl pupitre', { sessions: [curl('2026-09-01', 's1', 20), curl('2026-09-08', 's2', 15), curl('2026-09-15', 's3', 20)] });
+    tab('Historique');
+    expect([...container.querySelectorAll('[data-session-date]')].map(x => [x.getAttribute('data-session-date'), x.classList.contains('bg-success/15')]))
+      .toEqual([['2026-09-15', true], ['2026-09-08', false], ['2026-09-01', true]]);
+  });
+
   it('met en vert toutes les séries à égalité pour la meilleure', () => {
     show('Curl pupitre', { sessions: [{ ...curl('2026-09-01', 's1', 20), sets: [
       set('c', 'Curl pupitre', 20, 10), set('c', 'Curl pupitre', 20, 10), set('c', 'Curl pupitre', 15, 10),
