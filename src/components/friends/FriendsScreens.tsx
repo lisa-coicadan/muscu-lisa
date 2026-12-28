@@ -66,7 +66,17 @@ const Avatar = ({ who, big, small: mini }: { who: Person; big?: boolean; small?:
 
 // Médaille or, argent, bronze pour les trois premiers ; un simple numéro ensuite.
 const MEDALS = ['text-[#f5c542]', 'text-[#c9d1dc]', 'text-[#d08a4e]'];
-const Medal = ({ place }: { place: number }) => (place <= 3 ? (
+// Titre d'une période passée : tous les premiers ex æquo sont nommés.
+function winners(ranked: (Ranked & { id: string })[], me: string) {
+  const first = ranked.filter((r) => r.place === 1);
+  if (!first.length) return 'Personne n’a gagné';
+  const others = first.filter((r) => r.id !== me).map((r) => r.name);
+  const names = others.length > 1 ? `${others.slice(0, -1).join(', ')} et ${others[others.length - 1]}` : others[0];
+  if (others.length < first.length) return names ? `Tu as gagné avec ${names}` : 'Tu as gagné';
+  return `${names} ${others.length > 1 ? 'ont' : 'a'} gagné`;
+}
+
+const Medal = ({ place }: { place: number }) => (!place ? <span className="w-9 shrink-0" /> : place <= 3 ? (
   <span className={`flex w-9 shrink-0 flex-col items-center text-xs font-bold ${MEDALS[place - 1]}`}>
     <MedalIcon size={22} aria-hidden="true" />{place === 1 ? '1er' : `${place}e`}
   </span>
@@ -663,12 +673,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               const who = person(top3[i].id);
               return (
                 <span key={top3[i].id} className="flex w-16 flex-col items-center gap-0.5 text-xs font-bold text-foreground">
-                  <button type="button" aria-label={`Profil de ${who.name}, ${i === 0 ? '1er' : `${i + 1}e`}`} onClick={() => openProfile(who)}
+                  <button type="button" aria-label={`Profil de ${who.name}${top3[i].place ? `, ${top3[i].place === 1 ? '1er' : `${top3[i].place}e`}` : ''}`} onClick={() => openProfile(who)}
                     className="flex min-h-11 w-full flex-col items-center gap-0.5">
                     <Avatar who={who} small />
                     <span className="max-w-full truncate">{top3[i].name}</span>
                   </button>
-                  <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-lg bg-secondary text-base ${['h-8', 'h-6', 'h-5'][i]} ${MEDALS[i]}`}>{i + 1}</span>
+                  {/* Sans séance : la personne reste là, sans marche ni chiffre. */}
+                  {top3[i].place > 0 && <span aria-hidden="true" className={`grid w-full place-items-center rounded-t-lg bg-secondary text-base ${['h-8', 'h-6', 'h-5'][top3[i].place - 1]} ${MEDALS[top3[i].place - 1]}`}>{top3[i].place}</span>}
                 </span>
               );
             })}
@@ -947,11 +958,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const ranked = rank(list) as (Ranked & { id: string })[];
         const group = groupTotals(ranked);
         const whole: Ranked = {
-          name: 'Le groupe', muscuGoal: 0, cardioGoal: 0, muscu: 0, cardio: 0, reached: group.missing === 0, total: group.done, goal: group.goal,
+          name: 'Le groupe', place: 0, muscuGoal: 0, cardioGoal: 0, muscu: 0, cardio: 0, reached: group.missing === 0, total: group.done, goal: group.goal,
           done: ranked.flatMap((r) => r.done.slice(0, r.goal - r.missingMuscu - r.missingCardio)).sort().reverse(),
           missingMuscu: ranked.reduce((n, r) => n + r.missingMuscu, 0), missingCardio: ranked.reduce((n, r) => n + r.missingCardio, 0),
         };
-        const mine = myChallenge(list, me.name);
+        const mine = myChallenge(list, me.name, unit);
         const left = (() => {
           const now = new Date();
           return unit === 'month' ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() : (7 - now.getDay()) % 7;
@@ -977,7 +988,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             </div>
             <div className="mt-4">
               {past ? (
-                <p className="text-2xl font-bold text-foreground">{ranked[0].id === me.id ? 'Tu as gagné' : `${ranked[0].name} a gagné`}</p>
+                <p className="text-2xl font-bold text-foreground">{winners(ranked, me.id)}</p>
               ) : (
                 <><p className="text-2xl font-bold leading-tight text-foreground">{mine.title}</p>
                   <p className="text-foreground">{mine.detail}</p></>
@@ -985,9 +996,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             </div>
             {/* Une ligne par personne, séparées d'un simple trait : rang, nom, score, jauge. */}
             <ol className="mt-4 divide-y divide-border/50 border-y border-border/50">
-              {ranked.map((r, i) => (
+              {ranked.map((r) => (
                 <li key={r.id} className={`flex items-center gap-3 py-3 ${r.id === me.id ? 'font-semibold' : ''}`}>
-                  <Medal place={i + 1} />
+                  <Medal place={r.place} />
                   {/* Rang (médaille), puis la personne : icône + nom + jauge forment un seul bouton vers son profil. */}
                   <button type="button" aria-label={`Profil de ${person(r.id).name}`} onClick={() => openProfile(person(r.id))} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
                     <Avatar who={person(r.id)} small />

@@ -17,6 +17,8 @@ export interface Ranked extends PeriodEntry {
   total: number;
   goal: number;
   reached: boolean;
+  /** Rang affiché, partagé entre ex æquo ; 0 = aucune séance, donc ni rang ni médaille. */
+  place: number;
   missingMuscu: number;
   missingCardio: number;
 }
@@ -28,19 +30,27 @@ export function progress(e: PeriodEntry): Ranked {
   const missingCardio = Math.max(0, e.cardioGoal - cardio);
   return {
     ...e, muscu, cardio, total: e.done.length, goal: e.muscuGoal + e.cardioGoal,
-    missingMuscu, missingCardio, reached: missingMuscu === 0 && missingCardio === 0,
+    missingMuscu, missingCardio, place: 0, reached: missingMuscu === 0 && missingCardio === 0,
   };
 }
 
 // Part de l'objectif accomplie : le surplus d'un type ne compense pas l'autre.
 const ratio = (r: Ranked) => (r.goal ? (r.goal - r.missingMuscu - r.missingCardio) / r.goal : 0);
 
-/** Objectif atteint d'abord (le plus gros devant), puis la plus grande part accomplie ; à égalité, le premier arrivé. */
+/** Objectif atteint d'abord (le plus gros devant), puis la plus grande part accomplie. Même part (ou même objectif
+ *  atteint) : même rang. Sans séance : à la fin, sans rang. */
 export function rank(entries: PeriodEntry[]): Ranked[] {
-  return entries.map(progress).sort((a, b) =>
-    Number(b.reached) - Number(a.reached)
+  const sorted = entries.map(progress).sort((a, b) =>
+    Number(b.total > 0) - Number(a.total > 0)
+    || Number(b.reached) - Number(a.reached)
     || (a.reached ? b.goal - a.goal : ratio(b) - ratio(a) || b.goal - a.goal)
     || (a.since ?? Infinity) - (b.since ?? Infinity) || 0);
+  sorted.forEach((r, i) => {
+    const prev = sorted[i - 1];
+    const tied = !!prev && prev.reached === r.reached && (r.reached ? prev.goal === r.goal : ratio(prev) === ratio(r));
+    r.place = !r.total ? 0 : tied && prev.total ? prev.place : i + 1;
+  });
+  return sorted;
 }
 
 export function groupTotals(ranked: Ranked[]) {
@@ -55,24 +65,28 @@ export function groupTotals(ranked: Ranked[]) {
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 /** Combien de séances pour passer devant la personne juste devant (tant que l'objectif n'est pas atteint). */
-export function myChallenge(entries: PeriodEntry[], name: string) {
+export function myChallenge(entries: PeriodEntry[], name: string, unit: 'week' | 'month' = 'week') {
   const now = rank(entries);
-  const place = now.findIndex((r) => r.name === name) + 1;
-  const me = now[place - 1];
+  const me = now.find((r) => r.name === name);
+  const place = me?.place ?? 0;
   // Pas encore de statistiques publiées (compte tout neuf).
   if (!me) return { place: 0, title: 'Pas encore de séance', detail: 'Valide une séance pour entrer dans le classement.' };
-  if (me.reached) return { place, title: 'Objectif atteint', detail: place === 1 ? 'Tu mènes le classement.' : 'Bravo, il ne te reste rien à faire.' };
+  if (now.every((r) => !r.total)) return { place, title: `${unit === 'month' ? 'Le mois' : 'La semaine'} commence, qui ouvre le bal ?`, detail: '' };
+  if (me.reached) return { place, title: 'Objectif atteint', detail: place === 1 ? (now.filter((r) => r.place === 1).length > 1 ? 'Tu es en tête ex æquo.' : 'Tu mènes le classement.') : 'Bravo, il ne te reste rien à faire.' };
   const todo: Kind[] = [...Array<Kind>(me.missingMuscu).fill('m'), ...Array<Kind>(me.missingCardio).fill('c')];
   const label = (kinds: Kind[]) => {
     const m = kinds.filter((k) => k === 'm').length;
     return [m ? `${plural(m, 'séance')} de muscu` : '', kinds.length - m ? `${plural(kinds.length - m, 'sortie')} cardio` : '']
       .filter(Boolean).join(' et ');
   };
-  const ahead = place > 1 ? now[place - 2].name : null;
+  // La personne à doubler : la plus proche mieux classée, sinon un ex æquo.
+  const others = now.filter((r) => r.name !== name && r.total);
+  const ahead = (others.filter((r) => !place || r.place < place).pop() ?? others.find((r) => r.place === place))?.name;
   for (let n = 1; ahead && n <= todo.length; n++) {
     const filled = entries.map((e) => (e.name !== name ? e : { ...e, done: [...e.done, ...todo.slice(0, n)], since: Date.now() }));
-    const order = rank(filled).map((r) => r.name);
-    if (order.indexOf(name) < order.indexOf(ahead)) return { place, title: `Encore ${label(todo.slice(0, n))}`, detail: `pour passer devant ${ahead}.` };
+    const after = rank(filled);
+    const placeOf = (who: string) => after.find((r) => r.name === who)!.place;
+    if (placeOf(name) < placeOf(ahead)) return { place, title: `Encore ${label(todo.slice(0, n))}`, detail: `pour passer devant ${ahead}.` };
   }
   return { place, title: `Encore ${label(todo)}`, detail: 'pour atteindre ton objectif.' };
 }
