@@ -9,7 +9,7 @@ import { createSocialService } from '@/lib/social/service';
 
 const PENDING_KEY = 'friends-publish-pending';
 /** À augmenter quand le profil envoyé aux amis gagne une rubrique : chaque app le renvoie alors une fois, dès l'ouverture. */
-const PROFILE_FORMAT = '2';
+const PROFILE_FORMAT = '3';
 const FORMAT_KEY = 'friends-profile-format';
 
 /** Séance validée, corrigée ou supprimée : mes amis le voient tout de suite. Sans compte ou en démo : rien.

@@ -96,7 +96,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       <ChartCard title={byDay ? 'Durée cardio par jour' : 'Durée cardio par semaine'} subtitle={title}>
         {!stats.list.length || !duration ? <Empty>Pas encore de données sur cette période.</Empty> : (
           <>
-            <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')} shortFormat={v => formatHours(v).replace(' min', '')}
+            <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')}
               data={durations.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.value, extra: extraOf(b.start), aria: `${bucketTitle(b.start)} : ${b.count ? formatHours(b.value) : `aucune ${word}`}${mixed && extraOf(b.start) ? `, dont ${formatHours(extraOf(b.start))} en fin de séance muscu` : ''}` }))} />
             {mixed && legend}
             <Readout average={{ value: formatHours(mean(durations)), source: perBar }} date={bucketTitle(duration.start)} value={duration.count ? formatHours(duration.value) : '—'} tone="blue"

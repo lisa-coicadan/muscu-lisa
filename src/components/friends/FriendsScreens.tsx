@@ -7,7 +7,7 @@ import { cardioPhrase } from '@/lib/sessionCardio';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { formatCardioDuration, formatKm, formatSessionDuration, postPace } from '@/lib/cardio';
 import { MutableRefObject, ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bell, BellRing, Trophy, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Settings, Trash2, UserMinus, X } from 'lucide-react';
+import { Bell, BellRing, Trophy, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, Medal as MedalIcon, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
@@ -27,7 +27,7 @@ import { daysSinceLast, monthProgress, notifications, type Comment, periodEntrie
 type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
   | { name: 'program'; who: string } | { name: 'duel'; who: string }
-  | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
+  | { name: 'add' } | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
   | { name: 'account' } | { name: 'notifs' };
 
 const card = 'rounded-3xl bg-card border border-border/60';
@@ -537,6 +537,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <span className={small}>{postAge('', n.at)}</span>
           </span>
         </div>
+        {n.original && (
+          <p className={`mt-2 break-words border-l-2 border-border pl-3 ${small}`}>
+            <span className="block text-xs">{n.original.program ? 'Ton message sur son programme' : 'Ton message'}</span>« {n.original.text} »
+          </p>
+        )}
         <p className="mt-2 break-words text-foreground">{n.kind === 'bravo' ? <>Ton record : <b className="text-success">{n.text}</b></> : `« ${n.text} »`}</p>
         <div className="mt-3 flex gap-2">
           {(n.kind === 'motivation' || n.kind === 'program') && (n.answered
@@ -628,6 +633,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     <div className="px-4 pt-screen pb-28 max-w-lg mx-auto">
       <div className="flex items-center gap-2">
         <h1 className="flex-1 text-3xl font-bold text-foreground">Amis</h1>
+        <button type="button" aria-label="Ajouter des amis" onClick={() => { setQuery(''); go({ name: 'add' }); }} className={`${GREY} w-11 !px-0`}><Plus size={20} /></button>
         <button type="button" aria-label="Notifications" onClick={openNews} className={`${GREY} relative w-11 !px-0`}>
           <Bell size={20} />
           {unseen && <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-primary" />}
@@ -672,7 +678,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         </div>
       )}
 
-      {model.posts.length === 0 && <p className={`mt-6 text-center ${small}`}>Aucune séance pour l’instant. Ajoute des amis depuis « {withMe ? 'Moi' : 'Mon compte'} ».</p>}
+      {model.posts.length === 0 && <p className={`mt-6 text-center ${small}`}>Aucune séance pour l’instant. Ajoute des amis avec le bouton « + ».</p>}
       {(allPosts ? model.posts : recentPosts.slice(0, FEED_MAX)).map((post) => {
         const who = person(post.userId);
         const open = () => go({ name: 'session', post: postKey(post) });
@@ -696,6 +702,27 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       )}
     </div>
   );
+
+  const requestCard = (p: Person) => (
+    <div key={p.id} className={card}>
+      <Row who={p} sub="veut devenir ton ami" onOpen={() => go({ name: 'profile', who: p.id })}>
+        <button type="button" aria-label={`Refuser ${p.name}`} className={`${RED} w-11 !px-0`} onClick={() => run(actions.remove(p.id))}><X size={18} /></button>
+        <Relation who={p} />
+      </Row>
+    </div>
+  );
+  // Tous les utilisateurs qui ne sont pas encore mes amis, avec la recherche par pseudo.
+  const directory = () => {
+    const others = model.people.filter((p) => (p.relation === 'none' || p.relation === 'sent') && p.name.toLowerCase().includes(query.trim().toLowerCase()));
+    return (
+      <>
+        <input aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher" className="min-h-11 w-full rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
+        {others.length > 0
+          ? <div className={`${card} mt-2 divide-y divide-border/60`}>{others.map((p) => <Row key={p.id} who={p} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>)}</div>
+          : <p className={`mt-3 text-center ${small}`}>Personne à ajouter pour l’instant.</p>}
+      </>
+    );
+  };
 
   const screen = (view: View): ReactNode => {
     switch (view.name) {
@@ -874,18 +901,18 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <>
             <h1 className="mb-3 text-3xl font-bold text-foreground">Demandes d’ami</h1>
             {requests.length === 0 && <p className={small}>Aucune demande en attente.</p>}
-            {requests.map((p) => (
-              <div key={p.id} className={card}>
-                <Row who={p} sub="veut devenir ton ami" onOpen={() => go({ name: 'profile', who: p.id })}>
-                  <button type="button" aria-label={`Refuser ${p.name}`} className={`${RED} w-11 !px-0`} onClick={() => run(actions.remove(p.id))}><X size={18} /></button>
-                  <Relation who={p} />
-                </Row>
-              </div>
-            ))}
+            {requests.map(requestCard)}
+          </>
+        );
+      case 'add':
+        return (
+          <>
+            <h1 className="mb-3 text-3xl font-bold text-foreground">Ajouter des amis</h1>
+            {requests.length > 0 && <div className="mb-4 space-y-2">{requests.map(requestCard)}</div>}
+            {directory()}
           </>
         );
       case 'friends': {
-        const others = model.people.filter((p) => (p.relation === 'none' || p.relation === 'sent') && p.name.toLowerCase().includes(query.toLowerCase()));
         return (
           <>
             <h1 className="mb-3 text-3xl font-bold text-foreground">Mes amis</h1>
@@ -901,10 +928,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               })}
             </div>
             <h2 className={h2}>Tous les utilisateurs</h2>
-            <input aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher" className="min-h-11 w-full rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
-            <div className={`${card} mt-2 divide-y divide-border/60`}>
-              {others.map((p) => <Row key={p.id} who={p} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>)}
-            </div>
+            {directory()}
           </>
         );
       }

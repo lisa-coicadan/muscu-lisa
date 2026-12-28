@@ -147,8 +147,12 @@ export function createSocialService(getClient: () => Promise<Client>) {
       };
     });
     const answered = new Set(notes.filter((n) => n.reply_to).map((n) => n.reply_to));
+    const originalOf = (n: NoteRow): Pick<Note, 'original'> => {
+      const o = n.reply_to ? notes.find((x) => x.id === n.reply_to) : undefined;
+      return o ? { original: { text: o.body, ...(o.kind === 'program' ? { program: true } : {}) } } : {};
+    };
     const received: Note[] = notes.filter((n) => n.to_user === id).map((n) => ({
-      id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
+      ...originalOf(n), id: n.id, userId: n.from_user, text: n.body, at: Date.parse(n.created_at),
       kind: n.reply_to ? 'reply' : n.kind, answered: answered.has(n.id),
     }));
     const programNotes = notes.filter((n) => n.kind === 'program' && !n.reply_to).map((n) => {

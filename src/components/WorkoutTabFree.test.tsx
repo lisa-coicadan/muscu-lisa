@@ -33,6 +33,12 @@ const finish = () => screen.getByRole('button', { name: /Terminer la séance/ })
 const pickBench = () => { type('dev cou'); click(/Développé couché Haltères/); };
 
 describe('Séance libre dans l’onglet Séance', () => {
+  it('le cardio est placé avant la séance libre', () => {
+    setup();
+    const cardio = screen.getByRole('button', { name: /Activité cardio/ });
+    expect(cardio.compareDocumentPosition(screen.getByRole('button', { name: /Séance libre/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('démarre même sans programme', () => {
     setup({ workoutTypes: [], sessions: [] });
     start();

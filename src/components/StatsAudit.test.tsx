@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import StatsTab from './StatsTab';
 import { AppData, DEFAULT_APP_DATA, CardioSession, SessionLog, SetLog } from '@/lib/types';
-import { cardioStats, forceHistory, goalWeeks, longestPause, newRecords, plannedRows, volumeSegments } from '@/lib/statsPage';
+import { cardioStats, forceHistory, goalWeeks, longestPause, longestPauseSpan, newRecords, plannedRows, volumeSegments } from '@/lib/statsPage';
 
 const TODAY = '2026-12-10';
 const set = (extra: Partial<SetLog> = {}): SetLog =>
@@ -91,6 +91,23 @@ describe('défauts trouvés à l\'audit, corrigés', () => {
   it('la plus longue pause ne compte pas les jours d\'avant la toute première séance', () => {
     const d = data({ sessions: [session('1', '2026-12-05'), session('2', '2026-12-09')] });
     expect(longestPause(d, 'month', TODAY)).toBe(3);
+  });
+
+  it('la plus longue pause donne ses dates, la plus récente à durée égale', () => {
+    const d = data({ sessions: [session('1', '2026-12-01'), session('2', '2026-12-05'), session('3', '2026-12-09')] });
+    expect(longestPauseSpan(d, 'month', TODAY)).toEqual({ days: 3, from: '2026-12-06', to: '2026-12-08' });
+    show(d);
+    openTab('Régularité');
+    expect(screen.getByText('Plus longue pause').parentElement).toHaveTextContent('du 6 déc. au 8 déc.');
+  });
+
+  it('les barres serrées de durée cardio gardent « min »', () => {
+    const run = (i: number): CardioSession => ({ id: String(i), date: `2026-${i < 5 ? '11-' + String(2 + i * 7).padStart(2, '0') : '10-' + String(i * 3).padStart(2, '0')}`, activityType: 'Course à pied', durationMinutes: 45 });
+    show(data({ cardioSessions: [0, 1, 2, 3, 5, 6, 7, 8, 9].map(run) }));
+    openTab('Cardio');
+    fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
+    expect(screen.getAllByText('45 min').length).toBeGreaterThan(1);
+    expect(screen.queryByText('45', { exact: true })).not.toBeInTheDocument();
   });
 
   it('un premier repère récent n\'est pas rangé dans les « records plus anciens »', () => {
