@@ -5,7 +5,7 @@ import config from '../../tailwind.config';
 const css = readFileSync('src/index.css', 'utf-8');
 const overlays = readdirSync('src/components')
   .filter(f => f.endsWith('.tsx') && !f.includes('.test.'))
-  .flatMap(f => readFileSync(`src/components/${f}`, 'utf-8').match(/fixed inset-0 bg-black\/60[^"]*/g) ?? []);
+  .flatMap(f => readFileSync(`src/components/${f}`, 'utf-8').match(/fixed inset-0 bg-black\/\d+[^"]*/g) ?? []);
 
 describe('fenêtres de confirmation — fondu et léger zoom', () => {
   it("définit l'animation animate-fade-in, jusque-là utilisée sans exister", () => {
@@ -19,7 +19,7 @@ describe('fenêtres de confirmation — fondu et léger zoom', () => {
   });
 
   it('toutes les fenêtres utilisent cette animation', () => {
-    expect(overlays.length).toBeGreaterThanOrEqual(11);
+    expect(overlays.length).toBeGreaterThanOrEqual(21);
     overlays.forEach(classes => expect(classes).toContain('animate-fade-in'));
   });
 });
