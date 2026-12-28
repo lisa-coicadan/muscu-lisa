@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, missing, report } from '../../scripts/garde-tests.mjs';
+import { about, compare, missing, report } from '../../scripts/garde-tests.mjs';
 
 // La garde qui refuse un test retiré, désactivé ou allégé sans l'accord de Lisa.
 const F = 'src/lib/calcul.test.ts';
@@ -61,6 +61,11 @@ describe('l’accord de Lisa', () => {
     expect(missing(points, accords)).toEqual([]);
     const more = compare({ ...file(BASE), 'src/b.test.ts': BASE }, file('')).points;
     expect(missing(more, accords)).toHaveLength(1);
+  });
+  it('ne vaut que pour les fichiers dont elle a parlé', () => {
+    const both = compare({ ...file(BASE), 'src/b.test.ts': BASE }, {}).points;
+    expect(about(both, [F]).map(p => p.file)).toEqual([F]);
+    expect(about(both, [])).toEqual([]);
   });
   it('sans ses mots, il ne compte pas', () => {
     expect(missing(points, [{ mots: ' ', points }])).toHaveLength(1);

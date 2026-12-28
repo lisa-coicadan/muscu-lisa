@@ -21,12 +21,6 @@ jobs:
 
       - run: npm ci
 
-      # Un test retiré, désactivé ou allégé bloque tout tant que Lisa n'a pas dit oui (scripts/garde-tests.mjs).
-      - name: Aucun test affaibli sans l'accord de Lisa
-        run: node scripts/garde-tests.mjs
-        env:
-          GARDE_BASE: ${{ github.ref == 'refs/heads/migration' && github.event.before || 'origin/migration' }}
-
       - name: Type check
         run: npx tsc -p tsconfig.app.json --noEmit
 
@@ -47,6 +41,14 @@ jobs:
         run: npm run test:e2e
         env:
           CHROME_EXE: /usr/bin/google-chrome
+
+      # Un test retiré, désactivé ou allégé bloque tant que Lisa n'a pas dit oui (scripts/garde-tests.mjs).
+      # En dernier et dans tous les cas : un accord manquant ne cache pas le résultat des autres vérifications.
+      - name: Aucun test affaibli sans l'accord de Lisa
+        if: ${{ !cancelled() }}
+        run: node scripts/garde-tests.mjs
+        env:
+          GARDE_BASE: ${{ github.ref == 'refs/heads/migration' && github.event.before || 'origin/migration' }}
 
       - name: Sécurité des bibliothèques (informatif)
         run: npm audit --audit-level=high

@@ -2,7 +2,7 @@
 // Garde des tests : refuse qu'un test soit retiré, désactivé ou allégé sans l'accord de Lisa.
 // Compare la version envoyée à la dernière mise en production. Lancé par la CI (.github/workflows/ci.yml).
 //   node scripts/garde-tests.mjs [base]                 : la liste en français ; sortie 1 s'il manque un accord
-//   node scripts/garde-tests.mjs accord "<ses mots>"    : note l'accord de Lisa, SEULEMENT avec ce qu'elle a écrit
+//   node scripts/garde-tests.mjs accord "<ses mots>" <fichiers> : note l'accord de Lisa, SEULEMENT avec ce qu'elle a écrit et pour les fichiers dont elle a parlé
 // L'accord vaut pour les points affichés à ce moment-là : un test allégé ensuite en demande un nouveau.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -124,6 +124,9 @@ export const missing = (points, accords) => {
   return points.filter(p => !agreed.has(p.id));
 };
 
+/** Un « oui » ne vaut que pour les fichiers dont Lisa a parlé. */
+export const about = (points, files) => points.filter(p => files.includes(p.file));
+
 export function report({ points, infos }, accords) {
   const wait = new Set(missing(points, accords));
   const line = p => `- **${p.kind}** : « ${p.name} » (${p.detail}) — \`${p.file}\``;
@@ -150,9 +153,9 @@ function main([command, ...rest]) {
   const accords = fs.existsSync(ACCORDS) ? JSON.parse(fs.readFileSync(ACCORDS, 'utf8')) : [];
   const result = compare(fromGit(base), fromDisk());
   if (agree) {
-    const mots = rest.join(' ').trim();
-    const points = missing(result.points, accords).map(({ id, kind, file, name, detail }) => ({ id, kind, file, name, detail }));
-    if (!mots) { console.error('Usage : node scripts/garde-tests.mjs accord "<mots exacts de Lisa>"'); process.exit(2); }
+    const mots = rest[0]?.trim(), files = rest.slice(1);
+    const points = about(missing(result.points, accords), files).map(({ id, kind, file, name, detail }) => ({ id, kind, file, name, detail }));
+    if (!mots || !files.length) { console.error('Usage : node scripts/garde-tests.mjs accord "<mots exacts de Lisa>" <fichiers concernés…>'); process.exit(2); }
     if (!points.length) { console.log('Rien à accepter.'); return; }
     fs.writeFileSync(ACCORDS, JSON.stringify([...accords, { date: new Date().toISOString().slice(0, 10), mots, points }], null, 2) + '\n');
     console.log(`Accord noté pour ${plural(points.length, 'point')} : « ${mots} »`);

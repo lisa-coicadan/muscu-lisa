@@ -1,0 +1,30 @@
+[
+  {
+    "date": "2026-12-28",
+    "mots": "oui",
+    "question": "B : lancer les vérifications de vie privée à chaque envoi sur GitHub ; C : bloquer sur GitHub tout test supprimé, désactivé ou allégé sans ton accord, et remonter le minimum de 66 % à 93 %",
+    "points": [
+      {
+        "id": "80da3471e7e2",
+        "kind": "règle",
+        "file": ".github/workflows/ci.yml",
+        "name": "réglage des contrôles",
+        "detail": "modifié"
+      },
+      {
+        "id": "777332df9d82",
+        "kind": "règle",
+        "file": "supabase/tests/package.json",
+        "name": "réglage des contrôles",
+        "detail": "modifié"
+      },
+      {
+        "id": "9eade1c9d956",
+        "kind": "règle",
+        "file": "vitest.config.ts",
+        "name": "réglage des contrôles",
+        "detail": "modifié"
+      }
+    ]
+  }
+]
