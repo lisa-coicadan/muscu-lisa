@@ -26,5 +26,25 @@
         "detail": "modifié"
       }
     ]
+  },
+  {
+    "date": "2026-12-28",
+    "mots": "oui",
+    "points": [
+      {
+        "id": "ea65c9ea1206",
+        "kind": "allégé",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "profil d’un ami > qui est le plus fort : vert du côté du plus fort, à la charge puis à gabarit égal",
+        "detail": "7 vérifications avant, 6 maintenant"
+      },
+      {
+        "id": "6ac5bf35ee91",
+        "kind": "retiré",
+        "file": "src/lib/social/profile.test.ts",
+        "name": "mes meilleures charges > garde la plus lourde réussie, sans ratée, échauffement, autre machine, chrono ni assisté",
+        "detail": "3 vérifications en moins"
+      }
+    ]
   }
 ]
