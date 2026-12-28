@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import type { AppData, CardioActivityType } from '@/lib/types';
-import { formatCardioDistance, formatPace } from '@/lib/cardio';
-import { addDays, bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, recordBreaks, Period, shortDate } from '@/lib/statsPage';
+import { formatPace } from '@/lib/cardio';
+import { addDays, cardioStats, formatHours, recordBreaks, Period, shortDate } from '@/lib/statsPage';
 import { CardioEntry, finisherEntries } from '@/lib/sessionCardio';
 import { USUAL_COUNT, withUsualPace } from '@/lib/cardioUsual';
 import DistanceDurationChart from './DistanceDurationChart';
 import { gainText, gainTone, shortDistance } from './cardioGain';
 import { Chart, ChartCard, Empty, Legend, Picker, Readout, roundTicks, SectionHead, Tile, Tiles } from './StatsUi';
 
-const weekday = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
 const km = (v: number) => `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
 // La natation se lit aux 100 m (sa distance est en mètres), le reste au kilomètre.
 const perUnit = (v: number, type: CardioActivityType | null) => (type === 'Natation' ? v / 10 : v);
@@ -27,8 +26,6 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   // Une seule période pour les cases et les graphiques : elles parlent des mêmes sorties.
   const [period, setPeriod] = useState<Period>('month');
   const [filter, setFilter] = useState<CardioActivityType | 'all' | 'finisher'>('all');
-  const [pickedDuration, setPickedDuration] = useState<string | undefined>();
-  const [pickedDistance, setPickedDistance] = useState<string | undefined>();
   const [pickedPace, setPickedPace] = useState<string | undefined>();
   // Sorties, et cardio fait en fin de séance de muscu : mêmes totaux, mais jamais la même allure.
   const alone: CardioEntry[] = data.cardioSessions ?? [];
@@ -37,19 +34,8 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const active = filter !== 'all' && filter !== 'finisher' && types.includes(filter) ? filter : null;
   const onlyFinishers = filter === 'finisher' && finishers.length > 0;
   const all = active ? alone : onlyFinishers ? finishers : [...alone, ...finishers];
-  const title = active ?? (onlyFinishers ? 'En fin de séance muscu' : undefined);
   const stats = cardioStats(all, active, period, today);
   const kpi = stats;
-  const byDay = period === 'week';
-  const bucketLabel = (start: string) => (byDay ? weekday(start) : shortDate(start));
-  const bucketTitle = (start: string) => (byDay ? shortDate(start) : `Semaine du ${shortDate(start)}`);
-
-  // Les barres couvrent des semaines entières, même la première, entamée avant les 30 jours.
-  const whole = cardioStats(all, active, 'all', today);
-  const durations = bucketByDayOrWeek(whole.list, s => s.durationMinutes, period, today);
-  const duration = durations.find(b => b.start === pickedDuration) ?? [...durations].reverse().find(b => b.count);
-  const distances = bucketByDayOrWeek(whole.withDistance, s => s.distanceKm!, period, today);
-  const distance = distances.find(b => b.start === pickedDistance) ?? [...distances].reverse().find(b => b.count);
   // Une étoile à chaque meilleure allure battue, sur tout l'historique de l'activité (plus bas = mieux).
   // Une sortie sans date (ancien défaut) ne peut pas être placée dans le temps.
   const history = cardioStats(all, stats.paceType, 'all', today).paced.filter(p => p.session.date);
@@ -67,26 +53,10 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const last = compared[compared.length - 1]?.session.date ?? today;
   const end = last > today ? last : today;
   const domain: [string, string] = [first < end ? first : addDays(end, -7), end];
-  // Moyennes de la période affichée, dans la même unité que le chiffre d'à côté ; une semaine sans sortie ne compte pas.
-  const mean = (list: { value: number; count: number }[]) => {
-    const used = list.filter(b => b.count);
-    return used.reduce((a, b) => a + b.value, 0) / (used.length || 1);
-  };
-  const span = period === 'all' ? 'depuis le début' : `sur ${PERIOD_LABELS[period]}`;
-  const perBar = `par ${byDay ? 'jour' : 'semaine'} · ${span}`;
   const outing = pace ? `${shortDistance(pace.session.distanceKm!, pace.session.activityType)} en ${formatHours(pace.session.durationMinutes)}` : '';
   // Dès qu'une fin de séance entre dans le compte, « sortie » ne serait plus juste.
   const word = stats.list.some(s => s.finisher) ? 'activité' : 'sortie';
-  const outings = (n: number, w = word) => `${n} ${w}${n > 1 ? 's' : ''}`;
-  const nextStart = (start: string) => durations.find(b => b.start > start)?.start ?? '9999';
-  // Part d'une barre faite en fin de séance de muscu : en minutes, ou en kilomètres.
-  const partOf = (start: string, value: (f: CardioEntry) => number) => (active ? 0 : finishers.filter(f => f.date >= start && f.date < nextStart(start)).reduce((n, f) => n + value(f), 0));
-  const extraOf = (start: string) => partOf(start, f => f.durationMinutes);
-  const extraKmOf = (start: string) => partOf(start, f => f.distanceKm ?? 0);
-  // Légende dès qu'une part rose est visible, même dans la première semaine entamée avant la période.
-  const mixed = !onlyFinishers && durations.some(b => extraOf(b.start) > 0);
-  const mixedKm = !onlyFinishers && distances.some(b => extraKmOf(b.start) > 0);
-  const legend = <Legend items={[{ label: 'Sorties cardio', tone: 'blue' }, { label: 'En fin de séance muscu', tone: 'strength' }]} />;
+  const outings = (n: number) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
   return (
     <div className="space-y-3">
@@ -107,31 +77,6 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
             hint={kpi.paceType ? `${paceUnit(kpi.paceType)} · ${kpi.paceType}` : 'non comparable'} />
         </Tiles>
       </div>
-
-      <ChartCard title={byDay ? 'Durée cardio par jour' : 'Durée cardio par semaine'} subtitle={title}>
-        {!stats.list.length || !duration ? <Empty>Pas encore de données sur cette période.</Empty> : (
-          <>
-            <Chart kind="bar" selected={duration.start} onSelect={setPickedDuration} format={v => (v ? formatHours(v) : '0')}
-              data={durations.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.value, extra: extraOf(b.start), aria: `${bucketTitle(b.start)} : ${b.count ? formatHours(b.value) : `aucune ${word}`}${mixed && extraOf(b.start) ? `, dont ${formatHours(extraOf(b.start))} en fin de séance muscu` : ''}` }))} />
-            {mixed && legend}
-            <Readout average={{ value: formatHours(mean(durations)), source: perBar }} date={bucketTitle(duration.start)} value={duration.count ? formatHours(duration.value) : '—'} tone="blue"
-              source={duration.count ? `${outings(duration.count)}${mixed && extraOf(duration.start) ? ` · dont ${formatHours(extraOf(duration.start))} en fin de séance` : ''}` : `Aucune ${word}`} />
-          </>
-        )}
-      </ChartCard>
-
-      <ChartCard title={byDay ? 'Distance par jour' : 'Distance par semaine'}
-        subtitle={stats.withDistance.length < stats.list.length ? `Distance renseignée pour ${outings(stats.withDistance.length)} sur ${stats.list.length}` : undefined}>
-        {!distance || !stats.withDistance.length ? <Empty>Pas de distance renseignée sur cette période.</Empty> : (
-          <>
-            <Chart kind="bar" selected={distance.start} onSelect={setPickedDistance} format={v => (v ? km(v) : '0')} shortFormat={v => km(v).replace(' km', '')}
-              data={distances.map(b => ({ key: b.start, label: bucketLabel(b.start), value: b.count ? b.value : null, extra: extraKmOf(b.start), aria: `${bucketTitle(b.start)} : ${b.count ? formatCardioDistance(b.value, active ?? 'Course à pied').replace('.', ',') : 'aucune distance'}${mixedKm && extraKmOf(b.start) ? `, dont ${km(extraKmOf(b.start))} en fin de séance muscu` : ''}` }))} />
-            {mixedKm && legend}
-            <Readout average={{ value: km(mean(distances)), source: perBar }} date={bucketTitle(distance.start)} value={distance.count ? km(distance.value) : '—'} tone="blue"
-              source={distance.count ? `${outings(distance.count)}${mixedKm && extraKmOf(distance.start) ? ` · dont ${km(extraKmOf(distance.start))} en fin de séance` : ''}` : 'Aucune distance renseignée'} />
-          </>
-        )}
-      </ChartCard>
 
       <ChartCard title="Distance et durée par sortie" subtitle={stats.paceType ?? undefined}>
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (

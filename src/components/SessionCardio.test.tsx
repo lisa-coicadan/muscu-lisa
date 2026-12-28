@@ -194,22 +194,20 @@ describe('cardio en fin de séance', () => {
     expect(within(day).getByTestId('cardio-fin')).toBeInTheDocument();
   });
 
-  it('dans les Stats Cardio : additionné aux sorties, repéré par sa couleur et filtrable', () => {
+  it('dans les Stats Cardio : additionné aux sorties et filtrable', () => {
     const data = { ...base, cardioSessions: [{ id: 'r', date: '2026-12-10', activityType: 'Course à pied' as const, durationMinutes: 30, distanceKm: 5 }] };
     render(<CardioSection data={data} today="2026-12-16" />);
     expect(screen.getAllByText('38 min').length).toBeGreaterThan(0);
     expect(screen.getAllByText('sur 2 activités').length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId('part-muscu')).toHaveLength(1);
-    expect(screen.getAllByText('En fin de séance muscu').length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Activité'), { target: { value: 'finisher' } });
+    expect(screen.getByText('Durée').parentElement).toHaveTextContent('8 minsur 1 activité');
   });
 
-  it('dans les Stats Cardio : la distance de fin de séance a aussi sa part de barre', () => {
+  it('dans les Stats Cardio : la distance de fin de séance compte dans le total, jamais dans les sorties comparées', () => {
     const tapis = { ...past('s', '2026-12-10', 20), cardio: [{ id: 't', machine: 'Tapis' as const, durationMinutes: 20, distanceKm: 2 }] };
     render(<CardioSection today="2026-12-16" data={{ ...base, sessions: [tapis], cardioSessions: [{ id: 'r', date: '2026-12-10', activityType: 'Course à pied', durationMinutes: 30, distanceKm: 6 }] }} />);
-    const parts = screen.getAllByTestId('part-muscu');
-    expect(parts).toHaveLength(2); // durée et distance
-    expect(parts[1]).toHaveStyle({ height: '25%' });
-    expect(screen.getByText('2 activités · dont 2 km en fin de séance')).toBeInTheDocument();
+    expect(screen.getByText('Distance').parentElement).toHaveTextContent('8 kmsur 2 activités');
+    expect(screen.getAllByRole('button', { name: / en .*comparable$/ })).toHaveLength(1);
   });
 
   it('chez les amis et sur l’image partagée', () => {

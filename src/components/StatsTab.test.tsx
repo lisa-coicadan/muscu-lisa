@@ -333,33 +333,23 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   }, 20000);
 
-  it('chaque barre cardio porte sa valeur au-dessus', () => {
+  it('cardio : les anciens graphiques par semaine sont partis, les trois cases restent', () => {
     demoStats();
     openTab('Cardio');
-    pick('1 mois');
-    const bars = screen.getAllByRole('button', { pressed: false }).concat(screen.getAllByRole('button', { pressed: true }))
-      .filter(b => b.querySelector('.rounded-t-md'));
-    expect(bars.length).toBeGreaterThan(0);
-    bars.forEach(b => expect(b.querySelector('.tabular-nums')?.textContent).toMatch(/\d/));
+    expect(screen.queryByText(/cardio par (semaine|jour)|^Distance par (semaine|jour)/)).not.toBeInTheDocument();
+    ['Durée', 'Distance', 'Allure'].forEach(label => expect(screen.getByText(label).parentElement!.textContent).toMatch(/\d/));
+    expect(screen.getByText('Distance et durée par sortie')).toBeInTheDocument();
+    expect(screen.getByText('Allure par sortie')).toBeInTheDocument();
   }, 20000);
 
-  it('cardio : la moyenne est affichée à côté du chiffre choisi, sous chaque graphique', () => {
+  it('cardio : l\'allure moyenne est affichée à côté de la sortie choisie, à droite', () => {
     demoStats();
     openTab('Cardio');
     pick('Tout');
-    const means = screen.getAllByText('Moyenne');
-    expect(means).toHaveLength(2);
-    // Sous l'allure, le repère est celui des sorties d'avant (choix de Lisa, 28/12/2026).
-    expect(screen.getByText(/^\d sorties précédentes$/).parentElement!.textContent).toMatch(/^Allure moyenne\d/);
-    expect(screen.getByText(/^\d sorties précédentes$/).parentElement!.className).toContain('text-right');
-    // La moyenne est à droite et suit la période choisie.
-    means.forEach(m => {
-      expect(m.parentElement!.textContent).toMatch(/\d.*depuis le début/);
-      expect(m.parentElement!.className).toContain('text-right');
-      expect(m.parentElement!.previousElementSibling).not.toBeNull();
-    });
-    pick('3 mois');
-    screen.getAllByText('Moyenne').forEach(m => expect(m.parentElement!.textContent).toContain('sur 3 mois'));
+    const mean = screen.getByText(/^\d sorties précédentes$/).parentElement!;
+    expect(mean.textContent).toMatch(/^Allure moyenne\d/);
+    expect(mean.className).toContain('text-right');
+    expect(mean.previousElementSibling).not.toBeNull();
   }, 20000);
 
   it('dit qu\'il n\'y a pas de données au lieu d\'afficher zéro', () => {

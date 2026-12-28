@@ -106,15 +106,6 @@ describe('défauts trouvés à l\'audit, corrigés', () => {
     expect(shortRange('2026-12-06', '2026-12-06')).toBe('6 déc.');
   });
 
-  it('les barres serrées de durée cardio gardent « min »', () => {
-    const run = (i: number): CardioSession => ({ id: String(i), date: `2026-${i < 5 ? '11-' + String(2 + i * 7).padStart(2, '0') : '10-' + String(i * 3).padStart(2, '0')}`, activityType: 'Course à pied', durationMinutes: 45 });
-    show(data({ cardioSessions: [0, 1, 2, 3, 5, 6, 7, 8, 9].map(run) }));
-    openTab('Cardio');
-    fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
-    expect(screen.getAllByText('45 min').length).toBeGreaterThan(1);
-    expect(screen.queryByText('45', { exact: true })).not.toBeInTheDocument();
-  });
-
   it('un premier repère récent n\'est pas rangé dans les « records plus anciens »', () => {
     show(data({ sessions: [session('1', '2026-12-08', [set({ exerciseName: 'Rowing' })])] }));
     openTab('Volume');
@@ -141,13 +132,6 @@ describe('défauts trouvés à l\'audit, corrigés', () => {
     const plan = [{ exerciseId: 'e', name: 'Squat', reps: [5] }, { exerciseId: 'f', name: 'Dips', reps: [5] }];
     const rows = plannedRows([session('1', '2026-12-08', [set(), set({ setNumber: 2 })], { plan })], 'month', TODAY);
     expect(rows.setsDone).toBeLessThan(rows.setsPlanned);
-  });
-
-  it('la première barre « 30 jours » couvre toute la semaine qu\'elle annonce', () => {
-    // Mardi 10 novembre : dans la semaine du 9, mais juste avant le début des 30 jours (le 11).
-    show(data({ cardioSessions: [{ id: '1', date: '2026-11-10', activityType: 'Course à pied', durationMinutes: 30 }, { id: '2', date: '2026-12-08', activityType: 'Course à pied', durationMinutes: 30 }] }));
-    openTab('Cardio');
-    expect(screen.getByRole('button', { name: /Semaine du 9 nov\. : / })).toHaveAccessibleName(/30 min/);
   });
 
   it('la semaine où l\'on a commencé (un jeudi) n\'est pas comptée comme ratée', () => {
