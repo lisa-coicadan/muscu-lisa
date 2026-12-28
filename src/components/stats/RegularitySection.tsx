@@ -1,5 +1,5 @@
 import type { AppData, SessionLog } from '@/lib/types';
-import { addDays, coverage, goalWeeks, longestPauseSpan, Period, PERIOD_LABELS, plannedRows, programSplit, setsByWeek, shortDate } from '@/lib/statsPage';
+import { addDays, coverage, goalWeeks, longestPauseSpan, Period, PERIOD_LABELS, plannedRows, programSplit, setsByWeek, shortDate, shortRange } from '@/lib/statsPage';
 import SplitPie from './SplitPie';
 import { ChartCard, Empty, PairChart, Ratio, SectionHead, Tile, Tiles } from './StatsUi';
 
@@ -39,7 +39,7 @@ const RegularitySection = ({ data, today, period: chosen, onPeriod, onOpenSessio
             progress={weeks?.total ? { done: weeks.hit, goal: weeks.total } : undefined}
             hint={weeks ? (period === 'all' ? 'depuis le début' : period === 'quarter' ? '13 dernières semaines' : '4 dernières semaines') : 'aucun objectif défini'} />
           <Tile label="Plus longue pause" value={pause === null ? '—' : plural(pause.days, 'jour')}
-            hint={!pause?.from ? periodLabel : pause.from === pause.to ? `le ${shortDate(pause.from)}` : `du ${shortDate(pause.from)} au ${shortDate(pause.to!)}`} />
+            hint={pause?.from ? shortRange(pause.from, pause.to!) : periodLabel} />
           <Tile label="Répétitions faites / prévues"
             value={reps === null ? '—' : <span className="text-primary">{reps} %</span>}
             hint={reps === null ? 'pas encore de données comparables' : repsTrend}

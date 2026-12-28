@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import StatsTab from './StatsTab';
 import { AppData, DEFAULT_APP_DATA, CardioSession, SessionLog, SetLog } from '@/lib/types';
-import { cardioStats, forceHistory, goalWeeks, longestPause, longestPauseSpan, newRecords, plannedRows, volumeSegments } from '@/lib/statsPage';
+import { cardioStats, forceHistory, goalWeeks, longestPause, longestPauseSpan, newRecords, plannedRows, volumeSegments, shortRange } from '@/lib/statsPage';
 
 const TODAY = '2026-12-10';
 const set = (extra: Partial<SetLog> = {}): SetLog =>
@@ -98,7 +98,12 @@ describe('défauts trouvés à l\'audit, corrigés', () => {
     expect(longestPauseSpan(d, 'month', TODAY)).toEqual({ days: 3, from: '2026-12-06', to: '2026-12-08' });
     show(d);
     openTab('Régularité');
-    expect(screen.getByText('Plus longue pause').parentElement).toHaveTextContent('du 6 déc. au 8 déc.');
+    expect(screen.getByText('Plus longue pause').parentElement).toHaveTextContent('6 au 8 déc.');
+  });
+
+  it('les dates de pause restent courtes, même à cheval sur deux mois', () => {
+    expect(shortRange('2026-11-28', '2026-12-05')).toBe('28/11 au 5/12');
+    expect(shortRange('2026-12-06', '2026-12-06')).toBe('6 déc.');
   });
 
   it('les barres serrées de durée cardio gardent « min »', () => {
