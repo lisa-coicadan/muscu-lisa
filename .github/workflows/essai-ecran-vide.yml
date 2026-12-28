@@ -1,0 +1,27 @@
+# TEMPORAIRE : cherche la cause du test instable « nouvelle version sur réseau lent ». À retirer avant l'envoi sur dev.
+name: Essai écran vide
+on:
+  push:
+    branches: [claude/project-thread-3lkzcu]
+    paths: [.github/workflows/essai-ecran-vide.yml, public/offline-start.js, e2e/mise-a-jour.spec.ts]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { lot: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm }
+      - run: npm ci
+      - run: npx playwright test e2e/mise-a-jour.spec.ts -g "nouvelle version sur réseau lent" --repeat-each=10 --retries=0 --trace retain-on-failure
+        continue-on-error: true
+        env: { CHROME_EXE: /usr/bin/google-chrome }
+      - run: find test-results -name error-context.md -exec sh -c 'echo "=== $1"; cat "$1" | head -40' _ {} \;
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "essai-${{ matrix.lot }}", path: test-results, if-no-files-found: ignore, retention-days: 3 }
