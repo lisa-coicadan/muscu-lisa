@@ -5,49 +5,53 @@ import { existsSync, readFileSync, statSync, mkdtempSync, rmSync } from 'node:fs
 import { spawn } from 'node:child_process';
 import { extname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-const [,, variant, runs = '24', delay = '0'] = process.argv;
+import { chromium } from 'playwright';
+const [,, mode, minutes = '4'] = process.argv;
+const END = Date.now() + minutes * 60000;
 const T = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const home = readFileSync('dist/index.html', 'utf8');
 const main = home.match(/assets\/(index-[\w-]+)\.js/)[1], build = home.match(/app-build-id" content="(\d+)"/)[1];
-const next = t => t.replaceAll(main, `${main}-suivante`).replaceAll(`content="${build}"`, 'content="999"').replace(/(url:"app-shell\.html",revision:")[^"]+/, '$1suivante');
+const next = (t, n) => n === 1 ? t : t.replaceAll(main, `${main}-v${n}`).replaceAll(`content="${build}"`, `content="${n}"`).replace(/(url:"app-shell\.html",revision:")[^"]+/, `$1v${n}`);
+// Prête : affichée. Puis la nouvelle version commence à s'installer, et la page se recharge pour s'ouvrir pile à la relève.
 const beat = `<script>(()=>{const i=setInterval(async()=>{const r=document.getElementById('root');if(!r||!r.children.length)return;clearInterval(i);
-const v=document.querySelector('meta[name=app-build-id]').content;const g=await navigator.serviceWorker.getRegistration();
-fetch('/beat?v='+v+'&c='+!!navigator.serviceWorker.controller+'&s='+[g&&g.installing,g&&g.waiting,g&&g.active].map(w=>w?w.state:'-').join(','),{method:'POST'}).then(x=>x.json()).then(x=>{if(x.again)setTimeout(()=>location.reload(),x.wait)});},10)})()</script></head>`;
-const patches = {
-  base: s => s,
-  garde: s => s.replace("network.catch(() => {});", "event.waitUntil(network.catch(() => {}));"),
-};
-async function once() {
-  let version = 1, last = Date.now(), beats = [], done = false, start = 0;
+const g=await navigator.serviceWorker.getRegistration();const c=!!navigator.serviceWorker.controller&&g&&!g.installing&&!g.waiting&&g.active&&g.active.state==='activated';
+const x=await(await fetch('/beat?c='+!!c+'&v='+document.querySelector('meta[name=app-build-id]').content,{method:'POST'})).json();
+if(x.reload!==undefined){if(x.update)await g.update();setTimeout(()=>location.reload(),x.reload)}},10)})()</script></head>`;
+const WAIT = 5000, LATE = 3000;
+let cycles = 0, stuck = 0, slow = 0; const where = [];
+async function session() {
+  let version = 1, last = Date.now(), phase = 'repos', jitter = 0, seen = 0, reloadAt = 0;
   const server = createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/beat') {
-      last = Date.now();
-      if (version === 1 && u.searchParams.get('c') === 'true' && u.searchParams.get('s') === '-,-,activated') { version = 2; start = last; }
-      beats.push([start ? last - start : 0, u.searchParams.get('v') === '999' ? 'v2' : 'v1', u.searchParams.get('s')].join(' '));
-      if (start && last - start > 11000) done = true;
-      res.end(JSON.stringify({ again: !done, wait: Math.random() * 60 })); return;
+      const now = Date.now(); last = now; seen++;
+      let r = {};
+      if (phase === 'vise') { cycles++; if (now - reloadAt > 5500) slow++; phase = 'repos'; r = { reload: 1500 }; }
+      else if (u.searchParams.get('c') === 'true') { version++; phase = 'vise'; jitter = Math.round(Math.random() * 700 - 250); r = { update: true, reload: WAIT - LATE + jitter }; reloadAt = now + r.reload; }
+      else r = { reload: 1000 };
+      res.end(JSON.stringify(r)); return;
     }
+    const n = version, p = u.pathname;
     const answer = () => {
-      const isNew = version === 2, p = u.pathname;
-      let f = join('dist', isNew ? p.replace(`${main}-suivante`, main) : p);
-      const miss = (isNew && p === `/assets/${main}.js`) || !existsSync(f) || statSync(f).isDirectory();
+      let f = join('dist', p.replace(`${main}-v${n}`, main));
+      const miss = (n > 1 && p === `/assets/${main}.js`) || (/-v\d+\.js/.test(p) && !p.includes(`-v${n}.js`)) || !existsSync(f) || statSync(f).isDirectory();
       if (miss && p !== '/') { res.writeHead(404).end(); return; }
       if (miss) f = 'dist/index.html';
       const type = T[extname(f)] ?? 'application/octet-stream'; let b = readFileSync(f);
-      if (/javascript|html/.test(type)) { let t = b.toString(); if (type === 'text/html') t = t.replace('</head>', beat); if (p === '/offline-start.js') { const q = patches[variant](t); if (variant !== 'base' && q === t) throw new Error('variante sans effet'); t = q; } b = isNew ? next(t) : t; }
+      if (/javascript|html/.test(type)) { let t = b.toString(); if (type === 'text/html') t = t.replace('</head>', beat); b = next(t, n); }
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' }).end(b);
     };
-    if (req.url === '/' && version === 2 && +delay) setTimeout(answer, +delay); else answer();
+    if (req.url === '/' && phase === 'vise') setTimeout(answer, 3300); else answer();
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const dir = mkdtempSync(join(tmpdir(), 'chrome-'));
-  const chrome = spawn('/usr/bin/google-chrome', ['--headless=new', '--no-sandbox', '--no-first-run', `--user-data-dir=${dir}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--window-size=390,844', `http://127.0.0.1:${server.address().port}/`], { stdio: 'ignore' });
-  while (!done && Date.now() - last < 12000) await new Promise(r => setTimeout(r, 100));
-  chrome.kill('SIGKILL'); server.closeAllConnections(); server.close();
-  await new Promise(r => setTimeout(r, 300)); try { rmSync(dir, { recursive: true, force: true }); } catch {}
-  return { stuck: !done, installed: start > 0, v2: beats.some(b => b.includes('v2')), n: beats.length, tail: beats.slice(-3) };
+  const url = `http://127.0.0.1:${server.address().port}/`, exe = '/usr/bin/google-chrome', rules = '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1';
+  let stop;
+  if (mode === 'outil') { const b = await chromium.launch({ executablePath: exe, args: [rules] }); const page = await (await b.newContext()).newPage(); await page.goto(url).catch(() => {}); stop = () => b.close(); }
+  else { const dir = mkdtempSync(join(tmpdir(), 'chrome-')); const c = spawn(exe, ['--headless=new', '--no-sandbox', '--no-first-run', `--user-data-dir=${dir}`, rules, url], { stdio: 'ignore' }); stop = async () => { c.kill('SIGKILL'); await new Promise(r => setTimeout(r, 300)); try { rmSync(dir, { recursive: true, force: true }); } catch {} }; }
+  while (Date.now() < END && Date.now() - last < 15000) await new Promise(r => setTimeout(r, 100));
+  if (Date.now() < END && seen > 3) { stuck++; where.push(`${phase}:${jitter}`); }
+  await stop(); server.closeAllConnections(); server.close();
 }
-const all = []; let left = +runs;
-await Promise.all([1, 2, 3].map(async () => { while (left-- > 0) { const r = await once(); all.push(r); if (r.stuck) console.log('BLOQUÉ', JSON.stringify(r)); } }));
-console.log(`RESULTAT ${variant} délai ${delay} : ${all.filter(r => r.stuck).length} bloqués sur ${all.length} ; exemple ${JSON.stringify(all.find(r => !r.stuck))}`);
+await Promise.all([1, 2].map(async () => { while (Date.now() < END) await session(); }));
+console.log(`RESULTAT ${mode} : ${stuck} bloqués, ${cycles} relèves réussies dont ${slow} lentes ; ${where.join(' ')}`);
+process.exit(0);

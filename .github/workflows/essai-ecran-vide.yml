@@ -11,13 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { variante: [base, garde], delai: ["0", "3300"] }
+      matrix: { mode: [vrai, outil], lot: [1, 2, 3] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
       - run: npm ci && npm run build
         env: { VITE_SUPABASE_URL: "http://compte-fictif.test", VITE_SUPABASE_PUBLISHABLE_KEY: cle-fictive }
-      - run: node essai/blocage.mjs ${{ matrix.variante }} 30 ${{ matrix.delai }}
+      - run: node essai/blocage.mjs ${{ matrix.mode }} 3
         timeout-minutes: 6
         continue-on-error: true
