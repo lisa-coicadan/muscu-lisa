@@ -53,11 +53,11 @@ const DEMO_ICONS: Record<string, { icon: string; iconColor: string }> = {
 
 const DEMO_LIFTS: Stats['lifts'] = [
   { key: 'Squat', w: 105, r: 5, level: 'intermediaire', note: 60 }, { key: 'Développé couché', w: 80, r: 3, level: 'intermediaire', note: 60 },
-  { key: 'Soulevé de terre', w: 130, r: 2, level: 'intermediaire', note: 60 }, { key: 'Hip thrust', w: 100, r: 8 }, { key: 'Curl biceps haltères', w: 14, r: 10 },
+  { key: 'Soulevé de terre', w: 130, r: 2, level: 'intermediaire', note: 60 }, { key: 'Hip thrust Barre', w: 100, r: 8 }, { key: 'Curl biceps haltères', w: 14, r: 10 },
 ];
 const MY_LIFTS: Stats['lifts'] = [
   { key: 'Squat', w: 72.5, r: 5, level: 'avance', note: 75 }, { key: 'Développé couché', w: 42.5, r: 4, level: 'avance', note: 75 },
-  { key: 'Soulevé de terre', w: 92.5, r: 3, level: 'avance', note: 75 }, { key: 'Hip thrust', w: 110, r: 8 }, { key: 'Curl biceps haltères', w: 6, r: 12 },
+  { key: 'Soulevé de terre', w: 92.5, r: 3, level: 'avance', note: 75 }, { key: 'Hip thrust Barre', w: 110, r: 8 }, { key: 'Curl biceps haltères', w: 6, r: 12 },
 ];
 const DEMO_PROGRAM: Stats['program'] = { name: 'Force hiver', week: 6, sessions: [
   { name: 'Haut du corps', exercises: [{ name: 'Développé couché', plan: '4 × (2+2+2)', method: 'Cluster', equipment: 'Barre' }, { name: 'Rowing haltère', plan: '4 × 10', unilateral: true, equipment: 'Haltères' }, { name: 'Curl biceps', plan: '3 × 12', superset: 2, equipment: 'Poulie' }, { name: 'Extension triceps', plan: '3 × 15', superset: 2, dropset: true, equipment: 'Poulie' }] },

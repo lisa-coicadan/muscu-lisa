@@ -8,9 +8,9 @@ const stats = (more: Partial<Stats>): Stats => ({ muscuGoal: 3, cardioGoal: 0, s
 const model: SocialModel = {
   me: 'moi', posts: [], bells: [],
   people: [
-    { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me', stats: stats({ lifts: [{ key: 'Squat', w: 72.5, r: 5, level: 'avance', note: 75 }, { key: 'Hip thrust', w: 110, r: 8 }] }) },
+    { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me', stats: stats({ lifts: [{ key: 'Squat', w: 72.5, r: 5, level: 'avance', note: 75 }, { key: 'Hip thrust Barre', w: 110, r: 8 }] }) },
     { id: 'sam', name: 'Sam', friendCount: 1, relation: 'friend', stats: stats({
-      lifts: [{ key: 'Squat', w: 105, r: 5, level: 'intermediaire', note: 60 }, { key: 'Hip thrust', w: 100, r: 8 }],
+      lifts: [{ key: 'Squat', w: 105, r: 5, level: 'intermediaire', note: 60 }, { key: 'Hip thrust Barre', w: 100, r: 8 }],
       program: { name: 'Force hiver', week: 6, sessions: [{ name: 'Haut', exercises: [{ name: 'Rowing', plan: '4 × 10' }, { name: 'Curl', plan: '3 × 12', superset: 1 }, { name: 'Dips', plan: '3 × 8', superset: 1, method: 'EMOM', dropset: true, unilateral: true, equipment: 'Machine' }] }] },
       records: [{ id: 's1:Squat', name: 'Squat', line: '5 reps à 105 kg', date: '2026-12-20' }], muscles: { Dos: 4, Biceps: 2 } }) },
   ],
@@ -23,7 +23,7 @@ const model: SocialModel = {
 };
 const setup = (more: Partial<SocialActions> = {}) => {
   const ok = () => vi.fn(async () => {});
-  const actions = { ask: ok(), accept: ok(), remove: ok(), like: ok(), comment: ok(), motivate: ok(), askProgram: ok(), cheer: ok(), uncheer: ok(), bell: ok(), compare: vi.fn(async () => ({ Squat: 40, 'Hip thrust': 95 })), friendsOf: async () => [], ...more } as SocialActions;
+  const actions = { ask: ok(), accept: ok(), remove: ok(), like: ok(), comment: ok(), motivate: ok(), askProgram: ok(), cheer: ok(), uncheer: ok(), bell: ok(), compare: vi.fn(async () => ({ Squat: 40, 'Hip thrust Barre': 95 })), friendsOf: async () => [], ...more } as SocialActions;
   render(<FriendsScreens model={model} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} bells />);
   return actions;
 };
@@ -147,7 +147,7 @@ describe('profil d’un ami', () => {
     expect(screen.getByText('95 % plus fort')).toHaveClass('text-success');
   });
   it('à partir du double : « 2× plus fort »', async () => {
-    setup({ compare: async () => ({ 'Hip thrust': -150 }) }); openSam();
+    setup({ compare: async () => ({ 'Hip thrust Barre': -150 }) }); openSam();
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
     expect(await screen.findByText('2,5× plus fort')).toHaveClass('text-success');
   });

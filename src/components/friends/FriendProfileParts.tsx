@@ -127,6 +127,7 @@ export const Duel = ({ female, mine, theirs, name, me, them, compare }: {
     <div className={`${card} mt-4 px-6 py-10 text-center`}>
       <p className="font-semibold text-foreground">Égalité parfaite, personne n’a rien soulevé pareil 🤝</p>
       <p className={`mt-2 ${small}`}>Aucun exercice en commun pour l’instant.</p>
+      <p className={small}>On compare la barre, les haltères et le poids du corps.</p>
     </div>
   );
   const count = (k: 'load' | 'fair', s: Side) => rows.filter((r) => r[k] === s).length;

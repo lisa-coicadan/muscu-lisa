@@ -4,8 +4,8 @@ import { getWeekSets } from '@/lib/531';
 import { buildExerciseBlocks, flattenBlocks } from '@/lib/superset';
 import { getClusterConfig } from '@/lib/cluster';
 import { getEmomConfig } from '@/lib/emom';
-import { equipmentKind } from '@/lib/equipment';
-import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
+import { equipmentInDoubt, equipmentKind, likelyEquipment, suggestEquipment } from '@/lib/equipment';
+import { detectEquipmentFromName, foldAccents, isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { MUSCLES, muscleVolume } from '@/lib/muscles';
 import { addDays, comparisonKey, movementLevel, mondayOf } from '@/lib/statsPage';
 import { STANDARD_MOVEMENTS, type StandardMovement } from '@/lib/strengthStandards';
@@ -81,6 +81,48 @@ export const MAX_LIFTS = 80;
 const isStandard = (key: string): key is StandardMovement => (STANDARD_MOVEMENTS as string[]).includes(key);
 
 /**
+ * « Qui est le plus fort ? » (choix de Lisa, 28/12/2026) : barre, haltères et poids du corps seulement. Machine, poulie,
+ * Smith et élastique changent trop d'une salle à l'autre. Matériel non précisé : écarté, sauf s'il n'y en a qu'un possible.
+ */
+export function isComparable(key: string): boolean {
+  const { base, variantLabel } = splitEquipmentVariant(key);
+  if (variantLabel === 'assisté') return false;
+  const written = detectEquipmentFromName(key);
+  if (written === 'halteres') return true;
+  if (written === 'barre') {
+    // « Tirage vertical barre » : la barre est accrochée à une poulie.
+    const likely = likelyEquipment(base);
+    return !likely.length || likely.includes('barre');
+  }
+  if (written) return false;
+  // Mouvements de force sans précision : à la barre (même règle que comparisonKey).
+  if (isStandard(key) || isBodyweightOptionalExercise(key)) return true;
+  const only = equipmentInDoubt(key) ? undefined : suggestEquipment(key);
+  return only === 'barre' || only === 'halteres';
+}
+
+// « Curl un bras », « Pistol squat » : le nom le dit, même si la case Unilatéral n'est pas cochée.
+const ONE_SIDE = /\b(un|1) (seul )?bras\b|\b(une|1) (seule )?(jambe|main)\b|\b(single|one)[ -](arm|leg)\b|\bpistol\b|\bunijambiste\b/;
+// Déjà d'un seul côté par définition : rien à préciser, case cochée ou non.
+const ALWAYS_ONE_SIDE = /un bras|concentration|b[uû]cheron/i;
+// Rangés avec le squat, le couché ou le soulevé de terre par leur nom, mais faits sur un autre matériel.
+const NOT_FREE = /\bguidee?s?\b|\bmultipower\b|\bconvergente?\b|\bbelt squat\b|\btrx\b|\bkettlebells?\b|\btrap[ -]?bar\b|\bhexagonale\b/;
+
+/** Une seule clé par mouvement + matériel + côté, que ce soit coché ou écrit dans le nom. `null` : pas comparable. */
+function duelKey(s: SetLog): string | null {
+  const name = foldAccents(s.exerciseName);
+  if (NOT_FREE.test(name)) return null;
+  const full = comparisonKey({ ...s, equipment: s.equipment ?? detectEquipmentFromName(s.exerciseName) });
+  let key = full.replace(/( ·)? unilatéral/g, '');
+  // « Goblet squat » ne se fait qu'aux haltères : le préciser ne change rien.
+  const likely = likelyEquipment(key);
+  if (likely.length === 1 && likely[0] === 'halteres') key = key.replace(/ Haltères$/, '');
+  if (!isComparable(key)) return null;
+  const oneSide = / unilatéral/.test(full) || ONE_SIDE.test(name);
+  return oneSide && !ALWAYS_ONE_SIDE.test(key) ? `${key} · unilatéral` : key;
+}
+
+/**
  * Ma plus lourde charge par exercice (`lifts`, lue par mes amis), et ma place à gabarit égal (`scores`).
  * `scores` se calcule avec mon poids : il part dans une table que moi seule peux lire, le serveur ne dit que qui est devant.
  */
@@ -91,7 +133,8 @@ export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<strin
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
     for (const s of session.sets) {
       if (!s.completed || s.failed || s.isWarmup || s.timed || s.otherMachine || !(s.reps > 0) || isAssisted(s)) continue;
-      const key = comparisonKey(s);
+      const key = duelKey(s);
+      if (!key) continue;
       if (!(s.weight > 0 || (s.weight === 0 && isBodyweightOptionalExercise(s.exerciseName)))) continue;
       const e1rm = computeBodyweightAdjustedE1RM(s, bw);
       const was = best.get(key);
@@ -127,7 +170,8 @@ const side = (n: number): Side => (n > 0 ? 'me' : n < 0 ? 'them' : 'same');
 /** Exercices en commun, ceux de force d'abord. `fair` : réponse du serveur (positif : moi, négatif : l'autre, 0 : égalité). */
 export function duel(mine: Lift[] = [], theirs: Lift[] = [], fair: Record<string, number> = {}): DuelRow[] {
   const order = (k: string) => { const i = (STANDARD_MOVEMENTS as string[]).indexOf(k); return i < 0 ? 99 : i; };
-  return mine.flatMap((a) => {
+  // Filtré ici aussi : un ami dont l'app n'est pas à jour envoie encore ses machines.
+  return mine.filter((a) => isComparable(a.key)).flatMap((a) => {
     const b = theirs.find((x) => x.key === a.key);
     return b ? [{ key: a.key, mine: a, theirs: b, load: side(a.w - b.w || a.r - b.r), ...(a.key in fair ? { fair: side(fair[a.key]), gap: Math.abs(fair[a.key]) } : {}) }] : [];
   }).sort((a, b) => order(a.key) - order(b.key));

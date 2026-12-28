@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
-import { duel, friendProgram, monthMuscles, strengthOf } from './profile';
+import { duel, friendProgram, isComparable, monthMuscles, strengthOf } from './profile';
 import { levelNote, levelScore, loadScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
 import { buildStats, lastRecords } from './publish';
 import { getLevel, LEVEL_ORDER, LEVEL_THRESHOLDS, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
@@ -48,14 +48,14 @@ describe('à gabarit égal', () => {
 describe('mes meilleures charges', () => {
   const d = data({ sessions: [session('a', '2026-12-01', [
     set('Squat', 70, 5), set('Squat', 80, 2), set('Squat', 90, 1, { failed: true }), set('Squat', 95, 1, { isWarmup: true }),
-    set('Hip thrust', 110, 8), set('Hip thrust', 150, 8, { otherMachine: true }), set('Gainage', 10, 60, { timed: true }), set('Tractions lestées', -20, 6),
+    set('Hip thrust', 110, 8, { equipment: 'barre' }), set('Hip thrust', 150, 8, { equipment: 'barre', otherMachine: true }), set('Gainage', 10, 60, { timed: true }), set('Tractions lestées', -20, 6),
   ])] });
 
   it('garde la plus lourde réussie, sans ratée, échauffement, autre machine, chrono ni assisté', () => {
     const { lifts, scores } = strengthOf(d);
-    expect(lifts.map((l) => [l.key, l.w, l.r])).toEqual([['Squat', 80, 2], ['Hip thrust', 110, 8]]);
+    expect(lifts.map((l) => [l.key, l.w, l.r])).toEqual([['Squat', 80, 2], ['Hip thrust Barre', 110, 8]]);
     expect(lifts[0]).toMatchObject({ level: 'avance', note: 75 });
-    expect(Object.keys(scores)).toEqual(['Squat', 'Hip thrust']);
+    expect(Object.keys(scores)).toEqual(['Squat', 'Hip thrust Barre']);
   });
 
   it('sans poids ou sans genre : seulement la charge', () => {
@@ -75,9 +75,65 @@ describe('mes meilleures charges', () => {
 
 describe('duel', () => {
   it('exercices en commun, force d’abord ; plus de kilos gagne, puis plus de répétitions', () => {
-    const rows = duel([{ key: 'Curl', w: 6, r: 10 }, { key: 'Squat', w: 70, r: 5 }, { key: 'Seul', w: 1, r: 1 }], [{ key: 'Curl', w: 6, r: 12 }, { key: 'Squat', w: 60, r: 9 }], { Squat: -1 });
-    expect(rows.map((r) => [r.key, r.load, r.fair])).toEqual([['Squat', 'me', 'them'], ['Curl', 'them', undefined]]);
+    const rows = duel([{ key: 'Curl biceps Haltères', w: 6, r: 10 }, { key: 'Squat', w: 70, r: 5 }, { key: 'Seul', w: 1, r: 1 }], [{ key: 'Curl biceps Haltères', w: 6, r: 12 }, { key: 'Squat', w: 60, r: 9 }], { Squat: -1 });
+    expect(rows.map((r) => [r.key, r.load, r.fair])).toEqual([['Squat', 'me', 'them'], ['Curl biceps Haltères', 'them', undefined]]);
     expect(duel(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe('exercices comparés entre amis', () => {
+  const keys = (...sets: SetLog[]) => strengthOf(data({ sessions: [session('a', '2026-12-01', sets)] })).lifts.map((l) => l.key);
+
+  it('barre, haltères et poids du corps, lesté ou non', () => {
+    for (const k of ['Squat', 'Développé couché', 'Développé couché Haltères', 'Développé couché aux haltères', 'Hip thrust Barre', 'Curl barre EZ Barre', 'Extension triceps Haltères', 'Goblet Squat', 'Tractions lestées', 'Dips lestés', 'Muscle up', 'Pompes']) expect([k, isComparable(k)]).toEqual([k, true]);
+  });
+
+  it('jamais machine, poulie, Smith, élastique ni assisté', () => {
+    for (const k of ['Leg press', 'Leg curl', 'Développé couché Machine', 'Squat Smith', 'Squat Autre Smith', 'Curl biceps Poulie', 'Curl barre EZ Poulie', 'Tirage vertical', 'Tirage vertical Barre', 'Face pull', 'Élévations latérales Élastique', 'Tractions lestées assisté', 'Dips lestés Machine']) expect([k, isComparable(k)]).toEqual([k, false]);
+  });
+
+  it('matériel non précisé : écarté, on ne devine pas', () => {
+    for (const k of ['Hip thrust', 'Curl biceps', 'Développé militaire', 'Truc inventé']) expect([k, isComparable(k)]).toEqual([k, false]);
+  });
+
+  it('un ami dont l’app n’est pas à jour envoie encore ses machines : elles ne sortent pas', () => {
+    const l = [{ key: 'Leg press', w: 100, r: 8 }, { key: 'Squat', w: 60, r: 5 }];
+    expect(duel(l, l).map((r) => r.key)).toEqual(['Squat']);
+  });
+
+  it('unilatéral et bilatéral : jamais ensemble, que ce soit coché ou écrit dans le nom', () => {
+    expect(keys(set('Curl biceps', 12, 10, { equipment: 'halteres' }))).toEqual(['Curl biceps Haltères']);
+    for (const s of [
+      set('Curl biceps', 14, 10, { equipment: 'halteres', unilateral: true }), set('Curl uni', 14, 10, { equipment: 'halteres' }),
+      set('Curl un bras', 14, 10, { equipment: 'halteres' }), set('Curl 1 bras', 14, 10, { equipment: 'halteres', unilateral: false }),
+    ]) {
+      expect(keys(s)).toHaveLength(1);
+      expect(keys(s)[0]).toContain('unilatéral');
+    }
+    expect(keys(set('Rowing', 30, 8, { equipment: 'halteres' }))).not.toEqual(keys(set('Rowing un bras', 30, 8, { equipment: 'halteres' })));
+  });
+});
+
+describe('un même exercice noté de deux façons', () => {
+  const key = (n: string, more: Partial<SetLog> = {}) => strengthOf(data({ sessions: [session('a', '2026-12-01', [set(n, 20, 5, more)])] })).lifts[0]?.key;
+
+  it('une seule clé, que le matériel et le côté soient cochés ou écrits', () => {
+    expect(key('Curl biceps haltères')).toBe(key('Curl biceps', { equipment: 'halteres' }));
+    expect(key('Goblet squat')).toBe(key('Goblet squat', { equipment: 'halteres' }));
+    expect(key('Curl unilatéral', { equipment: 'halteres', unilateral: true })).toBe(key('Curl un bras', { equipment: 'halteres', unilateral: true }));
+    expect(key('Rowing un bras', { equipment: 'halteres', unilateral: true })).toBe(key('Rowing un bras', { equipment: 'halteres' }));
+    expect(key('Développé couché haltères', { unilateral: false })).toBe('Développé couché Haltères');
+  });
+
+  it('squat à une jambe : jamais comparé au squat', () => {
+    for (const n of ['Pistol squat', 'Squat unijambiste', 'Soulevé de terre unijambiste']) for (const e of [undefined, 'barre', 'halteres'] as const) {
+      expect(['Squat', 'Soulevé de terre', 'Squat Haltères', 'Soulevé de terre Haltères']).not.toContain(key(n, { equipment: e }));
+    }
+  });
+
+  it('barre guidée, multipower, belt squat, trap bar… : écartés', () => {
+    for (const n of ['Squat barre guidée', 'Développé couché barre guidée', 'Squat multipower', 'Belt squat', 'Développé couché convergent', 'Trap bar deadlift', 'Squat kettlebell', 'Squat TRX']) expect([n, key(n)]).toEqual([n, undefined]);
+    expect(key('Squat smith', { unilateral: false })).toBeUndefined();
   });
 });
 
