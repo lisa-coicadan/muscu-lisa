@@ -2,13 +2,13 @@
 // version s'installe. Blocage = plus aucune page affichée pendant 12 s.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, mkdtempSync, rmSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execSync } from 'node:child_process';
 import { extname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 const [,, mode, minutes = '4', variant = 'base'] = process.argv;
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('variante sans effet : ' + a); return s.replace(a, b); };
-const patch = { base: {}, final: {},
+const patch = { final: {}, base: { '/offline-start.js': () => execSync('git show origin/dev:public/offline-start.js').toString() },
   garde: { '/offline-start.js': s => one(s, 'network.catch(() => {});', 'event.waitUntil(network.catch(() => {}));') },
   abandon: { '/offline-start.js': s => one(one(one(s, 'const network = fromNetwork(event.request);', 'const stop = new AbortController(); const network = fromNetwork(event.request, stop.signal);'), 'async function fromNetwork(request) {\n  const response = await fetch(request);', 'async function fromNetwork(request, signal) {\n  const response = await fetch(request, { signal });'), 'return (await savedShell().catch(() => undefined)) || network;', 'const s = await savedShell().catch(() => undefined); if (s) stop.abort(); return s || network;') },
   page: { '/sw.js': s => one(s, 'self.skipWaiting()', 'self.addEventListener("message",e=>{e.data==="go"&&self.skipWaiting()})') },
@@ -34,9 +34,9 @@ async function session() {
     if (u.pathname === '/beat') {
       const now = Date.now(); last = now; seen++;
       let r = {};
-      if (phase === 'vise') { cycles++; if (now - reloadAt > 5500) slow++; phase = 'repos'; r = { reload: 1500 }; }
-      else if (u.searchParams.get('c') === 'true') { version++; phase = 'vise'; jitter = Math.round(Math.random() * 700 - 250); r = { update: true, reload: WAIT - LATE + jitter }; reloadAt = now + r.reload; }
-      else r = { reload: 1000 };
+      if (phase === 'vise') { cycles++; if (now - reloadAt > 5500) slow++; phase = 'repos'; r = { reload: 4500 }; }
+      else if (u.searchParams.get('c') === 'true') { version++; phase = 'vise'; jitter = Math.round(Math.random() * 1400 - 700); r = { update: true, reload: WAIT - LATE + jitter }; reloadAt = now + r.reload; }
+      else r = { reload: 4500 };
       res.end(JSON.stringify(r)); return;
     }
     const n = version, p = u.pathname;

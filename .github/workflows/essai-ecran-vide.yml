@@ -11,16 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { quoi: [banc, parcours], lot: [1, 2, 3, 4, 5] }
+      matrix: { variante: [final, base], lot: [1, 2, 3, 4, 5, 6, 7, 8] }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: "24", cache: npm }
-      - run: npm ci
-      - if: matrix.quoi == 'banc'
-        run: npm run build && node essai/blocage.mjs vrai 3 final
+      - run: npm ci && npm run build && node essai/blocage.mjs vrai 3 ${{ matrix.variante }}
         env: { VITE_SUPABASE_URL: "http://compte-fictif.test", VITE_SUPABASE_PUBLISHABLE_KEY: cle-fictive }
-      - if: matrix.quoi == 'parcours'
-        run: npx playwright test e2e/mise-a-jour.spec.ts --repeat-each=6 --retries=0 --trace off
-        continue-on-error: true
-        env: { CHROME_EXE: /usr/bin/google-chrome }
