@@ -1,0 +1,46 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Partage en story : v1</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--mu:#a3a3b8;--cy:#22d3ee;--vi:#a78bfa;--ok:#3ee07f;--pk:#ff33b1;--grad:linear-gradient(100deg,#22d3ee,#8b5cf6 52%,#ff33b1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050508;color:#f4f4f8;font:16px/1.35 'Space Grotesk',sans-serif;padding:36px;width:1560px}
+h1{font-size:30px}.sub{color:var(--mu);margin:6px 0 28px;font-size:17px}
+.row{display:flex;gap:32px}.slot{width:348px}.slot h2{font-size:20px}.slot p{color:var(--mu);font-size:15px;min-height:64px;margin:4px 0 12px}
+.fr{width:348px;height:619px;border-radius:26px;overflow:hidden;position:relative;border:1px solid #2c2c3a;background:#0a0a0f}
+.c{width:1080px;height:1920px;position:absolute;left:0;top:0;transform:scale(.3222);transform-origin:0 0;overflow:hidden}
+.mini .c{transform:scale(.2)}
+.m{font-family:'JetBrains Mono',monospace;font-weight:700}
+.neon{background:radial-gradient(800px 760px at 82% 16%,#8b5cf65c,transparent 70%),radial-gradient(760px 700px at 0 72%,#22d3ee26,transparent 70%),#0a0a0f}
+.in{position:absolute;left:80px;right:80px;top:260px;bottom:350px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:18px;font-weight:600;font-size:34px;letter-spacing:.08em}.brand svg{width:78px}
+.t{font-size:104px;font-weight:700;letter-spacing:-.03em;line-height:1.05}.d{font-size:36px;color:var(--mu);margin-top:10px}
+.big{font-size:216px;line-height:1;letter-spacing:-.07em;background:var(--grad);-webkit-background-clip:text;color:transparent;white-space:nowrap}
+.big small{font:600 76px 'Space Grotesk';letter-spacing:0}
+.lab{font-size:32px;font-weight:600;letter-spacing:.18em;color:var(--mu)}
+.gain{color:var(--ok);font-weight:600;font-size:38px;margin-top:20px}
+.k{display:flex;gap:64px}.k b{display:block;font-size:84px;line-height:1.1}.k span{font-size:32px;color:var(--mu)}
+.h{display:flex;justify-content:space-between;border-top:2px solid #ffffff1c;padding:24px 0;font-size:42px;font-weight:600}.h .m{color:var(--cy)}
+.ph{background:#15121b}.ph>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.sh{position:absolute;inset:0;background:linear-gradient(180deg,#0006 0,#0000 28%,#0000 40%,#050508e8 74%,#050508)}
+.ph .d,.ph .k span,.st .k span,.st .d{color:#e4e4ee}
+.st{position:absolute;left:130px;top:1010px;width:820px;transform:rotate(-4deg);text-shadow:0 3px 22px #000a}
+.st .big{background:none;color:#fff}.st svg{filter:drop-shadow(0 3px 10px #000a)}
+.ui{position:absolute;inset:0;padding:24px 20px;display:flex;flex-direction:column;align-items:center}
+.ui header{width:100%;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:19px}.x{width:44px;height:44px;border-radius:50%;background:#1d1d28;display:grid;place-items:center;font-size:18px}
+.mini{width:216px;height:384px;border-radius:18px;overflow:hidden;position:relative;margin:12px 0 14px;box-shadow:0 0 0 1px #ffffff24}
+.seg{display:flex;width:100%;background:#1d1d28;border-radius:14px;padding:4px}.seg div{flex:1;height:44px;display:grid;place-items:center;border-radius:11px;color:var(--mu);font-size:14px;font-weight:600}.seg .on{background:#34343f;color:#fff}
+.btn{width:100%;height:52px;border-radius:16px;background:var(--pk);color:#14000c;font-weight:700;font-size:17px;display:grid;place-items:center;margin-top:12px}
+</style></head><body><h1>Partager sa séance en story</h1><div class="sub">Données inventées. La « photo » est un dessin qui remplace la tienne. Le nom et le logo se changent à un seul endroit.</div><div class="row" id="r"></div>
+<script>
+const NOM='MUSCU LISA';
+const L='<svg viewBox="0 0 100 100"><defs><linearGradient id="f" x1="12" y1="50" x2="88" y2="50" gradientUnits="userSpaceOnUse"><stop stop-color="#22d3ee"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff33b1"/></linearGradient></defs><g transform="rotate(-38 50 50)" fill="url(#f)"><rect x="28" y="45.5" width="44" height="9" rx="4.5"/><rect x="12" y="36" width="9" height="28" rx="4.5"/><rect x="23" y="27" width="13" height="46" rx="6.5"/><rect x="64" y="27" width="13" height="46" rx="6.5"/><rect x="79" y="36" width="9" height="28" rx="4.5"/></g></svg>';
+const B=`<div class="brand">${L}${NOM}</div>`,BIG='<div class="big m">8 420<small> kg</small></div>'.replace('8 420','8<span style="margin-left:.18em">420</span>'),
+K='<div class="k"><div><b class="m">62</b><span>minutes</span></div><div><b class="m">18</b><span>séries</span></div><div><b class="m">164</b><span>répétitions</span></div></div>';
+const plate=(x,h,w=46)=>`<rect x="${x}" y="${860-h/2}" width="${w}" height="${h}" rx="16" fill="#0b0a10" stroke="#5a4a66" stroke-width="3"/>`;
+const P=`<svg class="bg" viewBox="0 0 1080 1920"><defs><radialGradient id="g" cx=".6" cy=".3" r=".75"><stop stop-color="#c98a62"/><stop offset=".45" stop-color="#5b3a4a"/><stop offset="1" stop-color="#17131f"/></radialGradient></defs><rect width="1080" height="1920" fill="url(#g)"/><g fill="#0f0c14"><rect x="250" y="330" width="44" height="1200"/><rect x="786" y="330" width="44" height="1200"/><rect x="230" y="330" width="620" height="44"/><rect y="1500" width="1080" height="420"/></g><rect x="20" y="850" width="1040" height="20" rx="10" fill="#9c93a6"/>${plate(80,470)+plate(134,470)+plate(188,330,34)+plate(954,470)+plate(900,470)+plate(858,330,34)}</svg>`;
+const neon=`<div class="c neon"><div class="in">${B}<div style="margin-top:56px"><div class="t">Haut du corps</div><div class="d">lundi 28 décembre 2026</div></div><div style="margin-top:58px"><div class="lab">TONNAGE TOTAL</div>${BIG}<div class="gain">▲ +6 % vs séance précédente</div></div><div style="margin-top:46px">${K}</div><div style="margin-top:auto"><div class="h"><span>Développé couché 🏆</span><span class="m">80 kg × 5</span></div><div class="h"><span>Tirage vertical</span><span class="m">60 kg × 8</span></div><div class="h" style="padding-bottom:0"><span>Développé militaire</span><span class="m">45 kg × 6</span></div></div></div></div>`;
+const photo=`<div class="c ph">${P}<div class="sh"></div><div class="in">${B}<div style="margin-top:auto"><div class="t">Haut du corps</div>${BIG}<div class="gain" style="margin:8px 0 34px">▲ +6 % vs séance précédente</div>${K}</div></div></div>`;
+const st=`<div class="c ph">${P}<div class="st">${B}<div class="t" style="margin-top:20px;font-size:84px">Haut du corps</div><div style="margin:14px 0 22px">${BIG}</div>${K}</div></div>`;
+const ui=`<div class="ui"><header><span class="x">✕</span>Partager<span style="width:44px"></span></header><div class="mini">${neon}</div><div class="seg"><div class="on">Néon</div><div>Photo</div><div>Autocollant</div></div><div class="btn">Partager</div></div>`;
+r.innerHTML=[['1. L’écran de partage','On choisit son style, on voit le vrai résultat, puis Partager.',ui],['2. Néon','L’image actuelle, resserrée pour qu’Instagram ne cache ni le logo ni le bas.',neon],['3. Photo','Ta photo de la salle en fond, les chiffres par-dessus.',photo],['4. Autocollant','Sans fond : on le colle sur sa story, puis on le déplace et on le tourne.',st]].map(([a,b,c])=>`<div class="slot"><h2>${a}</h2><p>${b}</p><div class="fr">${c}</div></div>`).join('');
+</script></body></html>
