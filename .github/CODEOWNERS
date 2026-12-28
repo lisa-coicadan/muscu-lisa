@@ -3,6 +3,7 @@
 /.github/          @lisa-coicadan
 /.claude/          @lisa-coicadan
 /scripts/check.sh  @lisa-coicadan
+/scripts/garde-tests.mjs  @lisa-coicadan
 /e2e/              @lisa-coicadan
 /REVIEW.md         @lisa-coicadan
 /package.json      @lisa-coicadan

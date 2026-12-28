@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # la garde des tests compare à la dernière mise en production
 
       - uses: actions/setup-node@v4
         with:
@@ -18,6 +20,12 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Un test retiré, désactivé ou allégé bloque tout tant que Lisa n'a pas dit oui (scripts/garde-tests.mjs).
+      - name: Aucun test affaibli sans l'accord de Lisa
+        run: node scripts/garde-tests.mjs
+        env:
+          GARDE_BASE: ${{ github.ref == 'refs/heads/migration' && github.event.before || 'origin/migration' }}
 
       - name: Type check
         run: npx tsc -p tsconfig.app.json --noEmit
@@ -27,6 +35,11 @@ jobs:
 
       - name: Tests et part du code couverte
         run: npm run test:coverage
+
+      # Règles d'accès sur une vraie base en mémoire : personne ne lit les séances d'un autre.
+      - name: Vie privée entre les comptes
+        working-directory: supabase/tests
+        run: npm ci && npm test
 
       # Construit l'app puis déroule les parcours en taille iPhone.
       # Google Chrome est déjà installé sur la machine GitHub : rien à télécharger.

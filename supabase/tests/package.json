@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "description": "Tests des règles d'accès (RLS) sur une vraie base Postgres en mémoire (PGlite). Lancer : npm install puis npm test, depuis ce dossier.",
-  "scripts": { "test": "node rls.check.mjs" },
+  "scripts": { "test": "node rls.check.mjs && node amis.check.mjs" },
   "dependencies": { "@electric-sql/pglite": "^0.3.0" }
 }
