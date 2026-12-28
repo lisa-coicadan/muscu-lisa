@@ -118,8 +118,8 @@ describe('profil d’un ami', () => {
     fireEvent.click(screen.getByRole('button', { name: /Son programme/ }));
     fireEvent.click(screen.getByRole('button', { name: /Haut.*2 exercices/ }));
     const pair = screen.getByText(/Curl/).closest('li') as HTMLElement;
-    expect(screen.getByText(/Curl/)).toHaveTextContent('Curl + Dips');
-    expect(within(pair).getByText('3 × 12 + 3 × 8')).toBeInTheDocument();
+    expect(pair).toHaveTextContent('3 × 12Curl+3 × 8DipsMachineEMOMDropsetUnilatéral');
+    expect(within(pair).getAllByText('+')).toHaveLength(1);
     expect(within(pair).getByText('EMOM')).toHaveClass('text-primary');
     expect(within(pair).getByText('Dropset')).toHaveClass('text-accent-blue');
     for (const t of ['EMOM', 'Dropset', 'Unilatéral', 'Machine']) expect(within(pair).getByText(t)).toBeInTheDocument();
