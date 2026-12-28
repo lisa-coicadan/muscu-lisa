@@ -2,22 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { withUsualPace } from './cardioUsual';
 import type { CardioActivityType } from './types';
 
-const runs = (list: [km: number, min: number][], type: CardioActivityType = 'Course à pied') =>
+const runs = (list: [km: number, min: number][], type: CardioActivityType = 'Course à pied', count: 3 | 5 = 3) =>
   withUsualPace(list.map(([distanceKm, durationMinutes], i) => ({
     session: { id: String(i), date: `2026-12-${String(i + 1).padStart(2, '0')}`, activityType: type, distanceKm, durationMinutes }, pace: durationMinutes / distanceKm,
-  })), type);
+  })), type, count);
 
-describe('allure d\'habitude', () => {
+describe('allure moyenne des sorties précédentes', () => {
   it('rien avant 3 sorties : pas de comparaison, deux barres égales', () => {
     const r = runs([[5, 30], [5, 30], [5, 25]]);
     expect(r.map(x => x.gain)).toEqual([null, null, null]);
-    expect(r[2].count).toBe(2);
     expect(r[2].bars.distance).toBe(r[2].bars.duration);
   });
-  it('prend les 3 à 5 sorties d\'avant, jamais la sortie elle-même ni les plus anciennes', () => {
-    const r = runs([[5, 50], [5, 30], [5, 30], [5, 30], [5, 30], [5, 30], [5, 25]]);
-    expect(r[3].count).toBe(3);
-    expect(r[6]).toMatchObject({ count: 5, usual: 6, gain: 60 });
+  it('prend exactement 3 ou 5 sorties d\'avant, jamais la sortie elle-même ni les plus anciennes', () => {
+    const list: [number, number][] = [[5, 50], [5, 35], [5, 35], [5, 30], [5, 30], [5, 30], [5, 25]];
+    expect(runs(list)[6]).toMatchObject({ usual: 6, gain: 60 });
+    const five = runs(list, 'Course à pied', 5);
+    expect(five[6]).toMatchObject({ usual: 6.4, gain: 84 });
+    expect(five.map(r => r.usual === null)).toEqual([true, true, true, true, true, false, false]);
   });
   it('toutes distances confondues : temps total sur distance totale', () => {
     expect(runs([[5, 25], [5, 25], [10, 70], [8, 48]])[3].usual).toBe(6);

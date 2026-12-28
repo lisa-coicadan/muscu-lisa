@@ -16,7 +16,7 @@ const show = (cardioSessions: CardioSession[]) => {
   render(<StatsTab data={{ ...DEFAULT_APP_DATA, cardioSessions }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
   fireEvent.click(screen.getByRole('tab', { name: 'Cardio' }));
 };
-const bars = () => screen.getAllByRole('button', { name: / en .*(habitude|comparable)$/ });
+const bars = () => screen.getAllByRole('button', { name: / en .*(moyenne|comparable)$/ });
 const points = () => screen.getAllByRole('button', { name: /\/km$/ });
 // 6:00 trois fois, puis 5:48 (plus vite), puis 6:20 (moins vite).
 const RUNS = [outing('1', 20, 5, 30), outing('2', 16, 5, 30), outing('3', 12, 5, 30), outing('4', 8, 5, 29), outing('5', 2, 6, 38)];
@@ -38,20 +38,20 @@ describe('Cardio : distance et durée, liées à l\'allure', () => {
 
   it('toucher un graphique choisit la même sortie sur l\'autre, avec le détail en bas', () => {
     show(RUNS);
-    expect(screen.getByText(/moins vite que d’habitude$/)).toBeInTheDocument();
+    expect(screen.getByText(/moins vite que la moyenne$/)).toBeInTheDocument();
     fireEvent.click(bars()[3]);
     expect(points().map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'true', 'false']);
-    expect(screen.getByText('12 s/km plus vite que d’habitude')).toBeInTheDocument();
-    expect(screen.getByText('D’habitude').parentElement).toHaveTextContent('6min00/km3 sorties d’avant');
+    expect(screen.getByText('12 s/km plus vite que la moyenne')).toBeInTheDocument();
+    expect(screen.getByText('3 sorties précédentes').parentElement).toHaveTextContent('Allure moyenne6min00/km');
     fireEvent.click(points()[0]);
     expect(bars()[0]).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('D’habitude').parentElement).toHaveTextContent('—il faut 3 sorties avant');
+    expect(screen.getByText('il faut 3 sorties avant').parentElement).toHaveTextContent('Allure moyenne—');
   });
 
-  it('les sorties d\'avant la période comptent dans l\'habitude, sans être affichées', () => {
+  it('les sorties d\'avant la période comptent dans la moyenne, sans être affichées', () => {
     show([outing('a', 60, 5, 30), outing('b', 55, 5, 30), outing('c', 50, 5, 30), outing('d', 1, 5, 29)]);
     expect(bars()).toHaveLength(1);
-    expect(screen.getByText('12 s/km plus vite que d’habitude')).toBeInTheDocument();
+    expect(screen.getByText('12 s/km plus vite que la moyenne')).toBeInTheDocument();
   });
 
   it('les sports ne se mélangent pas', () => {
@@ -59,7 +59,7 @@ describe('Cardio : distance et durée, liées à l\'allure', () => {
     expect(bars()).toHaveLength(5);
     fireEvent.change(screen.getByLabelText('Activité'), { target: { value: 'Vélo' } });
     expect(bars()).toHaveLength(1);
-    expect(screen.queryByText(/vite que d’habitude$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/vite que la moyenne$/)).not.toBeInTheDocument();
   });
 
   it('chaque barre est à la même place que son point, à sa vraie date', () => {
@@ -84,12 +84,40 @@ describe('Cardio : distance et durée, liées à l\'allure', () => {
     expect(screen.getByText('1250 m en 30 min')).toBeInTheDocument();
   });
 
-  it('l\'allure d\'habitude en pointillé, seulement là où elle existe ; au-dessus = vert, en dessous = orange', () => {
+  it('l\'allure moyenne en pointillé, seulement là où elle existe ; au-dessus = vert, en dessous = orange', () => {
     show(RUNS);
     const usual = screen.getByTestId('habitude').getAttribute('points')!.split(' ').map(p => Number(p.split(',')[1]));
     expect(usual).toHaveLength(2);
     const top = points().slice(3).map(b => parseFloat((b.querySelector('[data-dot]')!.parentElement as HTMLElement).style.top));
     expect(top[0]).toBeLessThan(usual[0]);
     expect(top[1]).toBeGreaterThan(usual[1]);
+  });
+
+  it('la moyenne se fait au choix sur les 3 ou 5 sorties précédentes', () => {
+    show([...RUNS, outing('6', 1, 5, 29)]);
+    expect(screen.getAllByTestId('barre-duree')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: '5 sorties précédentes' }));
+    expect(screen.getAllByTestId('barre-duree')).toHaveLength(1);
+    expect(screen.getByText('5 sorties précédentes').parentElement).toHaveTextContent('Allure moyenne6min02/km');
+  });
+
+  it('la droite est aujourd\'hui : deux semaines sans sortie laissent un espace de deux semaines', () => {
+    show([outing('1', 28, 5, 30), outing('2', 14, 5, 30)]);
+    // 28 jours affichés : la dernière sortie, il y a 14 jours, est au milieu.
+    expect(parseFloat(bars()[1].style.left)).toBeCloseTo(50, 5);
+    expect(points()[1].style.left).toBe(bars()[1].style.left);
+  });
+
+  it('une seule sortie, faite aujourd\'hui, est à droite', () => {
+    show([outing('1', 0, 5, 30)]);
+    expect(parseFloat(bars()[0].style.left)).toBe(97);
+    expect(points()[0].style.left).toBe(bars()[0].style.left);
+  });
+
+  it('sur « Tout », une ancienne sortie sans date ne casse pas la position des autres', () => {
+    show([{ ...outing('x', 0, 5, 30), date: '' }, ...RUNS]);
+    fireEvent.click(screen.getByRole('button', { name: 'Tout' }));
+    expect(bars()).toHaveLength(5);
+    expect(bars().every(b => Number.isFinite(parseFloat(b.style.left)))).toBe(true);
   });
 });

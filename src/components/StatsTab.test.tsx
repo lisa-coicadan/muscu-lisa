@@ -350,8 +350,8 @@ describe('Stats — résumé et onglets', () => {
     const means = screen.getAllByText('Moyenne');
     expect(means).toHaveLength(2);
     // Sous l'allure, le repère est celui des sorties d'avant (choix de Lisa, 28/12/2026).
-    expect(screen.getByText('D’habitude').parentElement!.textContent).toMatch(/\d.*sorties d’avant/);
-    expect(screen.getByText('D’habitude').parentElement!.className).toContain('text-right');
+    expect(screen.getByText(/^\d sorties précédentes$/).parentElement!.textContent).toMatch(/^Allure moyenne\d/);
+    expect(screen.getByText(/^\d sorties précédentes$/).parentElement!.className).toContain('text-right');
     // La moyenne est à droite et suit la période choisie.
     means.forEach(m => {
       expect(m.parentElement!.textContent).toMatch(/\d.*depuis le début/);

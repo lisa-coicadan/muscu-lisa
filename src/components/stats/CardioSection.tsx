@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { AppData, CardioActivityType } from '@/lib/types';
 import { formatCardioDistance, formatPace } from '@/lib/cardio';
-import { bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, recordBreaks, Period, shortDate } from '@/lib/statsPage';
+import { addDays, bucketByDayOrWeek, cardioStats, formatHours, PERIOD_LABELS, recordBreaks, Period, shortDate } from '@/lib/statsPage';
 import { CardioEntry, finisherEntries } from '@/lib/sessionCardio';
-import { withUsualPace } from '@/lib/cardioUsual';
+import { UsualCount, withUsualPace } from '@/lib/cardioUsual';
 import DistanceDurationChart from './DistanceDurationChart';
 import { gainText, gainTone, shortDistance } from './cardioGain';
 import { Chart, ChartCard, Empty, Legend, Picker, Readout, roundTicks, SectionHead, Tile, Tiles } from './StatsUi';
@@ -30,6 +30,7 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const [pickedDuration, setPickedDuration] = useState<string | undefined>();
   const [pickedDistance, setPickedDistance] = useState<string | undefined>();
   const [pickedPace, setPickedPace] = useState<string | undefined>();
+  const [usualCount, setUsualCount] = useState<UsualCount>(3);
   // Sorties, et cardio fait en fin de séance de muscu : mêmes totaux, mais jamais la même allure.
   const alone: CardioEntry[] = data.cardioSessions ?? [];
   const finishers = finisherEntries(data.sessions);
@@ -51,16 +52,22 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
   const distances = bucketByDayOrWeek(whole.withDistance, s => s.distanceKm!, period, today);
   const distance = distances.find(b => b.start === pickedDistance) ?? [...distances].reverse().find(b => b.count);
   // Une étoile à chaque meilleure allure battue, sur tout l'historique de l'activité (plus bas = mieux).
-  const history = cardioStats(all, stats.paceType, 'all', today).paced;
+  // Une sortie sans date (ancien défaut) ne peut pas être placée dans le temps.
+  const history = cardioStats(all, stats.paceType, 'all', today).paced.filter(p => p.session.date);
   const records = recordBreaks(history, p => p.pace, true);
   const starred = new Set(records.map(p => p.session.id));
   const latest = records[records.length - 1]?.session.id;
   // Les deux graphiques par sortie montrent les mêmes, et partagent la sortie choisie.
-  // L'habitude se calcule sur tout l'historique : la première sortie affichée a aussi un « avant ».
+  // La moyenne se calcule sur tout l'historique : la première sortie affichée a aussi un « avant ».
   const shown = new Set(stats.paced.map(p => p.session.id));
-  const compared = withUsualPace(history, stats.paceType).filter(p => shown.has(p.session.id));
+  const compared = withUsualPace(history, stats.paceType, usualCount).filter(p => shown.has(p.session.id));
   const pace = compared.find(p => p.session.id === pickedPace) ?? compared[compared.length - 1];
   const verdict = pace && `hsl(var(${pace.gain === null ? '--accent-blue' : gainTone(pace.gain)}))`;
+  // La droite des deux graphiques est aujourd'hui : du temps sans sortie se voit comme un espace.
+  const first = compared[0]?.session.date ?? today;
+  const last = compared[compared.length - 1]?.session.date ?? today;
+  const end = last > today ? last : today;
+  const domain: [string, string] = [first < end ? first : addDays(end, -7), end];
   // Moyennes de la période affichée, dans la même unité que le chiffre d'à côté ; une semaine sans sortie ne compte pas.
   const mean = (list: { value: number; count: number }[]) => {
     const used = list.filter(b => b.count);
@@ -130,7 +137,17 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
       <ChartCard title="Distance et durée par sortie" subtitle={stats.paceType ?? undefined}>
         {!pace ? <Empty>Non comparable : il faut une distance renseignée en course, natation ou vélo.</Empty> : (
           <>
-            <DistanceDurationChart data={compared} type={stats.paceType} selected={pace.session.id} onSelect={setPickedPace} />
+            <div className="-my-2 flex items-center text-[11px] text-muted-foreground">
+              <span className="mr-1">Allure moyenne des</span>
+              {([3, 5] as const).map(n => (
+                <button key={n} type="button" aria-pressed={usualCount === n} aria-label={`${n} sorties précédentes`} onClick={() => setUsualCount(n)}
+                  className="flex min-h-11 min-w-11 items-center justify-center font-semibold">
+                  <span className={`rounded-full px-3 py-1 ${usualCount === n ? 'bg-accent-blue/15 text-accent-blue' : 'text-muted-foreground'}`}>{n}</span>
+                </button>
+              ))}
+              <span className="ml-1">sorties précédentes</span>
+            </div>
+            <DistanceDurationChart domain={domain} data={compared} type={stats.paceType} selected={pace.session.id} onSelect={setPickedPace} />
             <Legend items={[
               { label: 'Minutes', tone: 'neutral' }, { label: stats.paceType === 'Natation' ? 'Mètres' : 'Km', tone: 'blue' }, { label: 'Plus vite', tone: 'success' }, { label: 'Moins vite', tone: 'warning' },
               ...(compared.some(p => p.gain === null) ? [{ label: 'Pas encore comparable', tone: 'muted' as const }] : []),
@@ -139,11 +156,13 @@ const CardioSection = ({ data, today }: { data: AppData; today: string }) => {
               <h3 className="text-sm font-bold text-foreground">Allure par sortie</h3>
               <p className="mt-0.5 text-[11px] text-muted-foreground">{paceUnit(stats.paceType)}</p>
             </div>
-            <Chart kind="line" axis inverted reference={compared.map(p => p.usual)} ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
+            <div className="pr-5">
+            <Chart kind="line" axis inverted domain={domain} reference={compared.map(p => p.usual)} ticksOf={paceTicks(stats.paceType)} selected={pace.session.id} onSelect={setPickedPace} format={v => paceShort(v, stats.paceType)}
               data={compared.map(p => ({ star: starred.has(p.session.id), dot: `hsl(var(${gainTone(p.gain)}))`, key: p.session.id, date: p.session.date, label: shortDate(p.session.date), value: p.pace, aria: `${shortDate(p.session.date)} : ${paceFull(p.pace, stats.paceType)}` }))} />
-            {compared.some(p => p.usual !== null) && <Legend items={[{ label: 'Allure d’habitude (3 à 5 sorties d’avant)', tone: 'neutral', dashed: true }]} />}
+            </div>
+            {compared.some(p => p.usual !== null) && <Legend items={[{ label: 'Allure moyenne', tone: 'neutral', dashed: true }]} />}
             <Readout date={shortDate(pace.session.date)} tone="blue" value={<span style={{ color: verdict }}>{paceFull(pace.pace, stats.paceType)}</span>}
-              average={{ label: 'D’habitude', value: pace.usual === null ? '—' : paceFull(pace.usual, stats.paceType), source: pace.usual === null ? 'il faut 3 sorties avant' : `${pace.count} sorties d’avant` }}
+              average={{ label: 'Allure moyenne', value: pace.usual === null ? '—' : paceFull(pace.usual, stats.paceType), source: pace.usual === null ? `il faut ${usualCount} sorties avant` : `${usualCount} sorties précédentes` }}
               source={pace.session.id === latest
                 ? <><span className="font-semibold text-success">{outing}</span> <span className="whitespace-nowrap font-semibold text-success">★ Record</span></>
                 : outing} />

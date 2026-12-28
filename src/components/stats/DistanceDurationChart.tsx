@@ -6,17 +6,19 @@ import { gainText, gainTone, shortDistance } from './cardioGain';
 // En % de la largeur : place pour les chiffres de deux sorties voisines, sinon seule la choisie garde les siens.
 const LABEL_ROOM = 7;
 
-/** Deux barres par sortie, qui se chevauchent : égales à l'allure d'habitude. Le bout qui dépasse
+/** Deux barres par sortie, qui se chevauchent : égales à l'allure moyenne. Le bout qui dépasse
  *  est vert (la distance : plus vite) ou orange (la durée : moins vite). */
-const DistanceDurationChart = ({ data, type, selected, onSelect }: {
+const DistanceDurationChart = ({ data, type, domain, selected, onSelect }: {
+  /** Premier et dernier jour affichés, les mêmes que la courbe d'allure. */
+  domain: [string, string];
   data: UsualPace[]; type: CardioActivityType | null; selected?: string; onSelect: (id: string) => void;
 }) => {
   const max = Math.max(...data.flatMap(d => [d.bars.duration, d.bars.distance]), 1);
   const height = (v: number) => (v / max) * 86;
   // Mêmes abscisses que la courbe d'allure (Chart) : la vraie date, une pause se voit comme un trou.
   const times = data.map(d => Date.parse(d.session.date));
-  const from = Math.min(...times), range = Math.max(...times) - from;
-  const x = (i: number) => (range ? 3 + ((times[i] - from) / range) * 94 : ((i + 0.5) / data.length) * 100);
+  const from = Date.parse(domain[0]), range = Date.parse(domain[1]) - from;
+  const x = (i: number) => 3 + ((times[i] - from) / range) * 94;
   const gaps = data.slice(1).map((_, i) => x(i + 1) - x(i)).filter(g => g > 0);
   // Les barres s'affinent quand deux sorties sont proches, sans devenir illisibles.
   const width = Math.min(Math.max(Math.min(...gaps, 8) * 0.9, 2.4), 7);
@@ -30,10 +32,10 @@ const DistanceDurationChart = ({ data, type, selected, onSelect }: {
   };
   const distanceOf = (d: UsualPace) => shortDistance(d.session.distanceKm!, d.session.activityType);
   return (
-    // Même marge à gauche que les ordonnées de l'allure, juste en dessous.
-    <div className="relative pl-9 pr-2">
-      <span aria-hidden className="absolute left-0 top-0 w-6 text-right text-[9px] leading-3 text-muted-foreground">{type === 'Natation' ? 'm' : 'km'}</span>
-      <span aria-hidden className="absolute left-0 top-[8.25rem] w-6 text-right text-[9px] leading-3 text-muted-foreground">min</span>
+    // Mêmes marges que les ordonnées de l'allure, juste en dessous.
+    <div className="relative pl-9 pr-7">
+      <span aria-hidden className="absolute right-0 top-0 w-5 text-left text-[9px] leading-3 text-muted-foreground">{type === 'Natation' ? 'm' : 'km'}</span>
+      <span aria-hidden className="absolute right-0 top-[8.25rem] w-5 text-left text-[9px] leading-3 text-muted-foreground">min</span>
       <div className="relative h-36" style={{ touchAction: 'pan-y' }} onPointerMove={scrub}>
         {data.map((d, i) => {
           const active = d.session.id === selected;
@@ -69,7 +71,7 @@ const DistanceDurationChart = ({ data, type, selected, onSelect }: {
         })}
       </div>
       <p aria-hidden className="mt-1 flex h-4 justify-between text-[10px] text-muted-foreground">
-        <span>{shortDate(data[0].session.date)}</span>{data.length > 1 && <span>{shortDate(data[data.length - 1].session.date)}</span>}
+        <span>{shortDate(domain[0])}</span><span>{shortDate(domain[1])}</span>
       </p>
     </div>
   );
