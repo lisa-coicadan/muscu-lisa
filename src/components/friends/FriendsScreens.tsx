@@ -998,7 +998,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <ol className="mt-4 divide-y divide-border/50 border-y border-border/50">
               {ranked.map((r) => (
                 <li key={r.id} className={`flex items-center gap-3 py-3 ${r.id === me.id ? 'font-semibold' : ''}`}>
-                  <Medal place={r.place} />
+                  {/* Personne n'a de rang : pas de colonne vide à gauche. */}
+                  {ranked.some((x) => x.place) && <Medal place={r.place} />}
                   {/* Rang (médaille), puis la personne : icône + nom + jauge forment un seul bouton vers son profil. */}
                   <button type="button" aria-label={`Profil de ${person(r.id).name}`} onClick={() => openProfile(person(r.id))} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
                     <Avatar who={person(r.id)} small />

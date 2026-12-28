@@ -465,5 +465,7 @@ describe('début de semaine, personne n’a commencé', () => {
     fireEvent.click(screen.getByRole('button', { name: /Classement de la semaine/ }));
     expect(screen.getAllByText('La semaine commence, qui ouvre le bal ?').length).toBeGreaterThan(0);
     expect(screen.queryByText('1er')).not.toBeInTheDocument();
+    // La ligne commence directement par la personne, sans colonne vide à gauche.
+    for (const row of document.querySelectorAll('ol > li')) expect(row.firstElementChild!.tagName).toBe('BUTTON');
   });
 });
