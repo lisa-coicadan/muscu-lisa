@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 const [,, mode, minutes = '4', variant = 'base'] = process.argv;
 const one = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('variante sans effet : ' + a); return s.replace(a, b); };
-const patch = { base: {},
+const patch = { base: {}, final: {},
   garde: { '/offline-start.js': s => one(s, 'network.catch(() => {});', 'event.waitUntil(network.catch(() => {}));') },
   abandon: { '/offline-start.js': s => one(one(one(s, 'const network = fromNetwork(event.request);', 'const stop = new AbortController(); const network = fromNetwork(event.request, stop.signal);'), 'async function fromNetwork(request) {\n  const response = await fetch(request);', 'async function fromNetwork(request, signal) {\n  const response = await fetch(request, { signal });'), 'return (await savedShell().catch(() => undefined)) || network;', 'const s = await savedShell().catch(() => undefined); if (s) stop.abort(); return s || network;') },
   page: { '/sw.js': s => one(s, 'self.skipWaiting()', 'self.addEventListener("message",e=>{e.data==="go"&&self.skipWaiting()})') },
