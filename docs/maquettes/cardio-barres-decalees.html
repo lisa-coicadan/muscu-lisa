@@ -1,0 +1,46 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maquette : barres superposées</title>
+<style>
+:root{--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--sec:hsl(240 12% 15%);--bd:hsl(240 12% 20%);--fg:hsl(0 0% 96%);--mut:hsl(240 8% 62%);--blue:hsl(189 94% 55%);--ok:hsl(145 85% 50%)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:'Space Grotesk',-apple-system,system-ui,sans-serif;padding:20px 16px}
+main{display:flex;flex-wrap:wrap;gap:24px 20px;justify-content:center;align-items:flex-start}
+.col{width:100%;max-width:358px}.cap{font-size:14px;font-weight:600;margin:0 2px 8px;min-height:38px;display:flex;align-items:flex-end}
+.card{border:1px solid var(--bd);background:var(--card);border-radius:16px;padding:16px}
+h3{font-size:14px;margin:0}.sub,.leg,small{font-size:11px;color:var(--mut)}.sub{margin:2px 0 10px}
+svg{display:block;width:100%;touch-action:pan-y}svg text{font:9px 'Space Grotesk',-apple-system,sans-serif;fill:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 12px}.leg i{display:inline-block;width:8px;height:8px;border-radius:9px;margin-right:6px}.leg i.l{height:0;width:14px;border-radius:0;border-top:2px dashed var(--fg);vertical-align:3px}
+.read{background:var(--sec);border-radius:12px;padding:10px 12px;display:flex;gap:12px}.read>div{flex:1;min-width:0}.read>div+div{border-left:1px solid var(--bd);padding-left:12px;text-align:right}
+.read b{display:block;font-size:18px;line-height:1.25}.read small{display:block}.v{font-size:12px;font-weight:600;margin:10px 2px 0;line-height:1.4}
+</style><main></main><script>
+// Données inventées : [date, km, minutes]
+const RUNS=[['3 oct.',5,31],['8 oct.',5.2,32],['14 oct.',8,52],['19 oct.',5,30.4],['25 oct.',7.6,49.5],['31 oct.',5.4,33.2],['6 nov.',8.4,54.2],['12 nov.',5,29.6],['18 nov.',8.1,51],['24 nov.',4.8,30.6],['30 nov.',7.8,49.8],['7 déc.',5.1,29.8],['13 déc.',12,81],['19 déc.',8.2,50.8],['26 déc.',5.2,32.6]];
+const p=s=>`${Math.floor(Math.round(s)/60)}:${String(Math.round(s)%60).padStart(2,'0')}/km`,k=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:1}),d=m=>m>=60?`${Math.floor(m/60)}h ${Math.round(m%60)}min`:`${Math.round(m)} min`;
+// Comparaison : les 5 dernières sorties d'avant, à 20 % près en distance ; il en faut 3.
+const judge=(R,i)=>{const near=R.slice(0,i).filter(r=>Math.abs(r[1]-R[i][1])<=R[i][1]*.2+1e-9).slice(-5);const pace=R[i][2]*60/R[i][1];if(near.length<3)return{pace,n:near.length};const ref=near.reduce((a,r)=>a+r[2],0)*60/near.reduce((a,r)=>a+r[1],0);return{pace,n:near.length,ref,gain:Math.round(ref)-Math.round(pace)}};
+
+const KM='hsl(189 94% 55%)',MIN='hsl(262 83% 66%)',UP='hsl(145 85% 50%)',OR='hsl(38 92% 52%)',RED='hsl(356 88% 58%)';
+// zoom : l'écart entre les deux barres est agrandi, sinon il fait 2 ou 3 pixels.
+function mount(cap,note,{zoom,mode,slow,tip,arrow},first=13){const R=RUNS,col=document.createElement('div');col.className='col';document.querySelector('main').append(col);
+const W=326,H=210,B=34,bw=(W-8)/R.length,X=i=>4+bw*(i+.5),J=R.map((_,i)=>judge(R,i));
+const HS=R.map((q,i)=>{const o=J[i],m=q[2];return{t:m,d:o.ref?m+(q[1]*o.ref/60-m)*zoom:m}}),top=Math.max(...HS.flatMap(o=>[o.t,o.d])),h=v=>v/top*(H-B-26);
+const word=slow===RED?'rouge':'orange';
+const draw=s=>{const r=R[s],j=J[s];let g='';
+R.forEach((q,i)=>{const o=J[i],a=i===s,hi=Math.max(HS[i].t,HS[i].d),lo=Math.min(HS[i].t,HS[i].d),w=mode==='side'?bw*.52:bw*.72,x=X(i),rect=(xx,v,c,op)=>`<rect x="${xx}" y="${H-B-h(v)}" width="${w}" height="${h(v)}" rx="3" fill="${c}" fill-opacity="${op}"/>`,gc=o.gain>0?UP:slow;
+g+=`<g opacity="${a?1:.72}">`;
+if(!o.ref)g+=rect(x-w/2,q[2],'hsl(240 8% 58%)',.45);
+else if(mode==='side')g+=rect(x-bw*.42,HS[i].t,MIN,.75)+rect(x-bw*.1,HS[i].d,KM,.65);
+else if(mode==='two')g+=rect(x-w/2,HS[i].t,MIN,.6)+rect(x-w/2,HS[i].d,KM,.5);
+else g+=rect(x-w/2,lo,MIN,.6)+rect(x-w/2,lo,KM,.4);
+if(o.ref&&o.gain&&mode==='cap')g+=`<rect x="${x-w/2}" y="${H-B-h(hi)}" width="${w}" height="${Math.max(h(hi)-h(lo),1.5)}" rx="2" fill="${gc}"/>`;
+if(tip&&o.gain){const up=o.gain>0,xx=up?x-bw*.1:x-bw*.42;g+=`<rect x="${xx}" y="${H-B-h(hi)}" width="${w}" height="${Math.max(h(hi)-h(lo),2)}" rx="3" fill="${gc}"/>`}
+if(arrow&&o.gain){const up=o.gain>0,y=H-B-h(hi)-17;g+=`<path d="${up?`M${x-4} ${y+3}h8l-4 -6z`:`M${x-4} ${y-3}h8l-4 6z`}" fill="${gc}"/>`}
+g+=`</g><text x="${x}" y="${H-B-h(hi)-5}" text-anchor="middle" style="fill:var(--fg);font-weight:${a?700:400}">${k(q[1])}</text><text x="${x}" y="${H-22}" text-anchor="middle" style="${a?'fill:var(--fg);font-weight:700':''}">${Math.round(q[2])}</text>`});
+g+=`<text x="4" y="${H-5}">${R[0][0]}</text><text x="${W-4}" y="${H-5}" text-anchor="end">${R.at(-1)[0]}</text>`;
+const c=!j.ref?'var(--fg)':j.gain>0?UP:j.gain<0?slow:'var(--fg)',v=!j.ref?'Pas encore d’allure habituelle sur cette distance':j.gain>0?`${j.gain} s/km plus vite que d’habitude`:j.gain<0?`${-j.gain} s/km moins vite que d’habitude`:'Même allure que d’habitude';
+const it=(c,l)=>`<span><i style="background:${c}"></i>${l}</span>`;
+col.innerHTML=`<p class="cap">${cap}</p><section class="card"><h3>Distance et durée</h3><p class="sub">Course à pied · en haut les km, en bas les minutes</p><svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="leg">${mode==='cap'?it('linear-gradient(90deg,'+MIN+','+KM+')','Distance et durée')+it(UP,'Plus vite')+it(slow,'Moins vite'):it(KM,'Distance')+it(MIN,'Durée')+(tip||arrow?it(UP,'Plus vite')+it(slow,'Moins vite'):'')}${it('hsl(240 8% 45%)','Pas encore comparable')}</div>
+<div class="read"><div><small>${r[0]}</small><b style="color:${c}">${p(j.pace)}</b><small>${k(r[1])} km en ${d(r[2])}</small></div><div><small>D’habitude</small><b>${j.ref?p(j.ref):'—'}</b><small>${j.ref?`${j.n} sorties proches`:'pas assez de sorties'}</small></div></div><p class="v" style="color:${c}">${v}</p></section><p class="sub" style="margin:8px 2px;font-size:12px">${note}</p>`;
+const svg=col.querySelector('svg');svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width;draw(Math.max(0,Math.min(R.length-1,Math.floor((x-4)/bw))))}};draw(first)}
+mount('5A. Le bout qui dépasse est coloré','Vert : la distance dépasse, plus vite. Orange : la durée dépasse, moins vite.',{zoom:5,mode:'side',slow:OR,tip:1});
+mount('5A. Une sortie moins rapide choisie','Le même graphique, dernière sortie touchée.',{zoom:5,mode:'side',slow:OR,tip:1},14);
+mount('5B. Une petite flèche au-dessus','Les barres gardent leurs deux couleurs, la flèche dit le sens.',{zoom:5,mode:'side',slow:OR,arrow:1});
+</script></html>

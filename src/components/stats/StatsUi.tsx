@@ -6,10 +6,10 @@ import { PERIOD_LABELS, Period, shortDate } from '@/lib/statsPage';
 
 // Couleurs : bleu = la donnée, vert = réussi ou en progrès, rouge = en baisse, orange = sauté,
 // incomplet ou deload. Le magenta reste à « où je suis ».
-export type Tone = 'blue' | 'strength' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
+export type Tone = 'blue' | 'violet' | 'strength' | 'planned' | 'success' | 'danger' | 'warning' | 'muted' | 'neutral';
 
 const TONE_VAR: Record<Tone, string> = {
-  blue: '--accent-blue', strength: '--primary', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
+  blue: '--accent-blue', violet: '--accent-purple', strength: '--primary', planned: '--accent-blue', success: '--success', danger: '--destructive', warning: '--warning', muted: '--muted-foreground', neutral: '--foreground',
 };
 // « prévu » est le même bleu, en retrait, derrière le réalisé.
 const color = (tone: Tone, alpha = 1) => `hsl(var(${TONE_VAR[tone]}) / ${tone === 'planned' ? alpha * 0.45 : alpha})`;
@@ -110,7 +110,7 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average, bare
   /** Sans fond : posé dans un cadre qui a le sien. */
   bare?: boolean;
   date: string; value: ReactNode; source: ReactNode; tone: Tone; onOpen?: () => void; note?: ReactNode;
-  average?: { value: ReactNode; source: string };
+  average?: { value: ReactNode; source: string; /** « Moyenne » par défaut. */ label?: string };
 }) => (
   <div className={`flex items-center gap-3 px-3 py-2.5 ${bare ? '' : 'rounded-xl bg-secondary/70'}`} aria-live="polite">
     <div className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ export const Readout = ({ date, value, source, tone, onOpen, note, average, bare
     </div>
     {average && (
       <div className="min-w-0 flex-1 self-stretch border-l border-border pl-3 text-right">
-        <p className="text-[11px] text-muted-foreground">Moyenne</p>
+        <p className="text-[11px] text-muted-foreground">{average.label ?? 'Moyenne'}</p>
         <p className="text-lg font-bold leading-tight tabular-nums text-foreground">{average.value}</p>
         <p className="text-[11px] text-muted-foreground">{average.source}</p>
       </div>
@@ -251,9 +251,9 @@ export const Chart = ({ data, kind, selected, onSelect, format, axis, ticksOf, s
                       // Centré par la boîte, sans décalage en % : sur iPhone, le point partait à droite en grossissant.
                       <span className="absolute inset-x-0 flex h-0 items-center justify-center" style={{ top: `${y(d.value)}%` }}>
                         {d.star ? (
-                          <span aria-hidden data-testid="etoile" className={`block shrink-0 leading-none text-warning ${active ? 'stats-pulse text-2xl' : data.length > 20 ? 'text-base' : 'text-lg'}`}>★</span>
+                          <span aria-hidden data-testid="etoile" data-dot={d.dot} className={`block shrink-0 leading-none text-warning ${active ? 'stats-pulse text-2xl' : data.length > 20 ? 'text-base' : 'text-lg'}`} style={d.dot ? { color: d.dot } : undefined}>★</span>
                         ) : (
-                        <span className={`block shrink-0 border-2 ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
+                        <span data-dot={d.dot} className={`block shrink-0 border-2 ${active ? 'stats-pulse' : ''} ${d.square ? 'rotate-45 rounded-[2px]' : 'rounded-full'}`}
                           style={{ width: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, height: active ? 14 : dense && data.length > 20 && !d.square ? 5 : 9, borderColor: d.dot ?? color(own), background: active ? 'hsl(var(--card))' : d.dot ?? color(own) }} />
                         )}
                       </span>
