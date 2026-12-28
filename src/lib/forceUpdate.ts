@@ -14,20 +14,35 @@ async function siteAnswers(): Promise<boolean> {
   }
 }
 
-// Filet de secours quand l'app semble bloquée sur une ancienne version : efface le service worker et son cache
-// technique puis recharge, SANS toucher au localStorage (les séances restent intactes).
+const INSTALL_TIMEOUT_MS = 20000;
+
+/** Réinstalle le service worker par-dessus l'ancien, sans jamais le désinscrire : l'iPhone oublierait alors
+ *  l'abonnement aux notifications et l'app redemanderait de les activer après chaque mise à jour forcée.
+ *  L'adresse unique oblige une installation complète, même si la version n'a pas changé. */
+async function reinstallWorker(): Promise<void> {
+  const registration = await navigator.serviceWorker.register(`/sw.js?force=${Date.now()}`, { scope: '/' });
+  const worker = registration.installing ?? registration.waiting;
+  if (!worker) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, INSTALL_TIMEOUT_MS);
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'activated' || worker.state === 'redundant') { clearTimeout(timer); resolve(); }
+    });
+  });
+}
+
+// Filet de secours quand l'app semble bloquée sur une ancienne version : efface le cache technique, réinstalle
+// le service worker puis recharge, SANS toucher au localStorage (les séances restent intactes).
 // Sans réseau, n'efface rien et rend false : l'app ne pourrait plus s'ouvrir avant le retour du réseau.
 export async function forceUpdate(): Promise<boolean> {
   if (!(await siteAnswers())) return false;
   try {
-    if ('serviceWorker' in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(registrations.map((r) => r.unregister()));
-    }
     if ('caches' in window) {
       const names = await caches.keys();
       await Promise.all(names.map((n) => caches.delete(n)));
     }
+    if ('serviceWorker' in navigator) await reinstallWorker();
+  } catch { /* la page vient toujours du réseau : recharger suffit alors */
   } finally {
     window.location.reload();
   }

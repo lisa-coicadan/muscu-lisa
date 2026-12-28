@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type CardioSession } from './types';
+import { latestRecord } from './exerciseProgress';
 import {
-  averageGain, averageLevel, equipmentChanges, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
+  olderRecords, averageGain, averageLevel, equipmentChanges, bucketByDayOrWeek, cardioStats, forceHistory, formatHours, mondayOf, newRecords, newRecords30d,
   plannedRows, coverage, programSplit, goalWeeks, longestPause, neglectedType, totalTonnage, volumeSegments, weekCounts, inPeriod,
 } from './statsPage';
 
@@ -15,6 +16,20 @@ const session = (id: string, date: string, weight: number, extra: Partial<Sessio
 const cardio = (id: string, date: string, extra: Partial<CardioSession> = {}): CardioSession =>
   ({ id, date, activityType: 'Course à pied', durationMinutes: 30, ...extra });
 const data = (extra: Partial<AppData>): AppData => ({ ...DEFAULT_APP_DATA, ...extra });
+
+describe('record égalé', () => {
+  it('la date est celle de la dernière fois, et « avant » reste le record battu', () => {
+    const d = data({ sessions: [session('1', '2026-01-01', 60), session('2', '2026-02-01', 80), session('3', '2026-03-01', 75), session('4', '2026-12-01', 80), session('5', '2026-12-05', 70)] });
+    const [r] = olderRecords(d, TODAY, 'all');
+    expect([r.date, r.sessionId]).toEqual(['2026-12-01', '4']);
+    expect(r.previous).toBe(forceHistory(d, 'Squat')[0].value);
+  });
+  it('même 1RM estimé avec une autre charge, ou même charge malgré une autre pesée', () => {
+    const list = [{ date: 'a', weight: 100, reps: 3, v: 110 }, { date: 'b', weight: 104, reps: 2, v: 110 }, { date: 'c', weight: 100, reps: 2, v: 107 }];
+    expect(latestRecord(list, x => x.v)!.latest.date).toBe('b');
+    expect(latestRecord([...list, { date: 'd', weight: 100, reps: 3, v: 109.8 }], x => x.v)).toMatchObject({ best: { v: 110 }, latest: { date: 'd' } });
+  });
+});
 
 describe('durées', () => {
   it('passe en heures au-delà de 60 minutes', () => {

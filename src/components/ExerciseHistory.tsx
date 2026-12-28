@@ -21,7 +21,7 @@ import { HistoryEntry, LIVE_SESSION_ID, VariantGroup } from './exercise/types';
 import { summarizePrograms } from '@/lib/programSummary';
 import { getActiveDeload } from '@/lib/deload';
 import { ScreenId } from '@/lib/screenMemory';
-import { agoLabel, formatKgNumber, formatTonnage, recordDelta, tonnageTrend } from '@/lib/exerciseProgress';
+import { agoLabel, formatKgNumber, formatTonnage, latestRecord, recordDelta, tonnageTrend } from '@/lib/exerciseProgress';
 
 interface ExerciseHistoryProps {
   exerciseName: string;
@@ -146,11 +146,19 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   // to go dig through the list below to find it. Keep the actual best set alongside it.
   // Warm-up sets are excluded from the record itself (a ramp-up rep shouldn't out-PR a
   // genuine top set) even though they still show up, badged, in the raw list below.
-  const overallPRSet = useMemo(() => {
+  const overallBest = useMemo(() => {
     const all = variantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed && !h.otherMachine);
     return all.length > 0 ? all.reduce((best, h) => (h.e1rm > best.e1rm ? h : best), all[0]) : null;
   }, [variantGroups]);
-  const overallPR = overallPRSet?.e1rm ?? 0;
+  const overallPR = overallBest?.e1rm ?? 0;
+  // Record égalé depuis, avec le même matériel (« Barre » et sans précision : le même) : on montre la dernière fois.
+  const overallPRSet = useMemo(() => {
+    if (!overallBest) return null;
+    const own = variantGroups.find(g => g.history.includes(overallBest))!;
+    const barbell = (g: VariantGroup) => g.label === null || g.label === EQUIPMENT_LABELS.barre;
+    const same = variantGroups.filter(g => g === own || (barbell(g) && barbell(own))).flatMap(g => g.history);
+    return latestRecord(same.filter(h => !h.isWarmup && !h.failed && !h.otherMachine), h => h.e1rm)!.latest;
+  }, [variantGroups, overallBest]);
 
   const showSubGroups = variantGroups.length > 1;
 
@@ -238,8 +246,8 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
   const today = useMemo(() => new Date(), []);
   // La progression du record se lit sur le matériel de ce record : jamais des haltères comparés à une machine.
   const recordPoints = useMemo(
-    () => (variantGroups.find(g => overallPRSet && g.history.includes(overallPRSet))?.history ?? []).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, e1rm: h.e1rm })),
-    [variantGroups, overallPRSet]
+    () => (variantGroups.find(g => overallBest && g.history.includes(overallBest))?.history ?? []).filter(h => !h.isWarmup && !h.failed).map(h => ({ date: h.date, e1rm: h.e1rm })),
+    [variantGroups, overallBest]
   );
   const trend = useMemo(() => recordDelta(recordPoints, today), [recordPoints, today]);
 

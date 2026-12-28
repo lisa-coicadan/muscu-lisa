@@ -110,6 +110,13 @@ describe('programme, muscles et records', () => {
     expect(at('2026-11-25')).toBeUndefined();
   });
 
+  it('record égalé : la date devient celle de la dernière fois, sans pouvoir être félicité deux fois', () => {
+    const day = (id: string, date: string, name: string, w: number) => session(id, date, [set(name, w, 5)]);
+    const sessions = [day('a', '2026-11-01', 'Squat', 50), day('b', '2026-11-02', 'Squat', 60), day('c', '2026-11-03', 'Rowing', 30),
+      day('d', '2026-11-04', 'Rowing', 35), day('e', '2026-12-10', 'Squat', 60), day('f', '2026-12-12', 'Squat', 55)];
+    expect(lastRecords(data({ sessions })).map((r) => [r.id, r.date])).toEqual([['b:Squat', '2026-12-10'], ['d:Rowing', '2026-11-04']]);
+  });
+
   it('les trois derniers records, avec la série du record', () => {
     const sessions = [50, 55, 60, 65, 70].map((w, i) => session(`s${i}`, `2026-12-0${i + 1}`, [set('Squat', 40, 5), set('Squat', w, 5)]));
     expect(lastRecords(data({ sessions })).map((r) => [r.id, r.line, r.date])).toEqual([

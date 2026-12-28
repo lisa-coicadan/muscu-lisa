@@ -7,6 +7,7 @@ import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage
 import { addDays, comparisonKey } from '@/lib/statsPage';
 import { ratesEachSet } from '@/lib/strengthStandards';
 import { sessionsBefore } from '@/lib/sessionOrder';
+import { latestRecord } from '@/lib/exerciseProgress';
 import { formatLoad } from '@/lib/formatLoad';
 import { formatKm } from '@/lib/cardio';
 import { goalForWeek } from '@/lib/goalHistory';
@@ -253,16 +254,28 @@ export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
   return pins.filter(Boolean) as Pin[];
 }
 
+/** Le record du jour `s` refait à l'identique depuis, sans être battu : la date de la dernière fois. */
+function sinceEqualled(record: FriendRecord, s: SessionLog, data: AppData): FriendRecord {
+  const best = bestSuccessfulSet(s.sets.filter((x) => done(x) && x.weight > 0 && x.exerciseName === record.name), e1rm);
+  if (!best) return record;
+  const key = comparisonKey(best);
+  const since = data.sessions.filter((x) => x.date >= s.date)
+    .flatMap((x) => x.sets.filter((y) => done(y) && y.weight > 0 && comparisonKey(y) === key).map((set) => ({ set, date: x.date, weight: set.weight, reps: set.reps })));
+  const now = latestRecord(since, (x) => e1rm(x.set));
+  if (!now || e1rm(now.best.set) !== e1rm(best) || now.latest.date === record.date) return record;
+  // Même identifiant : un record déjà félicité ne se félicite pas une deuxième fois.
+  return { ...record, line: setLines([{ ...now.latest.set, dropSetStage: undefined }])[0], date: now.latest.date };
+}
+
 /** Les trois derniers records, parmi les séances publiées. */
 export function lastRecords(data: AppData): FriendRecord[] {
   const out: FriendRecord[] = [];
   for (const s of [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)) {
     for (const x of sessionPost(s, data).blocks?.flatMap((b) => b.items) ?? []) {
-      if (x.record) out.push({ id: `${s.id}:${x.name}`.slice(0, 200), name: x.name, line: x.best ?? x.lines[0], date: s.date });
+      if (x.record) out.push(sinceEqualled({ id: `${s.id}:${x.name}`.slice(0, 200), name: x.name, line: x.best ?? x.lines[0], date: s.date }, s, data));
     }
-    if (out.length >= 3) break;
   }
-  return out.slice(0, 3);
+  return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
 }
 
 export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string, today = iso(new Date())): Stats {

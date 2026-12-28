@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppData, SessionLog } from '@/lib/types';
+import { latestRecord } from '@/lib/exerciseProgress';
 import { resolveSetVariantName, splitEquipmentVariant, isBodyweightOptionalExercise, foldAccents } from '@/lib/exerciseNormalize';
 import { latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement } from '@/lib/strengthStandards';
@@ -123,7 +124,7 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
 
   // « Records Force » : meilleur 1RM estimé par mouvement, à la barre ou lesté (isForceSet).
   const prByBaseMovement = useMemo(() => {
-    const map: Record<string, PR> = {};
+    const sets: Record<string, PR[]> = {};
     data.sessions.forEach(session => {
       const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
       session.sets
@@ -132,12 +133,14 @@ const StatsTab = ({ data, onUpdateSession, onDeleteSession, onUpdateData }: Stat
           const base = splitEquipmentVariant(s.exerciseName).base;
           if (!isForceSet(s, base)) return;
           const e1rm = computeBodyweightAdjustedE1RM(s, bw);
-          if (!map[base] || e1rm > map[base].e1rm) {
-            map[base] = { name: base, e1rm, weight: s.weight, reps: s.reps, date: session.date };
-          }
+          (sets[base] ??= []).push({ name: base, e1rm, weight: s.weight, reps: s.reps, date: session.date });
         });
     });
-    return map;
+    // Record égalé : la date est celle de la dernière fois.
+    return Object.fromEntries(Object.entries(sets).map(([base, list]): [string, PR] => {
+      const { best, latest } = latestRecord(list, p => p.e1rm)!;
+      return [base, { ...latest, e1rm: best.e1rm }];
+    }));
   }, [data.sessions, data.bodyWeightLogs]);
 
   // data.forceExercises (Réglages) in a stable display order: the 6 eligible movements

@@ -102,7 +102,7 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
   const all = useMemo(() => sessionLines(data), [data]);
   const forms = useMemo(() => new Map(data.sessions.map(s => [s.id, sessionForm(s, simple)])), [data.sessions, simple]);
   const lines = shownLines(all, period, today);
-  // Une seule timeline pour toutes les courbes : un type arrêté depuis longtemps s'arrête au début.
+  // Une seule timeline pour toutes les courbes, petites et ouvertes (demande de Lisa, 28/12) : un type arrêté depuis longtemps s'arrête au début.
   const domain: [string, string] = [lines.reduce((min, l) => (l.points[0].date < min ? l.points[0].date : min), today), today];
   const dotOf = (id: string) => { const f = forms.get(id); return f ? RPE_TONE_COLOR[f.tone] : undefined; };
 
@@ -119,9 +119,6 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
             const last = l.points[l.points.length - 1];
             const selected: SessionPoint = shown.find(p => p.sessionId === picked) ?? shown.find(p => p.sessionId === last.sessionId) ?? last;
             const form = forms.get(selected.sessionId);
-            // Hors « Tout », la grande courbe commence à sa propre première séance : un type rare
-            // ne tasse pas les points des autres.
-            const own: [string, string] = period === 'all' ? domain : [l.points[0].date, today];
             const marked = shown.some(p => p.newProgram);
             return (
               <li key={l.key}>
@@ -141,7 +138,7 @@ const SessionLines = ({ data, today, period, simple, onOpen }: {
                       <Empty>{l.points.length === 1 ? '1 séance faite.' : `${l.points.length} séances faites, sans exercice en commun.`} Refais les mêmes exercices pour voir ta courbe.</Empty>
                     ) : (
                       <>
-                        <Chart kind="line" axis lineTone="neutral" baseline={0} domain={own} ticksOf={percentTicks} selected={selected.sessionId} onSelect={setPicked} format={percent}
+                        <Chart kind="line" axis lineTone="neutral" baseline={0} domain={domain} ticksOf={percentTicks} selected={selected.sessionId} onSelect={setPicked} format={percent}
                           data={shown.map(p => ({
                             key: p.sessionId, label: shortDate(p.date), date: p.date, value: p.change, tone: 'neutral', mark: p.newProgram, dot: dotOf(p.sessionId),
                             aria: `${shortDate(p.date)} : ${percent(p.change)}, ${formatLoad(p.tonnage)} kg${forms.get(p.sessionId) ? `, ${forms.get(p.sessionId)!.label}` : ''}${p.newProgram ? ', nouveau programme' : ''}`,

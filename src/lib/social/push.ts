@@ -32,7 +32,8 @@ export async function disablePush(): Promise<void> {
 type Client = Pick<SupabaseClient, 'rpc'>;
 export async function enablePush(client: Client | (() => Promise<Client>)): Promise<PushState> {
   if (!supported()) return 'unsupported';
-  if ((await Notification.requestPermission()) !== 'granted') return pushState();
+  // Déjà autorisé : ne rien redemander, hors d'un appui l'iPhone peut répondre non.
+  if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') return pushState();
   const reg = await navigator.serviceWorker.ready;
   const key = Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));

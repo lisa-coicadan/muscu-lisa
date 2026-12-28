@@ -255,6 +255,37 @@ describe('Stats — résumé et onglets', () => {
     expect(screen.queryByText('◆ Vrai 1RM testé')).not.toBeInTheDocument();
   });
 
+  it('record égalé : la date la plus récente dans « Records Force », et « ★ Record » sur la dernière fois', () => {
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    const session = (id: string, offset: number, weight: number) => ({
+      id, date: day(offset), workoutTypeId: 'a', workoutTypeName: 'A', startTime: 0,
+      sets: [{ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 2, weight, completed: true }],
+    });
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, forceExercises: ['Squat'], sessions: [session('1', 200, 60), session('2', 150, 80), session('3', 60, 70), session('4', 1, 80)] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    expect(screen.getByText(/· il y a 1 j$/)).toBeInTheDocument();
+    expect(screen.getByText('★ Record')).toBeInTheDocument();
+    expect(screen.getAllByTestId('etoile')).toHaveLength(2);
+  });
+
+  it('Évolution par séance : la courbe ouverte garde la même échelle de temps pour toutes les séances', () => {
+    const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    const session = (id: string, offset: number, name: string) => ({
+      id, date: day(offset), workoutTypeId: name, workoutTypeName: name, programId: 'p', startTime: 0,
+      sets: [{ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 10, weight: 100, completed: true }],
+    });
+    render(<StatsTab data={{ ...DEFAULT_APP_DATA, sessions: [
+      session('1', 100, 'Push'), session('2', 50, 'Push'), session('3', 1, 'Push'), session('4', 60, 'Pull'), session('5', 50, 'Pull'), session('6', 2, 'Pull'),
+    ] }} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    openTab('Volume');
+    pick('1 mois');
+    // Deux séances faites le même jour sont au même endroit, quelle que soit la ligne ouverte.
+    const first = () => parseFloat(screen.getAllByRole('button', { name: / : .* kg/ })[0].style.left);
+    fireEvent.click(screen.getByRole('button', { name: /^Push/ }));
+    expect(first()).toBeCloseTo(50, 5);
+    fireEvent.click(screen.getByRole('button', { name: /^Pull/ }));
+    expect(first()).toBeCloseTo(50, 5);
+  }, 20000);
+
   it('Évolution par séance : une ligne par type, la grande courbe s\'ouvre au toucher, sans deload, avec le trait de nouveau programme', () => {
     const day = (offset: number) => new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
     const session = (id: string, offset: number, name: string, programId: string, weight: number, extra = {}) => ({

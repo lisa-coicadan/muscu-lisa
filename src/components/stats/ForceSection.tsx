@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
+import { latestRecord } from '@/lib/exerciseProgress';
 import { LEVEL_LABELS } from '@/lib/strengthStandards';
 import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, recordBreaks, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, PeriodTabs, Picker, Readout, Tile, Tiles } from './StatsUi';
@@ -36,9 +37,11 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
   const points = history.filter(p => inPeriod(p.date, span, todayIso()));
   const selected = points.find(p => p.key === picked) ?? points[points.length - 1];
   // Une étoile à chaque fois que le record a été battu ; la dernière est le record actuel.
-  const records = recordBreaks(history.filter(p => p.kind !== 'tested'), p => p.value);
-  const starred = new Set(records.map(p => p.key));
-  const latest = records[records.length - 1]?.key;
+  const estimates = history.filter(p => p.kind !== 'tested');
+  const records = recordBreaks(estimates, p => p.value);
+  // Record égalé depuis : c'est la dernière fois qui porte « Record ».
+  const latest = records.length ? latestRecord(estimates, p => p.value)?.latest.key : undefined;
+  const starred = new Set([...records.map(p => p.key), latest]);
 
   return (
     <div className="space-y-3">

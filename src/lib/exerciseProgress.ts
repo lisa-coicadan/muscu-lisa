@@ -38,6 +38,17 @@ export function agoLabel(isoDate: string, today: Date): string {
   return `il y a ${days} jours`;
 }
 
+/**
+ * Le record d'une liste et la dernière fois qu'il a été fait. L'égaler le rajeunit : même 1RM estimé, ou même
+ * charge et mêmes répétitions (au poids du corps, le 1RM estimé bouge un peu avec la pesée du jour).
+ */
+export function latestRecord<T extends { date: string; weight?: number; reps?: number }>(list: T[], value: (item: T) => number): { best: T; latest: T } | null {
+  if (!list.length) return null;
+  const best = list.reduce((a, x) => (value(x) > value(a) ? x : a));
+  const equals = (x: T) => value(x) === value(best) || (x.weight !== undefined && x.weight === best.weight && x.reps === best.reps);
+  return { best, latest: list.reduce((a, x) => (equals(x) && x.date > a.date ? x : a), best) };
+}
+
 export interface RecordPoint { date: string; e1rm: number }
 
 export interface RecordDelta {

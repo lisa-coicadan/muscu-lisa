@@ -8,6 +8,7 @@ import { formatWeightDisplay, isBodyweightOptionalExercise, resolveSetVariant, r
 import { computeBodyweightAdjustedE1RM, computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate } from './tonnage';
 import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
 import { calculatePaceMinPerKm } from './cardio';
+import { latestRecord } from './exerciseProgress';
 import { goalForWeek } from './goalHistory';
 import { comparePlan, planFromProgram, PlanComparison } from './sessionPlan';
 
@@ -97,7 +98,8 @@ function marksByExercise(data: AppData, today: string): Map<string, Mark[]> {
   return out;
 }
 
-const bestMark = (marks: Mark[]) => marks.reduce<Mark | null>((best, m) => (!best || m.value > best.value ? m : best), null);
+// Record égalé : la date est celle de la dernière fois.
+const bestMark = (marks: Mark[]) => latestRecord(marks, m => m.value)?.latest ?? null;
 
 // Exercices (variante d'équipement comprise) dont le meilleur 1RM estimé de la période dépasse celui
 // de la période de même durée juste avant. null = rien à comparer (toujours le cas sur « Tout »).
@@ -131,8 +133,9 @@ export function olderRecords(data: AppData, today: string, period: Period = 'mon
       const first = bestMark(marks.filter(m => m.date === firstDate))!;
       const best = bestMark(marks)!;
       if (recent.has(name) || best.value <= first.value) return [];
-      // Le record qu'il a battu : le meilleur d'avant sa date.
-      const previous = bestMark(marks.filter(m => m.date < best.date && m.value < best.value))!.value;
+      // Le record qu'il a battu : le meilleur d'avant la première fois où il a été fait.
+      const reached = marks.reduce((d, m) => (m.value === best.value && m.date < d ? m.date : d), best.date);
+      const previous = bestMark(marks.filter(m => m.date < reached))!.value;
       return [{ name, ...best, previous }];
     })
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -197,7 +200,10 @@ export function averageLevel(levels: (LevelKey | null)[]): { label: string; coun
 // Les deux repères comparés : le meilleur des 30 jours d'avant (J-59 à J-30) et celui des 30 derniers, avec leurs dates.
 export function recentBests(points: ForcePoint[], today: string): { from: ForcePoint; to: ForcePoint } | null {
   const start = addDays(today, -29);
-  const best = (list: ForcePoint[]) => list.reduce((a, p) => (p.value > a.value ? p : a));
+  const best = (list: ForcePoint[]) => {
+    const r = latestRecord(list, p => p.value)!;
+    return { ...r.latest, value: r.best.value };
+  };
   const recent = points.filter(p => p.date >= start && p.date <= today);
   const before = points.filter(p => p.date >= addDays(today, -59) && p.date < start);
   return recent.length && before.length ? { from: best(before), to: best(recent) } : null;

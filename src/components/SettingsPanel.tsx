@@ -25,6 +25,7 @@ import { freshData, loadData, saveData, clearStoredData, readBackup, restoreFrom
 import { EXPORT_MESSAGES, exportBackup, parseBackupFile } from '@/lib/backupFile';
 import { keepOnImport } from '@/lib/keepChoices';
 import { toast } from '@/hooks/use-toast';
+import { forceUpdate } from '@/lib/forceUpdate';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
 import './onboarding.css';
 import SortSessions from './SortSessions';
@@ -421,18 +422,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
         `entraînement) mais ne touche à aucune séance enregistrée.`,
       confirmLabel: 'Forcer la mise à jour',
       onConfirm: async () => {
-        try {
-          if ('serviceWorker' in navigator) {
-            const registrations = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(registrations.map(r => r.unregister()));
-          }
-          if ('caches' in window) {
-            const cacheNames = await caches.keys();
-            await Promise.all(cacheNames.map(name => caches.delete(name)));
-          }
-        } finally {
-          window.location.reload();
-        }
+        if (!(await forceUpdate())) toast({ title: 'Pas de réseau', description: 'Réessaie avec une connexion : rien n’a été effacé.', variant: 'destructive' });
       },
     });
   };
