@@ -154,13 +154,6 @@
         "detail": "2 vérifications en moins"
       },
       {
-        "id": "130c4538585d",
-        "kind": "retiré",
-        "file": "src/lib/adminHabits.test.ts",
-        "name": "habitudes > écrit les fonctions en français",
-        "detail": "3 vérifications en moins"
-      },
-      {
         "id": "a987d10a7dcf",
         "kind": "retiré",
         "file": "src/lib/adminPeople.test.ts",

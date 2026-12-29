@@ -31,7 +31,7 @@ describe('versions', () => {
   });
 });
 
-describe('fonctions', () => {
+describe('habitudes', () => {
   it('écrit les fonctions en français', () => {
     expect(featureLabel('tab_view', 'stats')).toBe('Onglet Stats');
     expect(featureLabel('share_image', null)).toBe('Partage d’image');
