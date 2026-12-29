@@ -156,16 +156,17 @@ export interface AdminUser {
   lastSeenAt: string | null;
 }
 
-/** Chiffres d'usage regroupés (fonction admin_usage_stats) : jamais le contenu d'une séance. */
+/** Totaux d'usage sur 30 jours (fonction admin_usage_stats) : tout le monde confondu, jamais un nom. */
 export interface UsageStats {
-  accounts: number; withSessions: number; active7d: number; active30d: number;
-  sessionsTotal: number; cardioTotal: number;
-  avgSetsPerSession: number | null; avgMinutesPerSession: number | null;
-  perWeek: { week: string; sessions: number; people: number }[];
-  topExercises: { name: string; sets: number; people: number }[];
-  modes: { mode: string; people: number }[];
-  versions: { version: string; people: number }[];
-  people: { pseudo: string; sessions: number; sessions30d: number; lastSession: string | null }[];
+  accounts: number; sessionsTotal: number; cardioTotal: number;
+  tabs: { name: string; views: number; people: number }[];
+  screens: { name: string; views: number; people: number }[];
+  features: { name: string; detail: string | null; count: number; people: number }[];
+  exercises: { name: string; sets: number; people: number }[];
+  started: number; saved: number; abandoned: number;
+  /** Commencées puis ni enregistrées, ni abandonnées, ni gardées en brouillon dans les 6 heures. */
+  unfinished: number;
+  drafted: number;
 }
 
 /** Journal des erreurs de l'app (fonction admin_error_log) : message technique, écran, version, navigateur. */
@@ -173,22 +174,6 @@ export interface ErrorLog {
   total30d: number;
   groups: { message: string; times: number; people: string[]; lastSeen: string; versions: string[] }[];
   recent: { createdAt: string; pseudo: string; appVersion: string | null; screen: string | null; message: string; userAgent: string }[];
-}
-
-/** Habitudes d'une personne sur 30 jours (fonction admin_user_habits) : jamais de contenu de séance. */
-export interface UserHabits {
-  pseudo: string; appVersion: string | null; accountAgeDays: number; lastSeen: string | null;
-  opens30d: number; activeDays30d: number;
-  /** Ouvertures par jour de la semaine (1 = lundi … 7 = dimanche), heure de Paris. */
-  weekdays: Record<string, number>;
-  /** Ouvertures par heure (0 à 23), heure de Paris. */
-  hours: Record<string, number>;
-  features: { name: string; detail: string | null; count: number }[];
-  sessionsStarted: number; sessionsSaved: number; sessionsAbandoned: number;
-  /** Programmes différents de la personne, avec le nombre de séances de chacun (le plus fait en premier). */
-  programs: { name: string; sessions: number }[];
-  /** Mode d'utilisation choisi : « simple » ou « complete » (null si la lecture a échoué). */
-  mode: 'simple' | 'complete' | null;
 }
 
 /** Un événement d'usage : un nom court et un détail court, jamais de contenu de séance. */
@@ -253,7 +238,6 @@ export interface CloudAccountService {
   adminListUsers(): Promise<Result<AdminUser[]>>;
   adminUsageStats(): Promise<Result<UsageStats>>;
   adminErrorLog(): Promise<Result<ErrorLog>>;
-  adminUserHabits?(): Promise<Result<UserHabits[]>>;
   /** Espace admin : chiffres bruts par personne (fonction admin_people), calculés ensuite par src/lib/adminPeople.ts. */
   adminPeople?(): Promise<Result<{ today: string; people: AdminPerson[] }>>;
   /** Journal d'usage : envoie des événements, et note la version actuelle de l'appli sur le profil. */
@@ -494,20 +478,18 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     }),
     adminUsageStats: () => guard(async (c) => {
       const { data, error } = await c.rpc('admin_usage_stats');
-      if (error || !data) return fail('Statistiques indisponibles.');
-      const d = data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const d = (data ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      // Base pas encore à jour : l'ancienne réponse n'a pas ces totaux, mieux vaut le dire que d'afficher des zéros.
+      if (error || !Array.isArray(d.tabs_30d)) return fail('Statistiques indisponibles.');
       const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as Record<string, any>[]) : []); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const views = (k: string) => list(k).map((x) => ({ name: String(x.name), views: Number(x.views), people: Number(x.people) }));
       return ok({
-        accounts: Number(d.accounts ?? 0), withSessions: Number(d.with_sessions ?? 0),
-        active7d: Number(d.active_7d ?? 0), active30d: Number(d.active_30d ?? 0),
-        sessionsTotal: Number(d.sessions_total ?? 0), cardioTotal: Number(d.cardio_total ?? 0),
-        avgSetsPerSession: d.avg_sets_per_session == null ? null : Number(d.avg_sets_per_session),
-        avgMinutesPerSession: d.avg_minutes_per_session == null ? null : Number(d.avg_minutes_per_session),
-        perWeek: list('per_week').map((w) => ({ week: String(w.week), sessions: Number(w.sessions), people: Number(w.people) })),
-        topExercises: list('top_exercises').map((x) => ({ name: String(x.name), sets: Number(x.sets), people: Number(x.people) })),
-        modes: list('modes').map((x) => ({ mode: String(x.mode), people: Number(x.people) })),
-        versions: list('versions').map((x) => ({ version: String(x.version), people: Number(x.people) })),
-        people: list('people').map((x) => ({ pseudo: String(x.pseudo), sessions: Number(x.sessions), sessions30d: Number(x.sessions_30d), lastSession: x.last_session ?? null })),
+        accounts: Number(d.accounts ?? 0), sessionsTotal: Number(d.sessions_total ?? 0), cardioTotal: Number(d.cardio_total ?? 0),
+        tabs: views('tabs_30d'), screens: views('screens_30d'),
+        features: list('features_30d').map((x) => ({ name: String(x.name), detail: x.detail ?? null, count: Number(x.count), people: Number(x.people) })),
+        exercises: list('exercises_30d').map((x) => ({ name: String(x.name), sets: Number(x.sets), people: Number(x.people) })),
+        started: Number(d.sessions_started_30d ?? 0), saved: Number(d.sessions_saved_30d ?? 0), abandoned: Number(d.sessions_abandoned_30d ?? 0),
+        unfinished: Number(d.sessions_unfinished_30d ?? 0), drafted: Number(d.sessions_drafted_30d ?? 0),
       });
     }),
     adminErrorLog: () => guard(async (c) => {
@@ -525,34 +507,6 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       const { data, error } = await c.rpc('admin_people');
       if (error || !data) return fail('Détails indisponibles.');
       return ok(parseAdminPeople(data));
-    }),
-    adminUserHabits: () => guard(async (c) => {
-      const { data, error } = await c.rpc('admin_user_habits');
-      if (error || !data) return fail('Habitudes indisponibles.');
-      const rows = ((data as Record<string, any>).people ?? []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
-      // Programmes par personne : un échec ici n'empêche jamais d'afficher le reste.
-      const programsByPseudo = new Map<string, { programs: { name: string; sessions: number }[]; mode: 'simple' | 'complete' }>();
-      try {
-        const { data: progs, error: progsError } = await c.rpc('admin_user_programs');
-        if (!progsError && Array.isArray(progs)) {
-          for (const p of progs as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
-            programsByPseudo.set(String(p.pseudo), {
-              mode: p.mode === 'simple' ? 'simple' : 'complete',
-              programs: ((p.programs ?? []) as Record<string, any>[]).map((g) => ({ name: String(g.name), sessions: Number(g.sessions) })), // eslint-disable-line @typescript-eslint/no-explicit-any
-            });
-          }
-        }
-      } catch { /* sans importance */ }
-      const nums = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)]));
-      return ok(rows.map((r) => ({
-        pseudo: String(r.pseudo), appVersion: r.app_version ?? null, accountAgeDays: Number(r.account_age_days ?? 0), lastSeen: r.last_seen ?? null,
-        opens30d: Number(r.opens_30d ?? 0), activeDays30d: Number(r.active_days_30d ?? 0),
-        weekdays: nums(r.weekdays), hours: nums(r.hours),
-        features: ((r.features ?? []) as Record<string, any>[]).map((f) => ({ name: String(f.name), detail: f.detail ?? null, count: Number(f.count) })), // eslint-disable-line @typescript-eslint/no-explicit-any
-        sessionsStarted: Number(r.sessions_started ?? 0), sessionsSaved: Number(r.sessions_saved ?? 0), sessionsAbandoned: Number(r.sessions_abandoned ?? 0),
-        programs: programsByPseudo.get(String(r.pseudo))?.programs ?? [],
-        mode: programsByPseudo.get(String(r.pseudo))?.mode ?? null,
-      })));
     }),
     trackEvents: (events) => guard(async (c) => {
       if (events.length === 0) return ok(undefined);

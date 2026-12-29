@@ -153,7 +153,29 @@ await expectOk('La liste ne contient aucun contenu de séance', q(`select * from
 await expectOk('Lisa ne peut toujours pas lire directement les séances de D', q(`select count(*) n from sessions where user_id='${D}'`), (r) => count(r) === 0);
 await expectOk('Lisa lit les statistiques d’usage', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.sessions_total === 3 && r.rows[0].s.accounts === 2);
 await expectOk('Les statistiques ne contiennent ni e-mail ni contenu de séance', q(`select admin_usage_stats()::text t`), (r) => !/test\.invalid|secret/.test(r.rows[0].t));
-await expectOk('Les statistiques montrent le pseudo de chaque personne', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.people.some((p) => p.pseudo === 'dee'));
+await db.exec(`reset role`);
+await db.exec(`insert into app_settings (user_id, data) values ('${D}', '{"experienceMode":"simple","rpeLevel":"best","forceExercises":["Squat"]}')`);
+await db.exec(`insert into sessions (user_id,id,session_date,program_name,data) values ('${D}','d4', to_char(current_date - 1, 'YYYY-MM-DD'), 'Programme prive',
+  '{"duration":47,"sets":[{"exerciseName":"Squat ","completed":true,"rpe":8.5},{"exerciseName":"squat","completed":true,"rpe":9}]}')`);
+await db.exec(`insert into app_events (user_id,name,detail) values ('${D}','app_open',null), ('${D}','tab_view','stats'), ('${D}','session_start',null), ('${D}','feature_use','warmup')`);
+await as('authenticated', C);
+await expectOk('Totaux : onglets, fonctions, exercices regroupés, séances sans suite', q(`select admin_usage_stats() s`), (r) => {
+  const s = r.rows[0].s;
+  return s.tabs_30d[0].name === 'stats' && s.tabs_30d[0].views === 1 && s.features_30d[0].detail === 'warmup' && s.exercises_30d.length === 1 && s.exercises_30d[0].sets === 2
+    && s.sessions_started_30d === 1 && s.sessions_unfinished_30d === 1;
+});
+await expectOk('Les totaux ne désignent personne (ni pseudo, ni identifiant, ni RPE, ni programme)', q(`select admin_usage_stats()::text t`), (r) => !/dee|lisa|44444444|33333333|rpe|Programme prive|"mode/i.test(r.rows[0].t));
+await expectOk('Par personne : seulement compte, version, ouverture, séances et sauvegarde', q(`select admin_people() s`), (r) => {
+  const p = r.rows[0].s.people.find((x) => x.pseudo === 'dee');
+  return JSON.stringify(Object.keys(p).sort()) === JSON.stringify(['app_version', 'cardio_days', 'cardio_total', 'created_at', 'days', 'declared_session_count', 'email', 'import_completed_at', 'last_seen_at', 'last_sync_at', 'pseudo', 'sessions_total', 'user_id'])
+    && p.sessions_total === 3 && p.days.length === 1 && Object.keys(p.days[0]).join() === 'd' && !!p.last_seen_at;
+});
+await expectOk('Par personne : ni RPE, ni programme, ni exercice, ni réglage', q(`select admin_people()::text t`), (r) => !/rpe|Programme prive|squat|simple|"min"|"sets"/i.test(r.rows[0].t));
+for (const f of ['admin_user_habits', 'admin_user_programs']) await expectOk(`${f} n’existe plus`, q(`select count(*) n from pg_proc where proname = '${f}'`), (r) => count(r) === 0);
+await as('authenticated', D);
+await expectDenied('D ne peut pas lire la liste détaillée', q(`select admin_people()`));
+await as('anon');
+await expectDenied('Un visiteur non connecté ne peut pas lire la liste détaillée', q(`select admin_people()`));
 await as('authenticated', D);
 await expectDenied('D ne peut pas lire les statistiques d’usage', q(`select admin_usage_stats()`));
 await as('anon');

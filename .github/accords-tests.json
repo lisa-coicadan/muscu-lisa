@@ -106,5 +106,123 @@
         "detail": "2 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui",
+    "points": [
+      {
+        "id": "4eb59c27f080",
+        "kind": "retiré",
+        "file": "src/components/AccountFlow.test.tsx",
+        "name": "parcours de compte > espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées",
+        "detail": "13 vérifications en moins"
+      },
+      {
+        "id": "82e3101bcf67",
+        "kind": "retiré",
+        "file": "src/components/AccountFlow.test.tsx",
+        "name": "parcours de compte > espace admin : fiche d’une personne (activité, ouvertures explicites, réglages, exercices, écrans), puis retour",
+        "detail": "13 vérifications en moins"
+      },
+      {
+        "id": "7720ca0b7184",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > donne le jour et l’heure les plus fréquents",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "f99d8c5dfcd8",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > ne conclut rien avec moins de 3 ouvertures",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "2ce671a1f144",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > résume les programmes avec le nombre de séances de chacun",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "ec72ada34d6d",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > l’exemple fictif est toujours marqué comme tel",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "130c4538585d",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > écrit les fonctions en français",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "a987d10a7dcf",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : résumé d’une personne > rythme : 30 jours, 30 jours d’avant, 8 semaines, dernière séance, moyennes",
+        "detail": "10 vérifications en moins"
+      },
+      {
+        "id": "6a5eb773dc75",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : résumé d’une personne > mode et RPE : valeur appliquée par l’app, et si la personne l’a choisie",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "7b8f396d37fb",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : filtres croisés et répartitions > chaque filtre, et leur croisement",
+        "detail": "8 vérifications en moins"
+      },
+      {
+        "id": "3d05783fe8e9",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : filtres croisés et répartitions > répartitions : statut, mode, RPE, onglets, Force, exercices avec RPE moyen, moyennes",
+        "detail": "13 vérifications en moins"
+      },
+      {
+        "id": "303a04388367",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : inscriptions, taux, lecture SQL, exemple > lit la réponse de admin_people, valeurs inconnues comprises",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "ec9c33969e0d",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : inscriptions, taux, lecture SQL, exemple > lit les champs des lots 2 et 3 (retours, écrans, abandons, brouillons)",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "9df4ced52a87",
+        "kind": "retiré",
+        "file": "src/lib/cloudSync/account.test.ts",
+        "name": "journal d’erreurs et statistiques admin (service) > adminUserHabits traduit la réponse du serveur",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "2dccddc3e97a",
+        "kind": "retiré",
+        "file": "src/lib/cloudSync/account.test.ts",
+        "name": "journal d’erreurs et statistiques admin (service) > adminUsageStats traduit la réponse du serveur",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "98010efa0577",
+        "kind": "retiré",
+        "file": "supabase/tests/rls.check.mjs",
+        "name": "Les statistiques montrent le pseudo de chaque personne",
+        "detail": "1 vérification en moins"
+      }
+    ]
   }
 ]

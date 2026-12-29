@@ -99,7 +99,7 @@ describe('espace admin, fiche d’une personne', () => {
       const at = (x: number) => ({ touches: [{ clientX: x, clientY: 200 }], changedTouches: [{ clientX: x, clientY: 200 }] });
       fireEvent.touchStart(panel, at(5)); fireEvent.touchMove(panel, at(100)); fireEvent.touchMove(panel, at(320)); fireEvent.touchEnd(panel, at(320));
     };
-    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'simple' } });
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'regulier' } });
     panel.scrollTop = 640;
     fireEvent.click(within(list).getByRole('button', { name: /Théo/ }));
     expect(screen.getByRole('region', { name: /Fiche de Théo/ })).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe('espace admin, fiche d’une personne', () => {
     else fireEvent.click(screen.getByRole('button', { name: how === 'flèche' ? 'Retour' : how }));
     await waitFor(() => expect(screen.queryByRole('region', { name: /Fiche de Théo/ })).not.toBeInTheDocument());
     expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Mode')).toHaveValue('simple'); // les filtres restent
+    expect(screen.getByLabelText('Statut')).toHaveValue('regulier'); // les filtres restent
     expect(panel.scrollTop).toBe(640);
     // De la liste, un second balayage quitte l'espace admin, comme avant.
     swipe();

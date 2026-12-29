@@ -534,20 +534,21 @@ describe('parcours de compte', () => {
   const adminPerson = (over: Record<string, unknown>) => ({
     userId: 'u', email: 'u@ex.fr', pseudo: 'U', createdAt: '2026-10-01T10:00:00Z', appVersion: '2.43', lastSeenAt: '2026-12-19T18:00:00Z',
     lastSyncAt: '2026-12-19T19:00:00Z', importCompletedAt: '2026-10-01T10:05:00Z', declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0,
-    mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [], programs: [], exercises30d: [],
-    opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0,
+    days: [], cardioDays: [],
     ...over,
   });
   const peopleData = () => ({ today: '2026-12-20', people: [
-    adminPerson({ userId: 'm', pseudo: 'Marie', email: 'marie@ex.fr', mode: 'simple', sessionsTotal: 30, declaredSessionCount: 30,
-      days: ['2026-12-19', '2026-12-12', '2026-12-05', '2026-11-28'].map((d) => ({ d, min: 50, sets: 15 })),
-      tabs30d: { seance: 9, stats: 3 }, opens30d: 12, activeDays30d: 8, started30d: 5, saved30d: 4, abandoned30d: 1,
-      programs: [{ name: 'Full body', total: 30, last30: 4 }], exercises30d: [{ name: 'Squat ', sets: 12, rpe: null }] }),
-    adminPerson({ userId: 'p', pseudo: 'Paul', mode: 'complete', rpeLevel: 'all', forceExercises: ['Squat', 'Dips lestés'], sessionsTotal: 8, declaredSessionCount: 8,
-      days: [{ d: '2026-11-20', min: 70, sets: 20 }], tabs30d: { seance: 2 }, opens30d: 2, activeDays30d: 2,
-      exercises30d: [{ name: 'Squat', sets: 6, rpe: 8.5 }] }),
+    adminPerson({ userId: 'm', pseudo: 'Marie', email: 'marie@ex.fr', sessionsTotal: 30, declaredSessionCount: 30,
+      days: ['2026-12-19', '2026-12-12', '2026-12-05', '2026-11-28'].map((d) => ({ d })) }),
+    adminPerson({ userId: 'p', pseudo: 'Paul', sessionsTotal: 8, declaredSessionCount: 8, days: [{ d: '2026-11-20' }] }),
     adminPerson({ userId: 'n', pseudo: 'Nina', createdAt: '2026-12-15T10:00:00Z', declaredSessionCount: 3, sessionsTotal: 1 }),
   ] });
+
+  const usageData = () => ({
+    accounts: 3, sessionsTotal: 39, cardioTotal: 0, tabs: [{ name: 'seance', views: 11, people: 2 }, { name: 'stats', views: 3, people: 1 }],
+    screens: [{ name: 'summary', views: 4, people: 2 }], features: [{ name: 'feature_use', detail: 'warmup', count: 5, people: 1 }],
+    exercises: [{ name: 'squat', sets: 18, people: 2 }], started: 5, saved: 4, abandoned: 1, unfinished: 0, drafted: 0,
+  });
 
   it('espace admin : visible seulement pour une administratrice ; sans les détails, la liste des inscrits s’ouvre quand même', async () => {
     const plain = signedIn();
@@ -594,7 +595,8 @@ describe('parcours de compte', () => {
     expect(rows.map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Marie', 'Paul', 'Nina']);
     expect(rows[0]).toHaveTextContent('Régulier');
     expect(rows[0]).toHaveTextContent('dernière séance hier');
-    expect(rows[0]).toHaveTextContent('12 ouvertures sur 30 j');
+    expect(rows[0]).toHaveTextContent('v2.43');
+    expect(list).not.toHaveTextContent(/Simple|Complet|ouvertures/); // ni réglage, ni détail d’usage par personne
     expect(rows[1]).toHaveTextContent('Décroche');
     expect(rows[2]).toHaveTextContent('Nouveau');
     // chaque tuile est touchable : une pop-up montre qui est derrière le chiffre, et pourquoi
@@ -626,53 +628,47 @@ describe('parcours de compte', () => {
     expect(screen.getByRole('region', { name: 'Fiche de Marie' })).toBeInTheDocument();
   });
 
-  it('espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées', async () => {
-    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
+  it('espace admin : un seul filtre (statut) ; l’usage de l’app en totaux, sans aucun nom', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }), adminUsageStats: async () => ({ ok: true, value: usageData() }) });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
     const list = await screen.findByRole('region', { name: 'Personnes' });
-    const repart = screen.getByRole('region', { name: 'Répartition' });
-    expect(repart).toHaveTextContent('Jamais choisi (Complet par défaut)1 sur 3');
-    expect(repart).toHaveTextContent('Stats1 sur 3 (33 %) · 3 fois (21 % des onglets)');
-    expect(repart).toHaveTextContent('Dips lestés1 sur 3 (33 %)'); // exercices en Force (réglages)
-    expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5'); // exercices les plus faits : sans pourcentage
-    expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5');
-    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'simple' } });
+    for (const gone of ['Mode', 'Onglet ouvert', 'RPE', 'Exercice en Force']) expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
+    const usage = screen.getByRole('region', { name: 'Utilisation' });
+    expect(usage).toHaveTextContent('Menées au bout4 sur 5 (80 %)');
+    expect(usage).toHaveTextContent('Stats3 fois (21 %) · 1 pers.');
+    expect(usage).toHaveTextContent('Récap de fin de séance4 fois · 2 pers.');
+    expect(usage).toHaveTextContent('Échauffement5 fois · 1 pers.');
+    expect(usage).toHaveTextContent('Squat18 séries · 2 pers.');
+    expect(usage).not.toHaveTextContent(/Marie|Paul|Nina|RPE/);
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'decroche' } });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list).getByText('Paul')).toBeInTheDocument();
     expect(screen.getByText('1 personne sur 3 correspond')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Onglet ouvert'), { target: { value: 'stats' } });
-    expect(within(list).getByText('Marie')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Onglet ouvert'), { target: { value: 'amis' } });
+    expect(screen.getByRole('region', { name: 'Statuts' })).toHaveTextContent('Calculés sur 1 personne');
+    expect(usage).toHaveTextContent('Squat18 séries'); // les totaux ne se filtrent pas : on ne peut pas isoler quelqu’un
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'occasionnel' } });
     expect(within(list).getByText('Personne ne correspond.')).toBeInTheDocument();
     click('Effacer les filtres');
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.change(screen.getByLabelText('Exercice en Force'), { target: { value: 'Dips lestés' } });
-    fireEvent.change(screen.getByLabelText('RPE'), { target: { value: 'all' } });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(list).getByText('Paul')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Répartition' })).toHaveTextContent('Calculée sur 1 personne');
   });
 
-  it('espace admin : fiche d’une personne (activité, ouvertures explicites, réglages, exercices, écrans), puis retour', async () => {
-    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
+  it('espace admin : fiche d’une personne (compte, séances, dernière ouverture) sans RPE, programmes, exercices ni réglages', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }), adminUsageStats: async () => ({ ok: true, value: usageData() }) });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
     fireEvent.click(within(await screen.findByRole('region', { name: 'Personnes' })).getByRole('button', { name: /Marie/ }));
     const card = screen.getByRole('region', { name: 'Fiche de Marie' });
     expect(card).toHaveTextContent('marie@ex.fr');
+    expect(card).toHaveTextContent('App : v2.43 · à jour');
     expect(card).toHaveTextContent('Séances sur 30 jours4');
-    expect(card).toHaveTextContent('Nombre d’ouvertures (30 j)12 fois');
-    expect(card).toHaveTextContent('Jours différents avec l’app ouverte8 jours sur 30');
-    expect(card).toHaveTextContent('Menées au bout4 sur 5 (80 %)');
-    expect(card).toHaveTextContent('ModeSimple');
-    expect(card).toHaveTextContent('RPEAucun RPE (par défaut)');
-    expect(card).toHaveTextContent('Exercices en Forceaucun choisi');
-    expect(card).toHaveTextContent('Full body30 séances · 4 sur 30 j');
-    expect(card).toHaveTextContent('Squat12 séries');
-    expect(card).toHaveTextContent('Stats3 fois');
-    expect(card).not.toHaveTextContent('Habitude'); // « surtout le lundi » retiré : trop vague
+    expect(card).toHaveTextContent('Séances au total30');
+    expect(card).toHaveTextContent('Dernière séance19 décembre · hier');
+    expect(card).toHaveTextContent(/Dernière ouverture de l’app(19|20) décembre/);
+    expect(card).toHaveTextContent('Sauvegardesauvegarde à jour');
+    expect(card).not.toHaveTextContent(/RPE|Programme|Exercice|Force|Mode|Durée|Séries|Onglet|Fonctions|Abandonnées|Habitude/);
     click('‹ Tout le monde');
     expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
   });

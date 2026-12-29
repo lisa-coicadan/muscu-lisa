@@ -292,31 +292,22 @@ describe('journal d’erreurs et statistiques admin (service)', () => {
     expect((await make(refused.client).trackEvents!([{ name: 'app_open' }])).ok).toBe(false);
   });
 
-  it('adminUserHabits traduit la réponse du serveur', async () => {
-    const { client } = clientWith({ rpcData: { people: [{
-      pseudo: 'Marie', app_version: '2.5', account_age_days: 12, last_seen: '2026-12-18T10:00:00Z', opens_30d: 9, active_days_30d: 6,
-      weekdays: { '2': 4 }, hours: { '18': 5 }, features: [{ name: 'tab_view', detail: 'stats', count: 3 }],
-      sessions_started: 5, sessions_saved: 4, sessions_abandoned: 1,
-    }] } });
-    const r = await make(client).adminUserHabits!();
-    expect(r.ok).toBe(true);
-    const h = (r as { value: { pseudo: string; appVersion: string; opens30d: number; hours: Record<string, number>; sessionsAbandoned: number; features: { count: number }[] }[] }).value[0];
-    expect(h).toMatchObject({ pseudo: 'Marie', appVersion: '2.5', opens30d: 9, sessionsAbandoned: 1 });
-    expect(h.hours['18']).toBe(5);
-    expect(h.features[0].count).toBe(3);
-  });
-
-  it('adminUsageStats traduit la réponse du serveur', async () => {
+  it('adminUsageStats traduit des totaux sans nom, et refuse la réponse d’une base pas encore à jour', async () => {
     const { client, rpc } = clientWith({ rpcData: {
-      accounts: 3, with_sessions: 2, active_7d: 1, active_30d: 2, sessions_total: 14, cardio_total: 0,
-      avg_sets_per_session: 18.5, avg_minutes_per_session: 62, per_week: [], programs: [{ name: '5/3/1', sessions: 9 }],
-      top_exercises: [{ name: 'Squat', sets: 40, people: 2 }], modes: [], versions: [{ version: '2.30.0', people: 3 }],
-      people: [{ pseudo: 'Marie', sessions: 9, sessions_30d: 6, last_session: '2026-12-17' }],
+      accounts: 3, sessions_total: 14, cardio_total: 0, tabs_30d: [{ name: 'stats', views: 5, people: 2 }], screens_30d: [],
+      features_30d: [{ name: 'share_image', detail: null, count: 4, people: 1 }], exercises_30d: [{ name: 'Squat', sets: 40, people: 2 }],
+      sessions_started_30d: 6, sessions_saved_30d: 5, sessions_abandoned_30d: 1, sessions_unfinished_30d: 0, sessions_drafted_30d: 2,
+      people: [{ pseudo: 'Marie', sessions: 9 }],
     } });
     const r = await make(client).adminUsageStats();
     expect(rpc).toHaveBeenCalledWith('admin_usage_stats');
-    expect(r.ok && r.value.people[0]).toEqual({ pseudo: 'Marie', sessions: 9, sessions30d: 6, lastSession: '2026-12-17' });
-    expect(r.ok && r.value.sessionsTotal).toBe(14);
+    expect(r.ok && r.value).toEqual({
+      accounts: 3, sessionsTotal: 14, cardioTotal: 0, tabs: [{ name: 'stats', views: 5, people: 2 }], screens: [],
+      features: [{ name: 'share_image', detail: null, count: 4, people: 1 }], exercises: [{ name: 'Squat', sets: 40, people: 2 }],
+      started: 6, saved: 5, abandoned: 1, unfinished: 0, drafted: 2,
+    });
+    const old = clientWith({ rpcData: { accounts: 3, sessions_total: 14, people: [{ pseudo: 'Marie' }] } });
+    expect((await make(old.client).adminUsageStats()).ok).toBe(false);
   });
 
   it('adminErrorLog traduit la réponse et refuse proprement une erreur du serveur', async () => {

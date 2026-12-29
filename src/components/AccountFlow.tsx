@@ -25,7 +25,7 @@ import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/Onboard
 import {
   OTHER_ACCOUNT,
   CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
-  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type SignupErrors,
+  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -283,6 +283,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const [adminPeople, setAdminPeople] = useState<{ today: string; people: AdminPerson[] } | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
+  const [adminUsage, setAdminUsage] = useState<UsageStats | null>(null);
   const [adminWho, setAdminWho] = useState<string | null>(null);
   const uploadRunning = useRef(false);
   const lastSignup = useRef<{ email: string; password: string; at: number } | null>(null);
@@ -597,9 +598,10 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!r.ok) { setMessage(errMsg(r)); return; }
     setAdminUsers((r as { value: AdminUser[] }).value);
     // Usage et erreurs : un échec ici n'empêche jamais d'ouvrir la liste des inscrits.
-    const [people, errors] = await Promise.all([svc.adminPeople?.().catch(() => null), svc.adminErrorLog?.().catch(() => null)]);
+    const [people, errors, usage] = await Promise.all([svc.adminPeople?.().catch(() => null), svc.adminErrorLog?.().catch(() => null), svc.adminUsageStats?.().catch(() => null)]);
     setAdminPeople(people && people.ok ? (people as { value: { today: string; people: AdminPerson[] } }).value : null);
     setAdminErrors(errors && errors.ok ? (errors as { value: ErrorLog }).value : null);
+    setAdminUsage(usage && usage.ok ? (usage as { value: UsageStats }).value : null);
     setAdminWho(null);
     setView('admin');
   });
@@ -699,7 +701,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   if (view === 'admin') {
     return (
       <Shell title="Espace admin" plain>
-        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
+        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} usage={adminUsage} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
       </Shell>
     );
   }
