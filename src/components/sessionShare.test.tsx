@@ -180,6 +180,23 @@ describe.each(screens)('Écran Partager — %s', (_where, open) => {
     expect(share.mock.calls[0][0].files[0].type).toBe('image/png');
   });
 
+  it('toucher un point puis Partager pendant que ça glisse encore : la bonne image part', async () => {
+    const sent = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
+    await openAndSettle(open, make());
+    await openShare('Semaine');
+    const strip = screen.getByTestId('modeles');
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, value: 375 });
+    strip.scrollLeft = 40; // le glissement vient de commencer
+    fireEvent.scroll(strip);
+    await act(async () => press());
+    expect(sent.mock.contexts).toEqual([screen.getByLabelText('Image Semaine')]);
+    // Le doigt reprend la main : c'est de nouveau l'image sous les yeux.
+    fireEvent.touchStart(strip);
+    strip.scrollLeft = 0;
+    fireEvent.scroll(strip);
+    expect(within(dialog()).getByRole('heading', { name: 'Muscles' })).toBeInTheDocument();
+  });
+
   it('copie le PNG affiché, et le dit', async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('ClipboardItem', class { constructor(public items: Record<string, Blob>) {} });
