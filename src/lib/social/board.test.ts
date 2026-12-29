@@ -43,6 +43,8 @@ describe('meilleure série', () => {
     expect(bestLine({ lines: ['3 × 8 reps à 30 kg', 'Dropset :', '↳ 6 reps à 40 kg'] })).toBe('30 kg × 8');
     expect(bestLine({ best: '3 reps à 80 kg', lines: ['1 rep à 90 kg'] })).toBe('80 kg × 3');
     expect(bestLine({ lines: [] })).toBe('');
+    // Assisté : la série la moins aidée, pas la charge la plus lourde.
+    expect(bestLine({ name: 'Tractions (assisté)', lines: ['8 reps à 40 kg', '6 reps à 20 kg', '7 reps à 30 kg'] })).toBe('20 kg × 6');
   });
   it('record de la carte : l’exercice et sa série, ou le nom seul', () => {
     const items = [{ name: 'Squat', lines: ['5 reps à 100 kg'], record: true }];

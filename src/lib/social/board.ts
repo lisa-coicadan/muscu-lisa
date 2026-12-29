@@ -1,6 +1,8 @@
 // Ce que montrent les cartes de l'onglet Amis : jours de la semaine, corps de face ou de dos, meilleure série,
 // notifications regroupées, séances par mois. Aucune dépendance à React.
+import type { SetLog } from '@/lib/types';
 import type { Kind } from '@/lib/friends';
+import { isAssisted } from './profile';
 import type { Note, Post, PostData, PostExercise, Stats } from './model';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -52,11 +54,13 @@ export function shortLine(line: string): string {
   return s.sec ? work : `${s.n} rep${s.n > 1 ? 's' : ''}`;
 }
 /** La meilleure série d'un exercice, tirée des lignes publiées (les paliers de dropset ne comptent pas). */
-export function bestLine(ex: Pick<PostExercise, 'best' | 'lines'>): string {
+export function bestLine(ex: Pick<PostExercise, 'best' | 'lines'> & { name?: string }): string {
   if (ex.best) return shortLine(ex.best);
   const drop = ex.lines.indexOf('Dropset :');
   const main = drop < 0 ? ex.lines : ex.lines.slice(0, drop);
-  const value = (line: string) => { const s = parse(line); return !s ? -1 : s.kg ? 1000 + s.kg * (1 + (s.sec ? 0 : s.n) / 30) : s.n; };
+  // Assisté : la charge aide, la meilleure série est la moins aidée.
+  const helped = !!ex.name && isAssisted({ exerciseName: ex.name, weight: 1 } as SetLog);
+  const value = (line: string) => { const s = parse(line); return !s ? -1 : helped ? 1000 - s.kg + s.n / 100 : s.kg ? 1000 + s.kg * (1 + (s.sec ? 0 : s.n) / 30) : s.n; };
   const best = main.reduce<string | undefined>((a, b) => (a === undefined || value(b) > value(a) ? b : a), undefined);
   return best === undefined ? '' : shortLine(best);
 }

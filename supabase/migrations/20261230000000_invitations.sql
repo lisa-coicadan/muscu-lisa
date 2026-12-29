@@ -33,7 +33,11 @@ language sql stable security definer set search_path = '' as $$
   from public.invites i
   join public.profiles p on p.user_id = i.user_id
   left join public.friend_stats s on s.user_id = i.user_id
-  where i.code = invite and p.pseudo <> '';
+  where i.code = invite and p.pseudo <> ''
+    -- Connecté : mon propre lien, ou celui d'un ami déjà accepté, n'a rien à proposer.
+    and i.user_id is distinct from auth.uid()
+    and not exists (select 1 from public.friendships f where f.accepted
+      and ((f.user_a = i.user_id and f.user_b = auth.uid()) or (f.user_a = auth.uid() and f.user_b = i.user_id)));
 $$;
 
 -- Accepter : rend la personne qui a invité, ou rien si le lien n'existe plus ou si c'est le mien.

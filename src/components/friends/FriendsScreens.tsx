@@ -560,10 +560,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </button>
         </div>
         {(likedBy(post).length > 0 || more) && (
-          <div className={`-mb-1 flex flex-wrap items-center gap-x-1.5 font-medium ${small}`}>
+          <div className={`-mb-1 flex flex-wrap items-center justify-between gap-x-3 font-medium ${small}`}>
             {likedBy(post).length > 0 && <button type="button" onClick={() => setLikersOf(likedBy(post))} className="flex min-h-11 items-center text-left">{likers(post)}</button>}
-            {likedBy(post).length > 0 && more && <span aria-hidden="true">·</span>}
-            {more && <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className="min-h-11 text-left">{likedBy(post).length ? 'voir' : 'Voir'} les {visibleComments(post).length} commentaires</button>}
+            {more && <button type="button" onClick={() => go({ name: 'session', post: postKey(post) })} className="min-h-11 text-left">Voir les {visibleComments(post).length} commentaires</button>}
           </div>
         )}
       </div>

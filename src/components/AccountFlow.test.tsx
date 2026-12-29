@@ -125,7 +125,8 @@ describe('parcours de compte', () => {
       saveProfile: vi.fn(async () => ({ ok: true, value: undefined })),
       markImportCompleted: vi.fn(async () => ({ ok: true, value: undefined })),
     });
-    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    const created = vi.fn();
+    render(<FriendsTab data={dataWith(2)} service={svc} onCreated={created} />);
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     type('Adresse e-mail', 'marie@example.com');
@@ -141,6 +142,7 @@ describe('parcours de compte', () => {
     expect(screen.queryByRole('button', { name: 'Envoyer mon historique' })).not.toBeInTheDocument();
     expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'marie', declaredSessionCount: 2 });
     expect(svc.markImportCompleted).toHaveBeenCalledWith(2);
+    expect(created).toHaveBeenCalledTimes(1);
   });
 
   const fillSignup = async () => {
@@ -244,13 +246,15 @@ describe('parcours de compte', () => {
       getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'a@b.fr' }),
       getProfile: async () => ({ ok: true, value: null }),
     });
-    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    const created = vi.fn();
+    render(<FriendsTab data={dataWith(2)} service={svc} onCreated={created} />);
     await screen.findByText(/2 séances détectées/);
     click('J’ai déjà un compte');
     type('Adresse e-mail', 'a@b.fr');
     type('Mot de passe', 'motdepasse1');
     click('Me connecter');
     expect(await screen.findByText('Termine ton profil')).toBeInTheDocument();
+    expect(created).not.toHaveBeenCalled(); // se connecter n'est pas créer : l'invitation demandera confirmation
   });
 
   it('mauvais mot de passe : affiche le message en français', async () => {

@@ -199,6 +199,8 @@ interface Props {
   deferUpload?: boolean;
   /** Appelée quand le compte est prêt (envoi différé) ; reçoit le pseudo du compte quand on le connaît. */
   onAccountReady?: (pseudo?: string) => void;
+  /** Un compte vient d'être créé ici (code confirmé), jamais pour une connexion. */
+  onCreated?: () => void;
   uploadNow?: boolean;
   /** Injectables pour les tests. Par défaut : même chemin d'écriture que l'import d'un fichier (Réglages), puis rechargement. */
   /** Écran de départ quand personne n'est connecté (« Crée ton compte » / « Se connecter ») : saute l'écran « Amis ». */
@@ -243,7 +245,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced, leaving = false, setLeaving = () => {} }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, onCreated, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced, leaving = false, setLeaving = () => {} }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -472,6 +474,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!r.ok) { setMessage(errMsg(r)); return; }
     const s = await svc.getSession();
     if (await refuseOtherAccount(s)) return;
+    onCreated?.();
     setSession(s);
     // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
     if (await finishAccountSetup(signupPseudo, 'finishProfile')) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }

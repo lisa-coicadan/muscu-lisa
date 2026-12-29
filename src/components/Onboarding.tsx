@@ -243,8 +243,8 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     readInviter(waiting.code).then((who) => { if (!who) closeInvite(); else if (live) setInviter(who); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  // Créer un compte ici vaut accord ; avec un compte existant, l'app demande une fois ouverte (InvitePrompt).
-  const create = (next: Parameters<typeof setStep>[0]) => { if (inviter) agreeToInvite(); setStep(next); };
+  // Un compte vraiment créé après avoir vu l'invitation vaut accord ; avec un compte existant, l'app demande une fois ouverte (InvitePrompt).
+  const onCreated = () => { if (inviter) agreeToInvite(); };
   const afterAccount = (pseudo?: string) => {
     if (pendingInvite()?.agreed) void acceptInvite().catch(() => {}); // raté : réessayé une fois l'app ouverte (InvitePrompt)
     setFirstName(firstNameOf(pseudo));
@@ -281,7 +281,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           </div>
         )}
         <div className="relative w-full max-w-xs space-y-3">
-          <button className={primaryBtn} onClick={() => create(prominent ? 'sauvegarde' : 'notes')}>
+          <button className={primaryBtn} onClick={() => setStep(prominent ? 'sauvegarde' : 'notes')}>
             {cloud ? 'Créer un compte' : 'Commencer'}
           </button>
           {cloud && <button className={secondaryBtn} onClick={() => setStep('login')}>Se connecter</button>}
@@ -435,7 +435,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => (!imported && tmExercises.length ? (setTmIndex(tmExercises.length - 1), setStep('tm')) : setStep('verif'))} backLabel="Retour" dots={dots('compte')}>
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} variant="onboarding" /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} onCreated={onCreated} variant="onboarding" /></div>
       </Frame>
     );
   }

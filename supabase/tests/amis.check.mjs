@@ -250,6 +250,7 @@ await as(id(5));
 const link = (await rows('select my_invite() c'))[0].c;
 check('Mon lien reste le même à chaque envoi', link.length === 20 && (await rows('select my_invite() c'))[0].c === link);
 await denied('Personne ne lit la liste des liens', 'select * from invites');
+check('Mon propre lien ne me propose pas de devenir mon ami', (await rows(`select * from invite_from('${link}')`)).length === 0);
 check('Mon propre lien ne fait rien', (await rows(`select accept_invite('${link}') h`))[0].h === null);
 await as(null, 'anon');
 const from = await rows(`select * from invite_from('${link}')`);
@@ -263,6 +264,7 @@ await db.query(`insert into friendships (user_a, user_b) values ('${id('c')}', '
 await denied('On ne s’ajoute toujours pas soi-même comme ami', `insert into friendships (user_a, user_b, accepted, via_invite) values ('${id('c')}', '${id(6)}', true, true)`);
 const pair = `select accepted, via_invite from friendships where '${id(5)}' in (user_a, user_b) and '${id('c')}' in (user_a, user_b)`;
 check('Avec le lien : amis tout de suite, la demande en attente est remplacée', (await rows(`select accept_invite('${link}') h`))[0].h === id(5) && JSON.stringify(await rows(pair)) === '[{"accepted":true,"via_invite":true}]');
+check('Déjà amis : le lien ne propose plus rien', (await rows(`select * from invite_from('${link}')`)).length === 0);
 await db.query(`select accept_invite('${link}')`);
 check('Rouvrir le lien ne crée pas de double', (await rows(pair)).length === 1);
 await as(id(5));
