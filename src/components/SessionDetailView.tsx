@@ -30,7 +30,8 @@ import { Trash2, Share2, Plus, TrendingUp, TrendingDown, Minus, ChevronLeft, Che
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatLoad } from '@/lib/formatLoad';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
-import { useSessionShare } from '@/hooks/useSessionShare';
+import { loadShareFonts } from '@/hooks/useSessionShare';
+import ShareScreen from './ShareScreen';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { getPlannedReps, isAllowedReps } from '@/lib/missedReps';
 import RpeSlider from './RpeSlider';
@@ -95,7 +96,8 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     window.scrollTo(0, 0);
   }, [editing, session.id]);
   const recapRef = useRef<HTMLDivElement>(null);
-  const shareSession = useSessionShare();
+  const [sharingImage, setSharingImage] = useState(false);
+  useEffect(() => { void loadShareFonts(); }, []);
 
   // Edit state
   const [editSets, setEditSets] = useState<SetLog[]>([]);
@@ -452,11 +454,6 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
     }
     setNaming(null);
   };
-
-  // --- Share as image (même image que le bouton de fin de séance) ---
-  const handleShare = () => shareSession({
-    session, sessions: data.sessions, workoutTypes: data.workoutTypes, bodyWeightLogs: data.bodyWeightLogs, simple,
-  });
 
   // =========== EDIT LAYER (page qui arrive par-dessus le récap) ===========
   const editLayer = editing ? (() => {
@@ -945,7 +942,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <ChevronLeft size={22} strokeWidth={2.6} />{backLabel}
         </button>
         <div className="flex items-center">
-          <button onClick={handleShare} className="pj-ico" title="Partager le récap" aria-label="Partager le récap"><Share2 size={20} /></button>
+          <button onClick={() => setSharingImage(true)} className="pj-ico" title="Partager le récap" aria-label="Partager le récap"><Share2 size={20} /></button>
         </div>
       </div>
 
@@ -1110,6 +1107,11 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
       )}
     </SwipeBackScreen>
     {editLayer}
+    {sharingImage && (
+      <ShareScreen session={session} sessions={data.sessions} workoutTypes={data.workoutTypes} bodyWeightLogs={data.bodyWeightLogs}
+        cardioSessions={data.cardioSessions} muscleChoices={data.muscleChoices}
+        simple={simple} female={data.gender === 'F'} onClose={() => setSharingImage(false)} />
+    )}
     </>
   );
 };

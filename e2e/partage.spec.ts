@@ -30,7 +30,14 @@ test.afterEach(() => expect(errors).toEqual([]));
 const shareAndRead = async (page: Page): Promise<Sent> => {
   const already = await page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent.length);
   await page.getByRole('button', { name: /^Partager/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Partager la séance' });
+  // Un autocollant : le coin de l'image est vraiment transparent.
+  await expect.poll(() => dialog.getByLabel('Image Semaine').evaluate(c => (c as HTMLCanvasElement).width)).toBe(1080);
+  expect(await dialog.getByLabel('Image Semaine').evaluate(c => (c as HTMLCanvasElement).getContext('2d')!.getImageData(2, 2, 1, 1).data[3])).toBe(0);
+  await dialog.getByRole('button', { name: 'Néon' }).click();
+  await dialog.getByRole('button', { name: 'Partager ou enregistrer' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent.length)).toBe(already + 1);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
   return page.evaluate(async () => {
     const all = (window as unknown as { __sent: { payload: ShareData; gesture: boolean }[] }).__sent;
     const { payload, gesture } = all[all.length - 1];

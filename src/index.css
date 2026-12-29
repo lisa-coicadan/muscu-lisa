@@ -388,6 +388,11 @@
     box-shadow: none;
   }
 
+  /* Damier derrière une image sans fond, comme dans Strava. */
+  .share-checker {
+    background: repeating-conic-gradient(hsl(240 4% 30%) 0 25%, hsl(240 4% 23%) 0 50%) 0 0 / 28px 28px;
+  }
+
   /* Glow applied to the "done" state — a completed set gets a green checkmark that
      actually glows, distinct from the brand magenta used for actions/identity. */
   .glow-success {

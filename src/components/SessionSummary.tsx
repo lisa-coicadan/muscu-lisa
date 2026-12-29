@@ -7,11 +7,11 @@ import SkippedWork from './SkippedWork';
 import SessionCardioLines from './SessionCardioLines';
 import { includedCardio } from '@/lib/sessionCardio';
 import { formatSessionDuration } from '@/lib/cardio';
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { pairSupersets, supersetRows } from '@/lib/superset';
 import { SupersetSeries, SupersetTitle, type NamedSets } from './SupersetRecap';
-import { SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
+import { AppData, SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
 import { isBodyweightOptionalExercise, otherMachineLabel, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
 import { computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { fairPair } from '@/lib/otherMachine';
@@ -24,7 +24,8 @@ import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { getEmomConfig } from '@/lib/emom';
 import { ArrowLeft, ChevronRight, Share2, TrendingUp, TrendingDown, Minus, Trophy, Plus } from 'lucide-react';
 import { formatLoad } from '@/lib/formatLoad';
-import { useSessionShare } from '@/hooks/useSessionShare';
+import { loadShareFonts } from '@/hooks/useSessionShare';
+import ShareScreen from './ShareScreen';
 import LevelUpSparks from './LevelUpSparks';
 import EffortPicker from './EffortPicker';
 import { topSet } from '@/lib/effort';
@@ -60,6 +61,9 @@ interface SessionSummaryProps {
   simple?: boolean;
   /** Séries par muscle de cette séance, pour le petit corps. */
   muscles?: Partial<Record<string, number>>;
+  /** Pour l'image partagée : jours de cardio et muscles choisis à la main. */
+  cardioSessions?: AppData['cardioSessions'];
+  muscleChoices?: AppData['muscleChoices'];
 }
 
 const ComparisonPill = ({ pct, label, detail }: { pct: number; label: string; detail: string }) => (
@@ -89,8 +93,9 @@ const FreeComparison = ({ sets, progress, earlier, workoutTypes }: {
   return <span className={`block text-xs font-medium ${tone}`}>{text}</span>;
 };
 
-const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false, muscles }: SessionSummaryProps) => {
-  const shareSession = useSessionShare();
+const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gender, bodyWeightLogs = [], onSave, onBack, readOnly = false, simple = false, muscles, cardioSessions, muscleChoices }: SessionSummaryProps) => {
+  const [sharingImage, setSharingImage] = useState(false);
+  useEffect(() => { void loadShareFonts(); }, []);
   const [duration, setDuration] = useState(session.duration || 0);
   const [mood, setMood] = useState<FeelingRecord>({ feeling: session.feeling, feelingReasons: session.feelingReasons });
   const [notes, setNotes] = useState(session.notes || '');
@@ -307,11 +312,12 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     });
   };
 
-  // Même image que depuis une séance enregistrée. Ni la forme, ni les notes n'y figurent.
-  const handleShare = () => shareSession({
-    session: { ...session, duration: duration || 60 },
-    sessions: previousSessions, workoutTypes, bodyWeightLogs, simple,
-  });
+  // Mêmes images que depuis une séance enregistrée. Ni la forme, ni les notes n'y figurent.
+  const shareScreen = sharingImage && (
+    <ShareScreen session={{ ...session, duration: duration || 60 }} sessions={previousSessions} workoutTypes={workoutTypes}
+      bodyWeightLogs={bodyWeightLogs} cardioSessions={cardioSessions} muscleChoices={muscleChoices}
+      simple={simple} female={gender === 'F'} onClose={() => setSharingImage(false)} />
+  );
 
   const sessionDate = new Date(session.date + 'T00:00:00').toLocaleDateString('fr-FR', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
@@ -378,6 +384,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
 
   return (
     <>
+    {shareScreen}
     <SwipeBackScreen
       className="px-4 pt-screen pb-44 animate-tab-fade"
       under="seance:recap"
@@ -389,7 +396,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         <button onClick={requestBack} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground" aria-label="Retour à la séance">
           <ArrowLeft size={20} />
         </button>
-        <button onClick={handleShare} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary" aria-label="Partager">
+        <button onClick={() => setSharingImage(true)} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary" aria-label="Partager">
           <Share2 size={18} />
         </button>
       </div>

@@ -67,11 +67,19 @@ export function sessionFeatures(session: SessionLog, workoutTypes: WorkoutType[]
   return [...out];
 }
 
+/** Modèles d'image de l'écran Partager (détail de « share_image » et « copy_image »). */
+export const SHARE_LABELS: Record<string, string> = {
+  muscles: 'Muscles', seance: 'Séance', chiffres: 'Chiffres', record: 'Record', semaine: 'Semaine', annee: 'Année', neon: 'Néon',
+};
+const shareLabel = (name: string, detail: string | null) =>
+  `${name === 'copy_image' ? 'Copie d’image' : 'Partage d’image'}${detail ? ` (${SHARE_LABELS[detail] ?? detail})` : ''}`;
+export const isShareEvent = (name: string): boolean => name === 'share_image' || name === 'copy_image';
+
 /** Libellé lisible d'un événement du journal (pour l'Espace admin). */
 export function usageLabel(name: string, detail: string | null): string {
   if (name === 'feature_use' && detail) return FEATURE_LABELS[detail] ?? detail;
   if (name === 'screen_view' && detail) return `Écran : ${SCREEN_LABELS[detail] ?? detail}`;
-  if (name === 'share_image') return 'Partage d’image';
+  if (isShareEvent(name)) return shareLabel(name, detail);
   if (name === 'mode_change') return `Changement de mode${detail ? ` (${detail === 'simple' ? 'Simple' : 'Complet'})` : ''}`;
   return detail ? `${name} ${detail}` : name;
 }

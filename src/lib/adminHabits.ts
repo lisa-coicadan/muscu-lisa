@@ -1,3 +1,4 @@
+import { isShareEvent, usageLabel } from './usageFeatures';
 import type { UserHabits } from './cloudSync/account';
 
 // Aides d'affichage pour l'espace admin : versions et habitudes. Purs, sans React.
@@ -92,7 +93,8 @@ export function programsLabel(programs: { name: string; sessions: number }[]): s
 
 /** Libellé lisible d'une fonction du journal. */
 export function featureLabel(name: string, detail: string | null): string {
-  const base: Record<string, string> = { tab_view: 'Onglet', share_image: 'Partage d’image', mode_change: 'Changement de mode' };
+  if (isShareEvent(name)) return usageLabel(name, detail);
+  const base: Record<string, string> = { tab_view: 'Onglet', mode_change: 'Changement de mode' };
   const tabs: Record<string, string> = { calendrier: 'Calendrier', seance: 'Séance', stats: 'Stats', amis: 'Amis', moi: 'Moi' };
   const label = base[name] ?? name;
   if (!detail) return label;

@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { brandMarkSvg } from '@/lib/brandMark';
-import { drawShareCard } from '@/lib/shareCard';
-import { sessionShareCard, sessionShareColor, SessionShareInput } from '@/lib/sessionShareCard';
 import { trackUsage } from '@/lib/usageLog';
 
 // Logo dessiné sur l'image partagée : même source que l'écran d'accueil (brandMark.ts).
 const LOGO_SRC = `data:image/svg+xml;base64,${btoa(brandMarkSvg())}`;
 
-// Celles que dessine shareCard.ts.
-const SHARE_FONTS = ["400 40px 'Space Grotesk'", "600 40px 'Space Grotesk'", "700 40px 'Space Grotesk'", "700 40px 'JetBrains Mono'"];
+// Celles que dessinent shareCard.ts et storyDraw.ts.
+const SHARE_FONTS = ["400 40px 'Space Grotesk'", "500 40px 'Space Grotesk'", "600 40px 'Space Grotesk'", "700 40px 'Space Grotesk'", "700 40px 'JetBrains Mono'"];
 
 const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const img = new Image();
@@ -17,8 +15,13 @@ const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, rejec
   img.src = src;
 });
 
-// Turns a data: URL (from canvas.toDataURL, itself synchronous) into a Blob without any
-// async step — see the `logoRef` comment below for why this matters.
+/** Les polices ne sont chargées par le navigateur que si l'écran s'en sert : à demander d'avance,
+ *  dès l'écran qui porte le bouton Partager. Ne rejette jamais (au pire, police de secours). */
+export function loadShareFonts(): Promise<unknown> {
+  return Promise.all(SHARE_FONTS.map(async font => { try { await document.fonts?.load?.(font); } catch { /* police de secours */ } }));
+}
+
+// Turns a data: URL (from canvas.toDataURL, itself synchronous) into a Blob without any async step.
 function dataUrlToBlob(dataUrl: string): Blob {
   const [header, base64] = dataUrl.split(',');
   const mime = header.match(/:(.*?);/)?.[1] ?? 'image/png';
@@ -37,48 +40,29 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+const pngOf = (canvas: HTMLCanvasElement) => dataUrlToBlob(canvas.toDataURL('image/png'));
+
+/** Copier une image : absent des vieux navigateurs, le bouton n'est alors pas montré. */
+export const canCopyImage = (): boolean => typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
+
 /**
- * Partage une séance sous forme d'image (story 9:16). Le SEUL chemin de partage d'une séance :
- * tout bouton « Partager » doit passer par ici, jamais par un `navigator.share({ text })`.
+ * Partage une séance sous forme d'image. Le SEUL chemin de partage d'une séance : tout bouton
+ * « Partager » doit passer par ici, jamais par un `navigator.share({ text })`.
+ * L'image est déjà dessinée à l'écran quand on touche le bouton : aucun `await` avant
+ * navigator.share, sinon l'iPhone refuse le partage (il ne l'accepte que dans la foulée du toucher).
  */
 export function useSessionShare() {
-  // Pre-loaded ahead of the share click so the handler has zero `await` before it can call
-  // navigator.share — iOS Safari only allows the Web Share API within the synchronous tail
-  // of a user gesture; any real async wait first (an image load, canvas.toBlob's callback)
-  // silently expires that window, and the rejection then looks identical to a cancel.
-  const logoRef = useRef<HTMLImageElement | null>(null);
+  const [logo, setLogo] = useState<HTMLImageElement | null>(null);
   useEffect(() => {
-    loadImage(LOGO_SRC)
-      .then(img => { logoRef.current = img; })
-      .catch(() => { /* share falls back to loading it inline if this never resolved */ });
-    // Les polices de l'image ne sont chargées par le navigateur que si l'écran s'en sert : sans
-    // ceci, les chiffres pouvaient sortir dans une police de secours.
-    SHARE_FONTS.forEach(font => { document.fonts?.load?.(font).catch(() => { /* police de secours */ }); });
+    let alive = true;
+    loadImage(LOGO_SRC).then(img => { if (alive) setLogo(img); }).catch(() => { /* logo inclus dans l'app */ });
+    return () => { alive = false; };
   }, []);
 
-  return useCallback(async (input: SessionShareInput) => {
-    trackUsage('share_image');
-    const { session } = input;
-    const raw = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    // Only wait on the rare chance the mount effect hasn't resolved yet.
-    const logo = logoRef.current ?? await loadImage(LOGO_SRC);
-    // Jamais d'attente des polices ici : sur un réseau lent, elle ferait expirer le toucher et
-    // l'iPhone refuserait le partage. Au pire, l'image sort dans une police de secours.
-
-    const canvas = document.createElement('canvas');
-    drawShareCard(canvas, sessionShareCard(input), {
-      background: raw('--background'),
-      foreground: raw('--foreground'),
-      muted: raw('--muted-foreground'),
-      success: raw('--success'),
-      accent: sessionShareColor(session, input.workoutTypes),
-    }, logo);
-
-    // toDataURL is SYNCHRONOUS (unlike canvas.toBlob's callback): navigator.share below runs
-    // with zero real async gap since the click, which is what iOS Safari requires.
-    const blob = dataUrlToBlob(canvas.toDataURL('image/png'));
-    const file = new File([blob], `${session.workoutTypeName}-${session.date}.png`, { type: 'image/png' });
-
+  const share = useCallback(async (canvas: HTMLCanvasElement, filename: string, model: string) => {
+    trackUsage('share_image', model);
+    const blob = pngOf(canvas);
+    const file = new File([blob], filename, { type: 'image/png' });
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -92,4 +76,15 @@ export function useSessionShare() {
       downloadBlob(blob, file.name);
     }
   }, []);
+
+  /** Copie le PNG, à coller dans la story. Rend faux si le téléphone refuse. */
+  const copy = useCallback(async (canvas: HTMLCanvasElement, model: string): Promise<boolean> => {
+    trackUsage('copy_image', model);
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(canvas) })]);
+      return true;
+    } catch { return false; }
+  }, []);
+
+  return { logo, share, copy };
 }

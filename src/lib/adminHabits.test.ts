@@ -51,6 +51,7 @@ describe('habitudes', () => {
   it('écrit les fonctions en français', () => {
     expect(featureLabel('tab_view', 'stats')).toBe('Onglet Stats');
     expect(featureLabel('share_image', null)).toBe('Partage d’image');
+    expect(featureLabel('copy_image', 'annee')).toBe('Copie d’image (Année)');
     expect(featureLabel('mode_change', 'simple')).toBe('Changement de mode simple');
   });
 });
