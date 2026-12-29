@@ -1,6 +1,6 @@
 // « Qui est le plus fort ? » : comparer deux personnes de genre et de poids différents.
 import type { Gender } from '@/lib/types';
-import { EXERCISE_SHARES, LEVEL_ORDER, OLD_THRESHOLDS, levelThresholds, medianCompetitor, type CompetitionLift, type StandardMovement } from '@/lib/strengthStandards';
+import { EXERCISE_SHARES, LEVEL_ORDER, levelThresholds, medianBodyTotal, medianCompetitor, womenFactor, type BodyMovement, type CompetitionLift, type StandardMovement } from '@/lib/strengthStandards';
 import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { musclesOf, type Muscle } from '@/lib/muscles';
 
@@ -23,16 +23,9 @@ export const levelNote = (score: number) => Math.min(100, Math.max(0, roughLevel
 export const roughLoad = (score: number) => Number((1.05 ** Math.round(Math.log(score) / Math.log(1.05))).toPrecision(4));
 
 const LOWER: Muscle[] = ['Fessiers', 'Quadriceps', 'Ischios', 'Adducteurs', 'Mollets', 'Lombaires'];
-const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
-
-// Poids du corps : à gabarit égal l'écart se mesure sur la charge totale (corps + lest), du niveau Intermédiaire à Élite.
-// Une femme pèse en moyenne moins lourd (environ 60 contre 75 kg), ce que `size` compte déjà en partie.
-const LIGHTER = (60 / 75) ** (1 / 3);
-const bodyGap = (m: StandardMovement) => mean([2, 3, 4].map((i) => (1 + OLD_THRESHOLDS.F[m][i]) / (1 + OLD_THRESHOLDS.H[m][i])));
-
 /**
  * La force ne grandit pas aussi vite que le poids : à 100 kg on ne soulève pas deux fois plus qu'à 50. Diviser par le poids
- * avantageait donc les plus légers. Au poids du corps (corps + lest), on divise par poids^(2/3), la règle habituelle.
+ * avantageait donc les plus légers : on compare chacun au compétiteur du milieu, au même genre et au même poids.
  */
 export const size = (bodyweightKg: number) => bodyweightKg ** (2 / 3);
 
@@ -49,14 +42,15 @@ export const womenGap = (lift: CompetitionLift, bodyweightKg: number) => medianC
  * aux haltères ou au poids du corps. `total` : charge vraiment soulevée (corps compris pour tractions, dips, pompes).
  * `null` : muscles inconnus, rien à dire.
  */
-export function fairScore(gender: Gender, bodyweightKg: number, exercise: string, total: number, choices?: Parameters<typeof musclesOf>[1]): number | null {
+export function fairScore(gender: Gender, bodyweightKg: number, exercise: string, total: number, choices?: Parameters<typeof musclesOf>[1], equipment?: string): number | null {
   if (!(bodyweightKg > 0) || !(total > 0)) return null;
-  const body: StandardMovement | null = !isBodyweightOptionalExercise(exercise) ? null
+  const body: BodyMovement | null = !isBodyweightOptionalExercise(exercise) ? null
     : (['Tractions lestées', 'Muscle up'] as const).find((m) => m === splitEquipmentVariant(exercise).base) ?? 'Dips lestés';
-  if (body) return total / size(bodyweightKg) / (gender === 'F' ? bodyGap(body) * LIGHTER : 1);
+  if (body) return total / medianBodyTotal(gender, body, bodyweightKg) * medianBodyTotal('H', body, 80) / size(80);
   const main = musclesOf(exercise, choices)?.[0] ?? [];
   // Exercice sans repère : le squat pour le bas du corps, le couché pour le haut.
-  const lift = EXERCISE_SHARES[splitEquipmentVariant(exercise).base.replace(/ unilatéral$/, '')]?.of
+  const movement = splitEquipmentVariant(exercise).base.replace(/ unilatéral$/, '');
+  const lift = EXERCISE_SHARES[movement]?.of
     ?? (!main.length ? null : main.filter((m) => LOWER.includes(m)).length * 2 >= main.length ? 'Squat' : 'Développé couché');
-  return lift && total / liftSize(gender, lift, bodyweightKg);
+  return lift && total / liftSize(gender, lift, bodyweightKg) / womenFactor(gender, movement, equipment);
 }

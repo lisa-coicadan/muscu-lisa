@@ -34,6 +34,12 @@ describe('à gabarit égal', () => {
       const notes = ([['F', 50], ['F', 95], ['H', 60], ['H', 80], ['H', 120]] as const).map(([g, bw]) => fairScore(g, bw, m, levelThresholds(g, m, bw)![4]!)!);
       for (const n of notes) expect(n).toBeCloseTo(notes[0], 6);
     }
+    for (const m of ['Tractions lestées', 'Dips lestés'] as const) {
+      const notes = ([['F', 50], ['F', 70], ['H', 60], ['H', 80], ['H', 95]] as const).map(([g, bw]) => fairScore(g, bw, m, bw + levelThresholds(g, m, bw)![4]!)!);
+      for (const n of notes) expect(n).toBeCloseTo(notes[0], 6);
+    }
+    // Squat à la Smith : plus facile pour les femmes, compté comme tel.
+    expect(fairScore('F', 60, 'Squat', 115, undefined, 'smith')).toBeCloseTo(fairScore('F', 60, 'Squat', 100)!, 6);
   });
 
   it('les valeurs envoyées sont arrondies, sans jamais franchir un niveau', () => {
@@ -45,11 +51,11 @@ describe('à gabarit égal', () => {
 
   it('marche autant à 100 kg qu’à 6 kg', () => {
     const f = (name: string, w: number) => fairScore('F', 57, name, w)!, h = (name: string, w: number) => fairScore('H', 80, name, w)!;
-    // Équivalent homme de 80 kg : 100 kg au hip thrust → 181 kg ; 6 kg au curl → 13 kg.
-    expect(f('Hip thrust', 100)).toBeGreaterThan(h('Hip thrust', 170));
-    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 184));
-    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 12.5));
-    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 13.5));
+    // Équivalent homme de 80 kg : 100 kg au hip thrust → 145 kg ; 6 kg au curl → 11,3 kg.
+    expect(f('Hip thrust', 100)).toBeGreaterThan(h('Hip thrust', 140));
+    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 150));
+    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 11));
+    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 12));
     expect(fairScore('F', 57, 'Truc inventé', 20)).toBeNull();
   });
 });
