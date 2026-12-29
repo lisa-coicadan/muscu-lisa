@@ -4,6 +4,7 @@ import { friendsEnabled } from '@/lib/friendsLaunch';
 import AdminSpace from '@/components/AdminSpace';
 import type { ScreenId } from '@/lib/screenMemory';
 import type { AdminPerson } from '@/lib/adminPeople';
+import type { LogEvent } from '@/lib/adminLog';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
@@ -593,6 +594,11 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     known = null; setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset(homeView);
   });
 
+  const loadPersonLog = async (userId: string) => {
+    const r = await svc.adminPersonLog?.(userId).catch(() => null);
+    return r && r.ok ? (r as { value: LogEvent[] }).value : null;
+  };
+
   const openAdmin = () => guarded(async () => {
     const r = await svc.adminListUsers();
     if (!r.ok) { setMessage(errMsg(r)); return; }
@@ -701,7 +707,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   if (view === 'admin') {
     return (
       <Shell title="Espace admin" plain>
-        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} usage={adminUsage} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
+        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} usage={adminUsage} loadLog={loadPersonLog} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
       </Shell>
     );
   }

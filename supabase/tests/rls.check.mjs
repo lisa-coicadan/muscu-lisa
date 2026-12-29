@@ -171,6 +171,16 @@ await expectOk('Par personne : seulement compte, version, ouverture, séances et
     && p.sessions_total === 3 && p.days.length === 1 && Object.keys(p.days[0]).join() === 'd' && !!p.last_seen_at;
 });
 await expectOk('Par personne : ni RPE, ni programme, ni exercice, ni réglage', q(`select admin_people()::text t`), (r) => !/rpe|Programme prive|squat|simple|"min"|"sets"/i.test(r.rows[0].t));
+await db.exec(`reset role`);
+await db.exec(`insert into app_events (user_id,name,detail,created_at) values ('${D}','app_open','vieux', now() - interval '91 days'), ('${C}','app_open','a-lisa', now())`);
+await as('authenticated', C);
+await expectOk('Journal d’une personne : ses actions dans l’ordre, 90 jours, sans celles des autres', q(`select admin_person_log('${D}') s`), (r) =>
+  r.rows[0].s.events.map((e) => e.detail ?? e.name).join() === 'app_open,stats,session_start,warmup' && r.rows[0].s.events.every((e) => Object.keys(e).sort().join() === 'at,detail,name,version'));
+await as('authenticated', D);
+await expectDenied('D ne peut pas lire le journal d’une personne, même le sien', q(`select admin_person_log('${D}')`));
+await as('anon');
+await expectDenied('Un visiteur non connecté ne peut pas lire le journal d’une personne', q(`select admin_person_log('${D}')`));
+await as('authenticated', C);
 for (const f of ['admin_user_habits', 'admin_user_programs']) await expectOk(`${f} n’existe plus`, q(`select count(*) n from pg_proc where proname = '${f}'`), (r) => count(r) === 0);
 await as('authenticated', D);
 await expectDenied('D ne peut pas lire la liste détaillée', q(`select admin_people()`));

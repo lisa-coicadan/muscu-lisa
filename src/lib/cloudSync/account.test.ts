@@ -311,6 +311,15 @@ describe('journal d’erreurs et statistiques admin (service)', () => {
     expect((await make(old.client).adminUsageStats()).ok).toBe(false);
   });
 
+  it('adminPersonLog demande le journal d’une seule personne, et refuse proprement une erreur ou une base pas à jour', async () => {
+    const good = clientWith({ rpcData: { events: [{ at: '2026-12-28T17:00:00Z', name: 'tab_view', detail: 'stats', version: '2.43' }] } });
+    const r = await make(good.client).adminPersonLog!('u9');
+    expect(good.rpc).toHaveBeenCalledWith('admin_person_log', { person: 'u9' });
+    expect(r.ok && r.value).toEqual([{ at: '2026-12-28T17:00:00Z', name: 'tab_view', detail: 'stats', version: '2.43' }]);
+    expect((await make(clientWith({ rpcError: { code: '42501', message: 'forbidden' } }).client).adminPersonLog!('u9')).ok).toBe(false);
+    expect((await make(clientWith({}).client).adminPersonLog!('u9')).ok).toBe(false);
+  });
+
   it('adminErrorLog traduit la réponse et refuse proprement une erreur du serveur', async () => {
     const good = clientWith({ rpcData: { total_30d: 2, groups: [{ message: 'boom', times: 2, people: ['Marie'], last_seen: '2026-12-17T10:00:00Z', versions: ['2.30.0'] }], recent: [] } });
     const r = await make(good.client).adminErrorLog();

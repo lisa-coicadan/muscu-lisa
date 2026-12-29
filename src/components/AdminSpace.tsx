@@ -8,6 +8,7 @@ import {
   segmentLabel, activeFilterCount, tileRows, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
   type TileKind, type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
+import { actionLabel, demoLog, toVisits, type LogEvent } from '@/lib/adminLog';
 import { latestVersion, isOutdated, displayVersion as dv } from '@/lib/adminHabits';
 import { usageLabel as featureLabel, SCREEN_LABELS } from '@/lib/usageFeatures';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -19,6 +20,8 @@ interface Props {
   errors: ErrorLog | null;
   /** Totaux sans nom ; null si indisponibles. */
   usage: UsageStats | null;
+  /** Journal d'une personne, lu seulement quand on le déroule ; null si indisponible. */
+  loadLog?: (userId: string) => Promise<LogEvent[] | null>;
   onBack: () => void;
   /** Personne dont la fiche est ouverte. Tenue par AccountFlow : la flèche et le balayage doivent la fermer avant de quitter l'espace admin. */
   who: string | null;
@@ -129,9 +132,50 @@ const Trend = ({ now, before }: { now: number; before: number }) => {
   return <span className={t.dir === 'up' ? 'text-success' : t.dir === 'down' ? 'text-warning' : 'text-muted-foreground'}>{t.dir === 'up' ? '↑' : t.dir === 'down' ? '↓' : ''} {t.label}</span>;
 };
 
+// ---------- journal d'une personne ----------
+
+const VISITS_SHOWN = 10;
+const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const formatVisitDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Se déroule en deux temps : les visites, puis chaque action d'une visite avec son heure. */
+function PersonLog({ load }: { load: () => Promise<LogEvent[] | null> }) {
+  const [log, setLog] = useState<LogEvent[] | null | 'closed' | 'loading'>('closed');
+  const [shown, setShown] = useState(VISITS_SHOWN);
+  const read = () => { setLog('loading'); load().catch(() => null).then(setLog); };
+  const visits = Array.isArray(log) ? toVisits(log) : [];
+  return (
+    <details className="glass-card overflow-hidden text-xs" aria-label="Journal" onToggle={(e) => { if (e.currentTarget.open && log === 'closed') read(); }}>
+      <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Journal détaillé · 90 jours</summary>
+      <div className="flex flex-col divide-y divide-border border-t border-border">
+        <p className="px-4 py-2.5 leading-snug text-muted-foreground">Ce qui a été fait, dans l’ordre, visite par visite. L’heure est juste à quelques secondes près.</p>
+        {log === 'loading' && <p role="status" className="px-4 py-2.5 text-muted-foreground">Lecture du journal…</p>}
+        {log === null && (
+          <p className="flex items-center justify-between gap-3 px-4 py-1 text-warning">Journal indisponible.<button type="button" className={linkBtn} onClick={read}>Réessayer</button></p>
+        )}
+        {Array.isArray(log) && visits.length === 0 && <p className="px-4 py-2.5 text-muted-foreground">Rien de noté sur 90 jours.</p>}
+        {visits.slice(0, shown).map((v) => (
+          <details key={v.start}>
+            <summary className="touch-target flex cursor-pointer flex-col justify-center px-4 py-2.5">
+              <span className="text-sm font-medium text-foreground first-letter:uppercase">{formatVisitDay(v.start)}</span>
+              <span className="text-muted-foreground">{formatTime(v.start)}{formatTime(v.end) !== formatTime(v.start) && ` à ${formatTime(v.end)}`} · {plural(v.events.length, 'action')}{v.version && ` · v${dv(v.version)}`}</span>
+            </summary>
+            <ol className="flex flex-col gap-1.5 px-4 pb-3">
+              {v.events.map((e, i) => (
+                <li key={i} className="flex gap-3"><time dateTime={e.at} className="shrink-0 tabular-nums text-muted-foreground">{formatTime(e.at)}</time><span className="text-foreground">{actionLabel(e)}</span></li>
+              ))}
+            </ol>
+          </details>
+        ))}
+        {visits.length > shown && <button type="button" className={`${linkBtn} px-4 text-left`} onClick={() => setShown((n) => n + VISITS_SHOWN)}>Voir les visites d’avant</button>}
+      </div>
+    </details>
+  );
+}
+
 // ---------- fiche d'une personne ----------
 
-function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string | null; onClose: () => void }) {
+function PersonCard({ s, latest, loadLog, onClose }: { s: PersonSummary; latest: string | null; loadLog: () => Promise<LogEvent[] | null>; onClose: () => void }) {
   const p = s.person;
   const late = isOutdated(p.appVersion, latest);
   // La fiche s'ouvre en haut, pas à la hauteur où était la personne dans la liste.
@@ -168,6 +212,8 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
         </div>
       </Section>
 
+      <PersonLog key={p.userId} load={loadLog} />
+
       <details className="glass-card overflow-hidden text-xs">
         <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Compte et sauvegarde</summary>
         <div className="divide-y divide-border border-t border-border">
@@ -183,7 +229,7 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
 
 // ---------- page principale ----------
 
-export default function AdminSpace({ users, data, errors, usage, onBack, who, onWho }: Props) {
+export default function AdminSpace({ users, data, errors, usage, loadLog, onBack, who, onWho }: Props) {
   const [demo, setDemo] = useState(false);
   const [filters, setFilters] = useState<AdminFilters>(NO_FILTERS);
   // Fiche ouverte : la liste reste en place, cachée. En revenant, on la retrouve là où on avait touché.
@@ -287,7 +333,7 @@ export default function AdminSpace({ users, data, errors, usage, onBack, who, on
 
   return (
     <>
-      {selected && <PersonCard s={selected} latest={latest} onClose={() => onWho(null)} />}
+      {selected && <PersonCard s={selected} latest={latest} loadLog={async () => (demo ? demoLog() : await loadLog?.(selected.person.userId) ?? null)} onClose={() => onWho(null)} />}
       <div ref={pageRef} className="flex flex-col gap-4" style={cardOpen ? { display: 'none' } : undefined}>
       {tileDialog}
       <p className={helpText}>Comment tes amis utilisent l’app. Les chiffres portent sur les 30 derniers jours, sauf mention contraire.</p>
@@ -299,7 +345,7 @@ export default function AdminSpace({ users, data, errors, usage, onBack, who, on
         <div className="flex flex-col gap-2 border-t border-border px-4 py-3 leading-snug text-muted-foreground">
           <p>Chaque personne reçoit un statut, calculé à partir de ses séances :</p>
           {SEGMENTS.map((x) => <p key={x.value}><span className="text-foreground">{x.label}</span> : {x.help}.</p>)}
-          <p>Les onglets, les fonctions et les exercices sont des totaux : personne n’y est nommé.</p>
+          <p>Les onglets, les fonctions et les exercices sont des totaux : personne n’y est nommé. Le détail d’une personne est dans le journal de sa fiche.</p>
           <p>Touche une personne pour voir sa fiche complète.</p>
         </div>
       </details>

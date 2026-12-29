@@ -10,6 +10,7 @@ import { canStartAccount, hasContent, computePlan } from './plan';
 import { countOf, snapshotOf, type CloudSource } from './cloudData';
 import { createRestReader, type RestReader } from './restReader';
 import { parseAdminPeople, type AdminPerson } from '../adminPeople';
+import { parsePersonLog, type LogEvent } from '../adminLog';
 
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
@@ -242,6 +243,8 @@ export interface CloudAccountService {
   adminErrorLog(): Promise<Result<ErrorLog>>;
   /** Espace admin : chiffres bruts par personne (fonction admin_people), calculés ensuite par src/lib/adminPeople.ts. */
   adminPeople?(): Promise<Result<{ today: string; people: AdminPerson[] }>>;
+  /** Journal d'une personne, action par action, sur 90 jours au plus (fonction admin_person_log). */
+  adminPersonLog?(userId: string): Promise<Result<LogEvent[]>>;
   /** Journal d'usage : envoie des événements, et note la version actuelle de l'appli sur le profil. */
   trackEvents?(events: UsageEvent[]): Promise<Result>;
   /** Enregistre une erreur au nom du compte connecté (échoue sans bruit : un journal ne doit jamais gêner l'app). */
@@ -509,6 +512,11 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       const { data, error } = await c.rpc('admin_people');
       if (error || !data) return fail('Détails indisponibles.');
       return ok(parseAdminPeople(data));
+    }),
+    adminPersonLog: (userId) => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_person_log', { person: userId });
+      const events = error ? null : parsePersonLog(data);
+      return events ? ok(events) : fail('Journal indisponible.');
     }),
     trackEvents: (events) => guard(async (c) => {
       if (events.length === 0) return ok(undefined);

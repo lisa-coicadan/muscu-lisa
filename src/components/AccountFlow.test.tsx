@@ -674,6 +674,38 @@ describe('parcours de compte', () => {
     expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
   });
 
+  it('espace admin : journal d’une personne, lu seulement quand on le déroule, visite par visite avec l’heure', async () => {
+    const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
+    const events = [
+      { at: at(27, 9, 0), name: 'app_open', detail: null, version: '2.43' },
+      { at: at(28, 18, 2), name: 'app_open', detail: null, version: '2.44' },
+      { at: at(28, 18, 3), name: 'session_start', detail: null, version: '2.44' },
+      { at: at(28, 19, 6), name: 'session_saved', detail: null, version: '2.44' },
+      { at: at(28, 19, 6), name: 'feature_use', detail: 'rpe', version: '2.44' },
+      { at: at(28, 19, 7), name: 'tab_view', detail: 'stats', version: '2.44' },
+    ];
+    const adminPersonLog = vi.fn().mockResolvedValueOnce({ ok: false, message: 'x' }).mockResolvedValue({ ok: true, value: events });
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }), adminPersonLog });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Personnes' })).getByRole('button', { name: /Marie/ }));
+    const log = screen.getByRole('group', { name: 'Journal' }) as HTMLDetailsElement;
+    expect(adminPersonLog).not.toHaveBeenCalled();
+    log.open = true;
+    fireEvent(log, new Event('toggle'));
+    expect(await within(log).findByText('Journal indisponible.')).toBeInTheDocument();
+    click('Réessayer');
+    expect(await within(log).findByText('lundi 28 décembre')).toBeInTheDocument();
+    expect(adminPersonLog).toHaveBeenLastCalledWith('m');
+    const visits = log.querySelectorAll('details');
+    expect(visits).toHaveLength(2);
+    expect(visits[0]).toHaveTextContent('18:02 à 19:07 · 5 actions · v2.44');
+    expect(within(visits[0] as HTMLElement).getAllByRole('listitem', { hidden: true }).map((l) => l.textContent))
+      .toEqual(['18:02Ouvre l’app', '18:03Commence une séance', '19:06Enregistre la séance', '19:06RPE noté', '19:07Onglet Stats']);
+    expect(visits[1]).toHaveTextContent('dimanche 27 décembre09:00 · 1 action');
+  });
+
   it('espace admin : liste triée par dernière ouverture de l’app, avec le temps écoulé', async () => {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const [marie, paul, nina] = peopleData().people;
