@@ -152,7 +152,7 @@ export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<strin
       const key = duelKey(s);
       if (!key) continue;
       const total = body ? (bw ?? 0) * bodyweightTonnageFraction(s.exerciseName) + w : w;
-      const score = (bw && data.gender && fairScore(data.gender, bw, s.exerciseName, calculate1RM(total, body ? s.reps : Math.min(s.reps, MAX_REPS)), data.muscleChoices)) || 0;
+      const score = (bw && data.gender && fairScore(data.gender, bw, s.exerciseName, calculate1RM(total, body ? s.reps : Math.min(s.reps, MAX_REPS)), data.muscleChoices, / Smith\b/.test(key) ? 'smith' : undefined)) || 0;
       const was = best.get(key);
       if (!was) { best.set(key, { lift: { key, w, r: s.reps }, score, times: 1 }); continue; }
       was.times++;

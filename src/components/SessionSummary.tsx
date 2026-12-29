@@ -245,7 +245,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     if (!gender) return [];
     const perfsOf = (s: SessionLog, bodyWeight: number | undefined, movement: string) => s.sets.flatMap(set => {
       const perf = setLevelPerf(set, bodyWeight);
-      return perf?.movement === movement && perf.equipment === 'barre' ? [{ value: perf.value, date: s.date }] : [];
+      return perf?.movement === movement && perf.equipment === 'barre' ? [{ value: perf.value, old: perf.old, date: s.date }] : [];
     });
     return STANDARD_MOVEMENTS.flatMap(movement => {
       const added = perfsOf(session, sessionBodyWeight, movement);

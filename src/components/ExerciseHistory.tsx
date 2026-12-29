@@ -415,7 +415,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
                         {source === 'estimated' ? 'Niveau estimé' : 'Niveau'}{(source === 'estimated' || levels.length > 1) && ` · ${EQUIPMENT_LABELS[equipment]}`}
                       </p>
                       <p className="text-2xl font-bold leading-tight text-foreground">{LEVEL_LABELS[reached.level].name}</p>
-                      <p className="text-sm font-semibold text-success">{reached.kept ? 'Rang déjà atteint, tu le gardes' : getLevelMessage(reached.level, source)}</p>
+                      <p className="text-sm font-semibold text-success">{reached.kept ? 'Rang déjà atteint, tu le gardes' : getLevelMessage(reached.level, source, base)}</p>
                       {source !== 'estimated' && isStandardMovement && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {franceRecord ? (
@@ -470,12 +470,12 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           </ul>
           <div className="space-y-1 text-[11px] leading-snug text-muted-foreground">
             {openLevels.reached?.kept && <p>Les repères ont changé : tu gardes le rang que tu avais déjà.</p>}
-            {openLevels.source === 'measured' && <p>Avancé : devant 1 compétiteur sur 6. Élite : au niveau du compétiteur du milieu, à ton genre et à ton poids.</p>}
+            {openLevels.source !== 'estimated' && openLevels.movement !== 'Muscle up' && <p>Avancé : devant 1 compétiteur sur 6. Élite : au niveau du compétiteur du milieu, à ton genre et à ton poids.</p>}
             {openLevels.source === 'estimated' && <p>Estimé à partir des niveaux {LIFT_OF[EXERCISE_SHARES[openLevels.movement].of]} : un ordre de grandeur, pas une mesure.</p>}
             {openLevels.movement === 'Développé incliné' && <p>Approximatif : dépend de l’angle du banc.</p>}
-            {openLevels.source !== 'body' && (
-              <p>Données du projet <a href="https://www.openpowerlifting.org" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-blue underline">OpenPowerlifting</a></p>
-            )}
+            <p>Données {openLevels.source === 'body' ? 'd’' : 'du projet '}<a
+              href={openLevels.source === 'body' ? 'https://ranking.officialstreetlifting.com' : 'https://www.openpowerlifting.org'}
+              target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-blue underline">{openLevels.source === 'body' ? 'Official Streetlifting' : 'OpenPowerlifting'}</a></p>
           </div>
         </DialogContent>
       </Dialog>
