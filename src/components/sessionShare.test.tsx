@@ -1,12 +1,13 @@
 // Le bouton « Partager » d'une séance envoie TOUJOURS l'image, depuis la fin de séance comme
 // depuis une séance enregistrée. Le rendu réel de l'image est vérifié par e2e/partage.spec.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import SessionSummary from './SessionSummary';
 import SessionDetailView from './SessionDetailView';
 import { DEFAULT_APP_DATA, SessionLog, WorkoutType } from '@/lib/types';
 import { FREE_SESSION } from '@/lib/freeSession';
 import * as shareCard from '@/lib/shareCard';
+import * as storyDraw from '@/lib/storyDraw';
 
 const types: WorkoutType[] = [{ id: 'wt', name: 'Jambes', color: '10 20% 30%', exercises: [{ id: 'a', name: 'Squat', sets: 1, reps: 10 }] }];
 const make = (extra: Partial<SessionLog> = {}): SessionLog => ({
@@ -44,6 +45,9 @@ beforeEach(() => {
   vi.stubGlobal('Image', class { onload?: () => void; set src(_: string) { queueMicrotask(() => this.onload?.()); } });
   // jsdom ne sait pas dessiner : le dessin est remplacé, tout le reste du chemin est le vrai.
   draw = vi.spyOn(shareCard, 'drawShareCard').mockImplementation(() => {});
+  vi.spyOn(storyDraw, 'drawStoryCard').mockImplementation((canvas, card, o) => {
+    if (card.kind === 'neon') shareCard.drawShareCard(canvas, card.data, o.theme, o.logo);
+  });
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(type => `data:${type};base64,${btoa('image')}`);
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { download(this.download); });
   URL.createObjectURL = vi.fn(() => 'blob:x');
@@ -58,11 +62,17 @@ afterEach(() => {
 });
 
 const openAndSettle = async (open: (s: SessionLog) => void, s: SessionLog) => { await act(async () => open(s)); };
-const press = () => fireEvent.click(screen.getByRole('button', { name: /^Partager/ }));
+/** Ouvre l'écran Partager, puis va sur l'image néon (celle d'avant les autocollants). */
+const openShare = async (model = 'Néon') => {
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Partager/ })); });
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Partager la séance' })).getByRole('button', { name: model }));
+};
+const press = () => fireEvent.click(screen.getByRole('button', { name: 'Partager ou enregistrer' }));
 
 describe.each(cases)('Partager — $where, séance $kind', ({ open, s, color }) => {
   it('envoie l’image, et rien d’autre, dans la foulée du toucher', async () => {
     await openAndSettle(open, s);
+    await openShare();
     press();
     // Sans attente : iOS refuse un partage lancé trop tard après le toucher.
     expect(share).toHaveBeenCalledTimes(1);
@@ -79,6 +89,7 @@ describe.each(cases)('Partager — $where, séance $kind', ({ open, s, color }) 
 
   it('dessine la bonne séance, sans la note', async () => {
     await openAndSettle(open, s);
+    await openShare();
     press();
     const [, card, theme] = draw.mock.calls[0] as unknown as Parameters<typeof shareCard.drawShareCard>;
     expect(card).toMatchObject({ title: s.workoutTypeName, tonnage: 550, minutes: 45, sets: 1, reps: 10 });
@@ -95,6 +106,7 @@ describe.each(screens)('Partager — %s, quand l’iPhone refuse ou qu’on annu
   it('télécharge l’image si le partage de fichiers n’existe pas', async () => {
     canShare.mockReturnValue(false);
     await openAndSettle(open, make());
+    await openShare();
     await act(async () => press());
     expect(share).not.toHaveBeenCalled();
     expect(download).toHaveBeenCalledWith('Jambes-2026-12-21.png');
@@ -103,6 +115,7 @@ describe.each(screens)('Partager — %s, quand l’iPhone refuse ou qu’on annu
   it('télécharge l’image si le partage est refusé', async () => {
     share.mockRejectedValue(new DOMException('refusé', 'NotAllowedError'));
     await openAndSettle(open, make());
+    await openShare();
     await act(async () => press());
     expect(download).toHaveBeenCalledWith('Jambes-2026-12-21.png');
   });
@@ -113,6 +126,7 @@ describe.each(screens)('Partager — %s, quand l’iPhone refuse ou qu’on annu
   ])('ne télécharge rien si %s', async (_cas, name) => {
     share.mockRejectedValue(new DOMException('', name));
     await openAndSettle(open, make());
+    await openShare();
     await act(async () => press());
     expect(download).not.toHaveBeenCalled();
   });
@@ -130,6 +144,7 @@ describe.each(screens)('Partager — %s, les polices', (_where, open) => {
 it('partage dans la foulée du toucher même si les polices se chargent encore (réseau lent)', async () => {
   Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready: new Promise(() => {}), load: loadFont } });
   await openAndSettle(screens[0][1], make());
+  await openShare();
   press();
   expect(share).toHaveBeenCalledTimes(1);
   await act(async () => {});
@@ -142,5 +157,48 @@ describe('un seul chemin de partage', () => {
       .filter(([path, code]) => !path.includes('.test.') && /navigator\.share\(/.test(code))
       .map(([path]) => path).sort();
     expect(callers).toEqual(['/src/hooks/useSessionShare.ts', '/src/lib/backupFile.ts']);
+  });
+});
+
+describe.each(screens)('Écran Partager — %s', (_where, open) => {
+  const dialog = () => screen.getByRole('dialog', { name: 'Partager la séance' });
+
+  it('rien ne part tant qu’on n’a pas choisi : on voit d’abord les images', async () => {
+    await openAndSettle(open, make());
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Partager/ })); });
+    expect(share).not.toHaveBeenCalled();
+    expect(within(dialog()).getByRole('heading', { name: 'Muscles' })).toBeInTheDocument();
+    expect(within(dialog()).getByRole('img', { name: 'Image Muscles' })).toBeInTheDocument();
+  });
+
+  it('envoie le modèle affiché, en PNG', async () => {
+    const sent = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
+    await openAndSettle(open, make());
+    await openShare('Semaine');
+    await act(async () => press());
+    expect(sent.mock.contexts).toEqual([screen.getByLabelText('Image Semaine')]);
+    expect(share.mock.calls[0][0].files[0].type).toBe('image/png');
+  });
+
+  it('copie le PNG affiché, et le dit', async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('ClipboardItem', class { constructor(public items: Record<string, Blob>) {} });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write } });
+    await openAndSettle(open, make());
+    await openShare('Chiffres');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copier' })); });
+    expect(write.mock.calls[0][0][0].items['image/png'].type).toBe('image/png');
+    expect(screen.getByRole('button', { name: /^Copié/ })).toBeInTheDocument();
+    write.mockRejectedValue(new Error('refusé'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Copié/ })); });
+    expect(screen.getByRole('button', { name: /^Copie refusée/ })).toBeInTheDocument();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  it('se ferme et rend la séance', async () => {
+    await openAndSettle(open, make());
+    await openShare();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog', { name: 'Partager la séance' })).toBeNull();
   });
 });

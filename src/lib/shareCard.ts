@@ -1,6 +1,7 @@
 // Image de séance partagée hors de l'appli (story 9:16, 1080 × 1920).
 // Deux parties : `buildShareCard` (calculs purs, testés) et `drawShareCard` (dessin canvas).
 import { SetLog, SessionLog } from './types';
+import { BRAND_NAME } from './brandMark';
 import { formatLoad } from './formatLoad';
 import { formatWeightDisplay } from './exerciseNormalize';
 import { formatRepsOrTime } from './timedExercise';
@@ -25,6 +26,8 @@ export interface ShareCardData {
   sets: number;
   reps: number;
   highlights: ShareHighlight[];
+  /** Tous les records de la séance, même hors des trois temps forts. */
+  records: ShareHighlight[];
 }
 
 const isWorking = (s: SetLog) => s.completed && !s.isWarmup;
@@ -49,7 +52,7 @@ export function buildShareCard(input: BuildShareCardInput): ShareCardData {
   // Les séries au temps (gainage…) comptent des secondes, pas des répétitions.
   const scored = working.filter(s => !s.failed && !s.timed);
 
-  const highlights = groupedExercises
+  const ranked = groupedExercises
     .map(([name, sets]) => {
       const candidates = sets.filter(s => isWorking(s) && !s.failed);
       if (candidates.length === 0) return null;
@@ -67,8 +70,8 @@ export function buildShareCard(input: BuildShareCardInput): ShareCardData {
     })
     .filter((h): h is { score: number; item: ShareHighlight } => h !== null)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
     .map(h => h.item);
+  const highlights = ranked.slice(0, 3);
   // Le cardio de fin de séance, sous les trois meilleurs mouvements.
   if (session.cardio?.length) {
     highlights.push({
@@ -89,6 +92,7 @@ export function buildShareCard(input: BuildShareCardInput): ShareCardData {
     sets: input.setCount,
     reps: scored.reduce((sum, s) => sum + (s.reps || 0), 0),
     highlights,
+    records: ranked.filter(h => h.record),
   };
 }
 
@@ -134,7 +138,7 @@ function brandGradient(ctx: CanvasRenderingContext2D, x0: number, x1: number) {
 }
 
 /** Raccourcit un texte avec « … » pour qu'il tienne dans `maxWidth` (police déjà posée sur ctx). */
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+export function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
@@ -205,7 +209,7 @@ function render(ctx: CanvasRenderingContext2D, d: ShareCardData, theme: ShareThe
   ctx.drawImage(logo, PAD, y, logoSize, logoSize);
   ctx.font = `600 30px ${SANS}`;
   ctx.fillStyle = 'hsl(262 83% 66%)';
-  ctx.fillText('MUSCU LISA', PAD + logoSize + 16, y + logoSize / 2 + 11);
+  ctx.fillText(BRAND_NAME, PAD + logoSize + 16, y + logoSize / 2 + 11);
   y += logoSize;
 
   // Nom de la séance : le plus gros possible (jusqu'à 140 px), réduit s'il est long

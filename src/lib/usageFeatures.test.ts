@@ -36,6 +36,8 @@ describe('fonctions lues dans une séance enregistrée', () => {
     expect(usageLabel('feature_use', 'rest_timer')).toBe('Chrono de repos');
     expect(usageLabel('screen_view', 'history')).toBe('Écran : Historique d’un exercice');
     expect(usageLabel('share_image', null)).toBe('Partage d’image');
+    expect(usageLabel('share_image', 'semaine')).toBe('Partage d’image (Semaine)');
+    expect(usageLabel('copy_image', 'muscles')).toBe('Copie d’image (Muscles)');
     expect(usageLabel('mode_change', 'simple')).toBe('Changement de mode (Simple)');
     expect(usageLabel('feature_use', 'inconnu')).toBe('inconnu');
   });

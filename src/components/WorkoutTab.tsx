@@ -2981,6 +2981,8 @@ const WorkoutTab = ({ data, onSaveSession, onUpdateData, selectedDate: calendarD
         })}
         gender={data.gender}
         muscles={sessionMuscles(pendingSession, data)}
+        cardioSessions={data.cardioSessions}
+        muscleChoices={data.muscleChoices}
         bodyWeightLogs={data.bodyWeightLogs}
         onSave={handleSummaryComplete}
         onBack={() => setMode(selectedType ? 'recap' : 'select')}

@@ -1,3 +1,6 @@
+/** Nom écrit sur les images partagées : le seul endroit à changer. */
+export const BRAND_NAME = 'MUSCU LISA';
+
 // Le logo : un haltère penché, un seul dégradé cyan → violet → magenta. Source unique pour
 // l'écran d'accueil, l'image de séance partagée et les icônes (scripts/generate-icons.ts).
 export const BRAND_ROTATION = 'rotate(-38 50 50)';
