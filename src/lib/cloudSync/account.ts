@@ -106,12 +106,12 @@ function splitStuck(word: string): string[] {
   return [word];
 }
 
-/** Pseudo « Prénom Nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
+/** Pseudo « Prénom.Nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
 export function suggestPseudo(email: string): string {
   const local = (email.split('@')[0] ?? '').toLowerCase();
   let words = local.split('+')[0].replace(/[0-9]+/g, '').split(/[._\-\s]+/).filter(Boolean);
   if (words.length === 1) words = splitStuck(words[0]);
-  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 60);
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('.').slice(0, 60);
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -121,11 +121,13 @@ export const isValidEmail = (e: string) => EMAIL_RE.test(e.trim());
 export interface SignupInput { email: string; password: string; pseudo: string; consent: boolean }
 export type SignupErrors = Partial<Record<keyof SignupInput, string>>;
 
-export function validateSignup(i: SignupInput): SignupErrors {
+/** `kept` : pseudo déjà enregistré sur le compte. Choisi avant la règle « sans espace », il reste accepté. */
+export function validateSignup(i: SignupInput, kept?: string): SignupErrors {
   const errors: SignupErrors = {};
   if (!isValidEmail(i.email)) errors.email = 'Adresse e-mail non valide.';
   if (i.password.length < MIN_PASSWORD_LENGTH) { const missing = MIN_PASSWORD_LENGTH - i.password.length; errors.password = `${MIN_PASSWORD_LENGTH} caractères minimum (il en manque ${missing}).`; }
   if (!i.pseudo.trim()) errors.pseudo = 'Choisis un pseudo.';
+  else if (/\s/.test(i.pseudo.trim()) && i.pseudo.trim() !== kept) errors.pseudo = `Pas d’espace dans le pseudo : essaie ${i.pseudo.trim().replace(/\s+/g, '.')} ou ${i.pseudo.trim().replace(/\s+/g, '_')}.`;
   else if (i.pseudo.trim().length > 60) errors.pseudo = '60 caractères maximum.';
   if (!i.consent) errors.consent = 'Coche la case pour continuer.';
   return errors;

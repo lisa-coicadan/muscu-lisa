@@ -33,12 +33,12 @@ const make = (c: SupabaseClient, storage?: { getItem: (k: string) => string | nu
 
 describe('aides de formulaire', () => {
   it('pseudo proposé depuis l’adresse e-mail', () => {
-    expect(suggestPseudo('marie.dupont@gmail.com')).toBe('Marie Dupont');
-    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('Lisa C Oi');
+    expect(suggestPseudo('marie.dupont@gmail.com')).toBe('Marie.Dupont');
+    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('Lisa.C.Oi');
     expect(suggestPseudo('jean42@x.fr')).toBe('Jean');
-    expect(suggestPseudo('lisacoicadan@gmail.com')).toBe('Lisa Coicadan');
-    expect(suggestPseudo('lcoicadan@x.fr')).toBe('L Coicadan');
-    expect(suggestPseudo('Lisa92.Coicadan75@x.fr')).toBe('Lisa Coicadan');
+    expect(suggestPseudo('lisacoicadan@gmail.com')).toBe('Lisa.Coicadan');
+    expect(suggestPseudo('lcoicadan@x.fr')).toBe('L.Coicadan');
+    expect(suggestPseudo('Lisa92.Coicadan75@x.fr')).toBe('Lisa.Coicadan');
     expect(suggestPseudo('juliette@x.fr')).toBe('Juliette');
     expect(suggestPseudo('christophe@x.fr')).toBe('Christophe');
     expect(suggestPseudo('martin@x.fr')).toBe('Martin');
@@ -54,6 +54,12 @@ describe('aides de formulaire', () => {
     expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'Lisa', consent: true })).toEqual({});
     const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consent: false });
     expect(Object.keys(e).sort()).toEqual(['consent', 'email', 'password', 'pseudo']);
+  });
+  it('pseudo sans espace, sauf celui déjà enregistré sur le compte', () => {
+    const form = { email: 'a@b.fr', password: '12345678', pseudo: 'alice moreau', consent: true };
+    expect(validateSignup(form).pseudo).toBe('Pas d’espace dans le pseudo : essaie alice.moreau ou alice_moreau.');
+    expect(validateSignup({ ...form, pseudo: ' alice.moreau ' })).toEqual({});
+    expect(validateSignup(form, 'alice moreau')).toEqual({});
   });
   it('texte de consentement : celui de Lisa, mot pour mot, en version v4', () => {
     expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail et mon pseudo. Mes amis pourront voir mes séances.');

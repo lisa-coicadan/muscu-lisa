@@ -11,6 +11,21 @@ $$;
 -- Deux comptes ne peuvent pas avoir le même pseudo.
 create unique index profiles_pseudo_unique on public.profiles (public.pseudo_key(pseudo)) where public.pseudo_key(pseudo) <> '';
 
+-- Pas d'espace dans un nouveau pseudo (« alice.moreau » ou « alice_moreau »). Les comptes d'avant gardent le leur :
+-- seul un pseudo nouveau ou changé est refusé, jamais une sauvegarde qui renvoie le même.
+create or replace function public.pseudo_no_space()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.pseudo ~ '[[:space:]]' and not exists (
+    select 1 from public.profiles x where x.user_id = new.user_id and x.pseudo = new.pseudo) then
+    raise exception 'pseudo_space' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+create trigger profiles_pseudo_no_space before insert or update of pseudo on public.profiles
+  for each row execute function public.pseudo_no_space();
+revoke all on function public.pseudo_no_space() from public, anon, authenticated;
+
 -- Demandé avant la création du compte, donc sans être connecté : répond seulement oui ou non.
 create or replace function public.pseudo_available(p text)
 returns boolean language sql stable security definer set search_path = '' as $$
@@ -66,7 +81,8 @@ returns table (user_id uuid, pseudo text, friend_count bigint)
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
-  k text := public.pseudo_key(left(q, 60));
+  -- Points, tirets et soulignés ne comptent pas : « alice moreau » et « moreau » trouvent « alice.moreau ».
+  k text := translate(public.pseudo_key(left(q, 60)), '._-', '');
   n int := char_length(k);
   -- Fautes acceptées : aucune sous 3 lettres, une jusqu'à 5, deux au-delà.
   slack int := case when n < 3 then -1 when n < 6 then 1 else 2 end;
@@ -93,7 +109,7 @@ begin
           where extensions.levenshtein(left(w, len), k) <= slack) then 4
       end as rank
     from public.profiles p
-    cross join lateral (select public.pseudo_key(p.pseudo) as key,
+    cross join lateral (select translate(public.pseudo_key(p.pseudo), '._-', '') as key,
       array(select public.pseudo_key(w) from regexp_split_to_table(p.pseudo, '[[:space:]._-]+') w) as words) x
     where p.user_id <> auth.uid() and x.key <> ''
   ) r

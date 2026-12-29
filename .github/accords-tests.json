@@ -46,5 +46,25 @@
         "detail": "3 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui j'accepte",
+    "points": [
+      {
+        "id": "fb421cedf77d",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "bouton « + » > montre les autres utilisateurs, jamais mes amis ; demander et annuler",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "f0f99080bec3",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "bouton « + » > recherche par pseudo",
+        "detail": "3 vérifications en moins"
+      }
+    ]
   }
 ]

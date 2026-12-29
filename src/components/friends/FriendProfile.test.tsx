@@ -45,8 +45,7 @@ describe('bouton « + »', () => {
       return q === 'zzz' ? [] : [none('max', 'Max'), none('rob', 'Robin'), none('sam', 'Sam'), none('zoe', 'Zoé')];
     });
     const actions = { ask: ok(), accept: ok(), remove: ok(), search, friendsOf: async () => [] } as unknown as SocialActions;
-    const named = people.map((p) => (p.id === 'moi' ? { ...p, pseudo: 'Ma Fille' } : p));
-    render(<FriendsScreens model={{ ...model, people: named }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
+    render(<FriendsScreens model={{ ...model, people }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter des amis' }));
     return { actions, page: screen.getByRole('heading', { name: 'Ajouter des amis' }).parentElement as HTMLElement };
   };
@@ -86,15 +85,6 @@ describe('bouton « + »', () => {
     expect(await within(page).findByText(/Trop de recherches/)).toBeInTheDocument();
     typeIn(page, 'panne');
     expect(await within(page).findByText(/La recherche ne répond pas/)).toBeInTheDocument();
-  });
-  it('mon pseudo est affiché, avec un bouton pour le copier', async () => {
-    const writeText = vi.fn(async () => {});
-    Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true });
-    const { page } = open();
-    expect(within(page).getByText('Ma Fille')).toBeInTheDocument();
-    fireEvent.click(within(page).getByRole('button', { name: 'Copier' }));
-    expect(await within(page).findByText('Copié ✓')).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith('Ma Fille');
   });
   it('les demandes reçues sont en haut : accepter ou refuser', () => {
     const { actions, page } = open();

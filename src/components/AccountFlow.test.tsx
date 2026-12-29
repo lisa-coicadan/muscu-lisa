@@ -84,7 +84,7 @@ describe('parcours de compte', () => {
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     type('Adresse e-mail', 'marie.dupont@example.com');
-    expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('Marie Dupont');
+    expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('Marie.Dupont');
     type(/Mot de passe/, 'motdepasse1');
     expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
     click('Recevoir mon code');
@@ -158,7 +158,30 @@ describe('parcours de compte', () => {
     expect(svc.signUp).not.toHaveBeenCalled();
     type(/^Pseudo/, 'Marie D');
     click('Recevoir mon code');
+    expect(await screen.findByText('Pas d’espace dans le pseudo : essaie Marie.D ou Marie_D.')).toBeInTheDocument();
+    expect(svc.signUp).not.toHaveBeenCalled();
+    type(/^Pseudo/, 'Marie.D');
+    click('Recevoir mon code');
     expect(await screen.findByText(/Nous avons envoyé un code/)).toBeInTheDocument();
+  });
+
+  it('ancien compte dont le pseudo a un espace : il termine son profil sans devoir en changer', async () => {
+    const svc = fakeService({
+      getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'marie@example.com' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Marie Dupont', importCompletedAt: null, lastSyncAt: null, consentVersion: null } }),
+      saveProfile: vi.fn(async () => ({ ok: true, value: undefined })),
+    });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await screen.findByText(/2 séances détectées/);
+    click('J’ai déjà un compte');
+    type('Adresse e-mail', 'marie@example.com');
+    type(/Mot de passe/, 'motdepasse1');
+    click('Me connecter');
+    await screen.findByText('Termine ton profil');
+    fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
+    click('Continuer');
+    expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
+    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'Marie Dupont', declaredSessionCount: 2 });
   });
 
   it('pseudo pris pendant l’attente du code : on demande un autre pseudo, en disant pourquoi', async () => {
@@ -174,7 +197,7 @@ describe('parcours de compte', () => {
     click('Valider');
     expect(await screen.findByText('Termine ton profil')).toBeInTheDocument();
     expect(screen.getByText('Ce pseudo est déjà pris. Choisis-en un autre.')).toBeInTheDocument();
-    type(/^Pseudo/, 'Marie D');
+    type(/^Pseudo/, 'Marie_D');
     click('Continuer');
     expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
   });

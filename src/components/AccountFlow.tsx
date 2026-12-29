@@ -259,6 +259,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [password, setPassword] = useState('');
   const [signupPseudo, setSignupPseudo] = useState('');
   const [pseudoTouched, setPseudoTouched] = useState(false);
+  const keptPseudo = useRef<string>();
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<SignupErrors>({});
   const [code, setCode] = useState('');
@@ -487,7 +488,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     setSession(s);
     const p = await svc.getProfile();
     if (!p.ok) { setMessage(errMsg(p)); return; }
-    if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
+    if (!p.value || !p.value.consentVersion) { keptPseudo.current = p.value?.pseudo; setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
     setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
     reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
@@ -519,11 +520,11 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
-    } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
+    } else { keptPseudo.current = p.ok ? p.value?.pseudo : undefined; setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
   });
 
   const doFinishProfile = () => guarded(async () => {
-    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent });
+    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent }, keptPseudo.current);
     setErrors({ pseudo: errs.pseudo, consent: errs.consent });
     if (errs.pseudo || errs.consent) return;
     if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }

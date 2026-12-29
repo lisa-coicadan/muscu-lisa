@@ -279,10 +279,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const [searched, setSearched] = useState<{ q: string; ids: string[]; error?: 'tooMany' | 'failed' }>({ q: '', ids: [] });
   // Personnes trouvées, gardées pour ouvrir leur profil : elles ne sont pas dans la liste reçue de la base.
   const [found, setFound] = useState<Record<string, Person>>({});
-  const [copied, setCopied] = useState(false);
-  const copyPseudo = async (pseudo: string) => {
-    try { await navigator.clipboard.writeText(pseudo); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setFailed(true); }
-  };
   const { search } = actions;
   useEffect(() => {
     const q = query.trim();
@@ -763,12 +759,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         : searched.ids.length > 0
           ? <div className={`${card} mt-2 divide-y divide-border/60`}>{searched.ids.map(person).map((p) => <Row key={p.id} who={p} sub={`${p.friendCount} ami${p.friendCount > 1 ? 's' : ''}`} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>)}</div>
           : <p role="status" className={`mt-3 text-center ${small}`}>{searched.q !== query.trim() ? 'Recherche…' : 'Personne avec ce pseudo.'}</p>)}
-      {me.pseudo && (
-        <div className={`${card} mt-4 flex items-center gap-3 px-4 py-3`}>
-          <p className="min-w-0 flex-1"><span className={`block ${small}`}>Ton pseudo, à donner à tes amis</span><b className="block break-words text-foreground">{me.pseudo}</b></p>
-          <button type="button" className={`${GREY} shrink-0`} onClick={() => { void copyPseudo(me.pseudo!); }}>{copied ? 'Copié ✓' : 'Copier'}</button>
-        </div>
-      )}
     </>
   );
 

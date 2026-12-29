@@ -79,7 +79,7 @@ check('C (pas amie) ne voit ni séance, ni chiffres, ni cœur, ni commentaire, n
   (await rows(`select 1 from posts union all select 1 from friend_stats union all select 1 from likes union all select 1 from comments union all select 1 from motivations union all select 1 from friendships`)).length === 0);
 check('C ne reçoit plus la liste de tous les comptes', (await rows(`select pseudo from people()`)).map((r) => r.pseudo).join() === 'Cy');
 const found = await rows(`select * from search_people('Ana')`);
-check('En cherchant, C voit seulement pseudo et nombre d’amis', found.length === 1 && found[0].friend_count == 1 && Object.keys(found[0]).join() === 'user_id,pseudo,friend_count');
+check('C voit seulement pseudo et nombre d’amis', found.length === 1 && found[0].friend_count == 1 && Object.keys(found[0]).join() === 'user_id,pseudo,friend_count');
 check('C ne voit pas la liste des amis de A', (await rows(`select * from friends_of('${A}')`)).length === 0);
 check('C ne voit pas le cœur du commentaire', (await rows(`select 1 from comment_likes`)).length === 0);
 await denied('C ne peut pas aimer un commentaire qu’elle ne voit pas', `insert into comment_likes (comment_id,user_id) values ('${com}','${C}')`);
@@ -189,13 +189,24 @@ check('Faux profils enrichis : programme visible, une question et un bravo reçu
   (await rows(`select 1 from friend_stats where data->'program' is not null`)).length === 4 && (await rows(`select 1 from motivations where kind<>'motivation' and to_user='${A}'`)).length === 2);
 check('A voit leurs séances', (await rows(`select 1 from posts where user_id <> '${A}'`)).length >= 8);
 
-// Pseudo unique et recherche tolérante.
+// Pseudo unique, sans espace, et recherche tolérante.
 await db.exec('reset role');
+// Comptes d'avant la règle : leur espace reste.
+await db.exec('alter table profiles disable trigger profiles_pseudo_no_space');
 const names = { 5: 'Léa Martin', 6: 'Thomas', 7: 'Léana', 8: 'max_power' };
 for (const [n, name] of Object.entries(names)) await db.exec(`insert into auth.users (id) values ('${id(n)}'); insert into profiles (user_id, pseudo) values ('${id(n)}', '${name}')`);
+await db.exec('alter table profiles enable trigger profiles_pseudo_no_space');
 await db.exec(`insert into auth.users (id) values ('${id(9)}'); insert into friendships (user_a,user_b,accepted) values ('${id(5)}','${id(6)}',true), ('${id(6)}','${id(7)}',true); insert into friendships (user_a,user_b) values ('${id(8)}','${id(5)}')`);
 await as(id(9));
-await denied('Pseudo déjà pris (majuscules, accents, espaces ignorés) : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'LEA  martin')`);
+await denied('Pseudo déjà pris (majuscules, accents, espaces ignorés) : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'THÔMAS')`);
+await denied('Nouveau pseudo avec un espace : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'alice moreau')`);
+await db.query(`insert into profiles (user_id, pseudo) values ('${id(9)}', 'alice.moreau')`);
+check('Avec un point : accepté', (await rows(`select pseudo from profiles`))[0].pseudo === 'alice.moreau');
+await denied('Changer pour un pseudo avec un espace : refusé', `update profiles set pseudo='alice m' where user_id='${id(9)}'`);
+await as(id(5));
+check('Un ancien pseudo avec un espace : ses sauvegardes passent toujours',
+  (await db.query(`insert into profiles (user_id, pseudo, app_version) values ('${id(5)}', 'Léa Martin', '3') on conflict (user_id) do update set pseudo = excluded.pseudo, app_version = excluded.app_version`)).affectedRows === 1
+  && (await db.query(`update profiles set last_sync_at = now() where user_id='${id(5)}'`)).affectedRows === 1);
 await as(null, 'anon');
 const free = async (p) => (await rows(`select pseudo_available('${p}') a`))[0].a;
 check('Avant de créer un compte : pseudo pris ou libre', (await free('lea martin')) === false && (await free('Zoé')) === true);
@@ -207,6 +218,10 @@ const search = async (q) => (await rows(`select pseudo from search_people('${q}'
 check('Le début suffit, sans accent ni majuscule', (await search('LEAN')).includes('Léana'));
 check('Une seule lettre suffit', (await search('t')).includes('Thomas'));
 check('Un autre mot du pseudo suffit', (await search('pow')).includes('max_power'));
+check('Le nom de famille suffit, et le point ne gêne pas', (await search('moreau'))[0] === 'alice.moreau' && (await search('alice moreau'))[0] === 'alice.moreau' && (await search('ALICE_MOR'))[0] === 'alice.moreau');
+await as(id(6));
+check('Le nom de famille suffit aussi avec un ancien pseudo à espace', (await search('martin'))[0] === 'Léa Martin');
+await as(id(5));
 check('Une faute de frappe est pardonnée', (await search('tomas')).includes('Thomas') && (await search('tohmas')).includes('Thomas'));
 check('Le plus proche en premier', (await search('leana'))[0] === 'Léana');
 check('Je ne me trouve pas moi-même', !(await search('lea')).includes('Léa Martin'));
