@@ -1,7 +1,7 @@
 // Morceaux visuels de l'onglet Amis : cartes plates sans contour, chiffres en police à chasse fixe,
 // vert = fait ou record. Aucune donnée n'est lue ici, tout arrive en propriétés.
-import { useRef, useState, type ReactNode } from 'react';
-import { Check, Dumbbell, Megaphone, Send, Target } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Check, Dumbbell, Megaphone, Send, Star, Target } from 'lucide-react';
 import BodyMap from '@/components/stats/BodyMap';
 import CardioIcon from '@/components/CardioIcon';
 import DeloadBadge from '@/components/DeloadBadge';
@@ -14,6 +14,8 @@ import type { Person, Post } from '@/lib/social/model';
 
 export const CARD = 'rounded-[18px] bg-[#17171d]';
 export const TILE = 'bg-[#212129]';
+/** Carte posée sur une autre : un reflet en haut et une ombre dessous, sans contour. */
+const RAISED = 'rounded-2xl bg-[#22222b] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_8px_16px_-8px_rgba(0,0,0,0.85)]';
 export const small = 'text-[13px] text-muted-foreground';
 const press = 'transition-transform active:scale-[0.97]';
 export const btn = `inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 text-[15px] font-semibold ${press}`;
@@ -31,7 +33,6 @@ const Fact = ({ value, label }: { value: string; label: string }) => (
     <span className="block text-xs text-muted-foreground">{label}</span>
   </span>
 );
-export const RecordTag = () => <span className="shrink-0 rounded-[7px] bg-success/15 px-2 py-0.5 text-xs font-bold text-success">Record</span>;
 
 const muscuFacts = (d: Post['data']): [string, string][] => [
   [`${(d.tonnage ?? 0).toLocaleString('fr-FR')} kg`, 'soulevés'],
@@ -54,53 +55,67 @@ export const PostFacts = ({ post }: { post: Post }) => (
   </>
 );
 
-/** Le panneau d'une séance dans le fil : la séance et son corps, puis (en faisant glisser) la liste des exercices. */
+/** La séance dans le fil : son nom, puis des cartes à faire glisser (l'essentiel et le corps, puis les exercices). Cardio : une carte par chiffre. */
 export const SessionPanel = ({ post, onOpen }: { post: Post; onOpen: () => void }) => {
   const [at, setAt] = useState(0);
-  const scroller = useRef<HTMLDivElement>(null);
   const d = post.data;
-  const title = <b className="block break-words text-[21px] font-bold leading-tight tracking-tight text-foreground">{d.title}{d.deload && <DeloadBadge className="ml-2" />}</b>;
-  if (d.kind === 'c') {
+  const cardio = d.kind === 'c';
+  const title = (
+    <span className="flex items-start gap-2">
+      <b className="min-w-0 flex-1 break-words text-[21px] font-bold leading-tight tracking-tight text-foreground">{d.title}{d.deload && <DeloadBadge className="ml-2" />}</b>
+      {cardio && <CardioIcon activity={d.title} size={26} className="shrink-0 text-accent-blue" />}
+    </span>
+  );
+  if (cardio) {
     return (
-      <button type="button" onClick={onOpen} className={`-mx-4 mt-3 flex w-[calc(100%+2rem)] items-start gap-3 p-4 text-left ${TILE}`}>
-        <span className="min-w-0 flex-1">
-          {title}
-          <span className="mt-3 flex flex-wrap gap-x-5 gap-y-2" data-facts>{cardioFacts(d).map(([v, l]) => <Fact key={l} value={v} label={l} />)}</span>
+      <button type="button" onClick={onOpen} className="mt-2 block w-full pb-1 text-left">
+        {title}
+        <span className="mt-3 flex gap-2" data-facts>
+          {cardioFacts(d).map(([v, l]) => (
+            <span key={l} className={`min-w-0 flex-auto px-2 py-3 text-center ${RAISED}`}>
+              <span className="block whitespace-nowrap font-mono text-base font-semibold leading-tight tabular-nums text-foreground">{v}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{l}</span>
+            </span>
+          ))}
         </span>
-        <CardioIcon activity={d.title} size={30} className="shrink-0 text-accent-blue" />
       </button>
     );
   }
   const exercises = d.blocks?.flatMap((b) => b.items) ?? [];
   const record = recordOf(d);
   const worked = d.muscles && Object.values(d.muscles).some((n) => n > 0);
-  const slide = `flex w-full shrink-0 snap-start flex-col p-4 text-left ${TILE}`;
+  const [volume, ...others] = muscuFacts(d);
+  // La carte suivante dépasse un peu à droite : on voit qu'il y a une suite.
+  const slide = `flex shrink-0 snap-start flex-col p-3.5 text-left ${RAISED} ${exercises.length ? 'w-[calc(100%-2.25rem)]' : 'w-full'}`;
   return (
-    <div className="-mx-4 mt-3">
-      <div ref={scroller} className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        onScroll={(e) => { const el = e.currentTarget; if (el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); }}>
+    <div className="mt-2">
+      <button type="button" onClick={onOpen} className="block w-full text-left">{title}</button>
+      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 pb-4 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={(e) => { const el = e.currentTarget; const room = el.scrollWidth - el.clientWidth; if (room > 0) setAt(el.scrollLeft > room / 2 ? 1 : 0); }}>
         <button type="button" onClick={onOpen} className={slide}>
           <span className="flex w-full flex-1 items-start gap-2">
             <span className="min-w-0 flex-1">
-              {title}
-              <span className={`mt-4 flex ${worked ? 'flex-col gap-3' : 'justify-between gap-3'}`}>{muscuFacts(d).map(([v, l]) => <Fact key={l} value={v} label={l} />)}</span>
+              <span className="block text-[13px] font-semibold text-muted-foreground">En bref</span>
+              <span className="mt-2.5 block whitespace-nowrap font-mono text-[32px] font-bold leading-none tracking-tighter tabular-nums text-foreground">{volume[0].replace(' kg', '')}</span>
+              <span className="mt-1.5 block text-[13px] text-muted-foreground">kg soulevés</span>
+              <span className="mt-4 flex flex-wrap gap-x-5 gap-y-3">{others.reverse().map(([v, l]) => <Fact key={l} value={v} label={l} />)}</span>
             </span>
-            {worked && <span className="w-[108px] shrink-0"><BodyMap only={bodySide(d.muscles)} female={!!d.female} fill={sessionFill(d.muscles!)} height="h-[204px]" /></span>}
+            {worked && <span className="w-[92px] shrink-0"><BodyMap only={bodySide(d.muscles)} female={!!d.female} fill={sessionFill(d.muscles!)} height="h-[176px]" /></span>}
           </span>
           {d.cardio?.length ? <span className="mt-3 block text-sm font-semibold text-accent-blue">+ {cardioPhrase(d.cardio)}</span> : null}
           {record && (
-            <span className="mt-3 flex w-full items-center gap-2">
-              <RecordTag />
-              <span className="min-w-0 flex-1 text-sm font-semibold leading-tight text-foreground">{record.name}</span>
-              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-success">{record.line}</span>
+            <span className="mt-3 flex w-full items-center gap-2 rounded-[14px] bg-success/[0.13] px-3 py-2.5 text-success">
+              <Star size={17} className="shrink-0 fill-current" role="img" aria-label="Record" />
+              <span className="min-w-0 flex-1 text-sm font-semibold leading-tight">{record.name}</span>
+              <span className="shrink-0 font-mono text-[15px] font-semibold tabular-nums">{record.line}</span>
             </span>
           )}
         </button>
         {exercises.length > 0 && (
           <button type="button" onClick={onOpen} aria-label={`Exercices de la séance ${d.title}`} className={slide}>
-            <span className={`mb-1 block ${small}`}>{exercises.length} exercice{exercises.length > 1 ? 's' : ''}</span>
+            <span className="mb-1.5 block text-[13px] font-semibold text-muted-foreground">{exercises.length} exercice{exercises.length > 1 ? 's' : ''}</span>
             {exercises.map((ex, i) => (
-              <span key={i} className={`flex min-h-9 w-full items-center gap-2 text-[15px] ${i ? 'border-t border-[#2e2e38]' : ''}`}>
+              <span key={i} className="flex min-h-[34px] w-full items-center gap-2 text-sm">
                 <span className="min-w-0 flex-1 truncate font-medium text-foreground">{ex.name}</span>
                 <span className={`shrink-0 font-mono font-semibold tabular-nums ${ex.record ? 'text-success' : 'text-foreground'}`}>{bestLine(ex)}</span>
               </span>
@@ -109,8 +124,8 @@ export const SessionPanel = ({ post, onOpen }: { post: Post; onOpen: () => void 
         )}
       </div>
       {exercises.length > 0 && (
-        <div aria-hidden="true" className="flex justify-center gap-1.5 pt-2.5">
-          {[0, 1].map((i) => <i key={i} className={`h-1.5 w-1.5 rounded-full ${i === at ? 'bg-foreground' : 'bg-[#4a4a56]'}`} />)}
+        <div aria-hidden="true" className="-mt-1 flex justify-center gap-[5px]">
+          {[0, 1].map((i) => <i key={i} className={`h-1.5 rounded-full transition-[width,background-color] duration-200 ${i === at ? 'w-[18px] bg-foreground' : 'w-1.5 bg-[#4a4a56]'}`} />)}
         </div>
       )}
     </div>
@@ -194,11 +209,12 @@ export const WeekBoard = ({ rows, from, person, onOpen, avatar }: BoardProps & {
           );
         })}
       </ol>
-      <p className="flex items-center justify-center gap-1.5 pb-3 pt-1 text-xs text-muted-foreground">
-        <i aria-hidden="true" className="h-3.5 w-[18px] rounded bg-success/25" />fait
-        {/* Une semaine passée n'a plus rien de prévu. */}
-        {days.some((c) => c.today) && <><i aria-hidden="true" className="ml-2.5 h-3.5 w-[18px] rounded border-[1.5px] border-dashed border-[#6a6a78]" />prévu</>}
-      </p>
+      {/* Une semaine passée n'a plus rien de prévu. */}
+      {days.some((c) => c.today) && (
+        <p className="flex items-center justify-center gap-1.5 pb-3 pt-1 text-xs text-muted-foreground">
+          <i aria-hidden="true" className="h-3.5 w-[18px] rounded border-[1.5px] border-dashed border-[#6a6a78]" />prévu
+        </p>
+      )}
     </div>
   );
 };
@@ -227,8 +243,8 @@ export const MonthRace = ({ rows, person, onOpen, avatar }: BoardProps) => (
   </div>
 );
 
-export const Tip = ({ children }: { children: ReactNode }) => (
-  <p className="flex items-center gap-2.5 px-1 text-sm font-semibold text-foreground"><Target size={18} className="shrink-0 text-accent-blue" aria-hidden="true" /><span>{children}</span></p>
+export const Tip = ({ children, tight }: { children: ReactNode; /** Dans le podium : tient sur une ligne. */ tight?: boolean }) => (
+  <p className={`flex items-center font-semibold text-foreground ${tight ? 'gap-2 text-[13px] leading-snug' : 'gap-2.5 px-1 text-sm'}`}><Target size={18} className="shrink-0 text-accent-blue" aria-hidden="true" /><span>{children}</span></p>
 );
 
 /** Les amis en retard sur leur objectif : une tuile chacun, tout le bas est le bouton. */
@@ -251,7 +267,7 @@ export const Together = ({ done, goal, past }: { done: number; goal: number; pas
   const missing = goal - done;
   return (
     <div className={`${CARD} p-4`}>
-      <p className="flex items-baseline justify-between gap-2"><b className="text-base text-foreground">Tous ensemble</b><span className="font-mono text-lg font-semibold tabular-nums text-foreground">{done}/{goal}</span></p>
+      <p className="flex items-baseline justify-between gap-2"><b className="text-base text-foreground">Tous ensemble</b><span className="whitespace-nowrap font-mono text-lg font-semibold tabular-nums text-foreground">{done}/{goal}{goal > 0 && <span className="text-success"> · {Math.floor((done / goal) * 100)} %</span>}</span></p>
       <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-[#2a2a33]"><div className="h-full rounded-full bg-success" style={{ width: `${goal ? (done / goal) * 100 : 0}%` }} /></div>
       <p className={`mt-2 ${small}`}>{!missing ? 'C’est gagné, objectif de tout le groupe atteint' : past ? `Il manquait ${missing} séance${missing > 1 ? 's' : ''}` : `Encore ${missing} séance${missing > 1 ? 's' : ''} et c’est gagné`}</p>
     </div>

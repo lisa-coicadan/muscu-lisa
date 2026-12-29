@@ -217,5 +217,67 @@
         "detail": "1 vérification en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui (à « Es-tu d'accord pour remplacer ces 8 tests ? »)",
+    "points": [
+      {
+        "id": "6d20f23edb4b",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "profil d’un ami > la cloche est à côté du nom",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "40f717e2223c",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > une motivation fermée reste dans la liste, et on peut y répondre",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "69383458f3c6",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > cœur et bulle côte à côte, sans fond, et « Aimé par … » en dessous (comme Instagram)",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "dca89cd38ecb",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > classement épuré : jours restants avec les dates, Motiver en texte rose sans fond, une icône par personne dans la liste",
+        "detail": "5 vérifications en moins"
+      },
+      {
+        "id": "7f9298b7bb61",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > classement : médailles gardées, rien de répétitif au-dessus du gagnant, Motiver aussi sur le mois",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "d9312b7d1140",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > le bouton « Voir qui mène » est rose, jamais blanc",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "7d9b3178c4f5",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "podium : toucher une personne ouvre son profil > sur le podium, l’icône ouvre le profil ; « Voir qui mène » ouvre le classement",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "8b21ef795fdc",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "podium : toucher une personne ouvre son profil > « Voir qui mène » ouvre toujours le classement",
+        "detail": "1 vérification en moins"
+      }
+    ]
   }
 ]

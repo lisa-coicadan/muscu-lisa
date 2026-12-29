@@ -184,7 +184,7 @@ describe('onglet Amis en essai', () => {
 
   it('le tonnage du fil tient sur une ligne (« 10 848 kg » jamais coupé)', () => {
     render(<FriendsDemo />);
-    expect(screen.getAllByText(/^10\s?848 kg$/)[0]).toHaveClass('whitespace-nowrap');
+    expect(screen.getAllByText(/^10\s?848$/)[0]).toHaveClass('whitespace-nowrap');
   });
 
   it('accepter une demande retire le bouton des demandes', () => {
@@ -509,5 +509,32 @@ describe('nouvelle page Amis', () => {
     open('Ajouter des amis');
     expect(screen.getByText('Vous serez amis dès son arrivée')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Envoyer mon lien/ })).toBeInTheDocument();
+  });
+});
+
+describe('retouches du fil et du classement', () => {
+  it('Commenter : le champ s’ouvre sous la séance et prend le clavier sans faire sauter la page', () => {
+    render(<FriendsDemo />);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Commenter/ })[0]);
+    expect(document.activeElement).toBe(screen.getByLabelText('Commentaire'));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it('« Tous ensemble » donne le pourcentage, et la légende ne garde que « prévu »', () => {
+    render(<FriendsDemo />);
+    fireEvent.click(screen.getAllByRole('button', { name: /Classement de la semaine/ })[0]);
+    expect(screen.getByText('Tous ensemble').parentElement).toHaveTextContent(/\d+\/\d+ · \d+ %/);
+    expect(screen.getByText('prévu')).toBeInTheDocument();
+    expect(screen.queryByText('fait')).not.toBeInTheDocument();
+  });
+
+  it('profil : l’épinglé passe avant les derniers records', () => {
+    render(<FriendsDemo />);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Profil de Raph/ })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
+    const pinned = screen.getByText('Épinglé');
+    expect(pinned.compareDocumentPosition(screen.getByText('Derniers records')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

@@ -100,20 +100,26 @@ const PinList = ({ pins }: { pins: Pin[] }) => (
 );
 
 // Composant à part : son texte ne doit pas se perdre quand le reste de l'écran se redessine.
-const CommentForm = ({ id, onSend }: { id: string; onSend: (text: string) => Promise<boolean> }) => {
+const CommentForm = ({ id, unfold, onSend }: { id: string; /** S'ouvre sous la séance du fil, au lieu d'être déjà là. */ unfold?: boolean; onSend: (text: string) => Promise<boolean> }) => {
   const [draft, setDraft] = useState('');
   const form = useRef<HTMLFormElement>(null);
-  // Clavier ouvert : le champ se place juste au-dessus du clavier (l'iPhone le laisse sinon à moitié caché).
-  const lift = () => { form.current?.scrollIntoView({ block: 'end' }); };
+  // Clavier ouvert : le champ glisse juste au-dessus (l'iPhone le laisse sinon à moitié caché), en un seul mouvement une fois le clavier en place.
   useEffect(() => {
     const vv = window.visualViewport;
-    const onResize = () => { if (form.current?.contains(document.activeElement)) lift(); };
-    vv?.addEventListener('resize', onResize);
-    vv?.addEventListener('scroll', onResize);
-    return () => { vv?.removeEventListener('resize', onResize); vv?.removeEventListener('scroll', onResize); };
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let wait: ReturnType<typeof setTimeout>;
+    const settle = (e?: Event) => {
+      if (!form.current?.contains(document.activeElement)) return;
+      clearTimeout(wait);
+      wait = setTimeout(() => form.current?.scrollIntoView({ block: 'end', behavior: calm ? 'auto' : 'smooth' }), e?.type === 'focusin' ? 350 : 90);
+    };
+    const box = form.current;
+    box?.addEventListener('focusin', settle); // clavier déjà ouvert : aucun changement de taille ne le dirait
+    vv?.addEventListener('resize', settle);
+    return () => { clearTimeout(wait); box?.removeEventListener('focusin', settle); vv?.removeEventListener('resize', settle); };
   }, []);
   return (
-    <form ref={form} className="mt-2 flex gap-2 scroll-mb-2" onSubmit={async (e) => {
+    <form ref={form} className={`mt-2 flex gap-2 scroll-mb-2 ${unfold ? 'motion-safe:animate-field-in' : ''}`} onSubmit={async (e) => {
       e.preventDefault();
       if (draft.trim() && await onSend(draft.trim())) setDraft('');
     }}>
@@ -537,7 +543,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     // L'iPhone n'ouvre le clavier que si le champ existe déjà au moment de l'appui.
     const write = () => {
       flushSync(() => setCommenting((c) => (c.includes(commentField) ? c : [...c, commentField])));
-      document.getElementById(commentField)?.focus();
+      // Sans saut de page : c'est CommentForm qui fait glisser le champ au-dessus du clavier.
+      document.getElementById(commentField)?.focus({ preventScroll: true });
     };
     return (
       <div className="mt-2 pt-1">
@@ -793,7 +800,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               );
             })}
           </div>
-          <button type="button" onClick={() => go({ name: 'week' })} className={`mt-3 flex min-h-12 w-full items-center rounded-2xl px-3 py-2 text-left ${TILE}`}><Tip>{challengeLine(challenge)}</Tip></button>
+          <button type="button" onClick={() => go({ name: 'week' })} className={`mt-3 flex min-h-12 w-full items-center rounded-2xl px-3 py-2 text-left ${TILE}`}><Tip tight>{challengeLine(challenge)}</Tip></button>
         </div>
       )}
 
@@ -808,7 +815,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             <SessionPanel post={post} onOpen={open} />
             {like(post, `c-${postKey(post)}`, 2)}
             {comments(post, 2)}
-            {commenting.includes(`c-${postKey(post)}`) && <CommentForm id={`c-${postKey(post)}`} onSend={sendComment(post)} />}
+            {commenting.includes(`c-${postKey(post)}`) && <CommentForm unfold id={`c-${postKey(post)}`} onSend={sendComment(post)} />}
           </div>
         );
       })}
@@ -1015,13 +1022,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                   )}
                   {tab === 'Records' && (
                     <>
-                      {!!stats?.records?.length && <>
-                        <h2 className="mb-2 text-base font-bold text-foreground">Derniers records</h2>
-                        <Records records={stats.records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={actions.cheer && ((r) => cheer(who, r))} />
-                      </>}
                       {!!stats?.pins.length && <>
-                        <h2 className="mb-2 mt-5 text-base font-bold text-foreground">Épinglé</h2>
+                        <h2 className="mb-2 text-base font-bold text-foreground">Épinglé</h2>
                         <PinTiles pins={stats.pins} />
+                      </>}
+                      {!!stats?.records?.length && <>
+                        <h2 className="mb-2 mt-5 text-base font-bold text-foreground">Derniers records</h2>
+                        <Records records={stats.records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={actions.cheer && ((r) => cheer(who, r))} />
                       </>}
                       {!stats?.records?.length && !stats?.pins.length && <p className={`text-center ${small}`}>Pas encore de record.</p>}
                     </>
