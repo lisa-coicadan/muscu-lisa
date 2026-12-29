@@ -11,6 +11,9 @@ const PATH = /^\/invitation\/([a-z0-9]{8,40})\/?$/i;
 export const inviteLink = (code: string, origin = window.location.origin) => `${origin}/invitation/${code}`;
 export const INVITE_MESSAGE = 'Viens t’entraîner avec moi sur Muscu Lisa !';
 
+/** Menu de partage de l'iPhone, pour ce lien seulement : une séance se partage toujours en image (useSessionShare). */
+export const shareInvite = (url: string) => navigator.share({ text: INVITE_MESSAGE, url });
+
 const get = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const set = (key: string, value: string | null) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* stockage plein ou fermé */ } };
 

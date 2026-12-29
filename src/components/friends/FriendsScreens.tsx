@@ -18,7 +18,7 @@ import {
   Accept, BTN_GREY, BTN_PINK, Bubble, CARD, MonthRace, Nudge, PostFacts, ReplyForm, SQUARE, SessionPanel, TILE, Tip, Together, WeekBoard, placeColor, type BoardRow,
 } from './FriendCards';
 import { byDay, groupLikes, mergePosts, nameList, shortLine, type GroupedNote } from '@/lib/social/board';
-import { INVITE_MESSAGE } from '@/lib/invite';
+import { shareInvite } from '@/lib/invite';
 import { duel, toSpecify } from '@/lib/social/profile';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
 import type { AppData } from '@/lib/types';
@@ -844,7 +844,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     try {
       const l = link || await withTimeout(invite!());
       setLink(l);
-      await navigator.share({ text: INVITE_MESSAGE, url: l });
+      await shareInvite(l);
     } catch (e) { if ((e as Error)?.name !== 'AbortError') setFailed(true); }
   };
   const inviteCard = invite && (
