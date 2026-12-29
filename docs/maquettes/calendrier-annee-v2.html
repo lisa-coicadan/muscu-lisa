@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendrier : vue Année (maquette v2)</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:240 18% 5%;--fg:0 0% 96%;--card:240 14% 9%;--sec:240 12% 15%;--mut:240 8% 58%;--track:240 12% 20%;--ok:145 85% 50%;--warn:38 92% 52%;--blue:189 94% 55%;--rose:322 100% 60%}
+*{box-sizing:border-box;margin:0}body{background:#000;color:hsl(var(--fg));font-family:"Space Grotesk",system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:32px;justify-content:center;padding:24px 0}
+button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid hsl(var(--blue));outline-offset:2px}
+.tel{width:390px;height:760px;background:hsl(var(--bg));border-radius:36px;padding:28px 16px;overflow:hidden}
+h1{font-size:24px;margin-bottom:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:hsl(var(--card));border-radius:12px;padding:3px;margin-bottom:20px}
+.seg button{height:44px;border-radius:9px;text-align:center;line-height:44px;font-size:14px;font-weight:600;color:hsl(var(--mut))}
+.seg [aria-pressed=true]{background:hsl(var(--track));color:hsl(var(--fg))}
+.top{display:flex;align-items:flex-end;gap:12px;margin-bottom:10px}
+.big{font-size:48px;font-weight:700;line-height:1;color:hsl(var(--ok));letter-spacing:-.02em;font-variant-numeric:tabular-nums}.big i{font-size:24px;font-style:normal}
+.top p{font-size:12px;color:hsl(var(--mut))}.top b{display:block;font-size:14px;color:hsl(var(--fg))}
+.ticks{display:flex;gap:2px;margin-bottom:14px}.ticks i{flex:1;height:10px;border-radius:2px;background:hsl(var(--track))}.ticks .d{background:hsl(var(--ok))}.ticks .p{background:none;border:1px solid hsl(var(--ok))}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:18px;font-weight:600}.nav button{width:44px;height:44px;text-align:center;line-height:42px;font-size:26px;color:hsl(var(--mut))}.nav [disabled]{opacity:.25}
+.jours,.mois{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.jours{font-size:12px;color:hsl(var(--mut));text-align:center;margin-bottom:6px}
+.j{height:58px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;gap:3px}.j small{font-size:9px;font-weight:700}
+.j .t{background:hsl(var(--fg));color:hsl(var(--bg));border-radius:6px;padding:0 5px;font-weight:700}
+.filtre{display:flex;gap:8px;margin:0 0 18px}.filtre button{height:44px;padding:0 16px;border-radius:22px;border:1px solid hsl(var(--track));font-size:14px;line-height:42px;color:hsl(var(--mut))}
+.filtre [aria-pressed=true]{border-color:hsl(var(--fg)/.7);color:hsl(var(--fg));font-weight:600}
+.tete{display:flex;justify-content:space-between;align-items:center;height:44px;margin-bottom:14px}.tete h1{margin:0}
+.voir{height:44px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:hsl(var(--blue))}
+.retour{height:44px;display:flex;align-items:center;gap:4px;font-size:16px;font-weight:600;color:hsl(var(--blue));margin-top:-10px}
+.an{color:hsl(var(--fg))}
+.bande{display:flex;margin:0 -16px 0 0}.jl{flex:none;width:18px;position:relative;font-size:11px;color:hsl(var(--mut))}.jl span{position:absolute}
+.defile{flex:1;overflow-x:auto;scrollbar-width:none}.defile::-webkit-scrollbar{display:none}.grille{position:relative;height:206px}
+.grille i{position:absolute;width:19px;height:19px;border-radius:5px;background:hsl(var(--sec))}.pts .grille i{border-radius:50%}
+.grille .f{background:none!important;box-shadow:inset 0 0 0 1px hsl(var(--track))}.grille .a{outline:2px solid hsl(var(--fg));outline-offset:1.5px}
+.grille button{position:absolute;top:0;height:206px;border-radius:8px;font-size:13px;font-weight:600;color:hsl(var(--fg))}.grille button:hover{background:hsl(var(--fg)/.06)}
+.titre{width:390px;text-align:center;font-size:16px;font-weight:600;margin-bottom:12px}
+.leg{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12px;color:hsl(var(--mut));margin-top:12px}.leg span{display:flex;gap:6px;align-items:center}.leg i{width:10px;height:10px;border-radius:3px}
+.fait{display:flex;justify-content:space-between;border-top:1px solid hsl(var(--track));padding:14px 0 0;font-size:14px;color:hsl(var(--mut))}.fait b{color:hsl(var(--fg))}
+</style></head><body>
+<script>
+// Données inventées. Aujourd'hui = mardi 29 décembre 2026.
+const NOW=new Date(2026,11,29),MO=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],MC=['Janv','Févr','Mars','Avr','Mai','Juin','Juil','Août','Sept','Oct','Nov','Déc'];
+const TY=[['Push','262 83% 66%'],['Pull','145 60% 50%'],['Jambes','24 90% 58%']];
+const key=d=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),wd=d=>(d.getDay()+6)%7;
+const LOG={};let seed=7,n=0;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let d=new Date(2025,8,1);d<=NOW;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){
+  const w=wd(d),m=d.getMonth(),vac=d.getFullYear()==2026&&((m==7&&d.getDate()<17)||(m==1&&d.getDate()>18));
+  if(vac)continue;const e={};
+  if([0,1,3,4].includes(w)&&rnd()<.72)e.m=TY[n++%3];
+  if(e.m&&rnd()<.09)e.c='Course';
+  if([2,5].includes(w)&&rnd()<.5)e.c='Course';
+  if(e.m&&((m==4&&d.getDate()>10&&d.getDate()<18)||(m==9&&d.getDate()>11&&d.getDate()<19)))e.r=1;
+  if(e.m||e.c)LOG[key(d)]=e}
+const PLAN={[key(new Date(2026,11,31))]:TY[0]};
+function phone(vue,col,titre){
+ const s={vue,y:2026,m:11,f:'Tout'},el=document.createElement('main');el.className='tel';{const b=document.createElement('div');b.innerHTML=`<p class="titre">${titre}</p>`;b.append(el);document.body.append(b)}
+ const ok=e=>e&&(s.f=='Tout'||(s.f=='Muscu'?e.m:e.c)),cnt=e=>!e?0:s.f=='Muscu'?+!!e.m:s.f=='Cardio'?+!!e.c:+!!e.m+ +!!e.c;
+ function mois(){const nb=new Date(s.y,s.m+1,0).getDate();let done=0,h='',pl=0;
+  for(let i=0;i<wd(new Date(s.y,s.m,1));i++)h+='<div></div>';
+  for(let i=1;i<=nb;i++){const d=new Date(s.y,s.m,i),e=LOG[key(d)],p=PLAN[key(d)];if(e)done+=+!!e.m+ +!!e.c;if(p)pl++;
+   const st=e?.m?`background:hsl(${e.r?'var(--warn)':e.m[1]}/.3);font-weight:700`:e?.c?'border:2px solid hsl(var(--blue)/.7);color:hsl(var(--blue))':p?`border:2px dashed hsl(${p[1]}/.6);color:hsl(${p[1]})`:'';
+   h+=`<div class="j" style="${st}"><span class="${+d==+NOW?'t':''}">${i}</span>${e||p?`<small>${e?.m?.[0]||e?.c||p[0]}</small>`:''}</div>`}
+  const goal=26;return `<div class="top"><span class="big">${Math.floor(done/goal*100)}<i>%</i></span><p><b>de l'objectif du mois</b>${done} séances sur ${goal}</p></div><div class="ticks">${Array.from({length:goal},(_,i)=>`<i class="${i<done?'d':i<done+pl?'p':''}"></i>`).join('')}</div>
+  <div class="nav"><button data-n="-1" aria-label="Mois précédent">‹</button>${MO[s.m]} ${s.y}<button data-n="1" aria-label="Mois suivant">›</button></div><div class="jours">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(x=>`<div>${x}</div>`).join('')}</div><div class="mois">${h}</div>
+  <div class="leg">${TY.map(t=>`<span><i style="background:hsl(${t[1]})"></i>${t[0]}</span>`).join('')}<span><i style="border:2px solid hsl(var(--blue))"></i>Cardio</span><span><i style="border:1px dashed hsl(var(--mut))"></i>Prévu</span><span><i style="background:hsl(var(--warn))"></i>Deload</span></div>`}
+ // Couleurs d'un jour. A : point rose muscu, bleu cardio, moitié-moitié les deux. B : celles de la vue Mois.
+ const V='hsl(var(--',style=(e,p)=>{const m=e?.m&&s.f!='Cardio',c=e?.c&&s.f!='Muscu';
+  if(col=='A'){const M=e?.r?V+'warn))':V+'rose))',C=V+'blue))';return m&&c?`background:linear-gradient(135deg,${M} 50%,${C} 50%)`:m?`background:${M}`:c?`background:${C}`:p?`background:none;box-shadow:inset 0 0 0 2px ${V}rose))`:''}
+  const M=m?`background:hsl(${e.r?'var(--warn)':e.m[1]}/${e.r?.35:.3});`:'',C=c?`${m?'':'background:none;'}box-shadow:inset 0 0 0 2px hsl(var(--blue)/.7)`:'';return M+C||(p?`background:none;border:2px dashed hsl(${p[1]}/.6)`:'')};
+ function annee(){let tot=0,days=0,h='';const pm=Array(12).fill(0),W=22,T=48,st=new Date(s.y,0,1),o=wd(st),c0=d=>Math.floor((Math.round((d-st)/864e5)+o)/7);
+  for(let d=new Date(st);d.getFullYear()==s.y;d=new Date(s.y,d.getMonth(),d.getDate()+1)){const e=LOG[key(d)],y=ok(e),p=s.f!='Cardio'&&PLAN[key(d)];if(y){days++;tot+=cnt(e);pm[d.getMonth()]+=cnt(e)}
+   h+=`<i class="${!y&&!p&&d>NOW?'f':''} ${+d==+NOW?'a':''}" style="left:${c0(d)*W+2}px;top:${T+wd(d)*W}px;${style(y?e:null,p)}"></i>`}
+  for(let m=0;m<12;m++){const f=new Date(s.y,m,1),c=c0(f)+(wd(f)>0&&m?1:0),n=m<11?new Date(s.y,m+1,1):null,c2=n?c0(n)+(wd(n)>0?1:0):53;h+=`<button data-m="${m}" aria-label="Ouvrir ${MO[m]} ${s.y}" style="left:${c*W}px;width:${(c2-c)*W}px;padding-left:2px"><span style="position:absolute;top:14px;white-space:nowrap">${MC[m]} ›</span></button>`}
+  const b=pm.indexOf(Math.max(...pm)),passes=Math.round((NOW-st)/864e5)+1,fini=s.y<2026;
+  const leg=col=='A'?[['Muscu','background:'+V+'rose))'],['Cardio','background:'+V+'blue))'],['Les deux',`background:linear-gradient(135deg,${V}rose)) 50%,${V}blue)) 50%)`],['Prévu','border:2px solid '+V+'rose))'],['Deload','background:'+V+'warn))']]:[...TY.map(t=>[t[0],`background:hsl(${t[1]})`]),['Cardio','border:2px solid '+V+'blue))'],['Prévu','border:1px dashed '+V+'mut))'],['Deload','background:'+V+'warn))']];
+  return `<div class="top"><span class="big an">${tot}</span><p><b>séances en ${s.y}</b>${days} jours d'entraînement${fini?'':`<br>sur ${passes} jours cette année`}</p></div>
+  <div class="nav"><button data-n="-1" ${s.y==2025?'disabled':''} aria-label="Année précédente">‹</button>${s.y}<button data-n="1" ${s.y==2026?'disabled':''} aria-label="Année suivante">›</button></div>
+  <div class="filtre">${['Tout','Muscu','Cardio'].map(f=>`<button data-f="${f}" aria-pressed="${f==s.f}">${f}</button>`).join('')}</div>
+  <div class="bande ${col=='A'?'pts':''}"><div class="jl">${['L','M','M','J','V','S','D'].map((t,i)=>`<span style="top:${T+i*W+2}px">${t}</span>`).join('')}</div><div class="defile" tabindex="0" aria-label="Année ${s.y}, à faire défiler"><div class="grille" style="width:${53*W+16}px">${h}</div></div></div>
+  <div class="fait"><span>Mois le plus actif</span><b>${MO[b][0].toUpperCase()+MO[b].slice(1)}, ${pm[b]} séances</b></div>
+  <div class="leg">${leg.map(([n,c])=>`<span><i style="${c};${col=='A'?'border-radius:50%':''}"></i>${n}</span>`).join('')}</div>`}
+ function draw(){const x=el.querySelector('.defile')?.scrollLeft,y0=el.dataset.y;
+  el.innerHTML=s.vue=='Mois'?`<div class="tete"><h1>Calendrier</h1><button class="voir" data-v="Année">Voir l'année ›</button></div>`+mois():`<button class="retour" data-v="Mois">‹ Calendrier</button><h1>Mon année</h1>`+annee();
+  const d=el.querySelector('.defile');if(d)d.scrollLeft=x!=null&&y0==s.y?x:9999;el.dataset.y=s.y}
+ el.onclick=ev=>{const b=ev.target.closest('button');if(!b||b.hasAttribute('disabled'))return;const x=b.dataset;
+  if(x.v)s.vue=x.v;if(x.f)s.f=x.f;if(x.m){s.m=+x.m;s.vue='Mois'}
+  if(x.n){if(s.vue=='Mois'){const d=new Date(s.y,s.m+ +x.n,1);if(d<new Date(2025,0,1)||d>new Date(2026,11,31))return;s.y=d.getFullYear();s.m=d.getMonth()}else s.y+=+x.n}draw()};
+ draw()}
+phone('Mois','A','Vue Mois, avec le petit bouton');phone('Année','A','A : points rose et bleu');phone('Année','B','B : mêmes couleurs que Mois');
+</script></body></html>
