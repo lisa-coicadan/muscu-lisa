@@ -89,6 +89,9 @@ export interface Note {
 }
 export interface SocialModel { me: string; people: Person[]; posts: Post[]; notes: Note[]; programNotes?: ProgramNote[]; /** Records déjà félicités par moi (« ami/record »). */ cheered?: string[]; /** Amis dont je veux être averti des séances. */ bells?: string[]; /** Types de notifications que je veux recevoir (gardés sur mon compte). */ prefs?: Record<'requests' | 'likes' | 'comments' | 'motivation', boolean> }
 
+/** Message de l'erreur quand la base refuse : trop de recherches dans l'heure. */
+export const TOO_MANY = 'too_many_searches';
+
 export interface SocialActions {
   ask(userId: string): Promise<void>;
   accept(userId: string): Promise<void>;
@@ -109,6 +112,8 @@ export interface SocialActions {
   /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. */
   compare?(userId: string): Promise<Record<string, number>>;
   friendsOf(userId: string): Promise<string[]>;
+  /** Cherche par pseudo, du plus proche au moins proche. */
+  search?(query: string): Promise<Person[]>;
   bell?(userId: string, on: boolean): Promise<void>;
   /** Choisit de recevoir ou non un type de notification (le serveur le respecte). */
   notifPref?(kind: 'requests' | 'likes' | 'comments' | 'motivation', on: boolean): Promise<void>;

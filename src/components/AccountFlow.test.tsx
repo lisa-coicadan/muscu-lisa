@@ -142,6 +142,43 @@ describe('parcours de compte', () => {
     expect(svc.markImportCompleted).toHaveBeenCalledWith(2);
   });
 
+  const fillSignup = async () => {
+    await screen.findByText(/2 séances détectées/);
+    click('Créer mon compte');
+    type('Adresse e-mail', 'marie@example.com');
+    type(/Mot de passe/, 'motdepasse1');
+    fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
+    click('Recevoir mon code');
+  };
+  it('pseudo déjà pris : bloqué avant l’envoi du code, puis accepté avec un autre', async () => {
+    const svc = fakeService({ signUp: vi.fn(async () => ({ ok: true, value: { needsCode: true } })), pseudoAvailable: vi.fn(async (p: string) => p !== 'Marie') });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await fillSignup();
+    expect(await screen.findByText('Ce pseudo est déjà pris. Choisis-en un autre. Si c’est ton compte, connecte-toi.')).toBeInTheDocument();
+    expect(svc.signUp).not.toHaveBeenCalled();
+    type(/^Pseudo/, 'Marie D');
+    click('Recevoir mon code');
+    expect(await screen.findByText(/Nous avons envoyé un code/)).toBeInTheDocument();
+  });
+
+  it('pseudo pris pendant l’attente du code : on demande un autre pseudo, en disant pourquoi', async () => {
+    const svc = fakeService({
+      getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'marie@example.com' }),
+      pseudoAvailable: async () => true,
+      saveProfile: vi.fn(async (p: { pseudo: string }) => (p.pseudo === 'Marie' ? { ok: false, message: 'Ce pseudo est déjà pris. Choisis-en un autre.' } : { ok: true, value: undefined })),
+    });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await fillSignup();
+    await screen.findByText(/Nous avons envoyé un code/);
+    type(/Code à 6 chiffres/, '123456');
+    click('Valider');
+    expect(await screen.findByText('Termine ton profil')).toBeInTheDocument();
+    expect(screen.getByText('Ce pseudo est déjà pris. Choisis-en un autre.')).toBeInTheDocument();
+    type(/^Pseudo/, 'Marie D');
+    click('Continuer');
+    expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
+  });
+
   it('envoi dont la vérification ne correspond pas : pas de « sauvegardées », bouton Réessayer, fin d’import non enregistrée', async () => {
     const bad = { ...okSync(2), verification: { local: { sessions: 2, cardio: 0 }, remote: { sessions: 1, cardio: 0 }, match: false } };
     const svc = fakeService({

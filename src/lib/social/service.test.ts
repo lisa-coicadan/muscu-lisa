@@ -130,3 +130,20 @@ it('notes à gabarit égal : jamais mélangées avec celles de l’ancien calcul
   expect(versioned({ Squat: 6.2 })).toEqual({ '2:Squat': 6.2 });
   expect(unversioned({ '2:Squat': 20, 'Hip thrust': -15 })).toEqual({ Squat: 20 });
 });
+
+describe('recherche par pseudo', () => {
+  const withRpc = (answer: { data: unknown; error: unknown }) => {
+    const f = fakeClient();
+    const rpc = vi.fn(async () => answer);
+    return { rpc, service: createSocialService(async () => ({ ...f.client, rpc }) as unknown as Client) };
+  };
+  it('interroge la base et ne garde que le pseudo et le nombre d’amis', async () => {
+    const { rpc, service } = withRpc({ data: [{ user_id: 'z', pseudo: 'Zoé', friend_count: '4' }], error: null });
+    expect(await service.actions.search!('zo')).toEqual([{ id: 'z', name: 'Zoé', friendCount: 4, relation: 'none' }]);
+    expect(rpc).toHaveBeenCalledWith('search_people', { q: 'zo' });
+  });
+  it('distingue « trop de recherches » d’une panne', async () => {
+    await expect(withRpc({ data: null, error: { message: 'too_many_searches' } }).service.actions.search!('a')).rejects.toThrow('too_many_searches');
+    await expect(withRpc({ data: null, error: { message: 'autre' } }).service.actions.search!('a')).rejects.toThrow('search');
+  });
+});

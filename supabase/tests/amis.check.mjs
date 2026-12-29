@@ -1,14 +1,15 @@
 // Règles d'accès du partage entre amis, sur un vrai Postgres en mémoire (PGlite). Code de sortie 1 au moindre échec.
 import { PGlite } from '@electric-sql/pglite';
+import { fuzzystrmatch } from '@electric-sql/pglite/contrib/fuzzystrmatch';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const db = new PGlite();
+const db = new PGlite({ extensions: { fuzzystrmatch } });
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
-  create schema auth;
+  create schema auth; create schema extensions; grant usage on schema extensions to anon, authenticated;
   create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now(), instance_id uuid, aud text, role text, confirmation_token text, recovery_token text, email_change text, email_change_token_new text);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
@@ -76,7 +77,9 @@ await db.query(`insert into motivations (from_user,to_user,body) values ('${B}',
 await as(C);
 check('C (pas amie) ne voit ni séance, ni chiffres, ni cœur, ni commentaire, ni motivation',
   (await rows(`select 1 from posts union all select 1 from friend_stats union all select 1 from likes union all select 1 from comments union all select 1 from motivations union all select 1 from friendships`)).length === 0);
-check('C voit seulement pseudo et nombre d’amis', (await rows(`select * from people()`)).find((r) => r.pseudo === 'Ana').friend_count == 1);
+check('C ne reçoit plus la liste de tous les comptes', (await rows(`select pseudo from people()`)).map((r) => r.pseudo).join() === 'Cy');
+const found = await rows(`select * from search_people('Ana')`);
+check('En cherchant, C voit seulement pseudo et nombre d’amis', found.length === 1 && found[0].friend_count == 1 && Object.keys(found[0]).join() === 'user_id,pseudo,friend_count');
 check('C ne voit pas la liste des amis de A', (await rows(`select * from friends_of('${A}')`)).length === 0);
 check('C ne voit pas le cœur du commentaire', (await rows(`select 1 from comment_likes`)).length === 0);
 await denied('C ne peut pas aimer un commentaire qu’elle ne voit pas', `insert into comment_likes (comment_id,user_id) values ('${com}','${C}')`);
@@ -99,6 +102,7 @@ check('Retiré des amis, B ne voit plus rien de A', (await rows(`select 1 from p
 await as(null, 'anon');
 await denied('Un visiteur sans compte est refusé sur les cœurs des commentaires', `select * from comment_likes`);
 await denied('Un visiteur sans compte est refusé sur l’annuaire', `select * from people()`);
+await denied('Un visiteur sans compte ne peut pas chercher', `select * from search_people('Ana')`);
 await denied('Un visiteur sans compte est refusé sur les séances', `select * from posts`);
 
 // Notifications : abonnements et cloches à soi seulement, journal réservé à la fonction d'envoi.
@@ -184,6 +188,39 @@ check('Avec les faux profils, A a 4 amis et 1 demande',
 check('Faux profils enrichis : programme visible, une question et un bravo reçus une seule fois',
   (await rows(`select 1 from friend_stats where data->'program' is not null`)).length === 4 && (await rows(`select 1 from motivations where kind<>'motivation' and to_user='${A}'`)).length === 2);
 check('A voit leurs séances', (await rows(`select 1 from posts where user_id <> '${A}'`)).length >= 8);
+
+// Pseudo unique et recherche tolérante.
+await db.exec('reset role');
+const names = { 5: 'Léa Martin', 6: 'Thomas', 7: 'Léana', 8: 'max_power' };
+for (const [n, name] of Object.entries(names)) await db.exec(`insert into auth.users (id) values ('${id(n)}'); insert into profiles (user_id, pseudo) values ('${id(n)}', '${name}')`);
+await db.exec(`insert into auth.users (id) values ('${id(9)}'); insert into friendships (user_a,user_b,accepted) values ('${id(5)}','${id(6)}',true), ('${id(6)}','${id(7)}',true); insert into friendships (user_a,user_b) values ('${id(8)}','${id(5)}')`);
+await as(id(9));
+await denied('Pseudo déjà pris (majuscules, accents, espaces ignorés) : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'LEA  martin')`);
+await as(null, 'anon');
+const free = async (p) => (await rows(`select pseudo_available('${p}') a`))[0].a;
+check('Avant de créer un compte : pseudo pris ou libre', (await free('lea martin')) === false && (await free('Zoé')) === true);
+check('Un caractère invisible ne crée pas un faux jumeau', (await free('Léa\u00adMartin\u202e')) === false);
+await denied('Un visiteur ne lit pas les profils', `select * from profiles`);
+await as(id(5));
+check('Mon propre pseudo reste disponible pour moi', await free('Léa Martin'));
+const search = async (q) => (await rows(`select pseudo from search_people('${q}')`)).map((r) => r.pseudo);
+check('Le début suffit, sans accent ni majuscule', (await search('LEAN')).includes('Léana'));
+check('Une seule lettre suffit', (await search('t')).includes('Thomas'));
+check('Un autre mot du pseudo suffit', (await search('pow')).includes('max_power'));
+check('Une faute de frappe est pardonnée', (await search('tomas')).includes('Thomas') && (await search('tohmas')).includes('Thomas'));
+check('Le plus proche en premier', (await search('leana'))[0] === 'Léana');
+check('Je ne me trouve pas moi-même', !(await search('lea')).includes('Léa Martin'));
+check('Rien à voir : personne', (await search('zzzzzz')).length === 0);
+check('Recherche vide, % ou espace : personne', (await search('')).length + (await search('  ')).length + (await search('%')).length === 0);
+const known = (await rows(`select pseudo from people()`)).map((r) => r.pseudo).sort().join();
+check('L’app reçoit moi, mes amis, leurs amis et mes demandes, personne d’autre', known === ['Léa Martin', 'Thomas', 'Léana', 'max_power'].sort().join());
+await denied('Le compteur de recherches est fermé', `select * from search_quota`);
+await db.exec(`reset role; update search_quota set used = 300 where user_id='${id(5)}'`);
+await as(id(5));
+await denied('Trop de recherches dans l’heure : refusé', `select * from search_people('t')`);
+await db.exec(`reset role; update search_quota set hour = hour - interval '1 hour' where user_id='${id(5)}'`);
+await as(id(5));
+check('L’heure suivante, la recherche remarche', (await search('t')).includes('Thomas'));
 
 console.log(`\n${ok} ok, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

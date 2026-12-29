@@ -22,7 +22,8 @@ import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
 } from '@/lib/friends';
 import { NOTIF_KINDS, readNotifPrefs, writeNotifPref, type NotifKind } from '@/lib/social/notifPrefs';
-import { daysSinceLast, monthProgress, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type FriendRecord, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
+import { withTimeout } from '@/lib/social/withTimeout';
+import { TOO_MANY, daysSinceLast, monthProgress, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type FriendRecord, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
 
 type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
@@ -275,6 +276,28 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     return () => document.removeEventListener('visibilitychange', wake);
   }, []);
   const [query, setQuery] = useState('');
+  const [searched, setSearched] = useState<{ q: string; ids: string[]; error?: 'tooMany' | 'failed' }>({ q: '', ids: [] });
+  // Personnes trouvées, gardées pour ouvrir leur profil : elles ne sont pas dans la liste reçue de la base.
+  const [found, setFound] = useState<Record<string, Person>>({});
+  const [copied, setCopied] = useState(false);
+  const copyPseudo = async (pseudo: string) => {
+    try { await navigator.clipboard.writeText(pseudo); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setFailed(true); }
+  };
+  const { search } = actions;
+  useEffect(() => {
+    const q = query.trim();
+    if (!q || !search) { setSearched({ q, ids: [], error: q ? 'failed' : undefined }); return; }
+    // Une lettre de plus annule la recherche d'avant : une réponse lente ne remplace jamais une plus récente.
+    let live = true;
+    const wait = setTimeout(() => {
+      withTimeout(search(q)).then((people) => {
+        if (!live) return;
+        setFound((f) => ({ ...f, ...Object.fromEntries(people.map((p) => [p.id, p])) }));
+        setSearched({ q, ids: people.map((p) => p.id) });
+      }).catch((e) => { if (live) setSearched({ q, ids: [], error: (e as Error)?.message === TOO_MANY ? 'tooMany' : 'failed' }); });
+    }, 300);
+    return () => { live = false; clearTimeout(wait); };
+  }, [query, search]);
   const [likersOf, setLikersOf] = useState<string[]>();
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
   // Classement : Semaine ou Mois, et les flèches pour reculer d'une période.
@@ -355,7 +378,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   };
 
   const byId = new Map(model.people.map((p) => [p.id, p]));
-  const person = (id: string): Person => byId.get(id) ?? { id, name: '?', friendCount: 0, relation: 'none' };
+  // Personne sortie de la liste (ami retiré à l'instant) : on garde son nom, jamais ses chiffres.
+  const names = useRef<Record<string, Person>>({});
+  for (const { stats: _, ...p } of model.people) names.current[p.id] = { ...p, relation: 'none' };
+  const person = (id: string): Person => byId.get(id) ?? found[id] ?? names.current[id] ?? { id, name: '?', friendCount: 0, relation: 'none' };
   const me = person(model.me);
   const friends = model.people.filter((p) => p.relation === 'friend');
   const requests = model.people.filter((p) => p.relation === 'incoming');
@@ -728,18 +754,23 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       </Row>
     </div>
   );
-  // Tous les utilisateurs qui ne sont pas encore mes amis, avec la recherche par pseudo.
-  const directory = () => {
-    const others = model.people.filter((p) => (p.relation === 'none' || p.relation === 'sent') && p.name.toLowerCase().includes(query.trim().toLowerCase()));
-    return (
-      <>
-        <input aria-label="Rechercher" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher" className="min-h-11 w-full rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
-        {others.length > 0
-          ? <div className={`${card} mt-2 divide-y divide-border/60`}>{others.map((p) => <Row key={p.id} who={p} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>)}</div>
-          : <p className={`mt-3 text-center ${small}`}>Personne à ajouter pour l’instant.</p>}
-      </>
-    );
-  };
+  // Recherche par pseudo, au fil de la frappe. Aucune liste de tout le monde : la base ne l'envoie plus.
+  const directory = () => (
+    <>
+      <input aria-label="Rechercher" type="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher un pseudo" className="min-h-11 w-full rounded-2xl bg-foreground/10 px-4 text-base text-foreground" />
+      {query.trim() && (searched.error && searched.q === query.trim()
+        ? <p role="alert" className={`mt-3 text-center ${small}`}>{searched.error === 'tooMany' ? 'Trop de recherches. Réessaie dans une heure.' : 'La recherche ne répond pas. Vérifie ta connexion et réessaie.'}</p>
+        : searched.ids.length > 0
+          ? <div className={`${card} mt-2 divide-y divide-border/60`}>{searched.ids.map(person).map((p) => <Row key={p.id} who={p} sub={`${p.friendCount} ami${p.friendCount > 1 ? 's' : ''}`} onOpen={() => go({ name: 'profile', who: p.id })}><Relation who={p} /></Row>)}</div>
+          : <p role="status" className={`mt-3 text-center ${small}`}>{searched.q !== query.trim() ? 'Recherche…' : 'Personne avec ce pseudo.'}</p>)}
+      {me.pseudo && (
+        <div className={`${card} mt-4 flex items-center gap-3 px-4 py-3`}>
+          <p className="min-w-0 flex-1"><span className={`block ${small}`}>Ton pseudo, à donner à tes amis</span><b className="block break-words text-foreground">{me.pseudo}</b></p>
+          <button type="button" className={`${GREY} shrink-0`} onClick={() => { void copyPseudo(me.pseudo!); }}>{copied ? 'Copié ✓' : 'Copier'}</button>
+        </div>
+      )}
+    </>
+  );
 
   const screen = (view: View): ReactNode => {
     switch (view.name) {

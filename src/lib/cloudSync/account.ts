@@ -42,6 +42,7 @@ export const MESSAGES = {
   tooManyRequests: { title: 'Trop d’essais.', detail: 'Patiente quelques minutes.' },
   samePassword: { title: 'Choisis un mot de passe différent de l’ancien.' },
   badEmail: { title: 'Adresse e-mail non valide.' },
+  pseudoTaken: { title: 'Ce pseudo est déjà pris. Choisis-en un autre.' },
   unknown: { title: 'Une erreur est survenue.', detail: 'Réessaie dans un instant.' },
 } satisfies Record<string, AuthMessage>;
 
@@ -226,6 +227,8 @@ export interface CloudAccountService {
   setNewPassword(password: string): Promise<Result>;
   signOut(): Promise<Result>;
   getProfile(): Promise<Result<AccountProfile | null>>;
+  /** Faux seulement si la base dit que le pseudo est pris ; sans réponse, l'enregistrement du profil tranchera. */
+  pseudoAvailable?(pseudo: string): Promise<boolean>;
   saveProfile(p: { pseudo: string; declaredSessionCount: number }): Promise<Result>;
   /** Envoie l'historique/les changements ; ne modifie jamais les données du téléphone. */
   sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean; confirmDeletions?: boolean }): Promise<SyncResult>;
@@ -371,6 +374,12 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       if (!data) return ok(null);
       return ok({ pseudo: data.pseudo, importCompletedAt: data.import_completed_at, lastSyncAt: data.last_sync_at, consentVersion: data.consent_version });
     }),
+    async pseudoAvailable(pseudo) {
+      try {
+        const { data, error } = await (await deps.getClient()).rpc('pseudo_available', { p: pseudo.trim() });
+        return error ? true : data !== false;
+      } catch { return true; }
+    },
     saveProfile: ({ pseudo, declaredSessionCount }) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
       if (!u.user) return fail('Connexion requise.');
@@ -379,6 +388,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         user_id: u.user.id, pseudo: pseudo.trim(), app_version: deps.appVersion ?? null,
         declared_session_count: declaredSessionCount, consent_at: now().toISOString(), consent_version: CONSENT_VERSION,
       }, { onConflict: 'user_id' });
+      if (error?.code === '23505') return fail(MESSAGES.pseudoTaken.title); // pris entre-temps par quelqu'un d'autre
       return error ? fail('Impossible d’enregistrer ton profil pour le moment.') : ok(undefined);
     }),
     async sync(data, opts = {}) {

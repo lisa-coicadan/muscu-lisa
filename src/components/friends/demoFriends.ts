@@ -131,6 +131,10 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async cheer(id, r) { setModel((m) => ({ ...m, cheered: [...(m.cheered ?? []), `${id}/${r.id}`] })); },
       async uncheer(id, r) { setModel((m) => ({ ...m, cheered: m.cheered?.filter((k) => k !== `${id}/${r.id}`) })); },
       async compare() { return { Squat: 40, 'Développé couché': 25, 'Soulevé de terre': 30, 'Hip thrust': 100, 'Curl biceps haltères': -5 }; },
+      async search(q) {
+        const key = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
+        return initial(new Date()).people.filter((p) => p.relation !== 'me' && key(p.name).startsWith(key(q)));
+      },
       async friendsOf(id) { return ['Moi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
     };
   }, []);

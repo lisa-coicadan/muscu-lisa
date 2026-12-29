@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
 import { strengthOf } from './profile';
-import type { Note, Person, Post, Relation, SocialActions, SocialModel } from './model';
+import { TOO_MANY, type Note, type Person, type Post, type Relation, type SocialActions, type SocialModel } from './model';
 import { trackUsage } from '../usageLog';
 import { withTimeout } from './withTimeout';
 
@@ -233,6 +233,12 @@ export function createSocialService(getClient: () => Promise<Client>) {
     async notifPref(kind, on) {
       const { c, id } = await mine();
       must(await c.from('notif_prefs').upsert({ user_id: id, [kind]: on }, { onConflict: 'user_id' }));
+    },
+    async search(query) {
+      const { c } = await mine();
+      const { data, error } = await c.rpc('search_people', { q: query });
+      if (error) throw new Error(error.message?.includes(TOO_MANY) ? TOO_MANY : 'search');
+      return ((data ?? []) as PersonRow[]).map((p) => ({ id: p.user_id, name: p.pseudo, friendCount: Number(p.friend_count), relation: 'none' }));
     },
     async friendsOf(userId) {
       const { c } = await mine();

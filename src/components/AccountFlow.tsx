@@ -442,6 +442,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     // (le service refuserait « trop de demandes » alors que le message est bien arrivé).
     const prev = lastSignup.current;
     if (prev && prev.email === email && prev.password === password && Date.now() - prev.at < 55 * 60_000) { reset('code'); return; }
+    if (await svc.pseudoAvailable?.(signupPseudo) === false) { setErrors({ pseudo: `${MESSAGES.pseudoTaken.title} Si c’est ton compte, connecte-toi.` }); return; }
     const r = await svc.signUp(email, password, signupPseudo);
     // « Trop de demandes » : un code est déjà parti il y a moins d'une minute, on passe à l'écran du code sans message rouge.
     if (r.ok === false && r.message !== MESSAGES.tooManyMails.title) { setMessage(errMsg(r)); return; }
@@ -449,9 +450,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     reset('code');
   });
 
-  const finishAccountSetup = async (chosenPseudo: string): Promise<boolean> => {
+  const finishAccountSetup = async (chosenPseudo: string, onFail?: View): Promise<boolean> => {
     const saved = await svc.saveProfile({ pseudo: chosenPseudo, declaredSessionCount: total });
-    if (!saved.ok) { setMessage(errMsg(saved)); return false; }
+    if (saved.ok === false) {
+      if (onFail) reset(onFail); // avant le message, que le changement d'écran effacerait
+      if (saved.message === MESSAGES.pseudoTaken.title) setErrors({ pseudo: saved.message }); else setMessage(errMsg(saved));
+      return false;
+    }
     setPseudo(chosenPseudo.trim());
     return true;
   };
@@ -463,8 +468,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (await refuseOtherAccount(s)) return;
     setSession(s);
     // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
-    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
-    else { reset('finishProfile'); }
+    if (await finishAccountSetup(signupPseudo, 'finishProfile')) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
   });
 
   const doResend = (kind: 'signup' | 'reset') => guarded(async () => {

@@ -38,26 +38,63 @@ describe('bouton « + »', () => {
     { id: 'cha', name: 'Charlie', friendCount: 2, relation: 'incoming' as const }];
   const open = () => {
     const ok = () => vi.fn(async () => {});
-    const actions = { ask: ok(), accept: ok(), remove: ok(), friendsOf: async () => [] } as unknown as SocialActions;
-    render(<FriendsScreens model={{ ...model, people }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
+    const none = (id: string, name: string) => ({ id, name, friendCount: 4, relation: 'none' as const });
+    const search = vi.fn(async (q: string) => {
+      if (q === 'trop') throw new Error('too_many_searches');
+      if (q === 'panne') throw new Error('search');
+      return q === 'zzz' ? [] : [none('max', 'Max'), none('rob', 'Robin'), none('sam', 'Sam'), none('zoe', 'Zoé')];
+    });
+    const actions = { ask: ok(), accept: ok(), remove: ok(), search, friendsOf: async () => [] } as unknown as SocialActions;
+    const named = people.map((p) => (p.id === 'moi' ? { ...p, pseudo: 'Ma Fille' } : p));
+    render(<FriendsScreens model={{ ...model, people: named }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter des amis' }));
     return { actions, page: screen.getByRole('heading', { name: 'Ajouter des amis' }).parentElement as HTMLElement };
   };
-  it('montre les autres utilisateurs, jamais mes amis ; demander et annuler', () => {
+  const typeIn = (page: HTMLElement, value: string) => fireEvent.change(within(page).getByRole('searchbox', { name: 'Rechercher' }), { target: { value } });
+  it('sans rien taper : personne, pas même ceux que l’app connaît', () => {
     const { actions, page } = open();
-    expect(within(page).queryByText('Sam')).toBeNull();
-    fireEvent.click(within(page).getByRole('button', { name: 'Ajouter' }));
+    for (const name of ['Sam', 'Max', 'Robin']) expect(within(page).queryByText(name)).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Ajouter' })).toBeNull();
+    expect(actions.search).not.toHaveBeenCalled();
+  });
+  it('recherche par pseudo : demander, annuler, et reconnaître un ami', async () => {
+    const { actions, page } = open();
+    typeIn(page, 'MA');
+    typeIn(page, 'MAX ');
+    expect(within(page).getByText('Recherche…')).toBeInTheDocument();
+    expect(await within(page).findByText('Zoé')).toBeInTheDocument();
+    expect(actions.search).toHaveBeenCalledTimes(1);
+    expect(actions.search).toHaveBeenCalledWith('MAX');
+    expect(within(page).getByText('Amis ✓')).toBeInTheDocument();
+    fireEvent.click(within(page).getAllByRole('button', { name: 'Ajouter' })[0]);
     expect(actions.ask).toHaveBeenCalledWith('max');
     fireEvent.click(within(page).getByRole('button', { name: 'Demande envoyée' }));
     expect(actions.remove).toHaveBeenCalledWith('rob');
   });
-  it('recherche par pseudo', () => {
+  it('ouvre le profil d’une personne trouvée, sans ses séances', async () => {
     const { page } = open();
-    fireEvent.change(within(page).getByRole('textbox', { name: 'Rechercher' }), { target: { value: 'MAX ' } });
-    expect(within(page).getByText('Max')).toBeInTheDocument();
-    expect(within(page).queryByText('Robin')).toBeNull();
-    fireEvent.change(within(page).getByRole('textbox', { name: 'Rechercher' }), { target: { value: 'zzz' } });
-    expect(within(page).getByText('Personne à ajouter pour l’instant.')).toBeInTheDocument();
+    typeIn(page, 'zo');
+    fireEvent.click(await within(page).findByText('Zoé'));
+    expect(screen.getByRole('heading', { name: 'Zoé' })).toBeInTheDocument();
+    expect(screen.getByText('Ses séances apparaîtront quand vous serez amis.')).toBeInTheDocument();
+  });
+  it('dit clairement : personne, trop de recherches, ou panne', async () => {
+    const { page } = open();
+    typeIn(page, 'zzz');
+    expect(await within(page).findByText('Personne avec ce pseudo.')).toBeInTheDocument();
+    typeIn(page, 'trop');
+    expect(await within(page).findByText(/Trop de recherches/)).toBeInTheDocument();
+    typeIn(page, 'panne');
+    expect(await within(page).findByText(/La recherche ne répond pas/)).toBeInTheDocument();
+  });
+  it('mon pseudo est affiché, avec un bouton pour le copier', async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { page } = open();
+    expect(within(page).getByText('Ma Fille')).toBeInTheDocument();
+    fireEvent.click(within(page).getByRole('button', { name: 'Copier' }));
+    expect(await within(page).findByText('Copié ✓')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('Ma Fille');
   });
   it('les demandes reçues sont en haut : accepter ou refuser', () => {
     const { actions, page } = open();

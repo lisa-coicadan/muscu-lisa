@@ -2,18 +2,19 @@
 // On imite le minimum de Supabase : schéma auth, auth.users, auth.uid(), rôles anon / authenticated.
 // Sortie : une ligne par vérification, code de sortie 1 au premier échec.
 import { PGlite } from '@electric-sql/pglite';
+import { fuzzystrmatch } from '@electric-sql/pglite/contrib/fuzzystrmatch';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const migDir = path.join(dir, '..', 'migrations');
-const db = new PGlite();
+const db = new PGlite({ extensions: { fuzzystrmatch } });
 
 await db.exec(`
   create role anon nologin;
   create role authenticated nologin; create role service_role nologin;
-  create schema auth;
+  create schema auth; create schema extensions; grant usage on schema extensions to anon, authenticated;
   create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
