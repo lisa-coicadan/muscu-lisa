@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { canCopyImage, loadShareFonts, useSessionShare } from '@/hooks/useSessionShare';
 import { refreshPseudo, savedPseudo } from '@/lib/myPseudo';
 import { sessionShareColor } from '@/lib/sessionShareCard';
-import { storyCards, type StoryInput } from '@/lib/storyCards';
+import { storyCards, type StoryCard, type StoryInput } from '@/lib/storyCards';
 import { drawStoryCard } from '@/lib/storyDraw';
 import { useScrollLock } from '@/lib/useScrollLock';
 
@@ -15,12 +15,20 @@ interface ShareScreenProps extends Omit<StoryInput, 'today'> {
 
 const localToday = () => new Date().toLocaleDateString('sv-SE');
 
-/** Choisir son image, puis la partager, l'enregistrer ou la copier. Le damier veut dire « sans fond ». */
+/** Les images d'une séance. */
 const ShareScreen = ({ onClose, female, ...input }: ShareScreenProps) => {
-  const { logo, share, copy } = useSessionShare();
   // L'image ne change pas pendant qu'on choisit.
   const [frozen] = useState(input);
   const cards = useMemo(() => storyCards({ ...frozen, today: localToday() }), [frozen]);
+  return <ShareImages cards={cards} female={female} onClose={onClose} label="Partager la séance"
+    accent={sessionShareColor(frozen.session, frozen.workoutTypes)} filename={`${frozen.session.workoutTypeName}-${frozen.session.date}.png`} />;
+};
+
+interface ShareImagesProps { cards: StoryCard[]; female: boolean; accent: string; filename: string; label: string; onClose: () => void }
+
+/** Choisir son image, puis la partager, l'enregistrer ou la copier. Le damier veut dire « sans fond ». */
+export const ShareImages = ({ cards, female, accent, filename, label, onClose }: ShareImagesProps) => {
+  const { logo, share, copy } = useSessionShare();
   const [index, setIndex] = useState(0);
   const [pseudo, setPseudo] = useState(savedPseudo);
   const [fontsReady, setFontsReady] = useState(0);
@@ -48,13 +56,13 @@ const ShareScreen = ({ onClose, female, ...input }: ShareScreenProps) => {
     const theme = {
       background: raw('--background'), foreground: raw('--foreground'), muted: raw('--muted-foreground'),
       success: raw('--success'), muscle: raw('--muscle'), body: raw('--body'),
-      accent: sessionShareColor(frozen.session, frozen.workoutTypes),
+      accent, strength: raw('--primary'), cardio: raw('--accent-blue'), deload: raw('--warning'),
     };
     cards.forEach((card, i) => {
       const canvas = canvases.current[i];
       if (canvas) drawStoryCard(canvas, card, { theme, logo, pseudo, female });
     });
-  }, [logo, cards, pseudo, female, frozen, fontsReady]);
+  }, [logo, cards, pseudo, female, accent, fontsReady]);
 
   const goTo = (i: number) => {
     setIndex(i);
@@ -71,7 +79,7 @@ const ShareScreen = ({ onClose, female, ...input }: ShareScreenProps) => {
   const card = cards[index];
   const onShare = () => {
     const canvas = canvases.current[index];
-    if (canvas) void share(canvas, `${frozen.session.workoutTypeName}-${frozen.session.date}.png`, card.kind);
+    if (canvas) void share(canvas, filename, card.kind);
   };
   const onCopy = async () => {
     const canvas = canvases.current[index];
@@ -80,7 +88,7 @@ const ShareScreen = ({ onClose, female, ...input }: ShareScreenProps) => {
 
   // Au-dessus de la barre d'onglets, comme les autres fenêtres.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Partager la séance"
+    <div role="dialog" aria-modal="true" aria-label={label}
       className="fixed inset-0 z-[60] flex flex-col bg-background pt-screen animate-fade-in motion-reduce:animate-none">
       <div className="relative flex h-11 shrink-0 items-center justify-center px-4">
         <button type="button" onClick={onClose} aria-label="Fermer"
@@ -99,7 +107,7 @@ const ShareScreen = ({ onClose, female, ...input }: ShareScreenProps) => {
       </div>
 
       <div className="flex shrink-0 justify-center">
-        {cards.map((c, i) => (
+        {cards.length > 1 && cards.map((c, i) => (
           <button key={c.kind} type="button" onClick={() => goTo(i)} aria-label={c.name} aria-current={i === index}
             className="flex h-11 w-11 items-center justify-center">
             <span className={`h-2 w-2 rounded-full ${i === index ? 'bg-foreground' : 'bg-muted-foreground/40'}`} />
