@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Cloud } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { CONSENT_TEXT, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, TERMS_NOTE, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
 
 // Écrans de compte du premier démarrage, fidèles à la maquette docs/maquettes/parcours-modele-1-v2.html
 // (écrans « Compte », « Code », « Connexion », « Mot de passe oublié », « Nouveau mot de passe », « En savoir plus »).
@@ -112,6 +112,7 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
       <ul className="text-sm text-foreground/90 leading-relaxed mt-2 list-disc pl-5 space-y-1">
         <li>Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.</li>
         <li>Tes amis peuvent voir tes séances.</li>
+        <li>L’app est réservée aux personnes de 15 ans et plus.</li>
       </ul>
       <h3 className="mt-4 text-sm font-bold text-foreground">Tes données, en bref</h3>
       <ul className="text-sm text-foreground/90 leading-relaxed mt-2 space-y-3">
@@ -203,6 +204,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           {p.errors.consent && <p role="alert" className="onb-warn">{p.errors.consent}</p>}
           <Notice message={p.message} />
           <button type="submit" className="btn-neon touch-target w-full px-4 mt-4" disabled={p.busy}>{p.busy ? 'Envoi…' : 'Continuer'}</button>
+          <p className="onb-hint mt-2 text-center">{TERMS_NOTE}</p>
         </form>
         {!finishing && (
           <button type="button" className="onb-under" onClick={() => p.actions.go('login')}>J’ai déjà un compte</button>

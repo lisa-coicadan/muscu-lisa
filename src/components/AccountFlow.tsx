@@ -24,7 +24,7 @@ import { belongsToAnotherAccount } from '@/lib/cloudSync/syncState';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   OTHER_ACCOUNT,
-  CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
+  CONSENT_TEXT, TERMS_NOTE, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
 } from '@/lib/cloudSync/account';
 
@@ -796,6 +796,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
+          <p className="text-xs text-muted-foreground">{TERMS_NOTE}</p>
           <p className="text-xs text-muted-foreground">Le code arrive par e-mail ; pense à regarder tes indésirables.</p>
         </form>
         {initialView
@@ -914,6 +915,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Enregistrement…' : 'Continuer'}</button>
+          <p className="text-xs text-muted-foreground">{TERMS_NOTE}</p>
         </form>
         <button type="button" className={linkBtn} onClick={doSignOut}>Me déconnecter</button>
       </Shell>
