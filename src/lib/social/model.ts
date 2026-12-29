@@ -62,7 +62,9 @@ export interface Stats {
   tonnage: number;
   distanceKm: number;
   /** `t` : heure de fin, pour départager une égalité. */
-  done: { d: string; k: Kind; t?: number }[];
+  done: { d: string; k: Kind; t?: number; /** Activité (Vélo, Tapis…), pour l'icône du cardio. */ a?: string }[];
+  /** Séances prévues à partir d'aujourd'hui : le jour et le type seulement. Absent si la personne les masque. */
+  planned?: { d: string; k: Kind; a?: string }[];
   pins: Pin[];
   program?: FriendProgram;
   /** Séries par muscle sur 30 jours, et le sexe du corps dessiné. */
@@ -82,8 +84,10 @@ export interface Post { userId: string; id: string; date: string; data: PostData
 export interface Note {
   id: string; userId: string; text: string; at: number; answered?: boolean;
   /** Pour une réponse : mon message d'origine, et s'il portait sur son programme. */
-  original?: { text: string; program?: boolean };
-  kind: 'motivation' | 'program' | 'bravo' | 'reply' | 'like' | 'commentLike' | 'comment' | 'request';
+  original?: { text: string; program?: boolean; at?: number };
+  /** Ma réponse, quand j'ai répondu. */
+  answer?: { text: string; at: number };
+  kind: 'friend' | 'motivation' | 'program' | 'bravo' | 'reply' | 'like' | 'commentLike' | 'comment' | 'request';
   /** Séance concernée (« auteur/id ») pour un j'aime (séance ou commentaire) ou un commentaire. */
   post?: string;
 }
@@ -112,6 +116,10 @@ export interface SocialActions {
   /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. */
   compare?(userId: string): Promise<Record<string, number>>;
   friendsOf(userId: string): Promise<string[]>;
+  /** Les séances d'un ami, la plus récente d'abord, à partir de la `from`-ième. */
+  postsOf?(userId: string, from: number, count: number): Promise<Post[]>;
+  /** Mon lien d'invitation : qui crée son compte avec devient mon ami tout de suite. */
+  invite?(): Promise<string>;
   /** Cherche par pseudo, du plus proche au moins proche. */
   search?(query: string): Promise<Person[]>;
   bell?(userId: string, on: boolean): Promise<void>;

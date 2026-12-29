@@ -72,7 +72,7 @@ export function createAutoPublish(deps: AutoPublishDeps) {
         return;
       }
       // Le programme, le poids et le genre changent aussi ce que voient mes amis.
-      const SHOWN = ['sessions', 'cardioSessions', 'workoutTypes', 'programs', 'activeProgramId', 'bodyWeightLogs', 'gender'] as const;
+      const SHOWN = ['sessions', 'cardioSessions', 'workoutTypes', 'programs', 'activeProgramId', 'bodyWeightLogs', 'gender', 'plannedSessions', 'hidePlanned'] as const;
       if (SHOWN.every((k) => before[k] === data[k])) return;
       const was = ids(before), now = ids(data);
       // Seules les séances supprimées une à une (voir `remove`) sont retirées chez mes amis. Des séances qui

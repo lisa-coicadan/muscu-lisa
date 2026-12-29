@@ -413,6 +413,8 @@ export interface AppData {
   // Sessions picked ahead of time on a future calendar day, for visibility only — see
   // PlannedSession above.
   plannedSessions?: PlannedSession[];
+  // Vrai : mes amis ne voient pas mes séances prévues. Absent = ils voient le jour et le type (muscu ou cardio), rien d'autre.
+  hidePlanned?: boolean;
   // Tested 1RM history for the 5 standard lifts — see TrueOneRepMax above.
   trueOneRepMaxes?: TrueOneRepMax[];
   // Movements shown in the Stats "Records Force" section — a subset of

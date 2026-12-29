@@ -274,8 +274,8 @@ export function demoPeople(today: string): AdminPerson[] {
     base({ userId: 'demo-camille', pseudo: 'Camille (exemple)', days: every(2, 110, 1), sessionsTotal: 92, cardioTotal: 6, cardioDays: [shift(today, 5), shift(today, 12)] }),
     base({ userId: 'demo-theo', pseudo: 'Théo (exemple)', days: every(9, 100, 3), sessionsTotal: 25 }),
     base({ userId: 'demo-ines', pseudo: 'Inès (exemple)', days: every(3, 110, 20), sessionsTotal: 40, lastSeenAt: `${shift(today, 18)}T09:00:00Z` }),
-    base({ userId: 'demo-sam', pseudo: 'Sam (exemple)', createdAt: `${shift(today, 5)}T10:00:00Z`, days: [{ d: shift(today, 2) }], sessionsTotal: 1 }),
-    base({ userId: 'demo-lou', pseudo: 'Lou (exemple)', appVersion: null, lastSeenAt: null }),
+    base({ userId: 'demo-sam', pseudo: 'Raph (exemple)', createdAt: `${shift(today, 5)}T10:00:00Z`, days: [{ d: shift(today, 2) }], sessionsTotal: 1 }),
+    base({ userId: 'demo-lou', pseudo: 'Jessica (exemple)', appVersion: null, lastSeenAt: null }),
   ];
 }
 

@@ -21,21 +21,22 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByText(/sont inventées/)).toBeInTheDocument();
   });
 
-  it('une motivation fermée reste dans la liste, et on peut y répondre', () => {
+  it('une motivation fermée reste dans la liste, et on peut y répondre une seule fois, sans quitter la page', async () => {
     render(<FriendsDemo />);
     click('Fermer');
-    expect(screen.queryByText('Sam te motive')).not.toBeInTheDocument();
+    expect(screen.queryByText('Raph te motive')).not.toBeInTheDocument();
     click('Notifications');
-    expect(screen.getByText('Sam te motive')).toBeInTheDocument();
-    click('Répondre');
-    fireEvent.change(screen.getByLabelText('Ton message'), { target: { value: 'Ok pour jeudi' } });
+    expect(screen.getByText('Raph te motive')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Répondre à Raph'), { target: { value: 'Ok pour jeudi' } });
     click('Envoyer');
+    expect(await screen.findByText('Ok pour jeudi')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Répondre à Raph')).not.toBeInTheDocument();
     expect(screen.getByText('Réponse envoyée ✓')).toBeInTheDocument();
   });
 
   it('on retire son commentaire ou un commentaire sous sa propre séance, pas celui d’un autre sous la séance d’un ami', async () => {
     render(<FriendsDemo />);
-    // Sous « Jambes » (ma séance), le commentaire de Noa se retire.
+    // Sous « Jambes » (ma séance), le commentaire de Léa se retire.
     expect(screen.getByText('Ça reste solide !')).toBeInTheDocument();
     click('Supprimer ce commentaire');
     await waitFor(() => expect(screen.queryByText('Ça reste solide !')).not.toBeInTheDocument());
@@ -73,12 +74,12 @@ describe('onglet Amis en essai', () => {
 
   it('mon propre commentaire ne s’aime pas : pas de bouton cœur ; le nombre de j’aime reçus ouvre la liste', () => {
     render(<FriendsDemo />);
-    const row = screen.getByText('Merci Noa !').closest('li')!;
+    const row = screen.getByText('Merci Léa !').closest('li')!;
     expect(row.querySelector('button[aria-label^="Aimer le commentaire"]')).toBeNull();
     fireEvent.click(row.querySelector('button[aria-label^="Voir qui a aimé"]')!);
     const list = screen.getByRole('dialog', { name: 'Qui a aimé' });
-    expect(list).toHaveTextContent('Noa');
-    expect(list).not.toHaveTextContent('Sam');
+    expect(list).toHaveTextContent('Léa');
+    expect(list).not.toHaveTextContent('Raph');
   });
 
   it('commentaire d’un ami : le nombre de j’aime montre qui a aimé, sans aimer à ma place', () => {
@@ -87,16 +88,16 @@ describe('onglet Amis en essai', () => {
     const row = screen.getAllByText('Tu me motives à y retourner.')[0].closest('li')!;
     fireEvent.click(row.querySelector('button[aria-label^="Voir qui a aimé"]')!);
     const list = screen.getByRole('dialog', { name: 'Qui a aimé' });
-    expect(list).toHaveTextContent('Sam');
-    expect(list).toHaveTextContent('Alix');
+    expect(list).toHaveTextContent('Raph');
+    expect(list).toHaveTextContent('Alice');
     expect(row.querySelector('button[aria-label^="Aimer"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('Notifications : toutes les lignes écrivent l’heure de la même façon (jour et heure), jamais « il y a … »', () => {
     render(<FriendsDemo />);
     click('Notifications');
-    const page = screen.getByRole('heading', { name: 'Notifications' }).parentElement!;
-    // Motivation, réponse, 2 j'aime de séance, 1 commentaire, 1 j'aime de commentaire.
+    const page = screen.getByRole('heading', { name: 'Notifications' }).parentElement!.parentElement!;
+    // Motivation, réponse et mon message d'origine, les j'aime d'une séance (une seule ligne), 1 commentaire, 1 j'aime de commentaire.
     expect(page.textContent!.match(/(aujourd’hui|hier|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi) à \d+h/g)).toHaveLength(6);
     expect(page).not.toHaveTextContent(/il y a|à l’instant/);
   });
@@ -104,8 +105,8 @@ describe('onglet Amis en essai', () => {
   it('Notifications : qui a aimé mon commentaire, et à quelle heure ; toucher ouvre la séance', () => {
     render(<FriendsDemo />);
     click('Notifications');
-    const line = screen.getByText(/a aimé ton commentaire « Merci Noa ! »/).closest('button')!;
-    expect(line).toHaveTextContent(/^Noa a aimé ton commentaire/);
+    const line = screen.getByText(/a aimé ton commentaire « Merci Léa ! »/).closest('button')!;
+    expect(line).toHaveTextContent(/^Léa a aimé ton commentaire/);
     expect(line).toHaveTextContent(/(aujourd’hui|hier) à \d+h/);
     fireEvent.click(line);
     expect(screen.getByRole('heading', { name: 'Jambes' })).toBeInTheDocument();
@@ -117,11 +118,11 @@ describe('onglet Amis en essai', () => {
       vi.setSystemTime(new Date(2026, 11, 20, 22, 0)); // dimanche soir
       render(<FriendsDemo />);
       click(/Classement de la semaine/);
-      expect(screen.getByText(/^Cette semaine · 14 au 20 déc/)).toBeInTheDocument();
-      expect(screen.getByText(/^0 j restants/)).toBeInTheDocument();
+      expect(screen.getByText('Cette semaine')).toBeInTheDocument();
+      expect(screen.getByText(/^14 au 20 déc\. · 0 j restants$/)).toBeInTheDocument();
       vi.setSystemTime(new Date(2026, 11, 21, 8, 0)); // lundi matin, app reprise
       fireEvent(document, new Event('visibilitychange'));
-      expect(screen.getByText(/^Cette semaine · 21 au 27 déc/)).toBeInTheDocument();
+      expect(screen.getByText(/^21 au 27 déc/)).toBeInTheDocument();
     } finally { vi.useRealTimers(); }
   });
 
@@ -156,14 +157,16 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText('répétitions')).not.toBeInTheDocument();
   });
 
-  it('cœur et bulle côte à côte, sans fond, et « Aimé par … » en dessous (comme Instagram)', () => {
+  it('cœur et « Commenter » côte à côte, teinté de rose seulement si j’aime, et « Aimé par … » en dessous', () => {
     render(<FriendsDemo />);
     const heart = screen.getAllByRole('button', { name: 'J’aime' })[0];
-    const bubble = screen.getAllByRole('button', { name: 'Commentaires' })[0];
+    const bubble = screen.getAllByRole('button', { name: /^Commenter/ })[0];
     expect(heart.parentElement).toBe(bubble.parentElement);
-    expect(heart.className).not.toMatch(/bg-/);
+    expect(heart.className).not.toMatch(/bg-primary/);
     const likers = screen.getAllByRole('button', { name: /^Aimé par/ })[0];
-    expect(heart.parentElement!.nextElementSibling).toBe(likers);
+    expect(heart.parentElement!.nextElementSibling).toBe(likers.parentElement);
+    fireEvent.click(heart);
+    expect(heart.className).toMatch(/bg-primary/);
   });
 
   it('une durée de cardio à virgule (31,333… min) s’affiche en minutes et secondes', () => {
@@ -176,7 +179,7 @@ describe('onglet Amis en essai', () => {
     render(<FriendsDemo />);
     const value = screen.getByText('6:02 /km');
     expect(value.nextElementSibling).toHaveTextContent('allure');
-    expect(value.closest('.grid')).toHaveTextContent(/5,2 km.*6:02 \/km.*31min20/);
+    expect(value.closest('[data-facts]')).toHaveTextContent(/5,2 km.*6:02 \/km.*31min20/);
   });
 
   it('le tonnage du fil tient sur une ligne (« 10 848 kg » jamais coupé)', () => {
@@ -200,10 +203,10 @@ describe('onglet Amis en essai', () => {
       expect(screen.queryByRole('button', { name: /\bToi\b/ })).not.toBeInTheDocument();
     };
     expect(screen.getByRole('button', { name: /^Profil de Moi, \de/ })).toHaveTextContent('Moi');
-    fireEvent.click(screen.getAllByRole('button', { name: 'J’aime', pressed: false })[1]); // séance de Noa, aimée par Sam et Alix
+    fireEvent.click(screen.getAllByRole('button', { name: 'J’aime', pressed: false })[1]); // séance de Léa, aimée par Raph et Alice
     never();
     click(/Classement de la semaine/);
-    expect(screen.getAllByRole('button', { name: 'Profil de Moi' }).some((b) => b.closest('ol') && /Moi\d+\/\d+/.test(b.textContent!))).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Profil de Moi' }).some((b) => b.closest('ol') && /Moi.*\d+\/\d+/.test(b.textContent!))).toBe(true);
     never();
   });
 
@@ -217,43 +220,44 @@ describe('onglet Amis en essai', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);
     click('Période précédente');
-    expect(screen.getByText(/^Semaine dernière · /)).toBeInTheDocument();
-    expect(screen.getByText("Tu as gagné avec Noa")).toBeInTheDocument();
+    expect(screen.getByText('Semaine dernière')).toBeInTheDocument();
+    expect(screen.getByText("Tu as gagné avec Léa")).toBeInTheDocument();
   });
 
   it('classement : Semaine ou Mois, avec une flèche pour reculer et une pour revenir', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);
     expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/^Cette semaine · /)).toBeInTheDocument();
+    expect(screen.getByText('Cette semaine')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
     click('Période précédente');
-    expect(screen.getByText(/^Semaine dernière · /)).toBeInTheDocument();
+    expect(screen.getByText('Semaine dernière')).toBeInTheDocument();
     // Les amis inventés n'ont que deux semaines d'historique : on ne peut pas reculer plus.
     expect(screen.getByRole('button', { name: 'Période précédente' })).toBeDisabled();
     click('Période suivante');
-    expect(screen.getByText(/^Cette semaine · /)).toBeInTheDocument();
+    expect(screen.getByText('Cette semaine')).toBeInTheDocument();
     click('Mois');
-    expect(screen.getByText(/^Ce mois · /)).toBeInTheDocument();
+    const month = new Date().toLocaleDateString('fr-FR', { month: 'long' });
+    expect(screen.getByText(month[0].toUpperCase() + month.slice(1))).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Période suivante' })).toBeDisabled();
   });
 
-  it('classement épuré : jours restants avec les dates, Motiver en texte rose sans fond, une icône par personne dans la liste', () => {
+  it('classement épuré : jours restants avec les dates, Motiver discret (jamais en rose), une icône par personne dans la liste', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);
-    expect(screen.getByText(/j restants/).previousElementSibling?.textContent).toMatch(/^Cette semaine · /);
+    expect(screen.getByText(/j restants/).previousElementSibling?.textContent).toBe('Cette semaine');
     const motiver = screen.getAllByRole('button', { name: /^Motiver / });
     expect(motiver.length).toBeGreaterThan(0);
-    for (const b of motiver) { expect(b.className).toContain('text-primary'); expect(b.className).not.toContain('bg-primary'); }
+    for (const b of motiver) { expect(b).toHaveTextContent('Motiver'); expect(b.innerHTML + b.className).not.toContain('primary'); }
     // Décision de Lisa (20/12) : chaque ligne a maintenant l'icône de la personne, qui ouvre son profil.
     const rows = document.querySelectorAll('ol > li');
     for (const r of rows) expect(r.querySelector('button[aria-label^="Profil de"]')).not.toBeNull();
   });
 
-  it('classement : médailles gardées, rien de répétitif au-dessus du gagnant, Motiver aussi sur le mois', () => {
+  it('classement : les trois premiers en or, argent et bronze, rien de répétitif au-dessus du gagnant, Motiver aussi sur le mois', () => {
     render(<FriendsDemo />);
     click(/Classement de la semaine/);
-    expect(screen.getAllByText('1er').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('1').find((e) => e.closest('ol'))).toHaveStyle({ color: '#f5c542' });
     click('Mois');
     expect(screen.getAllByRole('button', { name: /^Motiver / }).length).toBeGreaterThan(0);
     click('Période précédente');
@@ -309,10 +313,12 @@ describe('onglet Amis en essai', () => {
     for (const a of avatars) expect(a.className).not.toMatch(/bg-primary|bg-accent/);
   });
 
-  it('le bouton « Voir qui mène » est rose, jamais blanc', () => {
+  it('la phrase du défi, sous le podium, ouvre le classement', () => {
     render(<FriendsDemo />);
-    expect(screen.getByText(/Voir qui mène/).className).toContain('bg-primary');
-    expect(screen.getByText(/Voir qui mène/).className).not.toContain('bg-foreground');
+    const tip = screen.getByRole('button', { name: /pour passer devant/ });
+    fireEvent.click(tip);
+    expect(screen.getByRole('heading', { name: 'Classement' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Semaine' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('avec l’onglet Moi, Amis n’a plus de bouton « Mon compte »', () => {
@@ -329,11 +335,11 @@ describe('onglet Amis en essai', () => {
 
   it('on voit qui a aimé, et les notifications le disent', () => {
     render(<FriendsDemo />);
-    click('Aimé par Sam et Noa');
-    expect(screen.getByRole('dialog', { name: 'Qui a aimé' })).toHaveTextContent('Noa');
+    click('Aimé par Raph et Léa');
+    expect(screen.getByRole('dialog', { name: 'Qui a aimé' })).toHaveTextContent('Léa');
     click('Fermer');
     click('Notifications');
-    expect(screen.getAllByText(/a aimé ta séance « Jambes »/).length).toBe(2);
+    expect(screen.getAllByText((_, e) => e?.textContent === 'Raph et Léa ont aimé ta séance Jambes').length).toBeGreaterThan(0);
   });
 
   it('ma séance se distingue ; les commentaires sont visibles dans le fil', () => {
@@ -394,32 +400,32 @@ describe('j’aime et podium', () => {
 });
 
 describe('podium : toucher une personne ouvre son profil', () => {
-  it('sur le podium, l’icône ouvre le profil ; « Voir qui mène » ouvre le classement', () => {
+  it('sur le podium, l’icône ouvre le profil ; le titre ouvre le classement', () => {
     render(<FriendsDemo />);
-    click(/^Profil de Sam, 1er/);
-    expect(screen.getByRole('heading', { name: 'Sam' })).toBeInTheDocument();
+    click(/^Profil de Raph, 1er/);
+    expect(screen.getByRole('heading', { name: 'Raph' })).toBeInTheDocument();
   });
 
   it('dans le classement, toucher l’icône ou le nom ouvre le profil', () => {
     render(<FriendsDemo />);
-    click(/Voir qui mène/);
-    const row = screen.getAllByRole('button', { name: 'Profil de Alix' })[0];
-    expect(row.textContent).toContain('Alix');
+    click(/Classement de la semaine/);
+    const row = screen.getAllByRole('button', { name: 'Profil de Alice' })[0];
+    expect(row.textContent).toContain('Alice');
     fireEvent.click(row);
-    expect(screen.getByRole('heading', { name: 'Alix' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Alice' })).toBeInTheDocument();
   });
 
-  it('« Voir qui mène » ouvre toujours le classement', () => {
+  it('le titre du podium ouvre toujours le classement', () => {
     render(<FriendsDemo />);
-    click(/Voir qui mène/);
-    expect(screen.getByText(/Objectif de groupe/)).toBeInTheDocument();
+    click(/Classement de la semaine/);
+    expect(screen.getByText('Tous ensemble')).toBeInTheDocument();
   });
 });
 
 describe('profil d’un ami : objectif du mois', () => {
   it('montre le pourcentage et les séances du mois sous le nom', () => {
     render(<FriendsDemo />);
-    click(/^Profil de Alix, 2e/);
+    click(/^Profil de Alice, 2e/);
     expect(screen.getByRole('group', { name: /^Objectif du mois : \d+ %, \d+ séances sur \d+$/ })).toBeInTheDocument();
     expect(screen.getByText('Objectif du mois')).toBeInTheDocument();
   });
@@ -458,14 +464,50 @@ describe('début de semaine, personne n’a commencé', () => {
     const none = { muscuGoal: 3, cardioGoal: 0, sessions: 0, tonnage: 0, distanceKm: 0, done: [], pins: [] };
     const model = { me: 'moi', posts: [], bells: [], notes: [], programNotes: [], people: [
       { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me' as const, stats: none },
-      { id: 'sam', name: 'Sam', friendCount: 1, relation: 'friend' as const, stats: { ...none, muscuGoal: 6 } },
+      { id: 'sam', name: 'Raph', friendCount: 1, relation: 'friend' as const, stats: { ...none, muscuGoal: 6 } },
     ] };
     render(<FriendsScreens model={model} actions={{} as SocialActions} pinChoices={[]} pins={[]} onPins={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Profil de Sam' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Profil de Raph' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Classement de la semaine/ }));
     expect(screen.getAllByText('La semaine commence, qui ouvre le bal ?').length).toBeGreaterThan(0);
     expect(screen.queryByText('1er')).not.toBeInTheDocument();
     // La ligne commence directement par la personne, sans colonne vide à gauche.
     for (const row of document.querySelectorAll('ol > li')) expect(row.firstElementChild!.tagName).toBe('BUTTON');
+  });
+});
+
+describe('nouvelle page Amis', () => {
+  const open = (name: RegExp | string) => fireEvent.click(screen.getAllByRole('button', { name })[0]);
+
+  it('la légende n’a plus de guillemets', () => {
+    render(<FriendsDemo />);
+    expect(screen.getByText('Enfin les 80 au couché')).toBeInTheDocument();
+  });
+
+  it('retirer un ami : dans le menu « … », avec une confirmation', async () => {
+    render(<FriendsDemo />);
+    open(/^Profil de Raph/); open('Plus d’options'); open('Retirer de mes amis');
+    expect(screen.getByRole('dialog', { name: 'Retirer Raph de tes amis ?' })).toBeInTheDocument();
+    open('Annuler');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Raph' })).toBeInTheDocument();
+  });
+
+  it('profil : séances d’abord, puis records et muscles dans leurs onglets', () => {
+    render(<FriendsDemo />);
+    open(/^Profil de Raph/);
+    expect(screen.getByRole('tab', { name: 'Séances' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByText('Épinglé')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
+    expect(screen.getByText('Épinglé')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Muscles' }));
+    expect(screen.getByText('Muscles travaillés sur 30 jours')).toBeInTheDocument();
+  });
+
+  it('bouton + : la carte pour envoyer mon lien', () => {
+    render(<FriendsDemo />);
+    open('Ajouter des amis');
+    expect(screen.getByText('Vous serez amis dès son arrivée')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Envoyer mon lien/ })).toBeInTheDocument();
   });
 });

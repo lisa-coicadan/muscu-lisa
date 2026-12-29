@@ -7,6 +7,7 @@ const db: Db = {
   lastMotivation: async () => null,
   motivationBody: async () => 'Allez, on y va jeudi ?',
   requestPending: async () => true,
+  joined: async () => true,
   post: async () => ({ post_date: '2026-12-17', visible: true, data: { title: 'Jambes' } }),
   bellListeners: async () => ['ami'],
   muted: async () => [],
@@ -31,6 +32,11 @@ describe('notifications : qui prévenir', () => {
     const key = async (id: string, ref: string) => (await plan('moi', 'Sam', { kind: 'motivation', to: 'lui' }, { ...db, lastMotivation: async () => ({ id, body: 'Squat', reply_to: null, kind: 'bravo', ref }) }))?.key;
     expect(await key('m1', 's1:Squat')).toBe(await key('m2', 's1:Squat'));
     expect(await key('m1', 's1:Squat')).not.toBe(await key('m3', 's2:Squat'));
+  });
+
+  it('arrivée par mon lien d’invitation : « X est maintenant ton ami », seulement si la base le confirme', async () => {
+    expect(await plan('moi', 'Thomas', { kind: 'friend', to: 'lui' }, db)).toMatchObject({ to: ['lui'], body: 'Thomas est maintenant ton ami', open: 'inbox' });
+    expect(await plan('moi', 'Thomas', { kind: 'friend', to: 'lui' }, { ...db, joined: async () => false })).toBeNull();
   });
 
   it('n’invente rien : sans la ligne en base, pas d’envoi', async () => {

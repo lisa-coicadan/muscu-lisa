@@ -190,7 +190,7 @@ check('Faux profils enrichis : programme visible, une question et un bravo reçu
 check('A voit leurs séances', (await rows(`select 1 from posts where user_id <> '${A}'`)).length >= 8);
 
 // Pseudo unique, sans espace, et recherche tolérante.
-await db.exec('reset role');
+await db.exec("reset role; delete from auth.users where id::text like 'f0000000%'"); // les faux profils ont les mêmes pseudos
 // Comptes d'avant la règle : leur espace reste.
 await db.exec('alter table profiles disable trigger profiles_pseudo_rules');
 const names = { 5: 'Léa Martin', 6: 'Thomas', 7: 'Léana', 8: 'max_power' };
@@ -244,6 +244,33 @@ await denied('Trop de recherches dans l’heure : refusé', `select * from searc
 await db.exec(`reset role; update search_quota set hour = hour - interval '1 hour' where user_id='${id(5)}'`);
 await as(id(5));
 check('L’heure suivante, la recherche remarche', (await search('t')).includes('Thomas'));
+
+// Lien d'invitation : amis tout de suite, sans demande.
+await as(id(5));
+const link = (await rows('select my_invite() c'))[0].c;
+check('Mon lien reste le même à chaque envoi', link.length === 20 && (await rows('select my_invite() c'))[0].c === link);
+await denied('Personne ne lit la liste des liens', 'select * from invites');
+check('Mon propre lien ne fait rien', (await rows(`select accept_invite('${link}') h`))[0].h === null);
+await as(null, 'anon');
+const from = await rows(`select * from invite_from('${link}')`);
+check('Sans compte, le lien montre qui invite : pseudo et icône seulement', from.length === 1 && from[0].pseudo === 'Léa Martin' && Object.keys(from[0]).join() === 'pseudo,icon,icon_color');
+check('Un faux lien ne montre personne', (await rows(`select * from invite_from('00000000000000000000')`)).length === 0);
+await denied('Un visiteur ne peut pas accepter', `select accept_invite('${link}')`);
+await denied('Un visiteur ne peut pas créer de lien', 'select my_invite()');
+await db.exec(`reset role; insert into auth.users (id) values ('${id('c')}'); insert into profiles (user_id, pseudo) values ('${id('c')}', 'invitee')`);
+await as(id('c'));
+await db.query(`insert into friendships (user_a, user_b) values ('${id('c')}', '${id(5)}')`);
+await denied('On ne s’ajoute toujours pas soi-même comme ami', `insert into friendships (user_a, user_b, accepted, via_invite) values ('${id('c')}', '${id(6)}', true, true)`);
+const pair = `select accepted, via_invite from friendships where '${id(5)}' in (user_a, user_b) and '${id('c')}' in (user_a, user_b)`;
+check('Avec le lien : amis tout de suite, la demande en attente est remplacée', (await rows(`select accept_invite('${link}') h`))[0].h === id(5) && JSON.stringify(await rows(pair)) === '[{"accepted":true,"via_invite":true}]');
+await db.query(`select accept_invite('${link}')`);
+check('Rouvrir le lien ne crée pas de double', (await rows(pair)).length === 1);
+await as(id(5));
+await db.query(`delete from friendships where user_a='${id(5)}' and user_b='${id('c')}'`);
+await as(id('c'));
+check('Retiré de mes amis : l’ancien lien ne permet pas de revenir', (await rows(`select accept_invite('${link}') h`))[0].h === null && (await rows(pair)).length === 0);
+await as(id(5));
+check('Et j’ai un nouveau lien', (await rows('select my_invite() c'))[0].c !== link);
 
 // Comptes d'avant : renommés par la migration, sans toucher à ceux qui poseraient problème.
 await db.exec('reset role; delete from auth.users; alter table profiles disable trigger profiles_pseudo_rules');

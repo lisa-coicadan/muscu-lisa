@@ -42,13 +42,18 @@ const spread = (now: Date, period: 'week' | 'last', kinds: string) => {
   return [...kinds].map((k, i) => {
     const d = new Date(start);
     d.setDate(d.getDate() + Math.min(i, period === 'week' ? (now.getDay() + 6) % 7 : 6));
-    return { d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, k: k as Kind };
+    return { d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, k: k as Kind, ...(k === 'c' ? { a: i % 2 ? 'Course à pied' : 'Vélo' } : {}) };
   });
 };
+/** Séances prévues dans les jours qui viennent. */
+const ahead = (now: Date, days: number[]) => days.map((n, i) => {
+  const d = new Date(now); d.setDate(d.getDate() + n);
+  return { d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, ...(i ? { k: 'c' as const, a: 'Course à pied' } : { k: 'm' as const }) };
+});
 
 const DEMO_ICONS: Record<string, { icon: string; iconColor: string }> = {
-  Sam: { icon: 'barbell', iconColor: 'cyan' }, Noa: { icon: 'bike', iconColor: 'magenta' },
-  Alix: { icon: 'flame', iconColor: 'amber' }, Lou: { icon: 'cat', iconColor: 'violet' },
+  Raph: { icon: 'barbell', iconColor: 'cyan' }, Léa: { icon: 'bike', iconColor: 'magenta' },
+  Alice: { icon: 'flame', iconColor: 'amber' }, Jessica: { icon: 'cat', iconColor: 'violet' },
 };
 
 const DEMO_LIFTS: Stats['lifts'] = [
@@ -67,11 +72,12 @@ const DEMO_PROGRAM: Stats['program'] = { name: 'Force hiver', week: 6, sessions:
 function initial(now: Date): SocialModel {
   const today = periodRange('week', now)[0];
   const before = (days: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const person = (name: string, relation: Relation, friendCount: number, muscuGoal: number, cardioGoal: number, week: string, last: string): Person => ({
+  const person = (name: string, relation: Relation, friendCount: number, muscuGoal: number, cardioGoal: number, week: string, last: string, next: number[] = []): Person => ({
     id: name, name, relation, friendCount, ...DEMO_ICONS[name],
     stats: {
       muscuGoal, cardioGoal, sessions: 127, tonnage: 412000, distanceKm: 86,
       done: [...spread(now, 'week', week), ...spread(now, 'last', last)],
+      planned: ahead(now, next),
       pins: DEMO_PINS.slice(0, 3),
       program: DEMO_PROGRAM, lifts: relation === 'me' ? MY_LIFTS : DEMO_LIFTS,
       muscles: { Dos: 12, Quadriceps: 10, Pectoraux: 9, Épaules: 6, Triceps: 5, Fessiers: 5, Biceps: 4 },
@@ -81,31 +87,31 @@ function initial(now: Date): SocialModel {
   return {
     me: 'Moi',
     people: [
-      person('Moi', 'me', 4, 3, 1, 'mcm', 'mmcm'),
-      person('Sam', 'friend', 7, 4, 2, 'mcmmcm', 'mmcmm'),
-      person('Noa', 'friend', 5, 2, 2, 'cm', 'ccmm'),
-      person('Alix', 'friend', 4, 3, 0, 'mmm', 'mm'),
-      person('Lou', 'friend', 3, 2, 1, '', 'm'),
-      { id: 'Charlie', name: 'Charlie', relation: 'incoming', friendCount: 2, icon: 'ghost', iconColor: 'green' },
-      { id: 'Max', name: 'Max', relation: 'none', friendCount: 3, icon: 'pizza', iconColor: 'red' },
-      { id: 'Robin', name: 'Robin', relation: 'none', friendCount: 1, icon: 'rocket', iconColor: 'blue' },
+      person('Moi', 'me', 4, 3, 1, 'mcm', 'mmcm', [1, 3]),
+      person('Raph', 'friend', 7, 4, 2, 'mcmmcm', 'mmcmm', [2]),
+      person('Léa', 'friend', 5, 2, 2, 'cm', 'ccmm', [1, 2]),
+      person('Alice', 'friend', 4, 3, 0, 'mmm', 'mm'),
+      person('Jessica', 'friend', 3, 2, 1, '', 'm', [1]),
+      { id: 'Thomas', name: 'Thomas', relation: 'incoming', friendCount: 2, icon: 'ghost', iconColor: 'green' },
+      { id: 'Basile', name: 'Basile', relation: 'none', friendCount: 3, icon: 'pizza', iconColor: 'red' },
+      { id: 'Romain', name: 'Romain', relation: 'none', friendCount: 1, icon: 'rocket', iconColor: 'blue' },
     ],
     posts: [
-      { userId: 'Sam', id: 's', date: today, data: { ...SESSION, at: now.getTime() - 65 * 60000 }, likedBy: ['Alix', 'Noa', 'Lou'], comments: [
-        { userId: 'Lou', text: 'Tu me motives à y retourner.', at: now.getTime() - 50 * 60000, likedBy: ['Sam', 'Alix'] },
-        { userId: 'Noa', text: 'Les 80, enfin 🔥', at: now.getTime() - 30 * 60000 },
-        { userId: 'Alix', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
+      { userId: 'Raph', id: 's', date: today, data: { ...SESSION, at: now.getTime() - 65 * 60000 }, likedBy: ['Alice', 'Léa', 'Jessica'], comments: [
+        { userId: 'Jessica', text: 'Tu me motives à y retourner.', at: now.getTime() - 50 * 60000, likedBy: ['Raph', 'Alice'] },
+        { userId: 'Léa', text: 'Les 80, enfin 🔥', at: now.getTime() - 30 * 60000 },
+        { userId: 'Alice', text: 'Le développé couché monte bien !', at: now.getTime() - 12 * 60000 },
       ] },
-      { userId: 'Noa', id: 'n', date: today, data: { kind: 'c', title: 'Course à pied', caption: 'Petit footing du soir', duration: 31 + 1 / 3, distanceKm: 5.2 }, likedBy: ['Sam', 'Alix'], comments: [] },
+      { userId: 'Léa', id: 'n', date: today, data: { kind: 'c', title: 'Course à pied', caption: 'Petit footing du soir', duration: 31 + 1 / 3, distanceKm: 5.2 }, likedBy: ['Raph', 'Alice'], comments: [] },
       // Cardio en fin de séance : une distance, deux machines, et un nom libre.
-      { userId: 'Alix', id: 'a', date: today, data: { ...PLAIN, title: 'Haut du corps', duration: 74, deload: true, cardio: [{ machine: 'Rameur', durationMinutes: 8, distanceKm: 2 }] }, likedBy: ['Sam'], comments: [{ userId: 'Sam', text: 'Le rameur après, chapeau.', at: now.getTime() - 70 * 60000 }] },
-      { userId: 'Noa', id: 'n2', date: before(1), data: { ...PLAIN, title: 'Jambes', duration: 81, cardio: [{ machine: 'Tapis', durationMinutes: 15, distanceKm: 1.9 }, { machine: 'Escaliers', durationMinutes: 10, level: 5 }] }, likedBy: [], comments: [] },
-      { userId: 'Lou', id: 'l', date: before(6), data: { ...PLAIN, title: 'Reprise', duration: 40, cardio: [{ machine: 'Autre', customLabel: 'Corde à sauter', durationMinutes: 5 }] }, likedBy: ['Noa'], comments: [] },
-      { userId: 'Moi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, cardio: [{ machine: 'Escaliers', durationMinutes: 10, level: 7 }], compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Sam', 'Noa'], likedAt: { Sam: now.getTime() - 40 * 60000, Noa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Noa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Moi', text: 'Merci Noa !', at: now.getTime() - 90 * 60000, likedBy: ['Noa'], likedAt: { Noa: now.getTime() - 45 * 60000 } }] },
+      { userId: 'Alice', id: 'a', date: today, data: { ...PLAIN, title: 'Haut du corps', duration: 74, deload: true, cardio: [{ machine: 'Rameur', durationMinutes: 8, distanceKm: 2 }] }, likedBy: ['Raph'], comments: [{ userId: 'Raph', text: 'Le rameur après, chapeau.', at: now.getTime() - 70 * 60000 }] },
+      { userId: 'Léa', id: 'n2', date: before(1), data: { ...PLAIN, title: 'Jambes', duration: 81, cardio: [{ machine: 'Tapis', durationMinutes: 15, distanceKm: 1.9 }, { machine: 'Escaliers', durationMinutes: 10, level: 5 }] }, likedBy: [], comments: [] },
+      { userId: 'Jessica', id: 'l', date: before(6), data: { ...PLAIN, title: 'Reprise', duration: 40, cardio: [{ machine: 'Autre', customLabel: 'Corde à sauter', durationMinutes: 5 }] }, likedBy: ['Léa'], comments: [] },
+      { userId: 'Moi', id: 't', date: today, data: { kind: 'm', title: 'Jambes', duration: 52, reps: 180, sets: 16, tonnage: 7400, cardio: [{ machine: 'Escaliers', durationMinutes: 10, level: 7 }], compare: { verdict: 'below', volume: -8, rm: -2 } }, likedBy: ['Raph', 'Léa'], likedAt: { Raph: now.getTime() - 40 * 60000, Léa: now.getTime() - 3 * 3600000 }, comments: [{ userId: 'Léa', text: 'Ça reste solide !', at: now.getTime() - 2 * 3600000 }, { userId: 'Moi', text: 'Merci Léa !', at: now.getTime() - 90 * 60000, likedBy: ['Léa'], likedAt: { Léa: now.getTime() - 45 * 60000 } }] },
     ],
     notes: [
-      { id: '1', userId: 'Sam', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },
-      { id: '2', userId: 'Lou', text: 'Promis, demain j’y retourne.', at: now.getTime() - 26 * 3600000, kind: 'reply', original: { text: 'Une petite séance cette semaine ?' } },
+      { id: '1', userId: 'Raph', text: 'Allez, on y va jeudi ?', at: now.getTime() - 25 * 60000, kind: 'motivation' },
+      { id: '2', userId: 'Jessica', text: 'Promis, demain j’y retourne.', at: now.getTime() - 26 * 3600000, kind: 'reply', original: { text: 'Une petite séance cette semaine ?', at: now.getTime() - 50 * 3600000 } },
     ],
   };
 }
@@ -126,7 +132,7 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
         const likedBy = c.likedBy?.includes('Moi') ? c.likedBy.filter((u) => u !== 'Moi') : [...(c.likedBy ?? []), 'Moi'];
         change(post, (p) => ({ ...p, comments: p.comments.map((x) => (x.userId === c.userId && x.at === c.at ? { ...x, likedBy } : x)) }));
       },
-      async motivate(_to, _text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true } : n)) })); },
+      async motivate(_to, text, replyTo) { if (replyTo) setModel((m) => ({ ...m, notes: m.notes.map((n) => (n.id === replyTo ? { ...n, answered: true, answer: { text, at: Date.now() } } : n)) })); },
       async askProgram(id, text) { setModel((m) => ({ ...m, programNotes: [{ id: String(Date.now()), from: 'Moi', to: id, text, at: Date.now() }, ...(m.programNotes ?? [])] })); },
       async cheer(id, r) { setModel((m) => ({ ...m, cheered: [...(m.cheered ?? []), `${id}/${r.id}`] })); },
       async uncheer(id, r) { setModel((m) => ({ ...m, cheered: m.cheered?.filter((k) => k !== `${id}/${r.id}`) })); },
@@ -135,7 +141,8 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
         const key = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
         return initial(new Date()).people.filter((p) => p.relation !== 'me' && key(p.name).startsWith(key(q)));
       },
-      async friendsOf(id) { return ['Moi', 'Sam', 'Noa', 'Alix', 'Lou', 'Max'].filter((n) => n !== id); },
+      async invite() { return 'https://muscu-lisa.fr/invitation/exemple'; },
+      async friendsOf(id) { return ['Moi', 'Raph', 'Léa', 'Alice', 'Jessica', 'Basile'].filter((n) => n !== id); },
     };
   }, []);
   return { model, actions };

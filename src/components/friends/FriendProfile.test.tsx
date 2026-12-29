@@ -47,7 +47,7 @@ describe('bouton « + »', () => {
     const actions = { ask: ok(), accept: ok(), remove: ok(), search, friendsOf: async () => [] } as unknown as SocialActions;
     render(<FriendsScreens model={{ ...model, people }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter des amis' }));
-    return { actions, page: screen.getByRole('heading', { name: 'Ajouter des amis' }).parentElement as HTMLElement };
+    return { actions, page: screen.getByRole('heading', { name: 'Ajouter des amis' }).parentElement!.parentElement as HTMLElement };
   };
   const typeIn = (page: HTMLElement, value: string) => fireEvent.change(within(page).getByRole('searchbox', { name: 'Rechercher' }), { target: { value } });
   it('sans rien taper : personne, pas même ceux que l’app connaît', () => {
@@ -96,16 +96,17 @@ describe('bouton « + »', () => {
 });
 
 describe('profil d’un ami', () => {
-  it('la cloche est à côté du nom', () => {
+  it('la cloche est en haut de la page, à côté du menu « … »', () => {
     const a = setup(); openSam();
     const bell = screen.getByRole('switch', { name: 'Notifications des séances de Sam' });
-    expect(bell.parentElement).toContainElement(screen.getByRole('heading', { name: 'Sam' }));
+    expect(bell.parentElement).toContainElement(screen.getByRole('button', { name: 'Plus d’options' }));
     fireEvent.click(bell);
     expect(a.bell).toHaveBeenCalledWith('sam', true);
   });
 
   it('féliciter en un appui, annuler en rappuyant', async () => {
     const a = setup(); openSam();
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
     fireEvent.click(screen.getByRole('button', { name: 'Féliciter pour Squat' }));
     expect(a.cheer).toHaveBeenCalledWith('sam', expect.objectContaining({ id: 's1:Squat' }));
     expect(screen.getByText('✓ Félicité')).toBeInTheDocument();
@@ -120,6 +121,7 @@ describe('profil d’un ami', () => {
   });
   it('envoi raté : on peut réessayer', async () => {
     setup({ cheer: vi.fn(async () => { throw new Error('non'); }) }); openSam();
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
     fireEvent.click(screen.getByRole('button', { name: 'Féliciter pour Squat' }));
     expect(await screen.findByText('Féliciter')).toBeInTheDocument();
   });
@@ -156,7 +158,7 @@ describe('profil d’un ami', () => {
   it('réponse reçue : mon message d’origine est rappelé', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
-    const reply = screen.getByText(/t’a répondu/).closest('.rounded-3xl') as HTMLElement;
+    const reply = screen.getByText(/t’a répondu/).closest('[data-note]') as HTMLElement;
     expect(within(reply).getByText('Ton message sur son programme')).toBeInTheDocument();
     expect(within(reply).getByText(/Combien de repos/)).toBeInTheDocument();
     expect(within(reply).getByText(/Deux minutes/)).toBeInTheDocument();
@@ -217,9 +219,9 @@ describe('profil d’un ami', () => {
   it('notifications : on répond à une question, jamais à des félicitations', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }));
-    const bravo = screen.getByText(/te félicite/).closest('.rounded-3xl') as HTMLElement;
-    expect(within(bravo).queryByRole('button', { name: 'Répondre' })).toBeNull();
-    const ask = screen.getByText(/t’a écrit sur ton programme/).closest('.rounded-3xl') as HTMLElement;
-    expect(within(ask).getByRole('button', { name: 'Répondre' })).toBeInTheDocument();
+    const bravo = screen.getByText(/te félicite/).closest('[data-note]') as HTMLElement;
+    expect(within(bravo).queryByRole('textbox')).toBeNull();
+    const ask = screen.getByText(/t’a écrit sur ton programme/).closest('[data-note]') as HTMLElement;
+    expect(within(ask).getByRole('textbox', { name: 'Répondre à Sam' })).toBeInTheDocument();
   });
 });

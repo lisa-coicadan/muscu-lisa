@@ -115,13 +115,13 @@ describe('réponse reçue', () => {
     ] };
     const query = (table: string) => {
       const q: Record<string, unknown> = { data: rows[table] ?? [], error: null };
-      for (const m of ['select', 'order', 'limit', 'gte', 'maybeSingle']) q[m] = () => q;
+      for (const m of ['select', 'order', 'limit', 'gte', 'maybeSingle', 'eq']) q[m] = () => q;
       return q;
     };
     const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'moi' } } } }) }, from: query, rpc: async () => ({ data: [], error: null }) } as unknown as Client;
     const { notes } = await createSocialService(async () => client).load();
     expect(notes.map((n) => [n.kind, n.text, n.original])).toEqual([
-      ['reply', 'Deux minutes', { text: 'Combien de repos ?', program: true }], ['reply', 'Promis', { text: 'Allez !' }], ['reply', 'Trop vieux', undefined],
+      ['reply', 'Deux minutes', { text: 'Combien de repos ?', at: Date.parse('2026-12-20T10:00:00Z'), program: true }], ['reply', 'Promis', { text: 'Allez !', at: Date.parse('2026-12-20T10:00:00Z') }], ['reply', 'Trop vieux', undefined],
     ]);
   });
 });

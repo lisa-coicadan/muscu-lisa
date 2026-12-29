@@ -14,11 +14,16 @@ describe('réglages de mise en ligne (vercel.json)', () => {
   });
 
   it('renvoie les adresses inconnues vers l\'app, mais pas un fichier manquant', () => {
-    const [{ source, destination }] = config.rewrites;
+    const { source, destination } = config.rewrites.at(-1);
     const matches = (path: string) => new RegExp(`^${source}$`).test(path);
     expect(destination).toBe('/index.html');
     expect(matches('/nimporte-quoi')).toBe(true);
     expect(matches('/assets/index-abc.js')).toBe(false);
+  });
+
+  it('lien d’invitation : la page n’est jamais gardée en cache, et l’app installée depuis ce lien garde le code', () => {
+    expect(config.rewrites[0]).toEqual({ source: '/invitation/:code/app.webmanifest', destination: '/invitation.webmanifest' });
+    expect(config.headers.find((h: { source: string }) => h.source === '/invitation/(.*)')?.headers).toEqual([{ key: 'Cache-Control', value: 'no-cache' }]);
   });
 
   it('installe exactement les versions verrouillées, avec Node 24', () => {

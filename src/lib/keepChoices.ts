@@ -3,7 +3,7 @@ import type { AppData } from './types';
 
 /** Choix de la personne, gardés aussi quand un fichier de sauvegarde plus ancien remplace les données. */
 export const PERSONAL_CHOICES = ['muscleChoices', 'profileIcon', 'profileColor', 'profilePins', 'gender', 'rpeLevel',
-  'forceRestDuration', 'autoRest', 'timerCorner'] as const;
+  'forceRestDuration', 'autoRest', 'timerCorner', 'hidePlanned'] as const;
 
 /** Réglages que l'app ne retire jamais en silence : absents du compte ou du téléphone, ils y ont été perdus, pas supprimés.
  *  Un retrait voulu s'enregistre (icône '', sexe null, méthodes et deload {}) au lieu d'effacer le champ. */

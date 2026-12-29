@@ -38,7 +38,9 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const service = useMemo(() => (given !== undefined ? given : defaultService()), [given, visit]);
   const unsorted = useMemo(() => (account.onSpecify ? sessionsToSort(data.sessions, data.workoutTypes).filter((i) => i.missing.length).map((i) => i.base) : []),
     [account.onSpecify, data.sessions, data.workoutTypes]);
-  const accountProps = { ...account, unsorted, onAccountClosed: () => setVisit((v) => v + 1) };
+  const save = account.myAvatar?.onChange;
+  const planned = save && { hidden: !!data.hidePlanned, onChange: (hidePlanned: boolean) => save({ hidePlanned }) };
+  const accountProps = { ...account, unsorted, planned, onAccountClosed: () => setVisit((v) => v + 1) };
   // Où se connecter : « Réglages » dans l'onglet Moi, « Mon compte » sinon.
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
@@ -114,7 +116,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
       if (live) await refresh();
     })().catch(() => { if (live && !readCache()) setState('error'); });
     return () => { live = false; };
-  }, [service, refresh, pins, data.sessions, data.cardioSessions, data.profileIcon, data.profileColor]);
+  }, [service, refresh, pins, data.sessions, data.cardioSessions, data.profileIcon, data.profileColor, data.plannedSessions, data.hidePlanned]);
 
   const actions = useMemo<SocialActions | null>(() => {
     if (!service) return null;
@@ -126,7 +128,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
     };
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
-      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), askProgram: a.askProgram && then(a.askProgram), cheer: a.cheer && then(a.cheer), uncheer: a.uncheer && then(a.uncheer), compare: a.compare, friendsOf: a.friendsOf, search: a.search, bell: a.bell && then(a.bell), 
+      comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), askProgram: a.askProgram && then(a.askProgram), cheer: a.cheer && then(a.cheer), uncheer: a.uncheer && then(a.uncheer), compare: a.compare, friendsOf: a.friendsOf, postsOf: a.postsOf, invite: a.invite, search: a.search, bell: a.bell && then(a.bell), 
       notifPref: a.notifPref && (async (kind, on) => {
         prefWrites.current++;
         try { await a.notifPref!(kind, on); } finally { prefWrites.current++; }

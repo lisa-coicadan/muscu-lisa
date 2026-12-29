@@ -2,13 +2,14 @@ import { memo } from 'react';
 import { BODY } from '@/lib/bodyPaths';
 import type { Muscle } from '@/lib/muscles';
 
-// Face et dos. `fill` donne la couleur d'un muscle travaillé ; sans `onSelect`, rien n'est touchable.
-const BodyMap = ({ female, fill, selected, onSelect, height = 'h-[21rem]' }: {
+// Face et dos (ou un seul côté avec `only`, sans légende). `fill` donne la couleur d'un muscle travaillé ; sans `onSelect`, rien n'est touchable.
+const BodyMap = ({ female, fill, selected, onSelect, height = 'h-[21rem]', only }: {
+  only?: 'front' | 'back';
   height?: string;
   female: boolean; fill: (m: Muscle) => string | undefined; selected?: Muscle; onSelect?: (m: Muscle) => void;
 }) => (
-  <div role="img" aria-label="Corps de face et de dos" className="flex gap-2">
-    {(['front', 'back'] as const).map(side => {
+  <div role="img" aria-label={only ? (only === 'front' ? 'Corps de face' : 'Corps de dos') : 'Corps de face et de dos'} className="flex gap-2">
+    {(only ? [only] : ['front', 'back'] as const).map(side => {
       const view = BODY[female ? 'female' : 'male'][side];
       return (
         <figure key={side} className="m-0 flex-1 text-center">
@@ -25,7 +26,7 @@ const BodyMap = ({ female, fill, selected, onSelect, height = 'h-[21rem]' }: {
               </g>
             ))}
           </svg>
-          <figcaption className="text-[11px] text-muted-foreground">{side === 'front' ? 'Face' : 'Dos'}</figcaption>
+          {!only && <figcaption className="text-[11px] text-muted-foreground">{side === 'front' ? 'Face' : 'Dos'}</figcaption>}
         </figure>
       );
     })}

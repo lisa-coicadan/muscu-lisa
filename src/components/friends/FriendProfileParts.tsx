@@ -1,32 +1,75 @@
 // Morceaux du profil d'un ami : derniers records, muscles, programme et « Qui est le plus fort ? ».
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import BodyMap from '@/components/stats/BodyMap';
 import { postAge } from '@/lib/friends';
 import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
-import type { FriendProgram, FriendRecord, Lift, ProgramExercise, ProgramNote } from '@/lib/social/model';
+import type { FriendProgram, FriendRecord, Lift, Pin, Post, ProgramExercise, ProgramNote } from '@/lib/social/model';
+import { byMonth, shortLine } from '@/lib/social/board';
+import { BTN_GREY, CARD as card, SessionTile, TILE } from './FriendCards';
 import { duel, type Side } from '@/lib/social/profile';
 
-const card = 'rounded-3xl bg-card border border-border/60';
 const small = 'text-[13px] text-muted-foreground';
 
 export const Records = ({ records, cheered, onCheer }: { records: FriendRecord[]; cheered: (r: FriendRecord) => boolean; onCheer?: (r: FriendRecord) => void }) => (
-  <div className={`${card} divide-y divide-border/60 px-4`}>
+  <div className={`${card} divide-y divide-[#26262f] px-4`}>
     {records.map((r) => (
       <div key={r.id} className="flex items-center gap-2 py-2.5">
         <div className="min-w-0 flex-1">
           <span className={`block ${small}`}>{r.name} · {postAge(r.date)}</span>
-          <b className="block text-success">{r.line}</b>
+          <b className="block font-mono font-semibold tabular-nums text-success">{shortLine(r.line)}</b>
         </div>
         {/* Un second appui annule. */}
         {onCheer && (
           <button type="button" aria-pressed={cheered(r)} aria-label={`Féliciter pour ${r.name}`} onClick={() => onCheer(r)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition-transform active:scale-[0.97] ${cheered(r) ? 'text-success' : 'bg-accent-blue/15 text-accent-blue'}`}>{cheered(r) ? '✓ Félicité' : 'Féliciter'}</button>
+            className={`min-h-11 shrink-0 rounded-[14px] px-3.5 text-sm font-semibold transition-transform active:scale-[0.97] ${cheered(r) ? 'bg-success/15 text-success' : 'bg-[#26262d] text-foreground'}`}>{cheered(r) ? '✓ Félicité' : 'Féliciter'}</button>
         )}
       </div>
     ))}
   </div>
 );
+
+/** Trois tuiles : ce qui est mesuré en petit, la valeur en grand, le détail dessous. */
+export const PinTiles = ({ pins }: { pins: Pin[] }) => (
+  <div className="grid grid-cols-3 gap-2">
+    {pins.map(([title, value, record]) => {
+      const parts = value.split(' · ');
+      return (
+        <div key={title} className={`min-w-0 break-words rounded-2xl p-3 ${TILE}`}>
+          <span className="block text-xs leading-snug text-muted-foreground">{title}</span>
+          <b className={`mt-1 block font-mono text-[15px] font-semibold leading-snug tabular-nums ${record ? 'text-success' : 'text-foreground'}`}>{parts[parts.length - 1]}</b>
+          {parts.length > 1 && <span className="mt-0.5 block text-xs leading-snug text-foreground">{parts.slice(0, -1).join(' · ')}</span>}
+        </div>
+      );
+    })}
+  </div>
+);
+
+/** Toutes les séances, trois par ligne, mois par mois : la suite arrive toute seule en descendant. */
+export const FriendSessions = ({ posts, more, loaded, failed, onMore, onOpen }: { posts: Post[]; more: boolean; /** Combien ont déjà été lues : relance la surveillance du bas de page. */ loaded: number; failed?: boolean; onMore: () => void; onOpen: (p: Post) => void }) => {
+  const end = useRef<HTMLDivElement>(null);
+  const next = useRef(onMore);
+  next.current = onMore;
+  useEffect(() => {
+    if (!more || failed || !loaded || !end.current || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) next.current(); }, { rootMargin: '600px' });
+    watch.observe(end.current);
+    return () => watch.disconnect();
+  }, [more, failed, loaded]);
+  return (
+    <>
+      {!posts.length && !more && <p className={`text-center ${small}`}>Pas encore de séance partagée.</p>}
+      {byMonth(posts).map(([label, list]) => (
+        <section key={label} className="mb-5">
+          <h2 className="mb-2 text-[15px] font-semibold text-muted-foreground">{label}</h2>
+          <div className="grid grid-cols-3 gap-1.5">{list.map((p) => <SessionTile key={p.id} post={p} onOpen={() => onOpen(p)} />)}</div>
+        </section>
+      ))}
+      {failed && <button type="button" onClick={onMore} className={`${BTN_GREY} w-full`}>La suite n’a pas chargé. Réessayer</button>}
+      <div ref={end} />
+    </>
+  );
+};
 
 export const MonthBody = ({ muscles, female }: { muscles: Record<string, number>; female?: boolean }) => {
   const order = Object.entries(muscles).sort((a, b) => b[1] - a[1]);
@@ -65,7 +108,7 @@ const programBlocks = (exercises: ProgramExercise[]) => exercises.reduce<Program
 export const ProgramSessions = ({ program }: { program: FriendProgram }) => {
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <div className={`${card} divide-y divide-border/60`}>
+    <div className={`${card} divide-y divide-[#26262f]`}>
       {program.sessions.map((s, i) => {
         const blocks = programBlocks(s.exercises);
         return (
@@ -100,7 +143,7 @@ const Message = ({ who, text, at }: { who: string; text: string; at: number }) =
 export const ProgramTalk = ({ notes, nameOf }: { notes: ProgramNote[]; nameOf: (id: string) => string }) => (
   <div className="mt-4 space-y-2">
     {notes.map((n) => (
-      <div key={n.id} className={`${card} divide-y divide-border/60 px-4`}>
+      <div key={n.id} className={`${card} divide-y divide-[#26262f] px-4`}>
         <Message who={nameOf(n.from)} text={n.text} at={n.at} />
         {n.reply && <Message who={nameOf(n.to)} text={n.reply.text} at={n.reply.at} />}
       </div>
@@ -156,12 +199,12 @@ export const Duel = ({ female, mine, theirs, name, me, them, compare, specify = 
         <div className="flex justify-between">
           {[[me, 'Toi'], [them, name]].map(([icon, n], i) => <span key={i} className="flex min-w-[52px] flex-col items-center gap-1">{icon}<b className="text-sm text-foreground">{n}</b></span>)}
         </div>
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-[#26262f]">
           {score('À la charge', 'le plus de kilos', 'load')}
           {rows.some((r) => r.fair) && score('À gabarit égal', 'selon le genre et le poids', 'fair')}
         </div>
       </div>
-      <ul className={`${card} mt-3 divide-y divide-border/60 px-4`}>
+      <ul className={`${card} mt-3 divide-y divide-[#26262f] px-4`}>
         {rows.map((r) => {
           // L'avance du plus fort à gabarit égal, en %.
           const under = (who: Side) => (r.fair === who ? ahead(r.gap!) : r.fair === 'same' ? 'Égalité' : '');

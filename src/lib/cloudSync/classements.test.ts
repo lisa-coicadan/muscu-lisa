@@ -168,7 +168,7 @@ describe('autres réglages : jamais perdus', () => {
     gender: 'F', rpeLevel: 'all', forceRestDuration: 180, autoRest: false, timerCorner: 'top-left', profilePins: ['Total SBD'],
     weeklyGoalHistory: [{ from: '', goal: 5 }], experienceMode: 'simple', deload: { lastDeloadCompletedAt: '2026-12-01' },
     methodsBackup: { ex1: { type: '531', trainingMax: 80, currentCycle: 1, currentWeek: 2 } },
-    profileIcon: 'bot', profileColor: 'cyan', muscleChoices: { match: AUCUN },
+    profileIcon: 'bot', profileColor: 'cyan', muscleChoices: { match: AUCUN }, hidePlanned: true,
   };
   it('la liste testée est celle des réglages protégés', () => {
     expect(Object.keys(REGLAGES).sort()).toEqual([...NEVER_REMOVED].sort());
