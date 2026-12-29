@@ -61,9 +61,9 @@ describe('aides de formulaire', () => {
     expect(validateSignup({ ...form, pseudo: ' alice.moreau ' })).toEqual({});
     expect(validateSignup(form, 'alice moreau')).toEqual({});
   });
-  it('texte de consentement : celui de Lisa, mot pour mot, en version v4', () => {
-    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail et mon pseudo. Mes amis pourront voir mes séances.');
-    expect(CONSENT_VERSION).toBe('2026-12-v4');
+  it('texte de consentement : celui de Lisa, mot pour mot, en version v5', () => {
+    expect(CONSENT_TEXT).toBe('J\'accepte les conditions générales d\'utilisation.');
+    expect(CONSENT_VERSION).toBe('2026-12-v5');
   });
   it('messages fixés par la maquette', () => {
     expect(validateSignup({ email: 'a@b.fr', password: '123456', pseudo: 'L', consent: true }).password).toBe('8 caractères minimum (il en manque 2).');

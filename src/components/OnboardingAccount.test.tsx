@@ -64,7 +64,10 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     await screen.findByText('Crée ton compte');
     typeIn('Adresse e-mail', 'lea@exemple.fr');
     fireEvent.click(screen.getByText('En savoir plus'));
+    expect(screen.getByText('J\'accepte les conditions générales d\'utilisation.')).toBeTruthy();
     expect(await screen.findByText('Tes données, en bref')).toBeTruthy();
+    expect(screen.getByText('Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.')).toBeTruthy();
+    expect(screen.getByText('Tes amis peuvent voir tes séances.')).toBeTruthy();
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('lea@exemple.fr');
   });
 

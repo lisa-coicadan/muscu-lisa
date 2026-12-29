@@ -170,14 +170,17 @@ describe('parcours de compte', () => {
     render(<FriendsTab data={dataWith(2)} service={fakeService({ pseudoAvailable })} />);
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
-    expect(screen.getByText(/^3 à 30 caractères/)).toBeInTheDocument();
+    expect(screen.queryByText(/^3 à 30 caractères/)).toBeNull();
     type(/^Pseudo/, 'Al');
+    expect(screen.getByText(/^3 à 30 caractères/)).toBeInTheDocument();
     expect((screen.getByLabelText(/^Pseudo/) as HTMLInputElement).value).toBe('al');
     expect(screen.getByText('3 caractères minimum.')).toBeInTheDocument();
     type(/^Pseudo/, 'Alice');
     expect(await screen.findByText('Ce pseudo est déjà pris. Choisis-en un autre.')).toBeInTheDocument();
+    expect(screen.queryByText(/^3 à 30 caractères/)).toBeNull();
     type(/^Pseudo/, 'alice.m');
     expect(await screen.findByText('Disponible')).toBeInTheDocument();
+    expect(screen.queryByText(/^3 à 30 caractères/)).toBeNull();
     type(/^Pseudo/, 'panne');
     await waitFor(() => expect(pseudoAvailable).toHaveBeenCalledWith('panne'));
     expect(screen.queryByText('Disponible')).toBeNull();

@@ -105,10 +105,16 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl">
       <SheetHeader>
-        <SheetTitle>Tes données, en bref</SheetTitle>
+        <SheetTitle>Conditions générales d’utilisation</SheetTitle>
         <SheetDescription className="sr-only">Ce qui est enregistré, où, et pour combien de temps.</SheetDescription>
       </SheetHeader>
-      <ul className="text-sm text-foreground/90 leading-relaxed mt-3 space-y-3">
+      <h3 className="mt-4 text-sm font-bold text-foreground">En créant ton compte, tu acceptes</h3>
+      <ul className="text-sm text-foreground/90 leading-relaxed mt-2 list-disc pl-5 space-y-1">
+        <li>Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.</li>
+        <li>Tes amis peuvent voir tes séances.</li>
+      </ul>
+      <h3 className="mt-4 text-sm font-bold text-foreground">Tes données, en bref</h3>
+      <ul className="text-sm text-foreground/90 leading-relaxed mt-2 space-y-3">
         <li><b>Qui voit quoi :</b> Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées.</li>
         <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
         <li><b>Où :</b> serveurs en Europe.</li>

@@ -4,7 +4,7 @@ import { PSEUDO_RULES, pseudoProblem } from '@/lib/pseudo';
 
 export const PSEUDO_TAKEN = 'Ce pseudo est déjà pris. Choisis-en un autre.';
 
-/** Sous le champ du pseudo : les règles, puis pendant la frappe ce qui ne va pas, « déjà pris » ou « disponible ». */
+/** Sous le champ du pseudo, pendant la frappe : ce qui ne va pas suivi des règles, « déjà pris » ou « disponible ». Rien sinon. */
 const PseudoHint = ({ pseudo, kept, check, error }: {
   pseudo: string;
   /** Pseudo déjà enregistré sur ce compte : toujours accepté. */
@@ -33,7 +33,7 @@ const PseudoHint = ({ pseudo, kept, check, error }: {
         {!error && !problem && free === false && <p className="mb-1 text-warning">{PSEUDO_TAKEN}</p>}
         {!error && !problem && free && <p className="mb-1 text-success"><Check size={14} className="-mt-0.5 mr-1 inline" />Disponible</p>}
       </div>
-      <p className="text-muted-foreground">{PSEUDO_RULES}</p>
+      {problem && <p className="text-muted-foreground">{PSEUDO_RULES}</p>}
     </div>
   );
 };
