@@ -87,6 +87,7 @@ describe('parcours de compte', () => {
     expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('marie.dupont');
     type(/Mot de passe/, 'motdepasse1');
     expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText(/tu confirmes avoir 15 ans ou plus/)).toBeInTheDocument();
     click('Recevoir mon code');
     expect(await screen.findAllByText('Coche la case pour continuer.')).toHaveLength(1);
     expect(svc.signUp).not.toHaveBeenCalled();

@@ -63,8 +63,10 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     mount(fake());
     await screen.findByText('Crée ton compte');
     typeIn('Adresse e-mail', 'lea@exemple.fr');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1); // une seule case
     fireEvent.click(screen.getByText('En savoir plus'));
-    expect(screen.getByText('J\'accepte les conditions générales d\'utilisation.')).toBeTruthy();
+    expect(screen.getByText('J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.')).toBeTruthy();
+    expect(screen.getByText(/tu confirmes avoir 15 ans ou plus/)).toBeTruthy();
     expect(await screen.findByText('Tes données, en bref')).toBeTruthy();
     expect(screen.getByText('Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.')).toBeTruthy();
     expect(screen.getByText('Tes amis peuvent voir tes séances.')).toBeTruthy();
