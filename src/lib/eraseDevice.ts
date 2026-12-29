@@ -6,7 +6,8 @@ const PERSONAL_KEYS = [
   'fitness-tracker-data-backup', 'fitness-tracker-before-account',
   // Amis : fil et messages gardés pour l'affichage, épingles, choix et refus des notifications, envois en attente.
   'friends-cache', 'friends-pins', 'friends-seen', 'friends-publish-pending', 'notif-prefs', 'notif-optout',
-  'invitation', 'invitation-faite',
+  // « invitation-faite » reste : l'icône installée depuis un lien rouvre toujours ce lien, il ne doit pas resservir.
+  'invitation',
   // Chrono automatique : la personne suivante part du sien.
   'fitness-tracker-auto-rest',
 ];

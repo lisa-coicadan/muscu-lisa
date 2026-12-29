@@ -17,7 +17,7 @@ import { Duel, FriendSessions, MonthBody, PinTiles, ProgramSessions, ProgramTalk
 import {
   Accept, BTN_GREY, BTN_PINK, Bubble, CARD, MonthRace, Nudge, PostFacts, ReplyForm, SQUARE, SessionPanel, TILE, Tip, Together, WeekBoard, placeColor, type BoardRow,
 } from './FriendCards';
-import { byDay, groupLikes, nameList, shortLine, type GroupedNote } from '@/lib/social/board';
+import { byDay, groupLikes, mergePosts, nameList, shortLine, type GroupedNote } from '@/lib/social/board';
 import { INVITE_MESSAGE } from '@/lib/invite';
 import { duel, toSpecify } from '@/lib/social/profile';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
@@ -327,7 +327,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   // Félicitations affichées tout de suite, retirées si l'envoi échoue.
   const [cheeredNow, setCheeredNow] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState('');
-  const [tab, setTab] = useState<'Séances' | 'Records' | 'Muscles'>('Séances');
+  const [tabs, setTabs] = useState<Record<string, 'Séances' | 'Records' | 'Muscles'>>({});
   const [menu, setMenu] = useState(false);
   const [removing, setRemoving] = useState<Person | null>(null);
   // Séances du fil dont le champ de commentaire est ouvert.
@@ -380,22 +380,36 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const visited = [...stack].reverse().find((v): v is Extract<View, { name: 'profile' }> => v.name === 'profile')?.who;
   const isFriend = !!visited && model.people.some((p) => p.id === visited && p.relation === 'friend');
   const loading = useRef(new Set<string>());
-  const loadOlder = useCallback(async (who: string, have: Post[]) => {
+  // Reprend quelques séances déjà lues : une séance publiée ou retirée entre deux lectures n'en fait sauter aucune.
+  const loadOlder = useCallback(async (who: string, count: number, restart?: boolean) => {
     if (!postsOf || loading.current.has(who)) return;
     loading.current.add(who);
     try {
-      const page = await withTimeout(postsOf(who, have.length, HISTORY_PAGE));
-      setOlder((o) => ({ ...o, [who]: { posts: [...have, ...page], done: page.length < HISTORY_PAGE } }));
-    } catch { setOlder((o) => ({ ...o, [who]: { posts: have, failed: true } })); }
+      const page = await withTimeout(postsOf(who, Math.max(0, count - 3), HISTORY_PAGE));
+      setOlder((o) => {
+        const now = restart ? undefined : o[who];
+        const done = page.length < HISTORY_PAGE;
+        // Première page relue en revenant sur le profil : elle rafraîchit, la fin de liste déjà connue reste vraie.
+        return { ...o, [who]: count ? { posts: mergePosts(page, now?.posts), done } : { posts: mergePosts(now?.posts, page), done: done || !!now?.done } };
+      });
+    } catch { setOlder((o) => ({ ...o, [who]: { posts: o[who]?.posts ?? [], done: o[who]?.done, failed: true } })); }
     loading.current.delete(who);
   }, [postsOf]);
-  useEffect(() => { setTab('Séances'); setMenu(false); if (visited && isFriend) void loadOlder(visited, []); }, [visited, isFriend, loadOlder]);
+  const before = useRef<string>();
+  useEffect(() => {
+    // Revenir d'un autre profil : la liste et l'onglet sont restés là où on les a laissés.
+    const arriving = !before.current;
+    before.current = visited;
+    setMenu(false);
+    if (arriving) setTabs({});
+    if (visited && isFriend) void loadOlder(visited, 0, arriving);
+  }, [visited, isFriend, loadOlder]);
   // Une séance ancienne n'est pas dans la lecture habituelle : on la relit après un j'aime ou un commentaire.
   const syncOlder = async (post: Post) => {
-    const have = older[post.userId]?.posts;
-    if (!postsOf || !have || model.posts.some((p) => postKey(p) === postKey(post))) return;
-    const posts = await withTimeout(postsOf(post.userId, 0, have.length)).catch(() => null);
-    if (posts) setOlder((o) => ({ ...o, [post.userId]: { ...o[post.userId], posts } }));
+    const at = older[post.userId]?.posts.findIndex((p) => postKey(p) === postKey(post)) ?? -1;
+    if (!postsOf || at < 0 || model.posts.some((p) => postKey(p) === postKey(post))) return;
+    const page = await withTimeout(postsOf(post.userId, Math.max(0, at - 3), 7)).catch(() => null);
+    if (page) setOlder((o) => ({ ...o, [post.userId]: { ...o[post.userId], posts: mergePosts(o[post.userId]?.posts, page) } }));
   };
   const findPost = (key: string) => model.posts.find((p) => postKey(p) === key) ?? Object.values(older).flatMap((o) => o.posts).find((p) => postKey(p) === key);
   const viewing = view?.name === 'friendsOf' ? view.who : undefined;
@@ -957,6 +971,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const goal = friend && stats ? monthProgress(stats) : null;
         const known = model.posts.filter((p) => p.userId === who.id);
         const past = older[who.id];
+        const tab = tabs[who.id] ?? 'Séances';
         const keys = new Set(known.map(postKey));
         return (
           <>
@@ -990,13 +1005,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                 </div>
                 <div role="tablist" aria-label={`Profil de ${who.name}`} className="mt-4 flex">
                   {(['Séances', 'Records', 'Muscles'] as const).map((t) => (
-                    <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-12 flex-1 border-b-2 text-[15px] font-semibold ${tab === t ? 'border-foreground text-foreground' : 'border-[#2a2a33] text-muted-foreground'}`}>{t}</button>
+                    <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTabs((all) => ({ ...all, [who.id]: t }))} className={`min-h-12 flex-1 border-b-2 text-[15px] font-semibold ${tab === t ? 'border-foreground text-foreground' : 'border-[#2a2a33] text-muted-foreground'}`}>{t}</button>
                   ))}
                 </div>
                 <div role="tabpanel" aria-label={tab} className="mt-4">
                   {tab === 'Séances' && (
                     <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)))]} more={!!postsOf && !past?.done} failed={past?.failed}
-                      onMore={() => { void loadOlder(who.id, past?.posts ?? []); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
+                      onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
                   )}
                   {tab === 'Records' && (
                     <>
@@ -1200,7 +1215,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               <>
                 <h2 className="mb-2 mt-6 px-1 text-sm font-semibold text-muted-foreground">Ce que tes amis voient</h2>
                 <div className={`${CARD} flex min-h-14 items-center gap-3 px-4 py-2.5`}>
-                  <span className="flex-1"><b className="block text-foreground">Mes séances prévues</b><span className={`block ${small}`}>Seulement le jour, et muscu ou cardio</span></span>
+                  <span className="flex-1"><b className="block text-foreground">Mes séances prévues</b><span className={`block ${small}`}>Le jour et le type : muscu, course, vélo…</span></span>
                   {toggle('Mes séances prévues', !planned.hidden, () => planned.onChange(!planned.hidden))}
                 </div>
               </>

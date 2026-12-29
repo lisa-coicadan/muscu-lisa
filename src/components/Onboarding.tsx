@@ -243,9 +243,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
     readInviter(waiting.code).then((who) => { if (!who) closeInvite(); else if (live) setInviter(who); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  const enter = (next: Parameters<typeof setStep>[0]) => { if (inviter) agreeToInvite(); setStep(next); };
+  // Créer un compte ici vaut accord ; avec un compte existant, l'app demande une fois ouverte (InvitePrompt).
+  const create = (next: Parameters<typeof setStep>[0]) => { if (inviter) agreeToInvite(); setStep(next); };
   const afterAccount = (pseudo?: string) => {
-    void acceptInvite().catch(() => {}); // raté : réessayé une fois l'app ouverte (InvitePrompt)
+    if (pendingInvite()?.agreed) void acceptInvite().catch(() => {}); // raté : réessayé une fois l'app ouverte (InvitePrompt)
     setFirstName(firstNameOf(pseudo));
     setStep(imported ? 'pret' : 'profil');
   };
@@ -280,10 +281,10 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           </div>
         )}
         <div className="relative w-full max-w-xs space-y-3">
-          <button className={primaryBtn} onClick={() => enter(prominent ? 'sauvegarde' : 'notes')}>
+          <button className={primaryBtn} onClick={() => create(prominent ? 'sauvegarde' : 'notes')}>
             {cloud ? 'Créer un compte' : 'Commencer'}
           </button>
-          {cloud && <button className={secondaryBtn} onClick={() => enter('login')}>Se connecter</button>}
+          {cloud && <button className={secondaryBtn} onClick={() => setStep('login')}>Se connecter</button>}
           {DEMO_BUTTON_ENABLED && onDemoRequest && (
             <div className="text-center">
               <button className={smallLink} onClick={() => setStep('demo')}>Voir une démo</button>

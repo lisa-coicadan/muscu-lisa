@@ -116,3 +116,7 @@ export function nameList(names: string[]): string {
   if (names.length === 3) return `${names[0]}, ${names[1]} et ${names[2]}`;
   return `${names[0]}, ${names[1]} et ${names.length - 2} autres`;
 }
+
+/** Réunit deux lectures des séances d'une personne, sans double : la seconde l'emporte. */
+export const mergePosts = (a: Post[] = [], b: Post[] = []): Post[] =>
+  [...new Map([...a, ...b].map((p) => [`${p.userId}/${p.id}`, p])).values()].sort((x, y) => y.date.localeCompare(x.date) || (x.id < y.id ? -1 : 1));

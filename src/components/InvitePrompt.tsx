@@ -14,14 +14,14 @@ const InvitePrompt = ({ recheck }: { recheck?: unknown }) => {
     const waiting = pendingInvite();
     if (!waiting || !hasStoredAccountSession()) return;
     if (waiting.agreed) void acceptInvite().catch(() => {}); // sans réseau : au prochain changement d'onglet
-    else readInviter(waiting.code).then((who) => { if (!who) closeInvite(); else if (live) setFrom(who); }).catch(() => {});
+    else readInviter(waiting.code).then((who) => { if (!who) closeInvite(); else if (live) { setFrom(who); setState('ask'); } }).catch(() => {});
     return () => { live = false; };
   }, [recheck]);
   if (!from) return null;
   const refuse = () => { closeInvite(); setFrom(null); };
   const accept = async () => {
     setState('busy');
-    try { await acceptInvite(); setFrom(null); } catch { setState('failed'); }
+    try { await acceptInvite(); if (pendingInvite()) setState('failed'); else setFrom(null); } catch { setState('failed'); }
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 animate-fade-in">

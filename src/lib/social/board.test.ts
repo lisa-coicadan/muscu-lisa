@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestLine, bodySide, byDay, byMonth, groupLikes, nameList, recordOf, shortLine, weekCells } from './board';
+import { bestLine, bodySide, byDay, byMonth, groupLikes, nameList, recordOf, shortLine, weekCells, mergePosts } from './board';
 import type { Note, Post } from './model';
 
 const now = new Date(2026, 11, 24, 15, 0); // jeudi
@@ -74,4 +74,11 @@ it('séances par mois, la plus récente d’abord, l’année seulement si elle 
   const p = (id: string, date: string): Post => ({ userId: 'a', id, date, data: { kind: 'm', title: '' }, likedBy: [], comments: [] });
   expect(byMonth([p('1', '2025-12-30'), p('2', '2026-12-01'), p('3', '2026-12-20')], now).map(([l, x]) => [l, x.map((y) => y.id)]))
     .toEqual([['Décembre', ['3', '2']], ['Décembre 2025', ['1']]]);
+});
+
+it('deux lectures des séances se réunissent sans double, la seconde l’emporte', () => {
+  const p = (id: string, date: string, likes: string[] = []) => ({ userId: 'a', id, date, likedBy: likes }) as unknown as Parameters<typeof mergePosts>[0][number];
+  const all = mergePosts([p('2', '2026-12-02'), p('1', '2026-12-01')], [p('3', '2026-12-03'), p('2', '2026-12-02', ['moi'])]);
+  expect(all.map((x) => x.id)).toEqual(['3', '2', '1']);
+  expect(all[1].likedBy).toEqual(['moi']);
 });

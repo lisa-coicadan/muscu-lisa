@@ -57,7 +57,7 @@ describe('superset : un seul exercice à l’écran', () => {
   it('fil d’amis : les deux noms en titre, sans contour rose', () => {
     render(<FriendsDemo />);
     fireEvent.click(screen.getAllByText('Full body')[0]);
-    const card = screen.getByText('Superset').closest('.bg-card') as HTMLElement;
+    const card = screen.getByText('Superset').closest('[class*="bg-[#17171d]"]') as HTMLElement;
     expect(card).toHaveTextContent(/^Élévations latérales \+ TricepsSuperset3 × 15 reps à 10 kgHaltères3 × 12 reps à 25 kgPoulie$/);
     expect(card.className).not.toMatch(/primary/);
   });
