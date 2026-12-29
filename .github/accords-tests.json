@@ -66,5 +66,32 @@
         "detail": "3 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui",
+    "points": [
+      {
+        "id": "d40481d08f8d",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — niveau et record de France > reste court : niveau, pourcentage en vert, record, puis détenteur et année à la ligne",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "6e509160a675",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — niveau au poids du corps > affiche Novice pour une traction sans lest, avec le record de France",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "48bdac838b41",
+        "kind": "retiré",
+        "file": "src/lib/strengthStandards.test.ts",
+        "name": "getLevel / getLevelMessage > assisté = Débutant, poids du corps = Novice, aux tractions, dips et muscle-up",
+        "detail": "2 vérifications en moins"
+      }
+    ]
   }
 ]
