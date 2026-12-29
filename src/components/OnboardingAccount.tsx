@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Cloud } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { CONSENT_TEXT, TERMS_NOTE, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, TEAM_SEES, TERMS_NOTE, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
 
 // Écrans de compte du premier démarrage, fidèles à la maquette docs/maquettes/parcours-modele-1-v2.html
 // (écrans « Compte », « Code », « Connexion », « Mot de passe oublié », « Nouveau mot de passe », « En savoir plus »).
@@ -116,7 +116,7 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
       </ul>
       <h3 className="mt-4 text-sm font-bold text-foreground">Tes données, en bref</h3>
       <ul className="text-sm text-foreground/90 leading-relaxed mt-2 space-y-3">
-        <li><b>Qui voit quoi :</b> L’équipe de l’app voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées.</li>
+        <li><b>Qui voit quoi :</b> {TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.</li>
         <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
         <li><b>Où :</b> serveurs en Europe.</li>
         <li><b>Combien de temps :</b> jusqu’à la suppression de ton compte.</li>

@@ -27,6 +27,7 @@ import {
   OTHER_ACCOUNT,
   CONSENT_TEXT, TERMS_NOTE, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
+  TEAM_SEES,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -725,8 +726,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>
               <p className="text-muted-foreground">{friendsEnabled()
-                ? 'L’équipe de l’app voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.'
-                : 'L’équipe de l’app voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées. Plus tard, tes amis pourront voir tes séances.'}</p></div>
+                ? `${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`
+                : `${TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées. Plus tard, tes amis pourront voir tes séances.`}</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={Check} />

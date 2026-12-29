@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsTab from './AccountFlow';
-import { CONSENT_TEXT, type CloudAccountService } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, TEAM_SEES, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
 
 const okSync = (n: number) => ({
@@ -102,7 +102,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
     // Le compte fait foi et la suppression existe : plus de texte dépassé.
     expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
-    expect(screen.getByText('L’équipe de l’app voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.')).toBeInTheDocument();
+    expect(screen.getByText(`${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`)).toBeInTheDocument();
     expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');

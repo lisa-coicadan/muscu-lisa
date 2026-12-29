@@ -2,7 +2,7 @@ import { getSharedAccountService, hasStoredAccountSession } from './cloudSync/sh
 import type { UsageEvent } from './cloudSync/account';
 
 // Journal d'usage : quels écrans et quelles fonctions sont utilisés, pour que Lisa repère les habitudes
-// et améliore l'appli (texte « Données personnelles » : « des logs d'utilisation »).
+// et améliore l'appli (texte « Données personnelles » : TEAM_SEES dans cloudSync/account.ts).
 // Jamais de contenu de séance : un nom court et, au plus, un détail court (ex. le nom de l'onglet).
 // Sans compte, en mode démo ou hors réseau : rien n'est envoyé, et un échec ne gêne jamais l'app.
 

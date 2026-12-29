@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_APP_DATA } from '../types';
-import { CONSENT_TEXT, TERMS_NOTE, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
+import { CONSENT_TEXT, TERMS_NOTE, TEAM_SEES, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
 import { cloudAccountsAvailable } from './client';
 
 const NOW = new Date('2026-12-03T10:00:00.000Z');
@@ -65,6 +65,11 @@ describe('aides de formulaire', () => {
     expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.');
     expect(TERMS_NOTE).toBe('En créant ton compte, tu acceptes les conditions d\'utilisation et tu confirmes avoir 15 ans ou plus.');
     expect(CONSENT_VERSION).toBe('2026-12-v6');
+  });
+  it('ce que l’équipe voit : le journal d’activité est dit clairement (dates, heures, 90 jours), sans les valeurs', () => {
+    expect(TEAM_SEES).toMatch(/le nombre et les dates de tes séances/);
+    expect(TEAM_SEES).toMatch(/journal de ce que tu fais dans l’app, avec la date et l’heure, sur 90 jours/);
+    expect(TEAM_SEES).toMatch(/jamais le poids lui-même/);
   });
   it('messages fixés par la maquette', () => {
     expect(validateSignup({ email: 'a@b.fr', password: '123456', pseudo: 'L', consent: true }).password).toBe('8 caractères minimum (il en manque 2).');

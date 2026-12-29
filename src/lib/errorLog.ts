@@ -2,7 +2,7 @@ import { getSharedAccountService, hasStoredAccountSession } from './cloudSync/sh
 import type { ErrorReport } from './cloudSync/account';
 
 // Journal des erreurs : quand l'app plante chez quelqu'un qui a un compte, le message technique
-// part dans la base pour que Lisa puisse l'aider (texte « Données personnelles » : « des logs d'utilisation »).
+// part dans la base pour que Lisa puisse l'aider (texte « Données personnelles » : TEAM_SEES dans cloudSync/account.ts).
 // Jamais de contenu de séance. Sans compte, rien n'est envoyé. Un échec d'envoi est ignoré sans bruit.
 
 const MAX_PER_VISIT = 10;

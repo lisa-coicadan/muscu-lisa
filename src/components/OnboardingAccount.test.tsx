@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AccountFlow from './AccountFlow';
 import { splitMessage } from './OnboardingAccount';
-import type { CloudAccountService } from '@/lib/cloudSync/account';
+import { TEAM_SEES, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 
 const ok = async () => ({ ok: true as const, value: undefined });
@@ -70,6 +70,7 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(await screen.findByText('Tes données, en bref')).toBeTruthy();
     expect(screen.getByText('Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.')).toBeTruthy();
     expect(screen.getByText('Tes amis peuvent voir tes séances.')).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).toContain(TEAM_SEES); // le journal d'activité est annoncé avant de créer le compte
     // Monte à l'ouverture, redescend à la fermeture ; et personne n'est nommé.
     const sheet = screen.getByRole('dialog');
     expect(sheet.className).toContain('data-[state=open]:slide-in-from-bottom');
