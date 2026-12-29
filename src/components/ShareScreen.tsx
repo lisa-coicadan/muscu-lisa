@@ -35,6 +35,9 @@ export const ShareImages = ({ cards, female, accent, filename, label, onClose }:
   const [copied, setCopied] = useState<'oui' | 'non' | null>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const strip = useRef<HTMLDivElement>(null);
+  // Modèle choisi par un point, le temps que la bande glisse jusqu'à lui.
+  const target = useRef<number | null>(null);
+  const release = () => { target.current = null; };
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useScrollLock(true);
@@ -65,6 +68,8 @@ export const ShareImages = ({ cards, female, accent, filename, label, onClose }:
   }, [logo, cards, pseudo, female, accent, fontsReady]);
 
   const goTo = (i: number) => {
+    if (i === index) return;
+    target.current = i;
     setIndex(i);
     setCopied(null);
     strip.current?.children[i]?.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -73,6 +78,12 @@ export const ShareImages = ({ cards, female, accent, filename, label, onClose }:
     const el = strip.current;
     if (!el || !el.clientWidth) return;
     const i = Math.min(cards.length - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
+    // En route vers le point touché : les images traversées ne doivent pas redevenir le choix,
+    // sinon un « Partager » rapide enverrait la mauvaise.
+    if (target.current !== null) {
+      if (Math.abs(el.scrollLeft - target.current * el.clientWidth) < 2) release();
+      return;
+    }
     if (i !== index) { setIndex(i); setCopied(null); }
   };
 
@@ -96,7 +107,7 @@ export const ShareImages = ({ cards, female, accent, filename, label, onClose }:
         <h2 aria-live="polite" className="text-lg font-bold text-foreground">{card.name}</h2>
       </div>
 
-      <div ref={strip} onScroll={onScroll} data-testid="modeles"
+      <div ref={strip} onScroll={onScroll} onPointerDown={release} onTouchStart={release} onWheel={release} data-testid="modeles"
         className="my-3 flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {cards.map((c, i) => (
           <div key={c.kind} aria-hidden={i !== index} className="flex h-full w-full shrink-0 snap-center items-center justify-center px-5">
