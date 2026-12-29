@@ -103,7 +103,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 
 const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl">
+    <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl ease-[cubic-bezier(0.32,0.72,0,1)]">
       <SheetHeader>
         <SheetTitle>Conditions générales d’utilisation</SheetTitle>
         <SheetDescription className="sr-only">Ce qui est enregistré, où, et pour combien de temps.</SheetDescription>
@@ -115,7 +115,7 @@ const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
       </ul>
       <h3 className="mt-4 text-sm font-bold text-foreground">Tes données, en bref</h3>
       <ul className="text-sm text-foreground/90 leading-relaxed mt-2 space-y-3">
-        <li><b>Qui voit quoi :</b> Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées.</li>
+        <li><b>Qui voit quoi :</b> L’équipe de l’app voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées.</li>
         <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
         <li><b>Où :</b> serveurs en Europe.</li>
         <li><b>Combien de temps :</b> jusqu’à la suppression de ton compte.</li>

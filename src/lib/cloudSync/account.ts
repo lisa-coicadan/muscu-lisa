@@ -35,7 +35,7 @@ export const MESSAGES = {
   codeWrong: { title: 'Ce code n’est pas bon. Vérifie les 6 chiffres, ou demande un nouveau code.' },
   codeExpired: { title: 'Ce code a expiré.', detail: 'On t’en a envoyé un nouveau : regarde tes e-mails.' },
   noNetwork: { title: 'Pas de connexion.', detail: 'Réessaie dès que tu as du réseau.' },
-  mailNotSent: { title: 'L’e-mail contenant ton code n’a pas pu partir.', detail: 'Réessaie dans quelques minutes. Si ça continue, préviens Lisa.' },
+  mailNotSent: { title: 'L’e-mail contenant ton code n’a pas pu partir.', detail: 'Réessaie dans quelques minutes. Si ça continue, préviens l’équipe de l’app.' },
   serverDown: { title: 'Le service est indisponible pour le moment.', detail: 'Réessaie dans quelques minutes.' },
   notConfirmed: { title: 'Cette adresse n’est pas encore confirmée.', detail: 'Tape le code reçu par e-mail.' },
   weakPassword: { title: `Mot de passe trop faible : 8 caractères minimum.` },

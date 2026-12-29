@@ -93,5 +93,18 @@
         "detail": "2 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui adapte les tests",
+    "points": [
+      {
+        "id": "60d8f3449263",
+        "kind": "retiré",
+        "file": "src/lib/cloudSync/account.test.ts",
+        "name": "aides de formulaire > texte de consentement : celui de Lisa, mot pour mot, en version v4",
+        "detail": "2 vérifications en moins"
+      }
+    ]
   }
 ]

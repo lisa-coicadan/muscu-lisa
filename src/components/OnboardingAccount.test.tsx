@@ -68,6 +68,11 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     expect(await screen.findByText('Tes données, en bref')).toBeTruthy();
     expect(screen.getByText('Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.')).toBeTruthy();
     expect(screen.getByText('Tes amis peuvent voir tes séances.')).toBeTruthy();
+    // Monte à l'ouverture, redescend à la fermeture ; et personne n'est nommé.
+    const sheet = screen.getByRole('dialog');
+    expect(sheet.className).toContain('data-[state=open]:slide-in-from-bottom');
+    expect(sheet.className).toContain('data-[state=closed]:slide-out-to-bottom');
+    expect(sheet.textContent).not.toContain('Lisa');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('lea@exemple.fr');
   });
 

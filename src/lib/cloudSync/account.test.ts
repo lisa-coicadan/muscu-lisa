@@ -36,7 +36,7 @@ describe('aides de formulaire', () => {
     expect(suggestPseudo('marie.dupont@gmail.com')).toBe('marie.dupont');
     expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('lisa.c.oi');
     expect(suggestPseudo('jean42@x.fr')).toBe('jean');
-    expect(suggestPseudo('lisacoicadan@gmail.com')).toBe('lisa.coicadan');
+    expect(suggestPseudo('lisacoicadan@x.fr')).toBe('lisa.coicadan');
     expect(suggestPseudo('lcoicadan@x.fr')).toBe('l.coicadan');
     expect(suggestPseudo('Lisa92.Coicadan75@x.fr')).toBe('lisa.coicadan');
     expect(suggestPseudo('juliette@x.fr')).toBe('juliette');

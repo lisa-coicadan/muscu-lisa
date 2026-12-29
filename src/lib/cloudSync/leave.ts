@@ -25,7 +25,7 @@ export async function checkAllSent({ local, sync, readLive }: LeaveDeps): Promis
   if (!hasContent(local) && !(local.bodyWeightLogs?.length)) return { ok: true };
   const plan = computePlan(local, emptySyncState(), new Date().toISOString());
   if (plan.duplicates.sessions.length + plan.duplicates.cardio.length + plan.invalid.sessions + plan.invalid.cardio > 0) {
-    return no('Certaines séances ne peuvent pas être copiées dans ton compte : rien n’a été effacé. Préviens Lisa.');
+    return no('Certaines séances ne peuvent pas être copiées dans ton compte : rien n’a été effacé. Préviens l’équipe de l’app.');
   }
   try {
     const r = await sync(local);
