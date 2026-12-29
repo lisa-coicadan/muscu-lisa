@@ -6,10 +6,11 @@ import { formatCardioDuration, formatSessionDuration } from './cardio';
 import { formatLoad } from './formatLoad';
 import { muscleVolume, sessionMuscles, type Muscle } from './muscles';
 import { countSeries, sessionMethodOf } from './seriesCount';
-import { machineLabel } from './sessionCardio';
+import { cardioGoalDates, machineLabel } from './sessionCardio';
 import { sessionShareCard, type SessionShareInput } from './sessionShareCard';
 import type { ShareCardData } from './shareCard';
 import { addDays } from './statsPage';
+import { yearDays, yearTotals, type YearDays } from './yearView';
 
 export type MuscleSets = Partial<Record<Muscle, number>>;
 export interface Stat { label: string; value: string }
@@ -21,7 +22,7 @@ export type StoryCard =
   | { kind: 'chiffres'; name: string; stats: Stat[] }
   | { kind: 'record'; name: string; records: StoryRecord[] }
   | { kind: 'semaine'; name: string; muscles: MuscleSets; days: { letter: string; done: boolean }[]; total: number; current: boolean }
-  | { kind: 'annee'; name: string; year: number; days: string[]; total: number }
+  | { kind: 'annee'; name: string; year: number; days: string[]; total: number; marks: YearDays }
   | { kind: 'neon'; name: string; data: ShareCardData };
 
 export interface StoryInput extends SessionShareInput {
@@ -78,23 +79,24 @@ export function storyCards(input: StoryInput): StoryCard[] {
       letter: 'DLMMJVS'[new Date(`${d}T00:00:00Z`).getUTCDay()],
       done: trained.includes(d),
     })),
-    total: trained.filter(d => d >= week[0] && d <= week[6]).length,
+    // Même compte que l'année et l'objectif du mois : un long cardio de fin de séance compte aussi.
+    total: [...sessions.map(s => s.date), ...cardioGoalDates({ sessions, cardioSessions: input.cardioSessions })]
+      .filter(d => d >= week[0] && d <= week[6]).length,
     current: session.date === input.today,
   });
 
-  const year = session.date.slice(0, 4);
-  const inYear = trained.filter(d => d.startsWith(`${year}-`));
-  cards.push({ kind: 'annee', name: 'Année', year: Number(year), days: [...new Set(inYear)].sort(), total: inYear.length });
+  const year = Number(session.date.slice(0, 4));
+  cards.push(yearCard(year, yearDays({ sessions, cardioSessions: input.cardioSessions }, year, input.today, input.simple)));
 
   cards.push({ kind: 'neon', name: 'Néon', data: base });
   return cards;
 }
 
-/** Position d'un jour dans la grille de l'année : colonne = semaine, ligne = jour (0 = lundi). */
-export function yearCell(date: string): { col: number; row: number } {
-  const day = Date.parse(`${date}T00:00:00Z`);
-  const first = Date.UTC(Number(date.slice(0, 4)), 0, 1);
-  const offset = (new Date(first).getUTCDay() + 6) % 7;
-  const n = Math.round((day - first) / 86_400_000) + offset;
-  return { col: Math.floor(n / 7), row: n % 7 };
-}
+/** L'image « Année », la même depuis une séance et depuis « Mon année ». */
+export const yearCard = (year: number, marks: YearDays): Extract<StoryCard, { kind: 'annee' }> => ({
+  kind: 'annee', name: 'Année', year, marks,
+  days: Object.keys(marks).filter(d => marks[d].strength || marks[d].cardio).sort(),
+  total: yearTotals(marks).total,
+});
+
+export { yearCell } from './yearView';

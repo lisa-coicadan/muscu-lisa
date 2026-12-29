@@ -9,6 +9,10 @@ export interface StoryTheme extends ShareTheme {
   /** Triplets HSL bruts, comme le reste du thème. */
   muscle: string;
   body: string;
+  /** L'année en points : muscu, cardio, deload. */
+  strength: string;
+  cardio: string;
+  deload: string;
 }
 export interface StoryDrawOptions { theme: StoryTheme; logo: CanvasImageSource; pseudo?: string; female: boolean }
 
@@ -197,12 +201,11 @@ function contentBlocks(ctx: Ctx, card: Exclude<StoryCard, { kind: 'neon' }>, o: 
       ];
     }
     case 'annee': {
-      const done = new Set(card.days);
       const step = (INNER - 40) / 53;
       return [{
         height: 400,
         draw: y => {
-          // Cadre sombre : sur une photo, les petits carrés seuls seraient illisibles.
+          // Cadre sombre : sur une photo, les petits points seuls seraient illisibles.
           ctx.fillStyle = 'rgba(10,10,15,0.86)';
           rounded(ctx, PAD - 32, y, INNER + 64, 400, 44);
           ctx.fill();
@@ -216,9 +219,21 @@ function contentBlocks(ctx: Ctx, card: Exclude<StoryCard, { kind: 'neon' }>, o: 
           for (let t = Date.UTC(card.year, 0, 1); new Date(t).getUTCFullYear() === card.year; t += 86_400_000) {
             const date = new Date(t).toISOString().slice(0, 10);
             const { col, row } = yearCell(date);
-            ctx.fillStyle = done.has(date) ? hsl(o.theme.success) : 'rgba(255,255,255,0.16)';
-            rounded(ctx, PAD + 20 + col * step, top + row * 23, step - 3, 20, 4);
-            ctx.fill();
+            const day = card.marks[date];
+            const cx = PAD + 20 + col * step + 7.5;
+            const cy = top + row * 23 + 10;
+            const dot = (color: string, from = 0, to = Math.PI * 2) => {
+              ctx.beginPath();
+              ctx.arc(cx, cy, 7.6, from, to);
+              ctx.fillStyle = color;
+              ctx.fill();
+            };
+            const strength = hsl(day?.deload ? o.theme.deload : o.theme.strength);
+            if (day?.strength && day.cardio) {
+              // Muscu et cardio le même jour : moitié-moitié, en diagonale comme à l'écran.
+              dot(strength, Math.PI * 0.75, Math.PI * 1.75);
+              dot(hsl(o.theme.cardio), Math.PI * 1.75, Math.PI * 2.75);
+            } else dot(day?.strength ? strength : day?.cardio ? hsl(o.theme.cardio) : 'rgba(255,255,255,0.16)');
           }
         },
       }];

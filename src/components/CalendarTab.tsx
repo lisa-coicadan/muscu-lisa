@@ -14,6 +14,7 @@ import SwipeBackScreen from './SwipeBackScreen';
 import RememberedScreen from './RememberedScreen';
 import FeelingLine from './FeelingLine';
 import DaySheet from './DaySheet';
+import YearView from './YearView';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { formatLoad } from '@/lib/formatLoad';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
@@ -41,6 +42,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
   const [viewingCardioId, setViewingCardioId] = useState<string | null>(null);
   // Volet « Ajouter une séance » ouvert depuis la page d'un jour qui en a déjà une.
   const [adding, setAdding] = useState(false);
+  const [showYear, setShowYear] = useState(false);
 
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
   // Default focus to the safe action, and let Escape back out — same expectations any
@@ -417,9 +419,24 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
     );
   }
 
+  if (showYear) {
+    return (
+      <YearView
+        data={data}
+        onClose={() => setShowYear(false)}
+        onOpenMonth={(y, m) => { setCurrentMonth(new Date(y, m, 1)); setShowYear(false); }}
+      />
+    );
+  }
+
   return (
     <RememberedScreen id="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade">
-      <h1 className="text-2xl font-bold text-foreground mb-4">Calendrier</h1>
+      <div className="flex items-center justify-between mb-2">
+        <h1 className="text-2xl font-bold text-foreground">Calendrier</h1>
+        <button type="button" onClick={() => setShowYear(true)} className="min-h-11 -mr-1 flex items-center gap-0.5 px-1 text-sm font-semibold text-accent-blue">
+          Voir l'année<ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
 
 
       {monthTarget > 0 && (
@@ -532,20 +549,6 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
       </div>
 
       <div className="flex flex-wrap gap-3 mt-6">
-        {data.workoutTypes
-          .filter(t => !t.hidden && (!data.activeProgramId || !t.programId || t.programId === data.activeProgramId))
-          .map(wt => (
-            <div key={wt.id} className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: `hsl(${wt.color})` }} />
-              <span className="text-xs text-muted-foreground">{wt.name}</span>
-            </div>
-          ))}
-        {data.sessions.some(isFreeSession) && (
-          <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: `hsl(${FREE_SESSION.color})` }} />
-            <span className="text-xs text-muted-foreground">{FREE_SESSION.name}</span>
-          </div>
-        )}
         <div className="flex items-center gap-1.5">
           <div className="w-2.5 h-2.5 rounded-full border-2 border-accent-blue" />
           <span className="text-xs text-muted-foreground">Cardio</span>

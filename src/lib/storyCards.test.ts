@@ -80,6 +80,11 @@ describe('storyCards : le contenu', () => {
     const year = pick(cards(now, [before, twice, make('2025-12-31', [set('Squat', 50)])], { cardioSessions }), 'annee')!;
     expect(year).toMatchObject({ year: 2026, days: ['2026-12-21', '2026-12-25', '2026-12-28'], total: 4 });
   });
+  it('un long cardio de fin de séance compte pareil dans la semaine et dans l’année', () => {
+    const both = { ...now, cardio: [{ id: 'k', machine: 'Escaliers' as const, durationMinutes: 40 }] };
+    expect(pick(cards(both), 'semaine')!.total).toBe(2);
+    expect(pick(cards(both), 'annee')).toMatchObject({ total: 2, days: ['2026-12-28'], marks: { '2026-12-28': { strength: 1, cardio: 1 } } });
+  });
   it('la séance déjà enregistrée n’est pas comptée deux fois', () => {
     expect(pick(cards(now, [before, now]), 'annee')!.total).toBe(2);
   });
