@@ -217,7 +217,7 @@ describe('Modifier une séance passée', () => {
     const squat = (w: number): SessionLog => ({
       ...push('s'), sets: [{ exerciseId: 'sq', exerciseName: 'Squat', setNumber: 1, reps: 1, weight: w, completed: true }],
     });
-    const level = (w: number) => getLevel('F', 'Squat', computeBodyweightAdjustedE1RM(squat(w).sets[0], 60)! / 60);
+    const level = (w: number) => getLevel('F', 'Squat', computeBodyweightAdjustedE1RM(squat(w).sets[0], 60), 60);
     expect(level(120)).not.toEqual(level(40));
   });
 });

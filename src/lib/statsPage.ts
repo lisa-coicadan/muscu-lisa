@@ -5,8 +5,8 @@ import type { AppData, CardioActivityType, CardioSession, SessionLog, SetLog } f
 import { resolveProgramName, EQUIPMENT_LABELS } from './types';
 import { FREE_SESSION, isFreeSession } from './freeSession';
 import { formatWeightDisplay, isBodyweightOptionalExercise, resolveSetVariant, resolveSetVariantName, splitEquipmentVariant } from './exerciseNormalize';
-import { computeBodyweightAdjustedE1RM, computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate } from './tonnage';
-import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, STANDARD_MOVEMENTS, StandardMovement, getLevel, LevelKey } from './strengthStandards';
+import { computeBodyweightAdjustedE1RM, computeSessionTonnage, resolveBodyWeightAtDate } from './tonnage';
+import { FORCE_ELIGIBLE_MOVEMENTS, LEVEL_LABELS, LEVEL_ORDER, exerciseLevels, LevelKey } from './strengthStandards';
 import { calculatePaceMinPerKm } from './cardio';
 import { latestRecord } from './exerciseProgress';
 import { goalForWeek } from './goalHistory';
@@ -177,23 +177,9 @@ export function forceHistory(data: AppData, movement: string, bodyWeight?: numbe
   return points.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// Niveau d'un mouvement : même règle que la fiche exercice (variante barre / poids de corps,
-// rapportée au dernier poids de corps).
-export function movementLevel(data: AppData, movement: string): LevelKey | null {
-  if (!data.gender || !STANDARD_MOVEMENTS.includes(movement as StandardMovement)) return null;
-  const latest = latestBodyWeightLog(data.bodyWeightLogs);
-  if (!latest) return null;
-  let best = -Infinity; // 0 ou négatif = au poids du corps / assisté, ça compte
-  data.sessions.forEach(session => {
-    const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
-    session.sets.filter(isStrengthSet).forEach(s => {
-      const name = resolveSetVariantName(s);
-      if (name !== movement && name !== `${movement} ${EQUIPMENT_LABELS.barre}`) return;
-      best = Math.max(best, computeBodyweightAdjustedE1RM(s, bw));
-    });
-  });
-  return best > -Infinity ? getLevel(data.gender, movement as StandardMovement, best / latest.weight) : null;
-}
+// Niveau d'un mouvement : même règle que la fiche exercice (le matériel mesuré d'abord, puis le plus pratiqué).
+export const movementLevel = (data: AppData, movement: string): LevelKey | null =>
+  exerciseLevels(data, data.sessions, movement)[0]?.reached?.level ?? null;
 
 export function averageLevel(levels: (LevelKey | null)[]): { label: string; count: number } | null {
   const known = levels.filter((l): l is LevelKey => !!l);

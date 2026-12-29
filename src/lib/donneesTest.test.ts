@@ -109,8 +109,8 @@ describe('jeux de données de test', () => {
     const bw = data.bodyWeightLogs.at(-1)!.weight;
     const avant = record(data, 'Dips lestés');
     const apres = computeBodyweightAdjustedE1RM({ exerciseName: 'Dips lestés', weight: 35, reps: 6 }, bw);
-    expect(getLevel('F', 'Dips lestés', avant / bw)).toBe('avance');
-    expect(getLevel('F', 'Dips lestés', apres / bw)).toBe('elite');
+    expect(getLevel('F', 'Dips lestés', avant, bw)).toBe('avance');
+    expect(getLevel('F', 'Dips lestés', apres, bw)).toBe('elite');
   });
 
   it('01 : une séance 5/3/1 en historique précède bien la semaine 3 du cycle 5', () => {

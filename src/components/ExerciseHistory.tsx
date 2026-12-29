@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
 import { machineCanDiffer, numberMachines } from '@/lib/otherMachine';
 import { otherMachineLabel, splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
-import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevel, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevelMessage, exerciseLevels, EXERCISE_SHARES, LevelEquipment, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { ArrowLeft, ChevronDown, Info } from 'lucide-react';
@@ -22,6 +22,8 @@ import { summarizePrograms } from '@/lib/programSummary';
 import { getActiveDeload } from '@/lib/deload';
 import { ScreenId } from '@/lib/screenMemory';
 import { agoLabel, formatKgNumber, formatTonnage, latestRecord, recordDelta, tonnageTrend } from '@/lib/exerciseProgress';
+
+const LIFT_OF = { 'Squat': 'du squat', 'Développé couché': 'du développé couché', 'Soulevé de terre': 'du soulevé de terre' } as const;
 
 interface ExerciseHistoryProps {
   exerciseName: string;
@@ -182,18 +184,11 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     [data.workoutTypes, base]
   );
   const isForceEligible = FORCE_ELIGIBLE_MOVEMENTS.includes(base as ForceEligibleMovement) && isForceFocusForBase && ratesEachSet(base, data.forceExercises);
-  const defaultVariantGroups = useMemo(
-    () => variantGroups.filter(g => g.label === null || g.label === EQUIPMENT_LABELS.barre),
-    [variantGroups]
-  );
   const defaultVariantPR = useMemo(() => {
-    const history = defaultVariantGroups.flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed);
-    if (history.length === 0) return 0;
-    return Math.max(...history.map(h => h.e1rm));
-  }, [defaultVariantGroups]);
-  // Au poids du corps ou assisté, le 1RM « ajouté » vaut 0 ou moins : il compte quand même.
-  const hasLevelPerf = defaultVariantPR > 0 || (isBodyweightOptionalExercise(base)
-    && defaultVariantGroups.some(g => g.history.some(h => !h.isWarmup && !h.failed)));
+    const history = variantGroups.filter(g => g.label === null || g.label === EQUIPMENT_LABELS.barre)
+      .flatMap(g => g.history).filter(h => !h.isWarmup && !h.failed);
+    return Math.max(0, ...history.map(h => h.e1rm));
+  }, [variantGroups]);
   const latestBodyweight = latestBodyWeightLog(data.bodyWeightLogs)?.weight ?? null;
 
   // Tested (not estimated) 1RM history for this movement — see TrueOneRepMax in types.ts.
@@ -233,7 +228,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   // --- Fiche : haut de page, deux onglets, variante affichée, période du graphique ---
   const [tab, setTab] = useState<'progress' | 'history'>(focusLevel ? 'history' : 'progress');
-  const [levelsOpen, setLevelsOpen] = useState(false);
+  const [levelsOpen, setLevelsOpen] = useState<LevelEquipment | null>(null);
   const [range, setRange] = useState<RangeFilter>('3m');
   const [variantKey, setVariantKey] = useState<string | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
@@ -261,10 +256,12 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   const openSession = (isoDate: string) => { setFocusDate(isoDate); setTab('history'); };
 
-  const level = (() => {
-    if (!isStandardMovement || !hasLevelPerf || !data.gender || !latestBodyweight) return null;
-    return getLevel(data.gender, base as StandardMovement, defaultVariantPR / latestBodyweight);
-  })();
+  // Un niveau par matériel : mesuré à la barre, estimé ailleurs. La séance en cours compte aussi.
+  const levels = useMemo(
+    () => exerciseLevels(data, liveSession ? [...data.sessions, liveSession] : data.sessions, base),
+    [data, liveSession, base]
+  );
+  const openLevels = levels.find(l => l.equipment === levelsOpen);
   const franceRecord = isStandardMovement && data.gender && latestBodyweight
     ? getFranceRecord(data.gender, latestBodyweight, base as StandardMovement)
     : null;
@@ -398,32 +395,36 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             </div>
           ) : (
             <div role="tabpanel" aria-label="Historique">
-              {isStandardMovement && hasLevelPerf && (
-                <section className={`glass-card relative mb-3 p-4 ${focusLevel ? 'animate-level-glow motion-reduce:animate-none' : ''}`} aria-label="Niveau">
-                  {data.gender && latestBodyweight && (
-                    <button type="button" onClick={() => setLevelsOpen(true)} aria-label="Voir tous les niveaux"
-                      className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center text-accent-blue active:brightness-125">
-                      <Info size={18} />
-                    </button>
-                  )}
-                  <p className="text-xs text-muted-foreground">Niveau</p>
+              {levels.length > 0 && (
+                <section className={`glass-card mb-3 divide-y divide-border/40 px-4 ${focusLevel ? 'animate-level-glow motion-reduce:animate-none' : ''}`} aria-label="Niveau">
                   {!data.gender || !latestBodyweight ? (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau et ta comparaison au record de France.
-                    </p>
-                  ) : (
-                    <>
-                      <p className="text-2xl font-bold leading-tight text-foreground">
-                        {level ? LEVEL_LABELS[level].name : <span className="text-sm font-normal text-muted-foreground">à renseigner</span>}
-                        {level && <span className="ml-2 text-sm font-semibold text-success">{LEVEL_LABELS[level].percentLabel}</span>}
-                      </p>
+                    <div className="py-4">
+                      <p className="text-xs text-muted-foreground">Niveau</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {franceRecord ? (
-                          <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
-                        ) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
+                        Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau{isStandardMovement && ' et ta comparaison au record de France'}.
                       </p>
-                    </>
-                  )}
+                    </div>
+                  ) : levels.map(({ equipment, source, reached }) => reached && (
+                    <div key={equipment} className="relative py-4 pr-8">
+                      <button type="button" onClick={() => setLevelsOpen(equipment)}
+                        aria-label={`Voir tous les niveaux${levels.length > 1 ? ` · ${EQUIPMENT_LABELS[equipment]}` : ''}`}
+                        className="absolute -right-3 top-1 flex h-11 w-11 items-center justify-center text-accent-blue active:brightness-125">
+                        <Info size={18} />
+                      </button>
+                      <p className="text-xs text-muted-foreground">
+                        {source === 'estimated' ? 'Niveau estimé' : 'Niveau'}{(source === 'estimated' || levels.length > 1) && ` · ${EQUIPMENT_LABELS[equipment]}`}
+                      </p>
+                      <p className="text-2xl font-bold leading-tight text-foreground">{LEVEL_LABELS[reached.level].name}</p>
+                      <p className="text-sm font-semibold text-success">{reached.kept ? 'Rang déjà atteint, tu le gardes' : getLevelMessage(reached.level, source)}</p>
+                      {source !== 'estimated' && isStandardMovement && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {franceRecord ? (
+                            <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
+                          ) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </section>
               )}
               {volumeTrend && (
@@ -446,23 +447,36 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
       )}
     </SwipeBackScreen>
 
-    {isStandardMovement && data.gender && latestBodyweight && (
-      <Dialog open={levelsOpen} onOpenChange={setLevelsOpen}>
+    {openLevels && data.gender && latestBodyweight && (
+      <Dialog open onOpenChange={open => { if (!open) setLevelsOpen(null); }}>
         <DialogContent
           // Sans ça la croix reçoit la sélection à l'ouverture et garde son contour bleu.
           onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
           className="outline-none w-[calc(100%-2rem)] max-w-sm gap-2 rounded-2xl bg-card p-4 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
-          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">Niveaux · {base}</DialogTitle>
-          <DialogDescription className="text-[11px]">1RM estimé pour {latestBodyweight} kg</DialogDescription>
+          <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">
+            {openLevels.source === 'estimated' ? `Niveaux estimés · ${base} · ${EQUIPMENT_LABELS[openLevels.equipment]}` : `Niveaux · ${base}`}
+          </DialogTitle>
+          <DialogDescription className="text-[11px]">
+            1RM estimé pour {latestBodyweight} kg{openLevels.equipment === 'halteres' && ', poids d’un seul haltère'}
+          </DialogDescription>
           <ul className="divide-y divide-border/40">
-            {getLevelTargets(data.gender, base as StandardMovement, latestBodyweight).map(t => (
-              <li key={t.level} aria-current={t.level === level || undefined}
-                className={`flex items-center justify-between gap-3 py-2.5 text-sm ${t.level === level ? 'font-bold text-success' : 'text-foreground'}`}>
-                <span>{LEVEL_LABELS[t.level].name} <span className="text-[11px] font-normal opacity-70">{LEVEL_LABELS[t.level].percentLabel}</span></span>
-                <span className="tabular-nums">{t.kg === null ? 'assisté' : formatWeightDisplayFor(t.kg, bodyweightOptional)}</span>
+            {getLevelTargets(data.gender, openLevels.movement, latestBodyweight, openLevels.equipment).map(t => (
+              <li key={t.level} aria-current={t.level === openLevels.reached?.level || undefined}
+                className={`flex items-center justify-between gap-3 py-2.5 text-sm ${t.level === openLevels.reached?.level ? 'font-bold text-success' : 'text-foreground'}`}>
+                <span>{LEVEL_LABELS[t.level].name}</span>
+                <span className="tabular-nums">{t.kg !== null ? formatWeightDisplayFor(t.kg, bodyweightOptional) : bodyweightOptional ? 'assisté' : 'dès la 1re séance'}</span>
               </li>
             ))}
           </ul>
+          <div className="space-y-1 text-[11px] leading-snug text-muted-foreground">
+            {openLevels.reached?.kept && <p>Les repères ont changé : tu gardes le rang que tu avais déjà.</p>}
+            {openLevels.source === 'measured' && <p>Avancé : devant 1 compétiteur sur 6. Élite : au niveau du compétiteur du milieu, à ton genre et à ton poids.</p>}
+            {openLevels.source === 'estimated' && <p>Estimé à partir des niveaux {LIFT_OF[EXERCISE_SHARES[openLevels.movement].of]} : un ordre de grandeur, pas une mesure.</p>}
+            {openLevels.movement === 'Développé incliné' && <p>Approximatif : dépend de l’angle du banc.</p>}
+            {openLevels.source !== 'body' && (
+              <p>Données du projet <a href="https://www.openpowerlifting.org" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-blue underline">OpenPowerlifting</a></p>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     )}

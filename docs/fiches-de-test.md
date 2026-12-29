@@ -456,7 +456,7 @@ Fichiers : `src/components/SavedCheckOverlay.tsx`, `src/components/WorkoutTab.ts
 1. Avec `01`, démarre « Street lifting », mets **35 kg** à la première série des Dips lestés et valide cette série.
 2. Touche « Terminer la séance ».
 
-**Avec les données de test (`01`) :** le récap doit annoncer « Dips lestés — top 15 %, niveau Avancé » et « Plus que 30 kg » pour le record de France. Réimporte `01` ensuite.
+**Avec les données de test (`01`) :** le récap doit annoncer « Nouveau niveau ! », Dips lestés, niveau Élite. Réimporte `01` ensuite.
 
 **Attendu :** le récap s'ouvre en haut de page ; si l'encart « Nouveau niveau ! » s'affiche, il rebondit une fois avec des éclats colorés.
 

@@ -11,14 +11,14 @@ import { useEffect, useState, useMemo } from 'react';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
 import { pairSupersets, supersetRows } from '@/lib/superset';
 import { SupersetSeries, SupersetTitle, type NamedSets } from './SupersetRecap';
-import { AppData, SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, EQUIPMENT_LABELS, ExerciseMethod } from '@/lib/types';
-import { isBodyweightOptionalExercise, otherMachineLabel, splitEquipmentVariant, resolveSetVariant, formatWeightDisplay } from '@/lib/exerciseNormalize';
-import { computeSessionTonnage, latestBodyWeightLog, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
+import { AppData, SessionLog, SetLog, WorkoutType, Gender, BodyWeightLog, ExerciseMethod } from '@/lib/types';
+import { isBodyweightOptionalExercise, otherMachineLabel, formatWeightDisplay } from '@/lib/exerciseNormalize';
+import { computeSessionTonnage, resolveBodyWeightAtDate, computeBodyweightAdjustedE1RM, bestSuccessfulSet } from '@/lib/tonnage';
 import { fairPair } from '@/lib/otherMachine';
 import { comparisonKey } from '@/lib/statsPage';
 import { buildSetMethodResolver } from '@/lib/setMethod';
 import { sessionsBefore } from '@/lib/sessionOrder';
-import { STANDARD_MOVEMENTS, LEVEL_ORDER, LevelKey, getLevel, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, LEVEL_ORDER, LEVEL_LABELS, reachedLevel, setLevelPerf } from '@/lib/strengthStandards';
 import { getClusterConfig } from '@/lib/cluster';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { getEmomConfig } from '@/lib/emom';
@@ -239,59 +239,24 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
     return result;
   }, [free, previousSessions, workoutTypes, session, lastSameTypeSession, groupedExercises, sessionBodyWeight, bodyWeightLogs]);
 
-  // Level-up detection (amélioration uniquement) — for each of the 5 movements the
-  // Record de France / niveau feature recognizes (src/lib/strengthStandards.ts), compare
-  // the tier reached BEFORE this session (best e1RM across previousSessions) vs AFTER
-  // (best e1RM including this session's new sets). Only the barbell/no-equipment variant
-  // counts, same rule as the ExerciseHistory panel. Silently produces nothing if she
-  // hasn't set her gender/bodyweight in Réglages yet.
-  const latestBodyweight = useMemo(() => {
-    if (bodyWeightLogs.length === 0) return null;
-    return latestBodyWeightLog(bodyWeightLogs)!.weight;
-  }, [bodyWeightLogs]);
-
+  // « Nouveau niveau ! » : le rang d'avant cette séance contre celui d'après, sur les mouvements de force à la barre ou au
+  // poids du corps (pas les niveaux estimés). Rien tant que le sexe ou le poids manquent. Novice est le départ, pas un palier.
   const levelUps = useMemo(() => {
-    if (!gender || !latestBodyweight) return [];
-    const results: { movement: string; level: LevelKey }[] = [];
-    STANDARD_MOVEMENTS.forEach(movement => {
-      // Barbell (or untagged, which defaults to barbell) only, same rule as the
-      // ExerciseHistory panel — reads the structured equipment/unilateral tag
-      // (resolveSetVariant), not just whether the exercise NAME happens to contain an
-      // equipment word, so a set tagged "Haltères" via the in-session chips doesn't get
-      // miscounted as a barbell PR just because its name is still "Développé couché".
-      const qualifies = (s: SetLog) => {
-        // Une tentative ratée reste « completed » mais n'est jamais une performance.
-        if (!s.completed || s.failed || s.isWarmup || s.timed || splitEquipmentVariant(s.exerciseName).base !== movement) return false;
-        const variant = resolveSetVariant(s);
-        if (variant.unilateral) return false;
-        if (variant.equipmentLabel !== null && variant.equipmentLabel !== EQUIPMENT_LABELS.barre) return false;
-        return s.weight > 0 || isBodyweightOptionalExercise(s.exerciseName);
-      };
-
-      const newSets = session.sets.filter(qualifies);
-      if (newSets.length === 0) return;
-      const newPR = Math.max(...newSets.map(s => computeBodyweightAdjustedE1RM(s, sessionBodyWeight)));
-
-      // Each past set needs the bodyweight AT ITS OWN session date, not a single shared
-      // value — computeBodyweightAdjustedE1RM is a no-op for non-bodyweight-optional
-      // movements, so this stays correct for Squat/DC/SDT too.
-      const prevSets = previousSessions.flatMap(s => {
-        const bw = resolveBodyWeightAtDate(bodyWeightLogs, s.date);
-        return s.sets.filter(qualifies).map(set => computeBodyweightAdjustedE1RM(set, bw));
-      });
-      const previousPR = prevSets.length > 0 ? Math.max(...prevSets) : -Infinity;
-      if (newPR <= previousPR) return;
-
-      const levelBefore = prevSets.length > 0 ? getLevel(gender, movement, previousPR / latestBodyweight) : null;
-      const levelAfter = getLevel(gender, movement, newPR / latestBodyweight);
-      if (!levelAfter) return;
-      const beforeIdx = levelBefore ? LEVEL_ORDER.indexOf(levelBefore) : -1;
-      if (LEVEL_ORDER.indexOf(levelAfter) <= beforeIdx) return;
-
-      results.push({ movement, level: levelAfter });
+    if (!gender) return [];
+    const perfsOf = (s: SessionLog, bodyWeight: number | undefined, movement: string) => s.sets.flatMap(set => {
+      const perf = setLevelPerf(set, bodyWeight);
+      return perf?.movement === movement && perf.equipment === 'barre' ? [{ value: perf.value, date: s.date }] : [];
     });
-    return results;
-  }, [gender, latestBodyweight, session.sets, previousSessions, sessionBodyWeight, bodyWeightLogs]);
+    return STANDARD_MOVEMENTS.flatMap(movement => {
+      const added = perfsOf(session, sessionBodyWeight, movement);
+      if (!added.length) return [];
+      const earlier = previousSessions.flatMap(s => perfsOf(s, resolveBodyWeightAtDate(bodyWeightLogs, s.date), movement));
+      const before = reachedLevel(gender, movement, earlier, bodyWeightLogs);
+      const after = reachedLevel(gender, movement, [...earlier, ...added], bodyWeightLogs);
+      const rank = (r: typeof after) => (r ? LEVEL_ORDER.indexOf(r.level) : 0);
+      return after && rank(after) > rank(before) ? [{ movement, level: after.level }] : [];
+    });
+  }, [gender, session, previousSessions, sessionBodyWeight, bodyWeightLogs]);
 
   const freeEarlier = useMemo(() => (free ? sessionsBefore(previousSessions, session) : []), [free, previousSessions, session]);
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
+import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
+import type { SetLog } from './types';
 
 describe('getFranceRecord', () => {
   it('picks the smallest fitting "under" category', () => {
@@ -81,39 +82,132 @@ describe('getRecordMessage', () => {
 
 describe('getLevel / getLevelMessage', () => {
   it('classifies a ratio into the highest tier reached', () => {
-    expect(getLevel('H', 'Squat', 1.25)).toBe('intermediaire');
-    expect(getLevel('H', 'Squat', 1.8)).toBe('avance');
-    expect(getLevel('H', 'Squat', 2.30)).toBe('elite');
-    expect(getLevel('H', 'Squat', 0.64)).toBeNull();
-    expect(getLevel('H', 'Squat', 0.65)).toBe('debutant');
+    expect(getLevel('H', 'Squat', 72, 75)).toBe('debutant');
+    expect(getLevel('H', 'Squat', 105, 75)).toBe('intermediaire');
+    expect(getLevel('H', 'Squat', 145, 75)).toBe('avance');
+    expect(getLevel('H', 'Squat', 180, 75)).toBe('elite');
+    expect(getLevel('H', 'Squat', 20, 75)).toBe('novice');
+    expect(getLevel('H', 'Leg press', 300, 75)).toBeNull();
   });
 
-  it('assisté = Débutant, poids du corps = Novice, aux tractions, dips et muscle-up', () => {
+  it('assisté = Novice, poids du corps = Débutant, aux tractions, dips et muscle-up', () => {
     for (const g of ['F', 'H'] as const)
       for (const m of ['Tractions lestées', 'Dips lestés', 'Muscle up'] as const) {
-        expect(getLevel(g, m, -0.2)).toBe('debutant');
-        expect(getLevel(g, m, 0)).toBe('novice');
+        expect(getLevel(g, m, -10, 60)).toBe('novice');
+        expect(getLevel(g, m, 0, 60)).toBe('debutant');
       }
   });
 
   it('applique les seuils validés', () => {
-    expect(getLevel('F', 'Squat', 0.95)).toBe('intermediaire');
-    expect(getLevel('F', 'Squat', 0.94)).toBe('novice');
-    expect(getLevel('F', 'Développé couché', 1.19)).toBe('avance');
-    expect(getLevel('F', 'Développé couché', 1.20)).toBe('elite');
-    expect(getLevel('F', 'Soulevé de terre', 2.20)).toBe('elite');
-    expect(getLevel('H', 'Dips lestés', 1.20)).toBe('elite');
-    expect(getLevel('F', 'Muscle up', 0.22)).toBe('elite');
-    expect(getLevel('H', 'Muscle up', 0.35)).toBe('elite');
-    expect(getLevel('H', 'Muscle up', 0.34)).toBe('avance');
+    const targets = (g: 'F' | 'H', m: string, bw: number) => getLevelTargets(g, m, bw).map(t => t.kg);
+    expect(targets('F', 'Squat', 60)).toEqual([null, 42.5, 62.5, 85, 110]);
+    expect(targets('F', 'Développé couché', 60)).toEqual([null, 23, 33, 45, 60]);
+    expect(targets('F', 'Soulevé de terre', 60)).toEqual([null, 55, 77.5, 105, 130]);
+    expect(targets('H', 'Squat', 75)).toEqual([null, 72.5, 105, 145, 180]);
+    expect(targets('H', 'Développé couché', 75)).toEqual([null, 47.5, 70, 95, 115]);
+    expect(targets('H', 'Soulevé de terre', 75)).toEqual([null, 90, 130, 175, 210]);
+    expect(targets('H', 'Soulevé de terre', 110)).toEqual([null, 110, 160, 210, 250]);
+    // Tractions et dips : inchangés à 60 kg (femmes) et 75 kg (hommes), corrigés selon le poids ailleurs.
+    expect(levelThresholds('F', 'Tractions lestées', 60)!.slice(1).map(k => Math.round(k!))).toEqual([0, 3, 15, 30]);
+    expect(levelThresholds('H', 'Dips lestés', 75)!.slice(1).map(k => Math.round(k!))).toEqual([0, 23, 53, 90]);
+    expect(Math.round(levelThresholds('H', 'Tractions lestées', 60)![4]!)).toBe(53);
+    expect(Math.round(levelThresholds('H', 'Tractions lestées', 110)![4]!)).toBe(59);
+    expect(Math.round(levelThresholds('F', 'Dips lestés', 50)![4]!)).toBe(40);
+  });
+
+  it('à tout poids : cinq niveaux dans l’ordre, et peser plus ne fait jamais baisser un repère à la barre', () => {
+    for (const g of ['F', 'H'] as const) for (const m of [...STANDARD_MOVEMENTS, ...Object.keys(EXERCISE_SHARES)]) {
+      const at = (bw: number) => levelThresholds(g, m, bw, levelSource(m) ? 'barre' : 'halteres')!;
+      for (let bw = 35; bw <= 180; bw++) {
+        const t = at(bw);
+        expect(t).toHaveLength(5);
+        expect(t[0]).toBeNull();
+        for (let i = 2; i < 5; i++) expect(t[i]!, `${g} ${m} ${bw}`).toBeGreaterThanOrEqual(t[i - 1]!);
+        if (levelSource(m) !== 'body') for (let i = 1; i < 5; i++) expect(at(bw + 1)[i]!, `${g} ${m} ${bw}`).toBeGreaterThanOrEqual(t[i]! - 1e-9);
+      }
+    }
   });
 
   it('formats a level message for every tier, not just "avancé"', () => {
-    expect(getLevelMessage('debutant')).toBe('Tu es dans le top 80%, niveau Débutant.');
-    expect(getLevelMessage('novice')).toBe('Tu es dans le top 60%, niveau Novice.');
-    expect(getLevelMessage('intermediaire')).toBe('Tu es dans le top 40%, niveau Intermédiaire.');
-    expect(getLevelMessage('avance')).toBe('Tu es dans le top 15%, niveau Avancé.');
-    expect(getLevelMessage('elite')).toBe('Tu es dans le top 2-5%, niveau Élite.');
+    expect(getLevelMessage('novice', 'measured')).toBe('Tout commence ici');
+    expect(getLevelMessage('debutant', 'measured')).toBe('Les bases sont là');
+    expect(getLevelMessage('intermediaire', 'measured')).toBe('Ça se voit que tu ne commences pas');
+    expect(getLevelMessage('avance', 'measured')).toBe('Devant 1 compétiteur sur 6');
+    expect(getLevelMessage('elite', 'measured')).toBe('Pense à t’inscrire à une compétition !');
+    // Rien de mesuré en compétition : on ne parle pas de compétiteurs.
+    for (const s of ['body', 'estimated'] as const) for (const l of LEVEL_ORDER) expect(getLevelMessage(l, s)).not.toMatch(/compét/);
+  });
+});
+
+describe('niveaux estimés', () => {
+  const s = (exerciseName: string, weight: number, reps: number, more: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'e', exerciseName, setNumber: 1, weight, reps, completed: true, ...more });
+
+  it('part du mouvement de référence, par haltère', () => {
+    const bench = levelThresholds('H', 'Développé couché', 80)!;
+    expect(levelThresholds('H', 'Développé couché', 80, 'halteres')![4]).toBeCloseTo(bench[4]! * 0.41);
+    expect(levelThresholds('H', 'Hip thrust', 80)![3]).toBeCloseTo(levelThresholds('H', 'Squat', 80)![3]! * 1.2);
+    expect(levelSource('Développé couché')).toBe('measured');
+    expect(levelSource('Développé couché', 'smith')).toBe('estimated');
+    expect(levelSource('Hip thrust', 'halteres')).toBeNull();
+  });
+
+  it('reconnaît le matériel, coché ou écrit dans le nom', () => {
+    expect(setLevelPerf(s('Développé militaire', 20, 1, { equipment: 'halteres' }), 60)).toEqual({ movement: 'Développé militaire', equipment: 'halteres', value: 20 });
+    expect(setLevelPerf(s('Développé couché haltères', 20, 1), 60)?.equipment).toBe('halteres');
+    expect(setLevelPerf(s('Squat smith', 60, 1), 60)?.equipment).toBe('smith');
+    expect(setLevelPerf(s('Squat', 60, 1), 60)?.equipment).toBe('barre');
+    expect(setLevelPerf(s('Fentes bulgares', 20, 1, { equipment: 'smith', unilateral: true }), 60)?.equipment).toBe('smith');
+    expect(setLevelPerf(s('Curl biceps', 10, 1, { equipment: 'halteres', unilateral: true }), 60)?.equipment).toBe('halteres');
+  });
+
+  it('pas de niveau : poulie, machine, autre machine, matériel inconnu, ratée, échauffement, une seule jambe', () => {
+    for (const x of [
+      s('Élévations latérales', 10, 5, { equipment: 'poulie' }), s('Développé militaire', 30, 5, { equipment: 'machine' }),
+      s('Squat smith', 60, 5, { otherMachine: true }), s('Hip thrust', 80, 5), s('Squat', 80, 1, { failed: true }), s('Squat', 80, 1, { isWarmup: true }),
+      s('Squat', 40, 5, { unilateral: true }), s('RDL', 20, 5, { equipment: 'halteres', unilateral: true }), s('Tractions élastique', 0, 5), s('Leg press', 200, 5),
+    ]) expect(setLevelPerf(x, 60), x.exerciseName).toBeNull();
+  });
+
+  it('au-delà de 12 répétitions, une série légère ne gonfle plus le niveau estimé', () => {
+    const perf = (reps: number) => setLevelPerf(s('Élévations latérales', 6, reps, { equipment: 'halteres' }), 60)!.value;
+    expect(perf(25)).toBe(perf(12));
+    expect(perf(12)).toBeGreaterThan(perf(8));
+  });
+
+  it('un niveau par matériel, le mesuré d’abord', () => {
+    const data = { gender: 'F' as const, bodyWeightLogs: [{ date: '2026-01-01', weight: 60 }] };
+    const sets = [s('Développé couché', 16, 1, { equipment: 'halteres' }), s('Développé couché', 17, 1, { equipment: 'halteres' }), s('Développé couché', 46, 1), s('Squat', 100, 1)];
+    expect(exerciseLevels(data, [{ date: '2027-06-01', sets }], 'Développé couché')).toEqual([
+      { movement: 'Développé couché', equipment: 'barre', source: 'measured', reached: { level: 'avance', kept: false } },
+      { movement: 'Développé couché', equipment: 'halteres', source: 'estimated', reached: { level: 'intermediaire', kept: false } },
+    ]);
+    // Écrit « unilatéral » dans le nom : une fiche à part, sans le niveau gagné à la barre.
+    const oneArm = [...sets, s('Développé couché unilatéral', 15, 5, { equipment: 'halteres' })];
+    expect(exerciseLevels(data, [{ date: '2027-06-01', sets: oneArm }], 'Développé couché unilatéral').map(l => l.equipment)).toEqual(['halteres']);
+    expect(exerciseLevels(data, [{ date: '2027-06-01', sets }], 'Squat unilatéral')).toEqual([]);
+    expect(exerciseLevels({ ...data, gender: null }, [{ date: '2027-06-01', sets }], 'Squat')[0].reached).toBeNull();
+  });
+});
+
+describe('personne ne perd un rang déjà atteint', () => {
+  const logs = [{ date: '2026-01-01', weight: 60 }];
+  // 82 kg au squat à 60 kg : Avancé avec les anciens seuils (81), Intermédiaire avec les nouveaux (85).
+  it('une performance d’avant garde son rang, une performance d’après suit les nouveaux seuils', () => {
+    expect(reachedLevel('F', 'Squat', [{ value: 82, date: '2026-12-01' }], logs)).toEqual({ level: 'avance', kept: true });
+    expect(reachedLevel('F', 'Squat', [{ value: 82, date: '2027-06-01' }], logs)).toEqual({ level: 'intermediaire', kept: false });
+    expect(reachedLevel('F', 'Squat', [{ value: 82, date: '2026-12-01' }, { value: 86, date: '2027-06-01' }], logs)).toEqual({ level: 'avance', kept: false });
+  });
+
+  it('prendre du poids ensuite ne fait pas perdre le rang gardé', () => {
+    expect(reachedLevel('F', 'Squat', [{ value: 82, date: '2026-12-01' }], [...logs, { date: '2027-06-01', weight: 75 }])).toEqual({ level: 'avance', kept: true });
+  });
+
+  it('toutes les charges et tous les poids : jamais sous l’ancien rang', () => {
+    for (const g of ['F', 'H'] as const) for (const m of STANDARD_MOVEMENTS) for (let bw = 45; bw <= 120; bw += 5) for (let kg = 0; kg <= 250; kg += 2.5) {
+      const old = OLD_THRESHOLDS[g][m].filter(t => kg / bw >= t).length - 1;
+      const now = reachedLevel(g, m, [{ value: kg, date: '2026-12-01' }], [{ date: '2026-01-01', weight: bw }])!;
+      if (LEVEL_ORDER.indexOf(now.level) < old) throw new Error(`${g} ${m} ${bw} ${kg}`);
+    }
   });
 });
 
@@ -150,8 +244,8 @@ describe('isForceFocusExercise', () => {
 
 describe('getLevelTargets', () => {
   it('arrondit au palier de salle (plus large quand c\'est lourd), jamais sous le seuil', () => {
-    expect(getLevelTargets('F', 'Squat', 51).map(t => t.kg)).toEqual([23, 36, 50, 70, 97.5]);
-    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([77.5, 105, 135, 180, 235]);
-    for (const t of getLevelTargets('F', 'Squat', 51)) expect(getLevel('F', 'Squat', t.kg! / 51)).toBe(t.level);
+    expect(getLevelTargets('F', 'Squat', 50).map(t => t.kg)).toEqual([null, 36, 52.5, 72.5, 92.5]);
+    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([null, 105, 150, 200, 235]);
+    for (const t of getLevelTargets('F', 'Squat', 51)) expect(getLevel('F', 'Squat', t.kg ?? 0, 51)).toBe(t.level);
   });
 });

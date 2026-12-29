@@ -2,8 +2,8 @@ import { ReactNode, useState } from 'react';
 import type { AppData, SessionLog } from '@/lib/types';
 import { trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { latestRecord } from '@/lib/exerciseProgress';
-import { LEVEL_LABELS } from '@/lib/strengthStandards';
-import { forceHistory, frWeight, inPeriod, movementLevel, Period, shortDate, todayIso, recordBreaks, ForcePoint } from '@/lib/statsPage';
+import { exerciseLevels, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { forceHistory, frWeight, inPeriod, Period, shortDate, todayIso, recordBreaks, ForcePoint } from '@/lib/statsPage';
 import { Chart, ChartCard, Empty, PeriodTabs, Picker, Readout, Tile, Tiles } from './StatsUi';
 
 const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile }: {
@@ -20,7 +20,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
   };
   const [span, setSpan] = useState<Period>('all');
 
-  const histories = movements.map(name => ({ name, points: forceHistory(data, name), level: movementLevel(data, name) }));
+  const histories = movements.map(name => ({ name, points: forceHistory(data, name), level: exerciseLevels(data, data.sessions, name)[0] }));
   const best = histories
     .flatMap(h => h.points.map(p => ({ ...p, name: h.name })))
     .sort((a, b) => b.value - a.value)[0];
@@ -61,7 +61,7 @@ const ForceSection = ({ data, movements, onOpenSession, onOpenExercise, gainTile
             <li key={h.name}>
               <button type="button" onClick={() => onOpenExercise(h.name, true)} className="flex min-h-11 w-full items-center justify-between gap-3 py-1 text-left">
                 <span className="text-sm text-foreground">{h.name}</span>
-                <span className="text-xs font-semibold text-accent-blue">{h.level ? LEVEL_LABELS[h.level].name : 'niveau non disponible'} ›</span>
+                <span className="text-xs font-semibold text-accent-blue">{h.level?.reached ? `${LEVEL_LABELS[h.level.reached.level].name}${h.level.source === 'estimated' ? ' (estimé)' : ''}` : 'niveau non disponible'} ›</span>
               </button>
             </li>
           ))}

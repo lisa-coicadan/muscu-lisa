@@ -93,11 +93,11 @@ describe('Historique — niveau et record de France', () => {
     expect(card.compareDocumentPosition(screen.getByRole('list', { name: 'Séances' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('reste court : niveau, pourcentage en vert, record, puis détenteur et année à la ligne', () => {
+  it('reste court : niveau, phrase en vert, record, puis détenteur et année à la ligne', () => {
     show('Développé couché', data);
     tab('Historique');
     const card = screen.getByLabelText('Niveau');
-    expect(card.querySelector('.text-success')).toHaveTextContent(/^top /);
+    expect(card.querySelector('.text-success')).toHaveTextContent('Devant 1 compétiteur sur 6');
     const record = getFranceRecord('F', 60, 'Développé couché')!;
     expect(card).toHaveTextContent(`Record de France ${record.categoryLabel} : ${record.recordKg} kg`);
     expect(screen.getByText(`${record.holder}, ${record.year}`)).toHaveClass('block');
@@ -120,17 +120,50 @@ describe('Historique — pop-up des niveaux', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux' }));
     const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
     expect(rows.map(r => r.textContent)).toEqual([
-      'Débutant top 80%15 kg', 'Novice top 60%24 kg', 'Intermédiaire top 40%33 kg', 'Avancé top 15%50 kg', 'Élite top 2-5%72.5 kg',
+      'Novicedès la 1re séance', 'Débutant23 kg', 'Intermédiaire33 kg', 'Avancé45 kg', 'Élite60 kg',
     ]);
     expect(rows.filter(r => r.classList.contains('text-success'))).toEqual([rows[2]]);
   });
 });
 
 describe('Historique — niveau au poids du corps', () => {
-  it('affiche Novice pour une traction sans lest, avec le record de France', () => {
+  it('affiche Débutant pour une traction sans lest, avec le record de France', () => {
     show('Tractions lestées', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('t', 'Tractions lestées', 0, 1)])] });
     tab('Historique');
-    expect(screen.getByLabelText('Niveau')).toHaveTextContent(/Novice.*Record de France -63 kg/);
+    expect(screen.getByLabelText('Niveau')).toHaveTextContent(/Débutant.*Record de France -63 kg/);
+  });
+});
+
+describe('Historique — niveaux estimés', () => {
+  const body: Partial<AppData> = { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }] };
+  it('un exercice courant a son niveau estimé, sans record de France, avec ses repères par haltère', () => {
+    show('Développé incliné', { ...body, sessions: [session([set('i', 'Développé incliné', 14, 1, { equipment: 'halteres' })])] });
+    tab('Historique');
+    expect(screen.getByLabelText('Niveau')).toHaveTextContent('Niveau estimé · HaltèresIntermédiaire');
+    expect(screen.getByLabelText('Niveau')).not.toHaveTextContent('Record de France');
+    fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('poids d’un seul haltère');
+    expect(dialog).toHaveTextContent('Approximatif : dépend de l’angle du banc.');
+    expect(within(dialog).getByRole('link', { name: 'OpenPowerlifting' })).toHaveAttribute('href', 'https://www.openpowerlifting.org');
+  });
+
+  it('barre et haltères : un niveau pour chacun', () => {
+    show('Développé couché', { ...body, sessions: [session([set('b', 'Développé couché', 40, 1), set('h', 'Développé couché', 14, 1, { equipment: 'halteres' })])] });
+    tab('Historique');
+    expect(screen.getByRole('button', { name: 'Voir tous les niveaux · Barre' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux · Haltères' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Niveaux estimés · Développé couché · Haltères');
+  });
+
+  it('pas de niveau à la machine ; un rang gardé est expliqué', () => {
+    show('Leg press', { ...body, sessions: [session([set('l', 'Leg press', 100, 5)])] });
+    tab('Historique');
+    expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument();
+    cleanup();
+    show('Squat', { ...body, sessions: [session([set('s', 'Squat', 82, 1)])] });
+    tab('Historique');
+    expect(screen.getByLabelText('Niveau')).toHaveTextContent('AvancéRang déjà atteint, tu le gardes');
   });
 });
 

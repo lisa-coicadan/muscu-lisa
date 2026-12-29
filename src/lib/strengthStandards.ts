@@ -1,6 +1,8 @@
-import { Gender, Exercise } from './types';
+import { AppData, BodyWeightLog, EQUIPMENT_LABELS, Gender, Exercise, SessionLog, SetLog } from './types';
 import { roundWeightSmartUp } from './weightRounding';
-import { splitEquipmentVariant } from './exerciseNormalize';
+import { resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
+import { equipmentInDoubt, suggestEquipment } from './equipment';
+import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from './tonnage';
 
 // Static reference data supplied by Lisa (records_et_standards_complet.xlsx, generated
 // from public sources — FFForce / StreetLiftings.fr). No backend: this is bundled with
@@ -167,72 +169,235 @@ export function getRecordMessage(record: FranceRecordRow, oneRepMax: number): st
   return `Plus que ${ecart} kg pour atteindre le record de France (${record.recordKg} kg, détenu par ${record.holder} en ${record.year}).`;
 }
 
-// --- Standards / niveaux (percentiles), sheet "Standards & Niveaux" ---------------
+// --- Niveaux de force -------------------------------------------------------------
 
-export type LevelKey = 'debutant' | 'novice' | 'intermediaire' | 'avance' | 'elite';
+/** Du plus bas au plus haut (Lisa, 29/12/2026) : Novice = jamais fait de muscu, Débutant = premiers mois. */
+export type LevelKey = 'novice' | 'debutant' | 'intermediaire' | 'avance' | 'elite';
 
-export const LEVEL_ORDER: LevelKey[] = ['debutant', 'novice', 'intermediaire', 'avance', 'elite'];
+export const LEVEL_ORDER: LevelKey[] = ['novice', 'debutant', 'intermediaire', 'avance', 'elite'];
 
-export const LEVEL_LABELS: Record<LevelKey, { name: string; percentLabel: string }> = {
-  debutant: { name: 'Débutant', percentLabel: 'top 80%' },
-  novice: { name: 'Novice', percentLabel: 'top 60%' },
-  intermediaire: { name: 'Intermédiaire', percentLabel: 'top 40%' },
-  avance: { name: 'Avancé', percentLabel: 'top 15%' },
-  elite: { name: 'Élite', percentLabel: 'top 2-5%' },
+export const LEVEL_LABELS: Record<LevelKey, { name: string }> = {
+  novice: { name: 'Novice' },
+  debutant: { name: 'Débutant' },
+  intermediaire: { name: 'Intermédiaire' },
+  avance: { name: 'Avancé' },
+  elite: { name: 'Élite' },
 };
 
-// Ratio = 1RM estimé / poids de corps for Squat/Développé couché/Soulevé de terre
-// (multiplier of bodyweight); for Tractions/Dips lestés, ratio = charge ajoutée / poids
-// de corps (SetLog.weight is already the added load, 0 = bodyweight, negative =
-// assisted — see isBodyweightOptionalExercise) — both read the same way: ratio vs. a
-// fraction-of-bodyweight threshold.
-type LevelThresholds = Record<LevelKey, number>;
+/** Les trois mouvements mesurés sur les compétiteurs ; tous les autres exercices s'y rapportent. */
+export type CompetitionLift = 'Squat' | 'Développé couché' | 'Soulevé de terre';
 
-// -999 : pas de plancher, « Débutant » est atteint même assisté (ou sans répétition stricte).
-// Seuils estimés, validés par Lisa le 08/12/2026 (pas des percentiles mesurés) : paliers bas
-// accessibles (comparaison entre amis), Élite vers 55-65 % du record de France.
-const NO_FLOOR = -999;
-
-export const LEVEL_THRESHOLDS: Record<Gender, Record<StandardMovement, LevelThresholds>> = {
+// Charge (1 répétition) des compétiteurs selon le poids de corps : ln(kg) = a + b·x + c·x², x = ln(poids / 70).
+// Dans l'ordre : dépassée par 9 compétiteurs sur 10, par 5 sur 6, par 1 sur 2.
+// Calculé le 28/12/2026 sur les données du projet OpenPowerlifting (domaine public) : 93 247 femmes et 185 844 hommes,
+// compétitions reconnues depuis 2015, contrôle antidopage, sans équipement, 18 à 45 ans, la meilleure de chacun.
+type Curve = [number, number, number];
+const CURVES: Record<Gender, Record<CompetitionLift, [Curve, Curve, Curve]>> = {
   F: {
-    'Squat': { debutant: 0.45, novice: 0.70, intermediaire: 0.95, avance: 1.35, elite: 1.90 },
-    'Développé couché': { debutant: 0.25, novice: 0.40, intermediaire: 0.55, avance: 0.80, elite: 1.20 },
-    'Soulevé de terre': { debutant: 0.60, novice: 0.85, intermediaire: 1.15, avance: 1.60, elite: 2.20 },
-    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.15, avance: 0.35, elite: 0.70 },
-    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.25, elite: 0.50 },
-    'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.05, avance: 0.12, elite: 0.22 },
+    'Squat': [[4.4083, 0.4582, -0.8462], [4.5051, 0.4727, -0.7847], [4.7464, 0.4901, -0.4975]],
+    'Développé couché': [[3.7957, 0.4781, -0.6691], [3.8801, 0.4551, -0.6009], [4.1305, 0.4242, -0.5221]],
+    'Soulevé de terre': [[4.6518, 0.4364, -0.7638], [4.7248, 0.4105, -0.6937], [4.924, 0.3666, -0.4832]],
   },
   H: {
-    'Squat': { debutant: 0.65, novice: 0.90, intermediaire: 1.20, avance: 1.70, elite: 2.30 },
-    'Développé couché': { debutant: 0.45, novice: 0.70, intermediaire: 0.95, avance: 1.30, elite: 1.75 },
-    'Soulevé de terre': { debutant: 0.85, novice: 1.15, intermediaire: 1.50, avance: 2.00, elite: 2.60 },
-    'Dips lestés': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.30, avance: 0.70, elite: 1.20 },
-    'Tractions lestées': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.20, avance: 0.45, elite: 0.75 },
-    'Muscle up': { debutant: NO_FLOOR, novice: 0, intermediaire: 0.08, avance: 0.18, elite: 0.35 },
+    'Squat': [[4.7906, 1.2898, -1.2009], [4.8832, 1.1694, -1.0035], [5.1039, 0.9423, -0.6063]],
+    'Développé couché': [[4.3774, 1.2412, -1.2001], [4.4625, 1.1435, -1.0083], [4.6746, 0.9717, -0.6227]],
+    'Soulevé de terre': [[5.0165, 1.0758, -1.1029], [5.0937, 0.9969, -0.9946], [5.2848, 0.7875, -0.641]],
+  },
+};
+// Poids de corps couverts par assez de compétiteurs.
+const MEASURED_WEIGHTS: Record<Gender, [number, number]> = { F: [46, 110], H: [56, 140] };
+
+function onCurve(gender: Gender, [a, b, c]: Curve, bodyweightKg: number): number {
+  const [low, high] = MEASURED_WEIGHTS[gender];
+  // Plus léger que les mesures : poids^(2/3), la règle habituelle. Plus lourd : la charge ne monte plus, et ne redescend jamais.
+  const x = Math.min(Math.log(Math.min(high, Math.max(low, bodyweightKg)) / 70), -b / (2 * c));
+  return Math.exp(a + b * x + c * x * x) * Math.min(1, bodyweightKg / low) ** (2 / 3);
+}
+
+/** Ce que soulève le compétiteur du milieu, à ce genre et à ce poids. */
+export const medianCompetitor = (gender: Gender, lift: CompetitionLift, bodyweightKg: number): number =>
+  onCurve(gender, CURVES[gender][lift][2], bodyweightKg);
+
+/** Débutant, Intermédiaire, Avancé (devant 1 compétiteur sur 6), Élite (le compétiteur du milieu). Novice : sans minimum. */
+function liftThresholds(gender: Gender, lift: CompetitionLift, bodyweightKg: number): number[] {
+  const [tenth, sixth, half] = CURVES[gender][lift].map(curve => onCurve(gender, curve, bodyweightKg));
+  return [0.55 * tenth, 0.8 * tenth, sixth, half];
+}
+
+export type LevelEquipment = 'barre' | 'halteres' | 'smith';
+type Shares = { of: CompetitionLift } & Partial<Record<LevelEquipment, number>>;
+
+// Niveaux estimés : part du mouvement de référence (études de force et ratios de coachs, validés par Lisa le 29/12/2026).
+// Aux haltères : le poids d'UN haltère. Ni poulies ni machines : leurs charges ne se comparent pas d'une salle à l'autre.
+export const EXERCISE_SHARES: Record<string, Shares> = {
+  'Squat': { of: 'Squat', barre: 1, smith: 1 },
+  'Développé couché': { of: 'Développé couché', barre: 1, halteres: 0.41, smith: 0.95 },
+  'Soulevé de terre': { of: 'Soulevé de terre', barre: 1 },
+  'Soulevé de terre sumo': { of: 'Soulevé de terre', barre: 1 },
+  'Développé incliné': { of: 'Développé couché', barre: 0.8, halteres: 0.33, smith: 0.76 },
+  'Développé militaire': { of: 'Développé couché', barre: 0.65, halteres: 0.3, smith: 0.65 },
+  'Élévations latérales': { of: 'Développé couché', halteres: 0.15 },
+  'Rowing': { of: 'Développé couché', barre: 0.85, halteres: 0.42 },
+  'Rowing un bras': { of: 'Développé couché', halteres: 0.42 },
+  'Curl biceps': { of: 'Développé couché', barre: 0.4, halteres: 0.18 },
+  'Curl marteau': { of: 'Développé couché', halteres: 0.18 },
+  'Barre au front': { of: 'Développé couché', barre: 0.38 },
+  'Front Squat': { of: 'Squat', barre: 0.82 },
+  'Fentes bulgares': { of: 'Squat', barre: 0.5, halteres: 0.25, smith: 0.53 },
+  'Fentes': { of: 'Squat', barre: 0.6, halteres: 0.25, smith: 0.6 },
+  'Hip thrust': { of: 'Squat', barre: 1.2, smith: 1.2 },
+  'RDL': { of: 'Soulevé de terre', barre: 0.85, halteres: 0.35, smith: 0.85 },
+};
+
+type BodyMovement = 'Tractions lestées' | 'Dips lestés' | 'Muscle up';
+const isBodyMovement = (name: string): name is BodyMovement => ['Tractions lestées', 'Dips lestés', 'Muscle up'].includes(name);
+// Pas encore de mesures : les anciens seuils (lest / poids de corps, Intermédiaire à Élite), justes à ce poids de corps.
+// Aux autres poids, c'est la charge totale (corps + lest) qui suit poids^(2/3).
+const BODY_REFERENCE: Record<Gender, number> = { F: 60, H: 75 };
+
+/** D'où vient le niveau : mesuré en compétition, exercice au poids du corps, ou estimé à partir d'un autre mouvement. */
+export type LevelSource = 'measured' | 'body' | 'estimated';
+export const levelSource = (movement: string, equipment: LevelEquipment = 'barre'): LevelSource | null => {
+  if (isBodyMovement(movement)) return 'body';
+  const shares = EXERCISE_SHARES[movement];
+  if (!shares?.[equipment]) return null;
+  return equipment === 'barre' && (movement === shares.of || movement === 'Soulevé de terre sumo') ? 'measured' : 'estimated';
+};
+
+/** Minimum en kg de chaque niveau, dans l'ordre (lest ajouté aux tractions, dips et muscle-up) ; `null` : aucun minimum. */
+export function levelThresholds(gender: Gender, movement: string, bodyweightKg: number, equipment: LevelEquipment = 'barre'): (number | null)[] | null {
+  if (!(bodyweightKg > 0)) return null;
+  if (isBodyMovement(movement)) {
+    const old = OLD_THRESHOLDS[gender][movement];
+    const ref = BODY_REFERENCE[gender];
+    const added = (ratio: number) => Math.max(0, (1 + ratio) * ref * (bodyweightKg / ref) ** (2 / 3) - bodyweightKg);
+    return [null, 0, ...old.slice(2).map(added)];
+  }
+  const share = EXERCISE_SHARES[movement]?.[equipment];
+  if (!share) return null;
+  return [null, ...liftThresholds(gender, EXERCISE_SHARES[movement].of, bodyweightKg).map(kg => kg * share)];
+}
+
+/** Le plus haut niveau atteint avec ce 1RM (kg ; lest ajouté au poids du corps). `null` : exercice sans niveau. */
+export function getLevel(gender: Gender, movement: string, kg: number, bodyweightKg: number, equipment: LevelEquipment = 'barre'): LevelKey | null {
+  const thresholds = levelThresholds(gender, movement, bodyweightKg, equipment);
+  if (!thresholds) return null;
+  return LEVEL_ORDER[thresholds.reduce<number>((reached, min, i) => (min === null || kg >= min ? i : reached), 0)];
+}
+
+/** 1RM minimum (kg) de chaque niveau à ce poids de corps ; null = aucun minimum. */
+export function getLevelTargets(gender: Gender, movement: string, bodyweightKg: number, equipment: LevelEquipment = 'barre'): { level: LevelKey; kg: number | null }[] {
+  // Paliers de salle, arrondi au-dessus : la valeur affichée atteint toujours le niveau.
+  return (levelThresholds(gender, movement, bodyweightKg, equipment) ?? [])
+    .map((kg, i) => ({ level: LEVEL_ORDER[i], kg: kg === null ? null : roundWeightSmartUp(kg) }));
+}
+
+export function getLevelMessage(level: LevelKey, source: LevelSource): string {
+  if (level === 'novice') return 'Tout commence ici';
+  if (level === 'debutant') return 'Les bases sont là';
+  if (level === 'intermediaire') return 'Ça se voit que tu ne commences pas';
+  if (level === 'avance') return source === 'measured' ? 'Devant 1 compétiteur sur 6' : 'Le fruit de plusieurs années';
+  return source === 'measured' ? 'Pense à t’inscrire à une compétition !' : 'Un niveau rare';
+}
+
+// --- Rangs déjà atteints ------------------------------------------------------------
+
+// Anciens seuils (1RM ou lest / poids de corps), du plus bas niveau au plus haut. Ils ne servent plus qu'à ne retirer
+// à personne un rang déjà atteint, et de repère aux tractions, dips et muscle-up.
+const NO_FLOOR = -999;
+export const OLD_THRESHOLDS: Record<Gender, Record<StandardMovement, number[]>> = {
+  F: {
+    'Squat': [0.45, 0.70, 0.95, 1.35, 1.90],
+    'Développé couché': [0.25, 0.40, 0.55, 0.80, 1.20],
+    'Soulevé de terre': [0.60, 0.85, 1.15, 1.60, 2.20],
+    'Dips lestés': [NO_FLOOR, 0, 0.15, 0.35, 0.70],
+    'Tractions lestées': [NO_FLOOR, 0, 0.05, 0.25, 0.50],
+    'Muscle up': [NO_FLOOR, 0, 0.05, 0.12, 0.22],
+  },
+  H: {
+    'Squat': [0.65, 0.90, 1.20, 1.70, 2.30],
+    'Développé couché': [0.45, 0.70, 0.95, 1.30, 1.75],
+    'Soulevé de terre': [0.85, 1.15, 1.50, 2.00, 2.60],
+    'Dips lestés': [NO_FLOOR, 0, 0.30, 0.70, 1.20],
+    'Tractions lestées': [NO_FLOOR, 0, 0.20, 0.45, 0.75],
+    'Muscle up': [NO_FLOOR, 0, 0.08, 0.18, 0.35],
   },
 };
 
-// Highest tier whose threshold the ratio has reached/crossed, or null if it's below
-// even the "débutant" floor (only possible for movements without a NO_FLOOR débutant).
-export function getLevel(gender: Gender, movement: StandardMovement, ratio: number): LevelKey | null {
-  const thresholds = LEVEL_THRESHOLDS[gender][movement];
-  let reached: LevelKey | null = null;
-  for (const level of LEVEL_ORDER) {
-    if (ratio >= thresholds[level]) reached = level;
+/**
+ * Jusqu'à cette date incluse, une performance compte aussi avec les anciens seuils. Un peu après la sortie, pour laisser
+ * à chacun le temps de recevoir la mise à jour. Si la mise en production tarde, reculer cette date.
+ */
+export const OLD_LEVELS_UNTIL = '2027-01-15';
+
+export interface LevelPerf { value: number; date: string }
+
+/** Le niveau atteint avec ces performances. `kept` : gardé grâce aux anciens seuils, les nouveaux en donneraient un plus bas. */
+export function reachedLevel(gender: Gender, movement: string, perfs: LevelPerf[], bodyWeightLogs: BodyWeightLog[] | undefined, equipment: LevelEquipment = 'barre'): { level: LevelKey; kept: boolean } | null {
+  const bodyweight = latestBodyWeightLog(bodyWeightLogs)?.weight;
+  if (!bodyweight || !perfs.length) return null;
+  const now = getLevel(gender, movement, Math.max(...perfs.map(p => p.value)), bodyweight, equipment);
+  if (!now) return null;
+  const old = equipment === 'barre' ? OLD_THRESHOLDS[gender][movement as StandardMovement] : undefined;
+  const before = perfs.filter(p => p.date <= OLD_LEVELS_UNTIL);
+  if (!old || !before.length) return { level: now, kept: false };
+  // Le poids de corps d'alors : changer de poids plus tard ne fait pas perdre le rang.
+  const ratio = Math.max(...before.map(p => p.value)) / resolveBodyWeightAtDate(bodyWeightLogs, OLD_LEVELS_UNTIL)!;
+  const rank = old.reduce((reached, min, i) => (ratio >= min ? i : reached), 0);
+  return rank > LEVEL_ORDER.indexOf(now) ? { level: LEVEL_ORDER[rank], kept: true } : { level: now, kept: false };
+}
+
+// --- D'une série à un niveau --------------------------------------------------------
+
+// Étiquette cochée (« Haltères ») ou lue dans le nom (« aux haltères »).
+const equipmentOf = (label: string | null | undefined): LevelEquipment | undefined =>
+  /halt[eè]res?/i.test(label ?? '') ? 'halteres' : /smith/i.test(label ?? '') ? 'smith' : /barre/i.test(label ?? '') ? 'barre' : undefined;
+/** Au-delà, un 1RM estimé grimpe trop vite : 20 répétitions légères ne font pas une charge maximale. */
+const MAX_REPS = 12;
+// Une jambe à la fois par nature : la case « Unilatéral » n'y change rien.
+const ONE_LEG = ['Fentes', 'Fentes bulgares'];
+
+/** Avec quel matériel cette série donne un niveau, et quel 1RM elle vaut. `null` : pas de niveau (machine, poulie, ratée…). */
+export function setLevelPerf(set: SetLog, bodyWeightKg: number | undefined): { movement: string; equipment: LevelEquipment; value: number } | null {
+  if (!set.completed || set.failed || set.isWarmup || set.timed || set.otherMachine || !(set.reps > 0)) return null;
+  const { base } = splitEquipmentVariant(set.exerciseName);
+  const movement = base.replace(/ unilatéral$/, '');
+  const body = isBodyMovement(movement);
+  if (!body && !(EXERCISE_SHARES[movement] && set.weight > 0)) return null;
+  const { equipmentLabel, unilateral } = resolveSetVariant(set);
+  // Sans précision : la barre pour le squat, le couché, le soulevé de terre ; ailleurs on ne devine que s'il n'y a pas de doute.
+  const suggested = equipmentInDoubt(set.exerciseName) ? undefined : suggestEquipment(set.exerciseName);
+  const equipment = equipmentLabel ? equipmentOf(equipmentLabel)
+    : levelSource(movement) === 'measured' || body ? 'barre' : equipmentOf(suggested && EQUIPMENT_LABELS[suggested]);
+  if (!equipment || !levelSource(movement, equipment) || (body && equipment !== 'barre')) return null;
+  const oneSide = unilateral || base !== movement;
+  if (oneSide && !ONE_LEG.includes(movement) && (equipment !== 'halteres' || movement === 'RDL')) return null;
+  const reps = levelSource(movement, equipment) === 'estimated' ? Math.min(set.reps, MAX_REPS) : set.reps;
+  return { movement, equipment, value: computeBodyweightAdjustedE1RM({ ...set, reps }, bodyWeightKg) };
+}
+
+export interface ExerciseLevel { movement: string; equipment: LevelEquipment; source: LevelSource; reached: { level: LevelKey; kept: boolean } | null }
+
+/** Les niveaux d'un exercice, un par matériel : le mesuré d'abord, puis le plus pratiqué. Vide : pas de niveau pour lui. */
+export function exerciseLevels(data: Pick<AppData, 'gender' | 'bodyWeightLogs'>, sessions: Pick<SessionLog, 'date' | 'sets'>[], exercise: string): ExerciseLevel[] {
+  // « … unilatéral » écrit dans le nom : un exercice à part, avec sa fiche ; seules ses propres séries comptent.
+  const { base } = splitEquipmentVariant(exercise);
+  const wanted = base.replace(/ unilatéral$/, '');
+  const found = new Map<LevelEquipment, LevelPerf[]>();
+  for (const session of sessions) {
+    const bodyweight = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
+    for (const set of session.sets) {
+      if (splitEquipmentVariant(set.exerciseName).base !== base) continue;
+      const perf = setLevelPerf(set, bodyweight);
+      if (!perf) continue;
+      found.set(perf.equipment, [...(found.get(perf.equipment) ?? []), { value: perf.value, date: session.date }]);
+    }
   }
-  return reached;
-}
-
-export function getLevelMessage(level: LevelKey): string {
-  const { name, percentLabel } = LEVEL_LABELS[level];
-  return `Tu es dans le ${percentLabel}, niveau ${name}.`;
-}
-
-/** 1RM minimum (kg) de chaque niveau à ce poids de corps ; null = aucun minimum (assisté accepté). */
-export function getLevelTargets(gender: Gender, movement: StandardMovement, bodyweightKg: number): { level: LevelKey; kg: number | null }[] {
-  return LEVEL_ORDER.map(level => {
-    const ratio = LEVEL_THRESHOLDS[gender][movement][level];
-    // Paliers de salle, arrondi au-dessus : la valeur affichée atteint toujours le niveau.
-    return { level, kg: ratio === NO_FLOOR ? null : roundWeightSmartUp(ratio * bodyweightKg) };
-  });
+  return [...found]
+    .map(([equipment, perfs]) => ({
+      movement: wanted, equipment, source: levelSource(wanted, equipment)!, count: perfs.length,
+      reached: data.gender ? reachedLevel(data.gender, wanted, perfs, data.bodyWeightLogs, equipment) : null,
+    }))
+    .sort((a, b) => Number(a.source === 'estimated') - Number(b.source === 'estimated') || b.count - a.count)
+    .map(({ count: _count, ...level }) => level);
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
 import { duel, friendProgram, isComparable, monthMuscles, strengthOf, toSpecify } from './profile';
-import { levelNote, levelScore, fairScore, roughLevel, roughLoad, WOMEN_COEF } from './strength';
+import { levelNote, levelScore, fairScore, roughLevel, roughLoad, womenGap } from './strength';
 import { buildStats, lastRecords } from './publish';
-import { getLevel, LEVEL_ORDER, LEVEL_THRESHOLDS, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
+import { getLevel, LEVEL_ORDER, levelThresholds, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
 
 const set = (exerciseName: string, weight: number, reps: number, more: Partial<SetLog> = {}): SetLog => ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps, weight, completed: true, ...more });
 const session = (id: string, date: string, sets: SetLog[]) => ({ id, date, workoutTypeId: 'w', workoutTypeName: 'Full', startTime: 1, sets });
@@ -12,19 +12,28 @@ const data = (more: Partial<AppData>): AppData => ({ ...DEFAULT_APP_DATA, gender
 describe('à gabarit égal', () => {
   it('la place dans les niveaux suit exactement nos seuils, pour chaque genre et mouvement', () => {
     for (const g of ['F', 'H'] as const) for (const m of STANDARD_MOVEMENTS) LEVEL_ORDER.forEach((l, i) => {
-      const t = LEVEL_THRESHOLDS[g][m][l];
-      if (t < 0) return;
-      expect(levelScore(g, m, t)).toBeCloseTo(i);
-      expect(getLevel(g, m, t)).toBe(l);
+      const t = levelThresholds(g, m, 65)![i];
+      if (t === null) return;
+      expect(levelScore(g, m, t, 65)).toBeCloseTo(i);
+      expect(getLevel(g, m, t, 65)).toBe(l);
     });
-    expect(levelScore('F', 'Squat', 0.2)).toBeLessThan(0);
-    expect(levelScore('F', 'Tractions lestées', -0.3)).toBeLessThan(1);
-    expect(levelScore('H', 'Squat', 2.6)).toBeGreaterThan(4);
+    expect(levelScore('F', 'Squat', 12, 60)).toBeLessThan(0);
+    expect(levelScore('F', 'Tractions lestées', -18, 60)).toBeLessThan(1);
+    expect(levelScore('H', 'Squat', 195, 75)).toBeGreaterThan(4);
   });
 
   it('coefficient tiré de nos niveaux : plus grand écart en haut du corps', () => {
-    expect(WOMEN_COEF.upper).toBeCloseTo(0.588, 2);
-    expect(WOMEN_COEF.lower).toBeCloseTo(0.778, 2);
+    // Compétiteurs du milieu, à 70 kg : une femme fait 58 % d'un homme au couché, 70 % au squat et au soulevé de terre.
+    expect(womenGap('Développé couché', 70)).toBeCloseTo(0.58, 2);
+    expect(womenGap('Squat', 70)).toBeCloseTo(0.7, 2);
+    expect(womenGap('Soulevé de terre', 70)).toBeCloseTo(0.697, 2);
+  });
+
+  it('même place parmi les compétiteurs, même note : quels que soient le genre et le poids', () => {
+    for (const m of ['Squat', 'Développé couché', 'Soulevé de terre'] as const) {
+      const notes = ([['F', 50], ['F', 95], ['H', 60], ['H', 80], ['H', 120]] as const).map(([g, bw]) => fairScore(g, bw, m, levelThresholds(g, m, bw)![4]!)!);
+      for (const n of notes) expect(n).toBeCloseTo(notes[0], 6);
+    }
   });
 
   it('les valeurs envoyées sont arrondies, sans jamais franchir un niveau', () => {
@@ -36,11 +45,11 @@ describe('à gabarit égal', () => {
 
   it('marche autant à 100 kg qu’à 6 kg', () => {
     const f = (name: string, w: number) => fairScore('F', 57, name, w)!, h = (name: string, w: number) => fairScore('H', 80, name, w)!;
-    // Équivalent homme de 80 kg : 100 kg au hip thrust → 174 kg ; 6 kg au curl → 13,8 kg.
+    // Équivalent homme de 80 kg : 100 kg au hip thrust → 181 kg ; 6 kg au curl → 13 kg.
     expect(f('Hip thrust', 100)).toBeGreaterThan(h('Hip thrust', 170));
-    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 178));
-    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 13));
-    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 14.5));
+    expect(f('Hip thrust', 100)).toBeLessThan(h('Hip thrust', 184));
+    expect(f('Curl biceps', 6)).toBeGreaterThan(h('Curl biceps', 12.5));
+    expect(f('Curl biceps', 6)).toBeLessThan(h('Curl biceps', 13.5));
     expect(fairScore('F', 57, 'Truc inventé', 20)).toBeNull();
   });
 });
@@ -153,8 +162,9 @@ describe('calcul à gabarit et genre égaux', () => {
   });
   it('à charge égale, le plus léger est devant ; mais pas juste parce qu’il est léger', () => {
     expect(lead(['H', 60, 'Squat', 100, 1], ['H', 90, 'Squat', 100, 1])).toBeGreaterThan(20);
-    // 2 fois son poids à 60 kg, 1,8 fois à 100 kg : le second est un peu plus fort (avant, l'inverse).
-    expect(lead(['H', 100, 'Squat', 180, 1], ['H', 60, 'Squat', 120, 1])).toBeGreaterThan(0);
+    // Compétiteurs du milieu : 213 kg à 100 kg de poids de corps, 140 kg à 60 kg. 1,8 fois son poids à 100 kg vaut donc 2 fois à 60 kg.
+    expect(lead(['H', 100, 'Squat', 180, 1], ['H', 60, 'Squat', 120, 1])).toBe(0);
+    expect(lead(['H', 100, 'Squat', 195, 1], ['H', 60, 'Squat', 120, 1])).toBeGreaterThan(0);
   });
   it('à gabarit égal et charge égale, la femme est devant', () => {
     for (const n of ['Squat', 'Développé couché', 'Tractions lestées', 'Pompes']) expect(lead(['F', 65, n, 20, 5], ['H', 65, n, 20, 5])).toBeGreaterThan(0);
