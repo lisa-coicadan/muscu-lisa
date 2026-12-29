@@ -22,7 +22,7 @@ insert into faux values
 -- Les champs de jeton sont vides et non « null » : sinon Supabase n'arrive plus à lister les utilisateurs.
 insert into auth.users (id, email, instance_id, aud, role, confirmation_token, recovery_token, email_change, email_change_token_new)
   select uid, lower(name) || '@faux-profil.invalid', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '', '', '', '' from faux;
-insert into public.profiles (user_id, pseudo) select uid, name from faux
+insert into public.profiles (user_id, pseudo) select uid, lower(name) from faux
   on conflict (user_id) do update set pseudo = excluded.pseudo;
 
 insert into public.posts (user_id, id, post_date, data)

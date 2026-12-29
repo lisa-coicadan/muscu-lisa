@@ -59,7 +59,7 @@ const sess = (u, id) => `insert into sessions (user_id,id,session_date,type_name
 
 // --- A écrit ses propres données
 await as('authenticated', A);
-await expectOk('A peut créer son profil', q(`insert into profiles (user_id,pseudo) values ('${A}','Lisa')`));
+await expectOk('A peut créer son profil', q(`insert into profiles (user_id,pseudo) values ('${A}','lisa')`));
 await expectOk('A peut envoyer une séance', q(sess(A, 's1')));
 await expectOk('A peut envoyer une séance cardio', q(`insert into cardio_sessions (user_id,id,data) values ('${A}','c1','{}')`));
 await expectOk('A peut envoyer ses réglages', q(`insert into app_settings (user_id,data) values ('${A}','{}')`));
@@ -134,7 +134,7 @@ await as(null);
 await db.exec(`reset role`);
 await db.exec(`insert into auth.users (id, email) values ('${C}', 'lisa@test.invalid'), ('${D}', 'd@test.invalid')`);
 await db.exec(`insert into admins values ('${C}')`);
-await db.exec(`insert into profiles (user_id,pseudo,declared_session_count) values ('${C}','Lisa',3), ('${D}','Dee',2)`);
+await db.exec(`insert into profiles (user_id,pseudo,declared_session_count) values ('${C}','lisa',3), ('${D}','dee',2)`);
 await db.exec(`insert into sessions (user_id,id,data) values ('${D}','d1','{"secret":1}'), ('${D}','d2','{"secret":2}')`);
 await db.exec(`insert into sessions (user_id,id,data,deleted_at) values ('${D}','d3','{}', now())`);
 
@@ -153,7 +153,7 @@ await expectOk('La liste ne contient aucun contenu de séance', q(`select * from
 await expectOk('Lisa ne peut toujours pas lire directement les séances de D', q(`select count(*) n from sessions where user_id='${D}'`), (r) => count(r) === 0);
 await expectOk('Lisa lit les statistiques d’usage', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.sessions_total === 3 && r.rows[0].s.accounts === 2);
 await expectOk('Les statistiques ne contiennent ni e-mail ni contenu de séance', q(`select admin_usage_stats()::text t`), (r) => !/test\.invalid|secret/.test(r.rows[0].t));
-await expectOk('Les statistiques montrent le pseudo de chaque personne', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.people.some((p) => p.pseudo === 'Dee'));
+await expectOk('Les statistiques montrent le pseudo de chaque personne', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.people.some((p) => p.pseudo === 'dee'));
 await as('authenticated', D);
 await expectDenied('D ne peut pas lire les statistiques d’usage', q(`select admin_usage_stats()`));
 await as('anon');
@@ -169,7 +169,7 @@ await expectOk('50 erreurs par jour au maximum', async () => { for (let i = 0; i
 await as('anon');
 await expectDenied('Un visiteur ne peut pas écrire d’erreur', q(`insert into app_errors (user_id, message) values ('${D}', 'x')`));
 await as('authenticated', C);
-await expectOk('Lisa lit le journal avec le pseudo', q(`select admin_error_log() s`), (r) => r.rows[0].s.total_30d === 50 && r.rows[0].s.recent[0].pseudo === 'Dee' && !JSON.stringify(r.rows[0].s).includes('test.invalid'));
+await expectOk('Lisa lit le journal avec le pseudo', q(`select admin_error_log() s`), (r) => r.rows[0].s.total_30d === 50 && r.rows[0].s.recent[0].pseudo === 'dee' && !JSON.stringify(r.rows[0].s).includes('test.invalid'));
 await as('authenticated', D);
 await expectOk('D supprime son compte', async () => { await db.query(`select delete_my_account()`); await db.exec(`reset role`); return db.query(`select (select count(*) from auth.users where id='${D}') + (select count(*) from profiles where user_id='${D}') + (select count(*) from sessions where user_id='${D}') as n`); }, (r) => count(r) === 0);
 await expectOk('…le compte de Lisa est intact', q(`select count(*) n from auth.users where id='${C}'`), (r) => count(r) === 1);

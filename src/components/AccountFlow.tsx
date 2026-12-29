@@ -1,3 +1,5 @@
+import PseudoHint from './PseudoHint';
+import { typedPseudo } from '@/lib/pseudo';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import AdminSpace from '@/components/AdminSpace';
 import type { ScreenId } from '@/lib/screenMemory';
@@ -336,7 +338,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         if ((p as { message: string }).message === SESSION_EXPIRED) { setSession(null); setMessage(errMsg(p)); setView('login'); return; }
         setMessage(errMsg(p)); setView('account'); return;
       }
-      if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
+      if (!p.value || !p.value.consentVersion) { keptPseudo.current = p.value?.pseudo; setSignupPseudo((now) => now || p.value?.pseudo || ''); setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       known = { session: s, pseudo: p.value.pseudo, lastSyncAt: newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()) };
@@ -455,7 +457,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     const saved = await svc.saveProfile({ pseudo: chosenPseudo, declaredSessionCount: total });
     if (saved.ok === false) {
       if (onFail) reset(onFail); // avant le message, que le changement d'écran effacerait
-      if (saved.message === MESSAGES.pseudoTaken.title) setErrors({ pseudo: saved.message }); else setMessage(errMsg(saved));
+      if (saved.message === MESSAGES.pseudoTaken.title || saved.message === MESSAGES.pseudoRules.title) setErrors({ pseudo: saved.message }); else setMessage(errMsg(saved));
       return false;
     }
     setPseudo(chosenPseudo.trim());
@@ -648,11 +650,16 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
     </Field>
   );
+  const typePseudo = (v: string) => { setPseudoTouched(true); setSignupPseudo(typedPseudo(v)); setErrors((e) => ({ ...e, pseudo: undefined })); };
+  const pseudoHint = <PseudoHint pseudo={signupPseudo} kept={view === 'finishProfile' ? keptPseudo.current : undefined} check={svc.pseudoAvailable && ((v) => svc.pseudoAvailable!(v))} error={errors.pseudo} />;
   const pseudoField = (
-    <Field label="Pseudo" error={errors.pseudo}>
-      <input type="text" autoComplete="nickname" maxLength={60} className={inputCls} value={signupPseudo}
-        onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
-    </Field>
+    <div>
+      <Field label="Pseudo" error={errors.pseudo}>
+        <input type="text" autoComplete="nickname" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} className={inputCls} value={signupPseudo}
+          onChange={(e) => typePseudo(e.target.value)} />
+      </Field>
+      {pseudoHint}
+    </div>
   );
 
   if (variant === 'onboarding' && ONB_VIEWS.includes(view)) {
@@ -660,7 +667,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       <OnboardingAccount
         view={view as OnbView}
         email={email} setEmail={(v) => { setEmail(v); if (!pseudoTouched) setSignupPseudo(suggestPseudo(v)); }} password={password} setPassword={setPassword}
-        pseudo={signupPseudo} setPseudo={(v) => { setPseudoTouched(true); setSignupPseudo(v); }}
+        pseudo={signupPseudo} setPseudo={typePseudo} pseudoHint={pseudoHint}
         consent={consent} setConsent={setConsent} errors={errors} message={message} info={info} busy={busy}
         code={code} setCode={setCode} allowSignup={allowSignup} onNoAccount={onNoAccount} signedIn={!!session}
         actions={{

@@ -84,7 +84,7 @@ describe('parcours de compte', () => {
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     type('Adresse e-mail', 'marie.dupont@example.com');
-    expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('Marie.Dupont');
+    expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('marie.dupont');
     type(/Mot de passe/, 'motdepasse1');
     expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
     click('Recevoir mon code');
@@ -132,13 +132,13 @@ describe('parcours de compte', () => {
     fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
     click('Recevoir mon code');
     await screen.findByText(/Nous avons envoyé un code/);
-    expect(svc.signUp).toHaveBeenCalledWith('marie@example.com', 'motdepasse1', 'Marie');
+    expect(svc.signUp).toHaveBeenCalledWith('marie@example.com', 'motdepasse1', 'marie');
     type(/Code à 6 chiffres/, '123456');
     click('Valider');
     // L'envoi part tout seul : aucun bouton à toucher.
     expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Envoyer mon historique' })).not.toBeInTheDocument();
-    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'Marie', declaredSessionCount: 2 });
+    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'marie', declaredSessionCount: 2 });
     expect(svc.markImportCompleted).toHaveBeenCalledWith(2);
   });
 
@@ -151,18 +151,37 @@ describe('parcours de compte', () => {
     click('Recevoir mon code');
   };
   it('pseudo déjà pris : bloqué avant l’envoi du code, puis accepté avec un autre', async () => {
-    const svc = fakeService({ signUp: vi.fn(async () => ({ ok: true, value: { needsCode: true } })), pseudoAvailable: vi.fn(async (p: string) => p !== 'Marie') });
+    const svc = fakeService({ signUp: vi.fn(async () => ({ ok: true, value: { needsCode: true } })), pseudoAvailable: vi.fn(async (p: string) => p !== 'marie') });
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     await fillSignup();
     expect(await screen.findByText('Ce pseudo est déjà pris. Choisis-en un autre. Si c’est ton compte, connecte-toi.')).toBeInTheDocument();
     expect(svc.signUp).not.toHaveBeenCalled();
     type(/^Pseudo/, 'Marie D');
     click('Recevoir mon code');
-    expect(await screen.findByText('Pas d’espace dans le pseudo : essaie Marie.D ou Marie_D.')).toBeInTheDocument();
+    expect(await screen.findByText('Pas d’espace dans le pseudo : essaie marie.d ou marie_d.')).toBeInTheDocument();
     expect(svc.signUp).not.toHaveBeenCalled();
     type(/^Pseudo/, 'Marie.D');
     click('Recevoir mon code');
     expect(await screen.findByText(/Nous avons envoyé un code/)).toBeInTheDocument();
+  });
+
+  it('sous le pseudo : les règles, ce qui ne va pas, déjà pris ou disponible', async () => {
+    const pseudoAvailable = vi.fn(async (p: string) => (p === 'panne' ? null : p !== 'alice'));
+    render(<FriendsTab data={dataWith(2)} service={fakeService({ pseudoAvailable })} />);
+    await screen.findByText(/2 séances détectées/);
+    click('Créer mon compte');
+    expect(screen.getByText(/^3 à 30 caractères/)).toBeInTheDocument();
+    type(/^Pseudo/, 'Al');
+    expect((screen.getByLabelText(/^Pseudo/) as HTMLInputElement).value).toBe('al');
+    expect(screen.getByText('3 caractères minimum.')).toBeInTheDocument();
+    type(/^Pseudo/, 'Alice');
+    expect(await screen.findByText('Ce pseudo est déjà pris. Choisis-en un autre.')).toBeInTheDocument();
+    type(/^Pseudo/, 'alice.m');
+    expect(await screen.findByText('Disponible')).toBeInTheDocument();
+    type(/^Pseudo/, 'panne');
+    await waitFor(() => expect(pseudoAvailable).toHaveBeenCalledWith('panne'));
+    expect(screen.queryByText('Disponible')).toBeNull();
+    expect(pseudoAvailable).not.toHaveBeenCalledWith('al');
   });
 
   it('ancien compte dont le pseudo a un espace : il termine son profil sans devoir en changer', async () => {
@@ -188,7 +207,7 @@ describe('parcours de compte', () => {
     const svc = fakeService({
       getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'marie@example.com' }),
       pseudoAvailable: async () => true,
-      saveProfile: vi.fn(async (p: { pseudo: string }) => (p.pseudo === 'Marie' ? { ok: false, message: 'Ce pseudo est déjà pris. Choisis-en un autre.' } : { ok: true, value: undefined })),
+      saveProfile: vi.fn(async (p: { pseudo: string }) => (p.pseudo === 'marie' ? { ok: false, message: 'Ce pseudo est déjà pris. Choisis-en un autre.' } : { ok: true, value: undefined })),
     });
     render(<FriendsTab data={dataWith(2)} service={svc} />);
     await fillSignup();

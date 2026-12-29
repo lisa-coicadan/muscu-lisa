@@ -125,7 +125,7 @@ export interface OnbAccountProps {
   /** « Pas de compte ? » sur l'écran de connexion : à l'onboarding, on repart d'abord créer ses séances. */
   onNoAccount?: () => void;
   password: string; setPassword: (v: string) => void;
-  pseudo: string; setPseudo: (v: string) => void;
+  pseudo: string; setPseudo: (v: string) => void; pseudoHint?: React.ReactNode;
   consent: boolean; setConsent: (v: boolean) => void;
   errors: SignupErrors;
   message: string | null;
@@ -183,7 +183,8 @@ const OnboardingAccount = (p: OnbAccountProps) => {
             </>
           )}
           <div className="mt-2.5 mb-3">
-            <FloatField label="Pseudo" value={p.pseudo} onChange={p.setPseudo} autoComplete="nickname" maxLength={60} error={p.errors.pseudo} />
+            <FloatField label="Pseudo" value={p.pseudo} onChange={p.setPseudo} autoComplete="nickname" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} error={p.errors.pseudo} />
+            {p.pseudoHint}
           </div>
           <div className="onb-consent">
             <button type="button" role="checkbox" aria-checked={p.consent} aria-label="J’accepte" className={`onb-box${p.consent ? ' on' : ''}`}

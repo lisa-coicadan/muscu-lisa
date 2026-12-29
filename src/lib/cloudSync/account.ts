@@ -1,3 +1,4 @@
+import { PSEUDO_MAX, pseudoProblem, typedPseudo } from '../pseudo';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '../types';
 import { runSync, type SyncResult } from './engine';
@@ -42,6 +43,7 @@ export const MESSAGES = {
   tooManyRequests: { title: 'Trop d’essais.', detail: 'Patiente quelques minutes.' },
   samePassword: { title: 'Choisis un mot de passe différent de l’ancien.' },
   badEmail: { title: 'Adresse e-mail non valide.' },
+  pseudoRules: { title: 'Ce pseudo ne respecte pas les règles. Choisis-en un autre.' },
   pseudoTaken: { title: 'Ce pseudo est déjà pris. Choisis-en un autre.' },
   unknown: { title: 'Une erreur est survenue.', detail: 'Réessaie dans un instant.' },
 } satisfies Record<string, AuthMessage>;
@@ -106,12 +108,12 @@ function splitStuck(word: string): string[] {
   return [word];
 }
 
-/** Pseudo « Prénom.Nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
+/** Pseudo « prenom.nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
 export function suggestPseudo(email: string): string {
   const local = (email.split('@')[0] ?? '').toLowerCase();
   let words = local.split('+')[0].replace(/[0-9]+/g, '').split(/[._\-\s]+/).filter(Boolean);
   if (words.length === 1) words = splitStuck(words[0]);
-  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('.').slice(0, 60);
+  return typedPseudo(words.join('.')).replace(/[^a-z0-9.]/g, '').slice(0, PSEUDO_MAX).replace(/^\.+|\.+$/g, '');
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -121,14 +123,13 @@ export const isValidEmail = (e: string) => EMAIL_RE.test(e.trim());
 export interface SignupInput { email: string; password: string; pseudo: string; consent: boolean }
 export type SignupErrors = Partial<Record<keyof SignupInput, string>>;
 
-/** `kept` : pseudo déjà enregistré sur le compte. Choisi avant la règle « sans espace », il reste accepté. */
+/** `kept` : pseudo déjà enregistré sur le compte. Choisi avant les règles, il reste accepté. */
 export function validateSignup(i: SignupInput, kept?: string): SignupErrors {
   const errors: SignupErrors = {};
   if (!isValidEmail(i.email)) errors.email = 'Adresse e-mail non valide.';
   if (i.password.length < MIN_PASSWORD_LENGTH) { const missing = MIN_PASSWORD_LENGTH - i.password.length; errors.password = `${MIN_PASSWORD_LENGTH} caractères minimum (il en manque ${missing}).`; }
-  if (!i.pseudo.trim()) errors.pseudo = 'Choisis un pseudo.';
-  else if (/\s/.test(i.pseudo.trim()) && i.pseudo.trim() !== kept) errors.pseudo = `Pas d’espace dans le pseudo : essaie ${i.pseudo.trim().replace(/\s+/g, '.')} ou ${i.pseudo.trim().replace(/\s+/g, '_')}.`;
-  else if (i.pseudo.trim().length > 60) errors.pseudo = '60 caractères maximum.';
+  const problem = pseudoProblem(i.pseudo);
+  if (problem && (!kept || i.pseudo.trim() !== kept)) errors.pseudo = problem;
   if (!i.consent) errors.consent = 'Coche la case pour continuer.';
   return errors;
 }
@@ -229,8 +230,8 @@ export interface CloudAccountService {
   setNewPassword(password: string): Promise<Result>;
   signOut(): Promise<Result>;
   getProfile(): Promise<Result<AccountProfile | null>>;
-  /** Faux seulement si la base dit que le pseudo est pris ; sans réponse, l'enregistrement du profil tranchera. */
-  pseudoAvailable?(pseudo: string): Promise<boolean>;
+  /** `null` : pas de réponse de la base ; l'enregistrement du profil tranchera. */
+  pseudoAvailable?(pseudo: string): Promise<boolean | null>;
   saveProfile(p: { pseudo: string; declaredSessionCount: number }): Promise<Result>;
   /** Envoie l'historique/les changements ; ne modifie jamais les données du téléphone. */
   sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean; confirmDeletions?: boolean }): Promise<SyncResult>;
@@ -379,8 +380,8 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     async pseudoAvailable(pseudo) {
       try {
         const { data, error } = await (await deps.getClient()).rpc('pseudo_available', { p: pseudo.trim() });
-        return error ? true : data !== false;
-      } catch { return true; }
+        return !error && typeof data === 'boolean' ? data : null;
+      } catch { return null; }
     },
     saveProfile: ({ pseudo, declaredSessionCount }) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
@@ -391,6 +392,7 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         declared_session_count: declaredSessionCount, consent_at: now().toISOString(), consent_version: CONSENT_VERSION,
       }, { onConflict: 'user_id' });
       if (error?.code === '23505') return fail(MESSAGES.pseudoTaken.title); // pris entre-temps par quelqu'un d'autre
+      if (error?.message?.includes('pseudo_rules')) return fail(MESSAGES.pseudoRules.title);
       return error ? fail('Impossible d’enregistrer ton profil pour le moment.') : ok(undefined);
     }),
     async sync(data, opts = {}) {

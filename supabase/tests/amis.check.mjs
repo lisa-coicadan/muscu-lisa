@@ -27,7 +27,7 @@ for (const f of readdirSync(path.join(root, 'migrations')).filter((n) => n.endsW
 }
 const id = (n) => `${n}0000000-0000-4000-8000-000000000000`;
 const [A, B, C] = [id(1), id(2), id(3)];
-for (const [u, name] of [[A, 'Ana'], [B, 'Bo'], [C, 'Cy']]) {
+for (const [u, name] of [[A, 'ana'], [B, 'bob'], [C, 'cyn']]) {
   await db.exec(`insert into auth.users (id) values ('${u}'); insert into profiles (user_id, pseudo) values ('${u}', '${name}')`);
 }
 let ko = 0, ok = 0;
@@ -77,7 +77,7 @@ await db.query(`insert into motivations (from_user,to_user,body) values ('${B}',
 await as(C);
 check('C (pas amie) ne voit ni séance, ni chiffres, ni cœur, ni commentaire, ni motivation',
   (await rows(`select 1 from posts union all select 1 from friend_stats union all select 1 from likes union all select 1 from comments union all select 1 from motivations union all select 1 from friendships`)).length === 0);
-check('C ne reçoit plus la liste de tous les comptes', (await rows(`select pseudo from people()`)).map((r) => r.pseudo).join() === 'Cy');
+check('C ne reçoit plus la liste de tous les comptes', (await rows(`select pseudo from people()`)).map((r) => r.pseudo).join() === 'cyn');
 const found = await rows(`select * from search_people('Ana')`);
 check('C voit seulement pseudo et nombre d’amis', found.length === 1 && found[0].friend_count == 1 && Object.keys(found[0]).join() === 'user_id,pseudo,friend_count');
 check('C ne voit pas la liste des amis de A', (await rows(`select * from friends_of('${A}')`)).length === 0);
@@ -192,11 +192,19 @@ check('A voit leurs séances', (await rows(`select 1 from posts where user_id <>
 // Pseudo unique, sans espace, et recherche tolérante.
 await db.exec('reset role');
 // Comptes d'avant la règle : leur espace reste.
-await db.exec('alter table profiles disable trigger profiles_pseudo_no_space');
+await db.exec('alter table profiles disable trigger profiles_pseudo_rules');
 const names = { 5: 'Léa Martin', 6: 'Thomas', 7: 'Léana', 8: 'max_power' };
 for (const [n, name] of Object.entries(names)) await db.exec(`insert into auth.users (id) values ('${id(n)}'); insert into profiles (user_id, pseudo) values ('${id(n)}', '${name}')`);
-await db.exec('alter table profiles enable trigger profiles_pseudo_no_space');
+await db.exec('alter table profiles enable trigger profiles_pseudo_rules');
 await db.exec(`insert into auth.users (id) values ('${id(9)}'); insert into friendships (user_a,user_b,accepted) values ('${id(5)}','${id(6)}',true), ('${id(6)}','${id(7)}',true); insert into friendships (user_a,user_b) values ('${id(8)}','${id(5)}')`);
+// Mêmes exemples que src/lib/pseudo.test.ts.
+for (const p of ['lea', 'lea.dioc', 'max_power', '_lea_', 'l3a', 'administre']) check(`Règles : « ${p} » accepté`, (await db.query('select public.pseudo_valid($1) v', [p])).rows[0].v === true);
+for (const p of ['alice moreau', 'Léa', 'lea-d', 'lea🔥', '.lea', 'lea.', 'le..a', 'le', '12345', '___', 'admin', 's.upport', 'contact', 'officiel_', 'muscu', 'muscu.lisa', 'musculisa_fr', '', 'a'.repeat(31)]) {
+  check(`Règles : « ${p} » refusé`, (await db.query('select public.pseudo_valid($1) v', [p])).rows[0].v === false);
+  await as(id(9));
+  await denied(`Compte créé avec « ${p} » : refusé par la base`, `insert into profiles (user_id, pseudo) values ('${id(9)}', '${p}')`);
+  await db.exec('reset role');
+}
 await as(id(9));
 await denied('Pseudo déjà pris (majuscules, accents, espaces ignorés) : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'THÔMAS')`);
 await denied('Nouveau pseudo avec un espace : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'alice moreau')`);
@@ -236,6 +244,16 @@ await denied('Trop de recherches dans l’heure : refusé', `select * from searc
 await db.exec(`reset role; update search_quota set hour = hour - interval '1 hour' where user_id='${id(5)}'`);
 await as(id(5));
 check('L’heure suivante, la recherche remarche', (await search('t')).includes('Thomas'));
+
+// Comptes d'avant : renommés par la migration, sans toucher à ceux qui poseraient problème.
+await db.exec('reset role; delete from auth.users; alter table profiles disable trigger profiles_pseudo_rules');
+const before = { 1: 'Alice Moreau', 2: 'Raphaël', 3: 'max_power', 4: 'B', 5: 'Zoé  Petit', 6: 'zoe.petit', 7: 'Jean-Pierre', 8: 'Søren' };
+for (const [n, name] of Object.entries(before)) await db.exec(`insert into auth.users (id) values ('${id(n)}'); insert into profiles (user_id, pseudo) values ('${id(n)}', '${name}')`);
+await db.exec('alter table profiles enable trigger profiles_pseudo_rules');
+const rename = readFileSync(path.join(root, 'migrations', '20261229010000_regles_pseudo.sql'), 'utf8').match(/^do \$\$[\s\S]*?^end \$\$;/m)[0];
+await db.exec(rename);
+check('Renommage : espace → point, sans majuscule ni accent ; déjà pris, trop court ou autre signe : inchangé',
+  (await rows('select pseudo from profiles order by user_id')).map((r) => r.pseudo).join() === 'alice.moreau,raphael,max_power,B,Zoé  Petit,zoe.petit,Jean-Pierre,Søren');
 
 console.log(`\n${ok} ok, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);
