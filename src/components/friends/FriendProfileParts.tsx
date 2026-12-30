@@ -7,8 +7,8 @@ import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
 import type { FriendProgram, FriendRecord, Lift, Pin, Post, ProgramExercise, ProgramNote } from '@/lib/social/model';
 import { byMonth, shortLine } from '@/lib/social/board';
 import { BTN_GREY, CARD as card, SessionTile, TILE } from './FriendCards';
-import { duel, type DuelRow, type Side } from '@/lib/social/profile';
-import { duelLine, kilosLeft, splitDuel, winner } from '@/lib/social/duelTalk';
+import { duel, WEIGHT_KEY, type DuelRow, type Side } from '@/lib/social/profile';
+import { duelLine, goalFor, splitDuel, winner } from '@/lib/social/duelTalk';
 
 const small = 'text-[13px] text-muted-foreground';
 
@@ -160,7 +160,16 @@ const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w > 0 ? `+$
 /** Sans réponse du serveur au bout de ce délai, seules les charges s'affichent. */
 const COMPARE_WAIT = 2500;
 
-export const Duel = ({ female, sessions, bodyweight, boost, mine, theirs, name, me, them, compare, specify = [], onSpecify }: {
+const GENDER = { F: 'Femme', H: 'Homme' };
+const WEIGHT = ['Catégorie plus légère', 'Même catégorie', 'Catégorie plus lourde'];
+/** « Prochaine marche : 92,5 kg » ; au poids du corps, « aide 17,5 kg », « sans lest » ou « +2,5 kg ». */
+const goalText = (r: DuelRow, bodyweight?: number | null, boost?: number) => {
+  const g = goalFor(r, bodyweight, boost);
+  return !g ? '' : 'left' in g ? `Encore ${exact(g.left)} kg pour passer devant` : `Prochaine marche : ${kilos({ ...r.mine, w: g.next })}`;
+};
+
+export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost, mine, theirs, name, me, them, compare, specify = [], onSpecify }: {
+  /** Affichés sous les noms, si on les connaît. */ gender?: 'F' | 'H'; theirGender?: 'F' | 'H';
   /** Moi : « surprise ». */ female?: boolean; /** Mon nombre de séances : une phrase à part pour les débuts. */ sessions?: number;
   /** Mon poids, lu sur ce téléphone seulement : il sert aux kilos restants des tractions, dips et pompes. */ bodyweight?: number | null; /** Ma meilleure série par rapport à la charge affichée (`strengthOf`). */ boost?: Record<string, number>;
   mine?: Lift[]; theirs?: Lift[]; name: string; me: ReactNode; them: ReactNode; compare?: () => Promise<Record<string, number>>;
@@ -197,16 +206,18 @@ export const Duel = ({ female, sessions, bodyweight, boost, mine, theirs, name, 
   </>);
   if (waiting) return <p role="status" className={`mt-10 text-center ${small}`}>Comparaison en cours…</p>;
   const { ahead, behind } = splitDuel(rows);
+  // Jamais de combien : seulement plus lourd, plus léger ou pareil.
+  const heavier = fair?.[WEIGHT_KEY] === undefined ? undefined : Math.sign(fair[WEIGHT_KEY]);
   const count = (k: 'load' | 'fair', s: Side) => rows.filter((r) => r[k] === s).length;
   const color = (on: boolean) => (on ? 'text-success' : 'text-muted-foreground');
-  // Un score perdu ne s'affiche pas (choix de Lisa).
+  // Gagné ou perdu, le score s'affiche (choix de Lisa, 30/12/2026).
   const score = (title: string, sub: string, k: 'load' | 'fair') => {
     const [a, b] = [count(k, 'me'), count(k, 'them')];
-    return a >= b && (
+    return (
       <div role="group" aria-label={`${title} : toi ${a}, ${name} ${b}`} className="grid grid-cols-[52px_1fr_52px] items-center py-2.5 text-center">
         <b className={`text-3xl tabular-nums ${color(a > b)}`}>{a}</b>
         <span><b className="block text-foreground">{title}</b><span className="text-xs text-muted-foreground">{sub}</span></span>
-        <b className={`text-3xl tabular-nums ${color(false)}`}>{b}</b>
+        <b className={`text-3xl tabular-nums ${color(b > a)}`}>{b}</b>
       </div>
     );
   };
@@ -217,8 +228,13 @@ export const Duel = ({ female, sessions, bodyweight, boost, mine, theirs, name, 
     <>
       <p className="mt-2 text-lg font-semibold leading-snug text-foreground">{duelLine(rows, name, { female, sessions, day: Math.floor(Date.now() / 86400000) })}</p>
       <div className={`${card} mt-4 px-4 pb-1 pt-4`}>
-        <div className="flex justify-between pb-3">
-          {[[me, 'Toi'], [them, name]].map(([icon, n], i) => <span key={i} className="flex min-w-[52px] flex-col items-center gap-1">{icon}<b className="text-sm text-foreground">{n}</b></span>)}
+        <div className="flex justify-between gap-3 pb-3">
+          {([[me, 'Toi', gender, heavier], [them, name, theirGender, heavier === undefined ? undefined : -heavier]] as const).map(([icon, n, g, w], i) => (
+            <div key={i} role="group" aria-label={`Profil : ${n}`} className="flex min-w-[52px] flex-col items-center gap-1 text-center">
+              {icon}<b className="text-sm text-foreground">{n}</b>
+              {(g || w !== undefined) && <span className="text-xs leading-snug text-muted-foreground">{g && <span className="block">{GENDER[g]}</span>}{w !== undefined && <span className="block">{WEIGHT[w + 1]}</span>}</span>}
+            </div>
+          ))}
         </div>
         <div className="divide-y divide-[#26262f]">
           {rows.some((r) => r.fair) && score('À gabarit égal', 'selon le genre et le poids', 'fair')}
@@ -242,19 +258,19 @@ export const Duel = ({ female, sessions, bodyweight, boost, mine, theirs, name, 
         </ul>
       )}
       {behind.length > 0 && (
-        // Plus petit et plus serré : on doit avoir l'impression qu'il y en a moins.
-        <ul aria-label={`Là où ${name} est devant`} className={`${card} mt-3 px-4 py-1.5`}>
+        // Une carte chacun, mais plus petite que celles où je suis devant (choix de Lisa).
+        <ul aria-label={`Là où ${name} est devant`} className="mt-3 space-y-2">
           {behind.map((r) => {
-            const left = kilosLeft(r, bodyweight, boost?.[r.key]);
+            const goal = goalText(r, bodyweight, boost?.[r.key]);
             return (
-              <li key={r.key} className="py-1.5 text-xs leading-tight">
+              <li key={r.key} className={`${card} px-4 py-2.5 text-[13px] leading-snug`}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-[13px] font-medium text-foreground">{r.key}</span>
-                  <span className="shrink-0 tabular-nums"><span className={load(r, 'me')}>{kilos(r.mine)}</span><span className="text-muted-foreground"> · </span><b className={load(r, 'them')}>{kilos(r.theirs)}</b></span>
+                  <span className="min-w-0 text-[15px] font-medium text-foreground">{r.key}</span>
+                  <span className="shrink-0 text-[15px] tabular-nums"><span className={load(r, 'me')}>{kilos(r.mine)}</span><span className="text-muted-foreground"> · </span><b className={load(r, 'them')}>{kilos(r.theirs)}</b></span>
                 </div>
                 {r.fair && (
-                  <div className="mt-0.5 flex items-baseline justify-between gap-3">
-                    <span className="font-semibold text-accent-blue">{left ? `Encore ${exact(left)} kg pour passer devant` : ''}</span>
+                  <div className="mt-1 flex items-baseline justify-between gap-3">
+                    <span className="font-semibold text-accent-blue">{goal}</span>
                     <span className="shrink-0 tabular-nums text-success">{lead(r.gap!)}</span>
                   </div>
                 )}

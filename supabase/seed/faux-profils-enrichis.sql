@@ -19,10 +19,11 @@ with force(pseudo, female, lifts, scores) as (values
 ), faux as (
   select u.id, f.* from force f join public.profiles p on p.pseudo = f.pseudo join auth.users u on u.id = p.user_id and u.email like '%@faux-profil.invalid'
 ), charges as (
-  update public.friend_stats s set data = s.data || jsonb_build_object('female', f.female, 'lifts', f.lifts) from faux f where s.user_id = f.id returning s.user_id
+  update public.friend_stats s set data = s.data || jsonb_build_object('female', f.female, 'gender', case when f.female then 'F' else 'H' end, 'lifts', f.lifts) from faux f where s.user_id = f.id returning s.user_id
 )
 insert into public.friend_strength (user_id, data)
-select f.id, f.scores from faux f join public.friend_stats s on s.user_id = f.id
+-- « _poids » : la tranche de 10 kg, inventée.
+select f.id, f.scores || jsonb_build_object('_poids', case f.pseudo when 'jessica' then 50 when 'alice' then 50 when 'lea' then 60 when 'basile' then 80 else 70 end) from faux f join public.friend_stats s on s.user_id = f.id
 on conflict (user_id) do update set data = excluded.data;
 
 with real as (

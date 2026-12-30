@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duelLine, kilosLeft, splitDuel } from './duelTalk';
+import { duelLine, goalFor, kilosLeft, splitDuel } from './duelTalk';
 import { duel, type DuelRow } from './profile';
 
 /** Une ligne : ma charge, celle de l'autre, écart à gabarit égal (positif : moi). */
@@ -39,6 +39,21 @@ describe('kilos restants', () => {
     expect(kilosLeft(row('Squat', 60, 105, 5))).toBeUndefined();
     expect(kilosLeft(row('Squat', 60, 105, 0))).toBeUndefined();
     expect(kilosLeft(row('Squat', 60, 105))).toBeUndefined();
+  });
+});
+
+describe('prochaine marche', () => {
+  it('jusqu’à 10 kg, les kilos restants ; au-delà, la prochaine charge à essayer', () => {
+    expect(goalFor(row('Squat', 60, 105, -5))).toEqual({ left: 5 });
+    expect(goalFor(row('Squat', 90, 180, -60))).toEqual({ next: 92.5 });
+    expect(goalFor(row('Squat', 91, 180, -60))).toEqual({ next: 92.5 });
+    expect(goalFor(row('Développé couché Haltères', 14, 40, -100))).toEqual({ next: 16 });
+    expect(goalFor(row('Curl biceps Haltères', 9, 30, -200))).toEqual({ next: 10 });
+    expect(goalFor(row('Tractions lestées', -20, 0, -30), 60)).toEqual({ next: -17.5 });
+  });
+  it('rien sans écart connu ou quand je suis devant', () => {
+    expect(goalFor(row('Squat', 60, 105))).toBeUndefined();
+    expect(goalFor(row('Squat', 60, 105, 5))).toBeUndefined();
   });
 });
 

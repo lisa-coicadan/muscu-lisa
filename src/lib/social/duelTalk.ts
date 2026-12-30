@@ -15,6 +15,21 @@ export function splitDuel(rows: DuelRow[]): { ahead: DuelRow[]; behind: DuelRow[
   };
 }
 
+/** Au-delà de cet écart, on montre la prochaine marche plutôt que le total : « Encore 55 kg » décourage (choix de Lisa). */
+const FAR_KG = 10;
+const isDumbbell = (key: string) => { const likely = likelyEquipment(key); return / Haltères/.test(key) || (likely.length === 1 && likely[0] === 'halteres'); };
+/** Barre : de 2,5 en 2,5. Haltères : de 1 en 1, puis de 2 en 2 à partir de 10 kg. */
+const stepFor = (key: string, kg: number) => (!isDumbbell(key) ? 2.5 : kg < 10 ? 1 : 2);
+
+/** Ce qu'il me reste à faire : les kilos (`left`) si c'est proche, sinon la prochaine charge à essayer (`next`). */
+export function goalFor(r: DuelRow, bodyweightKg?: number | null, boost = 1): { left: number } | { next: number } | undefined {
+  const left = kilosLeft(r, bodyweightKg, boost);
+  if (!left) return undefined;
+  if (left <= FAR_KG) return { left };
+  const step = stepFor(r.key, r.mine.w);
+  return { next: Math.floor(r.mine.w / step + 1 + 1e-6) * step };
+}
+
 const ROUNDING = 2.5;
 /**
  * Kilos à ajouter à ma charge, aux mêmes répétitions, pour passer devant à gabarit égal. Au poids du corps, l'écart porte
@@ -31,10 +46,7 @@ export function kilosLeft(r: DuelRow, bodyweightKg?: number | null, boost = 1): 
   // Une charge qui existe à la salle : on arrondit la charge visée, pas la différence.
   if (part) return Math.ceil(add / 2.5 - 1e-6) * 2.5;
   const goal = r.mine.w + add;
-  // Barre : de 2,5 en 2,5. Haltères : de 1 en 1, puis de 2 en 2 à partir de 10 kg.
-  const likely = likelyEquipment(r.key);
-  const dumbbell = / Haltères/.test(r.key) || (likely.length === 1 && likely[0] === 'halteres');
-  const step = !dumbbell ? 2.5 : goal < 10 ? 1 : 2;
+  const step = stepFor(r.key, goal);
   const next = Math.ceil(goal / step - 1e-6) * step;
   return Math.round((next - r.mine.w) * 100) / 100;
 }

@@ -5,7 +5,9 @@ import { refreshPseudo } from '../myPseudo';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
-import { strengthOf } from './profile';
+import { weightClass, strengthOf, WEIGHT_KEY } from './profile';
+import { resolveBodyWeightAtDate } from '@/lib/tonnage';
+import { todayIso } from '@/lib/today';
 import { inviteLink } from '@/lib/invite';
 import { TOO_MANY, type Note, type Person, type Post, type Relation, type SocialActions, type SocialModel } from './model';
 import { trackUsage } from '../usageLog';
@@ -85,7 +87,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       // Sans séance, la ligne n'est écrite qu'une fois : des séances prévues y resteraient, même masquées ensuite.
       posts.length ? data : { ...data, plannedSessions: [] }, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     // Calculé avec mon poids : une table à part, que moi seule peux lire. Un échec ici ne bloque pas le partage.
-    await c.from('friend_strength').upsert({ user_id: id, data: versioned(strengthOf(data).scores) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
+    await c.from('friend_strength').upsert({ user_id: id, data: { ...versioned(strengthOf(data).scores), ...weightClass(resolveBodyWeightAtDate(data.bodyWeightLogs, todayIso())) } }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
     if (!posts.length) return;
     // Supprimée depuis un autre appareil, mais encore sur celui-ci : on ne la remontre pas aux amis.
@@ -240,7 +242,8 @@ export function createSocialService(getClient: () => Promise<Client>) {
     },
     async compare(userId) {
       const { c } = await mine();
-      return unversioned((must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>);
+      const gaps = (must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>;
+      return { ...unversioned(gaps), ...(WEIGHT_KEY in gaps ? { [WEIGHT_KEY]: gaps[WEIGHT_KEY] } : {}) };
     },
     async bell(userId, on) {
       const { c, id } = await mine();

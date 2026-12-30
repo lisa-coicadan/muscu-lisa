@@ -165,6 +165,13 @@ await denied('On ne répond pas à des félicitations', `insert into motivations
 await db.query(`insert into friend_strength values ('${B}','{"Squat":2,"Hip thrust":1.005,"Curl":0.2}')`);
 check('La place d’une amie à gabarit égal ne se lit pas', (await rows(`select 1 from friend_strength where user_id='${A}'`)).length === 0);
 check('Mais on sait qui est devant, et de combien', JSON.stringify((await rows(`select compare_strength('${A}') c`))[0].c) === JSON.stringify({ Curl: 100, Squat: -50, 'Hip thrust': 0 }));
+const poids = async (mine, theirs) => {
+  await db.exec(`reset role; update friend_strength set data = data || '{"_poids":${mine}}' where user_id='${B}'; update friend_strength set data = data || '{"_poids":${theirs}}' where user_id='${A}'`);
+  await as(B);
+  return (await rows(`select compare_strength('${A}') c`))[0].c._poids;
+};
+check('Poids : seulement plus lourd, plus léger ou pareil, jamais de combien', await poids(100, 50) === 1 && await poids(50, 100) === -1 && await poids(60, 60) === 0 && await poids(60, 69) === 0 && await poids(69, 70) === -1);
+check('… sans changer les exercices', JSON.stringify((await rows(`select compare_strength('${A}') - '_poids' c`))[0].c) === JSON.stringify({ Curl: 100, Squat: -50, 'Hip thrust': 0 }));
 await denied('Écrire la place d’une autre : refusé', `update friend_strength set data='{}' where user_id='${A}'`);
 await denied('On n’annule pas les félicitations d’une autre', `delete from motivations where kind='bravo'`);
 await as(A);

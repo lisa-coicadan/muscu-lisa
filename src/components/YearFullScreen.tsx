@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { BRAND_NAME, brandMarkSvg } from '@/lib/brandMark';
 import { refreshPseudo, savedPseudo } from '@/lib/myPseudo';
-import { monthsCard, yearCard } from '@/lib/storyCards';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { datesOfYear, isCurrentMonth, yearCell, yearTotals, type YearDays } from '@/lib/yearView';
-import { ShareImages } from './ShareScreen';
+import YearShare from './YearShare';
 import { dotStyle } from './yearDot';
 
 interface YearFullScreenProps { year: number; days: YearDays; today: string; female: boolean; onClose: () => void }
@@ -19,7 +18,6 @@ const YearFullScreen = ({ year, days, today, female, onClose }: YearFullScreenPr
   const [bare, setBare] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [pseudo, setPseudo] = useState(savedPseudo);
-  const [cards] = useState(() => [yearCard(year, days), monthsCard(year, days)]);
   const { total, strength, cardio } = yearTotals(days);
   const dates = datesOfYear(year);
   const close = useRef(onClose);
@@ -78,7 +76,7 @@ const YearFullScreen = ({ year, days, today, female, onClose }: YearFullScreenPr
         </div>,
         document.body,
       )}
-      {sharing && <ShareImages cards={cards} female={female} accent="189 94% 55%" filename={`annee-${year}.png`} label="Partager mon année" onClose={() => setSharing(false)} />}
+      {sharing && <YearShare year={year} days={days} female={female} onClose={() => setSharing(false)} />}
     </>
   );
 };

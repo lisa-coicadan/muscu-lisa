@@ -70,6 +70,8 @@ export interface Stats {
   /** Séries par muscle sur 30 jours, et le sexe du corps dessiné. */
   muscles?: Record<string, number>;
   female?: boolean;
+  /** Affiché dans « Qui est le plus fort ? ». Absent : pas renseigné, ou app pas à jour. */
+  gender?: 'F' | 'H';
   /** Les trois derniers records, le plus récent d'abord. */
   records?: FriendRecord[];
   lifts?: Lift[];
@@ -113,7 +115,7 @@ export interface SocialActions {
   cheer?(userId: string, record: FriendRecord): Promise<void>;
   /** Annule des félicitations envoyées par erreur. */
   uncheer?(userId: string, record: FriendRecord): Promise<void>;
-  /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. */
+  /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. `WEIGHT_KEY` : positif, je suis plus lourd. */
   compare?(userId: string): Promise<Record<string, number>>;
   friendsOf(userId: string): Promise<string[]>;
   /** Les séances d'un ami, la plus récente d'abord, à partir de la `from`-ième. */
