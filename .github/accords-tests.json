@@ -353,5 +353,88 @@
         "detail": "2 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-30",
+    "mots": "oui ok",
+    "points": [
+      {
+        "id": "86dd02727743",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > page Moi : mon profil d’abord (amis, épingles, séances), la roue ouvre les réglages rangés en groupes",
+        "detail": "11 vérifications en moins"
+      },
+      {
+        "id": "090970e3ba3e",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsLive.test.tsx",
+        "name": "épingles : celles du compte sont publiées, et un changement s’y enregistre",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "81cdf4294ad9",
+        "kind": "retiré",
+        "file": "src/hooks/useAutoPublish.test.tsx",
+        "name": "séance validée depuis l’onglet Séance : publiée avec mes épingles, sans ouvrir Amis",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "6dd8d2fe3d42",
+        "kind": "retiré",
+        "file": "src/hooks/useAutoPublish.test.tsx",
+        "name": "épingles reçues du compte : ce sont elles qui sont publiées, pas celles du téléphone",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "254df6155ac0",
+        "kind": "retiré",
+        "file": "src/lib/friends.test.ts",
+        "name": "petites règles de l’onglet Amis > jamais plus de 3 épingles",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "8c775dc2e6d6",
+        "kind": "retiré",
+        "file": "src/lib/otherMachine.test.ts",
+        "name": "une séance mise à part ne fausse rien > ni record dans les Stats, ni épingle, ni effort comparé",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "f34a69601492",
+        "kind": "retiré",
+        "file": "src/lib/social/publish.test.ts",
+        "name": "légende et les 12 épingles > les 12 épingles sont calculées",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "185d39c64ae7",
+        "kind": "retiré",
+        "file": "src/lib/social/publish.test.ts",
+        "name": "légende et les 12 épingles > exercice favori : les 30 derniers jours seulement, aujourd’hui compris",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "493d91795147",
+        "kind": "retiré",
+        "file": "src/lib/social/publish.test.ts",
+        "name": "légende et les 12 épingles > distances des épingles avec une virgule (« 10,4 km »), jamais un point ni un arrondi à l’unité",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "c6e06d0f542d",
+        "kind": "retiré",
+        "file": "src/lib/social/publish.test.ts",
+        "name": "légende et les 12 épingles > meilleur 1RM et charge la plus lourde : seulement les exercices en Force (mode Complet), sinon tous",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "437d3e225375",
+        "kind": "retiré",
+        "file": "src/lib/social/publish.test.ts",
+        "name": "légende et les 12 épingles > meilleur 1RM : un exercice assisté s’affiche en négatif, avec l’aide la plus faible, et jamais devant une vraie charge",
+        "detail": "8 vérifications en moins"
+      }
+    ]
   }
 ]
