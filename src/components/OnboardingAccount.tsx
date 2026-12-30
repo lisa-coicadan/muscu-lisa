@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Cloud } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { CONSENT_TEXT, TEAM_SEES, TERMS_NOTE, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
+import TermsContent from '@/components/TermsContent';
 
 // Écrans de compte du premier démarrage, fidèles à la maquette docs/maquettes/parcours-modele-1-v2.html
 // (écrans « Compte », « Code », « Connexion », « Mot de passe oublié », « Nouveau mot de passe », « En savoir plus »).
@@ -101,27 +102,14 @@ const useCooldown = (seconds: number, key: string) => {
 };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) => (
+const TermsSheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl ease-[cubic-bezier(0.32,0.72,0,1)]">
       <SheetHeader>
         <SheetTitle>Conditions générales d’utilisation</SheetTitle>
-        <SheetDescription className="sr-only">Ce qui est enregistré, où, et pour combien de temps.</SheetDescription>
+        <SheetDescription className="sr-only">Les règles de l’app et ce que deviennent tes données.</SheetDescription>
       </SheetHeader>
-      <h3 className="mt-4 text-sm font-bold text-foreground">En créant ton compte, tu acceptes</h3>
-      <ul className="text-sm text-foreground/90 leading-relaxed mt-2 list-disc pl-5 space-y-1">
-        <li>Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.</li>
-        <li>Tes amis peuvent voir tes séances.</li>
-        <li>L’app est réservée aux personnes de 15 ans et plus.</li>
-      </ul>
-      <h3 className="mt-4 text-sm font-bold text-foreground">Tes données, en bref</h3>
-      <ul className="text-sm text-foreground/90 leading-relaxed mt-2 space-y-3">
-        <li><b>Qui voit quoi :</b> {TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.</li>
-        <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
-        <li><b>Où :</b> serveurs en Europe.</li>
-        <li><b>Combien de temps :</b> jusqu’à la suppression de ton compte.</li>
-        <li><b>Tes droits :</b> télécharger ta sauvegarde ou supprimer ton compte, à tout moment.</li>
-      </ul>
+      <TermsContent />
     </SheetContent>
   </Sheet>
 );
@@ -204,12 +192,11 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           {p.errors.consent && <p role="alert" className="onb-warn">{p.errors.consent}</p>}
           <Notice message={p.message} />
           <button type="submit" className="btn-neon touch-target w-full px-4 mt-4" disabled={p.busy}>{p.busy ? 'Envoi…' : 'Continuer'}</button>
-          <p className="onb-hint mt-2 text-center">{TERMS_NOTE}</p>
         </form>
         {!finishing && (
-          <button type="button" className="onb-under" onClick={() => p.actions.go('login')}>J’ai déjà un compte</button>
+          <button type="button" className="btn-secondary-outline touch-target mt-3 w-full rounded-xl px-4 text-base font-semibold" onClick={() => p.actions.go('login')}>J’ai déjà un compte</button>
         )}
-        <PrivacySheet open={sheet} onOpenChange={setSheet} />
+        <TermsSheet open={sheet} onOpenChange={setSheet} />
       </Screen>
     );
   }

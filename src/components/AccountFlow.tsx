@@ -22,10 +22,11 @@ import { readAppVersion } from '@/lib/appVersion';
 import { forceUpdate } from '@/lib/forceUpdate';
 import { getSharedAccountService } from '@/lib/cloudSync/sharedService';
 import { belongsToAnotherAccount } from '@/lib/cloudSync/syncState';
+import TermsContent from '@/components/TermsContent';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   OTHER_ACCOUNT,
-  CONSENT_TEXT, TERMS_NOTE, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
+  CONSENT_TEXT, FRIENDS_SEE, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
   suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
   TEAM_SEES,
 } from '@/lib/cloudSync/account';
@@ -36,7 +37,7 @@ import {
 
 type View =
   | 'loading' | 'home' | 'signup' | 'code' | 'login' | 'forgot' | 'forgotCode' | 'newPassword'
-  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'leave' | 'import' | 'delete' | 'admin' | 'save' | 'passwordIntro';
+  | 'finishProfile' | 'upload' | 'resume' | 'ready' | 'account' | 'privacy' | 'terms' | 'leave' | 'import' | 'delete' | 'admin' | 'save' | 'passwordIntro';
 
 const newest = (a: string | null | undefined, b: string | null | undefined): string | null =>
   !a ? (b ?? null) : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b;
@@ -44,6 +45,7 @@ const newest = (a: string | null | undefined, b: string | null | undefined): str
 const inputCls =
   'w-full min-h-[44px] rounded-lg border border-border bg-background/60 px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const primaryBtn = 'btn-neon touch-target w-full rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
+const outlineBtn = 'btn-secondary-outline touch-target w-full rounded-lg px-4 text-sm font-semibold';
 const linkBtn = 'touch-target text-sm text-accent-blue underline-offset-2 hover:underline';
 
 // Sans strictNullChecks, TypeScript ne réduit pas l'union Result : on lit le message à part.
@@ -309,7 +311,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const gate = deferUpload ? { allowed: true } : canStartAccount(data, startFromScratch);
 
   // La page « données personnelles » est une vue de l'onglet (pas une route) : on garde les champs saisis et on revient où on était.
-  const openPrivacy = (from: View) => { setPrivacyBack(from); setView('privacy'); };
+  const openPrivacy = (from: View, page: 'privacy' | 'terms' = 'privacy') => { setPrivacyBack(from); setView(page); };
 
   const reset = (next: View) => {
     setMessage(null); setInfo(null); setErrors({}); setCode(''); setView(next);
@@ -391,7 +393,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (view === 'admin' && adminWho) { onSubPage?.(() => setAdminWho(null), 'admin:people'); return; }
     const back = view === 'admin' || view === 'import' ? () => reset('account')
       : view === 'save' || (session && (view === 'forgot' || view === 'forgotCode' || view === 'newPassword' || view === 'passwordIntro')) ? () => reset('account')
-      : view === 'privacy' ? () => setView(privacyBack) : null;
+      : view === 'privacy' || view === 'terms' ? () => setView(privacyBack) : null;
     // La flèche fait d'abord repartir la page vers la droite.
     onSubPage?.(back && ((immediate?: boolean) => { if (immediate === true) { back(); return; } if (leaving) return; setLeaving(true); setTimeout(() => { setLeaving(false); back(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200); }));
   }, [view, privacyBack, session, adminWho]);
@@ -717,6 +719,15 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   }
   if (view === 'ready') return null;
 
+  if (view === 'terms') {
+    return (
+      <Shell title="Conditions générales d’utilisation" plain>
+        <TermsContent />
+        {!embedded && <button type="button" className={primaryBtn} onClick={() => setView(privacyBack)}>Retour</button>}
+      </Shell>
+    );
+  }
+
   if (view === 'privacy') {
     return (
       <Shell title="Tes données personnelles" plain>
@@ -729,7 +740,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>
               <p className="text-muted-foreground">{friendsEnabled()
-                ? `${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`
+                ? `${TEAM_SEES} ${FRIENDS_SEE}`
                 : `${TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées. Plus tard, tes amis pourront voir tes séances.`}</p></div>
           </li>
           <li className="flex gap-3 p-3">
@@ -785,7 +796,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           }}>
           Créer mon compte
         </button>
-        <button type="button" className={linkBtn} onClick={() => reset('login')}>J’ai déjà un compte</button>
+        <button type="button" className={outlineBtn} onClick={() => reset('login')}>J’ai déjà un compte</button>
       </Shell>
     );
   }
@@ -803,14 +814,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <input type="password" autoComplete="new-password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {pseudoField}
-          <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
+          <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view, 'terms')} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
-          <p className="text-xs text-muted-foreground">{TERMS_NOTE}</p>
           <p className="text-xs text-muted-foreground">Le code arrive par e-mail ; pense à regarder tes indésirables.</p>
         </form>
         {initialView
-          ? <button type="button" className={linkBtn} onClick={() => reset('login')}>J’ai déjà un compte</button>
+          ? <button type="button" className={outlineBtn} onClick={() => reset('login')}>J’ai déjà un compte</button>
           : <button type="button" className={linkBtn} onClick={() => reset('home')}>Retour</button>}
       </Shell>
     );
@@ -922,10 +932,9 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         <p className="text-sm text-muted-foreground">Ton compte existe mais ton profil n’est pas complet.</p>
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); doFinishProfile(); }} noValidate>
           {pseudoField}
-          <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
+          <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view, 'terms')} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Enregistrement…' : 'Continuer'}</button>
-          <p className="text-xs text-muted-foreground">{TERMS_NOTE}</p>
         </form>
         <button type="button" className={linkBtn} onClick={doSignOut}>Me déconnecter</button>
       </Shell>

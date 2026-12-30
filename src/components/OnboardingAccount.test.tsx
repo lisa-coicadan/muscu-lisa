@@ -65,11 +65,11 @@ describe('écrans de compte du premier démarrage (maquette)', () => {
     typeIn('Adresse e-mail', 'lea@exemple.fr');
     expect(screen.getAllByRole('checkbox')).toHaveLength(1); // une seule case
     fireEvent.click(screen.getByText('En savoir plus'));
-    expect(screen.getByText('J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.')).toBeTruthy();
-    expect(screen.getByText(/tu confirmes avoir 15 ans ou plus/)).toBeTruthy();
-    expect(await screen.findByText('Tes données, en bref')).toBeTruthy();
-    expect(screen.getByText('Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.')).toBeTruthy();
-    expect(screen.getByText('Tes amis peuvent voir tes séances.')).toBeTruthy();
+    expect(screen.getByText('J\'accepte les conditions d\'utilisation et je confirme avoir 15 ans ou plus.')).toBeTruthy();
+    expect(screen.getByText(/Les conseils, charges et estimations sont indicatifs/)).toBeTruthy();
+    expect(await screen.findByText('Tes données')).toBeTruthy();
+    expect(screen.getByText('Dans l’Union européenne, chez Supabase.')).toBeTruthy();
+    expect(screen.getByText(/tes séances, ton poids, tes objectifs/)).toBeTruthy();
     expect(screen.getByRole('dialog').textContent).toContain(TEAM_SEES); // le journal d'activité est annoncé avant de créer le compte
     // Monte à l'ouverture, redescend à la fermeture ; et personne n'est nommé.
     const sheet = screen.getByRole('dialog');

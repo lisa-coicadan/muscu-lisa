@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsTab from './AccountFlow';
-import { CONSENT_TEXT, TEAM_SEES, type CloudAccountService } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, FRIENDS_SEE, TEAM_SEES, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
 
 const okSync = (n: number) => ({
@@ -87,33 +87,33 @@ describe('parcours de compte', () => {
     expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('marie.dupont');
     type(/Mot de passe/, 'motdepasse1');
     expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText(/tu confirmes avoir 15 ans ou plus/)).toBeInTheDocument();
+    expect(screen.getByText(/je confirme avoir 15 ans ou plus/)).toBeInTheDocument();
     click('Recevoir mon code');
     expect(await screen.findAllByText('Coche la case pour continuer.')).toHaveLength(1);
     expect(svc.signUp).not.toHaveBeenCalled();
   });
 
-  it('« En savoir plus » ouvre la page données personnelles et ramène à l’inscription', async () => {
+  it('« En savoir plus » ouvre les conditions complètes et ramène à l’inscription', async () => {
     render(<FriendsTab data={dataWith(2)} service={fakeService()} />);
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     type('Adresse e-mail', 'marie@example.com');
     click('En savoir plus');
-    expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    expect(screen.getByText('Conditions générales d’utilisation')).toBeInTheDocument();
     // Le compte fait foi et la suppression existe : plus de texte dépassé.
-    expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
-    expect(screen.getByText(`${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`)).toBeInTheDocument();
+    expect(screen.getByText(/tes séances, ton poids, tes objectifs/)).toBeInTheDocument();
+    expect(screen.getByText(`${TEAM_SEES} ${FRIENDS_SEE}`)).toBeInTheDocument();
     expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
   });
 
-  it('dans « Moi » (page intégrée), la page données personnelles n’a pas de bouton Retour : la flèche du haut revient', async () => {
+  it('dans « Moi » (page intégrée), la page des conditions n’a pas de bouton Retour : la flèche du haut revient', async () => {
     render(<FriendsTab embedded data={dataWith(2)} service={fakeService()} />);
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     click('En savoir plus');
-    expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    expect(screen.getByText('Conditions générales d’utilisation')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
   });
 

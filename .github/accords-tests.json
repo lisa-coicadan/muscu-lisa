@@ -333,5 +333,25 @@
         "detail": "4 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-30",
+    "mots": "Oui, remplacer les deux tests",
+    "points": [
+      {
+        "id": "de137f12e93c",
+        "kind": "retiré",
+        "file": "src/components/AccountFlow.test.tsx",
+        "name": "parcours de compte > « En savoir plus » ouvre la page données personnelles et ramène à l’inscription",
+        "detail": "5 vérifications en moins"
+      },
+      {
+        "id": "f6621d4e80a4",
+        "kind": "retiré",
+        "file": "src/components/AccountFlow.test.tsx",
+        "name": "parcours de compte > dans « Moi » (page intégrée), la page données personnelles n’a pas de bouton Retour : la flèche du haut revient",
+        "detail": "2 vérifications en moins"
+      }
+    ]
   }
 ]
