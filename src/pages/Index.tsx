@@ -237,7 +237,7 @@ const Index = () => {
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} onSpecify={openSort} />}
-      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple', toSort)} />}
+      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} sessionEdits={{ onUpdateSession: handleUpdateSession, onDeleteSession: handleDeleteSession, onUpdateCardioSession: handleUpdateCardioSession, onDeleteCardioSession: handleDeleteCardioSession }} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple', toSort)} />}
       {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" startSection={advanced} onClose={() => setAdvanced(null)} />}
       {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (
         <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(withMe ? 4 : 3); }} />

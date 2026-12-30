@@ -122,6 +122,10 @@ export interface SocialActions {
   invite?(): Promise<string>;
   /** Cherche par pseudo, du plus proche au moins proche. */
   search?(query: string): Promise<Person[]>;
+  /** Change mon pseudo ; l'erreur porte la phrase à afficher. */
+  rename?(pseudo: string): Promise<void>;
+  /** `null` : la base n'a pas répondu. */
+  pseudoFree?(pseudo: string): Promise<boolean | null>;
   bell?(userId: string, on: boolean): Promise<void>;
   /** Choisit de recevoir ou non un type de notification (le serveur le respecte). */
   notifPref?(kind: 'requests' | 'likes' | 'comments' | 'motivation', on: boolean): Promise<void>;

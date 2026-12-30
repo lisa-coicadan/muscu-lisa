@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { ReactNode, useLayoutEffect, useMemo, useState } from 'react';
+import type { ScreenId } from '@/lib/screenMemory';
 import { ChevronDown, ChevronLeft, Pencil } from 'lucide-react';
 import { AppData, CardioActivityType, CardioSession } from '@/lib/types';
 import { calculatePaceMinPerKm, cardioHasPace, compareCardioSession, formatCardioDistance, formatCardioDuration, formatPaceFor } from '@/lib/cardio';
@@ -22,7 +23,11 @@ interface Props {
   onClose: () => void;
   onUpdate: (updated: CardioSession) => void;
   onDelete?: (id: string) => void;
-  onAddAnother: () => void;
+  onAddAnother?: () => void;
+  /** Page montrée dessous quand on glisse pour revenir. */
+  under?: ScreenId;
+  /** Sous le récap : j'aime et commentaires, quand la séance s'ouvre depuis mon profil. */
+  social?: ReactNode;
 }
 
 const nameOf = (c: Pick<CardioSession, 'activityType' | 'customActivityLabel'>) =>
@@ -49,7 +54,7 @@ const toDraft = (c: CardioSession) => ({
 });
 
 /** Une séance cardio du Calendrier : son récap, puis sa modification, comme une séance de muscu. */
-const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete, onAddAnother }: Props) => {
+const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete, onAddAnother, under = 'calendar:month', social }: Props) => {
   const simple = isSimpleMode(data);
   const sharing = friendsEnabled();
   const [draft, setDraft] = useState<ReturnType<typeof toDraft> | null>(null);
@@ -103,7 +108,7 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
 
   return (
     <>
-      <SwipeBackScreen className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" under="calendar:month" onClose={onClose}>
+      <SwipeBackScreen className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" under={under} onClose={onClose}>
         <div className="pj-nav">
           <button onClick={onClose} className="pj-back" aria-label={`Retour, ${backLabel}`}><ChevronLeft size={22} strokeWidth={2.6} />{backLabel}</button>
         </div>
@@ -144,9 +149,10 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
           </div>
         )}
         <SavedNotes caption={sharing ? cardio.friendCaption : undefined} notes={cardio.notes} />
+        {social}
 
         <button onClick={() => setDraft(toDraft(cardio))} className="pj-btn pj-blue" aria-label="Modifier la séance"><Pencil size={18} /> Modifier</button>
-        <button onClick={onAddAnother} className="pj-btn btn-neon">Ajouter une autre séance ce jour</button>
+        {onAddAnother && <button onClick={onAddAnother} className="pj-btn btn-neon">Ajouter une autre séance ce jour</button>}
         {onDelete && <button onClick={() => setConfirmDelete(true)} className="pj-danger">Supprimer la séance</button>}
       </SwipeBackScreen>
 

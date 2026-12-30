@@ -1,3 +1,5 @@
+import { MESSAGES } from '../cloudSync/account';
+import { refreshPseudo } from '../myPseudo';
 // Lecture et écriture du partage entre amis. Les droits sont tenus par la base (supabase/migrations/*_amis.sql) :
 // rien ici n'est une protection. Ne touche jamais aux données du téléphone.
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -267,6 +269,21 @@ export function createSocialService(getClient: () => Promise<Client>) {
       ]).then((all) => all.map((r) => must(r as { data: unknown; error: unknown }) ?? [])) as [LikeRow[], CommentRow[]];
       const loves = comments.length ? ((await c.from('comment_likes').select('comment_id,user_id,created_at').in('comment_id', comments.map((x) => x.id))).data ?? []) as CommentLikeRow[] : [];
       return toPosts(posts, likes, comments, loves);
+    },
+    async rename(pseudo) {
+      const { c, id } = await mine();
+      const { data, error } = await c.from('profiles').update({ pseudo: pseudo.trim() }).eq('user_id', id).select('pseudo');
+      // Aucune ligne touchée : rien n'a changé, ne pas faire croire le contraire.
+      if (error || !data?.length) {
+        throw new Error(error?.code === '23505' ? MESSAGES.pseudoTaken.title : error?.message?.includes('pseudo_rules') ? MESSAGES.pseudoRules.title : 'Ton pseudo n’a pas été changé. Réessaie.');
+      }
+      void refreshPseudo();
+    },
+    async pseudoFree(pseudo) {
+      try {
+        const { data, error } = await (await mine()).c.rpc('pseudo_available', { p: pseudo.trim() });
+        return !error && typeof data === 'boolean' ? data : null;
+      } catch { return null; }
     },
     async invite() {
       const { c } = await mine();

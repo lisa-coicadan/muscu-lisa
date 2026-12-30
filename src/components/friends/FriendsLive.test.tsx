@@ -180,8 +180,7 @@ it('épingles : celles du compte sont publiées, et un changement s’y enregist
     myAvatar={{ icon: undefined, color: undefined, onChange }} account={() => null} />);
   await waitFor(() => expect(service.publish).toHaveBeenCalled());
   expect(vi.mocked(service.publish).mock.calls[0][1]).toEqual(['Dernier record']);
-  fireEvent.click(await screen.findByRole('button', { name: 'Réglages' }));
-  fireEvent.click(await screen.findByRole('button', { name: /Mes épingles/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choisir mes épingles' }));
   const choice = (await screen.findAllByRole('button', { pressed: false }))[0];
   fireEvent.click(choice);
   expect(onChange).toHaveBeenCalledWith({ profilePins: expect.any(Array) });

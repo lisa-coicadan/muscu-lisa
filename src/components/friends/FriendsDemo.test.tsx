@@ -303,8 +303,9 @@ describe('onglet Amis en essai', () => {
     expect(screen.queryByText('Réglages avancés')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Réglages' }));
     expect(screen.getByRole('heading', { name: 'Réglages' })).toBeInTheDocument();
-    expect(screen.getByText('Mes épingles')).toBeInTheDocument();
-    expect(screen.getByText('Notifications', { selector: 'span' })).toBeInTheDocument();
+    // Retirées des réglages (demande du 30/12) : les épingles sont sur le profil, les notifications dans Amis.
+    expect(screen.queryByText('Mes épingles')).not.toBeInTheDocument();
+    expect(screen.queryByText('Notifications', { selector: 'span' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Application' })).toBeInTheDocument();
     click('Objectifs');
     expect(advanced).toHaveBeenCalledWith('goals');
@@ -452,12 +453,13 @@ describe('notification touchée', () => {
 });
 
 describe('Moi > Réglages : une icône par ligne', () => {
+  // Épingles et notifications ne sont plus dans Réglages (demande de Lisa, 30/12) : les autres lignes gardent leur pastille.
   it('épingles, notifications et réglages avancés ont leur pastille', async () => {
     const { default: FriendsDemo } = await import('./FriendsDemo');
     const { render, screen, fireEvent } = await import('@testing-library/react');
-    render(<FriendsDemo withMe meRoot advancedSections={[['Mon profil', [['profile', 'Profil']]], ['Entraînement', [['force', 'Exercices en Force']]]]} />);
+    render(<FriendsDemo withMe meRoot advancedSections={[['Mon profil', [['profile', 'Mon poids'], ['goals', 'Objectifs'], ['mode', 'Mode d’utilisation']]], ['Entraînement', [['force', 'Exercices en Force']]]]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Réglages' }));
-    for (const name of ['Mes épingles', 'Notifications', 'Profil', 'Exercices en Force']) {
+    for (const name of ['Mon poids', 'Objectifs', 'Mode d’utilisation', 'Exercices en Force']) {
       expect(screen.getByRole('button', { name }).querySelector('span[aria-hidden="true"].rounded-lg svg')).not.toBeNull();
     }
   });
