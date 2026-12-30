@@ -222,12 +222,12 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
       </div>
     );
   };
-  // En vert : qui est devant sur la ligne, à gabarit égal si on le sait (maquette choisie par Lisa).
   const reps = (l: Lift) => `${l.r} rep${l.r > 1 ? 's' : ''}`;
   /** Les trois chiffres côte à côte : mon record, ce qu'il vaut au gabarit de l'ami, et le sien. Les deux comparés sont sur le même fond. */
   const numbers = (r: DuelRow, big: boolean) => {
-    // Celui qui est derrière reste en blanc : en gris, on ne le voyait pas assez.
-    const tone = (who: 'me' | 'them') => (winner(r) === who || winner(r) === 'same' ? 'text-success' : 'text-foreground');
+    // En vert : le plus de kilos vraiment soulevés, à gauche ou à droite, quel que soit le gabarit (choix de Lisa).
+    const most = Math.max(r.mine.w, r.theirs.w);
+    const tone = (l: Lift) => (l.w === most ? 'text-success' : 'text-foreground');
     const there = atTheirSize(r, fair?.[CLASS_KEY]);
     const cell = (label: string, l: Lift, tone: string) => (
       <div className={`flex flex-1 basis-0 flex-col items-center px-1 text-center ${big ? 'py-2' : 'py-1'}`}>
@@ -238,10 +238,10 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
     );
     return (
       <div className={`flex gap-1 ${big ? 'mt-3' : 'mt-2'}`}>
-        {cell('Ton record', r.mine, there === undefined ? tone('me') : 'text-foreground')}
-        <div className={`flex rounded-2xl ${there === undefined ? 'flex-1' : `flex-[2] ${big ? 'bg-success/10' : ''}`}`}>
-          {there !== undefined && cell('À son gabarit', { ...r.theirs, w: there }, tone('me'))}
-          {cell(name, r.theirs, tone('them'))}
+        {cell('Ton record', r.mine, tone(r.mine))}
+        <div className={`flex rounded-2xl ${there === undefined ? 'flex-1' : `flex-[2] ${big ? 'bg-white/[0.06]' : ''}`}`}>
+          {there !== undefined && cell('À son gabarit', { ...r.theirs, w: there }, 'text-foreground')}
+          {cell(name, r.theirs, tone(r.theirs))}
         </div>
       </div>
     );
@@ -268,7 +268,7 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
         <h2 className="mb-2 mt-6 px-1 text-lg font-bold text-success">{ahead.some((r) => winner(r) === 'me') ? 'Là où tu es devant' : 'À égalité'}</h2>
         <ul aria-label="Là où tu es devant" className="space-y-3">
           {ahead.map((r) => (
-            <li key={r.key} className={`${card} p-4 ring-2 ring-inset ring-success/50`}>
+            <li key={r.key} className={`${card} p-4`}>
               <div className="flex items-baseline justify-between gap-3">
                 <b className="min-w-0 text-lg leading-snug text-foreground">{r.key}</b>
                 {r.fair && <b className="shrink-0 tabular-nums text-success">{r.fair === 'me' ? lead(r.gap!) : 'Égalité'}</b>}

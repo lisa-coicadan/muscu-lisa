@@ -169,9 +169,10 @@ describe('profil d’un ami', () => {
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
     expect(await screen.findByRole('group', { name: 'À gabarit égal : toi 2, Sam 0' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'À la charge : toi 1, Sam 1' })).toBeInTheDocument();
-    // Une couleur par ligne : le vert suit le gabarit égal, même si l’autre soulève plus de kilos.
-    expect(screen.getByText('147 kg')).toHaveClass('text-success');
-    expect(screen.getByText('105 kg')).not.toHaveClass('text-success');
+    // Le vert va au plus de kilos vraiment soulevés, même si je suis devant à gabarit égal.
+    expect(screen.getByText('147 kg')).toHaveClass('text-foreground');
+    expect(screen.getByText('105 kg')).toHaveClass('text-success');
+    expect(screen.getByText('72,5 kg')).not.toHaveClass('text-success');
     expect(screen.getByText('devant de 40 %')).toHaveClass('text-success');
     expect(screen.getByText('devant de 95 %')).toHaveClass('text-success');
     expect(screen.getByRole('list', { name: 'Là où tu es devant' })).toHaveTextContent('Hip thrust Barre');
@@ -237,8 +238,11 @@ describe('profil d’un ami', () => {
     expect(third).toHaveTextContent('Prochain objectif : 22,5 kg');
     expect(within(first).getByText('Squat')).toHaveClass('text-[15px]');
     expect(within(first).getByText('Sam devant de 5 %')).toHaveClass('text-muted-foreground');
-    expect(within(mine).getAllByRole('listitem')[0]).toHaveClass('ring-success/50');
-    expect(first).not.toHaveClass('ring-success/50');
+    // Pas de contour vert ; la carte où je suis devant reste plus grande que l’autre.
+    expect(within(mine).getAllByRole('listitem')[0]).not.toHaveClass('ring-success/50');
+    expect(within(mine).getByText('120 kg')).toHaveClass('text-2xl', 'text-success');
+    expect(within(first).getByText('105 kg')).toHaveClass('text-lg', 'text-success');
+    expect(within(first).getByText('60 kg')).toHaveClass('text-foreground');
     const lost = screen.getByRole('group', { name: 'À gabarit égal : toi 1, Sam 3' });
     expect(within(lost).getByText('1')).toHaveClass('text-muted-foreground');
     expect(within(lost).getByText('3')).toHaveClass('text-success');
