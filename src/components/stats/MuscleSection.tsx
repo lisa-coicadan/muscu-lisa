@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { AppData } from '@/lib/types';
 import { Muscle, MusclePeriod, MUSCLES, mostWorked, MUSCLE_GOALS, MuscleGoal, muscleGoal, LOW_RETURN_SETS, muscleVolume, MuscleVolume, lastActiveWeek, plannedVolume, unknownExercises } from '@/lib/muscles';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Period, PERIOD_LABELS, shortDate } from '@/lib/statsPage';
 import BodyMap from './BodyMap';
 import ClassifyExercises from './ClassifyExercises';
@@ -13,7 +14,7 @@ const DAYS: Record<Period, MusclePeriod> = { week: 7, month: 30, quarter: 90, al
 const num = (n: number) => n.toLocaleString('fr-FR');
 const pink = (alpha: number) => `hsl(var(--muscle) / ${alpha.toFixed(2)})`;
 
-// Corps : plus foncé = plus travaillé, jusqu'à 10 séries, quel que soit l'objectif : en Maintenir, tout serait foncé dès 3. Couleurs opaques : sur un corps
+// Corps : plus foncé = plus travaillé, jusqu'à 10 séries, quel que soit l'objectif : sinon tout serait vite foncé en Maintenir. Couleurs opaques : sur un corps
 // clair, une transparence ferait paraître un muscle peu travaillé plus sombre que les autres.
 const FULL_BODY_SETS = 10;
 const bodyFill = (volume: MuscleVolume) => (m: Muscle) =>
@@ -55,24 +56,36 @@ const Figures = ({ done, goal }: { done: number; goal: MuscleGoal }) => (
   </span>
 );
 
-// Le but du muscle, enregistré dès qu'on le touche.
-const GoalPicker = ({ value, onChange }: { value: MuscleGoal; onChange: (g: MuscleGoal) => void }) => (
-  <div className="space-y-1.5">
-    <label className="block text-xs text-muted-foreground">
-      Choisir mon objectif (en séries)
-      <select value={value} onChange={e => onChange(e.target.value as MuscleGoal)}
-        className="mt-1 block min-h-11 w-full rounded-xl bg-secondary px-3 text-base text-foreground">
-        {(Object.keys(MUSCLE_GOALS) as MuscleGoal[]).map(g => (
-          <option key={g} value={g}>{MUSCLE_GOALS[g].label} : {MUSCLE_GOALS[g].advice} par semaine</option>
-        ))}
-      </select>
-    </label>
-    <p className="text-[11px] leading-snug text-muted-foreground">
-      {value === 'maintain' && 'Pour maintenir, garde tes charges. '}
-      Des repères tirés d’études, pas des règles. L’échauffement ne compte pas.
-    </p>
-  </div>
-);
+const goalText = (g: MuscleGoal) => <>{MUSCLE_GOALS[g].label} <span className="text-muted-foreground">{MUSCLE_GOALS[g].advice} par semaine</span></>;
+
+// Objectif du muscle, enregistré dès qu'on le touche. Même menu que le matériel d'une séance passée.
+const GoalPicker = ({ value, onChange }: { value: MuscleGoal; onChange: (g: MuscleGoal) => void }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <p id="muscle-goal" className="mb-1 text-xs text-muted-foreground">Choisir mon objectif (en séries)</p>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button type="button" id="muscle-goal-value" aria-labelledby="muscle-goal muscle-goal-value"
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-accent-blue/40 bg-background/60 px-3 text-left text-sm font-medium text-foreground">
+            <span>{goalText(value)}</span>
+            <ChevronDown size={14} aria-hidden className={`shrink-0 text-accent-blue transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent aria-label="Objectif" collisionPadding={16}
+          className="w-[var(--radix-popover-trigger-width)] rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]">
+          {(Object.keys(MUSCLE_GOALS) as MuscleGoal[]).map(g => (
+            <button key={g} type="button" aria-pressed={g === value} onClick={() => { onChange(g); setOpen(false); }}
+              className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${g === value ? 'text-accent-blue' : 'text-foreground'}`}>
+              <span>{goalText(g)}</span>
+              {g === value && <Check size={16} aria-hidden className="shrink-0" />}
+            </button>
+          ))}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+};
 
 /** Mode Complet : corps touchable, détail du muscle en fenêtre, liste repliable. */
 type Save = (partial: Partial<AppData>) => void;

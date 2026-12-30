@@ -162,7 +162,7 @@ Contrôle à faire : lister les noms réellement saisis dans les sauvegardes (la
 
 ## 4. Repères de volume (choix de Lisa, 30/12/2026)
 
-Un but par muscle, choisi dans la fenêtre du muscle ; sans choix : Maintenir. Remplace les anciens repères liés au nombre de séances.
+Un but par muscle, choisi dans la fenêtre du muscle ; sans choix : Progresser. Remplace les anciens repères liés au nombre de séances.
 
 | But | Séries par muscle et par semaine |
 |---|---|

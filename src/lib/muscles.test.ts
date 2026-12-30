@@ -117,11 +117,11 @@ describe('repères', () => {
     expect(MUSCLE_GOALS.grow).toMatchObject({ range: [5, 10.5], advice: '5–10' });
     expect(MUSCLE_GOALS.priority).toMatchObject({ range: [11, 18.5], advice: '11–18' });
   });
-  it('Maintenir pour tous les muscles, petits compris, tant que rien n’est choisi', () => {
-    expect(MUSCLES.map(m => muscleGoal(m))).toEqual(MUSCLES.map(() => 'maintain'));
+  it('Progresser pour tous les muscles, petits compris, tant que rien n’est choisi', () => {
+    expect(MUSCLES.map(m => muscleGoal(m))).toEqual(MUSCLES.map(() => 'grow'));
     expect(muscleGoal('Dos', { Dos: 'priority' })).toBe('priority');
-    expect(muscleGoal('Mollets', { Dos: 'priority' })).toBe('maintain');
-    expect(muscleGoal('Dos', { Dos: 'toString' })).toBe('maintain');
+    expect(muscleGoal('Mollets', { Dos: 'priority' })).toBe('grow');
+    expect(muscleGoal('Dos', { Dos: 'toString' })).toBe('grow');
   });
   it('rend tous les ex æquo, et rien sans série', () => {
     const empty = muscleVolume(data([]), '2026-12-17', 7).sets;
