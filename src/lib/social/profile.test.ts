@@ -87,6 +87,15 @@ describe('mes meilleures charges', () => {
   });
 });
 
+describe('ma meilleure série par rapport à la charge affichée', () => {
+  it('60 kg × 12 vaut mieux que 70 kg × 1 ; égal à 1 quand c’est la même série', () => {
+    const { lifts, boost } = strengthOf(data({ sessions: [session('a', '2026-12-01', [set('Squat', 70, 1), set('Squat', 60, 12), set('Développé couché', 40, 5)])] }));
+    expect(lifts.find((l) => l.key === 'Squat')).toEqual({ key: 'Squat', w: 70, r: 1 });
+    expect(boost.Squat).toBeGreaterThan(1.1);
+    expect(boost['Développé couché']).toBe(1);
+  });
+});
+
 describe('duel', () => {
   it('exercices en commun, force d’abord ; plus de kilos gagne, puis plus de répétitions', () => {
     const rows = duel([{ key: 'Curl biceps Haltères', w: 6, r: 10 }, { key: 'Squat', w: 70, r: 5 }, { key: 'Seul', w: 1, r: 1 }], [{ key: 'Curl biceps Haltères', w: 6, r: 12 }, { key: 'Squat', w: 60, r: 9 }], { Squat: -1 });

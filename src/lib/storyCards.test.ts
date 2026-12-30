@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storyCards, yearCell, type StoryCard, type StoryInput } from './storyCards';
+import { monthsCard, storyCards, yearCell, type StoryCard, type StoryInput } from './storyCards';
 import type { SessionLog, SetLog } from './types';
 
 const set = (exerciseName: string, weight: number, extra: Partial<SetLog> = {}): SetLog =>
@@ -7,7 +7,7 @@ const set = (exerciseName: string, weight: number, extra: Partial<SetLog> = {}):
 const make = (date: string, sets: SetLog[], extra: Partial<SessionLog> = {}): SessionLog =>
   ({ id: date, date, workoutTypeId: 'wt', workoutTypeName: 'Haut du corps', startTime: Date.parse(`${date}T10:00:00`), duration: 62, sets, notes: 'note privée', ...extra });
 const cards = (session: SessionLog, sessions: SessionLog[] = [], extra: Partial<StoryInput> = {}) =>
-  storyCards({ session, sessions, workoutTypes: [], simple: false, today: session.date, ...extra });
+  storyCards({ session, sessions, workoutTypes: [], simple: false, today: session.date, neon: true, ...extra });
 const pick = <K extends StoryCard['kind']>(list: StoryCard[], kind: K) => list.find(c => c.kind === kind) as Extract<StoryCard, { kind: K }> | undefined;
 
 const before = make('2026-12-21', [set('Développé couché', 75), set('Squat', 100)]);
@@ -16,6 +16,9 @@ const now = make('2026-12-28', [set('Développé couché', 80), set('Développé
 describe('storyCards : les modèles proposés', () => {
   it('dans l’ordre choisi, l’image néon en dernier', () => {
     expect(cards(now, [before]).map(c => c.kind)).toEqual(['muscles', 'seance', 'chiffres', 'record', 'semaine', 'annee', 'neon']);
+  });
+  it('en production, l’image néon n’est pas proposée, les six autres si', () => {
+    expect(cards(now, [before], { neon: false }).map(c => c.kind)).toEqual(['muscles', 'seance', 'chiffres', 'record', 'semaine', 'annee']);
   });
   it('sans record, pas de modèle Record, et les séries à la place des records', () => {
     const list = cards(before);
@@ -87,6 +90,13 @@ describe('storyCards : le contenu', () => {
   });
   it('la séance déjà enregistrée n’est pas comptée deux fois', () => {
     expect(pick(cards(now, [before, now]), 'annee')!.total).toBe(2);
+  });
+});
+
+describe('monthsCard', () => {
+  it('compte la muscu et le cardio à part', () => {
+    expect(monthsCard(2026, { '2026-05-04': { strength: 1, cardio: 1 }, '2026-05-06': { strength: 2, cardio: 0 }, '2026-12-31': { strength: 0, cardio: 0, planned: 'strength' } }))
+      .toMatchObject({ kind: 'mois', name: '12 mois', year: 2026, strength: 3, cardio: 1, total: 4 });
   });
 });
 

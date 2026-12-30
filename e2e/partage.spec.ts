@@ -6,7 +6,7 @@ import { test, expect, Page } from '@playwright/test';
 
 const DATA = JSON.stringify(JSON.parse(readFileSync('e2e/fixtures/seance-fictive.json', 'utf-8')).data);
 
-interface Sent { keys: string[]; name: string; type: string; width: number; height: number; colors: number; barLeft: number[]; barRight: number[]; gesture: boolean }
+interface Sent { keys: string[]; name: string; type: string; width: number; height: number; colors: number; corner: number; cyan: number; pink: number; gesture: boolean }
 
 const errors: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -34,7 +34,9 @@ const shareAndRead = async (page: Page): Promise<Sent> => {
   // Un autocollant : le coin de l'image est vraiment transparent.
   await expect.poll(() => dialog.getByLabel('Image Semaine').evaluate(c => (c as HTMLCanvasElement).width)).toBe(1080);
   expect(await dialog.getByLabel('Image Semaine').evaluate(c => (c as HTMLCanvasElement).getContext('2d')!.getImageData(2, 2, 1, 1).data[3])).toBe(0);
-  await dialog.getByRole('button', { name: 'Néon' }).click();
+  // Le site construit ici est celui de la production : l'ancienne image à fond noir n'y est plus.
+  await expect(dialog.getByRole('button', { name: 'Néon' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Semaine' }).click();
   await dialog.getByRole('button', { name: 'Partager ou enregistrer' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent.length)).toBe(already + 1);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
@@ -43,7 +45,7 @@ const shareAndRead = async (page: Page): Promise<Sent> => {
     const { payload, gesture } = all[all.length - 1];
     const keys = Object.keys(payload);
     const file = payload.files?.[0];
-    if (!file) return { keys, name: '', type: '', width: 0, height: 0, colors: 0, barLeft: [], barRight: [], gesture };
+    if (!file) return { keys, name: '', type: '', width: 0, height: 0, colors: 0, corner: 255, cyan: 0, pink: 0, gesture };
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
@@ -53,19 +55,27 @@ const shareAndRead = async (page: Page): Promise<Sent> => {
     const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const seen = new Set<number>();
     for (let i = 0; i < data.length; i += 4 * 97) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-    const pixel = (x: number) => [...ctx.getImageData(x, canvas.height - 3, 1, 1).data].slice(0, 3);
-    return { keys, name: file.name, type: file.type, width: bitmap.width, height: bitmap.height, colors: seen.size, barLeft: pixel(2), barRight: pixel(canvas.width - 3), gesture };
+    // Le logo, en bas à gauche : 84 px de côté, à 72 px des bords (storyDraw.ts).
+    const logo = ctx.getImageData(72, canvas.height - 156, 84, 84).data;
+    let cyan = 0, pink = 0;
+    for (let i = 0; i < logo.length; i += 4) {
+      if (logo[i + 3] < 200) continue;
+      if (logo[i + 2] > logo[i] + 60) cyan++;
+      if (logo[i] > logo[i + 1] + 60) pink++;
+    }
+    return { keys, name: file.name, type: file.type, width: bitmap.width, height: bitmap.height, colors: seen.size, corner: data[3], cyan, pink, gesture };
   });
 };
 
 const expectRealImage = (sent: Sent, title: string) => {
   expect(sent.keys).toEqual(['files']); // jamais un texte
   expect(sent.name).toMatch(new RegExp(`^${title}-\\d{4}-\\d{2}-\\d{2}\\.png$`));
-  expect(sent).toMatchObject({ type: 'image/png', width: 1080, height: 1920, gesture: true });
+  // 1220 de haut : la page Semaine, celle qu'on a choisie, avec les deux silhouettes. Coin transparent.
+  expect(sent).toMatchObject({ type: 'image/png', width: 1080, height: 1220, corner: 0, gesture: true });
   expect(sent.colors).toBeGreaterThan(200); // une image vide ou unie n'en a que quelques-unes
-  // Barre du bas : cyan à gauche, magenta à droite. Dessinée en dernier, donc tout le reste l'est.
-  expect(sent.barLeft[2]).toBeGreaterThan(sent.barLeft[0]);
-  expect(sent.barRight[0]).toBeGreaterThan(sent.barRight[1]);
+  // Logo du bas : du cyan et du rose. Dessiné en dernier, donc tout le reste l'est.
+  expect(sent.cyan).toBeGreaterThan(50);
+  expect(sent.pink).toBeGreaterThan(50);
 };
 
 const finishSaveAndReopen = async (page: Page, title: string) => {

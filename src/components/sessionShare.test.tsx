@@ -6,6 +6,7 @@ import SessionSummary from './SessionSummary';
 import SessionDetailView from './SessionDetailView';
 import { DEFAULT_APP_DATA, SessionLog, WorkoutType } from '@/lib/types';
 import { FREE_SESSION } from '@/lib/freeSession';
+import * as appChannel from '@/lib/appChannel';
 import * as shareCard from '@/lib/shareCard';
 import * as storyDraw from '@/lib/storyDraw';
 
@@ -44,6 +45,8 @@ beforeEach(() => {
   Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loaded', ready: Promise.resolve(), load: loadFont } });
   vi.stubGlobal('Image', class { onload?: () => void; set src(_: string) { queueMicrotask(() => this.onload?.()); } });
   // jsdom ne sait pas dessiner : le dessin est remplacé, tout le reste du chemin est le vrai.
+  // L'image néon n'existe que sur Muscu DEV.
+  vi.spyOn(appChannel, 'currentChannel').mockReturnValue('dev');
   draw = vi.spyOn(shareCard, 'drawShareCard').mockImplementation(() => {});
   vi.spyOn(storyDraw, 'drawStoryCard').mockImplementation((canvas, card, o) => {
     if (card.kind === 'neon') shareCard.drawShareCard(canvas, card.data, o.theme, o.logo);
@@ -169,6 +172,16 @@ describe.each(screens)('Écran Partager — %s', (_where, open) => {
     expect(share).not.toHaveBeenCalled();
     expect(within(dialog()).getByRole('heading', { name: 'Muscles' })).toBeInTheDocument();
     expect(within(dialog()).getByRole('img', { name: 'Image Muscles' })).toBeInTheDocument();
+  });
+
+  it('en production, pas d’image néon, et le partage marche', async () => {
+    vi.spyOn(appChannel, 'currentChannel').mockReturnValue('prod');
+    await openAndSettle(open, make());
+    await openShare('Année');
+    expect(within(dialog()).queryByRole('button', { name: 'Néon' })).toBeNull();
+    expect(screen.queryByLabelText('Image Néon')).toBeNull();
+    await act(async () => press());
+    expect(share.mock.calls[0][0].files[0].type).toBe('image/png');
   });
 
   it('envoie le modèle affiché, en PNG', async () => {

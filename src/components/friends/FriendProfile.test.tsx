@@ -169,27 +169,30 @@ describe('profil d’un ami', () => {
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
     expect(await screen.findByRole('group', { name: 'À gabarit égal : toi 2, Sam 0' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'À la charge : toi 1, Sam 1' })).toBeInTheDocument();
-    expect(screen.getByText('105 kg')).toHaveClass('text-success');
-    expect(screen.getByText('72,5 kg')).not.toHaveClass('text-success');
-    expect(screen.getByText('40 % plus fort')).toHaveClass('text-success');
-    expect(screen.getByText('95 % plus fort')).toHaveClass('text-success');
+    // Une couleur par ligne : le vert suit le gabarit égal, même si l’autre soulève plus de kilos.
+    expect(screen.getByText('72,5 kg')).toHaveClass('text-success');
+    expect(screen.getByText('105 kg')).not.toHaveClass('text-success');
+    expect(screen.getByText('devant de 40 %')).toHaveClass('text-success');
+    expect(screen.getByText('devant de 95 %')).toHaveClass('text-success');
+    expect(screen.getByRole('list', { name: 'Là où tu es devant' })).toHaveTextContent('Hip thrust Barre');
+    expect(screen.queryByRole('list', { name: 'Là où Sam est devant' })).toBeNull();
   });
   it('à partir du double : « 2× plus fort »', async () => {
     setup({ compare: async () => ({ 'Hip thrust Barre': -150 }) }); openSam();
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
-    expect(await screen.findByText('2,5× plus fort')).toHaveClass('text-success');
+    expect(await screen.findByText('devant, ×2,5')).toHaveClass('text-success');
   });
-  it('comparaison injoignable : les charges restent affichées', () => {
+  it('comparaison injoignable : les charges restent affichées', async () => {
     setup({ compare: async () => { throw new Error('non'); } }); openSam();
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
-    expect(screen.getByText('105 kg')).toBeInTheDocument();
-    expect(screen.getByText('T’inquiète, je sais que t’es plus fort que Sam 😉')).toBeInTheDocument();
+    expect(await screen.findByText('105 kg')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Là où Sam est devant' })).toHaveTextContent('Squat');
     expect(screen.queryByText('À gabarit égal')).toBeNull();
   });
 
   it('aucun exercice en commun : égalité parfaite', () => {
     render(<Duel mine={[]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} />);
-    expect(screen.getByText(/Égalité parfaite/)).toBeInTheDocument();
+    expect(screen.getByText(/Rien en commun, à part la salle/)).toBeInTheDocument();
     expect(screen.getByText('Aucun exercice en commun pour l’instant.')).toBeInTheDocument();
   });
 
@@ -212,8 +215,37 @@ describe('profil d’un ami', () => {
   });
 
   it('clin d’œil accordé : « plus forte » pour une femme', () => {
-    render(<Duel female mine={[{ key: 'Squat', w: 70, r: 5 }]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} />);
-    expect(screen.getByText('T’inquiète, je sais que t’es plus forte que Sam 😉')).toBeInTheDocument();
+    vi.useFakeTimers({ now: 86400000 * 2 });
+    try {
+      render(<Duel female mine={[{ key: 'Squat', w: 105, r: 5 }]} theirs={[{ key: 'Squat', w: 70, r: 5 }]} name="Sam" me={null} them={null} />);
+      expect(screen.getByText('Tu es devant. Fais semblant d’être surprise 🎭')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+  it('mes victoires d’abord et en grand, le reste plus petit avec les kilos restants ; un score perdu ne s’affiche pas', async () => {
+    const l = (key: string, w: number) => ({ key, w, r: 5 });
+    render(<Duel bodyweight={60} mine={[l('Squat', 60), l('Développé couché', 20), l('Tractions lestées', -20), l('Hip thrust Barre', 80)]}
+      theirs={[l('Squat', 105), l('Développé couché', 80), l('Tractions lestées', 0), l('Hip thrust Barre', 120)]} name="Sam" me={null} them={null}
+      compare={async () => ({ Squat: -5, 'Développé couché': -80, 'Tractions lestées': -30, 'Hip thrust Barre': 10 })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Comparaison en cours…');
+    const mine = await screen.findByRole('list', { name: 'Là où tu es devant' }), rest = screen.getByRole('list', { name: 'Là où Sam est devant' });
+    expect(mine.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(mine).getByText('Hip thrust Barre')).toHaveClass('text-lg');
+    expect(within(mine).getByText('devant de 10 %')).toHaveClass('text-success');
+    const [first, second, third] = within(rest).getAllByRole('listitem');
+    expect(first).toHaveTextContent('Squat60 kg · 105 kgEncore 5 kg pour passer devantdevant de 5 %');
+    expect(second).toHaveTextContent('Tractions lestéesaide 20 kg · sans lestEncore 15 kg pour passer devant');
+    expect(third).toHaveTextContent('Encore 17,5 kg pour passer devant');
+    expect(within(first).getByText('devant de 5 %')).toHaveClass('text-success');
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+  it('réponse trop longue : les charges s’affichent quand même', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Duel mine={[{ key: 'Squat', w: 70, r: 5 }]} theirs={[{ key: 'Squat', w: 105, r: 5 }]} name="Sam" me={null} them={null} compare={() => new Promise(() => {})} />);
+      expect(screen.queryByText('105 kg')).toBeNull();
+      act(() => { vi.advanceTimersByTime(2600); });
+      expect(screen.getByText('105 kg')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it('notifications : on répond à une question, jamais à des félicitations', () => {

@@ -27,20 +27,20 @@ describe('Calendrier : Mon année', () => {
     DEFAULT_APP_DATA.workoutTypes.forEach(w => expect(screen.queryByText(w.name)).not.toBeInTheDocument());
   });
 
-  it('s’ouvre sur cette année : séances, jours, et jours passés', () => {
+  it('s’ouvre sur cette année : le nombre de séances, sans les jours d’entraînement', () => {
     open();
-    expect(screen.getByText('séances en 2026').parentElement!.textContent).toBe("séances en 20263 jours d'entraînementsur 363 jours cette année");
+    expect(screen.getByText('séances en 2026').parentElement!.textContent).toBe('3séances en 2026');
+    expect(screen.queryByText(/jours/)).not.toBeInTheDocument();
     expect(dot('2026-12-28').dataset.trained).toBe('muscu');
     expect(dot('2026-12-26').dataset.trained).toBe('cardio');
     expect(screen.queryByText(/plus actif/)).not.toBeInTheDocument();
   });
 
-  it('les flèches vont jusqu’à la première année, sans « sur X jours » pour une année finie', () => {
+  it('les flèches vont jusqu’à la première année', () => {
     open();
     expect(button('Année suivante')).toBeDisabled();
     fireEvent.click(button('Année précédente'));
     expect(screen.getByText('séance en 2025')).toBeInTheDocument();
-    expect(screen.queryByText(/cette année/)).not.toBeInTheDocument();
     expect(button('Année précédente')).toBeDisabled();
   });
 
@@ -50,24 +50,24 @@ describe('Calendrier : Mon année', () => {
     expect(screen.getByText('séance en 2026')).toBeInTheDocument();
     expect(dot('2026-12-28').dataset.trained).toBe('');
     fireEvent.click(button('Muscu'));
-    expect(screen.getByText('séances en 2026').parentElement).toHaveTextContent('2 jours');
+    expect(screen.getByText('séances en 2026').parentElement).toHaveTextContent('2séances');
   });
 
-  it('toucher un mois l’ouvre dans la vue Mois', () => {
+  it('les mois ne s’ouvrent pas ; celui en cours est d’une autre couleur, seulement cette année', () => {
     open();
-    fireEvent.click(button('Ouvrir mai 2026'));
-    expect(screen.getByRole('heading', { name: 'Calendrier' })).toBeInTheDocument();
-    expect(screen.getByText('mai 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /mai|déc/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Déc')).toHaveClass('text-primary');
+    expect(screen.getByText('Mai')).not.toHaveClass('text-primary');
+    fireEvent.click(button('Année précédente'));
+    expect(screen.getByText('Déc')).not.toHaveClass('text-primary');
   });
 
-  it('dézoomé sur l’année entière, toucher un mois zoome d’abord dessus', () => {
+  it('− va jusqu’à l’année entière, + jusqu’aux gros points', () => {
     open();
     fireEvent.click(button('Dézoomer'));
     fireEvent.click(button('Dézoomer'));
     expect(button('Dézoomer')).toBeDisabled();
-    fireEvent.click(button('Zoomer sur mai 2026'));
-    expect(button('Ouvrir mai 2026')).toBeInTheDocument();
-    fireEvent.click(button('Zoomer'));
+    [1, 2, 3].forEach(() => fireEvent.click(button('Zoomer')));
     expect(button('Zoomer')).toBeDisabled();
   });
 
@@ -83,7 +83,7 @@ describe('Calendrier : Mon année', () => {
     expect(size()).toBe(32);
   });
 
-  it('plein écran : toucher l’écran cache puis remontre les boutons ; Partager ouvre l’image Année', () => {
+  it('plein écran : toucher l’écran cache puis remontre les boutons ; Partager propose la bande et les 12 mois', () => {
     open();
     fireEvent.click(button('Plein écran'));
     const full = screen.getByRole('dialog', { name: 'Mon année 2026' });
@@ -97,6 +97,8 @@ describe('Calendrier : Mon année', () => {
     fireEvent.click(within(full).getByText('Partager'));
     const share = screen.getByRole('dialog', { name: 'Partager mon année' });
     expect(within(share).getByLabelText('Image Année')).toBeInTheDocument();
+    fireEvent.click(within(share).getByRole('button', { name: '12 mois' }));
+    expect(within(share).getByRole('heading', { name: '12 mois' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Partager mon année' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Mon année 2026' })).toBeInTheDocument();

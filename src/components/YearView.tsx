@@ -5,14 +5,14 @@ import { isSimpleMode } from '@/lib/experienceMode';
 import { todayIso } from '@/lib/today';
 import { loadShareFonts } from '@/hooks/useSessionShare';
 import {
-  datesOfYear, elapsedDays, filterYear, monthColumns, yearCell, yearColumns, yearDays, yearRange, yearTotals,
+  datesOfYear, filterYear, isCurrentMonth, monthColumns, yearCell, yearColumns, yearDays, yearRange, yearTotals,
   type YearFilter,
 } from '@/lib/yearView';
 import SwipeBackScreen from './SwipeBackScreen';
 import YearFullScreen from './YearFullScreen';
 import { dotStyle } from './yearDot';
 
-interface YearViewProps { data: AppData; onClose: () => void; onOpenMonth: (year: number, month: number) => void }
+interface YearViewProps { data: AppData; onClose: () => void }
 
 const MONTHS = ['Janv', 'Févr', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -29,11 +29,11 @@ const MAX_SIZE = 32;
 const STEPS = [12.5, DEFAULT_SIZE, MAX_SIZE];
 const HEAD = 44; // noms des mois
 const EDGE = 16; // marge droite de la page, que la bande recouvre
-/** En dessous, un mois est trop étroit pour le viser : le toucher zoome dessus. */
-const TAPPABLE = 11;
+/** En dessous, il n'y a la place que pour l'initiale du mois. */
+const ROOMY = 11;
 
 /** « Mon année » : un point par jour, à faire défiler et à zoomer. */
-const YearView = ({ data, onClose, onOpenMonth }: YearViewProps) => {
+const YearView = ({ data, onClose }: YearViewProps) => {
   const [today] = useState(() => todayIso());
   const { first, last } = yearRange(data, today);
   const [year, setYear] = useState(last);
@@ -43,7 +43,6 @@ const YearView = ({ data, onClose, onOpenMonth }: YearViewProps) => {
   const simple = isSimpleMode(data);
   const days = useMemo(() => filterYear(yearDays(data, year, today, simple), filter), [data, year, today, simple, filter]);
   const totals = yearTotals(days);
-  const elapsed = elapsedDays(year, today);
   const columns = yearColumns(year);
   useEffect(() => { void loadShareFonts(); }, []);
 
@@ -105,7 +104,7 @@ const YearView = ({ data, onClose, onOpenMonth }: YearViewProps) => {
     };
   }, []);
 
-  const wide = size >= TAPPABLE;
+  const wide = size >= ROOMY;
   const bigger = STEPS.find(s => s > size + 0.1);
   const smaller = [...STEPS].reverse().find(s => s < size - 0.1) ?? 0;
   const atSmallest = size < STEPS[0] - 0.1 && size <= smallest() + 0.1;
@@ -138,11 +137,7 @@ const YearView = ({ data, onClose, onOpenMonth }: YearViewProps) => {
 
       <div className="mb-4 flex items-end gap-3">
         <span className="text-5xl font-bold leading-none tracking-tight text-success tabular-nums">{totals.total}</span>
-        <p className="text-xs text-muted-foreground">
-          <span className="block text-sm font-bold text-foreground">séance{totals.total > 1 ? 's' : ''} en {year}</span>
-          {totals.trainedDays} jour{totals.trainedDays > 1 ? 's' : ''} d'entraînement
-          {elapsed !== null && <span className="block">sur {elapsed} jour{elapsed > 1 ? 's' : ''} cette année</span>}
-        </p>
+        <p className="text-sm font-bold text-foreground">séance{totals.total > 1 ? 's' : ''} en {year}</p>
       </div>
 
       <div className="mb-2 flex items-center justify-between">
@@ -171,13 +166,10 @@ const YearView = ({ data, onClose, onOpenMonth }: YearViewProps) => {
         <div ref={strip} data-testid="bande" className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="relative" style={{ width: `calc(var(--c) * ${columns})`, height: `calc(${HEAD}px + var(--c) * 7 + 4px)` }}>
             {dots}
-            {monthColumns(year).map(({ start, end }, m) => (
-              <button key={m} type="button" onClick={() => (wide ? onOpenMonth(year, m) : zoomTo(DEFAULT_SIZE, undefined, (start + end) / 2))}
-                aria-label={`${wide ? 'Ouvrir' : 'Zoomer sur'} ${new Date(year, m, 1).toLocaleDateString('fr-FR', { month: 'long' })} ${year}`}
-                className="absolute inset-y-0 rounded-lg text-[13px] font-semibold text-foreground active:bg-foreground/5"
-                style={{ left: `calc(var(--c) * ${start})`, width: `calc(var(--c) * ${end - start})` }}>
-                <span className="absolute left-0.5 top-3.5 leading-none">{wide ? MONTHS[m] : MONTHS[m][0]}</span>
-              </button>
+            {monthColumns(year).map(({ start }, m) => (
+              <span key={m} aria-current={isCurrentMonth(year, m, today) ? 'date' : undefined}
+                className={`absolute top-3.5 pl-0.5 text-[13px] font-semibold leading-none ${isCurrentMonth(year, m, today) ? 'text-primary' : 'text-foreground'}`}
+                style={{ left: `calc(var(--c) * ${start})` }}>{wide ? MONTHS[m] : MONTHS[m][0]}</span>
             ))}
           </div>
         </div>
