@@ -123,6 +123,11 @@ export default defineConfig(() => ({
         sequential: true,
         handler() {
           const read = (file: string) => fs.readFileSync(path.join(outDir, file), "utf-8");
+          // Installation depuis un lien d'invitation : la même app, mais elle s'ouvre la première fois avec le code
+          // (« ./ » se lit par rapport à /invitation/<code>/app.webmanifest, voir vercel.json et src/lib/invite.ts).
+          const manifest = JSON.parse(read("manifest.webmanifest"));
+          const icons = manifest.icons.map((i: { src: string }) => ({ ...i, src: `/${i.src.replace(/^\//, "")}` }));
+          fs.writeFileSync(path.join(outDir, "invitation.webmanifest"), JSON.stringify({ ...manifest, id: "/", start_url: "./", scope: "/", icons }));
           const sw = read("sw.js");
           if (read("app-shell.html") !== read("index.html") || !sw.includes("app-shell.html") || !sw.includes("offline-start.js")) {
             throw new Error("Page de départ hors connexion absente de la version construite (app-shell.html).");

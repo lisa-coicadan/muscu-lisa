@@ -1,14 +1,15 @@
 // Règles d'accès du partage entre amis, sur un vrai Postgres en mémoire (PGlite). Code de sortie 1 au moindre échec.
 import { PGlite } from '@electric-sql/pglite';
+import { fuzzystrmatch } from '@electric-sql/pglite/contrib/fuzzystrmatch';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const db = new PGlite();
+const db = new PGlite({ extensions: { fuzzystrmatch } });
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
-  create schema auth;
+  create schema auth; create schema extensions; grant usage on schema extensions to anon, authenticated;
   create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now(), instance_id uuid, aud text, role text, confirmation_token text, recovery_token text, email_change text, email_change_token_new text);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
@@ -26,7 +27,7 @@ for (const f of readdirSync(path.join(root, 'migrations')).filter((n) => n.endsW
 }
 const id = (n) => `${n}0000000-0000-4000-8000-000000000000`;
 const [A, B, C] = [id(1), id(2), id(3)];
-for (const [u, name] of [[A, 'Ana'], [B, 'Bo'], [C, 'Cy']]) {
+for (const [u, name] of [[A, 'ana'], [B, 'bob'], [C, 'cyn']]) {
   await db.exec(`insert into auth.users (id) values ('${u}'); insert into profiles (user_id, pseudo) values ('${u}', '${name}')`);
 }
 let ko = 0, ok = 0;
@@ -76,7 +77,9 @@ await db.query(`insert into motivations (from_user,to_user,body) values ('${B}',
 await as(C);
 check('C (pas amie) ne voit ni séance, ni chiffres, ni cœur, ni commentaire, ni motivation',
   (await rows(`select 1 from posts union all select 1 from friend_stats union all select 1 from likes union all select 1 from comments union all select 1 from motivations union all select 1 from friendships`)).length === 0);
-check('C voit seulement pseudo et nombre d’amis', (await rows(`select * from people()`)).find((r) => r.pseudo === 'Ana').friend_count == 1);
+check('C ne reçoit plus la liste de tous les comptes', (await rows(`select pseudo from people()`)).map((r) => r.pseudo).join() === 'cyn');
+const found = await rows(`select * from search_people('Ana')`);
+check('C voit seulement pseudo et nombre d’amis', found.length === 1 && found[0].friend_count == 1 && Object.keys(found[0]).join() === 'user_id,pseudo,friend_count');
 check('C ne voit pas la liste des amis de A', (await rows(`select * from friends_of('${A}')`)).length === 0);
 check('C ne voit pas le cœur du commentaire', (await rows(`select 1 from comment_likes`)).length === 0);
 await denied('C ne peut pas aimer un commentaire qu’elle ne voit pas', `insert into comment_likes (comment_id,user_id) values ('${com}','${C}')`);
@@ -99,6 +102,7 @@ check('Retiré des amis, B ne voit plus rien de A', (await rows(`select 1 from p
 await as(null, 'anon');
 await denied('Un visiteur sans compte est refusé sur les cœurs des commentaires', `select * from comment_likes`);
 await denied('Un visiteur sans compte est refusé sur l’annuaire', `select * from people()`);
+await denied('Un visiteur sans compte ne peut pas chercher', `select * from search_people('Ana')`);
 await denied('Un visiteur sans compte est refusé sur les séances', `select * from posts`);
 
 // Notifications : abonnements et cloches à soi seulement, journal réservé à la fonction d'envoi.
@@ -184,6 +188,101 @@ check('Avec les faux profils, A a 4 amis et 1 demande',
 check('Faux profils enrichis : programme visible, une question et un bravo reçus une seule fois',
   (await rows(`select 1 from friend_stats where data->'program' is not null`)).length === 4 && (await rows(`select 1 from motivations where kind<>'motivation' and to_user='${A}'`)).length === 2);
 check('A voit leurs séances', (await rows(`select 1 from posts where user_id <> '${A}'`)).length >= 8);
+
+// Pseudo unique, sans espace, et recherche tolérante.
+await db.exec("reset role; delete from auth.users where id::text like 'f0000000%'"); // les faux profils ont les mêmes pseudos
+// Comptes d'avant la règle : leur espace reste.
+await db.exec('alter table profiles disable trigger profiles_pseudo_rules');
+const names = { 5: 'Léa Martin', 6: 'Thomas', 7: 'Léana', 8: 'max_power' };
+for (const [n, name] of Object.entries(names)) await db.exec(`insert into auth.users (id) values ('${id(n)}'); insert into profiles (user_id, pseudo) values ('${id(n)}', '${name}')`);
+await db.exec('alter table profiles enable trigger profiles_pseudo_rules');
+await db.exec(`insert into auth.users (id) values ('${id(9)}'); insert into friendships (user_a,user_b,accepted) values ('${id(5)}','${id(6)}',true), ('${id(6)}','${id(7)}',true); insert into friendships (user_a,user_b) values ('${id(8)}','${id(5)}')`);
+// Mêmes exemples que src/lib/pseudo.test.ts.
+for (const p of ['lea', 'lea.dioc', 'max_power', '_lea_', 'l3a', 'administre']) check(`Règles : « ${p} » accepté`, (await db.query('select public.pseudo_valid($1) v', [p])).rows[0].v === true);
+for (const p of ['alice moreau', 'Léa', 'lea-d', 'lea🔥', '.lea', 'lea.', 'le..a', 'le', '12345', '___', 'admin', 's.upport', 'contact', 'officiel_', 'muscu', 'muscu.lisa', 'musculisa_fr', '', 'a'.repeat(31)]) {
+  check(`Règles : « ${p} » refusé`, (await db.query('select public.pseudo_valid($1) v', [p])).rows[0].v === false);
+  await as(id(9));
+  await denied(`Compte créé avec « ${p} » : refusé par la base`, `insert into profiles (user_id, pseudo) values ('${id(9)}', '${p}')`);
+  await db.exec('reset role');
+}
+await as(id(9));
+await denied('Pseudo déjà pris (majuscules, accents, espaces ignorés) : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'THÔMAS')`);
+await denied('Nouveau pseudo avec un espace : refusé', `insert into profiles (user_id, pseudo) values ('${id(9)}', 'alice moreau')`);
+await db.query(`insert into profiles (user_id, pseudo) values ('${id(9)}', 'alice.moreau')`);
+check('Avec un point : accepté', (await rows(`select pseudo from profiles`))[0].pseudo === 'alice.moreau');
+await denied('Changer pour un pseudo avec un espace : refusé', `update profiles set pseudo='alice m' where user_id='${id(9)}'`);
+await as(id(5));
+check('Un ancien pseudo avec un espace : ses sauvegardes passent toujours',
+  (await db.query(`insert into profiles (user_id, pseudo, app_version) values ('${id(5)}', 'Léa Martin', '3') on conflict (user_id) do update set pseudo = excluded.pseudo, app_version = excluded.app_version`)).affectedRows === 1
+  && (await db.query(`update profiles set last_sync_at = now() where user_id='${id(5)}'`)).affectedRows === 1);
+await as(null, 'anon');
+const free = async (p) => (await rows(`select pseudo_available('${p}') a`))[0].a;
+check('Avant de créer un compte : pseudo pris ou libre', (await free('lea martin')) === false && (await free('Zoé')) === true);
+check('Un caractère invisible ne crée pas un faux jumeau', (await free('Léa\u00adMartin\u202e')) === false);
+await denied('Un visiteur ne lit pas les profils', `select * from profiles`);
+await as(id(5));
+check('Mon propre pseudo reste disponible pour moi', await free('Léa Martin'));
+const search = async (q) => (await rows(`select pseudo from search_people('${q}')`)).map((r) => r.pseudo);
+check('Le début suffit, sans accent ni majuscule', (await search('LEAN')).includes('Léana'));
+check('Une seule lettre suffit', (await search('t')).includes('Thomas'));
+check('Un autre mot du pseudo suffit', (await search('pow')).includes('max_power'));
+check('Le nom de famille suffit, et le point ne gêne pas', (await search('moreau'))[0] === 'alice.moreau' && (await search('alice moreau'))[0] === 'alice.moreau' && (await search('ALICE_MOR'))[0] === 'alice.moreau');
+await as(id(6));
+check('Le nom de famille suffit aussi avec un ancien pseudo à espace', (await search('martin'))[0] === 'Léa Martin');
+await as(id(5));
+check('Une faute de frappe est pardonnée', (await search('tomas')).includes('Thomas') && (await search('tohmas')).includes('Thomas'));
+check('Le plus proche en premier', (await search('leana'))[0] === 'Léana');
+check('Je ne me trouve pas moi-même', !(await search('lea')).includes('Léa Martin'));
+check('Rien à voir : personne', (await search('zzzzzz')).length === 0);
+check('Recherche vide, % ou espace : personne', (await search('')).length + (await search('  ')).length + (await search('%')).length === 0);
+const known = (await rows(`select pseudo from people()`)).map((r) => r.pseudo).sort().join();
+check('L’app reçoit moi, mes amis, leurs amis et mes demandes, personne d’autre', known === ['Léa Martin', 'Thomas', 'Léana', 'max_power'].sort().join());
+await denied('Le compteur de recherches est fermé', `select * from search_quota`);
+await db.exec(`reset role; update search_quota set used = 300 where user_id='${id(5)}'`);
+await as(id(5));
+await denied('Trop de recherches dans l’heure : refusé', `select * from search_people('t')`);
+await db.exec(`reset role; update search_quota set hour = hour - interval '1 hour' where user_id='${id(5)}'`);
+await as(id(5));
+check('L’heure suivante, la recherche remarche', (await search('t')).includes('Thomas'));
+
+// Lien d'invitation : amis tout de suite, sans demande.
+await as(id(5));
+const link = (await rows('select my_invite() c'))[0].c;
+check('Mon lien reste le même à chaque envoi', link.length === 20 && (await rows('select my_invite() c'))[0].c === link);
+await denied('Personne ne lit la liste des liens', 'select * from invites');
+check('Mon propre lien ne me propose pas de devenir mon ami', (await rows(`select * from invite_from('${link}')`)).length === 0);
+check('Mon propre lien ne fait rien', (await rows(`select accept_invite('${link}') h`))[0].h === null);
+await as(null, 'anon');
+const from = await rows(`select * from invite_from('${link}')`);
+check('Sans compte, le lien montre qui invite : pseudo et icône seulement', from.length === 1 && from[0].pseudo === 'Léa Martin' && Object.keys(from[0]).join() === 'pseudo,icon,icon_color');
+check('Un faux lien ne montre personne', (await rows(`select * from invite_from('00000000000000000000')`)).length === 0);
+await denied('Un visiteur ne peut pas accepter', `select accept_invite('${link}')`);
+await denied('Un visiteur ne peut pas créer de lien', 'select my_invite()');
+await db.exec(`reset role; insert into auth.users (id) values ('${id('c')}'); insert into profiles (user_id, pseudo) values ('${id('c')}', 'invitee')`);
+await as(id('c'));
+await db.query(`insert into friendships (user_a, user_b) values ('${id('c')}', '${id(5)}')`);
+await denied('On ne s’ajoute toujours pas soi-même comme ami', `insert into friendships (user_a, user_b, accepted, via_invite) values ('${id('c')}', '${id(6)}', true, true)`);
+const pair = `select accepted, via_invite from friendships where '${id(5)}' in (user_a, user_b) and '${id('c')}' in (user_a, user_b)`;
+check('Avec le lien : amis tout de suite, la demande en attente est remplacée', (await rows(`select accept_invite('${link}') h`))[0].h === id(5) && JSON.stringify(await rows(pair)) === '[{"accepted":true,"via_invite":true}]');
+check('Déjà amis : le lien ne propose plus rien', (await rows(`select * from invite_from('${link}')`)).length === 0);
+await db.query(`select accept_invite('${link}')`);
+check('Rouvrir le lien ne crée pas de double', (await rows(pair)).length === 1);
+await as(id(5));
+await db.query(`delete from friendships where user_a='${id(5)}' and user_b='${id('c')}'`);
+await as(id('c'));
+check('Retiré de mes amis : l’ancien lien ne permet pas de revenir', (await rows(`select accept_invite('${link}') h`))[0].h === null && (await rows(pair)).length === 0);
+await as(id(5));
+check('Et j’ai un nouveau lien', (await rows('select my_invite() c'))[0].c !== link);
+
+// Comptes d'avant : renommés par la migration, sans toucher à ceux qui poseraient problème.
+await db.exec('reset role; delete from auth.users; alter table profiles disable trigger profiles_pseudo_rules');
+const before = { 1: 'Alice Moreau', 2: 'Raphaël', 3: 'max_power', 4: 'B', 5: 'Zoé  Petit', 6: 'zoe.petit', 7: 'Jean-Pierre', 8: 'Søren' };
+for (const [n, name] of Object.entries(before)) await db.exec(`insert into auth.users (id) values ('${id(n)}'); insert into profiles (user_id, pseudo) values ('${id(n)}', '${name}')`);
+await db.exec('alter table profiles enable trigger profiles_pseudo_rules');
+const rename = readFileSync(path.join(root, 'migrations', '20261229010000_regles_pseudo.sql'), 'utf8').match(/^do \$\$[\s\S]*?^end \$\$;/m)[0];
+await db.exec(rename);
+check('Renommage : espace → point, sans majuscule ni accent ; déjà pris, trop court ou autre signe : inchangé',
+  (await rows('select pseudo from profiles order by user_id')).map((r) => r.pseudo).join() === 'alice.moreau,raphael,max_power,B,Zoé  Petit,zoe.petit,Jean-Pierre,Søren');
 
 console.log(`\n${ok} ok, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

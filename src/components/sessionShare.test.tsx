@@ -156,7 +156,7 @@ describe('un seul chemin de partage', () => {
     const callers = Object.entries(sources)
       .filter(([path, code]) => !path.includes('.test.') && /navigator\.share\(/.test(code))
       .map(([path]) => path).sort();
-    expect(callers).toEqual(['/src/hooks/useSessionShare.ts', '/src/lib/backupFile.ts']);
+    expect(callers).toEqual(['/src/hooks/useSessionShare.ts', '/src/lib/backupFile.ts', '/src/lib/invite.ts']);
   });
 });
 

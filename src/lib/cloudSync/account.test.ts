@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_APP_DATA } from '../types';
-import { CONSENT_TEXT, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
+import { CONSENT_TEXT, TERMS_NOTE, TEAM_SEES, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
 import { cloudAccountsAvailable } from './client';
 
 const NOW = new Date('2026-12-03T10:00:00.000Z');
@@ -33,17 +33,17 @@ const make = (c: SupabaseClient, storage?: { getItem: (k: string) => string | nu
 
 describe('aides de formulaire', () => {
   it('pseudo proposé depuis l’adresse e-mail', () => {
-    expect(suggestPseudo('marie.dupont@gmail.com')).toBe('Marie Dupont');
-    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('Lisa C Oi');
-    expect(suggestPseudo('jean42@x.fr')).toBe('Jean');
-    expect(suggestPseudo('lisacoicadan@gmail.com')).toBe('Lisa Coicadan');
-    expect(suggestPseudo('lcoicadan@x.fr')).toBe('L Coicadan');
-    expect(suggestPseudo('Lisa92.Coicadan75@x.fr')).toBe('Lisa Coicadan');
-    expect(suggestPseudo('juliette@x.fr')).toBe('Juliette');
-    expect(suggestPseudo('christophe@x.fr')).toBe('Christophe');
-    expect(suggestPseudo('martin@x.fr')).toBe('Martin');
+    expect(suggestPseudo('marie.dupont@gmail.com')).toBe('marie.dupont');
+    expect(suggestPseudo('lisa_c-oi+muscu@x.fr')).toBe('lisa.c.oi');
+    expect(suggestPseudo('jean42@x.fr')).toBe('jean');
+    expect(suggestPseudo('lisacoicadan@x.fr')).toBe('lisa.coicadan');
+    expect(suggestPseudo('lcoicadan@x.fr')).toBe('l.coicadan');
+    expect(suggestPseudo('Lisa92.Coicadan75@x.fr')).toBe('lisa.coicadan');
+    expect(suggestPseudo('juliette@x.fr')).toBe('juliette');
+    expect(suggestPseudo('christophe@x.fr')).toBe('christophe');
+    expect(suggestPseudo('martin@x.fr')).toBe('martin');
     expect(suggestPseudo('')).toBe('');
-    expect(suggestPseudo('a'.repeat(100) + '@x.fr').length).toBeLessThanOrEqual(60);
+    expect(suggestPseudo('a'.repeat(100) + '@x.fr').length).toBeLessThanOrEqual(30);
   });
   it('e-mail valide ou non', () => {
     expect(isValidEmail('a@b.fr')).toBe(true);
@@ -51,13 +51,25 @@ describe('aides de formulaire', () => {
     for (const bad of ['', 'a', 'a@b', 'a b@c.fr', '@b.fr']) expect(isValidEmail(bad)).toBe(false);
   });
   it('inscription : tout est vérifié, les deux consentements sont obligatoires', () => {
-    expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'Lisa', consent: true })).toEqual({});
+    expect(validateSignup({ email: 'a@b.fr', password: '12345678', pseudo: 'lisa', consent: true })).toEqual({});
     const e = validateSignup({ email: 'x', password: '1234567', pseudo: ' ', consent: false });
     expect(Object.keys(e).sort()).toEqual(['consent', 'email', 'password', 'pseudo']);
   });
-  it('texte de consentement : celui de Lisa, mot pour mot, en version v4', () => {
-    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail et mon pseudo. Mes amis pourront voir mes séances.');
-    expect(CONSENT_VERSION).toBe('2026-12-v4');
+  it('pseudo sans espace, sauf celui déjà enregistré sur le compte', () => {
+    const form = { email: 'a@b.fr', password: '12345678', pseudo: 'alice moreau', consent: true };
+    expect(validateSignup(form).pseudo).toBe('Pas d’espace dans le pseudo : essaie alice.moreau ou alice_moreau.');
+    expect(validateSignup({ ...form, pseudo: ' alice.moreau ' })).toEqual({});
+    expect(validateSignup(form, 'alice moreau')).toEqual({});
+  });
+  it('texte de consentement : validé par Lisa, distinct des conditions et de l’âge, en version v6', () => {
+    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.');
+    expect(TERMS_NOTE).toBe('En créant ton compte, tu acceptes les conditions d\'utilisation et tu confirmes avoir 15 ans ou plus.');
+    expect(CONSENT_VERSION).toBe('2026-12-v6');
+  });
+  it('ce que l’équipe voit : le journal d’activité est dit clairement (dates, heures, 90 jours), sans les valeurs', () => {
+    expect(TEAM_SEES).toMatch(/le nombre et les dates de tes séances/);
+    expect(TEAM_SEES).toMatch(/journal de ce que tu fais dans l’app, avec la date et l’heure, sur 90 jours/);
+    expect(TEAM_SEES).toMatch(/jamais le poids lui-même/);
   });
   it('messages fixés par la maquette', () => {
     expect(validateSignup({ email: 'a@b.fr', password: '123456', pseudo: 'L', consent: true }).password).toBe('8 caractères minimum (il en manque 2).');
@@ -286,31 +298,31 @@ describe('journal d’erreurs et statistiques admin (service)', () => {
     expect((await make(refused.client).trackEvents!([{ name: 'app_open' }])).ok).toBe(false);
   });
 
-  it('adminUserHabits traduit la réponse du serveur', async () => {
-    const { client } = clientWith({ rpcData: { people: [{
-      pseudo: 'Marie', app_version: '2.5', account_age_days: 12, last_seen: '2026-12-18T10:00:00Z', opens_30d: 9, active_days_30d: 6,
-      weekdays: { '2': 4 }, hours: { '18': 5 }, features: [{ name: 'tab_view', detail: 'stats', count: 3 }],
-      sessions_started: 5, sessions_saved: 4, sessions_abandoned: 1,
-    }] } });
-    const r = await make(client).adminUserHabits!();
-    expect(r.ok).toBe(true);
-    const h = (r as { value: { pseudo: string; appVersion: string; opens30d: number; hours: Record<string, number>; sessionsAbandoned: number; features: { count: number }[] }[] }).value[0];
-    expect(h).toMatchObject({ pseudo: 'Marie', appVersion: '2.5', opens30d: 9, sessionsAbandoned: 1 });
-    expect(h.hours['18']).toBe(5);
-    expect(h.features[0].count).toBe(3);
-  });
-
-  it('adminUsageStats traduit la réponse du serveur', async () => {
+  it('adminUsageStats traduit des totaux sans nom, et refuse la réponse d’une base pas encore à jour', async () => {
     const { client, rpc } = clientWith({ rpcData: {
-      accounts: 3, with_sessions: 2, active_7d: 1, active_30d: 2, sessions_total: 14, cardio_total: 0,
-      avg_sets_per_session: 18.5, avg_minutes_per_session: 62, per_week: [], programs: [{ name: '5/3/1', sessions: 9 }],
-      top_exercises: [{ name: 'Squat', sets: 40, people: 2 }], modes: [], versions: [{ version: '2.30.0', people: 3 }],
-      people: [{ pseudo: 'Marie', sessions: 9, sessions_30d: 6, last_session: '2026-12-17' }],
+      accounts: 3, sessions_total: 14, cardio_total: 0, tabs_30d: [{ name: 'stats', views: 5, people: 2 }], screens_30d: [],
+      features_30d: [{ name: 'share_image', detail: null, count: 4, people: 1 }], exercises_30d: [{ name: 'Squat', sets: 40, people: 2 }],
+      sessions_started_30d: 6, sessions_saved_30d: 5, sessions_abandoned_30d: 1, sessions_unfinished_30d: 0, sessions_drafted_30d: 2,
+      people: [{ pseudo: 'Marie', sessions: 9 }],
     } });
     const r = await make(client).adminUsageStats();
     expect(rpc).toHaveBeenCalledWith('admin_usage_stats');
-    expect(r.ok && r.value.people[0]).toEqual({ pseudo: 'Marie', sessions: 9, sessions30d: 6, lastSession: '2026-12-17' });
-    expect(r.ok && r.value.sessionsTotal).toBe(14);
+    expect(r.ok && r.value).toEqual({
+      accounts: 3, sessionsTotal: 14, cardioTotal: 0, tabs: [{ name: 'stats', views: 5, people: 2 }], screens: [],
+      features: [{ name: 'share_image', detail: null, count: 4, people: 1 }], exercises: [{ name: 'Squat', sets: 40, people: 2 }],
+      started: 6, saved: 5, abandoned: 1, unfinished: 0, drafted: 2,
+    });
+    const old = clientWith({ rpcData: { accounts: 3, sessions_total: 14, people: [{ pseudo: 'Marie' }] } });
+    expect((await make(old.client).adminUsageStats()).ok).toBe(false);
+  });
+
+  it('adminPersonLog demande le journal d’une seule personne, et refuse proprement une erreur ou une base pas à jour', async () => {
+    const good = clientWith({ rpcData: { events: [{ at: '2026-12-28T17:00:00Z', name: 'tab_view', detail: 'stats', version: '2.43' }] } });
+    const r = await make(good.client).adminPersonLog!('u9');
+    expect(good.rpc).toHaveBeenCalledWith('admin_person_log', { person: 'u9' });
+    expect(r.ok && r.value).toEqual([{ at: '2026-12-28T17:00:00Z', name: 'tab_view', detail: 'stats', version: '2.43' }]);
+    expect((await make(clientWith({ rpcError: { code: '42501', message: 'forbidden' } }).client).adminPersonLog!('u9')).ok).toBe(false);
+    expect((await make(clientWith({}).client).adminPersonLog!('u9')).ok).toBe(false);
   });
 
   it('adminErrorLog traduit la réponse et refuse proprement une erreur du serveur', async () => {

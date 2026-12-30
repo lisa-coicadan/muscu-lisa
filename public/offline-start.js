@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(caches.match(event.request).catch(() => undefined).then((saved) => saved || fetch(event.request)));
     return;
   }
-  if (event.request.mode !== 'navigate' || url.pathname !== '/') return;
+  if (event.request.mode !== 'navigate' || (url.pathname !== '/' && !url.pathname.startsWith('/invitation/'))) return;
   const stop = new AbortController();
   const network = fromNetwork(event.request, stop.signal);
   network.catch(() => {}); // échec traité plus bas, ou arrivé après l'ouverture de la page gardée

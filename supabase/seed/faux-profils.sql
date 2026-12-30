@@ -12,17 +12,17 @@ delete from auth.users where email like '%@faux-profil.invalid';
 
 create temporary table faux (uid uuid, name text, muscu int, cardio int, days int[]);
 insert into faux values
-  ('f0000000-0000-4000-8000-000000000001', 'Sam', 4, 2, '{0,1,2,4,7,8,9,11,14,16}'),
-  ('f0000000-0000-4000-8000-000000000002', 'Alix', 3, 0, '{1,3,5,8,10}'),
-  ('f0000000-0000-4000-8000-000000000003', 'Noa', 2, 2, '{1,6,8,13}'),
-  ('f0000000-0000-4000-8000-000000000004', 'Lou', 2, 1, '{16,19}'),
-  ('f0000000-0000-4000-8000-000000000005', 'Charlie', 3, 1, '{9,12}'),
-  ('f0000000-0000-4000-8000-000000000006', 'Max', 3, 1, '{2,5}');
+  ('f0000000-0000-4000-8000-000000000001', 'Raph', 4, 2, '{0,1,2,4,7,8,9,11,14,16}'),
+  ('f0000000-0000-4000-8000-000000000002', 'Alice', 3, 0, '{1,3,5,8,10}'),
+  ('f0000000-0000-4000-8000-000000000003', 'Léa', 2, 2, '{1,6,8,13}'),
+  ('f0000000-0000-4000-8000-000000000004', 'Jessica', 2, 1, '{16,19}'),
+  ('f0000000-0000-4000-8000-000000000005', 'Thomas', 3, 1, '{9,12}'),
+  ('f0000000-0000-4000-8000-000000000006', 'Basile', 3, 1, '{2,5}');
 
 -- Les champs de jeton sont vides et non « null » : sinon Supabase n'arrive plus à lister les utilisateurs.
 insert into auth.users (id, email, instance_id, aud, role, confirmation_token, recovery_token, email_change, email_change_token_new)
   select uid, lower(name) || '@faux-profil.invalid', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '', '', '', '' from faux;
-insert into public.profiles (user_id, pseudo) select uid, name from faux
+insert into public.profiles (user_id, pseudo) select uid, translate(lower(name), 'é', 'e') from faux
   on conflict (user_id) do update set pseudo = excluded.pseudo;
 
 insert into public.posts (user_id, id, post_date, data)
@@ -34,11 +34,11 @@ select f.uid, 'faux-' || d.day, current_date - d.day,
       'record', case when d.i = 1 then 'Développé couché' end,
       -- Cardio en fin de séance (duration le comprend) : une machine différente par ami, sans rien une fois sur trois.
       'cardio', case when d.i % 3 = 2 then null else case f.name
-        when 'Sam' then jsonb_build_array(jsonb_build_object('machine', 'Escaliers', 'durationMinutes', 10 + d.i, 'level', 7))
-        when 'Alix' then jsonb_build_array(jsonb_build_object('machine', 'Rameur', 'durationMinutes', 8, 'distanceKm', 2))
-        when 'Noa' then jsonb_build_array(jsonb_build_object('machine', 'Tapis', 'durationMinutes', 15, 'distanceKm', 1.9), jsonb_build_object('machine', 'Escaliers', 'durationMinutes', 10, 'level', 5))
-        when 'Lou' then jsonb_build_array(jsonb_build_object('machine', 'Autre', 'customLabel', 'Corde à sauter', 'durationMinutes', 5))
-        when 'Max' then jsonb_build_array(jsonb_build_object('machine', 'Vélo', 'durationMinutes', 25, 'distanceKm', 9.5))
+        when 'Raph' then jsonb_build_array(jsonb_build_object('machine', 'Escaliers', 'durationMinutes', 10 + d.i, 'level', 7))
+        when 'Alice' then jsonb_build_array(jsonb_build_object('machine', 'Rameur', 'durationMinutes', 8, 'distanceKm', 2))
+        when 'Léa' then jsonb_build_array(jsonb_build_object('machine', 'Tapis', 'durationMinutes', 15, 'distanceKm', 1.9), jsonb_build_object('machine', 'Escaliers', 'durationMinutes', 10, 'level', 5))
+        when 'Jessica' then jsonb_build_array(jsonb_build_object('machine', 'Autre', 'customLabel', 'Corde à sauter', 'durationMinutes', 5))
+        when 'Basile' then jsonb_build_array(jsonb_build_object('machine', 'Vélo', 'durationMinutes', 25, 'distanceKm', 9.5))
         else jsonb_build_array(jsonb_build_object('machine', 'Elliptique', 'durationMinutes', 20, 'level', 9)) end end,
       'compare', jsonb_build_object('verdict', 'better', 'volume', 6, 'rm', 2),
       'blocks', jsonb_build_array(
@@ -67,13 +67,13 @@ select f.uid, jsonb_build_object('muscuGoal', f.muscu, 'cardioGoal', f.cardio, '
     jsonb_build_array('Exercice favori', 'Développé couché · 64 fois')))
 from faux f;
 
--- Chaque vrai compte d'essai : ami avec Sam, Alix, Noa et Lou ; Charlie lui envoie une demande ; Sam le motive.
+-- Chaque vrai compte d'essai : ami avec Raph, Alice, Léa et Jessica ; Thomas lui envoie une demande ; Raph le motive.
 with real as (
   select u.id from auth.users u join public.profiles p on p.user_id = u.id
   where coalesce(u.email, '') not like '%@faux-profil.invalid'
 )
 insert into public.friendships (user_a, user_b, accepted)
-  select f.uid, real.id, f.name <> 'Charlie' from real, faux f where f.name <> 'Max';
+  select f.uid, real.id, f.name <> 'Thomas' from real, faux f where f.name <> 'Basile';
 insert into public.motivations (from_user, to_user, body)
   select 'f0000000-0000-4000-8000-000000000001', u.id, 'Allez, on y va jeudi ?'
   from auth.users u join public.profiles p on p.user_id = u.id

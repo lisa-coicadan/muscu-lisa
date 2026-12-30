@@ -25,6 +25,8 @@ import { toast } from '@/hooks/use-toast';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import AccountFlow from '@/components/AccountFlow';
 import SetupWizard from '@/components/SetupWizard';
+import ProfileAvatar from '@/components/ProfileAvatar';
+import { acceptInvite, agreeToInvite, closeInvite, pendingInvite, readInviter, type Inviter } from '@/lib/invite';
 import BrandMark from '@/components/BrandMark';
 import './onboarding.css';
 import { GoalSlider, ModeCards } from '@/components/ProfileFields';
@@ -232,7 +234,19 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   };
   const [sent, setSent] = useState<Partial<AppData> | null>(null); // ce qui part au compte à « Démarrer », figé pour partir et arriver à l'identique
   const finish = (p: Partial<AppData>) => { clearOnboardingDraft(); onComplete(p); };
+  // Arrivée par un lien d'invitation : qui invite, montré sur le premier écran.
+  const [inviter, setInviter] = useState<Inviter | null>(null);
+  useEffect(() => {
+    const waiting = pendingInvite();
+    if (!waiting) return;
+    let live = true;
+    readInviter(waiting.code).then((who) => { if (!who) closeInvite(); else if (live) setInviter(who); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  // Un compte vraiment créé après avoir vu l'invitation vaut accord ; avec un compte existant, l'app demande une fois ouverte (InvitePrompt).
+  const onCreated = () => { if (inviter) agreeToInvite(); };
   const afterAccount = (pseudo?: string) => {
+    if (pendingInvite()?.agreed) void acceptInvite().catch(() => {}); // raté : réessayé une fois l'app ouverte (InvitePrompt)
     setFirstName(firstNameOf(pseudo));
     setStep(imported ? 'pret' : 'profil');
   };
@@ -257,6 +271,15 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
           </div>
           <p className="onb-punch text-foreground max-w-[16rem] mx-auto mt-5">{PUNCHLINE}</p>
         </div>
+        {inviter && (
+          <div className="relative -mt-3 mb-7 flex max-w-xs items-center gap-3">
+            <ProfileAvatar icon={inviter.icon} name={inviter.name} color={inviter.iconColor} size={44} />
+            <p className="min-w-0">
+              <b className="block break-words font-semibold leading-snug text-foreground">{inviter.name} t’invite</b>
+              <span className="block text-sm text-muted-foreground">Vous serez amis tout de suite</span>
+            </p>
+          </div>
+        )}
         <div className="relative w-full max-w-xs space-y-3">
           <button className={primaryBtn} onClick={() => setStep(prominent ? 'sauvegarde' : 'notes')}>
             {cloud ? 'Créer un compte' : 'Commencer'}
@@ -412,7 +435,7 @@ const Onboarding = ({ onComplete, onDemoRequest, now, cloudAvailable }: Props) =
   if (step === 'compte') {
     return (
       <Frame onBack={() => (!imported && tmExercises.length ? (setTmIndex(tmExercises.length - 1), setStep('tm')) : setStep('verif'))} backLabel="Retour" dots={dots('compte')}>
-        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} variant="onboarding" /></div>
+        <div className="onb-account w-full"><AccountFlow data={draftData} allowSignup initialView="signup" restoreOnLogin deferUpload onAccountReady={afterAccount} onCreated={onCreated} variant="onboarding" /></div>
       </Frame>
     );
   }

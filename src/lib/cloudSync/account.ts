@@ -1,3 +1,4 @@
+import { PSEUDO_MAX, pseudoProblem, typedPseudo } from '../pseudo';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '../types';
 import { runSync, type SyncResult } from './engine';
@@ -9,14 +10,20 @@ import { canStartAccount, hasContent, computePlan } from './plan';
 import { countOf, snapshotOf, type CloudSource } from './cloudData';
 import { createRestReader, type RestReader } from './restReader';
 import { parseAdminPeople, type AdminPerson } from '../adminPeople';
+import { parsePersonLog, type LogEvent } from '../adminLog';
 
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
 // des cases ci-dessous = changer cette version, pour pouvoir redemander un accord.
-export const CONSENT_VERSION = '2026-12-v4';
-// Une seule case (choix de Lisa) ; texte écrit par Lisa, repris mot pour mot. Toute modification = nouvelle version ci-dessus.
+export const CONSENT_VERSION = '2026-12-v6';
+// Une seule case (choix de Lisa) ; accord sur les données validé par Lisa le 29/12/2026 : il doit rester distinct des conditions (RGPD), acceptées par la phrase TERMS_NOTE. Toute modification = nouvelle version ci-dessus.
 export const CONSENT_TEXT =
-  'J\'accepte que mes séances et mes réglages soient enregistrés en ligne, stockés dans l\'Union européenne. Je sais que Lisa voit uniquement mon adresse e-mail et mon pseudo. Mes amis pourront voir mes séances.';
+  'J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.';
+/** Sous le bouton, sans case : conditions et âge minimum (« fais au plus simple », Lisa, 29/12/2026). */
+export const TERMS_NOTE = 'En créant ton compte, tu acceptes les conditions d\'utilisation et tu confirmes avoir 15 ans ou plus.';
+/** Ce que l'espace admin montre : à tenir à jour avec lui (journal complet par personne, choisi par Lisa le 29/12/2026). */
+export const TEAM_SEES =
+  'L’équipe de l’app voit ton pseudo, ton adresse e-mail, le nombre et les dates de tes séances, et les erreurs de l’app. Elle voit aussi le journal de ce que tu fais dans l’app, avec la date et l’heure, sur 90 jours. Par exemple : « a ouvert Stats » ou « a noté son poids », jamais le poids lui-même.';
 
 // ───────────────────────── Résultats sans exception ─────────────────────────
 /** `message` = titre court ; `detail` = sous-ligne facultative (affichée sous le titre). */
@@ -34,7 +41,7 @@ export const MESSAGES = {
   codeWrong: { title: 'Ce code n’est pas bon. Vérifie les 6 chiffres, ou demande un nouveau code.' },
   codeExpired: { title: 'Ce code a expiré.', detail: 'On t’en a envoyé un nouveau : regarde tes e-mails.' },
   noNetwork: { title: 'Pas de connexion.', detail: 'Réessaie dès que tu as du réseau.' },
-  mailNotSent: { title: 'L’e-mail contenant ton code n’a pas pu partir.', detail: 'Réessaie dans quelques minutes. Si ça continue, préviens Lisa.' },
+  mailNotSent: { title: 'L’e-mail contenant ton code n’a pas pu partir.', detail: 'Réessaie dans quelques minutes. Si ça continue, préviens l’équipe de l’app.' },
   serverDown: { title: 'Le service est indisponible pour le moment.', detail: 'Réessaie dans quelques minutes.' },
   notConfirmed: { title: 'Cette adresse n’est pas encore confirmée.', detail: 'Tape le code reçu par e-mail.' },
   weakPassword: { title: `Mot de passe trop faible : 8 caractères minimum.` },
@@ -42,6 +49,8 @@ export const MESSAGES = {
   tooManyRequests: { title: 'Trop d’essais.', detail: 'Patiente quelques minutes.' },
   samePassword: { title: 'Choisis un mot de passe différent de l’ancien.' },
   badEmail: { title: 'Adresse e-mail non valide.' },
+  pseudoRules: { title: 'Ce pseudo ne respecte pas les règles. Choisis-en un autre.' },
+  pseudoTaken: { title: 'Ce pseudo est déjà pris. Choisis-en un autre.' },
   unknown: { title: 'Une erreur est survenue.', detail: 'Réessaie dans un instant.' },
 } satisfies Record<string, AuthMessage>;
 
@@ -105,12 +114,12 @@ function splitStuck(word: string): string[] {
   return [word];
 }
 
-/** Pseudo « Prénom Nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
+/** Pseudo « prenom.nom » proposé à partir de l’adresse e-mail (modifiable) ; les chiffres sont retirés. */
 export function suggestPseudo(email: string): string {
   const local = (email.split('@')[0] ?? '').toLowerCase();
   let words = local.split('+')[0].replace(/[0-9]+/g, '').split(/[._\-\s]+/).filter(Boolean);
   if (words.length === 1) words = splitStuck(words[0]);
-  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 60);
+  return typedPseudo(words.join('.')).replace(/[^a-z0-9.]/g, '').slice(0, PSEUDO_MAX).replace(/^\.+|\.+$/g, '');
 }
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -120,12 +129,13 @@ export const isValidEmail = (e: string) => EMAIL_RE.test(e.trim());
 export interface SignupInput { email: string; password: string; pseudo: string; consent: boolean }
 export type SignupErrors = Partial<Record<keyof SignupInput, string>>;
 
-export function validateSignup(i: SignupInput): SignupErrors {
+/** `kept` : pseudo déjà enregistré sur le compte. Choisi avant les règles, il reste accepté. */
+export function validateSignup(i: SignupInput, kept?: string): SignupErrors {
   const errors: SignupErrors = {};
   if (!isValidEmail(i.email)) errors.email = 'Adresse e-mail non valide.';
   if (i.password.length < MIN_PASSWORD_LENGTH) { const missing = MIN_PASSWORD_LENGTH - i.password.length; errors.password = `${MIN_PASSWORD_LENGTH} caractères minimum (il en manque ${missing}).`; }
-  if (!i.pseudo.trim()) errors.pseudo = 'Choisis un pseudo.';
-  else if (i.pseudo.trim().length > 60) errors.pseudo = '60 caractères maximum.';
+  const problem = pseudoProblem(i.pseudo);
+  if (problem && (!kept || i.pseudo.trim() !== kept)) errors.pseudo = problem;
   if (!i.consent) errors.consent = 'Coche la case pour continuer.';
   return errors;
 }
@@ -152,16 +162,17 @@ export interface AdminUser {
   lastSeenAt: string | null;
 }
 
-/** Chiffres d'usage regroupés (fonction admin_usage_stats) : jamais le contenu d'une séance. */
+/** Totaux d'usage sur 30 jours (fonction admin_usage_stats) : tout le monde confondu, jamais un nom. */
 export interface UsageStats {
-  accounts: number; withSessions: number; active7d: number; active30d: number;
-  sessionsTotal: number; cardioTotal: number;
-  avgSetsPerSession: number | null; avgMinutesPerSession: number | null;
-  perWeek: { week: string; sessions: number; people: number }[];
-  topExercises: { name: string; sets: number; people: number }[];
-  modes: { mode: string; people: number }[];
-  versions: { version: string; people: number }[];
-  people: { pseudo: string; sessions: number; sessions30d: number; lastSession: string | null }[];
+  accounts: number; sessionsTotal: number; cardioTotal: number;
+  tabs: { name: string; views: number; people: number }[];
+  screens: { name: string; views: number; people: number }[];
+  features: { name: string; detail: string | null; count: number; people: number }[];
+  exercises: { name: string; sets: number; people: number }[];
+  started: number; saved: number; abandoned: number;
+  /** Commencées puis ni enregistrées, ni abandonnées, ni gardées en brouillon dans les 6 heures. */
+  unfinished: number;
+  drafted: number;
 }
 
 /** Journal des erreurs de l'app (fonction admin_error_log) : message technique, écran, version, navigateur. */
@@ -169,22 +180,6 @@ export interface ErrorLog {
   total30d: number;
   groups: { message: string; times: number; people: string[]; lastSeen: string; versions: string[] }[];
   recent: { createdAt: string; pseudo: string; appVersion: string | null; screen: string | null; message: string; userAgent: string }[];
-}
-
-/** Habitudes d'une personne sur 30 jours (fonction admin_user_habits) : jamais de contenu de séance. */
-export interface UserHabits {
-  pseudo: string; appVersion: string | null; accountAgeDays: number; lastSeen: string | null;
-  opens30d: number; activeDays30d: number;
-  /** Ouvertures par jour de la semaine (1 = lundi … 7 = dimanche), heure de Paris. */
-  weekdays: Record<string, number>;
-  /** Ouvertures par heure (0 à 23), heure de Paris. */
-  hours: Record<string, number>;
-  features: { name: string; detail: string | null; count: number }[];
-  sessionsStarted: number; sessionsSaved: number; sessionsAbandoned: number;
-  /** Programmes différents de la personne, avec le nombre de séances de chacun (le plus fait en premier). */
-  programs: { name: string; sessions: number }[];
-  /** Mode d'utilisation choisi : « simple » ou « complete » (null si la lecture a échoué). */
-  mode: 'simple' | 'complete' | null;
 }
 
 /** Un événement d'usage : un nom court et un détail court, jamais de contenu de séance. */
@@ -226,6 +221,8 @@ export interface CloudAccountService {
   setNewPassword(password: string): Promise<Result>;
   signOut(): Promise<Result>;
   getProfile(): Promise<Result<AccountProfile | null>>;
+  /** `null` : pas de réponse de la base ; l'enregistrement du profil tranchera. */
+  pseudoAvailable?(pseudo: string): Promise<boolean | null>;
   saveProfile(p: { pseudo: string; declaredSessionCount: number }): Promise<Result>;
   /** Envoie l'historique/les changements ; ne modifie jamais les données du téléphone. */
   sync(data: AppData, opts?: { onProgress?: (p: { sent: number; total: number }) => void; isDemo?: boolean; confirmDeletions?: boolean }): Promise<SyncResult>;
@@ -247,9 +244,10 @@ export interface CloudAccountService {
   adminListUsers(): Promise<Result<AdminUser[]>>;
   adminUsageStats(): Promise<Result<UsageStats>>;
   adminErrorLog(): Promise<Result<ErrorLog>>;
-  adminUserHabits?(): Promise<Result<UserHabits[]>>;
   /** Espace admin : chiffres bruts par personne (fonction admin_people), calculés ensuite par src/lib/adminPeople.ts. */
   adminPeople?(): Promise<Result<{ today: string; people: AdminPerson[] }>>;
+  /** Journal d'une personne, action par action, sur 90 jours au plus (fonction admin_person_log). */
+  adminPersonLog?(userId: string): Promise<Result<LogEvent[]>>;
   /** Journal d'usage : envoie des événements, et note la version actuelle de l'appli sur le profil. */
   trackEvents?(events: UsageEvent[]): Promise<Result>;
   /** Enregistre une erreur au nom du compte connecté (échoue sans bruit : un journal ne doit jamais gêner l'app). */
@@ -371,6 +369,12 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       if (!data) return ok(null);
       return ok({ pseudo: data.pseudo, importCompletedAt: data.import_completed_at, lastSyncAt: data.last_sync_at, consentVersion: data.consent_version });
     }),
+    async pseudoAvailable(pseudo) {
+      try {
+        const { data, error } = await (await deps.getClient()).rpc('pseudo_available', { p: pseudo.trim() });
+        return !error && typeof data === 'boolean' ? data : null;
+      } catch { return null; }
+    },
     saveProfile: ({ pseudo, declaredSessionCount }) => guard(async (c) => {
       const { data: u } = await c.auth.getUser();
       if (!u.user) return fail('Connexion requise.');
@@ -379,6 +383,8 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
         user_id: u.user.id, pseudo: pseudo.trim(), app_version: deps.appVersion ?? null,
         declared_session_count: declaredSessionCount, consent_at: now().toISOString(), consent_version: CONSENT_VERSION,
       }, { onConflict: 'user_id' });
+      if (error?.code === '23505') return fail(MESSAGES.pseudoTaken.title); // pris entre-temps par quelqu'un d'autre
+      if (error?.message?.includes('pseudo_rules')) return fail(MESSAGES.pseudoRules.title);
       return error ? fail('Impossible d’enregistrer ton profil pour le moment.') : ok(undefined);
     }),
     async sync(data, opts = {}) {
@@ -480,20 +486,18 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
     }),
     adminUsageStats: () => guard(async (c) => {
       const { data, error } = await c.rpc('admin_usage_stats');
-      if (error || !data) return fail('Statistiques indisponibles.');
-      const d = data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const d = (data ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+      // Base pas encore à jour : l'ancienne réponse n'a pas ces totaux, mieux vaut le dire que d'afficher des zéros.
+      if (error || !Array.isArray(d.tabs_30d)) return fail('Statistiques indisponibles.');
       const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as Record<string, any>[]) : []); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const views = (k: string) => list(k).map((x) => ({ name: String(x.name), views: Number(x.views), people: Number(x.people) }));
       return ok({
-        accounts: Number(d.accounts ?? 0), withSessions: Number(d.with_sessions ?? 0),
-        active7d: Number(d.active_7d ?? 0), active30d: Number(d.active_30d ?? 0),
-        sessionsTotal: Number(d.sessions_total ?? 0), cardioTotal: Number(d.cardio_total ?? 0),
-        avgSetsPerSession: d.avg_sets_per_session == null ? null : Number(d.avg_sets_per_session),
-        avgMinutesPerSession: d.avg_minutes_per_session == null ? null : Number(d.avg_minutes_per_session),
-        perWeek: list('per_week').map((w) => ({ week: String(w.week), sessions: Number(w.sessions), people: Number(w.people) })),
-        topExercises: list('top_exercises').map((x) => ({ name: String(x.name), sets: Number(x.sets), people: Number(x.people) })),
-        modes: list('modes').map((x) => ({ mode: String(x.mode), people: Number(x.people) })),
-        versions: list('versions').map((x) => ({ version: String(x.version), people: Number(x.people) })),
-        people: list('people').map((x) => ({ pseudo: String(x.pseudo), sessions: Number(x.sessions), sessions30d: Number(x.sessions_30d), lastSession: x.last_session ?? null })),
+        accounts: Number(d.accounts ?? 0), sessionsTotal: Number(d.sessions_total ?? 0), cardioTotal: Number(d.cardio_total ?? 0),
+        tabs: views('tabs_30d'), screens: views('screens_30d'),
+        features: list('features_30d').map((x) => ({ name: String(x.name), detail: x.detail ?? null, count: Number(x.count), people: Number(x.people) })),
+        exercises: list('exercises_30d').map((x) => ({ name: String(x.name), sets: Number(x.sets), people: Number(x.people) })),
+        started: Number(d.sessions_started_30d ?? 0), saved: Number(d.sessions_saved_30d ?? 0), abandoned: Number(d.sessions_abandoned_30d ?? 0),
+        unfinished: Number(d.sessions_unfinished_30d ?? 0), drafted: Number(d.sessions_drafted_30d ?? 0),
       });
     }),
     adminErrorLog: () => guard(async (c) => {
@@ -512,33 +516,10 @@ export function createCloudAccountService(deps: ServiceDeps): CloudAccountServic
       if (error || !data) return fail('Détails indisponibles.');
       return ok(parseAdminPeople(data));
     }),
-    adminUserHabits: () => guard(async (c) => {
-      const { data, error } = await c.rpc('admin_user_habits');
-      if (error || !data) return fail('Habitudes indisponibles.');
-      const rows = ((data as Record<string, any>).people ?? []) as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
-      // Programmes par personne : un échec ici n'empêche jamais d'afficher le reste.
-      const programsByPseudo = new Map<string, { programs: { name: string; sessions: number }[]; mode: 'simple' | 'complete' }>();
-      try {
-        const { data: progs, error: progsError } = await c.rpc('admin_user_programs');
-        if (!progsError && Array.isArray(progs)) {
-          for (const p of progs as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
-            programsByPseudo.set(String(p.pseudo), {
-              mode: p.mode === 'simple' ? 'simple' : 'complete',
-              programs: ((p.programs ?? []) as Record<string, any>[]).map((g) => ({ name: String(g.name), sessions: Number(g.sessions) })), // eslint-disable-line @typescript-eslint/no-explicit-any
-            });
-          }
-        }
-      } catch { /* sans importance */ }
-      const nums = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v)]));
-      return ok(rows.map((r) => ({
-        pseudo: String(r.pseudo), appVersion: r.app_version ?? null, accountAgeDays: Number(r.account_age_days ?? 0), lastSeen: r.last_seen ?? null,
-        opens30d: Number(r.opens_30d ?? 0), activeDays30d: Number(r.active_days_30d ?? 0),
-        weekdays: nums(r.weekdays), hours: nums(r.hours),
-        features: ((r.features ?? []) as Record<string, any>[]).map((f) => ({ name: String(f.name), detail: f.detail ?? null, count: Number(f.count) })), // eslint-disable-line @typescript-eslint/no-explicit-any
-        sessionsStarted: Number(r.sessions_started ?? 0), sessionsSaved: Number(r.sessions_saved ?? 0), sessionsAbandoned: Number(r.sessions_abandoned ?? 0),
-        programs: programsByPseudo.get(String(r.pseudo))?.programs ?? [],
-        mode: programsByPseudo.get(String(r.pseudo))?.mode ?? null,
-      })));
+    adminPersonLog: (userId) => guard(async (c) => {
+      const { data, error } = await c.rpc('admin_person_log', { person: userId });
+      const events = error ? null : parsePersonLog(data);
+      return events ? ok(events) : fail('Journal indisponible.');
     }),
     trackEvents: (events) => guard(async (c) => {
       if (events.length === 0) return ok(undefined);

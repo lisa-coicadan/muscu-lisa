@@ -1,7 +1,10 @@
+import PseudoHint from './PseudoHint';
+import { typedPseudo } from '@/lib/pseudo';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import AdminSpace from '@/components/AdminSpace';
 import type { ScreenId } from '@/lib/screenMemory';
 import type { AdminPerson } from '@/lib/adminPeople';
+import type { LogEvent } from '@/lib/adminLog';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Mail, Lock, RefreshCw, Users, Cloud, CheckCircle2, AlertTriangle, Check, ChevronRight, Download, Upload, Shield, Star, Database, Eye } from 'lucide-react';
@@ -22,8 +25,9 @@ import { belongsToAnotherAccount } from '@/lib/cloudSync/syncState';
 import OnboardingAccount, { ONB_VIEWS, type OnbView } from '@/components/OnboardingAccount';
 import {
   OTHER_ACCOUNT,
-  CONSENT_TEXT, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
-  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type SignupErrors,
+  CONSENT_TEXT, TERMS_NOTE, MESSAGES, DELETE_ACCOUNT_TEXT, MIN_PASSWORD_LENGTH, canStartAccount, hasContent, isValidEmail,
+  suggestPseudo, validateSignup, SESSION_EXPIRED, type AccountSession, type AdminUser, type CloudAccountService, type ErrorLog, type UsageStats, type SignupErrors,
+  TEAM_SEES,
 } from '@/lib/cloudSync/account';
 
 // Parcours de compte + sauvegarde cloud (étape 5 du plan), réutilisable : l'accueil du premier lancement
@@ -195,6 +199,8 @@ interface Props {
   deferUpload?: boolean;
   /** Appelée quand le compte est prêt (envoi différé) ; reçoit le pseudo du compte quand on le connaît. */
   onAccountReady?: (pseudo?: string) => void;
+  /** Un compte vient d'être créé ici (code confirmé), jamais pour une connexion. */
+  onCreated?: () => void;
   uploadNow?: boolean;
   /** Injectables pour les tests. Par défaut : même chemin d'écriture que l'import d'un fichier (Réglages), puis rechargement. */
   /** Écran de départ quand personne n'est connecté (« Crée ton compte » / « Se connecter ») : saute l'écran « Amis ». */
@@ -239,7 +245,7 @@ const defaultRestore = (cloud: AppData) => {
   setTimeout(() => window.location.reload(), 400);
 };
 
-const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced, leaving = false, setLeaving = () => {} }: Props) => {
+const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowSignup = true, deferUpload = false, onAccountReady, onCreated, uploadNow = false, initialView, onUploadDone, restoreOnLogin = false, variant, onNoAccount, embedded = false, onRestore = defaultRestore, onLeft = eraseDeviceAndRestart, showImport = currentChannel() === 'dev', onSaveFile = (d) => exportBackup(d), onSubPage, extra, onAccountView, meLayout = false, onAdvanced, leaving = false, setLeaving = () => {} }: Props) => {
   const isAvailable = available ?? cloudAccountsAvailable();
   const svc = useMemo<CloudAccountService | null>(() => {
     if (service) return service;
@@ -259,6 +265,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [password, setPassword] = useState('');
   const [signupPseudo, setSignupPseudo] = useState('');
   const [pseudoTouched, setPseudoTouched] = useState(false);
+  const keptPseudo = useRef<string>();
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<SignupErrors>({});
   const [code, setCode] = useState('');
@@ -280,6 +287,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
   const [adminPeople, setAdminPeople] = useState<{ today: string; people: AdminPerson[] } | null>(null);
   const [adminErrors, setAdminErrors] = useState<ErrorLog | null>(null);
+  const [adminUsage, setAdminUsage] = useState<UsageStats | null>(null);
   const [adminWho, setAdminWho] = useState<string | null>(null);
   const uploadRunning = useRef(false);
   const lastSignup = useRef<{ email: string; password: string; at: number } | null>(null);
@@ -335,7 +343,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         if ((p as { message: string }).message === SESSION_EXPIRED) { setSession(null); setMessage(errMsg(p)); setView('login'); return; }
         setMessage(errMsg(p)); setView('account'); return;
       }
-      if (!p.value || !p.value.consentVersion) { setView('finishProfile'); return; }
+      if (!p.value || !p.value.consentVersion) { keptPseudo.current = p.value?.pseudo; setSignupPseudo((now) => now || p.value?.pseudo || ''); setView('finishProfile'); return; }
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       known = { session: s, pseudo: p.value.pseudo, lastSyncAt: newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()) };
@@ -442,6 +450,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     // (le service refuserait « trop de demandes » alors que le message est bien arrivé).
     const prev = lastSignup.current;
     if (prev && prev.email === email && prev.password === password && Date.now() - prev.at < 55 * 60_000) { reset('code'); return; }
+    if (await svc.pseudoAvailable?.(signupPseudo) === false) { setErrors({ pseudo: `${MESSAGES.pseudoTaken.title} Si c’est ton compte, connecte-toi.` }); return; }
     const r = await svc.signUp(email, password, signupPseudo);
     // « Trop de demandes » : un code est déjà parti il y a moins d'une minute, on passe à l'écran du code sans message rouge.
     if (r.ok === false && r.message !== MESSAGES.tooManyMails.title) { setMessage(errMsg(r)); return; }
@@ -449,9 +458,13 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     reset('code');
   });
 
-  const finishAccountSetup = async (chosenPseudo: string): Promise<boolean> => {
+  const finishAccountSetup = async (chosenPseudo: string, onFail?: View): Promise<boolean> => {
     const saved = await svc.saveProfile({ pseudo: chosenPseudo, declaredSessionCount: total });
-    if (!saved.ok) { setMessage(errMsg(saved)); return false; }
+    if (saved.ok === false) {
+      if (onFail) reset(onFail); // avant le message, que le changement d'écran effacerait
+      if (saved.message === MESSAGES.pseudoTaken.title || saved.message === MESSAGES.pseudoRules.title) setErrors({ pseudo: saved.message }); else setMessage(errMsg(saved));
+      return false;
+    }
     setPseudo(chosenPseudo.trim());
     return true;
   };
@@ -461,10 +474,10 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     if (!r.ok) { setMessage(errMsg(r)); return; }
     const s = await svc.getSession();
     if (await refuseOtherAccount(s)) return;
+    onCreated?.();
     setSession(s);
     // Le consentement a été donné sur l'écran d'inscription : on l'enregistre dès que le compte existe.
-    if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
-    else { reset('finishProfile'); }
+    if (await finishAccountSetup(signupPseudo, 'finishProfile')) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
   });
 
   const doResend = (kind: 'signup' | 'reset') => guarded(async () => {
@@ -483,7 +496,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     setSession(s);
     const p = await svc.getProfile();
     if (!p.ok) { setMessage(errMsg(p)); return; }
-    if (!p.value || !p.value.consentVersion) { setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
+    if (!p.value || !p.value.consentVersion) { keptPseudo.current = p.value?.pseudo; setSignupPseudo(p.value?.pseudo || suggestPseudo(email)); reset('finishProfile'); return; }
     setPseudo(p.value.pseudo);
     setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
     reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
@@ -515,11 +528,11 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       setPseudo(p.value.pseudo);
       setLastSyncAt(newest(p.value.lastSyncAt, svc.lastSuccessfulSyncAt()));
       reset(p.value.importCompletedAt ? await resumeOrAccount() : uploadStep(p.value.pseudo));
-    } else { setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
+    } else { keptPseudo.current = p.ok ? p.value?.pseudo : undefined; setSignupPseudo(p.ok && p.value?.pseudo ? p.value.pseudo : suggestPseudo(email)); reset('finishProfile'); }
   });
 
   const doFinishProfile = () => guarded(async () => {
-    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent });
+    const errs = validateSignup({ email: session?.email || email || 'x@x.xx', password: 'x'.repeat(MIN_PASSWORD_LENGTH), pseudo: signupPseudo, consent }, keptPseudo.current);
     setErrors({ pseudo: errs.pseudo, consent: errs.consent });
     if (errs.pseudo || errs.consent) return;
     if (await finishAccountSetup(signupPseudo)) { setUploadState('idle'); reset(uploadStep(signupPseudo)); }
@@ -585,14 +598,20 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
     known = null; setSession(null); setPassword(''); setAdmin(false); setLastSyncAt(null); reset(homeView);
   });
 
+  const loadPersonLog = async (userId: string) => {
+    const r = await svc.adminPersonLog?.(userId).catch(() => null);
+    return r && r.ok ? (r as { value: LogEvent[] }).value : null;
+  };
+
   const openAdmin = () => guarded(async () => {
     const r = await svc.adminListUsers();
     if (!r.ok) { setMessage(errMsg(r)); return; }
     setAdminUsers((r as { value: AdminUser[] }).value);
     // Usage et erreurs : un échec ici n'empêche jamais d'ouvrir la liste des inscrits.
-    const [people, errors] = await Promise.all([svc.adminPeople?.().catch(() => null), svc.adminErrorLog?.().catch(() => null)]);
+    const [people, errors, usage] = await Promise.all([svc.adminPeople?.().catch(() => null), svc.adminErrorLog?.().catch(() => null), svc.adminUsageStats?.().catch(() => null)]);
     setAdminPeople(people && people.ok ? (people as { value: { today: string; people: AdminPerson[] } }).value : null);
     setAdminErrors(errors && errors.ok ? (errors as { value: ErrorLog }).value : null);
+    setAdminUsage(usage && usage.ok ? (usage as { value: UsageStats }).value : null);
     setAdminWho(null);
     setView('admin');
   });
@@ -643,11 +662,16 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
         onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
     </Field>
   );
+  const typePseudo = (v: string) => { setPseudoTouched(true); setSignupPseudo(typedPseudo(v)); setErrors((e) => ({ ...e, pseudo: undefined })); };
+  const pseudoHint = <PseudoHint pseudo={signupPseudo} kept={view === 'finishProfile' ? keptPseudo.current : undefined} check={svc.pseudoAvailable && ((v) => svc.pseudoAvailable!(v))} error={errors.pseudo} />;
   const pseudoField = (
-    <Field label="Pseudo" error={errors.pseudo}>
-      <input type="text" autoComplete="nickname" maxLength={60} className={inputCls} value={signupPseudo}
-        onChange={(e) => { setPseudoTouched(true); setSignupPseudo(e.target.value); }} />
-    </Field>
+    <div>
+      <Field label="Pseudo" error={errors.pseudo}>
+        <input type="text" autoComplete="nickname" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} className={inputCls} value={signupPseudo}
+          onChange={(e) => typePseudo(e.target.value)} />
+      </Field>
+      {pseudoHint}
+    </div>
   );
 
   if (variant === 'onboarding' && ONB_VIEWS.includes(view)) {
@@ -655,7 +679,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
       <OnboardingAccount
         view={view as OnbView}
         email={email} setEmail={(v) => { setEmail(v); if (!pseudoTouched) setSignupPseudo(suggestPseudo(v)); }} password={password} setPassword={setPassword}
-        pseudo={signupPseudo} setPseudo={(v) => { setPseudoTouched(true); setSignupPseudo(v); }}
+        pseudo={signupPseudo} setPseudo={typePseudo} pseudoHint={pseudoHint}
         consent={consent} setConsent={setConsent} errors={errors} message={message} info={info} busy={busy}
         code={code} setCode={setCode} allowSignup={allowSignup} onNoAccount={onNoAccount} signedIn={!!session}
         actions={{
@@ -687,7 +711,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
   if (view === 'admin') {
     return (
       <Shell title="Espace admin" plain>
-        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
+        <AdminSpace users={adminUsers ?? []} data={adminPeople} errors={adminErrors} usage={adminUsage} loadLog={loadPersonLog} who={adminWho} onWho={setAdminWho} onBack={() => reset('account')} />
       </Shell>
     );
   }
@@ -705,8 +729,8 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>
               <p className="text-muted-foreground">{friendsEnabled()
-                ? 'Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.'
-                : 'Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées. Plus tard, tes amis pourront voir tes séances.'}</p></div>
+                ? `${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`
+                : `${TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées. Plus tard, tes amis pourront voir tes séances.`}</p></div>
           </li>
           <li className="flex gap-3 p-3">
             <Tile tone="purple" icon={Check} />
@@ -782,6 +806,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
+          <p className="text-xs text-muted-foreground">{TERMS_NOTE}</p>
           <p className="text-xs text-muted-foreground">Le code arrive par e-mail ; pense à regarder tes indésirables.</p>
         </form>
         {initialView
@@ -900,6 +925,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
           <ConsentBox checked={consent} onChange={setConsent} error={errors.consent} onLearnMore={() => openPrivacy(view)} />
           <ErrorLine message={message} />
           <button type="submit" className={primaryBtn} disabled={busy}>{busy ? 'Enregistrement…' : 'Continuer'}</button>
+          <p className="text-xs text-muted-foreground">{TERMS_NOTE}</p>
         </form>
         <button type="button" className={linkBtn} onClick={doSignOut}>Me déconnecter</button>
       </Shell>

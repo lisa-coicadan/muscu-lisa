@@ -76,8 +76,8 @@ describe('onglet Moi : icône de profil', () => {
 
   it('toucher un commentaire ou une personne qui a aimé ouvre son profil', () => {
     render(<FriendsDemo withMe myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Profil de Alix' })[0]);
-    expect(screen.getByRole('heading', { name: 'Alix' })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Profil de Alice' })[0]);
+    expect(screen.getByRole('heading', { name: 'Alice' })).toBeInTheDocument();
   });
 
   it('l\'icône d\'une personne qui te motive ouvre son profil', () => {
@@ -89,8 +89,8 @@ describe('onglet Moi : icône de profil', () => {
 
   it('sur une séance du fil, seule l\'icône ouvre le profil ; le bandeau ouvre la séance', () => {
     render(<FriendsDemo withMe myAvatar={{ icon: 'bear', onChange: vi.fn() }} />);
-    fireEvent.click(screen.getByRole('button', { name: /^Sam/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Raph/ }));
     expect(screen.getByRole('button', { name: 'Retour' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Sam' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Raph' })).toBeNull();
   });
 });

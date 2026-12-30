@@ -2,18 +2,19 @@
 // On imite le minimum de Supabase : schéma auth, auth.users, auth.uid(), rôles anon / authenticated.
 // Sortie : une ligne par vérification, code de sortie 1 au premier échec.
 import { PGlite } from '@electric-sql/pglite';
+import { fuzzystrmatch } from '@electric-sql/pglite/contrib/fuzzystrmatch';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const migDir = path.join(dir, '..', 'migrations');
-const db = new PGlite();
+const db = new PGlite({ extensions: { fuzzystrmatch } });
 
 await db.exec(`
   create role anon nologin;
   create role authenticated nologin; create role service_role nologin;
-  create schema auth;
+  create schema auth; create schema extensions; grant usage on schema extensions to anon, authenticated;
   create table auth.users (id uuid primary key, email varchar, created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -58,7 +59,7 @@ const sess = (u, id) => `insert into sessions (user_id,id,session_date,type_name
 
 // --- A écrit ses propres données
 await as('authenticated', A);
-await expectOk('A peut créer son profil', q(`insert into profiles (user_id,pseudo) values ('${A}','Lisa')`));
+await expectOk('A peut créer son profil', q(`insert into profiles (user_id,pseudo) values ('${A}','lisa')`));
 await expectOk('A peut envoyer une séance', q(sess(A, 's1')));
 await expectOk('A peut envoyer une séance cardio', q(`insert into cardio_sessions (user_id,id,data) values ('${A}','c1','{}')`));
 await expectOk('A peut envoyer ses réglages', q(`insert into app_settings (user_id,data) values ('${A}','{}')`));
@@ -133,7 +134,7 @@ await as(null);
 await db.exec(`reset role`);
 await db.exec(`insert into auth.users (id, email) values ('${C}', 'lisa@test.invalid'), ('${D}', 'd@test.invalid')`);
 await db.exec(`insert into admins values ('${C}')`);
-await db.exec(`insert into profiles (user_id,pseudo,declared_session_count) values ('${C}','Lisa',3), ('${D}','Dee',2)`);
+await db.exec(`insert into profiles (user_id,pseudo,declared_session_count) values ('${C}','lisa',3), ('${D}','dee',2)`);
 await db.exec(`insert into sessions (user_id,id,data) values ('${D}','d1','{"secret":1}'), ('${D}','d2','{"secret":2}')`);
 await db.exec(`insert into sessions (user_id,id,data,deleted_at) values ('${D}','d3','{}', now())`);
 
@@ -152,7 +153,39 @@ await expectOk('La liste ne contient aucun contenu de séance', q(`select * from
 await expectOk('Lisa ne peut toujours pas lire directement les séances de D', q(`select count(*) n from sessions where user_id='${D}'`), (r) => count(r) === 0);
 await expectOk('Lisa lit les statistiques d’usage', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.sessions_total === 3 && r.rows[0].s.accounts === 2);
 await expectOk('Les statistiques ne contiennent ni e-mail ni contenu de séance', q(`select admin_usage_stats()::text t`), (r) => !/test\.invalid|secret/.test(r.rows[0].t));
-await expectOk('Les statistiques montrent le pseudo de chaque personne', q(`select admin_usage_stats() s`), (r) => r.rows[0].s.people.some((p) => p.pseudo === 'Dee'));
+await db.exec(`reset role`);
+await db.exec(`insert into app_settings (user_id, data) values ('${D}', '{"experienceMode":"simple","rpeLevel":"best","forceExercises":["Squat"]}')`);
+await db.exec(`insert into sessions (user_id,id,session_date,program_name,data) values ('${D}','d4', to_char(current_date - 1, 'YYYY-MM-DD'), 'Programme prive',
+  '{"duration":47,"sets":[{"exerciseName":"Squat ","completed":true,"rpe":8.5},{"exerciseName":"squat","completed":true,"rpe":9}]}')`);
+await db.exec(`insert into app_events (user_id,name,detail) values ('${D}','app_open',null), ('${D}','tab_view','stats'), ('${D}','session_start',null), ('${D}','feature_use','warmup')`);
+await as('authenticated', C);
+await expectOk('Totaux : onglets, fonctions, exercices regroupés, séances sans suite', q(`select admin_usage_stats() s`), (r) => {
+  const s = r.rows[0].s;
+  return s.tabs_30d[0].name === 'stats' && s.tabs_30d[0].views === 1 && s.features_30d[0].detail === 'warmup' && s.exercises_30d.length === 1 && s.exercises_30d[0].sets === 2
+    && s.sessions_started_30d === 1 && s.sessions_unfinished_30d === 1;
+});
+await expectOk('Les totaux ne désignent personne (ni pseudo, ni identifiant, ni RPE, ni programme)', q(`select admin_usage_stats()::text t`), (r) => !/dee|lisa|44444444|33333333|rpe|Programme prive|"mode/i.test(r.rows[0].t));
+await expectOk('Par personne : seulement compte, version, ouverture, séances et sauvegarde', q(`select admin_people() s`), (r) => {
+  const p = r.rows[0].s.people.find((x) => x.pseudo === 'dee');
+  return JSON.stringify(Object.keys(p).sort()) === JSON.stringify(['app_version', 'cardio_days', 'cardio_total', 'created_at', 'days', 'declared_session_count', 'email', 'import_completed_at', 'last_seen_at', 'last_sync_at', 'pseudo', 'sessions_total', 'user_id'])
+    && p.sessions_total === 3 && p.days.length === 1 && Object.keys(p.days[0]).join() === 'd' && !!p.last_seen_at;
+});
+await expectOk('Par personne : ni RPE, ni programme, ni exercice, ni réglage', q(`select admin_people()::text t`), (r) => !/rpe|Programme prive|squat|simple|"min"|"sets"/i.test(r.rows[0].t));
+await db.exec(`reset role`);
+await db.exec(`insert into app_events (user_id,name,detail,created_at) values ('${D}','app_open','vieux', now() - interval '91 days'), ('${C}','app_open','a-lisa', now())`);
+await as('authenticated', C);
+await expectOk('Journal d’une personne : ses actions dans l’ordre, 90 jours, sans celles des autres', q(`select admin_person_log('${D}') s`), (r) =>
+  r.rows[0].s.events.map((e) => e.detail ?? e.name).join() === 'app_open,stats,session_start,warmup' && r.rows[0].s.events.every((e) => Object.keys(e).sort().join() === 'at,detail,name,version'));
+await as('authenticated', D);
+await expectDenied('D ne peut pas lire le journal d’une personne, même le sien', q(`select admin_person_log('${D}')`));
+await as('anon');
+await expectDenied('Un visiteur non connecté ne peut pas lire le journal d’une personne', q(`select admin_person_log('${D}')`));
+await as('authenticated', C);
+for (const f of ['admin_user_habits', 'admin_user_programs']) await expectOk(`${f} n’existe plus`, q(`select count(*) n from pg_proc where proname = '${f}'`), (r) => count(r) === 0);
+await as('authenticated', D);
+await expectDenied('D ne peut pas lire la liste détaillée', q(`select admin_people()`));
+await as('anon');
+await expectDenied('Un visiteur non connecté ne peut pas lire la liste détaillée', q(`select admin_people()`));
 await as('authenticated', D);
 await expectDenied('D ne peut pas lire les statistiques d’usage', q(`select admin_usage_stats()`));
 await as('anon');
@@ -168,7 +201,7 @@ await expectOk('50 erreurs par jour au maximum', async () => { for (let i = 0; i
 await as('anon');
 await expectDenied('Un visiteur ne peut pas écrire d’erreur', q(`insert into app_errors (user_id, message) values ('${D}', 'x')`));
 await as('authenticated', C);
-await expectOk('Lisa lit le journal avec le pseudo', q(`select admin_error_log() s`), (r) => r.rows[0].s.total_30d === 50 && r.rows[0].s.recent[0].pseudo === 'Dee' && !JSON.stringify(r.rows[0].s).includes('test.invalid'));
+await expectOk('Lisa lit le journal avec le pseudo', q(`select admin_error_log() s`), (r) => r.rows[0].s.total_30d === 50 && r.rows[0].s.recent[0].pseudo === 'dee' && !JSON.stringify(r.rows[0].s).includes('test.invalid'));
 await as('authenticated', D);
 await expectOk('D supprime son compte', async () => { await db.query(`select delete_my_account()`); await db.exec(`reset role`); return db.query(`select (select count(*) from auth.users where id='${D}') + (select count(*) from profiles where user_id='${D}') + (select count(*) from sessions where user_id='${D}') as n`); }, (r) => count(r) === 0);
 await expectOk('…le compte de Lisa est intact', q(`select count(*) n from auth.users where id='${C}'`), (r) => count(r) === 1);

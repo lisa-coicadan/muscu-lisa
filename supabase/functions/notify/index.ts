@@ -33,6 +33,7 @@ Deno.serve(async (req) => {
     lastMotivation: (from, to) => one('motivations', 'id,body,reply_to,kind,ref', { from_user: from, to_user: to }, true),
     motivationBody: async (id) => (await one('motivations', 'body', { id }) as { body: string } | null)?.body ?? null,
     requestPending: async (from, to) => !!(await one('friendships', 'user_a', { user_a: from, user_b: to, accepted: 'false' })),
+    joined: async (host, guest) => !!(await one('friendships', 'user_a', { user_a: host, user_b: guest, accepted: 'true', via_invite: 'true' })),
     post: (u, p) => one('posts', 'post_date,visible,data', { user_id: u, id: p }),
     muted: async (users, kind) => ((await admin.from('notif_prefs').select('user_id').in('user_id', users).eq(kind, false)).data ?? []).map((r: { user_id: string }) => r.user_id),
     bellListeners: async (friend) => ((await admin.from('bells').select('user_id').eq('friend_id', friend)).data ?? []).map((r: { user_id: string }) => r.user_id),

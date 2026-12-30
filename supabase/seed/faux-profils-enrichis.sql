@@ -1,5 +1,5 @@
 -- Base d'ESSAI (muscu-dev) seulement, après faux-profils.sql : programme, muscles, records et charges des faux amis,
--- plus une question sur le programme et des félicitations reçues de Sam. Peut être relancé.
+-- plus une question sur le programme et des félicitations reçues de Raph. Peut être relancé.
 update public.friend_stats s set data = s.data || jsonb_build_object(
   'program', '{"name":"Force hiver","week":6,"sessions":[{"name":"Haut du corps","exercises":[{"name":"Développé couché","plan":"4 × 6"},{"name":"Rowing haltère","plan":"4 × 10"},{"name":"Curl biceps","plan":"3 × 12"}]},{"name":"Jambes","exercises":[{"name":"Squat","plan":"5/3/1"},{"name":"Hip thrust","plan":"4 × 8"},{"name":"Gainage","plan":"3 × 45 sec"}]}]}'::jsonb,
   'muscles', '{"Dos":12,"Quadriceps":10,"Pectoraux":9,"Épaules":6,"Triceps":5,"Fessiers":5,"Biceps":4}'::jsonb,

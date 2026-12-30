@@ -95,6 +95,11 @@ export default {
           "45%": { transform: "scale(1.45)" },
           "100%": { transform: "scale(1)" },
         },
+        // Champ de commentaire : la place s'ouvre, puis le champ apparaît.
+        "field-in": {
+          from: { opacity: "0", maxHeight: "0", marginTop: "0" },
+          to: { opacity: "1", maxHeight: "4rem" },
+        },
         "accordion-down": {
           from: { height: "0" },
           to: { height: "var(--radix-accordion-content-height)" },
@@ -180,6 +185,7 @@ export default {
       },
       animation: {
         "like": "like 0.45s ease-out",
+        "field-in": "field-in 0.3s cubic-bezier(.22,1,.36,1)",
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",

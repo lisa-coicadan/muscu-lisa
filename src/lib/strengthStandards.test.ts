@@ -90,12 +90,23 @@ describe('getLevel / getLevelMessage', () => {
     expect(getLevel('H', 'Leg press', 300, 75)).toBeNull();
   });
 
-  it('assisté = Novice, poids du corps = Débutant, aux tractions, dips et muscle-up', () => {
+  it('assisté = Novice, poids du corps = Débutant, aux tractions et aux dips', () => {
     for (const g of ['F', 'H'] as const)
-      for (const m of ['Tractions lestées', 'Dips lestés', 'Muscle up'] as const) {
+      for (const m of ['Tractions lestées', 'Dips lestés'] as const) {
         expect(getLevel(g, m, -10, 60)).toBe('novice');
         expect(getLevel(g, m, 0, 60)).toBe('debutant');
       }
+  });
+
+  it('muscle-up : la première répétition sans aide est déjà Avancé, Élite commence à le lester', () => {
+    for (const g of ['F', 'H'] as const) {
+      expect(getLevel(g, 'Muscle up', 0, 60)).toBe('avance');
+      expect(getLevel(g, 'Muscle up', -10, 60)).toBe('intermediaire');
+      expect(getLevel(g, 'Muscle up', -20, 60)).toBe('debutant');
+      expect(getLevel(g, 'Muscle up', -30, 60)).toBe('novice');
+    }
+    expect(getLevelTargets('F', 'Muscle up', 50).map(t => t.kg)).toEqual([null, -20, -10, 0, 5]);
+    expect(getLevelMessage('avance', 'body', 'Muscle up')).toBe('Le muscle-up est débloqué');
   });
 
   it('applique les seuils validés', () => {
@@ -107,12 +118,13 @@ describe('getLevel / getLevelMessage', () => {
     expect(targets('H', 'Développé couché', 75)).toEqual([null, 47.5, 70, 95, 115]);
     expect(targets('H', 'Soulevé de terre', 75)).toEqual([null, 90, 130, 175, 210]);
     expect(targets('H', 'Soulevé de terre', 110)).toEqual([null, 110, 160, 210, 250]);
-    // Tractions et dips : inchangés à 60 kg (femmes) et 75 kg (hommes), corrigés selon le poids ailleurs.
-    expect(levelThresholds('F', 'Tractions lestées', 60)!.slice(1).map(k => Math.round(k!))).toEqual([0, 3, 15, 30]);
-    expect(levelThresholds('H', 'Dips lestés', 75)!.slice(1).map(k => Math.round(k!))).toEqual([0, 23, 53, 90]);
-    expect(Math.round(levelThresholds('H', 'Tractions lestées', 60)![4]!)).toBe(53);
-    expect(Math.round(levelThresholds('H', 'Tractions lestées', 110)![4]!)).toBe(59);
-    expect(Math.round(levelThresholds('F', 'Dips lestés', 50)![4]!)).toBe(40);
+    // Tractions et dips : mesurés sur les compétiteurs de streetlifting.
+    const added = (g: 'F' | 'H', m: string, bw: number) => levelThresholds(g, m, bw)!.slice(1).map(k => Math.round(k!));
+    expect(added('F', 'Tractions lestées', 60)).toEqual([0, 3, 17, 27]);
+    expect(added('F', 'Dips lestés', 60)).toEqual([0, 9, 26, 41]);
+    expect(added('H', 'Tractions lestées', 75)).toEqual([0, 15, 45, 61]);
+    expect(added('H', 'Dips lestés', 75)).toEqual([0, 23, 67, 91]);
+    expect(added('F', 'Tractions lestées', 50)).toEqual([0, 3, 16, 24]);
   });
 
   it('à tout poids : cinq niveaux dans l’ordre, et peser plus ne fait jamais baisser un repère à la barre', () => {
@@ -135,7 +147,7 @@ describe('getLevel / getLevelMessage', () => {
     expect(getLevelMessage('avance', 'measured')).toBe('Devant 1 compétiteur sur 6');
     expect(getLevelMessage('elite', 'measured')).toBe('Pense à t’inscrire à une compétition !');
     // Rien de mesuré en compétition : on ne parle pas de compétiteurs.
-    for (const s of ['body', 'estimated'] as const) for (const l of LEVEL_ORDER) expect(getLevelMessage(l, s)).not.toMatch(/compét/);
+    for (const l of LEVEL_ORDER) expect(getLevelMessage(l, 'estimated')).not.toMatch(/compét/);
   });
 });
 
@@ -145,7 +157,12 @@ describe('niveaux estimés', () => {
   it('part du mouvement de référence, par haltère', () => {
     const bench = levelThresholds('H', 'Développé couché', 80)!;
     expect(levelThresholds('H', 'Développé couché', 80, 'halteres')![4]).toBeCloseTo(bench[4]! * 0.41);
-    expect(levelThresholds('H', 'Hip thrust', 80)![3]).toBeCloseTo(levelThresholds('H', 'Squat', 80)![3]! * 1.2);
+    expect(levelThresholds('H', 'Hip thrust', 80)![3]).toBeCloseTo(levelThresholds('H', 'Squat', 80)![3]! * 1.4);
+    // Au-delà du couché ou du squat, l'écart propre aux femmes ; à la Smith, seul le squat des femmes est plus lourd.
+    expect(levelThresholds('F', 'Hip thrust', 60)![3]).toBeCloseTo(levelThresholds('F', 'Squat', 60)![3]! * 1.75);
+    expect(levelThresholds('F', 'Squat', 60, 'smith')![3]).toBeCloseTo(levelThresholds('F', 'Squat', 60)![3]! * 1.15);
+    expect(levelThresholds('H', 'Squat', 60, 'smith')![3]).toBeCloseTo(levelThresholds('H', 'Squat', 60)![3]!);
+    expect(levelSource('Rowing', 'smith')).toBe('estimated');
     expect(levelSource('Développé couché')).toBe('measured');
     expect(levelSource('Développé couché', 'smith')).toBe('estimated');
     expect(levelSource('Hip thrust', 'halteres')).toBeNull();
@@ -172,6 +189,17 @@ describe('niveaux estimés', () => {
     const perf = (reps: number) => setLevelPerf(s('Élévations latérales', 6, reps, { equipment: 'halteres' }), 60)!.value;
     expect(perf(25)).toBe(perf(12));
     expect(perf(12)).toBeGreaterThan(perf(8));
+  });
+
+  it('muscle-up : seul le geste réussi compte, pas les répétitions aidées ni sans lest', () => {
+    const logs = [{ date: '2026-01-01', weight: 52 }];
+    const level = (weight: number, reps: number, date = '2027-06-01') =>
+      exerciseLevels({ gender: 'F', bodyWeightLogs: logs }, [{ date, sets: [s('Muscle up', weight, reps)] }], 'Muscle up')[0].reached;
+    expect(level(-5, 5)?.level).toBe('intermediaire');
+    expect(level(0, 10)?.level).toBe('avance');
+    expect(level(5, 2)?.level).toBe('elite');
+    // Avant le changement, dix répétitions valaient Élite : ce rang reste.
+    expect(level(0, 10, '2026-12-01')).toEqual({ level: 'elite', kept: true });
   });
 
   it('un niveau par matériel, le mesuré d’abord', () => {

@@ -46,5 +46,238 @@
         "detail": "3 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui j'accepte",
+    "points": [
+      {
+        "id": "fb421cedf77d",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "bouton « + » > montre les autres utilisateurs, jamais mes amis ; demander et annuler",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "f0f99080bec3",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "bouton « + » > recherche par pseudo",
+        "detail": "3 vérifications en moins"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui",
+    "points": [
+      {
+        "id": "d40481d08f8d",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — niveau et record de France > reste court : niveau, pourcentage en vert, record, puis détenteur et année à la ligne",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "6e509160a675",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — niveau au poids du corps > affiche Novice pour une traction sans lest, avec le record de France",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "48bdac838b41",
+        "kind": "retiré",
+        "file": "src/lib/strengthStandards.test.ts",
+        "name": "getLevel / getLevelMessage > assisté = Débutant, poids du corps = Novice, aux tractions, dips et muscle-up",
+        "detail": "2 vérifications en moins"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui adapte les tests",
+    "points": [
+      {
+        "id": "60d8f3449263",
+        "kind": "retiré",
+        "file": "src/lib/cloudSync/account.test.ts",
+        "name": "aides de formulaire > texte de consentement : celui de Lisa, mot pour mot, en version v4",
+        "detail": "2 vérifications en moins"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui",
+    "points": [
+      {
+        "id": "4eb59c27f080",
+        "kind": "retiré",
+        "file": "src/components/AccountFlow.test.tsx",
+        "name": "parcours de compte > espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées",
+        "detail": "13 vérifications en moins"
+      },
+      {
+        "id": "82e3101bcf67",
+        "kind": "retiré",
+        "file": "src/components/AccountFlow.test.tsx",
+        "name": "parcours de compte > espace admin : fiche d’une personne (activité, ouvertures explicites, réglages, exercices, écrans), puis retour",
+        "detail": "13 vérifications en moins"
+      },
+      {
+        "id": "7720ca0b7184",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > donne le jour et l’heure les plus fréquents",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "f99d8c5dfcd8",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > ne conclut rien avec moins de 3 ouvertures",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "2ce671a1f144",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > résume les programmes avec le nombre de séances de chacun",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "ec72ada34d6d",
+        "kind": "retiré",
+        "file": "src/lib/adminHabits.test.ts",
+        "name": "habitudes > l’exemple fictif est toujours marqué comme tel",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "a987d10a7dcf",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : résumé d’une personne > rythme : 30 jours, 30 jours d’avant, 8 semaines, dernière séance, moyennes",
+        "detail": "10 vérifications en moins"
+      },
+      {
+        "id": "6a5eb773dc75",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : résumé d’une personne > mode et RPE : valeur appliquée par l’app, et si la personne l’a choisie",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "7b8f396d37fb",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : filtres croisés et répartitions > chaque filtre, et leur croisement",
+        "detail": "8 vérifications en moins"
+      },
+      {
+        "id": "3d05783fe8e9",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : filtres croisés et répartitions > répartitions : statut, mode, RPE, onglets, Force, exercices avec RPE moyen, moyennes",
+        "detail": "13 vérifications en moins"
+      },
+      {
+        "id": "303a04388367",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : inscriptions, taux, lecture SQL, exemple > lit la réponse de admin_people, valeurs inconnues comprises",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "ec9c33969e0d",
+        "kind": "retiré",
+        "file": "src/lib/adminPeople.test.ts",
+        "name": "adminPeople : inscriptions, taux, lecture SQL, exemple > lit les champs des lots 2 et 3 (retours, écrans, abandons, brouillons)",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "9df4ced52a87",
+        "kind": "retiré",
+        "file": "src/lib/cloudSync/account.test.ts",
+        "name": "journal d’erreurs et statistiques admin (service) > adminUserHabits traduit la réponse du serveur",
+        "detail": "4 vérifications en moins"
+      },
+      {
+        "id": "2dccddc3e97a",
+        "kind": "retiré",
+        "file": "src/lib/cloudSync/account.test.ts",
+        "name": "journal d’erreurs et statistiques admin (service) > adminUsageStats traduit la réponse du serveur",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "98010efa0577",
+        "kind": "retiré",
+        "file": "supabase/tests/rls.check.mjs",
+        "name": "Les statistiques montrent le pseudo de chaque personne",
+        "detail": "1 vérification en moins"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "mots": "oui (à « Es-tu d'accord pour remplacer ces 8 tests ? »)",
+    "points": [
+      {
+        "id": "6d20f23edb4b",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendProfile.test.tsx",
+        "name": "profil d’un ami > la cloche est à côté du nom",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "40f717e2223c",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > une motivation fermée reste dans la liste, et on peut y répondre",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "69383458f3c6",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > cœur et bulle côte à côte, sans fond, et « Aimé par … » en dessous (comme Instagram)",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "dca89cd38ecb",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > classement épuré : jours restants avec les dates, Motiver en texte rose sans fond, une icône par personne dans la liste",
+        "detail": "5 vérifications en moins"
+      },
+      {
+        "id": "7f9298b7bb61",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > classement : médailles gardées, rien de répétitif au-dessus du gagnant, Motiver aussi sur le mois",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "d9312b7d1140",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "onglet Amis en essai > le bouton « Voir qui mène » est rose, jamais blanc",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "7d9b3178c4f5",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "podium : toucher une personne ouvre son profil > sur le podium, l’icône ouvre le profil ; « Voir qui mène » ouvre le classement",
+        "detail": "1 vérification en moins"
+      },
+      {
+        "id": "8b21ef795fdc",
+        "kind": "retiré",
+        "file": "src/components/friends/FriendsDemo.test.tsx",
+        "name": "podium : toucher une personne ouvre son profil > « Voir qui mène » ouvre toujours le classement",
+        "detail": "1 vérification en moins"
+      }
+    ]
   }
 ]

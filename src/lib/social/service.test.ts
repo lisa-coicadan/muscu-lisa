@@ -115,13 +115,13 @@ describe('réponse reçue', () => {
     ] };
     const query = (table: string) => {
       const q: Record<string, unknown> = { data: rows[table] ?? [], error: null };
-      for (const m of ['select', 'order', 'limit', 'gte', 'maybeSingle']) q[m] = () => q;
+      for (const m of ['select', 'order', 'limit', 'gte', 'maybeSingle', 'eq']) q[m] = () => q;
       return q;
     };
     const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'moi' } } } }) }, from: query, rpc: async () => ({ data: [], error: null }) } as unknown as Client;
     const { notes } = await createSocialService(async () => client).load();
     expect(notes.map((n) => [n.kind, n.text, n.original])).toEqual([
-      ['reply', 'Deux minutes', { text: 'Combien de repos ?', program: true }], ['reply', 'Promis', { text: 'Allez !' }], ['reply', 'Trop vieux', undefined],
+      ['reply', 'Deux minutes', { text: 'Combien de repos ?', at: Date.parse('2026-12-20T10:00:00Z'), program: true }], ['reply', 'Promis', { text: 'Allez !', at: Date.parse('2026-12-20T10:00:00Z') }], ['reply', 'Trop vieux', undefined],
     ]);
   });
 });
@@ -129,4 +129,21 @@ describe('réponse reçue', () => {
 it('notes à gabarit égal : jamais mélangées avec celles de l’ancien calcul', () => {
   expect(versioned({ Squat: 6.2 })).toEqual({ '2:Squat': 6.2 });
   expect(unversioned({ '2:Squat': 20, 'Hip thrust': -15 })).toEqual({ Squat: 20 });
+});
+
+describe('recherche par pseudo', () => {
+  const withRpc = (answer: { data: unknown; error: unknown }) => {
+    const f = fakeClient();
+    const rpc = vi.fn(async () => answer);
+    return { rpc, service: createSocialService(async () => ({ ...f.client, rpc }) as unknown as Client) };
+  };
+  it('interroge la base et ne garde que le pseudo et le nombre d’amis', async () => {
+    const { rpc, service } = withRpc({ data: [{ user_id: 'z', pseudo: 'Zoé', friend_count: '4' }], error: null });
+    expect(await service.actions.search!('zo')).toEqual([{ id: 'z', name: 'Zoé', friendCount: 4, relation: 'none' }]);
+    expect(rpc).toHaveBeenCalledWith('search_people', { q: 'zo' });
+  });
+  it('distingue « trop de recherches » d’une panne', async () => {
+    await expect(withRpc({ data: null, error: { message: 'too_many_searches' } }).service.actions.search!('a')).rejects.toThrow('too_many_searches');
+    await expect(withRpc({ data: null, error: { message: 'autre' } }).service.actions.search!('a')).rejects.toThrow('search');
+  });
 });

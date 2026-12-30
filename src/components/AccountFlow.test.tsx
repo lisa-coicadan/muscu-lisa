@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsTab from './AccountFlow';
-import { CONSENT_TEXT, type CloudAccountService } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, TEAM_SEES, type CloudAccountService } from '@/lib/cloudSync/account';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
 
 const okSync = (n: number) => ({
@@ -84,9 +84,10 @@ describe('parcours de compte', () => {
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     type('Adresse e-mail', 'marie.dupont@example.com');
-    expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('Marie Dupont');
+    expect((screen.getByLabelText('Pseudo') as HTMLInputElement).value).toBe('marie.dupont');
     type(/Mot de passe/, 'motdepasse1');
     expect(screen.getByLabelText(CONSENT_TEXT)).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText(/tu confirmes avoir 15 ans ou plus/)).toBeInTheDocument();
     click('Recevoir mon code');
     expect(await screen.findAllByText('Coche la case pour continuer.')).toHaveLength(1);
     expect(svc.signUp).not.toHaveBeenCalled();
@@ -101,7 +102,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
     // Le compte fait foi et la suppression existe : plus de texte dépassé.
     expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
-    expect(screen.getByText('Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Tes amis voient tes séances, tes objectifs, tes totaux et tes épingles. Personne ne voit tes notes, ton ressenti, ton RPE ni tes pesées.')).toBeInTheDocument();
+    expect(screen.getByText(`${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`)).toBeInTheDocument();
     expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');
@@ -124,7 +125,8 @@ describe('parcours de compte', () => {
       saveProfile: vi.fn(async () => ({ ok: true, value: undefined })),
       markImportCompleted: vi.fn(async () => ({ ok: true, value: undefined })),
     });
-    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    const created = vi.fn();
+    render(<FriendsTab data={dataWith(2)} service={svc} onCreated={created} />);
     await screen.findByText(/2 séances détectées/);
     click('Créer mon compte');
     type('Adresse e-mail', 'marie@example.com');
@@ -132,14 +134,97 @@ describe('parcours de compte', () => {
     fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
     click('Recevoir mon code');
     await screen.findByText(/Nous avons envoyé un code/);
-    expect(svc.signUp).toHaveBeenCalledWith('marie@example.com', 'motdepasse1', 'Marie');
+    expect(svc.signUp).toHaveBeenCalledWith('marie@example.com', 'motdepasse1', 'marie');
     type(/Code à 6 chiffres/, '123456');
     click('Valider');
     // L'envoi part tout seul : aucun bouton à toucher.
     expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Envoyer mon historique' })).not.toBeInTheDocument();
-    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'Marie', declaredSessionCount: 2 });
+    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'marie', declaredSessionCount: 2 });
     expect(svc.markImportCompleted).toHaveBeenCalledWith(2);
+    expect(created).toHaveBeenCalledTimes(1);
+  });
+
+  const fillSignup = async () => {
+    await screen.findByText(/2 séances détectées/);
+    click('Créer mon compte');
+    type('Adresse e-mail', 'marie@example.com');
+    type(/Mot de passe/, 'motdepasse1');
+    fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
+    click('Recevoir mon code');
+  };
+  it('pseudo déjà pris : bloqué avant l’envoi du code, puis accepté avec un autre', async () => {
+    const svc = fakeService({ signUp: vi.fn(async () => ({ ok: true, value: { needsCode: true } })), pseudoAvailable: vi.fn(async (p: string) => p !== 'marie') });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await fillSignup();
+    expect(await screen.findByText('Ce pseudo est déjà pris. Choisis-en un autre. Si c’est ton compte, connecte-toi.')).toBeInTheDocument();
+    expect(svc.signUp).not.toHaveBeenCalled();
+    type(/^Pseudo/, 'Marie D');
+    click('Recevoir mon code');
+    expect(await screen.findByText('Pas d’espace dans le pseudo : essaie marie.d ou marie_d.')).toBeInTheDocument();
+    expect(svc.signUp).not.toHaveBeenCalled();
+    type(/^Pseudo/, 'Marie.D');
+    click('Recevoir mon code');
+    expect(await screen.findByText(/Nous avons envoyé un code/)).toBeInTheDocument();
+  });
+
+  it('sous le pseudo : les règles, ce qui ne va pas, déjà pris ou disponible', async () => {
+    const pseudoAvailable = vi.fn(async (p: string) => (p === 'panne' ? null : p !== 'alice'));
+    render(<FriendsTab data={dataWith(2)} service={fakeService({ pseudoAvailable })} />);
+    await screen.findByText(/2 séances détectées/);
+    click('Créer mon compte');
+    expect(screen.queryByText(/^3 à 30 caractères/)).toBeNull();
+    type(/^Pseudo/, 'Al');
+    expect(screen.getByText(/^3 à 30 caractères/)).toBeInTheDocument();
+    expect((screen.getByLabelText(/^Pseudo/) as HTMLInputElement).value).toBe('al');
+    expect(screen.getByText('3 caractères minimum.')).toBeInTheDocument();
+    type(/^Pseudo/, 'Alice');
+    expect(await screen.findByText('Ce pseudo est déjà pris. Choisis-en un autre.')).toBeInTheDocument();
+    expect(screen.queryByText(/^3 à 30 caractères/)).toBeNull();
+    type(/^Pseudo/, 'alice.m');
+    expect(await screen.findByText('Disponible')).toBeInTheDocument();
+    expect(screen.queryByText(/^3 à 30 caractères/)).toBeNull();
+    type(/^Pseudo/, 'panne');
+    await waitFor(() => expect(pseudoAvailable).toHaveBeenCalledWith('panne'));
+    expect(screen.queryByText('Disponible')).toBeNull();
+    expect(pseudoAvailable).not.toHaveBeenCalledWith('al');
+  });
+
+  it('ancien compte dont le pseudo a un espace : il termine son profil sans devoir en changer', async () => {
+    const svc = fakeService({
+      getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'marie@example.com' }),
+      getProfile: async () => ({ ok: true, value: { pseudo: 'Marie Dupont', importCompletedAt: null, lastSyncAt: null, consentVersion: null } }),
+      saveProfile: vi.fn(async () => ({ ok: true, value: undefined })),
+    });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await screen.findByText(/2 séances détectées/);
+    click('J’ai déjà un compte');
+    type('Adresse e-mail', 'marie@example.com');
+    type(/Mot de passe/, 'motdepasse1');
+    click('Me connecter');
+    await screen.findByText('Termine ton profil');
+    fireEvent.click(screen.getByLabelText(CONSENT_TEXT));
+    click('Continuer');
+    expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
+    expect(svc.saveProfile).toHaveBeenCalledWith({ pseudo: 'Marie Dupont', declaredSessionCount: 2 });
+  });
+
+  it('pseudo pris pendant l’attente du code : on demande un autre pseudo, en disant pourquoi', async () => {
+    const svc = fakeService({
+      getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'marie@example.com' }),
+      pseudoAvailable: async () => true,
+      saveProfile: vi.fn(async (p: { pseudo: string }) => (p.pseudo === 'marie' ? { ok: false, message: 'Ce pseudo est déjà pris. Choisis-en un autre.' } : { ok: true, value: undefined })),
+    });
+    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    await fillSignup();
+    await screen.findByText(/Nous avons envoyé un code/);
+    type(/Code à 6 chiffres/, '123456');
+    click('Valider');
+    expect(await screen.findByText('Termine ton profil')).toBeInTheDocument();
+    expect(screen.getByText('Ce pseudo est déjà pris. Choisis-en un autre.')).toBeInTheDocument();
+    type(/^Pseudo/, 'Marie_D');
+    click('Continuer');
+    expect(await screen.findByText(/2 séances sauvegardées/)).toBeInTheDocument();
   });
 
   it('envoi dont la vérification ne correspond pas : pas de « sauvegardées », bouton Réessayer, fin d’import non enregistrée', async () => {
@@ -161,13 +246,15 @@ describe('parcours de compte', () => {
       getSession: vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ userId: 'u1', email: 'a@b.fr' }),
       getProfile: async () => ({ ok: true, value: null }),
     });
-    render(<FriendsTab data={dataWith(2)} service={svc} />);
+    const created = vi.fn();
+    render(<FriendsTab data={dataWith(2)} service={svc} onCreated={created} />);
     await screen.findByText(/2 séances détectées/);
     click('J’ai déjà un compte');
     type('Adresse e-mail', 'a@b.fr');
     type('Mot de passe', 'motdepasse1');
     click('Me connecter');
     expect(await screen.findByText('Termine ton profil')).toBeInTheDocument();
+    expect(created).not.toHaveBeenCalled(); // se connecter n'est pas créer : l'invitation demandera confirmation
   });
 
   it('mauvais mot de passe : affiche le message en français', async () => {
@@ -452,20 +539,21 @@ describe('parcours de compte', () => {
   const adminPerson = (over: Record<string, unknown>) => ({
     userId: 'u', email: 'u@ex.fr', pseudo: 'U', createdAt: '2026-10-01T10:00:00Z', appVersion: '2.43', lastSeenAt: '2026-12-19T18:00:00Z',
     lastSyncAt: '2026-12-19T19:00:00Z', importCompletedAt: '2026-10-01T10:05:00Z', declaredSessionCount: null, sessionsTotal: 0, cardioTotal: 0,
-    mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [], programs: [], exercises30d: [],
-    opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [], started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0,
+    days: [], cardioDays: [],
     ...over,
   });
   const peopleData = () => ({ today: '2026-12-20', people: [
-    adminPerson({ userId: 'm', pseudo: 'Marie', email: 'marie@ex.fr', mode: 'simple', sessionsTotal: 30, declaredSessionCount: 30,
-      days: ['2026-12-19', '2026-12-12', '2026-12-05', '2026-11-28'].map((d) => ({ d, min: 50, sets: 15 })),
-      tabs30d: { seance: 9, stats: 3 }, opens30d: 12, activeDays30d: 8, started30d: 5, saved30d: 4, abandoned30d: 1,
-      programs: [{ name: 'Full body', total: 30, last30: 4 }], exercises30d: [{ name: 'Squat ', sets: 12, rpe: null }] }),
-    adminPerson({ userId: 'p', pseudo: 'Paul', mode: 'complete', rpeLevel: 'all', forceExercises: ['Squat', 'Dips lestés'], sessionsTotal: 8, declaredSessionCount: 8,
-      days: [{ d: '2026-11-20', min: 70, sets: 20 }], tabs30d: { seance: 2 }, opens30d: 2, activeDays30d: 2,
-      exercises30d: [{ name: 'Squat', sets: 6, rpe: 8.5 }] }),
+    adminPerson({ userId: 'm', pseudo: 'Marie', email: 'marie@ex.fr', sessionsTotal: 30, declaredSessionCount: 30,
+      days: ['2026-12-19', '2026-12-12', '2026-12-05', '2026-11-28'].map((d) => ({ d })) }),
+    adminPerson({ userId: 'p', pseudo: 'Paul', sessionsTotal: 8, declaredSessionCount: 8, days: [{ d: '2026-11-20' }] }),
     adminPerson({ userId: 'n', pseudo: 'Nina', createdAt: '2026-12-15T10:00:00Z', declaredSessionCount: 3, sessionsTotal: 1 }),
   ] });
+
+  const usageData = () => ({
+    accounts: 3, sessionsTotal: 39, cardioTotal: 0, tabs: [{ name: 'seance', views: 11, people: 2 }, { name: 'stats', views: 3, people: 1 }],
+    screens: [{ name: 'summary', views: 4, people: 2 }], features: [{ name: 'feature_use', detail: 'warmup', count: 5, people: 1 }],
+    exercises: [{ name: 'squat', sets: 18, people: 2 }], started: 5, saved: 4, abandoned: 1, unfinished: 0, drafted: 0,
+  });
 
   it('espace admin : visible seulement pour une administratrice ; sans les détails, la liste des inscrits s’ouvre quand même', async () => {
     const plain = signedIn();
@@ -512,7 +600,8 @@ describe('parcours de compte', () => {
     expect(rows.map((r) => r.querySelector('span span span')!.textContent)).toEqual(['Marie', 'Paul', 'Nina']);
     expect(rows[0]).toHaveTextContent('Régulier');
     expect(rows[0]).toHaveTextContent('dernière séance hier');
-    expect(rows[0]).toHaveTextContent('12 ouvertures sur 30 j');
+    expect(rows[0]).toHaveTextContent('v2.43');
+    expect(list).not.toHaveTextContent(/Simple|Complet|ouvertures/); // ni réglage, ni détail d’usage par personne
     expect(rows[1]).toHaveTextContent('Décroche');
     expect(rows[2]).toHaveTextContent('Nouveau');
     // chaque tuile est touchable : une pop-up montre qui est derrière le chiffre, et pourquoi
@@ -544,55 +633,81 @@ describe('parcours de compte', () => {
     expect(screen.getByRole('region', { name: 'Fiche de Marie' })).toBeInTheDocument();
   });
 
-  it('espace admin : filtres croisés (mode, onglet, RPE, exercice en Force) et répartitions recalculées', async () => {
-    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
+  it('espace admin : un seul filtre (statut) ; l’usage de l’app en totaux, sans aucun nom', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }), adminUsageStats: async () => ({ ok: true, value: usageData() }) });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
     const list = await screen.findByRole('region', { name: 'Personnes' });
-    const repart = screen.getByRole('region', { name: 'Répartition' });
-    expect(repart).toHaveTextContent('Jamais choisi (Complet par défaut)1 sur 3');
-    expect(repart).toHaveTextContent('Stats1 sur 3 (33 %) · 3 fois (21 % des onglets)');
-    expect(repart).toHaveTextContent('Dips lestés1 sur 3 (33 %)'); // exercices en Force (réglages)
-    expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5'); // exercices les plus faits : sans pourcentage
-    expect(repart).toHaveTextContent('Squat18 séries · 2 pers. · RPE 8.5');
-    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'simple' } });
+    for (const gone of ['Mode', 'Onglet ouvert', 'RPE', 'Exercice en Force']) expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
+    const usage = screen.getByRole('region', { name: 'Utilisation' });
+    expect(usage).toHaveTextContent('Menées au bout4 sur 5 (80 %)');
+    expect(usage).toHaveTextContent('Stats3 fois (21 %) · 1 pers.');
+    expect(usage).toHaveTextContent('Récap de fin de séance4 fois · 2 pers.');
+    expect(usage).toHaveTextContent('Échauffement5 fois · 1 pers.');
+    expect(usage).toHaveTextContent('Squat18 séries · 2 pers.');
+    expect(usage).not.toHaveTextContent(/Marie|Paul|Nina|RPE/);
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'decroche' } });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list).getByText('Paul')).toBeInTheDocument();
     expect(screen.getByText('1 personne sur 3 correspond')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Onglet ouvert'), { target: { value: 'stats' } });
-    expect(within(list).getByText('Marie')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Onglet ouvert'), { target: { value: 'amis' } });
+    expect(screen.getByRole('region', { name: 'Statuts' })).toHaveTextContent('Calculés sur 1 personne');
+    expect(usage).toHaveTextContent('Squat18 séries'); // les totaux ne se filtrent pas : on ne peut pas isoler quelqu’un
+    fireEvent.change(screen.getByLabelText('Statut'), { target: { value: 'occasionnel' } });
     expect(within(list).getByText('Personne ne correspond.')).toBeInTheDocument();
     click('Effacer les filtres');
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.change(screen.getByLabelText('Exercice en Force'), { target: { value: 'Dips lestés' } });
-    fireEvent.change(screen.getByLabelText('RPE'), { target: { value: 'all' } });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(list).getByText('Paul')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Répartition' })).toHaveTextContent('Calculée sur 1 personne');
   });
 
-  it('espace admin : fiche d’une personne (activité, ouvertures explicites, réglages, exercices, écrans), puis retour', async () => {
-    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }) });
+  it('espace admin : fiche d’une personne (compte, séances, dernière ouverture) sans RPE, programmes, exercices ni réglages', async () => {
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }), adminUsageStats: async () => ({ ok: true, value: usageData() }) });
     render(<FriendsTab data={dataWith(1)} service={svc} />);
     await screen.findByRole('button', { name: 'Espace admin' });
     click('Espace admin');
     fireEvent.click(within(await screen.findByRole('region', { name: 'Personnes' })).getByRole('button', { name: /Marie/ }));
     const card = screen.getByRole('region', { name: 'Fiche de Marie' });
     expect(card).toHaveTextContent('marie@ex.fr');
+    expect(card).toHaveTextContent('App : v2.43 · à jour');
     expect(card).toHaveTextContent('Séances sur 30 jours4');
-    expect(card).toHaveTextContent('Nombre d’ouvertures (30 j)12 fois');
-    expect(card).toHaveTextContent('Jours différents avec l’app ouverte8 jours sur 30');
-    expect(card).toHaveTextContent('Menées au bout4 sur 5 (80 %)');
-    expect(card).toHaveTextContent('ModeSimple');
-    expect(card).toHaveTextContent('RPEAucun RPE (par défaut)');
-    expect(card).toHaveTextContent('Exercices en Forceaucun choisi');
-    expect(card).toHaveTextContent('Full body30 séances · 4 sur 30 j');
-    expect(card).toHaveTextContent('Squat12 séries');
-    expect(card).toHaveTextContent('Stats3 fois');
-    expect(card).not.toHaveTextContent('Habitude'); // « surtout le lundi » retiré : trop vague
+    expect(card).toHaveTextContent('Séances au total30');
+    expect(card).toHaveTextContent('Dernière séance19 décembre · hier');
+    expect(card).toHaveTextContent(/Dernière ouverture de l’app(19|20) décembre/);
+    expect(card).toHaveTextContent('Sauvegardesauvegarde à jour');
+    expect(card).not.toHaveTextContent(/RPE|Programme|Exercice|Force|Mode|Durée|Séries|Onglet|Fonctions|Abandonnées|Habitude/);
     click('‹ Tout le monde');
     expect(screen.getByRole('region', { name: 'Personnes' })).toBeInTheDocument();
+  });
+
+  it('espace admin : journal d’une personne, lu seulement quand on le déroule, visite par visite avec l’heure', async () => {
+    const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
+    const events = [
+      { at: at(27, 9, 0), name: 'app_open', detail: null, version: '2.43' },
+      { at: at(28, 18, 2), name: 'app_open', detail: null, version: '2.44' },
+      { at: at(28, 18, 3), name: 'session_start', detail: null, version: '2.44' },
+      { at: at(28, 19, 6), name: 'session_saved', detail: null, version: '2.44' },
+      { at: at(28, 19, 6), name: 'feature_use', detail: 'rpe', version: '2.44' },
+      { at: at(28, 19, 7), name: 'tab_view', detail: 'stats', version: '2.44' },
+    ];
+    const adminPersonLog = vi.fn().mockResolvedValueOnce({ ok: false, message: 'x' }).mockResolvedValue({ ok: true, value: events });
+    const svc = signedIn({ isAdmin: async () => true, adminPeople: async () => ({ ok: true, value: peopleData() }), adminPersonLog });
+    render(<FriendsTab data={dataWith(1)} service={svc} />);
+    await screen.findByRole('button', { name: 'Espace admin' });
+    click('Espace admin');
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Personnes' })).getByRole('button', { name: /Marie/ }));
+    const log = screen.getByRole('group', { name: 'Journal' }) as HTMLDetailsElement;
+    expect(adminPersonLog).not.toHaveBeenCalled();
+    log.open = true;
+    fireEvent(log, new Event('toggle'));
+    expect(await within(log).findByText('Journal indisponible.')).toBeInTheDocument();
+    click('Réessayer');
+    expect(await within(log).findByText('lundi 28 décembre')).toBeInTheDocument();
+    expect(adminPersonLog).toHaveBeenLastCalledWith('m');
+    const visits = log.querySelectorAll('details');
+    expect(visits).toHaveLength(2);
+    expect(visits[0]).toHaveTextContent('18:02 à 19:07 · 5 actions · v2.44');
+    expect(within(visits[0] as HTMLElement).getAllByRole('listitem', { hidden: true }).map((l) => l.textContent))
+      .toEqual(['18:02Ouvre l’app', '18:03Commence une séance', '19:06Enregistre la séance', '19:06RPE noté', '19:07Onglet Stats']);
+    expect(visits[1]).toHaveTextContent('dimanche 27 décembre09:00 · 1 action');
   });
 
   it('espace admin : liste triée par dernière ouverture de l’app, avec le temps écoulé', async () => {

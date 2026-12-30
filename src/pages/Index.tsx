@@ -1,6 +1,7 @@
 import { onTarget } from '@/lib/notifOpen';
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import NotifPrompt from '@/components/friends/NotifPrompt';
+import InvitePrompt from '@/components/InvitePrompt';
 import { AppData, SessionLog, CardioSession, PlannedSession } from '@/lib/types';
 import { loadData, saveData } from '@/lib/storage';
 import { generateDemoData } from '@/lib/demoData';
@@ -228,6 +229,7 @@ const Index = () => {
           settingsSplit={withMe}
         />
       </div>
+      {!isDemoMode && <InvitePrompt recheck={activeTab} />}
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} onSpecify={openSort} />}

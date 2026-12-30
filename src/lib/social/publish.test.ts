@@ -203,3 +203,21 @@ describe('muscles travaillés, partagés avec la séance', () => {
     expect(sessionPost(odd, { ...data, sessions: [odd] }).muscles).toBeUndefined();
   });
 });
+
+describe('séances prévues partagées', () => {
+  const planned: AppData = { ...data, plannedSessions: [
+    { id: 'p1', date: '2026-12-10', workoutTypeId: 'w', notes: 'secret' },
+    { id: 'p2', date: '2026-12-11', workoutTypeId: '', cardio: { activityType: 'Course à pied', distanceKm: 12 } },
+    { id: 'p3', date: '2026-12-01', workoutTypeId: 'w' },
+  ] as unknown as AppData['plannedSessions'] };
+
+  it('seulement le jour, et muscu ou cardio : jamais le nom ni une note', () => {
+    const shared = buildStats(planned, undefined, undefined, '2026-12-09').planned!;
+    expect(shared.map((p) => p.d)).toEqual(['2026-12-10', '2026-12-11']);
+    expect(shared.map((p) => p.k)).toEqual(['m', 'c']);
+    expect(JSON.stringify(shared)).not.toMatch(/secret|Jambes|"w"|12[^-]*km|distance/);
+  });
+  it('réglage « masquer » : rien ne part', () => {
+    expect(JSON.stringify(buildStats({ ...planned, hidePlanned: true }, undefined, undefined, '2026-12-09'))).not.toMatch(/planned|2026-12-10/);
+  });
+});

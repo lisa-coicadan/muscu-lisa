@@ -1,6 +1,6 @@
 // Ce que mes amis pourront lire : un résumé, fabriqué ici à partir de mes données.
 // Rien d'autre ne sort : ni ressenti, ni RPE, ni notes, ni poids du corps.
-import { cardioGoalDates, finisherEntries } from '@/lib/sessionCardio';
+import { countsForCardioGoal, finisherEntries } from '@/lib/sessionCardio';
 import { EQUIPMENT_LABELS, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { fairPair } from '@/lib/otherMachine';
 import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage } from '@/lib/tonnage';
@@ -295,6 +295,11 @@ export function lastRecords(data: AppData): FriendRecord[] {
   return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
 }
 
+/** Mes séances prévues, sans leur nom ni leur contenu : le jour, et muscu ou cardio. */
+export const plannedDays = (data: Pick<AppData, 'plannedSessions'>, today: string): NonNullable<Stats['planned']> =>
+  (data.plannedSessions ?? []).filter((p) => p.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 40)
+    .map((p) => (p.cardio ? { d: p.date, k: 'c' as const, a: p.cardio.activityType } : { d: p.date, k: 'm' as const }));
+
 export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string, today = iso(new Date())): Stats {
   const cardio = data.cardioSessions ?? [];
   const tonnage = data.sessions.reduce((n, s) => n + computeSessionTonnage(s.sets, undefined), 0);
@@ -307,8 +312,11 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joine
     sessions: data.sessions.length + cardio.length,
     tonnage: Math.round(tonnage),
     distanceKm: Math.round([...cardio, ...finisherEntries(data.sessions)].reduce((n, c) => n + (c.distanceKm ?? 0), 0) * 10) / 10,
-    done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const, t: s.endTime })), ...cardioGoalDates(data).map((d) => ({ d, k: 'c' as const }))]
+    done: [...data.sessions.map((s) => ({ d: s.date, k: 'm' as const, t: s.endTime })), ...cardio.map((c) => ({ d: c.date, k: 'c' as const, a: c.activityType })),
+      // Même règle que cardioGoalDates : une fois chaque séance qui finit par assez de cardio.
+      ...data.sessions.filter(countsForCardioGoal).map((s) => ({ d: s.date, k: 'c' as const, a: s.cardio![0].machine }))]
       .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 80),
+    ...(data.hidePlanned ? {} : { planned: plannedDays(data, today) }),
     pins: availablePins(data).filter((p) => chosen.includes(p[0])).slice(0, 3),
     program: friendProgram(data, today),
     muscles: monthMuscles(data, today),

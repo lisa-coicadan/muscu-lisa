@@ -1,7 +1,7 @@
 // Qui prévenir, avec quel texte. Aucun accès réseau ici : tout ce qui est affirmé par l'appelant est relu dans la base.
 export type Event =
   | { kind: 'like' | 'comment'; postUser: string; postId: string }
-  | { kind: 'motivation' | 'request'; to: string }
+  | { kind: 'motivation' | 'request' | 'friend'; to: string }
   | { kind: 'post'; postId: string };
 
 export interface Db {
@@ -11,6 +11,8 @@ export interface Db {
   /** Le message auquel une réponse répond. */
   motivationBody(id: string): Promise<string | null>;
   requestPending(from: string, to: string): Promise<boolean>;
+  /** `guest` est devenu ami avec `host` par son lien d'invitation. */
+  joined(host: string, guest: string): Promise<boolean>;
   post(user: string, postId: string): Promise<{ post_date: string; visible: boolean; data?: { title?: string } } | null>;
   bellListeners(friend: string): Promise<string[]>;
   /** Parmi ces personnes, celles qui ont désactivé ce type de notification. */
@@ -25,7 +27,7 @@ const quote = (text: string) => `« ${text.slice(0, 120)} »`;
 const TITLE = 'Notification';
 const detail = (text?: string) => (text ? ` : ${text}` : '');
 
-const PREF: Partial<Record<Event['kind'], PrefKind>> = { like: 'likes', comment: 'comments', motivation: 'motivation', request: 'requests' };
+const PREF: Partial<Record<Event['kind'], PrefKind>> = { like: 'likes', comment: 'comments', motivation: 'motivation', request: 'requests', friend: 'requests' };
 
 // Qui prévenir, en retirant ceux qui ont désactivé ce type dans « Moi > Notifications ».
 export async function plan(me: string, name: string, e: Event, db: Db, now = new Date()): Promise<Push | null> {
@@ -56,6 +58,9 @@ async function planAll(me: string, name: string, e: Event, db: Db, now: Date): P
     case 'request':
       if (!(await db.requestPending(me, e.to))) return null;
       return { to: [e.to], key: `request:${me}:${e.to}`, open: 'requests', title: TITLE, body: `${name} veut devenir ton ami` };
+    case 'friend':
+      if (!(await db.joined(e.to, me))) return null;
+      return { to: [e.to], key: `friend:${me}:${e.to}`, open: 'inbox', title: TITLE, body: `${name} est maintenant ton ami` };
     case 'post': {
       const p = await db.post(me, e.postId);
       // Une vieille séance republiée n'est pas une nouvelle.

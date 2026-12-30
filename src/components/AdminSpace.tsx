@@ -1,16 +1,16 @@
-// Espace admin (comptes cloud) : comment chaque personne utilise l'app, avec des vues croisées
-// (statut, mode, onglet ouvert, choix du RPE, exercice en Force). Les calculs sont dans src/lib/adminPeople.ts.
+// Espace admin (comptes cloud) : qui est actif et combien de séances sont faites, par personne ; l'usage de l'app
+// (onglets, fonctions, exercices) en totaux sans nom. Les calculs sont dans src/lib/adminPeople.ts.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { AdminUser, ErrorLog } from '@/lib/cloudSync/account';
+import type { AdminUser, ErrorLog, UsageStats } from '@/lib/cloudSync/account';
 import { rememberScreen } from '@/lib/screenMemory';
 import {
-  summarize, sortByActivity, sortByLastOpen, openedAgo, applyFilters, groupStats, signups, trend, completionLabel, demoPeople, cleanName,
-  segmentLabel, rpeLabel, modeLabel, activeFilterCount, tileRows, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
+  summarize, sortByActivity, sortByLastOpen, openedAgo, applyFilters, groupStats, signups, trend, completionLabel, demoPeople, demoUsage, cleanName,
+  segmentLabel, activeFilterCount, tileRows, NO_FILTERS, SEGMENTS, TABS, QUICK_LABELS,
   type TileKind, type AdminPerson, type AdminFilters, type PersonSummary, type Segment,
 } from '@/lib/adminPeople';
+import { actionLabel, demoLog, toVisits, type LogEvent } from '@/lib/adminLog';
 import { latestVersion, isOutdated, displayVersion as dv } from '@/lib/adminHabits';
 import { usageLabel as featureLabel, SCREEN_LABELS } from '@/lib/usageFeatures';
-import { RPE_LEVELS } from '@/lib/rpeLevel';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Props {
@@ -18,6 +18,10 @@ interface Props {
   /** Réponse de admin_people ; null si indisponible (la liste des inscrits s'affiche quand même). */
   data: { today: string; people: AdminPerson[] } | null;
   errors: ErrorLog | null;
+  /** Totaux sans nom ; null si indisponibles. */
+  usage: UsageStats | null;
+  /** Journal d'une personne, lu seulement quand on le déroule ; null si indisponible. */
+  loadLog?: (userId: string) => Promise<LogEvent[] | null>;
   onBack: () => void;
   /** Personne dont la fiche est ouverte. Tenue par AccountFlow : la flèche et le balayage doivent la fermer avant de quitter l'espace admin. */
   who: string | null;
@@ -61,9 +65,7 @@ function personFromUser(u: AdminUser): AdminPerson {
   return {
     userId: u.userId, email: u.email, pseudo: u.pseudo || '(sans pseudo)', createdAt: u.createdAt, appVersion: u.appVersion,
     lastSeenAt: u.lastSeenAt, lastSyncAt: u.lastSyncAt, importCompletedAt: u.importCompletedAt, declaredSessionCount: u.declaredSessionCount,
-    sessionsTotal: u.cloudSessionCount, cardioTotal: 0, mode: null, rpeLevel: null, forceExercises: null, days: [], cardioDays: [],
-    programs: [], exercises30d: [], opens30d: 0, opensPrev30d: 0, activeDays30d: 0, tabs30d: {}, features30d: [],
-    started30d: 0, saved30d: 0, abandoned30d: 0, resumes30d: 0, screens30d: {}, unfinished30d: 0, drafted30d: 0, resumed30d: 0,
+    sessionsTotal: u.cloudSessionCount, cardioTotal: 0, days: [], cardioDays: [],
   };
 }
 
@@ -130,12 +132,52 @@ const Trend = ({ now, before }: { now: number; before: number }) => {
   return <span className={t.dir === 'up' ? 'text-success' : t.dir === 'down' ? 'text-warning' : 'text-muted-foreground'}>{t.dir === 'up' ? '↑' : t.dir === 'down' ? '↓' : ''} {t.label}</span>;
 };
 
+// ---------- journal d'une personne ----------
+
+const VISITS_SHOWN = 10;
+const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const formatVisitDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Se déroule en deux temps : les visites, puis chaque action d'une visite avec son heure. */
+function PersonLog({ load }: { load: () => Promise<LogEvent[] | null> }) {
+  const [log, setLog] = useState<LogEvent[] | null | 'closed' | 'loading'>('closed');
+  const [shown, setShown] = useState(VISITS_SHOWN);
+  const read = () => { setLog('loading'); load().catch(() => null).then(setLog); };
+  const visits = Array.isArray(log) ? toVisits(log) : [];
+  return (
+    <details className="glass-card overflow-hidden text-xs" aria-label="Journal" onToggle={(e) => { if (e.currentTarget.open && log === 'closed') read(); }}>
+      <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Journal détaillé · 90 jours</summary>
+      <div className="flex flex-col divide-y divide-border border-t border-border">
+        <p className="px-4 py-2.5 leading-snug text-muted-foreground">Ce qui a été fait, dans l’ordre, visite par visite. L’heure est juste à quelques secondes près.</p>
+        {log === 'loading' && <p role="status" className="px-4 py-2.5 text-muted-foreground">Lecture du journal…</p>}
+        {log === null && (
+          <p className="flex items-center justify-between gap-3 px-4 py-1 text-warning">Journal indisponible.<button type="button" className={linkBtn} onClick={read}>Réessayer</button></p>
+        )}
+        {Array.isArray(log) && visits.length === 0 && <p className="px-4 py-2.5 text-muted-foreground">Rien de noté sur 90 jours.</p>}
+        {visits.slice(0, shown).map((v) => (
+          <details key={v.start}>
+            <summary className="touch-target flex cursor-pointer flex-col justify-center px-4 py-2.5">
+              <span className="text-sm font-medium text-foreground first-letter:uppercase">{formatVisitDay(v.start)}</span>
+              <span className="text-muted-foreground">{formatTime(v.start)}{formatTime(v.end) !== formatTime(v.start) && ` à ${formatTime(v.end)}`} · {plural(v.events.length, 'action')}{v.version && ` · v${dv(v.version)}`}</span>
+            </summary>
+            <ol className="flex flex-col gap-1.5 px-4 pb-3">
+              {v.events.map((e, i) => (
+                <li key={i} className="flex gap-3"><time dateTime={e.at} className="shrink-0 tabular-nums text-muted-foreground">{formatTime(e.at)}</time><span className="text-foreground">{actionLabel(e)}</span></li>
+              ))}
+            </ol>
+          </details>
+        ))}
+        {visits.length > shown && <button type="button" className={`${linkBtn} px-4 text-left`} onClick={() => setShown((n) => n + VISITS_SHOWN)}>Voir les visites d’avant</button>}
+      </div>
+    </details>
+  );
+}
+
 // ---------- fiche d'une personne ----------
 
-function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string | null; onClose: () => void }) {
+function PersonCard({ s, latest, loadLog, onClose }: { s: PersonSummary; latest: string | null; loadLog: () => Promise<LogEvent[] | null>; onClose: () => void }) {
   const p = s.person;
   const late = isOutdated(p.appVersion, latest);
-  const tabsTotal = TABS.reduce((a, t) => a + (p.tabs30d[t.value] ?? 0), 0);
   // La fiche s'ouvre en haut, pas à la hauteur où était la personne dans la liste.
   const topRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -165,78 +207,12 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
           </div>
           <Line label="Dernière séance" warn={(s.daysSinceLast ?? 99) >= 14}>{s.lastSession ? `${formatDay(s.lastSession)} · ${agoDays(s.daysSinceLast)}` : p.sessionsTotal > 0 ? 'il y a plus de 4 mois' : 'jamais'}</Line>
           <Line label="Séances au total">{p.sessionsTotal}{p.cardioTotal > 0 && ` + ${p.cardioTotal} cardio`}</Line>
-          <Line label="Durée moyenne (30 j)">{s.avgMinutes != null ? `${s.avgMinutes} min` : '—'}</Line>
-          <Line label="Séries par séance (30 j)">{s.avgSets ?? '—'}</Line>
           <Line label="Cardio sur 30 jours">{s.cardio30d}</Line>
+          <Line label="Dernière ouverture de l’app">{p.lastSeenAt ? formatWhen(p.lastSeenAt) : 'pas encore notée'}</Line>
         </div>
       </Section>
 
-      <Section title="Ouvertures de l’app" help="Chaque lancement compte, et aussi chaque retour dans l’app après au moins une minute ailleurs (noté depuis le 21 décembre : avant, ces retours n’étaient pas comptés).">
-        <div className={group}>
-          <Line label="Nombre d’ouvertures (30 j)">{`${p.opens30d} fois`}</Line>
-          <Line label="Dont retours dans l’app déjà ouverte">{`${p.resumes30d} fois`}</Line>
-          <Line label="Jours différents avec l’app ouverte">{p.activeDays30d} jour{p.activeDays30d > 1 ? 's' : ''} sur 30</Line>
-          <Line label="Ouvertures, 30 jours d’avant">{p.opensPrev30d} <Trend now={p.opens30d} before={p.opensPrev30d} /></Line>
-          <Line label="Dernière ouverture">{p.lastSeenAt ? formatWhen(p.lastSeenAt) : 'pas encore notée'}</Line>
-        </div>
-      </Section>
-
-      <Section title="Séances menées au bout · 30 jours" help="« Abandonnées » : la personne a touché « Supprimer la séance » ou abandonné son brouillon. « Sans suite » : commencée, puis ni enregistrée, ni abandonnée, ni gardée en brouillon dans les 6 heures (app fermée, oubli…). Beaucoup d’abandons = quelque chose gêne pendant la séance.">
-        <div className={group}>
-          <Line label="Commencées">{p.started30d}</Line>
-          <Line label="Enregistrées">{p.saved30d}</Line>
-          <Line label="Abandonnées" warn={p.abandoned30d > 0}>{p.abandoned30d}</Line>
-          <Line label="Sans suite" warn={p.unfinished30d > 0}>{p.unfinished30d}</Line>
-          <Line label="Gardées en brouillon">{p.drafted30d}</Line>
-          <Line label="Brouillons repris">{p.resumed30d}</Line>
-          <Line label="Menées au bout">{completionLabel(p.started30d, p.saved30d)}</Line>
-        </div>
-      </Section>
-
-      <Section title="Réglages choisis" help="« par défaut » : la personne n’a jamais touché à ce réglage, l’app applique sa valeur de départ.">
-        <div className={group}>
-          <Line label="Mode">{modeLabel(s.mode)}{!s.modeChosen && ' (par défaut)'}</Line>
-          <Line label="RPE">{rpeLabel(s.rpe)}{!s.rpeChosen && ' (par défaut)'}</Line>
-          <Line label="Exercices en Force">{p.forceExercises?.length ? p.forceExercises.length : 'aucun choisi'}</Line>
-          {(p.forceExercises ?? []).map((x) => <p key={x} className="py-2 pl-8 pr-4 text-foreground">{cleanName(x)}</p>)}
-        </div>
-      </Section>
-
-      <Section title="Programmes" help="Séances faites avec chaque programme : depuis toujours, et sur les 30 derniers jours.">
-        <div className={group}>
-          {p.programs.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Aucune séance.</p> : p.programs.map((g) => (
-            <Line key={g.name} label={g.name}>{plural(g.total, 'séance')} · {g.last30} sur 30 j</Line>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Exercices les plus faits · 30 jours" help="Séries faites, et RPE moyen quand il a été noté (sur 10).">
-        <div className={group}>
-          {p.exercises30d.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Aucun exercice sur 30 jours.</p> : p.exercises30d.map((e) => (
-            <Line key={e.name} label={cleanName(e.name)}>{plural(e.sets, 'série')}{e.rpe != null && ` · RPE ${e.rpe}`}</Line>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Onglets ouverts · 30 jours" help="Nombre de fois où la personne est allée sur chaque onglet. Depuis le 21 décembre, l’onglet affiché au lancement n’est plus compté (avant, Séance était gonflé).">
-        <div className={group}>
-          {TABS.map((t) => <BarLine key={t.value} label={t.label} value={`${p.tabs30d[t.value] ?? 0} fois (${pct(p.tabs30d[t.value] ?? 0, tabsTotal)})`} ratio={tabsTotal ? (p.tabs30d[t.value] ?? 0) / tabsTotal : 0} />)}
-        </div>
-      </Section>
-
-      <Section title="Autres écrans · 30 jours" help="Écrans ouverts depuis un onglet : récap de fin de séance, historique d’un exercice, détail d’une séance passée… (noté depuis le 21 décembre).">
-        <div className={group}>
-          {Object.keys(p.screens30d).length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Rien de noté.</p>
-            : Object.entries(p.screens30d).sort((a, b) => b[1] - a[1]).map(([k, n]) => <Line key={k} label={SCREEN_LABELS[k] ?? k}>{`${n} fois`}</Line>)}
-        </div>
-      </Section>
-
-      <Section title="Fonctions utilisées · 30 jours" help="Lues dans chaque séance enregistrée (échauffement, méthodes, RPE, superset…) ou notées au moment où la fonction sert (chrono de repos : une fois par lancement de l’app, Conseil, pesée, export, Amis…). Noté depuis le 21 décembre.">
-        <div className={group}>
-          {p.features30d.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Rien de noté.</p>
-            : p.features30d.map((f) => <Line key={`${f.name}-${f.detail}`} label={featureLabel(f.name, f.detail)}>{`${f.count} fois`}</Line>)}
-        </div>
-      </Section>
+      <PersonLog key={p.userId} load={loadLog} />
 
       <details className="glass-card overflow-hidden text-xs">
         <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Compte et sauvegarde</summary>
@@ -253,7 +229,7 @@ function PersonCard({ s, latest, onClose }: { s: PersonSummary; latest: string |
 
 // ---------- page principale ----------
 
-export default function AdminSpace({ users, data, errors, onBack, who, onWho }: Props) {
+export default function AdminSpace({ users, data, errors, usage, loadLog, onBack, who, onWho }: Props) {
   const [demo, setDemo] = useState(false);
   const [filters, setFilters] = useState<AdminFilters>(NO_FILTERS);
   // Fiche ouverte : la liste reste en place, cachée. En revenant, on la retrouve là où on avait touché.
@@ -287,11 +263,12 @@ export default function AdminSpace({ users, data, errors, onBack, who, onWho }: 
   const toCheck = people.filter((p) => saveStatus(p) === 'à vérifier');
   const joined = signups(people, today);
   const active7 = all.filter((s) => s.daysSinceLast != null && s.daysSinceLast < 7).length;
-  const forceNames = everyone.force.map((f) => f.name);
   const set = (k: keyof AdminFilters) => (e: React.ChangeEvent<HTMLSelectElement>) => setFilters((f) => ({ ...f, [k]: e.target.value }));
   const nFilters = activeFilterCount(filters);
   const of = (n: number) => `${n} sur ${g.people} (${pct(n, g.people)})`;
-  const tabViews = g.tabs.reduce((a, t) => a + t.views, 0);
+  const totals = demo ? demoUsage() : usage;
+  const tabViews = (totals?.tabs ?? []).reduce((a, t) => a + t.views, 0);
+  const most = (xs: number[]) => Math.max(1, ...xs);
 
   const listRef = useRef<HTMLDivElement>(null);
   // Toucher une tuile : ses personnes s'affichent dans la liste (les autres filtres sont remis à zéro).
@@ -356,7 +333,7 @@ export default function AdminSpace({ users, data, errors, onBack, who, onWho }: 
 
   return (
     <>
-      {selected && <PersonCard s={selected} latest={latest} onClose={() => onWho(null)} />}
+      {selected && <PersonCard s={selected} latest={latest} loadLog={async () => (demo ? demoLog() : await loadLog?.(selected.person.userId) ?? null)} onClose={() => onWho(null)} />}
       <div ref={pageRef} className="flex flex-col gap-4" style={cardOpen ? { display: 'none' } : undefined}>
       {tileDialog}
       <p className={helpText}>Comment tes amis utilisent l’app. Les chiffres portent sur les 30 derniers jours, sauf mention contraire.</p>
@@ -368,7 +345,7 @@ export default function AdminSpace({ users, data, errors, onBack, who, onWho }: 
         <div className="flex flex-col gap-2 border-t border-border px-4 py-3 leading-snug text-muted-foreground">
           <p>Chaque personne reçoit un statut, calculé à partir de ses séances :</p>
           {SEGMENTS.map((x) => <p key={x.value}><span className="text-foreground">{x.label}</span> : {x.help}.</p>)}
-          <p>« Croiser » filtre toute la page : par exemple « Mode Simple » + « a ouvert Stats » montre seulement ces personnes, et les répartitions se recalculent pour elles.</p>
+          <p>Les onglets, les fonctions et les exercices sont des totaux : personne n’y est nommé. Le détail d’une personne est dans le journal de sa fiche.</p>
           <p>Touche une personne pour voir sa fiche complète.</p>
         </div>
       </details>
@@ -397,31 +374,11 @@ export default function AdminSpace({ users, data, errors, onBack, who, onWho }: 
         </div>
       </Section>
 
-      <Section title="Croiser" help="Choisis un ou plusieurs critères : la liste et les répartitions en dessous ne montrent plus que ces personnes.">
-        <div className="grid grid-cols-2 gap-2">
+      <Section title="Filtrer" help="Choisis un statut : la liste en dessous ne montre plus que ces personnes.">
+        <div>
           <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">Statut
             <select aria-label="Statut" value={filters.segment} onChange={set('segment')} className={selectCls}>
               <option value="all">Tous</option>{SEGMENTS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">Mode
-            <select aria-label="Mode" value={filters.mode} onChange={set('mode')} className={selectCls}>
-              <option value="all">Tous</option><option value="simple">Simple</option><option value="complete">Complet</option><option value="unset">Jamais choisi</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">A ouvert l’onglet
-            <select aria-label="Onglet ouvert" value={filters.tab} onChange={set('tab')} className={selectCls}>
-              <option value="all">Peu importe</option>{TABS.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">RPE
-            <select aria-label="RPE" value={filters.rpe} onChange={set('rpe')} className={selectCls}>
-              <option value="all">Tous</option>{RPE_LEVELS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-            </select>
-          </label>
-          <label className="col-span-2 flex flex-col gap-1 text-[11px] text-muted-foreground">Exercice en Force
-            <select aria-label="Exercice en Force" value={filters.force} onChange={set('force')} className={selectCls}>
-              <option value="all">Peu importe</option>{forceNames.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
         </div>
@@ -456,7 +413,7 @@ export default function AdminSpace({ users, data, errors, onBack, who, onWho }: 
                   <span className="block text-muted-foreground">
                     {s.lastSession ? `dernière séance ${agoDays(s.daysSinceLast)}` : s.person.sessionsTotal > 0 ? 'dernière séance il y a plus de 4 mois' : 'aucune séance'} · {s.sessions30d} sur 30 j <Trend now={s.sessions30d} before={s.sessionsPrev30d} />
                   </span>
-                  <span className="block text-muted-foreground">{modeLabel(s.mode)}{!s.modeChosen && ' (défaut)'} · {plural(s.person.opens30d, 'ouverture')} sur 30 j · <span className={isOutdated(s.person.appVersion, latest) && s.person.appVersion ? 'text-warning' : ''}>{s.person.appVersion ? `v${dv(s.person.appVersion)}` : 'version ?'}</span></span>
+                  <span className="block text-muted-foreground"><span className={isOutdated(s.person.appVersion, latest) && s.person.appVersion ? 'text-warning' : ''}>{s.person.appVersion ? `v${dv(s.person.appVersion)}` : 'version ?'}</span></span>
                 </span>
                 <WeekBars weeks={s.weeks8} />
                 <span aria-hidden="true" className="text-muted-foreground">›</span>
@@ -467,58 +424,46 @@ export default function AdminSpace({ users, data, errors, onBack, who, onWho }: 
       </Section>
 
       {g.people > 0 && (
-        <Section title={nFilters ? 'Répartition · personnes filtrées' : 'Répartition'} label="Répartition" help={`Calculée sur ${plural(g.people, 'personne')}${nFilters ? ' (celles qui correspondent aux filtres)' : ''}.`}>
-          <h3 className={sectionTitle}>Statut</h3>
+        <Section title={nFilters ? 'Statuts · personnes filtrées' : 'Statuts'} label="Statuts" help={`Calculés sur ${plural(g.people, 'personne')}${nFilters ? ' (celles qui correspondent aux filtres)' : ''}.`}>
           <div className={group}>{g.segments.map((x) => <BarLine key={x.value} label={x.label} value={of(x.count)} ratio={x.count / g.people} color={SEG_COLOR[x.value]} />)}</div>
 
-          <h3 className={sectionTitle}>Mode</h3>
-          <div className={group}>{g.modes.map((m) => <BarLine key={m.label} label={m.label} value={of(m.count)} ratio={m.count / g.people} />)}</div>
-
-          <h3 className={sectionTitle}>RPE</h3>
-          <p className={helpText}>Le réglage « Noter l’effort ». Sans choix, Simple = aucun RPE, Complet = Force : chaque série.</p>
-          <div className={group}>{g.rpe.map((r) => <BarLine key={r.value} label={r.label} value={`${of(r.count)}${r.count ? ` · ${r.chosen} l’ont choisi` : ''}`} ratio={r.count / g.people} />)}</div>
-
-          <h3 className={sectionTitle}>Onglets ouverts · 30 jours</h3>
-          <p className={helpText}>Combien de personnes ont ouvert chaque onglet au moins une fois, et le nombre total d’ouvertures.</p>
-          <div className={group}>{g.tabs.map((t) => <BarLine key={t.value} label={t.label} value={`${of(t.people)} · ${t.views} fois (${pct(t.views, tabViews)} des onglets)`} ratio={t.people / g.people} />)}</div>
-
-          {g.screens.length > 0 && (<>
-            <h3 className={sectionTitle}>Autres écrans · 30 jours</h3>
-            <div className={group}>{g.screens.map((x) => <BarLine key={x.value} label={SCREEN_LABELS[x.value] ?? x.value} value={`${of(x.people)} · ${x.views} fois`} ratio={x.people / g.people} />)}</div>
-          </>)}
-
-          {g.features.length > 0 && (<>
-            <h3 className={sectionTitle}>Fonctions utilisées · 30 jours</h3>
-            <p className={helpText}>Combien de personnes ont utilisé chaque fonction au moins une fois, et combien de fois en tout.</p>
-            <div className={group}>{g.features.map((f) => <BarLine key={`${f.name}-${f.detail}`} label={featureLabel(f.name, f.detail)} value={`${of(f.people)} · ${f.count} fois`} ratio={f.people / g.people} />)}</div>
-          </>)}
-
-          <h3 className={sectionTitle}>Exercices en Force</h3>
-          <p className={helpText}>Exercices que chacun a mis en Force dans ses réglages (records et RPE à chaque série).</p>
-          <div className={group}>
-            {g.force.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Aucun.</p> : g.force.map((f) => <BarLine key={f.name} label={f.name} value={of(f.people)} ratio={f.people / g.people} />)}
-          </div>
-
-          <h3 className={sectionTitle}>Exercices les plus faits · 30 jours</h3>
-          <p className={helpText}>Séries faites, nombre de personnes, et RPE moyen quand il a été noté.</p>
-          <div className={group}>
-            {g.exercises.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Aucun.</p> : g.exercises.map((e) => (
-              <BarLine key={e.name} label={e.name} value={`${plural(e.sets, 'série')} · ${e.people} pers.${e.rpe != null ? ` · RPE ${e.rpe}` : ''}`} ratio={e.sets / g.exercises[0].sets} />
-            ))}
-          </div>
-
-          <h3 className={sectionTitle}>Moyennes par personne · 30 jours</h3>
-          <div className={group}>
-            <Line label="Séances">{g.avgSessions30d ?? '—'}</Line>
-            <Line label="Ouvertures de l’app">{g.avgOpens30d ?? '—'}</Line>
-            <Line label="Jours avec l’app ouverte">{g.avgActiveDays30d ?? '—'}</Line>
-            <Line label="Durée d’une séance">{g.avgMinutes != null ? `${Math.round(g.avgMinutes)} min` : '—'}</Line>
-            <Line label="Séries par séance">{g.avgSets ?? '—'}</Line>
-            <Line label="Séances menées au bout" warn={g.abandoned30d + g.unfinished30d > 0} help={`Commencées puis enregistrées. Abandonnées : ${g.abandoned30d} ; sans suite (ni enregistrées, ni abandonnées, ni en brouillon dans les 6 heures) : ${g.unfinished30d}.`}>{completionLabel(g.started30d, g.saved30d)}</Line>
-          </div>
         </Section>
       )}
 
+      <Section title="Utilisation de l’app · 30 jours" label="Utilisation" help="Des totaux, tout le monde confondu : personne n’est nommé, et les filtres ne s’appliquent pas ici.">
+        {!totals ? <p className={helpText}>Totaux indisponibles pour l’instant.</p> : (<>
+          <h3 className={sectionTitle}>Séances menées au bout</h3>
+          <div className={group}>
+            <Line label="Menées au bout" help="« Abandonnées » : séance supprimée ou brouillon abandonné. « Sans suite » : ni enregistrée, ni abandonnée, ni gardée en brouillon dans les 6 heures.">{completionLabel(totals.started, totals.saved)}</Line>
+            <Line label="Abandonnées" warn={totals.abandoned > 0}>{totals.abandoned}</Line>
+            <Line label="Sans suite" warn={totals.unfinished > 0}>{totals.unfinished}</Line>
+            <Line label="Gardées en brouillon">{totals.drafted}</Line>
+          </div>
+
+          <h3 className={sectionTitle}>Onglets ouverts</h3>
+          <div className={group}>{TABS.map((t) => {
+            const x = totals.tabs.find((y) => y.name === t.value);
+            return <BarLine key={t.value} label={t.label} value={`${x?.views ?? 0} fois (${pct(x?.views ?? 0, tabViews)}) · ${x?.people ?? 0} pers.`} ratio={tabViews ? (x?.views ?? 0) / tabViews : 0} />;
+          })}</div>
+
+          {totals.screens.length > 0 && (<>
+            <h3 className={sectionTitle}>Autres écrans</h3>
+            <div className={group}>{totals.screens.map((x) => <BarLine key={x.name} label={SCREEN_LABELS[x.name] ?? x.name} value={`${x.views} fois · ${x.people} pers.`} ratio={x.views / most(totals.screens.map((y) => y.views))} />)}</div>
+          </>)}
+
+          {totals.features.length > 0 && (<>
+            <h3 className={sectionTitle}>Fonctions utilisées</h3>
+            <div className={group}>{totals.features.map((f) => <BarLine key={`${f.name}-${f.detail}`} label={featureLabel(f.name, f.detail)} value={`${f.count} fois · ${f.people} pers.`} ratio={f.count / most(totals.features.map((y) => y.count))} />)}</div>
+          </>)}
+
+          <h3 className={sectionTitle}>Exercices les plus faits</h3>
+          <div className={group}>
+            {totals.exercises.length === 0 ? <p className="px-4 py-2.5 text-muted-foreground">Aucun.</p> : totals.exercises.map((e) => (
+              <BarLine key={e.name} label={cleanName(e.name)} value={`${plural(e.sets, 'série')} · ${e.people} pers.`} ratio={e.sets / totals.exercises[0].sets} />
+            ))}
+          </div>
+        </>)}
+      </Section>
 
       <details className="glass-card overflow-hidden text-xs" aria-label="Technique">
         <summary className="touch-target flex cursor-pointer items-center px-4 text-sm text-foreground">Sauvegardes et erreurs en détail{(toCheck.length > 0 || (errors?.total30d ?? 0) > 0) && <span className="ml-2 text-warning">●</span>}</summary>

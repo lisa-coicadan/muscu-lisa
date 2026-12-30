@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Cloud } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { CONSENT_TEXT, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
+import { CONSENT_TEXT, TEAM_SEES, TERMS_NOTE, MIN_PASSWORD_LENGTH, type SignupErrors } from '@/lib/cloudSync/account';
 
 // Écrans de compte du premier démarrage, fidèles à la maquette docs/maquettes/parcours-modele-1-v2.html
 // (écrans « Compte », « Code », « Connexion », « Mot de passe oublié », « Nouveau mot de passe », « En savoir plus »).
@@ -103,13 +103,20 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, 
 
 const PrivacySheet = ({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl">
+    <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl ease-[cubic-bezier(0.32,0.72,0,1)]">
       <SheetHeader>
-        <SheetTitle>Tes données, en bref</SheetTitle>
+        <SheetTitle>Conditions générales d’utilisation</SheetTitle>
         <SheetDescription className="sr-only">Ce qui est enregistré, où, et pour combien de temps.</SheetDescription>
       </SheetHeader>
-      <ul className="text-sm text-foreground/90 leading-relaxed mt-3 space-y-3">
-        <li><b>Qui voit quoi :</b> Lisa voit ton pseudo, ton adresse e-mail et des logs d’utilisation. Jamais tes notes, ton ressenti ni tes pesées.</li>
+      <h3 className="mt-4 text-sm font-bold text-foreground">En créant ton compte, tu acceptes</h3>
+      <ul className="text-sm text-foreground/90 leading-relaxed mt-2 list-disc pl-5 space-y-1">
+        <li>Tes séances et tes réglages sont enregistrés en ligne, dans l’Union européenne.</li>
+        <li>Tes amis peuvent voir tes séances.</li>
+        <li>L’app est réservée aux personnes de 15 ans et plus.</li>
+      </ul>
+      <h3 className="mt-4 text-sm font-bold text-foreground">Tes données, en bref</h3>
+      <ul className="text-sm text-foreground/90 leading-relaxed mt-2 space-y-3">
+        <li><b>Qui voit quoi :</b> {TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.</li>
         <li><b>Ce qui est sauvegardé :</b> e-mail, pseudo, séances, poids de corps, pour que tu les retrouves sur un autre téléphone.</li>
         <li><b>Où :</b> serveurs en Europe.</li>
         <li><b>Combien de temps :</b> jusqu’à la suppression de ton compte.</li>
@@ -125,7 +132,7 @@ export interface OnbAccountProps {
   /** « Pas de compte ? » sur l'écran de connexion : à l'onboarding, on repart d'abord créer ses séances. */
   onNoAccount?: () => void;
   password: string; setPassword: (v: string) => void;
-  pseudo: string; setPseudo: (v: string) => void;
+  pseudo: string; setPseudo: (v: string) => void; pseudoHint?: React.ReactNode;
   consent: boolean; setConsent: (v: boolean) => void;
   errors: SignupErrors;
   message: string | null;
@@ -183,7 +190,8 @@ const OnboardingAccount = (p: OnbAccountProps) => {
             </>
           )}
           <div className="mt-2.5 mb-3">
-            <FloatField label="Pseudo" value={p.pseudo} onChange={p.setPseudo} autoComplete="nickname" maxLength={60} error={p.errors.pseudo} />
+            <FloatField label="Pseudo" value={p.pseudo} onChange={p.setPseudo} autoComplete="nickname" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={60} error={p.errors.pseudo} />
+            {p.pseudoHint}
           </div>
           <div className="onb-consent">
             <button type="button" role="checkbox" aria-checked={p.consent} aria-label="J’accepte" className={`onb-box${p.consent ? ' on' : ''}`}
@@ -196,6 +204,7 @@ const OnboardingAccount = (p: OnbAccountProps) => {
           {p.errors.consent && <p role="alert" className="onb-warn">{p.errors.consent}</p>}
           <Notice message={p.message} />
           <button type="submit" className="btn-neon touch-target w-full px-4 mt-4" disabled={p.busy}>{p.busy ? 'Envoi…' : 'Continuer'}</button>
+          <p className="onb-hint mt-2 text-center">{TERMS_NOTE}</p>
         </form>
         {!finishing && (
           <button type="button" className="onb-under" onClick={() => p.actions.go('login')}>J’ai déjà un compte</button>
