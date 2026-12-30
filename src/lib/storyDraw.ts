@@ -130,6 +130,11 @@ function contentBlocks(ctx: Ctx, card: Exclude<StoryCard, { kind: 'neon' }>, o: 
   switch (card.kind) {
     case 'muscles':
       return [titleBlock(ctx, card.title), bodyBlock(ctx, card.muscles, o), statRow(ctx, card.stats)];
+    case 'cardio':
+      return [
+        { height: 230, draw: y => text(ctx, card.emoji, W / 2, y + 190, 400, 210, 'center') },
+        titleBlock(ctx, card.title), statRow(ctx, card.stats),
+      ];
     case 'seance': {
       const body = Object.values(card.muscles).some(n => (n ?? 0) > 0);
       const width = INNER - (body ? 210 : 0);

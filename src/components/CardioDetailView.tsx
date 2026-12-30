@@ -1,6 +1,6 @@
-import { ReactNode, useLayoutEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ScreenId } from '@/lib/screenMemory';
-import { ChevronDown, ChevronLeft, Pencil } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Pencil, Share2 } from 'lucide-react';
 import { AppData, CardioActivityType, CardioSession } from '@/lib/types';
 import { calculatePaceMinPerKm, cardioHasPace, compareCardioSession, formatCardioDistance, formatCardioDuration, formatPaceFor } from '@/lib/cardio';
 import { todayIso as localToday } from '@/lib/today';
@@ -9,6 +9,9 @@ import { describeFeeling, FeelingRecord, isWeakSession } from '@/lib/feeling';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { CARDIO_ACTIVITY_TYPES } from './WorkoutTab';
+import { ShareImages } from './ShareScreen';
+import { cardioStoryCards, type StoryCard } from '@/lib/storyCards';
+import { loadShareFonts } from '@/hooks/useSessionShare';
 import Collapse from './Collapse';
 import DurationWheels from './DurationWheels';
 import FeelingPicker from './FeelingPicker';
@@ -62,6 +65,8 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const editing = !!draft;
+  const [images, setImages] = useState<StoryCard[] | null>(null);
+  useEffect(() => { void loadShareFonts(); }, []);
   useScrollLock(editing);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [editing, cardio.id]);
 
@@ -109,11 +114,14 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
   return (
     <>
       <SwipeBackScreen className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" under={under} onClose={onClose}>
-        <div className="pj-nav">
-          <button onClick={onClose} className="pj-back" aria-label={`Retour, ${backLabel}`}><ChevronLeft size={22} strokeWidth={2.6} />{backLabel}</button>
+        <div className="pj-top">
+          <div className="pj-nav">
+            <button onClick={onClose} className="pj-back" aria-label={`Retour, ${backLabel}`}><ChevronLeft size={22} strokeWidth={2.6} />{backLabel}</button>
+            <button onClick={() => setImages(cardioStoryCards(cardio, data, localToday(), simple))} className="pj-share"><Share2 size={18} aria-hidden="true" />Partager en story</button>
+          </div>
+          <h1 className="pj-big">{nameOf(cardio)}</h1>
+          <p className="pj-sub">{dateLabel}</p>
         </div>
-        <h1 className="pj-big">{nameOf(cardio)}</h1>
-        <p className="pj-sub">{dateLabel}</p>
 
         <div className="pj-hero">
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-2">
@@ -155,6 +163,10 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
         {onAddAnother && <button onClick={onAddAnother} className="pj-btn btn-neon">Ajouter une autre séance ce jour</button>}
         {onDelete && <button onClick={() => setConfirmDelete(true)} className="pj-danger">Supprimer la séance</button>}
       </SwipeBackScreen>
+
+      {images && (
+        <ShareImages cards={images} female={data.gender === 'F'} accent="189 94% 55%" filename={`${nameOf(cardio)}-${cardio.date}.png`} label="Partager la séance" onClose={() => setImages(null)} />
+      )}
 
       {draft && (
         <SwipeBackScreen

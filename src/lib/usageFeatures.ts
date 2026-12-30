@@ -69,7 +69,7 @@ export function sessionFeatures(session: SessionLog, workoutTypes: WorkoutType[]
 
 /** Modèles d'image de l'écran Partager (détail de « share_image » et « copy_image »). */
 export const SHARE_LABELS: Record<string, string> = {
-  muscles: 'Muscles', seance: 'Séance', chiffres: 'Chiffres', record: 'Record', niveau: 'Record et niveau', semaine: 'Semaine', annee: 'Année', mois: '12 mois', neon: 'Néon',
+  muscles: 'Muscles', cardio: 'Cardio', seance: 'Séance', chiffres: 'Chiffres', record: 'Record', niveau: 'Record et niveau', semaine: 'Semaine', annee: 'Année', mois: '12 mois', neon: 'Néon',
 };
 const shareLabel = (name: string, detail: string | null) =>
   `${name === 'copy_image' ? 'Copie d’image' : 'Partage d’image'}${detail ? ` (${SHARE_LABELS[detail] ?? detail})` : ''}`;

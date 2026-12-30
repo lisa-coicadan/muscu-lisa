@@ -362,7 +362,7 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
           <ArrowLeft size={20} />
         </button>
         <button onClick={() => setSharingImage(true)} className="pj-share">
-          <Share2 size={19} aria-hidden="true" />Partager en story
+          <Share2 size={18} aria-hidden="true" />Partager en story
         </button>
       </div>
 

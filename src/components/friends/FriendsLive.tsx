@@ -150,7 +150,7 @@ const FriendsLive = ({ data, service: given, invented = true, sessionEdits, ...a
         notice={state === 'out' ? `Connecte-toi dans « ${where} » pour retrouver tes amis.` : 'Le partage ne répond pas. Réessaie plus tard.'} />
     );
   }
-  if (state === 'out') return <FriendsDemo {...accountProps} notice={`Essai : ces personnes sont inventées. Connecte-toi dans « ${where} » pour le vrai partage.`} />;
+  if (state === 'out') return <FriendsDemo {...accountProps} notice={account.meRoot ? `Pas de compte connecté : tes séances sont les vraies, tes amis sont inventés. Connecte-toi dans «\u00a0${where}\u00a0».` : `Essai : ces personnes sont inventées. Connecte-toi dans « ${where} » pour le vrai partage.`} />;
   if (state === 'error') return <FriendsDemo {...accountProps} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
   return (

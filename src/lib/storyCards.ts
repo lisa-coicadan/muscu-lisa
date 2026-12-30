@@ -1,8 +1,8 @@
 // Contenu des autocollants à coller sur une photo de story (PNG sans fond). Calculs purs :
 // le dessin est dans storyDraw.ts, l'écran dans ShareScreen.tsx.
 // Un modèle qui n'a rien à montrer n'est pas proposé (décision de Lisa du 29/12/2026).
-import { DEFAULT_APP_DATA, type AppData, type SessionLog, type SetLog } from './types';
-import { formatCardioDuration, formatSessionDuration } from './cardio';
+import { DEFAULT_APP_DATA, type AppData, type CardioSession, type SessionLog, type SetLog } from './types';
+import { calculatePaceMinPerKm, cardioHasPace, formatCardioDistance, formatCardioDuration, formatPaceFor, formatSessionDuration } from './cardio';
 import { formatLoad } from './formatLoad';
 import { muscleVolume, sessionMuscles, type Muscle } from './muscles';
 import { countSeries, sessionMethodOf } from './seriesCount';
@@ -18,6 +18,7 @@ export interface StoryRecord { name: string; label: string }
 
 export type StoryCard =
   | { kind: 'muscles'; name: string; title: string; muscles: MuscleSets; stats: Stat[] }
+  | { kind: 'cardio'; name: string; title: string; emoji: string; stats: Stat[] }
   | { kind: 'seance'; name: string; title: string; muscles: MuscleSets; lines: { count: string; name: string }[] }
   | { kind: 'chiffres'; name: string; stats: Stat[] }
   | { kind: 'record'; name: string; records: StoryRecord[] }
@@ -47,8 +48,6 @@ export function storyCards(input: StoryInput): StoryCard[] {
   const data: AppData = {
     ...DEFAULT_APP_DATA, sessions, workoutTypes: input.workoutTypes, muscleChoices: input.muscleChoices,
   };
-  // Un footing compte comme un jour d'entraînement.
-  const trained = [...sessions, ...(input.cardioSessions ?? [])].map(s => s.date);
 
   const muscles: MuscleSets = sessionMuscles(session, data);
   const duration: Stat = { label: 'Durée', value: formatSessionDuration(base.minutes) };
@@ -75,25 +74,51 @@ export function storyCards(input: StoryInput): StoryCard[] {
   });
   if (records.length) cards.push({ kind: 'record', name: records.length > 1 ? 'Records' : 'Record', records });
 
-  const week = Array.from({ length: 7 }, (_, i) => addDays(session.date, i - 6));
-  cards.push({
-    kind: 'semaine', name: 'Semaine',
-    muscles: muscleVolume(data, session.date, 7).sets,
-    days: week.map(d => ({
-      letter: 'DLMMJVS'[new Date(`${d}T00:00:00Z`).getUTCDay()],
-      done: trained.includes(d),
-    })),
-    // Même compte que l'année et l'objectif du mois : un long cardio de fin de séance compte aussi.
-    total: [...sessions.map(s => s.date), ...cardioGoalDates({ sessions, cardioSessions: input.cardioSessions })]
-      .filter(d => d >= week[0] && d <= week[6]).length,
-    current: session.date === input.today,
-  });
+  cards.push(weekCard({ ...data, cardioSessions: input.cardioSessions }, session.date, input.today));
 
   const year = Number(session.date.slice(0, 4));
   cards.push(yearCard(year, yearDays({ sessions, cardioSessions: input.cardioSessions }, year, input.today, input.simple)));
 
   if (input.neon) cards.push({ kind: 'neon', name: 'Néon', data: base });
   return cards;
+}
+
+/** Les 7 jours qui finissent par cette séance, muscu et cardio. */
+const weekCard = (data: AppData, date: string, today: string): Extract<StoryCard, { kind: 'semaine' }> => {
+  // Un footing compte comme un jour d'entraînement.
+  const trained = [...data.sessions, ...(data.cardioSessions ?? [])].map(s => s.date);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(date, i - 6));
+  return {
+    kind: 'semaine', name: 'Semaine',
+    muscles: muscleVolume(data, date, 7).sets,
+    days: week.map(d => ({
+      letter: 'DLMMJVS'[new Date(`${d}T00:00:00Z`).getUTCDay()],
+      done: trained.includes(d),
+    })),
+    // Même compte que l'année et l'objectif du mois : un long cardio de fin de séance compte aussi.
+    total: [...data.sessions.map(s => s.date), ...cardioGoalDates(data)].filter(d => d >= week[0] && d <= week[6]).length,
+    current: date === today,
+  };
+};
+
+const CARDIO_EMOJI: Partial<Record<CardioSession['activityType'], string>> = { 'Course à pied': '🏃', Natation: '🏊', Vélo: '🚴', Hyrox: '🔥' };
+
+/** Les images d'une séance de cardio : la séance, ses chiffres en grand, la semaine et l'année. Jamais la note. */
+export function cardioStoryCards(cardio: CardioSession, data: AppData, today: string, simple: boolean): StoryCard[] {
+  const pace = cardioHasPace(cardio.activityType) ? calculatePaceMinPerKm(cardio.durationMinutes, cardio.distanceKm) : null;
+  const title = cardio.activityType === 'Autre' ? cardio.customActivityLabel || 'Cardio' : cardio.activityType;
+  const stats: Stat[] = [
+    ...(cardio.distanceKm !== undefined ? [{ label: 'Distance', value: formatCardioDistance(cardio.distanceKm, cardio.activityType) }] : []),
+    { label: 'Durée', value: formatCardioDuration(cardio.durationMinutes) },
+    ...(pace !== null ? [{ label: 'Allure', value: formatPaceFor(pace, cardio.activityType) }] : []),
+  ];
+  const year = Number(cardio.date.slice(0, 4));
+  return [
+    { kind: 'cardio', name: 'Séance', title, emoji: CARDIO_EMOJI[cardio.activityType] ?? '💪', stats },
+    { kind: 'chiffres', name: 'Chiffres', stats },
+    weekCard(data, cardio.date, today),
+    yearCard(year, yearDays({ sessions: data.sessions, cardioSessions: data.cardioSessions }, year, today, simple)),
+  ];
 }
 
 /** L'image « Année », la même depuis une séance et depuis « Mon année ». */

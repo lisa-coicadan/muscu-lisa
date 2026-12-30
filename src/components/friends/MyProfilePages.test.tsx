@@ -115,3 +115,44 @@ describe('Réglages > Mon pseudo', () => {
     expect(field()).toHaveValue('raph');
   });
 });
+
+describe('Muscu DEV sans compte connecté', () => {
+  beforeEach(() => localStorage.clear());
+  const out = async (onUpdateSession = vi.fn()) => {
+    const service = { signedIn: async () => false, publish: async () => {}, load: async () => model, actions: {} } as unknown as SocialService;
+    await act(async () => { render(<FriendsLive data={data} service={service} meRoot withMe sessionEdits={{ onUpdateSession, onDeleteSession: vi.fn(), onUpdateCardioSession: vi.fn() }} myAvatar={{ onChange: vi.fn() }} account={() => null} />); });
+    return onUpdateSession;
+  };
+
+  it('mon profil montre mes vraies séances et mes vrais chiffres, modifiables, jamais l’exemple', async () => {
+    const onUpdateSession = await out();
+    expect(screen.getByText(/tes séances sont les vraies/)).toBeInTheDocument();
+    expect(sessions().getAllByRole('button')).toHaveLength(2);
+    expect(screen.getAllByText('5 km')).toHaveLength(2);
+    fireEvent.click(sessions().getByRole('button', { name: /Jambes/ }));
+    expect(screen.getByText('Squat')).toBeInTheDocument();
+    click('Modifier la séance');
+    fireEvent.click(screen.getByRole('button', { name: /^Enregistrer/ }));
+    expect(onUpdateSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+  });
+
+  it('plus de 30 séances : toutes y sont', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => ({ ...data.sessions[0], id: `x${i}` }));
+    const service = { signedIn: async () => false, actions: {} } as unknown as SocialService;
+    await act(async () => { render(<FriendsLive data={{ ...data, sessions: many }} service={service} meRoot withMe sessionEdits={{}} myAvatar={{ onChange: vi.fn() }} account={() => null} />); });
+    expect(sessions().getAllByRole('button', { name: /Jambes/ })).toHaveLength(45);
+  });
+});
+
+describe('cardio : partager en story', () => {
+  it('le bouton est en haut, sur la partie qui reste fixe, et ouvre les images', async () => {
+    localStorage.clear();
+    await open();
+    fireEvent.click(sessions().getByRole('button', { name: /Course/ }));
+    const share = screen.getByRole('button', { name: 'Partager en story' });
+    expect(share.closest('.pj-top')).toHaveTextContent('Course à pied');
+    fireEvent.click(share);
+    const dialog = screen.getByRole('dialog', { name: 'Partager la séance' });
+    for (const name of ['Séance', 'Chiffres', 'Semaine', 'Année']) expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+  });
+});

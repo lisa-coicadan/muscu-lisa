@@ -942,17 +942,19 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
       )}
 
+      <div className="pj-top">
       <div className="pj-nav">
         <button onClick={onClose} className="pj-back" aria-label={`Retour, ${backLabel}`}>
           <ChevronLeft size={22} strokeWidth={2.6} />{backLabel}
         </button>
         <div className="flex items-center">
-          <button onClick={() => setSharingImage(true)} className="pj-share" aria-label="Partager le récap"><Share2 size={19} aria-hidden="true" />Partager en story</button>
+          <button onClick={() => setSharingImage(true)} className="pj-share" aria-label="Partager le récap"><Share2 size={18} aria-hidden="true" />Partager en story</button>
         </div>
       </div>
 
       <h1 className="pj-big">{session.workoutTypeName}{session.isDeload && !simple && <DeloadBadge className="ml-2" />}</h1>
       <p className="pj-sub">{sessionDate}{programName ? ` · ${programName}` : ''}</p>
+      </div>
 
       <div className="pj-hero">
         <div className="pj-hero-g">

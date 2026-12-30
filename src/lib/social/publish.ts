@@ -141,11 +141,11 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
 }
 
 /** Les séances à publier : les plus récentes, muscu et cardio. */
-export function buildPosts(data: AppData): { id: string; post_date: string; data: PostData }[] {
+export function buildPosts(data: AppData, limit = PUBLISHED_SESSIONS): { id: string; post_date: string; data: PostData }[] {
   data = withoutGarmin(data);
-  const muscu = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
+  const muscu = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit)
     .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data) }));
-  const cardio = [...(data.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
+  const cardio = [...(data.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit)
     .map((c) => ({
       id: c.id,
       post_date: c.date,

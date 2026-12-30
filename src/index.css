@@ -437,7 +437,13 @@
 .pj-back { display: flex; align-items: center; gap: 2px; color: hsl(var(--accent-blue)); font-weight: 600; font-size: 16px; min-height: 44px; padding: 0 8px 0 0; }
 .pj-txtb { color: hsl(var(--accent-blue)); font-weight: 600; font-size: 16px; min-height: 44px; padding: 0 10px; }
 .pj-ico { width: 44px; height: 44px; display: grid; place-items: center; color: hsl(var(--accent-blue)); border-radius: 12px; }
-.pj-share { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 999px; background: hsl(var(--accent-blue) / 0.16); color: hsl(var(--accent-blue)); font-weight: 700; font-size: 16px; white-space: nowrap; }
+.pj-share { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; background: hsl(var(--accent-blue) / 0.16); position: relative; color: hsl(var(--accent-blue)); font-weight: 700; font-size: 16px; white-space: nowrap; }
+/* Bouton plus fin à l'œil, mais toujours 44 px sous le doigt. */
+.pj-share::after { content: ''; position: absolute; inset: -4px 0; }
+/* Retour, partage, titre et date : restent en haut quand la séance défile. */
+.pj-top { position: sticky; top: 0; z-index: 5; margin: calc(-1 * var(--pj-safe)) -16px 0; padding: var(--pj-safe) 16px 10px; background: hsl(var(--background)); --pj-safe: max(3rem, calc(env(safe-area-inset-top, 0px) + 2rem)); }
+.app-shell:has(.pj-top) { overflow-x: clip; }
+body:has([data-demo-bar]) .pj-top { position: static; }
 .pj-big { font-size: 30px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; color: hsl(var(--foreground)); }
 .pj-sub { color: hsl(var(--muted-foreground)); font-size: 13px; margin-top: 4px; }
 .pj-sec { font-size: 13px; color: hsl(var(--muted-foreground)); font-weight: 600; margin: 22px 4px 8px; text-transform: uppercase; letter-spacing: 0.04em; }

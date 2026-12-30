@@ -1,6 +1,8 @@
 // Personnes et séances INVENTÉES, gardées en mémoire : pour essayer les écrans sans compte.
 import { useMemo, useState } from 'react';
 import type { Kind } from '@/lib/friends';
+import type { AppData } from '@/lib/types';
+import { buildPosts, buildStats } from '@/lib/social/publish';
 import { periodRange, type Person, type Pin, type Post, type PostData, type Relation, type SocialActions, type SocialModel, type Stats } from '@/lib/social/model';
 
 export const DEMO_PINS: Pin[] = [
@@ -116,11 +118,14 @@ function initial(now: Date): SocialModel {
   };
 }
 
-export function useDemoSocial(): { model: SocialModel; actions: SocialActions } {
-  const [model, setModel] = useState(() => initial(new Date()));
+/** `data` : mes vraies séances et mes vrais chiffres. Seuls les amis sont inventés, jamais mon profil. */
+export function useDemoSocial(data?: AppData, pins?: string[]): { model: SocialModel; actions: SocialActions } {
+  const [invented, setModel] = useState(() => initial(new Date()));
   const actions = useMemo<SocialActions>(() => {
     const relation = (id: string, to: Relation) => setModel((m) => ({ ...m, people: m.people.map((p) => (p.id === id ? { ...p, relation: to } : p)) }));
-    const change = (post: Post, fn: (p: Post) => Post) => setModel((m) => ({ ...m, posts: m.posts.map((p) => (p.id === post.id && p.userId === post.userId ? fn(p) : p)) }));
+    const same = (a: Post, b: Post) => a.id === b.id && a.userId === b.userId;
+    // Une de mes vraies séances n'est pas dans l'exemple : elle y entre au premier j'aime ou commentaire.
+    const change = (post: Post, fn: (p: Post) => Post) => setModel((m) => ({ ...m, posts: m.posts.some((p) => same(p, post)) ? m.posts.map((p) => (same(p, post) ? fn(p) : p)) : [...m.posts, fn(post)] }));
     return {
       async ask(id) { relation(id, 'sent'); },
       async accept(id) { relation(id, 'friend'); },
@@ -145,5 +150,21 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async friendsOf(id) { return ['Moi', 'Raph', 'Léa', 'Alice', 'Jessica', 'Basile'].filter((n) => n !== id); },
     };
   }, []);
+  const mine = useMemo(() => data && {
+    stats: buildStats(data, pins),
+    posts: buildPosts(data, Infinity).map((p): Post => ({ userId: 'Moi', id: p.id, date: p.post_date, data: p.data, likedBy: [], comments: [] })),
+  }, [data, pins]);
+  const model = useMemo<SocialModel>(() => {
+    if (!mine) return invented;
+    const touched = new Map(invented.posts.filter((p) => p.userId === 'Moi').map((p) => [p.id, p]));
+    return {
+      ...invented,
+      people: invented.people.map((p) => (p.relation === 'me' ? { ...p, stats: mine.stats } : p)),
+      posts: [
+        ...invented.posts.filter((p) => p.userId !== 'Moi'),
+        ...mine.posts.map((p) => ({ ...p, likedBy: touched.get(p.id)?.likedBy ?? [], comments: touched.get(p.id)?.comments ?? [] })),
+      ].sort((a, b) => b.date.localeCompare(a.date)),
+    };
+  }, [invented, mine]);
   return { model, actions };
 }

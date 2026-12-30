@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { monthsCard, storyCards, yearCell, type StoryCard, type StoryInput } from './storyCards';
-import type { SessionLog, SetLog } from './types';
+import { cardioStoryCards, monthsCard, storyCards, yearCell, type StoryCard, type StoryInput } from './storyCards';
+import { DEFAULT_APP_DATA, type CardioSession, type SessionLog, type SetLog } from './types';
 
 const set = (exerciseName: string, weight: number, extra: Partial<SetLog> = {}): SetLog =>
   ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 5, weight, completed: true, ...extra });
@@ -106,5 +106,25 @@ describe('yearCell', () => {
     expect(yearCell('2026-01-05')).toEqual({ col: 1, row: 0 }); // lundi
     expect(yearCell('2026-12-31')).toEqual({ col: 52, row: 3 });
     expect(yearCell('2028-12-31').col).toBeLessThanOrEqual(53);
+  });
+});
+
+describe('cardioStoryCards : une séance de cardio', () => {
+  const run = { id: 'c', date: '2026-12-28', activityType: 'Course à pied', durationMinutes: 30, distanceKm: 6, notes: 'note privée' } as CardioSession;
+  const list = (c: CardioSession) => cardioStoryCards(c, { ...DEFAULT_APP_DATA, sessions: [before], cardioSessions: [c] }, '2026-12-28', false);
+
+  it('la séance, ses chiffres, la semaine et l’année, sans la note', () => {
+    expect(list(run).map(c => c.kind)).toEqual(['cardio', 'chiffres', 'semaine', 'annee']);
+    expect(pick(list(run), 'chiffres')!.stats.map(s => s.label)).toEqual(['Distance', 'Durée', 'Allure']);
+    expect(pick(list(run), 'chiffres')!.stats[2].value).toContain('5');
+    expect(JSON.stringify(list(run))).not.toContain('note privée');
+  });
+  it('compte la muscu et le cardio de la semaine', () => {
+    expect(pick(list({ ...run, date: '2026-12-27' }), 'semaine')).toMatchObject({ total: 2, current: false });
+  });
+  it('sans distance : seulement la durée ; « Autre » garde son nom', () => {
+    const other = list({ ...run, activityType: 'Autre', customActivityLabel: 'Danse', distanceKm: undefined } as CardioSession);
+    expect(pick(other, 'cardio')).toMatchObject({ title: 'Danse' });
+    expect(pick(other, 'cardio')!.stats.map(s => s.label)).toEqual(['Durée']);
   });
 });
