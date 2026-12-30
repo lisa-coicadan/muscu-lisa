@@ -122,6 +122,16 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
             </p>
           )}
         </div>
+        {cardio.source === 'garmin' && <p className="pj-sub" style={{ margin: '10px 0' }}>Course de ta montre Garmin, visible par toi seule</p>}
+        {!!cardio.avgHr && (
+          <div className="pj-info">
+            <span className="text-muted-foreground">Fréquence cardiaque</span>
+            <div className="text-right">
+              <b className="text-foreground">{cardio.avgHr} bpm</b>
+              <div className="mt-0.5 text-xs text-muted-foreground whitespace-nowrap">en moyenne{cardio.maxHr ? ` · ${cardio.maxHr} au maximum` : ''}</div>
+            </div>
+          </div>
+        )}
 
         {(feeling || cardio.notes || (sharing && cardio.friendCaption)) && <div className="pj-sec">Pour finir</div>}
         {feeling && (
