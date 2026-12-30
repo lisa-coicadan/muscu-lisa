@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toRuns } from '../../supabase/functions/garmin/logic';
 import { addGarminRuns, withoutGarmin, type GarminRun } from './garmin';
-import { availablePins, buildPosts, buildStats } from './social/publish';
+import { buildPosts, buildStats } from './social/publish';
 import { DEFAULT_APP_DATA, type AppData, type CardioSession, type SessionLog } from './types';
 
 const TODAY = '2026-12-30';
@@ -70,6 +70,5 @@ it('rien de la montre ne part chez les amis, le reste oui', () => {
   expect(ids(all)).toHaveLength(2);
   expect(withoutGarmin(all).cardioSessions).toEqual(mine.cardioSessions);
   expect(buildPosts(all)).toEqual(buildPosts(mine));
-  expect(buildStats(all, undefined, undefined, TODAY)).toEqual(buildStats(mine, undefined, undefined, TODAY));
-  expect(availablePins(all, TODAY)).toEqual(availablePins(mine, TODAY));
+  expect(buildStats(all, undefined, TODAY)).toEqual(buildStats(mine, undefined, TODAY));
 });

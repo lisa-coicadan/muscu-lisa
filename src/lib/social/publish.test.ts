@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SessionLog, type SetLog } from '@/lib/types';
-import { availablePins, buildPosts, buildStats, sessionPost, setLines } from './publish';
+import { buildPosts, buildStats, sessionPost, setLines } from './publish';
 import { daysSinceLast, periodEntries, periodRange, periodsBack, type SocialModel } from './model';
 
 const set = (o: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'e', exerciseName: 'Squat', setNumber: 1, reps: 5, weight: 100, completed: true, ...o });
@@ -67,7 +67,7 @@ describe('ce qui est publié aux amis', () => {
   });
 });
 
-describe('légende et les 12 épingles', () => {
+describe('légende', () => {
   const run = { id: 'c', date: '2026-12-09', activityType: 'Course à pied' as const, durationMinutes: 26, distanceKm: 5 };
   const full: AppData = {
     ...data, weeklyGoal: 1, programs: [{ id: 'p', name: 'Full body', startedAt: '2026-11-30' }], activeProgramId: 'p', cardioSessions: [run],
@@ -76,58 +76,6 @@ describe('légende et les 12 épingles', () => {
       ...data.sessions,
     ],
   };
-
-  it('les 12 épingles sont calculées', () => {
-    const pins = availablePins(full, '2026-12-10');
-    expect(pins).toHaveLength(12);
-    expect(Object.fromEntries(pins.map((p) => [p[0], p[1]]))).toMatchObject({
-      'Semaines d’objectif d’affilée': '2 semaines', 'Total SBD': '290 kg', 'Progression sur 3 mois': 'Squat · +20 kg',
-      'Meilleure allure': '5:12 / km sur 5 km', 'Programme en cours': 'Full body · semaine 2',
-    });
-  });
-
-  it('exercice favori : les 30 derniers jours seulement, aujourd’hui compris', () => {
-    const bench = (id: string, date: string) => session(id, date, [set({ exerciseName: 'Développé couché', weight: 60 })]);
-    const squat = (id: string, date: string) => session(id, date, [set()]);
-    const favorite = (sessions: SessionLog[]) => availablePins({ ...data, sessions }, '2026-12-30').find((p) => p[0] === 'Exercice favori')?.[1];
-    const old = ['01', '02', '03'].map((d) => squat(`o${d}`, `2026-11-${d}`));
-    expect(favorite([...old, bench('a', '2026-12-01'), bench('b', '2026-12-30')])).toBe('Développé couché · 2 fois en 30 jours');
-    // Le 30 novembre est le 31e jour : plus compté.
-    expect(favorite([squat('x', '2026-11-30')])).toBeUndefined();
-  });
-
-  it('distances des épingles avec une virgule (« 10,4 km »), jamais un point ni un arrondi à l’unité', () => {
-    const long: AppData = { ...full, cardioSessions: [{ ...run, distanceKm: 10.4, durationMinutes: 55 }] };
-    const pins = Object.fromEntries(availablePins(long, '2026-12-10').map((p) => [p[0], p[1]]));
-    expect(pins['Plus longue sortie']).toBe('Course à pied · 10,4 km');
-    expect(pins['Distance ce mois-ci']).toBe('10,4 km');
-  });
-
-  it('meilleur 1RM et charge la plus lourde : seulement les exercices en Force (mode Complet), sinon tous', () => {
-    const mixed: AppData = { ...full, sessions: [session('9', '2026-12-09', [set({ exerciseName: 'Leg press', weight: 300 }), set({ exerciseName: 'Squat', weight: 100 })])] };
-    const value = (d: AppData, title: string) => availablePins(d, '2026-12-10').find((p) => p[0] === title)?.[1];
-    expect(value({ ...mixed, forceExercises: ['Squat'] }, 'Charge la plus lourde')).toBe('Squat · 100 kg');
-    expect(value({ ...mixed, forceExercises: ['Squat'] }, 'Meilleur 1RM estimé')).toMatch(/^Squat/);
-    expect(value({ ...mixed, forceExercises: [] }, 'Charge la plus lourde')).toBe('Leg press · 300 kg');
-    expect(value({ ...mixed, forceExercises: ['Squat'], experienceMode: 'simple' }, 'Charge la plus lourde')).toBe('Leg press · 300 kg');
-  });
-
-  it('meilleur 1RM : un exercice assisté s’affiche en négatif, avec l’aide la plus faible, et jamais devant une vraie charge', () => {
-    const value = (sets: SetLog[], more: Partial<AppData> = {}) =>
-      availablePins({ ...data, forceExercises: [], ...more, sessions: [session('9', '2026-12-09', sets)] }, '2026-12-10').find((p) => p[0] === 'Meilleur 1RM estimé')?.[1];
-    const dips = (weight: number, o: Partial<SetLog> = {}) => set({ exerciseName: 'dips assistée', reps: 12, weight, ...o });
-    // Aide saisie en positif, ou en négatif avec le bouton « − » : même lecture.
-    expect(value([dips(35), dips(20), dips(10, { failed: true })])).toBe('dips assistée · -20 kg');
-    expect(value([dips(-35, { exerciseName: 'Dips' }), dips(-12.5, { exerciseName: 'Dips' })])).toBe('Dips · -12,5 kg');
-    expect(value([dips(30, { exerciseName: 'Tractions', equipment: 'elastique' })])).toBe('Tractions · -30 kg');
-    expect(value([dips(35), set({ exerciseName: 'Curl biceps', weight: 10, reps: 1 })])).toBe('Curl biceps · 10 kg');
-    expect(value([dips(35), set()], { forceExercises: ['Dips lestés'] })).toBe('dips assistée · -35 kg');
-    // Déjà réussi sans aide : pas d'épingle « assistée ».
-    expect(value([dips(-20, { exerciseName: 'Dips' }), dips(0, { exerciseName: 'Dips' })])).toBeUndefined();
-    // Lesté, et élastique qui durcit des pompes : inchangés, toujours en positif.
-    expect(value([dips(20, { exerciseName: 'Dips lestés', reps: 1 })])).toBe('Dips lestés · 20 kg');
-    expect(value([dips(15, { exerciseName: 'Pompes lestées', equipment: 'elastique', reps: 1 })])).toBe('Pompes lestées · 15 kg');
-  });
 
   it('la légende part avec la séance, pas la note', () => {
     const one: AppData = { ...full, sessions: [{ ...full.sessions[2], notes: 'secret', friendCaption: ' Enfin ! ' }] };
@@ -212,12 +160,12 @@ describe('séances prévues partagées', () => {
   ] as unknown as AppData['plannedSessions'] };
 
   it('seulement le jour, et muscu ou cardio : jamais le nom ni une note', () => {
-    const shared = buildStats(planned, undefined, undefined, '2026-12-09').planned!;
+    const shared = buildStats(planned, undefined, '2026-12-09').planned!;
     expect(shared.map((p) => p.d)).toEqual(['2026-12-10', '2026-12-11']);
     expect(shared.map((p) => p.k)).toEqual(['m', 'c']);
     expect(JSON.stringify(shared)).not.toMatch(/secret|Jambes|"w"|12[^-]*km|distance/);
   });
   it('réglage « masquer » : rien ne part', () => {
-    expect(JSON.stringify(buildStats({ ...planned, hidePlanned: true }, undefined, undefined, '2026-12-09'))).not.toMatch(/planned|2026-12-10/);
+    expect(JSON.stringify(buildStats({ ...planned, hidePlanned: true }, undefined, '2026-12-09'))).not.toMatch(/planned|2026-12-10/);
   });
 });

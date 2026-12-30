@@ -24,7 +24,7 @@ const model: SocialModel = {
 const setup = (more: Partial<SocialActions> = {}) => {
   const ok = () => vi.fn(async () => {});
   const actions = { ask: ok(), accept: ok(), remove: ok(), like: ok(), comment: ok(), motivate: ok(), askProgram: ok(), cheer: ok(), uncheer: ok(), bell: ok(), compare: vi.fn(async () => ({ Squat: 40, 'Hip thrust Barre': 95 })), friendsOf: async () => [], ...more } as SocialActions;
-  render(<FriendsScreens model={model} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} bells />);
+  render(<FriendsScreens model={model} actions={actions} bells />);
   return actions;
 };
 const openSam = () => {
@@ -45,7 +45,7 @@ describe('bouton « + »', () => {
       return q === 'zzz' ? [] : [none('max', 'Max'), none('rob', 'Robin'), none('sam', 'Sam'), none('zoe', 'Zoé')];
     });
     const actions = { ask: ok(), accept: ok(), remove: ok(), search, friendsOf: async () => [] } as unknown as SocialActions;
-    render(<FriendsScreens model={{ ...model, people }} actions={actions} pinChoices={[]} pins={[]} onPins={() => {}} withMe />);
+    render(<FriendsScreens model={{ ...model, people }} actions={actions} withMe />);
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter des amis' }));
     return { actions, page: screen.getByRole('heading', { name: 'Ajouter des amis' }).parentElement!.parentElement as HTMLElement };
   };

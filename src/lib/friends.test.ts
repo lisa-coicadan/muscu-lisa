@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { groupTotals, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type PeriodEntry } from './friends';
+import { groupTotals, myChallenge, needsMotivation, postAge, rank, timeAgo, type PeriodEntry } from './friends';
 
 const week: PeriodEntry[] = [
   { name: 'Lou', done: [], muscuGoal: 2, cardioGoal: 1 },
@@ -57,11 +57,6 @@ describe('petites règles de l’onglet Amis', () => {
   it('« Motiver » après plus de 7 jours seulement', () => {
     expect(needsMotivation(7)).toBe(false);
     expect(needsMotivation(8)).toBe(true);
-  });
-
-  it('jamais plus de 3 épingles', () => {
-    expect(togglePin([0, 1, 2], 5)).toEqual([0, 1, 2]);
-    expect(togglePin([0, 1, 2], 1)).toEqual([0, 2]);
   });
 });
 

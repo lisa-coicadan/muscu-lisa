@@ -4,12 +4,11 @@ import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
 import { friendsEnabled } from '@/lib/friendsLaunch';
 import { createAutoPublish } from '@/lib/social/autoPublish';
-import { readPins } from '@/lib/social/pinChoice';
 import { createSocialService } from '@/lib/social/service';
 
 const PENDING_KEY = 'friends-publish-pending';
-/** À augmenter quand le profil envoyé aux amis gagne une rubrique : chaque app le renvoie alors une fois, dès l'ouverture. */
-const PROFILE_FORMAT = '8';
+/** À augmenter quand le profil envoyé aux amis change de rubriques : chaque app le renvoie alors une fois, dès l'ouverture. */
+const PROFILE_FORMAT = '9';
 const FORMAT_KEY = 'friends-profile-format';
 
 /** Séance validée, corrigée ou supprimée : mes amis le voient tout de suite. Sans compte ou en démo : rien.
@@ -21,7 +20,7 @@ export function useAutoPublish(data: AppData, isDemoMode: boolean) {
       getService: () => {
         if (!friendsEnabled() || !cloudAccountsAvailable() || !hasStoredAccountSession()) return null;
         const s = createSocialService(() => getSupabase());
-        return { signedIn: s.signedIn, publish: (d, removed) => s.publish(d, d.profilePins ?? readPins(), removed) };
+        return { signedIn: s.signedIn, publish: (d, removed) => s.publish(d, removed) };
       },
       readPending: () => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as string[] | null; } catch { return null; } },
       writePending: (removed) => { try { if (removed) localStorage.setItem(PENDING_KEY, JSON.stringify(removed)); else localStorage.removeItem(PENDING_KEY); } catch { /* stockage plein */ } },

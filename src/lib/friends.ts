@@ -126,7 +126,3 @@ export const lastActivityLabel = (days: number) =>
 
 /** Au-delà d'une semaine sans séance, le bouton « Motiver » apparaît. */
 export const needsMotivation = (days: number) => days > 7;
-
-export const MAX_PINS = 3;
-export const togglePin = (pins: number[], i: number) =>
-  pins.includes(i) ? pins.filter((p) => p !== i) : pins.length < MAX_PINS ? [...pins, i] : pins;

@@ -42,7 +42,6 @@ export interface PostData {
   muscles?: Record<string, number>;
   female?: boolean;
 }
-export type Pin = [title: string, value: string, record?: boolean];
 /** Un exercice du programme. `superset` : même numéro pour les deux exercices, toujours voisins. */
 export interface ProgramExercise { name: string; plan: string; method?: string; dropset?: boolean; equipment?: string; unilateral?: boolean; superset?: number }
 /** Programme en cours, sans aucune charge. */
@@ -65,7 +64,8 @@ export interface Stats {
   done: { d: string; k: Kind; t?: number; /** Activité (Vélo, Tapis…), pour l'icône du cardio. */ a?: string }[];
   /** Séances prévues à partir d'aujourd'hui : le jour et le type seulement. Absent si la personne les masque. */
   planned?: { d: string; k: Kind; a?: string }[];
-  pins: Pin[];
+  /** Retirées le 31/12/2026. Toujours envoyé, vide : une app pas encore à jour lit cette liste. */
+  pins: unknown[];
   program?: FriendProgram;
   /** Séries par muscle sur 30 jours, et le sexe du corps dessiné. */
   muscles?: Record<string, number>;

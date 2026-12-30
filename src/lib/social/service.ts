@@ -73,19 +73,19 @@ export function createSocialService(getClient: () => Promise<Client>) {
    * Met à jour ce que mes amis voient : publie les séances récentes, retire celles que j'ai effacées (`removed`),
    * et seulement celles-là : un autre téléphone a pu publier une séance que celui-ci ne connaît pas.
    */
-  function publish(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
-    const mine = lastPublish.then(() => withTimeout(publishNow(data, pins, removed)));
+  function publish(data: AppData, removed?: string[]): Promise<void> {
+    const mine = lastPublish.then(() => withTimeout(publishNow(data, removed)));
     lastPublish = mine.catch(() => {});
     return mine;
   }
-  async function publishNow(data: AppData, pins?: string[], removed?: string[]): Promise<void> {
+  async function publishNow(data: AppData, removed?: string[]): Promise<void> {
     const { c, id } = await mine();
     const created = (await c.auth.getSession()).data.session?.user.created_at;
     let posts = buildPosts(data);
     // Un téléphone vide (réinstallation) ne doit rien effacer ni écraser de ce qui est déjà publié.
     must(await c.from('friend_stats').upsert({ user_id: id, data: buildStats(
       // Sans séance, la ligne n'est écrite qu'une fois : des séances prévues y resteraient, même masquées ensuite.
-      posts.length ? data : { ...data, plannedSessions: [] }, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
+      posts.length ? data : { ...data, plannedSessions: [] }, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     // Calculé avec mon poids : une table à part, que moi seule peux lire. Un échec ici ne bloque pas le partage.
     await c.from('friend_strength').upsert({ user_id: id, data: { ...versioned(strengthOf(data).scores), ...weightClass(resolveBodyWeightAtDate(data.bodyWeightLogs, todayIso())) } }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));

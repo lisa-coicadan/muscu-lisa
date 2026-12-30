@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import BodyMap from '@/components/stats/BodyMap';
 import { postAge } from '@/lib/friends';
 import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
-import type { FriendProgram, FriendRecord, Lift, Pin, Post, ProgramExercise, ProgramNote } from '@/lib/social/model';
+import type { FriendProgram, FriendRecord, Lift, Post, ProgramExercise, ProgramNote } from '@/lib/social/model';
 import { byMonth, shortLine } from '@/lib/social/board';
 import { BTN_GREY, CARD as card, SessionTile, TILE } from './FriendCards';
 import { CLASS_KEY, duel, WEIGHT_KEY, type DuelRow, type Side } from '@/lib/social/profile';
@@ -25,18 +25,6 @@ export const Records = ({ records, cheered, onCheer }: { records: FriendRecord[]
           <button type="button" aria-pressed={cheered(r)} aria-label={`Féliciter pour ${r.name}`} onClick={() => onCheer(r)}
             className={`min-h-11 shrink-0 rounded-[14px] px-3.5 text-sm font-semibold transition-transform active:scale-[0.97] ${cheered(r) ? 'bg-success/15 text-success' : 'bg-[#26262d] text-foreground'}`}>{cheered(r) ? '✓ Félicité' : 'Féliciter'}</button>
         )}
-      </div>
-    ))}
-  </div>
-);
-
-/** Une ligne par épingle : ce qui est mesuré en petit, la valeur dessous, tout aligné à gauche. */
-export const PinList = ({ pins }: { pins: Pin[] }) => (
-  <div className={`${card} divide-y divide-[#26262f] px-4`}>
-    {pins.map(([title, value, record]) => (
-      <div key={title} className="py-2.5">
-        <span className={`block ${small}`}>{title}</span>
-        <b className={`block text-[15px] ${record ? 'text-success' : 'text-foreground'}`}>{value}</b>
       </div>
     ))}
   </div>

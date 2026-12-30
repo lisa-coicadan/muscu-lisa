@@ -76,15 +76,15 @@ describe('réception en direct', () => {
 describe('publier', () => {
   it('retire seulement les séances données, même quand il n’en reste aucune sur le téléphone', async () => {
     const f = fakeClient();
-    await createSocialService(async () => f.client).publish(DEFAULT_APP_DATA, [], ['s1']);
+    await createSocialService(async () => f.client).publish(DEFAULT_APP_DATA, ['s1']);
     expect(f.deleted).toEqual([['s1']]);
   });
 
   it('deux publications à la suite : la seconde attend la première', async () => {
     const f = fakeClient();
     let release = () => {};
-    const first = createSocialService(() => new Promise((r) => { release = () => r(f.client); })).publish(DEFAULT_APP_DATA, [], ['ancien']);
-    const second = createSocialService(async () => f.client).publish(DEFAULT_APP_DATA, [], ['récent']);
+    const first = createSocialService(() => new Promise((r) => { release = () => r(f.client); })).publish(DEFAULT_APP_DATA, ['ancien']);
+    const second = createSocialService(async () => f.client).publish(DEFAULT_APP_DATA, ['récent']);
     await settle();
     expect(f.deleted).toEqual([]);
     release(); await first; await second;

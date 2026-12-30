@@ -3,8 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppData } from '@/lib/types';
 import { cloudAccountsAvailable, getSupabase } from '@/lib/cloudSync/client';
 import { hasStoredAccountSession } from '@/lib/cloudSync/sharedService';
-import { readPins, writePins } from '@/lib/social/pinChoice';
-import { availablePins } from '@/lib/social/publish';
 import { enablePush, pushState, type PushState } from '@/lib/social/push';
 import { withTimeout } from '@/lib/social/withTimeout';
 import { createSocialService, type SocialService } from '@/lib/social/service';
@@ -52,8 +50,6 @@ const FriendsLive = ({ data, service: given, invented = true, sessionEdits, ...a
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
   const [state, setState] = useState<'loading' | 'ready' | 'out' | 'error'>(service ? 'loading' : 'out');
-  const [phonePins, setPhonePins] = useState(readPins);
-  const pins = data.profilePins ?? phonePins;
   const [push, setPush] = useState<PushState>();
   useEffect(() => {
     if (state !== 'ready' || !service?.client) return;
@@ -119,11 +115,11 @@ const FriendsLive = ({ data, service: given, invented = true, sessionEdits, ...a
       // L'envoi de mes séances ne retarde plus l'affichage.
       // Ne retire rien : une séance inconnue ici vient peut-être d'un autre appareil. Les suppressions passent
       // par useAutoPublish, une par une.
-      await service.publish(dataRef.current, pins);
+      await service.publish(dataRef.current);
       if (live) await refresh();
     })().catch(() => { if (live && !readCache()) setState('error'); });
     return () => { live = false; };
-  }, [service, refresh, pins, data.sessions, data.cardioSessions, data.profileIcon, data.profileColor, data.plannedSessions, data.hidePlanned]);
+  }, [service, refresh, data.sessions, data.cardioSessions, data.profileIcon, data.profileColor, data.plannedSessions, data.hidePlanned]);
 
   const actions = useMemo<SocialActions | null>(() => {
     if (!service) return null;
@@ -146,7 +142,7 @@ const FriendsLive = ({ data, service: given, invented = true, sessionEdits, ...a
 
   if (!invented && (state === 'out' || state === 'error')) {
     return (
-      <FriendsScreens model={EMPTY} actions={NO_ACTIONS} pinChoices={[]} pins={[]} onPins={() => {}} {...accountProps}
+      <FriendsScreens model={EMPTY} actions={NO_ACTIONS} {...accountProps}
         notice={state === 'out' ? `Connecte-toi dans « ${where} » pour retrouver tes amis.` : 'Le partage ne répond pas. Réessaie plus tard.'} />
     );
   }
@@ -154,9 +150,8 @@ const FriendsLive = ({ data, service: given, invented = true, sessionEdits, ...a
   if (state === 'error') return <FriendsDemo {...accountProps} notice="Le vrai partage ne répond pas : voici des personnes inventées." />;
   if (!model || !actions) return <p className="px-4 pt-screen text-center text-sm text-muted-foreground">Chargement…</p>;
   return (
-    <FriendsScreens model={model} actions={actions} pinChoices={availablePins(data)} pins={pins} {...accountProps} bells
-      push={push && { state: push, enable: async () => setPush(await enablePush(() => service!.client())) }}
-      onPins={(next) => { writePins(next); setPhonePins(next); account.myAvatar?.onChange({ profilePins: next }); }} />
+    <FriendsScreens model={model} actions={actions} {...accountProps} bells
+      push={push && { state: push, enable: async () => setPush(await enablePush(() => service!.client())) }} />
   );
 };
 

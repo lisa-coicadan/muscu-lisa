@@ -7,7 +7,7 @@ import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { formatKm } from '@/lib/cardio';
 import { flushSync } from 'react-dom';
 import { MutableRefObject, ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Weight, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Send, Share, Star, Trophy, UserPlus, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
+import { ArrowLeft, Weight, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Send, Share, Star, Trophy, UserPlus, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import ExerciseHistory from '@/components/ExerciseHistory';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import { LevelSources, MyLevels, OtherRecords, RecordBig, ShareRecord } from './MyLevels';
@@ -20,7 +20,7 @@ import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
-import { Duel, FriendSessions, MonthBody, PinList, ProgramSessions, ProgramTalk, Records } from './FriendProfileParts';
+import { Duel, FriendSessions, MonthBody, ProgramSessions, ProgramTalk, Records } from './FriendProfileParts';
 import {
   Accept, BTN_GREY, BTN_PINK, Bubble, CARD, MonthRace, Nudge, PostFacts, ReplyForm, SQUARE, SessionPanel, TILE, Tip, Together, WeekBoard, placeColor, type BoardRow,
 } from './FriendCards';
@@ -32,16 +32,16 @@ import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
 import type { AppData, CardioSession, SessionLog } from '@/lib/types';
 import { rememberScreen, type ScreenId } from '@/lib/screenMemory';
 import {
-  groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
+  groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, type Ranked,
 } from '@/lib/friends';
 import { NOTIF_KINDS, readNotifPrefs, writeNotifPref, type NotifKind } from '@/lib/social/notifPrefs';
 import { withTimeout } from '@/lib/social/withTimeout';
-import { TOO_MANY, daysSinceLast, monthProgress, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type FriendRecord, type Person, type Pin, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
+import { TOO_MANY, daysSinceLast, monthProgress, notifications, type Comment, periodEntries, periodRange, periodsBack, type Period, type Note, type FriendRecord, type Person, type Post, type PostExercise, type SocialActions, type SocialModel } from '@/lib/social/model';
 
 type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
   | { name: 'program'; who: string } | { name: 'duel'; who: string }
-  | { name: 'add' } | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
+  | { name: 'add' } | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' }
   | { name: 'account' } | { name: 'notifs' } | { name: 'record'; record: string } | { name: 'exercise'; exercise: string }
   | { name: 'mine'; post: string } | { name: 'pseudo' };
 
@@ -199,10 +199,6 @@ export interface SessionEdits {
 export interface FriendsScreensProps {
   model: SocialModel;
   actions: SocialActions;
-  /** Titres des épingles proposées (avec leur valeur) et celles que j'ai choisies. */
-  pinChoices: Pin[];
-  pins: string[];
-  onPins: (pins: string[]) => void;
   notice?: string;
   /** Réglage des notifications par ami. */
   bells?: boolean;
@@ -241,7 +237,7 @@ export interface FriendsScreensProps {
   planned?: { hidden: boolean; onChange: (hidden: boolean) => void };
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, bodyweight, boost, onSpecify, planned, mine: own }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, bodyweight, boost, onSpecify, planned, mine: own }: FriendsScreensProps) => {
   const ownData = meRoot ? own?.data : undefined;
   const levels = useMemo(() => (ownData ? myLevels(ownData) : []), [ownData]);
   const [sharedRecord, setSharedRecord] = useState<MyRecord | null>(null);
@@ -727,11 +723,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const challenge = me.stats ? myChallenge(entries, me.name) : null;
 
   const profileName = (name: string) => <h1 className="max-w-full break-words text-center text-[26px] font-bold leading-tight tracking-tight text-foreground">{name}</h1>;
-  // Le profil d'un ami et le mien : la même page. Sur le mien, rien pour me motiver ou me féliciter, et mes épingles se modifient.
+  // Le profil d'un ami et le mien : la même page. Sur le mien, rien pour me motiver ou me féliciter.
   const profileBody = (who: Person) => {
     const stats = who.stats;
     const mine = who.id === me.id;
-    // Chez moi, « Mes niveaux » et « Autres records » les remplacent (sans machine ni poulie).
+    // Chez moi, « Mes niveaux » et « Autres records » les remplacent.
     const records = mine && levels?.length ? undefined : stats?.records;
     const common = !mine ? duel(me.stats?.lifts, stats?.lifts).length : 0;
     const missing = !mine && onSpecify ? toSpecify(unsorted, me.stats?.lifts, stats?.lifts).length : 0;
@@ -767,11 +763,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             </div>
           </div>
         )}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex gap-2 empty:hidden">
           {!mine && tool(Megaphone, 'Motiver', `Motiver ${who.name}`, () => motivate(who), true)}
           {stats?.program && tool(ClipboardList, 'Programme', mine ? 'Mon programme' : 'Son programme', () => go({ name: 'program', who: who.id }))}
           {(common > 0 || missing > 0) && tool(Trophy, 'Le plus fort ?', 'Qui est le plus fort ?', () => go({ name: 'duel', who: who.id }))}
-          {mine && tool(PinGlyph, 'Épingles', 'Choisir mes épingles', () => go({ name: 'pins' }))}
         </div>
         <div role="tablist" aria-label={mine ? 'Mon profil' : `Profil de ${who.name}`} className="mt-4 flex">
           {(['Séances', 'Records', 'Muscles'] as const).map((t) => (
@@ -789,20 +784,13 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           )}
           {tab === 'Records' && (
             <>
-              {(mine || !!stats?.pins.length) && <>
-                <div className="mb-2 flex items-center justify-between">
-                  <h2 className="text-base font-bold text-foreground">Épinglé</h2>
-                  {mine && <button type="button" className="-my-2 min-h-11 px-2 text-sm font-semibold text-accent-blue" onClick={() => go({ name: 'pins' })}>Modifier</button>}
-                </div>
-                {stats?.pins.length ? <PinList pins={stats.pins} /> : <p className={small}>Rien d’épinglé pour l’instant.</p>}
-              </>}
               {mine && <MyLevels levels={levels} onOpen={(record) => go({ name: 'record', record })} />}
               {mine && <OtherRecords records={others} onOpen={(record) => go({ name: 'record', record })} />}
               {!!records?.length && <>
                 <h2 className="mb-2 mt-5 text-base font-bold text-foreground">Derniers records</h2>
                 <Records records={records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={!mine && actions.cheer && ((r) => cheer(who, r))} />
               </>}
-              {!records?.length && !(mine && levels?.length) && (mine || !stats?.pins.length) && <p className={`mt-5 text-center ${small}`}>Pas encore de record.</p>}
+              {!records?.length && !(mine && levels?.length) && <p className={`mt-5 text-center ${small}`}>Pas encore de record.</p>}
               {mine && !!levels?.length && <LevelSources />}
             </>
           )}
@@ -1251,23 +1239,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         // Le matériel de ses séries vient d'être changé dans la fiche.
         return record ? <RecordBig record={record} onHistory={() => go({ name: 'exercise', exercise: record.name })} /> : <p className={`text-center ${small}`}>Ce record a changé de matériel. Reviens à la liste pour le retrouver.</p>;
       }
-      case 'pins': {
-        const chosen = pinChoices.flatMap((p, i) => (pins.includes(p[0]) ? [i] : []));
-        return (
-          <>
-            <h1 className="text-center text-2xl font-bold text-foreground">Mes épingles</h1>
-            <p className={`text-center ${small}`}>Choisis-en 3 · {chosen.length} sur 3</p>
-            <div className={`${card} mt-3 divide-y divide-border/60`}>
-              {pinChoices.map(([title, value, record], i) => (
-                <button key={title} type="button" aria-pressed={chosen.includes(i)} onClick={() => onPins(togglePin(chosen, i).map((x) => pinChoices[x][0]))} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left">
-                  <span className="flex-1"><b className="block text-foreground">{title}</b><span className={record ? 'text-[13px] text-success' : small}>{value}</span></span>
-                  <span className={`text-xl font-bold ${chosen.includes(i) ? 'text-success' : 'text-muted-foreground'}`}>{chosen.includes(i) ? '✓' : '+'}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        );
-      }
       case 'notifs':
         return (
           <>
@@ -1297,7 +1268,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return <MyPseudo now={me.pseudo ?? ''} check={actions.pseudoFree} onSave={async (p) => { await actions.rename!(p); setStack((s) => (s[s.length - 1]?.name === 'pseudo' ? s.slice(0, -1) : s)); }} />;
       case 'account': {
         const line = 'flex min-h-[48px] w-full items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60';
-        // Une icône par ligne, une couleur par groupe : violet (épingles, notifications), rose (profil), bleu (entraînement).
+        // Une icône par ligne, une couleur par groupe : violet (notifications), rose (profil), bleu (entraînement).
         const TILE = { purple: 'bg-accent-purple/15 text-accent-purple', pink: 'bg-primary/15 text-primary', blue: 'bg-accent-blue/15 text-accent-blue' };
         const tile = (tone: keyof typeof TILE, Icon: typeof Bell) => (
           <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TILE[tone]}`}><Icon size={18} /></span>
@@ -1306,7 +1277,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           profile: [Weight, 'pink'], goals: [Target, 'pink'], mode: [SlidersHorizontal, 'pink'], rpe: [BarChart3, 'pink'],
           force: [Dumbbell, 'blue'], deload: [CalendarDays, 'blue'], machines: [ListFilter, 'blue'],
         };
-        const go2 = (name: 'friends' | 'pins' | 'notifs' | 'pseudo', icon: ReactNode, label: ReactNode) => (
+        const go2 = (name: 'friends' | 'notifs' | 'pseudo', icon: ReactNode, label: ReactNode) => (
           <button type="button" onClick={() => go({ name })} className={line}>
             {icon}
             <span className="flex-1">{label}</span>
@@ -1316,7 +1287,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const rows = withMe ? (
           // Comme les réglages d'Instagram : des groupes, chaque ligne ouvre sa page.
           <div className="space-y-5">
-            {/* Les notifications se règlent dans Amis (la cloche), les épingles sur le profil. */}
+            {/* Les notifications se règlent dans Amis (la cloche). */}
             {advancedSections?.map(([group, items], g) => (
               <div key={group}>
                 <h3 className="mb-2 px-1 text-sm font-bold text-foreground">{group}</h3>
@@ -1342,7 +1313,6 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               </span>
               <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
             </button>
-            {go2('pins', null, 'Mes épingles')}
             {go2('notifs', null, 'Notifications')}
           </div>
         );

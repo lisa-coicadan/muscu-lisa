@@ -168,20 +168,3 @@ describe('onglet Amis sur la vraie app', () => {
     expect(screen.queryByText('Sam')).not.toBeInTheDocument();
   });
 });
-
-it('épingles : celles du compte sont publiées, et un changement s’y enregistre', async () => {
-  localStorage.clear();
-  localStorage.setItem('friends-pins', '["Total SBD"]');
-  const service = fake();
-  const onChange = vi.fn();
-  const session = { id: 's', date: '2026-12-20', workoutTypeId: 'w', workoutTypeName: 'Dos', sets: [
-    { exerciseId: 'e', exerciseName: 'Rowing barre', setNumber: 1, reps: 8, weight: 50, completed: true }] } as unknown as AppData['sessions'][number];
-  render(<FriendsLive data={{ ...DEFAULT_APP_DATA, sessions: [session], profilePins: ['Dernier record'] }} service={service} withMe meRoot
-    myAvatar={{ icon: undefined, color: undefined, onChange }} account={() => null} />);
-  await waitFor(() => expect(service.publish).toHaveBeenCalled());
-  expect(vi.mocked(service.publish).mock.calls[0][1]).toEqual(['Dernier record']);
-  fireEvent.click(await screen.findByRole('button', { name: 'Choisir mes épingles' }));
-  const choice = (await screen.findAllByRole('button', { pressed: false }))[0];
-  fireEvent.click(choice);
-  expect(onChange).toHaveBeenCalledWith({ profilePins: expect.any(Array) });
-});

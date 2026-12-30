@@ -3,7 +3,7 @@ import { becomesUsual, fairPair, lastOnOtherMachine, machineCanDiffer, makeUsual
 import { lastPerformance } from './prefill';
 import { suggestLoad } from './suggestion';
 import { newRecords, olderRecords } from './statsPage';
-import { availablePins, sessionPost } from './social/publish';
+import { sessionPost } from './social/publish';
 import { sessionShareCard } from './sessionShareCard';
 import { knownExercises } from './freeHistory';
 import { findPreviousEffort } from './effort';
@@ -84,11 +84,10 @@ describe('une séance mise à part ne fausse rien', () => {
     expect(lastPerformance(all, 't', 'Leg press')?.weights).toEqual([40]);
     expect(suggestLoad(all, 't', ex)?.from).toBe(40);
   });
-  it('ni record dans les Stats, ni épingle, ni effort comparé', () => {
+  it('ni record dans les Stats, ni effort comparé', () => {
     const before = [session('2026-11-01', [row(40)]), ...all];
     expect(newRecords(appData(before), '2026-12-22')).toEqual([]);
     expect(olderRecords(appData(before), '2026-12-22')).toEqual([]);
-    expect(JSON.stringify(availablePins(appData(all), '2026-12-22'))).not.toContain('55');
     expect(findPreviousEffort(all, 'Leg press', 55, 10)).toBeUndefined();
   });
   it('les amis ne voient ni record ni pourcentage ce jour-là, et le vrai progrès d’après est juste', () => {

@@ -288,7 +288,7 @@ describe('onglet Amis en essai', () => {
     expect(JSON.parse(localStorage.getItem('notif-prefs')!)).toMatchObject({ comments: false, likes: true });
   });
 
-  it('page Moi : mon profil d’abord (amis, épingles, séances), la roue ouvre les réglages rangés en groupes', () => {
+  it('page Moi : mon profil d’abord (amis, séances), la roue ouvre les réglages rangés en groupes', () => {
     const advanced = vi.fn();
     const sections: [string, [string, string][]][] = [['Mon profil', [['profile', 'Profil'], ['goals', 'Objectifs']]], ['Application', [['backup', 'Sauvegarde et mise à jour']]]];
     render(<FriendsDemo meRoot withMe onAdvanced={advanced} advancedSections={sections} accountReady account={(extra) => <div>{extra}</div>} />);
@@ -299,11 +299,11 @@ describe('onglet Amis en essai', () => {
     expect(screen.getByRole('tab', { name: 'Séances' })).toHaveAttribute('aria-selected', 'true');
     expect(within(screen.getByRole('tabpanel')).getByRole('button', { name: /Jambes/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
-    expect(screen.getByRole('heading', { name: 'Épinglé' })).toBeInTheDocument();
+    expect(screen.queryByText(/épingl/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Réglages avancés')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Réglages' }));
     expect(screen.getByRole('heading', { name: 'Réglages' })).toBeInTheDocument();
-    // Retirées des réglages (demande du 30/12) : les épingles sont sur le profil, les notifications dans Amis.
+    // Retirées des réglages (demande du 30/12) : les notifications sont dans Amis.
     expect(screen.queryByText('Mes épingles')).not.toBeInTheDocument();
     expect(screen.queryByText('Notifications', { selector: 'span' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Application' })).toBeInTheDocument();
@@ -367,7 +367,7 @@ describe('onglet Amis en essai', () => {
     const like = vi.fn(() => new Promise<void>(() => {}));
     const Slow = () => {
       const { model, actions } = useDemoSocial();
-      return <FriendsScreens model={model} actions={{ ...actions, like }} pinChoices={[]} pins={[]} onPins={() => {}} />;
+      return <FriendsScreens model={model} actions={{ ...actions, like }} />;
     };
     render(<Slow />);
     const heart = screen.getAllByRole('button', { name: 'J’aime' }).find((b) => b.getAttribute('aria-pressed') === 'false')!;
@@ -472,7 +472,7 @@ describe('début de semaine, personne n’a commencé', () => {
       { id: 'moi', name: 'Moi', friendCount: 1, relation: 'me' as const, stats: none },
       { id: 'sam', name: 'Raph', friendCount: 1, relation: 'friend' as const, stats: { ...none, muscuGoal: 6 } },
     ] };
-    render(<FriendsScreens model={model} actions={{} as SocialActions} pinChoices={[]} pins={[]} onPins={() => {}} />);
+    render(<FriendsScreens model={model} actions={{} as SocialActions} />);
     expect(screen.getByRole('button', { name: 'Profil de Raph' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Classement de la semaine/ }));
     expect(screen.getAllByText('La semaine commence, qui ouvre le bal ?').length).toBeGreaterThan(0);
@@ -503,9 +503,11 @@ describe('nouvelle page Amis', () => {
     render(<FriendsDemo />);
     open(/^Profil de Raph/);
     expect(screen.getByRole('tab', { name: 'Séances' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByText('Épinglé')).not.toBeInTheDocument();
+    expect(screen.queryByText('Derniers records')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
-    expect(screen.getByText('Épinglé')).toBeInTheDocument();
+    expect(screen.getByText('Derniers records')).toBeInTheDocument();
+    // Retirées partout (Lisa, 31/12/2026).
+    expect(screen.queryByText(/épingl/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Muscles' }));
     expect(screen.getByText('Muscles travaillés sur 30 jours')).toBeInTheDocument();
   });
@@ -535,14 +537,6 @@ describe('retouches du fil et du classement', () => {
     expect(screen.getByText('prévu')).toBeInTheDocument();
     expect(screen.queryByText('fait')).not.toBeInTheDocument();
   });
-
-  it('profil : l’épinglé passe avant les derniers records', () => {
-    render(<FriendsDemo />);
-    fireEvent.click(screen.getAllByRole('button', { name: /^Profil de Raph/ })[0]);
-    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
-    const pinned = screen.getByText('Épinglé');
-    expect(pinned.compareDocumentPosition(screen.getByText('Derniers records')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
 });
 
 describe('onglet Moi : mon profil comme celui d’un ami', () => {
@@ -561,13 +555,12 @@ describe('onglet Moi : mon profil comme celui d’un ami', () => {
     expect(screen.getByRole('button', { name: 'Mon programme' })).toBeInTheDocument();
   });
 
-  it('jamais Motiver, Féliciter ni « Le plus fort ? » pour moi ; mes épingles se modifient sur place', () => {
+  it('jamais Motiver, Féliciter ni « Le plus fort ? » pour moi ; plus d’épingles', () => {
     render(<FriendsDemo withMe meRoot />);
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
     expect(screen.getByRole('heading', { name: 'Derniers records' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Motiver|Féliciter|Qui est le plus fort/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Modifier' }));
-    expect(screen.getByRole('heading', { name: 'Mes épingles' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /épingles/i })).not.toBeInTheDocument();
   });
 
   it('mon programme : pas de question à m’envoyer à moi-même ; mes amis s’ouvrent depuis leur nombre', () => {

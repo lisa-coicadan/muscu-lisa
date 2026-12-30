@@ -315,15 +315,16 @@ describe('mes niveaux', () => {
     expect(myLevels({ gender: 'F', bodyWeightLogs: logs, sessions: [day('2027-01-02'), day('2027-06-01')] as never })![0].best.date).toBe('2027-06-01');
   });
 
-  it('autres records : ce qui n’a pas de niveau, sans machine ni poulie, la meilleure série de chacun', () => {
+  it('autres records : ce qui n’a pas de niveau, machines et poulies comprises, la meilleure série de chacun', () => {
     const day = (date: string, more: SetLog[]) => ({ date, sets: [...sets, ...more] });
     const press = s('Shrugs', 30, 8, { equipment: 'halteres' });
     const sessions = [
-      day('2027-06-01', [s('Arraché', 30, 3), press, s('Leg curl', 40, 8), s('Tirage vertical', 45, 8), s('Squat pendule', 60, 8), s('Triceps', 20, 8, { equipment: 'poulie' }), s('Tractions', 20, 8, { equipment: 'elastique' })]),
+      day('2027-06-01', [s('Arraché', 30, 3), press, s('Leg curl', 40, 8), s('Tirage vertical', 45, 8), s('Squat pendule', 60, 8), s('Triceps', 20, 8, { equipment: 'poulie' }), s('Tractions', 20, 8, { equipment: 'elastique' }), s('Dips', 20, 8, { equipment: 'machine' }), s('Pompes assistées', 20, 8, { equipment: 'machine' })]),
       day('2027-06-08', [s('Arraché', 25, 3), press, s('Squat', 90, 3, { otherMachine: true } as never)]),
     ];
     expect(otherRecords({ ...data, sessions } as never, myLevels(data)!).map(r => [r.name, r.tag, r.best.weight, r.best.date])).toEqual([
-      ['Shrugs', 'Haltères', 30, '2027-06-08'], ['Arraché', null, 30, '2027-06-01'],
+      ['Leg press', 'Machine', 200, '2027-06-08'], ['Shrugs', 'Haltères', 30, '2027-06-08'], ['Arraché', null, 30, '2027-06-01'], ['Leg curl', 'Machine', 40, '2027-06-01'],
+      ['Squat pendule', null, 60, '2027-06-01'], ['Tirage vertical', null, 45, '2027-06-01'], ['Triceps', 'Poulie', 20, '2027-06-01'],
     ]);
   });
 

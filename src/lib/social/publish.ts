@@ -4,22 +4,19 @@ import { countsForCardioGoal, finisherEntries } from '@/lib/sessionCardio';
 import { EQUIPMENT_LABELS, type AppData, type SessionLog, type SetLog } from '@/lib/types';
 import { fairPair } from '@/lib/otherMachine';
 import { bestSuccessfulSet, computeBodyweightAdjustedE1RM, computeSessionTonnage } from '@/lib/tonnage';
-import { addDays, comparisonKey } from '@/lib/statsPage';
-import { ratesEachSet } from '@/lib/strengthStandards';
+import { comparisonKey } from '@/lib/statsPage';
 import { sessionsBefore } from '@/lib/sessionOrder';
 import { latestRecord } from '@/lib/exerciseProgress';
 import { formatLoad } from '@/lib/formatLoad';
-import { formatKm } from '@/lib/cardio';
 import { withoutGarmin } from '@/lib/garmin';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
-import { splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { sessionMuscles } from '@/lib/muscles';
 import { countSeries, sessionMethodOf } from '@/lib/seriesCount';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise } from '@/lib/freeHistory';
-import { activeProgram, friendProgram, isAssisted, monthMuscles, programWeek, strengthOf } from './profile';
-import type { FriendRecord, Pin, PostData, PostExercise, Stats } from './model';
+import { friendProgram, isAssisted, monthMuscles, strengthOf } from './profile';
+import type { FriendRecord, PostData, PostExercise, Stats } from './model';
 
 export const PUBLISHED_SESSIONS = 30;
 const METHOD = { '531': '5/3/1', cluster: 'Cluster', emom: 'EMOM' } as const;
@@ -172,7 +169,6 @@ export function myPosts(data: AppData, count: number) {
   };
 }
 
-const PIN_DEFAULTS = ['Meilleur 1RM estimé', 'Dernier record', 'Exercice favori'];
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const monday = (date: string) => {
@@ -194,78 +190,6 @@ export function goalStreak(data: AppData, today: string): number {
     week.setDate(week.getDate() - 7);
   }
   return streak;
-}
-
-/** Toutes les épingles que mes données permettent de calculer. */
-export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
-  data = withoutGarmin(data);
-  const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && !s.otherMachine && s.weight > 0);
-  // Mode Complet avec des exercices en Force : le meilleur 1RM et la plus lourde charge ne comptent qu'eux.
-  // Sinon (mode Simple, ou aucun exercice en Force) : tous les exercices.
-  const forceOnly = data.experienceMode !== 'simple' && !!data.forceExercises?.length;
-  const ranked = forceOnly ? sets.filter((s) => ratesEachSet(s.exerciseName, data.forceExercises)) : sets;
-  // Un exercice assisté ne passe jamais devant une vraie charge. S'il n'y a que lui : l'aide la plus faible
-  // réussie, en négatif. Pas de formule de 1RM dessus : il faudrait le poids du corps, qui n'est jamais partagé.
-  const top = bestSuccessfulSet(ranked.filter((s) => !isAssisted(s)), e1rm);
-  const doneAll = data.sessions.flatMap((s) => s.sets).filter((s) => done(s) && !s.timed && (!forceOnly || ratesEachSet(s.exerciseName, data.forceExercises)));
-  const helped = top ? undefined : bestSuccessfulSet(doneAll.filter((s) => s.weight !== 0 && isAssisted(s)), (s) => -Math.abs(s.weight));
-  // Déjà fait sans aide : ce serait faux d'afficher l'aide comme son meilleur niveau.
-  const unaided = helped && doneAll.some((s) => s.weight === 0 && !isAssisted(s) && splitEquipmentVariant(s.exerciseName).base === splitEquipmentVariant(helped.exerciseName).base);
-  const heavy = ranked.reduce<SetLog | undefined>((a, b) => (!a || b.weight > a.weight ? b : a), undefined);
-  // Exercice favori : le plus souvent fait sur les 30 derniers jours (aujourd'hui compris).
-  const month30 = addDays(today, -29);
-  const count = new Map<string, number>();
-  data.sessions.filter((s) => s.date >= month30 && s.date <= today).forEach((s) => new Set(s.sets.filter(done).map((x) => x.exerciseName)).forEach((n) => count.set(n, (count.get(n) ?? 0) + 1)));
-  const favorite = [...count].sort((a, b) => b[1] - a[1])[0];
-
-  const recent = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS);
-  let monthRecords = 0;
-  for (const s of recent) {
-    if (!s.date.startsWith(today.slice(0, 7))) continue;
-    monthRecords += (sessionPost(s, data).blocks?.flatMap((b) => b.items) ?? []).filter((x) => x.record).length;
-  }
-
-  const [newest] = lastRecords(data);
-  const last = newest && `${newest.name} · ${newest.line}`;
-
-  // Progression : charge maxi d'aujourd'hui contre celle d'il y a 3 mois, sur le mouvement qui a le plus monté.
-  const limit = new Date(`${today}T12:00:00`);
-  limit.setMonth(limit.getMonth() - 3);
-  const before = new Map<string, number>(), now = new Map<string, number>();
-  sets.forEach((s) => {
-    const key = comparisonKey(s);
-    if (s.date <= iso(limit)) before.set(key, Math.max(before.get(key) ?? 0, s.weight));
-    now.set(key, Math.max(now.get(key) ?? 0, s.weight));
-  });
-  const gain = [...before].map(([k, w]) => [k, now.get(k)! - w] as const).sort((a, b) => b[1] - a[1])[0];
-  const sbd = ['Squat', 'Développé couché', 'Soulevé de terre'].map((m) => now.get(m));
-
-  const program = activeProgram(data);
-  const programLabel = program && `${program.name} · semaine ${programWeek(data, today)}`;
-
-  const cardio = data.cardioSessions ?? [];
-  const month = [...cardio, ...finisherEntries(data.sessions)].filter((c) => c.date.startsWith(today.slice(0, 7))).reduce((n, c) => n + (c.distanceKm ?? 0), 0);
-  const longest = cardio.reduce<(typeof cardio)[number] | undefined>((a, b) => ((b.distanceKm ?? 0) > (a?.distanceKm ?? 0) ? b : a), undefined);
-  const pace = cardio.filter((c) => c.activityType === 'Course à pied' && (c.distanceKm ?? 0) >= 1 && c.durationMinutes > 0)
-    .map((c) => ({ km: c.distanceKm!, sec: Math.round((c.durationMinutes * 60) / c.distanceKm!) })).sort((a, b) => a.sec - b.sec)[0];
-  const streak = goalStreak(data, today);
-
-  const pins: (Pin | false | undefined)[] = [
-    top && ['Meilleur 1RM estimé', `${top.exerciseName} · ${formatLoad(Math.round(e1rm(top)))} kg`],
-    helped && !unaided && ['Meilleur 1RM estimé', `${helped.exerciseName} · -${String(Math.abs(helped.weight)).replace('.', ',')} kg`],
-    last !== undefined && ['Dernier record', last, true],
-    favorite && ['Exercice favori', `${favorite[0]} · ${favorite[1]} fois en 30 jours`],
-    streak > 0 && ['Semaines d’objectif d’affilée', `${streak} semaine${streak > 1 ? 's' : ''}`],
-    heavy && ['Charge la plus lourde', `${heavy.exerciseName} · ${formatLoad(heavy.weight)} kg`],
-    monthRecords > 0 && ['Records battus ce mois-ci', `${monthRecords} record${monthRecords > 1 ? 's' : ''}`, true],
-    gain && gain[1] > 0 && ['Progression sur 3 mois', `${gain[0]} · +${formatLoad(Math.round(gain[1] * 100) / 100)} kg`, true],
-    sbd.every(Boolean) && ['Total SBD', `${formatLoad(sbd.reduce((a, b) => a! + b!, 0)!)} kg`],
-    programLabel !== undefined && ['Programme en cours', programLabel],
-    longest && ['Plus longue sortie', `${longest.activityType} · ${formatKm(longest.distanceKm!)}`],
-    pace && ['Meilleure allure', `${Math.floor(pace.sec / 60)}:${String(pace.sec % 60).padStart(2, '0')} / km sur ${formatKm(pace.km)}`],
-    month > 0 && ['Distance ce mois-ci', formatKm(Math.round(month * 10) / 10)],
-  ];
-  return pins.filter(Boolean) as Pin[];
 }
 
 /** Le record du jour `s` refait à l'identique depuis, sans être battu : la date de la dernière fois. */
@@ -315,7 +239,7 @@ export const plannedDays = (data: Pick<AppData, 'plannedSessions'>, today: strin
   (data.plannedSessions ?? []).filter((p) => p.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 40)
     .map((p) => (p.cardio ? { d: p.date, k: 'c' as const, a: p.cardio.activityType } : { d: p.date, k: 'm' as const }));
 
-export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string, today = iso(new Date())): Stats {
+export function buildStats(data: AppData, joined?: string, today = iso(new Date())): Stats {
   data = withoutGarmin(data);
   const cardio = data.cardioSessions ?? [];
   const tonnage = data.sessions.reduce((n, s) => n + computeSessionTonnage(s.sets, undefined), 0);
@@ -333,7 +257,7 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joine
       ...data.sessions.filter(countsForCardioGoal).map((s) => ({ d: s.date, k: 'c' as const, a: s.cardio![0].machine }))]
       .sort((a, b) => b.d.localeCompare(a.d)).slice(0, 80),
     ...(data.hidePlanned ? {} : { planned: plannedDays(data, today) }),
-    pins: availablePins(data).filter((p) => chosen.includes(p[0])).slice(0, 3),
+    pins: [],
     program: friendProgram(data, today),
     muscles: monthMuscles(data, today),
     female: data.gender === 'F',

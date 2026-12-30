@@ -23,7 +23,7 @@ export const TEAM_SEES =
   'L’équipe de l’app voit ton pseudo, ton adresse e-mail, le nombre et les dates de tes séances, et les erreurs de l’app. Elle voit aussi le journal de ce que tu fais dans l’app, avec la date et l’heure, sur 90 jours. Par exemple : « a ouvert Stats » ou « a noté son poids », jamais le poids lui-même.';
 /** Ce que les amis voient, et ce que personne ne voit. */
 export const FRIENDS_SEE =
-  'Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.';
+  'Tes amis voient tes séances, tes objectifs, tes totaux et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.';
 
 // ───────────────────────── Résultats sans exception ─────────────────────────
 /** `message` = titre court ; `detail` = sous-ligne facultative (affichée sous le titre). */

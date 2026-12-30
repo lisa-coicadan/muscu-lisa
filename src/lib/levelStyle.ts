@@ -7,8 +7,8 @@ export const LEVEL_HSL: Record<LevelKey, string> = {
   elite: '45 95% 58%', // or
   avance: '215 22% 82%', // argent
   intermediaire: '24 62% 56%', // bronze
-  debutant: '210 26% 52%', // acier
-  novice: '240 5% 48%', // fonte
+  debutant: '208 85% 60%', // bleu acier
+  novice: '240 5% 55%', // gris
 };
 
 export type LevelSort = 'niveau' | 'date';

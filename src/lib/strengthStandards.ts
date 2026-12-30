@@ -488,19 +488,19 @@ export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLeve
 /** Un record sans niveau : même forme que ceux de « Mes niveaux », pour les mêmes cartes. */
 export interface OtherRecord { name: string; tag: string | null; best: { weight: number; reps: number; date: string; value: number } }
 
-/** Mes meilleures séries sans niveau, la plus récente d'abord. Jamais une machine ni une poulie (Lisa, 30/12/2026). */
+/** Mes meilleures séries sans niveau, la plus récente d'abord. Machines et poulies comprises (Lisa, 31/12/2026), jamais une autre machine que la sienne. */
 export function otherRecords(data: Pick<AppData, 'sessions' | 'bodyWeightLogs'>, levels: MyLevel[]): OtherRecord[] {
   const found = new Map<string, OtherRecord>();
   for (const session of data.sessions) for (const set of session.sets) {
     if (!set.completed || set.failed || set.isWarmup || set.timed || set.otherMachine || !(set.reps > 0 && set.weight > 0)) continue;
     const equipment = set.equipment ?? suggestEquipment(set.exerciseName);
-    if (equipment === 'machine' || equipment === 'poulie' || /pendul/i.test(set.exerciseName)) continue;
-    // Tractions ou dips avec un élastique : de l'aide, pas une charge.
-    if (equipmentKind(set.exerciseName) === 'assist' && (equipment === 'elastique' || /assist/i.test(set.exerciseName))) continue;
+    // Tractions ou dips avec un élastique ou une machine : de l'aide, pas une charge.
+    if (/assist/i.test(set.exerciseName) || (equipmentKind(set.exerciseName) === 'assist' && (equipment === 'elastique' || equipment === 'machine'))) continue;
     const { base } = splitEquipmentVariant(set.exerciseName);
     const perf = setLevelPerf(set, undefined);
     if (perf && levels.some(l => l.name === base && l.equipment === perf.equipment)) continue;
-    const sure = set.equipment ?? detectEquipmentFromName(set.exerciseName);
+    // Leg curl sans matériel noté : une seule possibilité, la machine.
+    const sure = set.equipment ?? detectEquipmentFromName(set.exerciseName) ?? (equipmentInDoubt(set.exerciseName) ? undefined : equipment);
     const tag = [sure && EQUIPMENT_LABELS[sure], set.unilateral && !/unilatéral/.test(base) && 'Unilatéral'].filter(Boolean).join(' · ') || null;
     const key = `${base}/${tag}`;
     const old = found.get(key)?.best;

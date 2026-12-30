@@ -3,22 +3,7 @@ import { useMemo, useState } from 'react';
 import type { Kind } from '@/lib/friends';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from '@/lib/social/publish';
-import { periodRange, type Person, type Pin, type Post, type PostData, type Relation, type SocialActions, type SocialModel, type Stats } from '@/lib/social/model';
-
-export const DEMO_PINS: Pin[] = [
-  ['Meilleur 1RM estimé', 'Squat · 122 kg'],
-  ['Dernier record', 'Couché · 80 kg × 3', true],
-  ['Exercice favori', 'Développé couché · 9 fois en 30 jours'],
-  ['Semaines d’objectif d’affilée', '12 semaines'],
-  ['Charge la plus lourde', 'Soulevé de terre · 140 kg'],
-  ['Records battus ce mois-ci', '4 records', true],
-  ['Progression sur 3 mois', 'Couché · +7,5 kg', true],
-  ['Total SBD', '342 kg'],
-  ['Programme en cours', 'Full body · semaine 6'],
-  ['Plus longue sortie', 'Course · 12,4 km'],
-  ['Meilleure allure', '5:12 / km sur 5 km'],
-  ['Distance ce mois-ci', 'Course · 34 km'],
-];
+import { periodRange, type Person, type Post, type PostData, type Relation, type SocialActions, type SocialModel, type Stats } from '@/lib/social/model';
 
 const SESSION: PostData = {
   kind: 'm', title: 'Full body', caption: 'Enfin les 80 au couché', duration: 58, reps: 264, sets: 22, tonnage: 10848,
@@ -80,7 +65,7 @@ function initial(now: Date): SocialModel {
       muscuGoal, cardioGoal, sessions: 127, tonnage: 412000, distanceKm: 86,
       done: [...spread(now, 'week', week), ...spread(now, 'last', last)],
       planned: ahead(now, next),
-      pins: DEMO_PINS.slice(0, 3),
+      pins: [],
       program: DEMO_PROGRAM, lifts: relation === 'me' ? MY_LIFTS : DEMO_LIFTS,
       muscles: { Dos: 12, Quadriceps: 10, Pectoraux: 9, Épaules: 6, Triceps: 5, Fessiers: 5, Biceps: 4 },
       records: [{ id: 'r1', name: 'Développé couché', line: '3 reps à 80 kg', date: today }, { id: 'r2', name: 'Squat', line: '5 reps à 105 kg', date: before(6) }],
@@ -119,7 +104,7 @@ function initial(now: Date): SocialModel {
 }
 
 /** `data` : mes vraies séances et mes vrais chiffres. Seuls les amis sont inventés, jamais mon profil. */
-export function useDemoSocial(data?: AppData, pins?: string[]): { model: SocialModel; actions: SocialActions } {
+export function useDemoSocial(data?: AppData): { model: SocialModel; actions: SocialActions } {
   const [invented, setModel] = useState(() => initial(new Date()));
   const actions = useMemo<SocialActions>(() => {
     const relation = (id: string, to: Relation) => setModel((m) => ({ ...m, people: m.people.map((p) => (p.id === id ? { ...p, relation: to } : p)) }));
@@ -151,9 +136,9 @@ export function useDemoSocial(data?: AppData, pins?: string[]): { model: SocialM
     };
   }, []);
   const mine = useMemo(() => data && {
-    stats: buildStats(data, pins),
+    stats: buildStats(data),
     posts: buildPosts(data).map((p): Post => ({ userId: 'Moi', id: p.id, date: p.post_date, data: p.data, likedBy: [], comments: [] })),
-  }, [data, pins]);
+  }, [data]);
   const model = useMemo<SocialModel>(() => {
     if (!mine) return invented;
     const touched = new Map(invented.posts.filter((p) => p.userId === 'Moi').map((p) => [p.id, p]));
