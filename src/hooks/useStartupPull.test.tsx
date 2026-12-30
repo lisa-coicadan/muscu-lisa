@@ -32,3 +32,12 @@ describe('lecture du compte à l’ouverture', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 });
+
+it('prévient quand la lecture est finie, aussi quand elle est inutile', async () => {
+  const s = service(); const apply = vi.fn(); const settled = vi.fn(() => expect(apply).toHaveBeenCalled());
+  renderHook(() => useStartupPull(local, false, apply, () => s, settled));
+  await waitFor(() => expect(settled).toHaveBeenCalledTimes(1));
+  const none = vi.fn();
+  renderHook(() => useStartupPull(local, false, vi.fn(), () => null, none));
+  expect(none).toHaveBeenCalledTimes(1);
+});

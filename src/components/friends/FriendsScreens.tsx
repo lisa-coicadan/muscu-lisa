@@ -87,18 +87,6 @@ function winners(ranked: (Ranked & { id: string })[], me: string) {
 const challengeLine = ({ title, detail }: { title: string; detail: string }) =>
   `${title.replace(' de muscu', '')}${detail ? `${title.startsWith('Encore') ? '' : '.'} ${detail.replace(/\.$/, '')}` : ''}`;
 
-// Épingles : le titre en petit au-dessus, la valeur dessous, tout aligné à gauche.
-const PinList = ({ pins }: { pins: Pin[] }) => (
-  <div className={`${card} divide-y divide-border/60 px-4`}>
-    {pins.map(([title, value, record]) => (
-      <div key={title} className="py-3">
-        <span className={`block ${small}`}>{title}</span>
-        <b className={`block ${record ? 'text-success' : 'text-foreground'}`}>{value}</b>
-      </div>
-    ))}
-  </div>
-);
-
 // Composant à part : son texte ne doit pas se perdre quand le reste de l'écran se redessine.
 const CommentForm = ({ id, unfold, onSend }: { id: string; /** S'ouvre sous la séance du fil, au lieu d'être déjà là. */ unfold?: boolean; onSend: (text: string) => Promise<boolean> }) => {
   const [draft, setDraft] = useState('');
@@ -141,19 +129,6 @@ const Row = ({ who, sub, title, children, onOpen, onAvatar }: { who: Person; sub
       </span>
     </button>
     {children}
-  </div>
-);
-
-// Durées en minutes et secondes (« 33min20 »), jamais de minute à virgule.
-const Stats = ({ items }: { items: [string, string][] }) => (
-  // À trois, chaque colonne prend la largeur de son chiffre (« 1h 21min », « 10 848 kg ») : jamais coupé sur deux lignes.
-  <div className={`mt-3 grid gap-2 ${items.length === 3 ? 'grid-cols-[auto_auto_auto] justify-between' : 'grid-cols-3'}`}>
-    {items.map(([v, l]) => (
-      <div key={l}>
-        <b className="block whitespace-nowrap text-xl tabular-nums text-foreground">{v}</b>
-        <span className="text-xs text-muted-foreground">{l}</span>
-      </div>
-    ))}
   </div>
 );
 
@@ -411,9 +386,11 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     const arriving = !before.current;
     before.current = visited;
     setMenu(false);
-    if (arriving) setTabs({});
+    if (arriving) setTabs((all) => (all[model.me] ? { [model.me]: all[model.me] } : {}));
     if (visited && isFriend) void loadOlder(visited, 0, arriving);
-  }, [visited, isFriend, loadOlder]);
+  }, [visited, isFriend, loadOlder]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Onglet Moi : toutes mes séances partagées, comme sur le profil d'un ami.
+  useEffect(() => { if (meRoot) void loadOlder(model.me, 0); }, [meRoot, model.me, loadOlder]);
   // Une séance ancienne n'est pas dans la lecture habituelle : on la relit après un j'aime ou un commentaire.
   const syncOlder = async (post: Post) => {
     const at = older[post.userId]?.posts.findIndex((p) => postKey(p) === postKey(post)) ?? -1;
@@ -693,30 +670,103 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const top3 = rank(entries).slice(0, 3) as (Ranked & { id: string })[];
   const challenge = me.stats ? myChallenge(entries, me.name) : null;
 
-  // Onglet Moi : mon profil, comme celui d'un ami, avec la roue des réglages en haut à droite.
-  const mine = me.stats;
+  const profileName = (name: string) => <h1 className="max-w-full break-words text-center text-[26px] font-bold leading-tight tracking-tight text-foreground">{name}</h1>;
+  // Le profil d'un ami et le mien : la même page. Sur le mien, rien pour me motiver ou me féliciter, et mes épingles se modifient.
+  const profileBody = (who: Person) => {
+    const stats = who.stats;
+    const mine = who.id === me.id;
+    const common = !mine ? duel(me.stats?.lifts, stats?.lifts).length : 0;
+    const missing = !mine && onSpecify ? toSpecify(unsorted, me.stats?.lifts, stats?.lifts).length : 0;
+    const tool = (Icon: typeof Bell, text: string, label: string, onClick: () => void, pink?: boolean) => (
+      <button type="button" aria-label={label} onClick={onClick} className={`flex min-h-[66px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl text-[13px] font-semibold transition-transform active:scale-[0.97] ${pink ? 'bg-primary text-primary-foreground' : 'bg-[#26262d] text-foreground'}`}>
+        <Icon size={20} aria-hidden="true" className={pink ? '' : 'text-accent-blue'} />{text}
+      </button>
+    );
+    const stat = (value: string, label: string) => (
+      <span className="block text-center"><b className="block whitespace-nowrap font-mono text-[17px] font-semibold tabular-nums text-foreground">{value}</b><span className="block text-xs text-muted-foreground">{label}</span></span>
+    );
+    const goal = stats ? monthProgress(stats) : null;
+    const known = model.posts.filter((p) => p.userId === who.id);
+    const past = older[who.id];
+    const tab = tabs[who.id] ?? 'Séances';
+    const keys = new Set(known.map(postKey));
+    const count = mine ? friends.length : who.friendCount;
+    return (
+      <>
+        <div className="mt-3 flex items-start justify-around">
+          {stats && <>{stat(String(stats.sessions), 'séances')}{stat(tonnes(stats.tonnage), 'soulevées')}{stat(formatKm(stats.distanceKm), 'parcourus')}</>}
+          <button type="button" onClick={() => go(mine ? { name: 'friends' } : { name: 'friendsOf', who: who.id })} className="flex min-h-11 min-w-11 items-start justify-center active:opacity-60">{stat(String(count), count > 1 ? 'amis' : 'ami')}</button>
+        </div>
+        {goal && (
+          // Objectif du mois, comme dans son Calendrier.
+          <div className="mt-3" role="group" aria-label={`Objectif du mois : ${goal.percent} %, ${goal.done} séances sur ${goal.goal}`}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px]">
+              <span className="text-muted-foreground">Objectif du mois</span>
+              <b className="font-mono font-semibold tabular-nums text-success">{goal.done}/{goal.goal} · {goal.percent} %</b>
+            </div>
+            <div className="flex gap-[3px]" aria-hidden="true">
+              {Array.from({ length: goal.goal }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-[3px] ${i < goal.done ? 'bg-success' : 'bg-[#2a2a33]'}`} />)}
+            </div>
+          </div>
+        )}
+        <div className="mt-3 flex gap-2">
+          {!mine && tool(Megaphone, 'Motiver', `Motiver ${who.name}`, () => motivate(who), true)}
+          {stats?.program && tool(ClipboardList, 'Programme', mine ? 'Mon programme' : 'Son programme', () => go({ name: 'program', who: who.id }))}
+          {(common > 0 || missing > 0) && tool(Trophy, 'Le plus fort ?', 'Qui est le plus fort ?', () => go({ name: 'duel', who: who.id }))}
+          {mine && tool(PinGlyph, 'Épingles', 'Choisir mes épingles', () => go({ name: 'pins' }))}
+        </div>
+        <div role="tablist" aria-label={mine ? 'Mon profil' : `Profil de ${who.name}`} className="mt-4 flex">
+          {(['Séances', 'Records', 'Muscles'] as const).map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTabs((all) => ({ ...all, [who.id]: t }))} className={`min-h-12 flex-1 border-b-2 text-[15px] font-semibold ${tab === t ? 'border-foreground text-foreground' : 'border-[#2a2a33] text-muted-foreground'}`}>{t}</button>
+          ))}
+        </div>
+        <div role="tabpanel" aria-label={tab} className="mt-4">
+          {tab === 'Séances' && (
+            <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)))]} more={!!postsOf && !past?.done} failed={past?.failed}
+              onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
+          )}
+          {tab === 'Records' && (
+            <>
+              {(mine || !!stats?.pins.length) && <>
+                <div className="mb-2 flex items-center justify-between">
+                  <h2 className="text-base font-bold text-foreground">Épinglé</h2>
+                  {mine && <button type="button" className="-my-2 min-h-11 px-2 text-sm font-semibold text-accent-blue" onClick={() => go({ name: 'pins' })}>Modifier</button>}
+                </div>
+                {stats?.pins.length ? <PinTiles pins={stats.pins} /> : <p className={small}>Rien d’épinglé pour l’instant.</p>}
+              </>}
+              {!!stats?.records?.length && <>
+                <h2 className="mb-2 mt-5 text-base font-bold text-foreground">Derniers records</h2>
+                <Records records={stats.records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={!mine && actions.cheer && ((r) => cheer(who, r))} />
+              </>}
+              {!stats?.records?.length && (mine || !stats?.pins.length) && <p className={`mt-5 text-center ${small}`}>Pas encore de record.</p>}
+            </>
+          )}
+          {tab === 'Muscles' && (stats?.muscles && Object.keys(stats.muscles).length
+            ? <><h2 className="mb-2 text-base font-bold text-foreground">Muscles travaillés sur 30 jours</h2><MonthBody muscles={stats.muscles} female={stats.female} /></>
+            : <p className={`text-center ${small}`}>Pas de séance de muscu ces 30 derniers jours.</p>)}
+        </div>
+      </>
+    );
+  };
+
+  // Onglet Moi : la même page que le profil d'un ami, avec la roue des réglages en haut à droite.
   const myName = me.pseudo ?? me.name;
-  const myPosts = model.posts.filter((p) => p.userId === me.id).slice(0, 5);
   const profile = (
     <div className="px-4 pt-screen pb-28 max-w-lg mx-auto">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-3xl font-bold text-foreground">Moi</h1>
-        <button type="button" aria-label="Réglages" onClick={() => go({ name: 'account' })} className={`${GREY} w-11 !px-0`}><Settings size={20} /></button>
+      <div className="relative z-10 flex min-h-[46px] justify-end">
+        <button type="button" aria-label="Réglages" onClick={() => go({ name: 'account' })} className={SQUARE}><Settings size={20} /></button>
       </div>
-      {notice && <p className={`mt-3 text-center ${small}`}>{notice}</p>}
-      <div className={`${card} mt-3 flex flex-col items-center gap-2 p-5`}>
+      <div className="-mt-7 flex flex-col items-center gap-2.5">
         {myAvatar ? (
           <button type="button" onClick={() => setAvatarOpen(true)} aria-haspopup="dialog" aria-label="Changer mon icône de profil"
-            className="relative min-h-[80px] min-w-[80px] rounded-full active:scale-95 transition-transform">
-            <ProfileAvatar icon={myAvatar.icon} name={myName} color={myAvatar.color} size={80} />
-            <span aria-hidden="true" className="absolute -top-0.5 -right-1 grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-accent-blue shadow-md">
+            className="relative min-h-[92px] min-w-[92px] rounded-full active:scale-95 transition-transform">
+            <ProfileAvatar icon={myAvatar.icon} name={myName} color={myAvatar.color} size={92} />
+            <span aria-hidden="true" className="absolute -right-1 bottom-0 grid h-8 w-8 place-items-center rounded-full bg-[#26262d] text-accent-blue">
               <Pencil size={15} />
             </span>
           </button>
-        ) : <Avatar who={{ ...me, name: myName }} big />}
-        {/* Sans pseudo (pas connectée), le titre « Moi » suffit. */}
-        {me.pseudo && <h2 className="text-3xl font-bold text-foreground">{me.pseudo}</h2>}
-        <button type="button" className={GREY} onClick={() => go({ name: 'friends' })}>{friends.length} amis ›</button>
+        ) : <Avatar who={{ ...me, name: myName }} size={92} />}
+        {profileName(myName)}
       </div>
       {avatarOpen && myAvatar && (
         <ProfileIconPopup
@@ -729,20 +779,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           onClose={() => setAvatarOpen(false)}
         />
       )}
-      {mine && <div className={`${card} mt-3 px-4 pb-4 pt-1`}><Stats items={[[String(mine.sessions), 'séances'], [tonnes(mine.tonnage), 'soulevées'], [formatKm(mine.distanceKm), 'parcourus']]} /></div>}
-      <div className="mt-6 mb-2 flex items-center justify-between px-1">
-        <h2 className="text-lg font-bold text-foreground">Épinglé</h2>
-        <button type="button" className="min-h-11 px-2 text-sm font-semibold text-accent-blue" onClick={() => go({ name: 'pins' })}>Modifier</button>
-      </div>
-      {mine?.pins.length ? <PinList pins={mine.pins} /> : <p className={`px-1 ${small}`}>Rien d’épinglé pour l’instant.</p>}
-      <h2 className={h2}>Mes dernières séances</h2>
-      {myPosts.length ? (
-        <div className={`${card} divide-y divide-border/60`}>
-          {myPosts.map((p) => (
-            <button key={p.id} type="button" onClick={() => go({ name: 'session', post: postKey(p) })} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left"><b className="text-foreground">{p.data.title}{p.data.deload && <DeloadBadge className="ml-2" />}</b><span className={small}>{postAge(p.date, p.data.at)} ›</span></button>
-          ))}
-        </div>
-      ) : <p className={`px-1 ${small}`}>Tes séances partagées apparaîtront ici.</p>}
+      {notice && <p className={`mt-3 text-center ${small}`}>{notice}</p>}
+      {profileBody(me)}
     </div>
   );
 
@@ -967,81 +1005,14 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       case 'profile': {
         const who = person(view.who);
         const friend = who.relation === 'friend';
-        const stats = who.stats;
-        const common = friend ? duel(me.stats?.lifts, stats?.lifts).length : 0;
-        const missing = friend && onSpecify ? toSpecify(unsorted, me.stats?.lifts, stats?.lifts).length : 0;
-        const tool = (Icon: typeof Bell, text: string, label: string, onClick: () => void, pink?: boolean) => (
-          <button type="button" aria-label={label} onClick={onClick} className={`flex min-h-[66px] min-w-0 flex-1 flex-col items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl text-[13px] font-semibold transition-transform active:scale-[0.97] ${pink ? 'bg-primary text-primary-foreground' : 'bg-[#26262d] text-foreground'}`}>
-            <Icon size={20} aria-hidden="true" className={pink ? '' : 'text-accent-blue'} />{text}
-          </button>
-        );
-        const stat = (value: string, label: string) => (
-          <span className="block text-center"><b className="block whitespace-nowrap font-mono text-[17px] font-semibold tabular-nums text-foreground">{value}</b><span className="block text-xs text-muted-foreground">{label}</span></span>
-        );
-        const goal = friend && stats ? monthProgress(stats) : null;
-        const known = model.posts.filter((p) => p.userId === who.id);
-        const past = older[who.id];
-        const tab = tabs[who.id] ?? 'Séances';
-        const keys = new Set(known.map(postKey));
         return (
           <>
             <div className={`flex flex-col items-center gap-2.5 ${friend ? '-mt-10' : ''}`}>
               <Avatar who={who} size={92} />
-              <h1 className="max-w-full break-words text-center text-[26px] font-bold leading-tight tracking-tight text-foreground">{who.name}</h1>
+              {profileName(who.name)}
             </div>
             {!friend && <><p className={`mt-1 text-center ${small}`}>{who.friendCount} ami{who.friendCount > 1 ? 's' : ''}</p><div className="mt-3 flex justify-center"><Relation who={who} /></div><p className={`mt-3 text-center ${small}`}>Ses séances apparaîtront quand vous serez amis.</p></>}
-            {friend && (
-              <>
-                <div className="mt-3 flex items-start justify-around">
-                  {stats && <>{stat(String(stats.sessions), 'séances')}{stat(tonnes(stats.tonnage), 'soulevées')}{stat(formatKm(stats.distanceKm), 'parcourus')}</>}
-                  <button type="button" onClick={() => go({ name: 'friendsOf', who: who.id })} className="flex min-h-11 min-w-11 items-start justify-center active:opacity-60">{stat(String(who.friendCount), who.friendCount > 1 ? 'amis' : 'ami')}</button>
-                </div>
-                {goal && (
-                  // Objectif du mois, comme dans son Calendrier.
-                  <div className="mt-3" role="group" aria-label={`Objectif du mois : ${goal.percent} %, ${goal.done} séances sur ${goal.goal}`}>
-                    <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px]">
-                      <span className="text-muted-foreground">Objectif du mois</span>
-                      <b className="font-mono font-semibold tabular-nums text-success">{goal.done}/{goal.goal} · {goal.percent} %</b>
-                    </div>
-                    <div className="flex gap-[3px]" aria-hidden="true">
-                      {Array.from({ length: goal.goal }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-[3px] ${i < goal.done ? 'bg-success' : 'bg-[#2a2a33]'}`} />)}
-                    </div>
-                  </div>
-                )}
-                <div className="mt-3 flex gap-2">
-                  {tool(Megaphone, 'Motiver', `Motiver ${who.name}`, () => motivate(who), true)}
-                  {stats?.program && tool(ClipboardList, 'Programme', 'Son programme', () => go({ name: 'program', who: who.id }))}
-                  {(common > 0 || missing > 0) && tool(Trophy, 'Le plus fort ?', 'Qui est le plus fort ?', () => go({ name: 'duel', who: who.id }))}
-                </div>
-                <div role="tablist" aria-label={`Profil de ${who.name}`} className="mt-4 flex">
-                  {(['Séances', 'Records', 'Muscles'] as const).map((t) => (
-                    <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTabs((all) => ({ ...all, [who.id]: t }))} className={`min-h-12 flex-1 border-b-2 text-[15px] font-semibold ${tab === t ? 'border-foreground text-foreground' : 'border-[#2a2a33] text-muted-foreground'}`}>{t}</button>
-                  ))}
-                </div>
-                <div role="tabpanel" aria-label={tab} className="mt-4">
-                  {tab === 'Séances' && (
-                    <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)))]} more={!!postsOf && !past?.done} failed={past?.failed}
-                      onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
-                  )}
-                  {tab === 'Records' && (
-                    <>
-                      {!!stats?.pins.length && <>
-                        <h2 className="mb-2 text-base font-bold text-foreground">Épinglé</h2>
-                        <PinTiles pins={stats.pins} />
-                      </>}
-                      {!!stats?.records?.length && <>
-                        <h2 className="mb-2 mt-5 text-base font-bold text-foreground">Derniers records</h2>
-                        <Records records={stats.records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={actions.cheer && ((r) => cheer(who, r))} />
-                      </>}
-                      {!stats?.records?.length && !stats?.pins.length && <p className={`text-center ${small}`}>Pas encore de record.</p>}
-                    </>
-                  )}
-                  {tab === 'Muscles' && (stats?.muscles && Object.keys(stats.muscles).length
-                    ? <><h2 className="mb-2 text-base font-bold text-foreground">Muscles travaillés sur 30 jours</h2><MonthBody muscles={stats.muscles} female={stats.female} /></>
-                    : <p className={`text-center ${small}`}>Pas de séance de muscu ces 30 derniers jours.</p>)}
-                </div>
-              </>
-            )}
+            {friend && profileBody(who)}
           </>
         );
       }
@@ -1053,9 +1024,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         return (
           <>
             <h1 className="text-3xl font-bold text-foreground">{p.name}</h1>
-            <p className={`mb-4 ${small}`}>Programme de {who.name} · semaine {p.week} · {p.sessions.length} séance{p.sessions.length > 1 ? 's' : ''}</p>
+            <p className={`mb-4 ${small}`}>{who.id === me.id ? 'Mon programme' : `Programme de ${who.name}`} · semaine {p.week} · {p.sessions.length} séance{p.sessions.length > 1 ? 's' : ''}</p>
             <ProgramSessions program={p} />
-            {actions.askProgram && (
+            {who.id !== me.id && actions.askProgram && (
               <>
                 <button type="button" className={`${BTN_PINK} mt-4 w-full`} onClick={() => { setMessage(''); setWriting({ who, program: true }); }}>Question ou conseil</button>
                 <p className={`mt-2 text-center ${small}`}>Visible seulement par {who.name} et toi</p>
