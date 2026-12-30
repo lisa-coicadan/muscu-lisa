@@ -6,7 +6,7 @@ import { formatWeightDisplayFor, isBodyweightOptionalExercise } from '@/lib/exer
 import { LEVEL_HSL, sortLevels, type LevelSort } from '@/lib/levelStyle';
 import { LEVEL_LABELS, LEVEL_ORDER, getLevelMessage, type LevelKey, type MyLevel } from '@/lib/strengthStandards';
 import type { StoryCard } from '@/lib/storyCards';
-import LevelBars from '../LevelBars';
+import LevelBars from '../exercise/LevelBars';
 import { ShareImages } from '../ShareScreen';
 import { BTN_GREY } from './FriendCards';
 

@@ -3,7 +3,7 @@ import { EQUIPMENT_LABELS } from '@/lib/types';
 import { formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { agoLabel, formatKgNumber, latestRecord } from '@/lib/exerciseProgress';
 import { ExerciseLevel, FranceRecordRow, LEVEL_LABELS, LEVEL_ORDER, LevelEquipment, LevelKey, getLevelMessage } from '@/lib/strengthStandards';
-import LevelBars from '../LevelBars';
+import LevelBars from './LevelBars';
 import { HistoryEntry, VariantGroup } from './types';
 
 interface RecordCard { key: string; label: string | null; best: HistoryEntry; level?: ExerciseLevel }
