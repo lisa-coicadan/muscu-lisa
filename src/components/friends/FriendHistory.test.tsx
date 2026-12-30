@@ -25,5 +25,6 @@ it('profil d’un ami : toutes ses séances arrivent en descendant, sans double 
   expect(screen.queryByText('Séance 30')).not.toBeInTheDocument();
   all = [{ ...all[0], id: 'neuve', date: '2026-11-21', data: { ...base.data, title: 'Toute neuve' } }, ...all];
   for (let i = 0; i < 4; i++) await act(async () => { bottom?.(); });
-  for (let i = 0; i < 70; i++) expect(screen.getAllByText(`Séance ${i}`)).toHaveLength(1);
+  // Une seule lecture de la page : les 70, chacune une fois (70 lectures prenaient plus de 15 s sur un ordinateur chargé).
+  expect(screen.getAllByText(/^Séance \d+$/).map((e) => e.textContent).sort()).toEqual(Array.from({ length: 70 }, (_, i) => `Séance ${i}`).sort());
 });
