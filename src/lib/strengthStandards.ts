@@ -1,6 +1,6 @@
 import { AppData, BodyWeightLog, EQUIPMENT_LABELS, Gender, Exercise, SessionLog, SetLog } from './types';
-import { resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
-import { equipmentInDoubt, suggestEquipment } from './equipment';
+import { detectEquipmentFromName, resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
+import { equipmentInDoubt, equipmentKind, suggestEquipment } from './equipment';
 import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from './tonnage';
 
 // Static reference data supplied by Lisa (records_et_standards_complet.xlsx, generated
@@ -409,7 +409,8 @@ export function setLevelPerf(set: SetLog, bodyWeightKg: number | undefined): { m
   if (!body && !(EXERCISE_SHARES[movement] && set.weight > 0)) return null;
   const { equipmentLabel, unilateral } = resolveSetVariant(set);
   // Sans précision : la barre pour le squat, le couché, le soulevé de terre ; ailleurs on ne devine que s'il n'y a pas de doute.
-  const suggested = equipmentInDoubt(set.exerciseName) ? undefined : suggestEquipment(set.exerciseName);
+  // « Overhead press » : le développé militaire à la barre (Lisa, 30/12/2026).
+  const suggested = equipmentInDoubt(set.exerciseName) && !/overhead press|\bohp\b/i.test(set.exerciseName) ? undefined : suggestEquipment(set.exerciseName);
   const equipment = equipmentLabel ? equipmentOf(equipmentLabel)
     : levelSource(movement) === 'measured' || body ? 'barre' : equipmentOf(suggested && EQUIPMENT_LABELS[suggested]);
   if (!equipment || !levelSource(movement, equipment) || (body && equipment !== 'barre')) return null;
@@ -484,9 +485,28 @@ export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLeve
   return rows.sort((a, b) => LEVEL_ORDER.indexOf(b.level) - LEVEL_ORDER.indexOf(a.level) || a.name.localeCompare(b.name, 'fr') || a.equipment.localeCompare(b.equipment));
 }
 
-/** Toutes les séries de cet exercice ce jour-là ont leur ligne dans « Mes niveaux » : son record y est déjà. */
-export const inMyLevels = (levels: MyLevel[], session: Pick<SessionLog, 'sets'>, exercise: string): boolean =>
-  session.sets.filter(s => s.exerciseName === exercise && s.completed && !s.isWarmup && !s.failed).every(s => {
-    const perf = setLevelPerf(s, undefined);
-    return !!perf && levels.some(l => l.name === splitEquipmentVariant(s.exerciseName).base && l.equipment === perf.equipment);
-  });
+/** Un record sans niveau : même forme que ceux de « Mes niveaux », pour les mêmes cartes. */
+export interface OtherRecord { name: string; tag: string | null; best: { weight: number; reps: number; date: string; value: number } }
+
+/** Mes meilleures séries sans niveau, la plus récente d'abord. Jamais une machine ni une poulie (Lisa, 30/12/2026). */
+export function otherRecords(data: Pick<AppData, 'sessions' | 'bodyWeightLogs'>, levels: MyLevel[]): OtherRecord[] {
+  const found = new Map<string, OtherRecord>();
+  for (const session of data.sessions) for (const set of session.sets) {
+    if (!set.completed || set.failed || set.isWarmup || set.timed || set.otherMachine || !(set.reps > 0 && set.weight > 0)) continue;
+    const equipment = set.equipment ?? suggestEquipment(set.exerciseName);
+    if (equipment === 'machine' || equipment === 'poulie' || /pendul/i.test(set.exerciseName)) continue;
+    // Tractions ou dips avec un élastique : de l'aide, pas une charge.
+    if (equipmentKind(set.exerciseName) === 'assist' && (equipment === 'elastique' || /assist/i.test(set.exerciseName))) continue;
+    const { base } = splitEquipmentVariant(set.exerciseName);
+    const perf = setLevelPerf(set, undefined);
+    if (perf && levels.some(l => l.name === base && l.equipment === perf.equipment)) continue;
+    const sure = set.equipment ?? detectEquipmentFromName(set.exerciseName);
+    const tag = [sure && EQUIPMENT_LABELS[sure], set.unilateral && !/unilatéral/.test(base) && 'Unilatéral'].filter(Boolean).join(' · ') || null;
+    const key = `${base}/${tag}`;
+    const old = found.get(key)?.best;
+    const value = computeBodyweightAdjustedE1RM(set, resolveBodyWeightAtDate(data.bodyWeightLogs, session.date));
+    if (old && (value - old.value || session.date.localeCompare(old.date)) < 0) continue;
+    found.set(key, { name: base, tag, best: { weight: set.weight, reps: set.reps, date: session.date, value } });
+  }
+  return [...found.values()].sort((a, b) => b.best.date.localeCompare(a.best.date) || a.name.localeCompare(b.name, 'fr'));
+}

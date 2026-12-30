@@ -30,19 +30,15 @@ export const Records = ({ records, cheered, onCheer }: { records: FriendRecord[]
   </div>
 );
 
-/** Trois tuiles : ce qui est mesuré en petit, la valeur en grand, le détail dessous. */
-export const PinTiles = ({ pins }: { pins: Pin[] }) => (
-  <div className="grid grid-cols-3 gap-2">
-    {pins.map(([title, value, record]) => {
-      const parts = value.split(' · ');
-      return (
-        <div key={title} className={`min-w-0 break-words rounded-2xl p-3 ${TILE}`}>
-          <span className="block text-xs leading-snug text-muted-foreground">{title}</span>
-          <b className={`mt-1 block font-mono text-[15px] font-semibold leading-snug tabular-nums ${record ? 'text-success' : 'text-foreground'}`}>{parts[parts.length - 1]}</b>
-          {parts.length > 1 && <span className="mt-0.5 block text-xs leading-snug text-foreground">{parts.slice(0, -1).join(' · ')}</span>}
-        </div>
-      );
-    })}
+/** Une ligne par épingle : ce qui est mesuré en petit, la valeur dessous, tout aligné à gauche. */
+export const PinList = ({ pins }: { pins: Pin[] }) => (
+  <div className={`${card} divide-y divide-[#26262f] px-4`}>
+    {pins.map(([title, value, record]) => (
+      <div key={title} className="py-2.5">
+        <span className={`block ${small}`}>{title}</span>
+        <b className={`block text-[15px] ${record ? 'text-success' : 'text-foreground'}`}>{value}</b>
+      </div>
+    ))}
   </div>
 );
 

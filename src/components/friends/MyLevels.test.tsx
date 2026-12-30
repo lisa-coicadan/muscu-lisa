@@ -18,7 +18,7 @@ describe('Moi : mes niveaux', () => {
 
   it('après l’épinglé, une carte par record, d’Élite à Novice, sans le poids à atteindre ; matériel en étiquette', () => {
     show(data);
-    expect(cards().map((c) => c.textContent)).toEqual([expect.stringMatching(/^SquatBarre1 × 110 kg · .*Élite$/), expect.stringMatching(/^Développé couchéBarre1 × 46 kg · .*Avancé$/)]);
+    expect(cards().map((c) => c.textContent)).toEqual([expect.stringMatching(/^SquatBarre1 × 110 kgÉlite$/), expect.stringMatching(/^Développé couchéBarre1 × 46 kgAvancé$/)]);
     expect(screen.getByText('Barre', { selector: 'li:first-child span' })).toHaveClass('rounded-full');
     expect(screen.queryByText(/58 kg/)).toBeNull();
     const region = screen.getByRole('region', { name: 'Mes niveaux' });
@@ -26,6 +26,13 @@ describe('Moi : mes niveaux', () => {
     const source = screen.getByRole('link', { name: 'Official Streetlifting' });
     expect(source).toHaveAttribute('href', 'https://ranking.officialstreetlifting.com');
     expect(source).toHaveClass('text-muted-foreground');
+  });
+
+  it('épinglé : une ligne par épingle, ce qui est mesuré au-dessus, exercice et charge ensemble dessous', () => {
+    show(data);
+    const pin = screen.getAllByText(/ · /, { selector: '.divide-y b' })[0];
+    expect(pin.previousElementSibling).toHaveClass('text-muted-foreground');
+    expect(pin.parentElement!.children).toHaveLength(2);
   });
 
   it('tri par date : le dernier record en haut ; retour au tri par niveau', () => {
@@ -54,11 +61,18 @@ describe('Moi : mes niveaux', () => {
     expect(screen.getByRole('article', { name: 'Record · Développé couché' })).toBeInTheDocument();
   });
 
-  it('les records sans niveau restent dessous, même plus anciens que trois records à niveau', () => {
-    const day = (date: string, kg: number, press?: number) => ({ ...data.sessions[0], id: date, date, sets: [s('Squat', kg), s('Développé couché', kg / 2), s('Soulevé de terre', kg), ...(press ? [s('Leg press', press)] : [])] });
-    show({ ...data, sessions: [day('2026-11-01', 60, 100), day('2026-11-08', 70, 120), day('2026-11-15', 80)] });
-    expect(screen.getByRole('heading', { name: 'Autres records' }).nextElementSibling).toHaveTextContent(/^Leg press/);
+  it('autres records : mêmes cartes sans niveau, cliquables et partageables ; jamais une machine ; les sources tout en bas', async () => {
+    show({ ...data, sessions: [{ ...data.sessions[0], sets: [...data.sessions[0].sets, s('Arraché', 30), s('Leg press', 100)] }] });
+    const others = screen.getByRole('region', { name: 'Autres records' });
+    expect(within(others).getAllByRole('button').map((b) => b.textContent)).toEqual(['Arraché1 × 30 kg']);
     expect(screen.queryByRole('heading', { name: 'Derniers records' })).toBeNull();
+    expect(others.compareDocumentPosition(screen.getByRole('link', { name: 'OpenPowerlifting' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(within(others).getByRole('button'));
+    const big = screen.getByRole('article', { name: 'Record · Arraché' });
+    expect(big).toHaveTextContent(/1 × 30 kg/);
+    expect(big).not.toHaveTextContent(/Niveau/);
+    fireEvent.click(screen.getByRole('button', { name: 'Partager' }));
+    expect(await screen.findByRole('dialog', { name: 'Partager mon record' })).toBeInTheDocument();
   });
 
   it('Élite : rien à atteindre au-dessus des barres', () => {

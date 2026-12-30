@@ -10,8 +10,9 @@ import { MutableRefObject, ReactNode, createContext, useCallback, useContext, us
 import { ArrowLeft, Weight, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Send, Share, Star, Trophy, UserPlus, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import ExerciseHistory from '@/components/ExerciseHistory';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
-import { MyLevelBig, MyLevels, ShareLevel } from './MyLevels';
-import { inMyLevels, myLevels, type MyLevel } from '@/lib/strengthStandards';
+import { LevelSources, MyLevels, OtherRecords, RecordBig, ShareRecord } from './MyLevels';
+import { findRecord, type MyRecord } from '@/lib/levelStyle';
+import { myLevels, otherRecords } from '@/lib/strengthStandards';
 import SessionDetailView from '@/components/SessionDetailView';
 import CardioDetailView from '@/components/CardioDetailView';
 import MyPseudo from './MyPseudo';
@@ -19,14 +20,13 @@ import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProfileIconPopup from '@/components/ProfileIconPopup';
-import { Duel, FriendSessions, MonthBody, PinTiles, ProgramSessions, ProgramTalk, Records } from './FriendProfileParts';
+import { Duel, FriendSessions, MonthBody, PinList, ProgramSessions, ProgramTalk, Records } from './FriendProfileParts';
 import {
   Accept, BTN_GREY, BTN_PINK, Bubble, CARD, MonthRace, Nudge, PostFacts, ReplyForm, SQUARE, SessionPanel, TILE, Tip, Together, WeekBoard, placeColor, type BoardRow,
 } from './FriendCards';
 import { byDay, groupLikes, mergePosts, nameList, shortLine, type GroupedNote } from '@/lib/social/board';
 import { myPosts } from '@/lib/social/publish';
 import { shareInvite } from '@/lib/invite';
-import { lastRecords } from '@/lib/social/publish';
 import { duel, toSpecify } from '@/lib/social/profile';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
 import type { AppData, CardioSession, SessionLog } from '@/lib/types';
@@ -42,7 +42,7 @@ type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
   | { name: 'program'; who: string } | { name: 'duel'; who: string }
   | { name: 'add' } | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
-  | { name: 'account' } | { name: 'notifs' } | { name: 'level'; exercise: string; equipment: string } | { name: 'exercise'; exercise: string }
+  | { name: 'account' } | { name: 'notifs' } | { name: 'record'; record: string } | { name: 'exercise'; exercise: string }
   | { name: 'mine'; post: string } | { name: 'pseudo' };
 
 const card = 'rounded-3xl bg-card border border-border/60';
@@ -244,10 +244,9 @@ export interface FriendsScreensProps {
 const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, bodyweight, boost, onSpecify, planned, mine: own }: FriendsScreensProps) => {
   const ownData = meRoot ? own?.data : undefined;
   const levels = useMemo(() => (ownData ? myLevels(ownData) : []), [ownData]);
-  const [sharedLevel, setSharedLevel] = useState<MyLevel | null>(null);
-  // Chez moi, les records qui ont un niveau sont déjà dans « Mes niveaux » : il reste les autres (machines, poulies…).
-  const otherRecords = useMemo(() => (ownData && levels?.length ? lastRecords(ownData, (session, name) => inMyLevels(levels, session, name)) : undefined), [ownData, levels]);
-  const levelOf = (v: { exercise: string; equipment: string }) => levels?.find((l) => l.name === v.exercise && l.equipment === v.equipment);
+  const [sharedRecord, setSharedRecord] = useState<MyRecord | null>(null);
+  const others = useMemo(() => (ownData && levels?.length ? otherRecords(ownData, levels) : []), [ownData, levels]);
+  const recordOf = (v: { record: string }) => findRecord(v.record, levels, others);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
   // J'aime affiché tout de suite, sans attendre la réponse du serveur (retiré si l'envoi échoue).
@@ -732,7 +731,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const profileBody = (who: Person) => {
     const stats = who.stats;
     const mine = who.id === me.id;
-    const records = (mine && otherRecords) || stats?.records;
+    // Chez moi, « Mes niveaux » et « Autres records » les remplacent (sans machine ni poulie).
+    const records = mine && levels?.length ? undefined : stats?.records;
     const common = !mine ? duel(me.stats?.lifts, stats?.lifts).length : 0;
     const missing = !mine && onSpecify ? toSpecify(unsorted, me.stats?.lifts, stats?.lifts).length : 0;
     const tool = (Icon: typeof Bell, text: string, label: string, onClick: () => void, pink?: boolean) => (
@@ -794,14 +794,16 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
                   <h2 className="text-base font-bold text-foreground">Épinglé</h2>
                   {mine && <button type="button" className="-my-2 min-h-11 px-2 text-sm font-semibold text-accent-blue" onClick={() => go({ name: 'pins' })}>Modifier</button>}
                 </div>
-                {stats?.pins.length ? <PinTiles pins={stats.pins} /> : <p className={small}>Rien d’épinglé pour l’instant.</p>}
+                {stats?.pins.length ? <PinList pins={stats.pins} /> : <p className={small}>Rien d’épinglé pour l’instant.</p>}
               </>}
-              {mine && <MyLevels levels={levels} onOpen={(l) => go({ name: 'level', exercise: l.name, equipment: l.equipment })} />}
+              {mine && <MyLevels levels={levels} onOpen={(record) => go({ name: 'record', record })} />}
+              {mine && <OtherRecords records={others} onOpen={(record) => go({ name: 'record', record })} />}
               {!!records?.length && <>
-                <h2 className="mb-2 mt-5 text-base font-bold text-foreground">{mine && levels?.length ? 'Autres records' : 'Derniers records'}</h2>
+                <h2 className="mb-2 mt-5 text-base font-bold text-foreground">Derniers records</h2>
                 <Records records={records} cheered={(r) => hasCheered(`${who.id}/${r.id}`)} onCheer={!mine && actions.cheer && ((r) => cheer(who, r))} />
               </>}
               {!records?.length && !(mine && levels?.length) && (mine || !stats?.pins.length) && <p className={`mt-5 text-center ${small}`}>Pas encore de record.</p>}
+              {mine && !!levels?.length && <LevelSources />}
             </>
           )}
           {tab === 'Muscles' && (stats?.muscles && Object.keys(stats.muscles).length
@@ -1001,9 +1003,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       case 'week': return { title: 'Classement' };
       case 'inbox': return { title: 'Notifications', right: <button type="button" aria-label="Régler les notifications" onClick={() => go({ name: 'notifs' })} className={SQUARE}><SlidersHorizontal size={20} /></button> };
       case 'notifs': return { title: 'Notifications' };
-      case 'level': {
-        const level = levelOf(view);
-        return { right: level && <button type="button" onClick={() => setSharedLevel(level)} className={`${BTN_PINK} !px-4`}><Share size={18} aria-hidden="true" />Partager</button> };
+      case 'record': {
+        const record = recordOf(view);
+        return { right: record && <button type="button" onClick={() => setSharedRecord(record)} className={`${BTN_PINK} !px-4`}><Share size={18} aria-hidden="true" />Partager</button> };
       }
       case 'pseudo': return { title: 'Mon pseudo' };
       case 'requests': return { title: 'Demandes d’ami' };
@@ -1244,10 +1246,10 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         );
       }
-      case 'level': {
-        const level = levelOf(view);
+      case 'record': {
+        const record = recordOf(view);
         // Le matériel de ses séries vient d'être changé dans la fiche.
-        return level ? <MyLevelBig level={level} onHistory={() => go({ name: 'exercise', exercise: level.name })} /> : <p className={`text-center ${small}`}>Ce record a changé de matériel. Reviens à la liste pour le retrouver.</p>;
+        return record ? <RecordBig record={record} onHistory={() => go({ name: 'exercise', exercise: record.name })} /> : <p className={`text-center ${small}`}>Ce record a changé de matériel. Reviens à la liste pour le retrouver.</p>;
       }
       case 'pins': {
         const chosen = pinChoices.flatMap((p, i) => (pins.includes(p[0]) ? [i] : []));
@@ -1383,7 +1385,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         </SwipeBackScreen>
       ))}
-      {sharedLevel && <ShareLevel level={sharedLevel} onClose={() => setSharedLevel(null)} />}
+      {sharedRecord && <ShareRecord record={sharedRecord} onClose={() => setSharedRecord(null)} />}
       {likersOf && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 animate-fade-in" onClick={() => setLikersOf(undefined)}>
           <div role="dialog" aria-modal="true" aria-label="Qui a aimé" className="popup-card" onClick={(e) => e.stopPropagation()}>

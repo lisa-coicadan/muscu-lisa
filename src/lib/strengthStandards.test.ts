@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, myLevels, inMyLevels, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
+import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, myLevels, otherRecords, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
 import type { SetLog } from './types';
 
 describe('getFranceRecord', () => {
@@ -315,11 +315,27 @@ describe('mes niveaux', () => {
     expect(myLevels({ gender: 'F', bodyWeightLogs: logs, sessions: [day('2027-01-02'), day('2027-06-01')] as never })![0].best.date).toBe('2027-06-01');
   });
 
-  it('un record n’est « déjà dans Mes niveaux » que si son matériel y a une ligne', () => {
-    const levels = myLevels(data)!;
-    expect(inMyLevels(levels, { sets }, 'Squat')).toBe(true);
-    expect(inMyLevels(levels, { sets }, 'Leg press')).toBe(false);
-    expect(inMyLevels(levels, { sets: [s('Squat', 90, 3, { otherMachine: true } as never)] }, 'Squat')).toBe(false);
+  it('autres records : ce qui n’a pas de niveau, sans machine ni poulie, la meilleure série de chacun', () => {
+    const day = (date: string, more: SetLog[]) => ({ date, sets: [...sets, ...more] });
+    const press = s('Shrugs', 30, 8, { equipment: 'halteres' });
+    const sessions = [
+      day('2027-06-01', [s('Arraché', 30, 3), press, s('Leg curl', 40, 8), s('Tirage vertical', 45, 8), s('Squat pendule', 60, 8), s('Triceps', 20, 8, { equipment: 'poulie' }), s('Tractions', 20, 8, { equipment: 'elastique' })]),
+      day('2027-06-08', [s('Arraché', 25, 3), press, s('Squat', 90, 3, { otherMachine: true } as never)]),
+    ];
+    expect(otherRecords({ ...data, sessions } as never, myLevels(data)!).map(r => [r.name, r.tag, r.best.weight, r.best.date])).toEqual([
+      ['Shrugs', 'Haltères', 30, '2027-06-08'], ['Arraché', null, 30, '2027-06-01'],
+    ]);
+  });
+
+  it('autres records : le poids du corps compte pour les pompes lestées', () => {
+    const sessions = [{ date: '2027-06-01', sets: [s('Pompes lestées', 10, 1), s('Pompes lestées', 5, 20)] }];
+    expect(otherRecords({ ...data, sessions } as never, []).map(r => [r.best.reps, r.best.weight])).toEqual([[20, 5]]);
+  });
+
+  it('« overhead press » sans matériel : le développé militaire à la barre ; haltères précisés : aux haltères', () => {
+    const own = (more: Partial<SetLog>) => myLevels({ ...data, sessions: [{ id: 'a', date: '2027-06-01', sets: [s('Overhead press', 25, 5, more)] }] as never })!.map(l => [l.name, l.equipment]);
+    expect(own({})).toEqual([['Développé militaire', 'barre']]);
+    expect(own({ equipment: 'halteres' })).toEqual([['Développé militaire', 'halteres']]);
   });
 
   it('sans sexe ou sans poids : à renseigner ; sans exercice à niveau : rien', () => {

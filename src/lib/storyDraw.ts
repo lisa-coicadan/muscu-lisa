@@ -195,19 +195,20 @@ function contentBlocks(ctx: Ctx, card: Exclude<StoryCard, { kind: 'neon' }>, o: 
       const name = fitted(ctx, card.equipment ? `${card.exercise} · ${card.equipment}` : card.exercise, 600, 74, 44, INNER);
       const series = fitted(ctx, card.series, 700, 176, 90, INNER);
       const bar = (INNER - 4 * 14) / 5;
+      const { level } = card;
       return [
         { height: 180, draw: y => { text(ctx, '🏆', PAD, y + 130, 400, 140); text(ctx, 'Mon record', PAD + 190, y + 104, 600, 56); } },
         { height: 270, draw: y => { text(ctx, series.value, PAD, y + 144, 700, series.size); text(ctx, name.value, PAD, y + 243, 600, name.size); } },
-        { height: 262, draw: y => {
-          text(ctx, card.estimated ? 'Niveau estimé' : 'Niveau', PAD, y + 44, 500, 44);
-          const level = fitted(ctx, card.level, 700, 130, 90, INNER);
-          text(ctx, level.value, PAD, y + 170, 700, level.size, 'left', hsl(card.color));
+        ...(level ? [{ height: 262, draw: (y: number) => {
+          text(ctx, level.estimated ? 'Niveau estimé' : 'Niveau', PAD, y + 44, 500, 44);
+          const label = fitted(ctx, level.name, 700, 130, 90, INNER);
+          text(ctx, label.value, PAD, y + 170, 700, label.size, 'left', hsl(level.color));
           for (let i = 0; i < 5; i++) {
             rounded(ctx, PAD + i * (bar + 14), y + 226, bar, 24, 12);
-            ctx.fillStyle = i <= card.rank ? hsl(o.theme.success) : 'rgba(255,255,255,0.3)';
+            ctx.fillStyle = i <= level.rank ? hsl(o.theme.success) : 'rgba(255,255,255,0.3)';
             ctx.fill();
           }
-        } },
+        } }] : []),
       ];
     }
     case 'semaine': {

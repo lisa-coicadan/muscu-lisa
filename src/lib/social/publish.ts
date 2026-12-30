@@ -298,14 +298,13 @@ function equalledOrigins(recent: SessionLog[], older: SessionLog[]): SessionLog[
 }
 
 /** Les trois derniers records, parmi les séances publiées et ceux qu'elles égalent. */
-/** `skip` : records déjà montrés ailleurs, écartés avant de garder les trois derniers. */
-export function lastRecords(data: AppData, skip?: (session: SessionLog, exercise: string) => boolean): FriendRecord[] {
+export function lastRecords(data: AppData): FriendRecord[] {
   const out: FriendRecord[] = [];
   const sorted = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date));
   const recent = sorted.slice(0, PUBLISHED_SESSIONS);
   for (const s of [...recent, ...equalledOrigins(recent, sorted.slice(PUBLISHED_SESSIONS))]) {
     for (const x of sessionPost(s, data).blocks?.flatMap((b) => b.items) ?? []) {
-      if (x.record && !skip?.(s, x.name)) out.push(sinceEqualled({ id: `${s.id}:${x.name}`.slice(0, 200), name: x.name, line: x.best ?? x.lines[0], date: s.date }, s, data));
+      if (x.record) out.push(sinceEqualled({ id: `${s.id}:${x.name}`.slice(0, 200), name: x.name, line: x.best ?? x.lines[0], date: s.date }, s, data));
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
