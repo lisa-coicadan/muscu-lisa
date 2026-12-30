@@ -30,6 +30,9 @@ export function goalFor(r: DuelRow, bodyweightKg?: number | null, boost = 1): { 
   return { next: Math.floor(r.mine.w / step + 1 + 1e-6) * step };
 }
 
+/** À gabarit égal, chacun est représenté par la série qui a donné l'écart : sinon les charges affichées contrediraient le %. */
+export const bestSets = (r: DuelRow): DuelRow => (!r.fair ? r : { ...r, mine: { ...r.mine, ...r.mine.top }, theirs: { ...r.theirs, ...r.theirs.top } });
+
 /**
  * Ma force au gabarit et au genre de l'ami, pour autant de répétitions que lui : sa charge, plus ou moins l'écart affiché.
  * Au poids du corps, le calcul porte aussi sur son corps (milieu de sa tranche de 10 kg). `undefined` : on ne sait pas.

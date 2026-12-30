@@ -96,9 +96,15 @@ describe('mes meilleures charges', () => {
 });
 
 describe('ma meilleure série par rapport à la charge affichée', () => {
+  it('la série qui compte part avec la plus lourde, seulement si elle est différente', () => {
+    const lift = (...sets: SetLog[]) => strengthOf(data({ sessions: [session('a', '2026-12-01', sets)] })).lifts[0];
+    expect(lift(set('Squat', 70, 1), set('Squat', 60, 12))).toEqual({ key: 'Squat', w: 70, r: 1, top: { w: 60, r: 12 } });
+    expect(lift(set('Squat', 60, 12), set('Squat', 70, 1))).toEqual({ key: 'Squat', w: 70, r: 1, top: { w: 60, r: 12 } });
+    expect(lift(set('Squat', 70, 5), set('Squat', 60, 5))).toEqual({ key: 'Squat', w: 70, r: 5 });
+  });
   it('60 kg × 12 vaut mieux que 70 kg × 1 ; égal à 1 quand c’est la même série', () => {
     const { lifts, boost } = strengthOf(data({ sessions: [session('a', '2026-12-01', [set('Squat', 70, 1), set('Squat', 60, 12), set('Développé couché', 40, 5)])] }));
-    expect(lifts.find((l) => l.key === 'Squat')).toEqual({ key: 'Squat', w: 70, r: 1 });
+    expect(lifts.find((l) => l.key === 'Squat')).toEqual({ key: 'Squat', w: 70, r: 1, top: { w: 60, r: 12 } });
     expect(boost.Squat).toBeGreaterThan(1.1);
     expect(boost['Développé couché']).toBe(1);
   });

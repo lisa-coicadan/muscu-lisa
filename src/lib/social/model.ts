@@ -48,7 +48,7 @@ export interface ProgramExercise { name: string; plan: string; method?: string; 
 /** Programme en cours, sans aucune charge. */
 export interface FriendProgram { name: string; week: number; sessions: { name: string; exercises: ProgramExercise[] }[] }
 /** Plus lourde charge sur un exercice, et le niveau quand il existe (jamais le poids du corps). */
-export interface Lift { key: string; w: number; r: number; level?: LevelKey; /** Note sur 100, de 5 en 5. */ note?: number }
+export interface Lift { key: string; w: number; r: number; level?: LevelKey; /** Note sur 100, de 5 en 5. */ note?: number; /** La série qui compte à gabarit égal, quand ce n'est pas la plus lourde (60 kg × 12 plutôt que 70 kg × 1). */ top?: { w: number; r: number } }
 export interface FriendRecord { id: string; name: string; line: string; date: string }
 export interface Stats {
   muscuGoal: number;

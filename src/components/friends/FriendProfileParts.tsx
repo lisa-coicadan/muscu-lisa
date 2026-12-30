@@ -8,7 +8,7 @@ import type { FriendProgram, FriendRecord, Lift, Pin, Post, ProgramExercise, Pro
 import { byMonth, shortLine } from '@/lib/social/board';
 import { BTN_GREY, CARD as card, SessionTile, TILE } from './FriendCards';
 import { CLASS_KEY, duel, WEIGHT_KEY, type DuelRow, type Side } from '@/lib/social/profile';
-import { atTheirSize, duelLine, goalFor, splitDuel, winner } from '@/lib/social/duelTalk';
+import { atTheirSize, bestSets, duelLine, goalFor, splitDuel, winner } from '@/lib/social/duelTalk';
 
 const small = 'text-[13px] text-muted-foreground';
 
@@ -205,7 +205,7 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
     {fix}
   </>);
   if (waiting) return <p role="status" className={`mt-10 text-center ${small}`}>Comparaison en cours…</p>;
-  const { ahead, behind } = splitDuel(rows);
+  const { ahead, behind } = splitDuel(rows.map(bestSets));
   // Jamais de combien : seulement plus lourd, plus léger ou pareil.
   const heavier = fair?.[WEIGHT_KEY] === undefined ? undefined : Math.sign(fair[WEIGHT_KEY]);
   const count = (k: 'load' | 'fair', s: Side) => rows.filter((r) => r[k] === s).length;
@@ -231,7 +231,7 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
     const cell = (label: string, l: Lift, tone: string) => (
       <div className="flex flex-1 basis-0 flex-col items-center px-1 py-2 text-center">
         <span className="w-full truncate text-xs text-muted-foreground">{label}</span>
-        <b className={`my-auto leading-tight tabular-nums ${big && !kilos(l).startsWith('aide') ? 'text-2xl' : 'text-xl'} ${tone}`}>{kilos(l).replace(' kg', '\u00a0kg')}</b>
+        <b className={`my-auto leading-tight tabular-nums ${kilos(l).startsWith('aide') ? 'text-lg' : big ? 'text-2xl' : 'text-xl'} ${tone}`}>{kilos(l).replace(' kg', '\u00a0kg')}</b>
         <span className="text-xs text-muted-foreground">{reps(l)}</span>
       </div>
     );
@@ -279,7 +279,7 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
         // Une carte chacun, mais plus petite que celles où je suis devant (choix de Lisa).
         <ul aria-label={`Là où ${name} est devant`} className="mt-3 space-y-2">
           {behind.map((r) => {
-            const goal = goalText(r, bodyweight, boost?.[r.key]);
+            const goal = goalText(r, bodyweight, r.mine.top ? 1 : boost?.[r.key]);
             return (
               <li key={r.key} className={`${card} px-4 py-3`}>
                 <div className="flex items-baseline justify-between gap-3">

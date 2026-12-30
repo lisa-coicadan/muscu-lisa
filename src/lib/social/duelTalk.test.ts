@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atTheirSize, duelLine, goalFor, kilosLeft, splitDuel } from './duelTalk';
+import { atTheirSize, bestSets, duelLine, goalFor, kilosLeft, splitDuel } from './duelTalk';
 import { duel, type DuelRow } from './profile';
 
 /** Une ligne : ma charge, celle de l'autre, écart à gabarit égal (positif : moi). */
@@ -70,6 +70,12 @@ describe('mon record au gabarit de l’ami', () => {
     expect(atTheirSize(row('Tractions lestées', -20, 10, -20), 70)).toBe(-4); // (75 + 10) / 1,2 − 75
     expect(atTheirSize(row('Tractions lestées', 0, 0, 10), 50)).toBe(5.5);
     expect(atTheirSize(row('Tractions lestées', -20, 10, -20))).toBeUndefined();
+  });
+  it('la série qui a donné l’écart remplace la plus lourde', () => {
+    const r = { ...row('Squat', 50, 70, -20), theirs: { key: 'Squat', w: 70, r: 1, top: { w: 60, r: 12 } } };
+    expect(bestSets(r).theirs).toMatchObject({ w: 60, r: 12 });
+    expect(atTheirSize(bestSets(r))).toBe(50); // même gabarit : mes 50 kg valent 50 kg
+    expect(bestSets({ ...r, fair: undefined }).theirs.w).toBe(70);
   });
   it('rien sans écart connu', () => { expect(atTheirSize(row('Squat', 60, 105))).toBeUndefined(); });
 });
