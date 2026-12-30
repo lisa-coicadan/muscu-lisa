@@ -70,6 +70,63 @@ describe('readActivityCapture — vraies captures Strava', () => {
   });
 });
 
+// Mêmes défauts de lecture que sur de vraies captures iPhone (virgule perdue, « / » perdu, unité
+// perdue, espaces collés), mais noms, lieux et valeurs inventés.
+const FEED_NO_DOT = `9:12 4 uw! 56 EB
+Camille Martin
+: / o Today at 8:05 AM - Garmin Forerunner 165
+L { Paris
+Reprise
+Distance Pace Time Achievements
+642km 6:10/km 39m35s ¥¥5
+Start and end hidden
+Home Maps Workout Groups You`;
+
+const GARMIN_TRACK = `9:12 4 uw! 56
+< Course a pied sur piste :
+Apercu Statistiques Intervalles Graphiques Eq
+@& 18 déc. @ 8:05 a
+Paris - Seuil Vg
+Ajouter des remarques
+1KM 1M 5 KM
+6420
+Distance
+158 bpm @ 6:10 km @
+FC moyenne Allure moyenne
+39:35 412
+Temps total Calories dépensées au total
+Al Photo fh Partager`;
+
+describe('readActivityCapture — défauts de lecture Strava anglais et Garmin', () => {
+  const minutes = 39 + 35 / 60;
+
+  it('Strava : virgule perdue (« 642km ») rétablie grâce à l\'allure, « 39m35s » collé', () => {
+    expect(readActivityCapture(FEED_NO_DOT, TODAY)).toMatchObject({ date: TODAY, distanceKm: 6.42, durationMinutes: minutes });
+  });
+
+  it('Garmin : titres sous les valeurs, mètres sans unité, badges et allure écartés, date sans année', () => {
+    expect(readActivityCapture(GARMIN_TRACK, TODAY)).toEqual({
+      date: '2026-12-18', activityType: 'Course à pied', distanceKm: 6.42, durationMinutes: minutes,
+    });
+  });
+
+  it('Garmin : « 6 420 m » ou « 6,42 km » donnent la même distance', () => {
+    for (const d of ['6 420 m', '6420 m', '6,42 km', '6.42']) {
+      expect(readActivityCapture(GARMIN_TRACK.replace('6420', d), TODAY).distanceKm).toBe(6.42);
+    }
+  });
+
+  it('distance impossible sans allure pour la corriger : laissée vide, la durée reste', () => {
+    const r = readActivityCapture(FEED_NO_DOT.replace('6:10/km', ''), TODAY);
+    expect(r.distanceKm).toBeUndefined();
+    expect(r.durationMinutes).toBe(minutes);
+  });
+
+  it('une vraie distance ronde n\'est pas modifiée', () => {
+    expect(readActivityCapture('Today at 8:05 AM\nDistance Pace Time\n10 km 6:00 /km 1h 0m', TODAY).distanceKm).toBe(10);
+  });
+});
+
 describe('readActivityCapture — Strava en français et autres formats', () => {
   it('lit une sortie vélo en français, virgule décimale et heures', () => {
     const text = `9:41
@@ -117,6 +174,11 @@ describe('durationsIn', () => {
     expect(durationsIn('37m')).toEqual([]);
     expect(durationsIn('45 min')).toEqual([45]);
   });
+  it('lit les durées collées', () => {
+    expect(durationsIn('35m13s')).toEqual([35 + 13 / 60]);
+    expect(durationsIn('1h05m12s')).toEqual([65.2]);
+    expect(durationsIn('1h 30s')).toEqual([60.5]);
+  });
 });
 
 describe('findDate', () => {
@@ -124,6 +186,9 @@ describe('findDate', () => {
     expect(findDate('December 6, 2026 at 4:56 PM', TODAY)).toBe('2026-12-06');
     expect(findDate('1er décembre 2026', TODAY)).toBe('2026-12-01');
     expect(findDate("Aujourd'hui à 8:00", TODAY)).toBe(TODAY);
+    expect(findDate('18 déc. @ 8:05', TODAY)).toBe('2026-12-18');
+    expect(findDate('Dec 18 @ 8:05 AM', TODAY)).toBe('2026-12-18');
+    expect(findDate('30 déc. @ 8:05', TODAY)).toBe('2025-12-30');
     expect(findDate('fi Sk December _- LOTS at', TODAY)).toBeUndefined();
   });
 });
