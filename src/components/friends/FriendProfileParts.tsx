@@ -7,8 +7,8 @@ import { isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
 import type { FriendProgram, FriendRecord, Lift, Pin, Post, ProgramExercise, ProgramNote } from '@/lib/social/model';
 import { byMonth, shortLine } from '@/lib/social/board';
 import { BTN_GREY, CARD as card, SessionTile, TILE } from './FriendCards';
-import { duel, WEIGHT_KEY, type DuelRow, type Side } from '@/lib/social/profile';
-import { duelLine, goalFor, splitDuel, winner } from '@/lib/social/duelTalk';
+import { CLASS_KEY, duel, WEIGHT_KEY, type DuelRow, type Side } from '@/lib/social/profile';
+import { atTheirSize, duelLine, goalFor, splitDuel, winner } from '@/lib/social/duelTalk';
 
 const small = 'text-[13px] text-muted-foreground';
 
@@ -162,10 +162,10 @@ const COMPARE_WAIT = 2500;
 
 const GENDER = { F: 'Femme', H: 'Homme' };
 const WEIGHT = ['Catégorie plus légère', 'Même catégorie', 'Catégorie plus lourde'];
-/** « Prochaine marche : 92,5 kg » ; au poids du corps, « aide 17,5 kg », « sans lest » ou « +2,5 kg ». */
+/** « Prochain objectif : 92,5 kg » ; au poids du corps, « aide 17,5 kg », « sans lest » ou « +2,5 kg ». */
 const goalText = (r: DuelRow, bodyweight?: number | null, boost?: number) => {
   const g = goalFor(r, bodyweight, boost);
-  return !g ? '' : 'left' in g ? `Encore ${exact(g.left)} kg pour passer devant` : `Prochaine marche : ${kilos({ ...r.mine, w: g.next })}`;
+  return !g ? '' : 'left' in g ? `Encore ${exact(g.left)} kg pour passer devant` : `Prochain objectif : ${kilos({ ...r.mine, w: g.next })}`;
 };
 
 export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost, mine, theirs, name, me, them, compare, specify = [], onSpecify }: {
@@ -222,8 +222,29 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
     );
   };
   // En vert : qui est devant sur la ligne, à gabarit égal si on le sait (maquette choisie par Lisa).
-  const load = (r: DuelRow, who: 'me' | 'them') => color(winner(r) === who || winner(r) === 'same');
   const reps = (l: Lift) => `${l.r} rep${l.r > 1 ? 's' : ''}`;
+  /** Les trois chiffres côte à côte : mon record, ce qu'il vaut au gabarit de l'ami, et le sien. Les deux comparés sont sur le même fond. */
+  const numbers = (r: DuelRow, big: boolean) => {
+    // Celui qui est derrière reste en blanc : en gris, on ne le voyait pas assez.
+    const tone = (who: 'me' | 'them') => (winner(r) === who || winner(r) === 'same' ? 'text-success' : 'text-foreground');
+    const there = atTheirSize(r, fair?.[CLASS_KEY]);
+    const cell = (label: string, l: Lift, tone: string) => (
+      <div className="flex flex-1 basis-0 flex-col items-center px-1 py-2 text-center">
+        <span className="w-full truncate text-xs text-muted-foreground">{label}</span>
+        <b className={`my-auto leading-tight tabular-nums ${big && !kilos(l).startsWith('aide') ? 'text-2xl' : 'text-xl'} ${tone}`}>{kilos(l).replace(' kg', '\u00a0kg')}</b>
+        <span className="text-xs text-muted-foreground">{reps(l)}</span>
+      </div>
+    );
+    return (
+      <div className={`flex gap-1 ${big ? 'mt-3' : 'mt-2'}`}>
+        {cell('Ton record', r.mine, there === undefined ? tone('me') : 'text-foreground')}
+        <div className={`flex rounded-2xl ${there === undefined ? 'flex-1' : 'flex-[2] bg-white/[0.06]'}`}>
+          {there !== undefined && cell('À son gabarit', { ...r.theirs, w: there }, tone('me'))}
+          {cell(name, r.theirs, tone('them'))}
+        </div>
+      </div>
+    );
+  };
   return (
     <>
       <p className="mt-2 text-lg font-semibold leading-snug text-foreground">{duelLine(rows, name, { female, sessions, day: Math.floor(Date.now() / 86400000) })}</p>
@@ -249,10 +270,7 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
                 <b className="min-w-0 text-lg leading-snug text-foreground">{r.key}</b>
                 {r.fair && <b className="shrink-0 tabular-nums text-success">{r.fair === 'me' ? lead(r.gap!) : 'Égalité'}</b>}
               </div>
-              <div className="mt-2 flex items-end justify-between gap-3">
-                <span><b className={`block text-3xl tabular-nums ${load(r, 'me')}`}>{kilos(r.mine)}</b><span className={small}>Toi · {reps(r.mine)}</span></span>
-                <span className="text-right"><b className={`block text-lg tabular-nums ${load(r, 'them')}`}>{kilos(r.theirs)}</b><span className={small}>{name} · {reps(r.theirs)}</span></span>
-              </div>
+              {numbers(r, true)}
             </li>
           ))}
         </ul>
@@ -263,17 +281,13 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
           {behind.map((r) => {
             const goal = goalText(r, bodyweight, boost?.[r.key]);
             return (
-              <li key={r.key} className={`${card} px-4 py-2.5 text-[13px] leading-snug`}>
+              <li key={r.key} className={`${card} px-4 py-3`}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-[15px] font-medium text-foreground">{r.key}</span>
-                  <span className="shrink-0 text-[15px] tabular-nums"><span className={load(r, 'me')}>{kilos(r.mine)}</span><span className="text-muted-foreground"> · </span><b className={load(r, 'them')}>{kilos(r.theirs)}</b></span>
+                  <span className="min-w-0 text-[15px] font-medium leading-snug text-foreground">{r.key}</span>
+                  {r.fair && <span className="shrink-0 text-sm font-semibold tabular-nums text-success">{lead(r.gap!)}</span>}
                 </div>
-                {r.fair && (
-                  <div className="mt-1 flex items-baseline justify-between gap-3">
-                    <span className="font-semibold text-accent-blue">{goal}</span>
-                    <span className="shrink-0 tabular-nums text-success">{lead(r.gap!)}</span>
-                  </div>
-                )}
+                {numbers(r, false)}
+                {goal && <p className="mt-2 text-center text-base font-bold text-accent-blue">{goal}</p>}
               </li>
             );
           })}

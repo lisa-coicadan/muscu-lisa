@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes charges converties</title>
+<meta name="claude:search" content="Maquette de l’écran « Qui est le plus fort ? » d’une application de musculation : les charges d’une personne converties au gabarit et au genre d’une autre. Trois écrans de téléphone, face à un homme plus lourd et à une femme plus légère, puis un tableau de conversion. Fond sombre.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:hsl(240 18% 5%);--card:hsl(240 14% 9%);--line:hsl(240 12% 20%);--ink:hsl(0 0% 96%);--dim:hsl(240 8% 66%);--blue:hsl(189 94% 55%);--green:hsl(145 85% 50%)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Space Grotesk',system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:32px 16px 72px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h2{font-size:28px;line-height:1.15;margin:56px 0 8px}
+h3{font-size:20px;line-height:1.25;margin:0}
+p{margin:0;max-width:68ch}
+.dim,small{color:var(--dim)}
+small{font-size:13px}
+b{font-variant-numeric:tabular-nums}
+.win{color:var(--green)}
+.goal{color:var(--blue);font-weight:600}
+.val{color:var(--ink)}
+#opts{display:grid;gap:44px 28px;margin-top:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.opt>p{margin:4px 0 16px;font-size:15px}
+.phone{max-width:390px;margin:auto;border:1px solid var(--line);border-radius:40px;padding:24px 14px;background:var(--bg);box-shadow:0 0 0 7px hsl(240 14% 12%)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px;margin-bottom:10px}
+.r{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.who{text-align:center;font-size:13px;line-height:1.4}
+.who i{display:block;width:40px;height:40px;border-radius:99px;border:1px solid;margin:0 auto 4px}
+.who b{font-size:15px}
+.score{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;align-items:center;text-align:center}
+.score>b{font-size:28px;width:44px}
+.t{font-size:17px;font-weight:700}
+.bar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin-top:10px;font-size:14px;line-height:1.35}
+.bar b{font-size:20px;line-height:1.1}
+.bar u{grid-column:1/-1;height:8px;border-radius:9px;background:hsl(240 8% 40%);display:block}
+.bar.win u{background:var(--green)}
+.lose{padding:10px 14px;font-size:14px;margin-bottom:8px}
+.lose .n{font-size:15px;font-weight:500}
+ul{padding-left:20px;margin:12px 0 0;max-width:68ch}
+li{margin:8px 0}
+table{border-collapse:collapse;width:100%;max-width:820px;margin-top:14px}
+td,th{text-align:right;padding:11px 0 11px 10px;border-top:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+th{color:var(--dim);font-weight:500;border:0;font-size:14px;line-height:1.25;vertical-align:bottom}
+@media(max-width:600px){table{font-size:14px}th{font-size:13px}}
+</style></head><body><main>
+<h1>Tes 60 kg au squat en valent 105 pour un homme de 80 kg</h1>
+<p class="dim">Oui, convertir est une bonne idée : une charge parle plus qu’un pourcentage. Mais il faut choisir le bon sens, sinon tes charges baissent face à une femme plus légère.</p>
+<p style="margin-top:8px"><small>Exemple inventé : toi, femme de 60 kg ; Raph, homme de 80 kg ; Léa, femme de 50 kg. Conversions calculées avec les barèmes de l’app, puis arrondies.</small></p>
+<div id="opts"></div>
+<h2>Mon conseil : toujours convertir vers le plus lourd</h2>
+<ul>
+<li><b>Face à Raph</b>, ce sont tes charges qui montent à son gabarit.</li>
+<li><b>Face à Léa</b>, ce sont les siennes qui montent au tien. Les tiennes ne bougent pas.</li>
+<li>Personne ne voit sa charge rétrécir, et le gagnant est le même dans les deux sens.</li>
+</ul>
+<h2>Ce que valent tes charges ailleurs</h2>
+<table><thead><tr><th>Toi, femme, 60 kg</th><th>Femme 50 kg</th><th>Homme 80 kg</th><th>Homme 95 kg</th></tr></thead><tbody id="tab"></tbody></table>
+<h2>À savoir</h2>
+<ul>
+<li><b>C’est une estimation.</b> Le développé couché double, le hip thrust monte bien moins : l’écart entre femmes et hommes change selon l’exercice.</li>
+<li><b>Tractions, dips et pompes</b> gardent seulement le pourcentage. Pour convertir le lest, il faudrait connaître le poids de l’autre.</li>
+<li><b>Son poids n’est pas affiché.</b> L’app partirait de l’écart en % déjà à l’écran, arrondi de 5 en 5. Un ami très curieux pourrait en tirer un poids approximatif, comme il le peut déjà avec ces %.</li>
+</ul>
+</main><script>{
+const num = n => String(n).replace('.', ','), f = n => num(n) + ' kg';
+// exercice, ma charge, sa charge, valeur convertie, reps, écart en % (positif : moi devant), à faire
+const raph = [['Hip thrust Barre',90,100,125,8,25],['Curl biceps Haltères',8,14,15,10,5],['Développé couché',40,90,85,5,-5,'Encore 5 kg pour passer devant'],['Squat',60,120,105,5,-15,'Prochaine marche : 62,5 kg']];
+const lea = [['Développé couché',40,30,35,5,20],['Hip thrust Barre',90,70,80,8,10],['Squat',60,57.5,65,5,-10,'Encore 7,5 kg pour passer devant']];
+const leaDown = [['Développé couché',40,30,35,5,20],['Hip thrust Barre',90,70,77.5,8,10],['Squat',60,57.5,52.5,5,-10,'Encore 7,5 kg pour passer devant']];
+const bar = (who, sub, v, max, win) => `<div class="bar ${win ? 'win' : ''}"><span><span class="val">${who}</span><br><small>${sub}</small></span><b>${f(v)}</b><u style="width:${v / max * 100}%"></u></div>`;
+const phone = (n, me, them, rows, mine) => {
+  const up = rows.filter(r => r[5] > 0), down = rows.filter(r => r[5] < 0);
+  const head = `<div class="card"><div class="r"><div class="who"><i style="color:var(--blue)"></i><b>Toi</b><br><span class="dim">Femme<br>Catégorie plus ${me}</span></div><div class="who"><i style="color:hsl(322 100% 60%)"></i><b>${n}</b><br><span class="dim">${them}</span></div></div><div class="r score"><b class="${up.length > down.length ? 'win' : 'dim'}">${up.length}</b><span><b>À gabarit égal</b><br><small>selon le genre et le poids</small></span><b class="dim">${down.length}</b></div></div>`;
+  const wins = up.map(r => {
+    const a = mine ? r[3] : r[1], b = mine ? r[2] : r[3], max = Math.max(a, b);
+    return `<div class="card"><div class="r"><span class="t">${r[0]}</span><b class="win">devant de ${r[5]} %</b></div>` +
+      bar(mine ? `Toi, au gabarit de ${n}` : 'Toi', mine ? `tes ${f(r[1])} · ${r[4]} reps` : `${r[4]} reps`, a, max, true) +
+      bar(mine ? n : `${n}, à ton gabarit`, mine ? `${r[4]} reps` : `ses ${f(r[2])} · ${r[4]} reps`, b, max) + '</div>';
+  });
+  const losses = down.map(r => `<div class="card lose"><div class="r"><span class="n">${r[0]}</span><span><span class="dim">${f(r[1])}</span> · <b class="win">${f(r[2])}</b></span></div><div class="dim">${mine ? `Tes ${f(r[1])} en valent` : `Ses ${f(r[2])} en valent`} <b class="val">${num(r[3])}</b> ${mine ? `chez ${n}` : 'chez toi'}</div><div class="goal">${r[6]}</div></div>`);
+  return `<div class="phone">${head}${wins.join('')}${losses.join('')}</div>`;
+};
+document.getElementById('opts').innerHTML = [
+  ['Un homme plus lourd', 'Tes charges montent à son gabarit.', phone('Raph', 'légère', 'Homme<br>Catégorie plus lourde', raph, true)],
+  ['Une femme plus légère (mon conseil)', 'Ses charges montent au tien, les tiennes restent vraies.', phone('Léa', 'lourde', 'Femme<br>Catégorie plus légère', lea, false)],
+  ['La même, dans l’autre sens', 'Tes charges baissent : tes 90 kg deviennent 77,5.', phone('Léa', 'lourde', 'Femme<br>Catégorie plus légère', leaDown, true)],
+].map(([t, p, h]) => `<section class="opt"><h3>${t}</h3><p class="dim">${p}</p>${h}</section>`).join('');
+document.getElementById('tab').innerHTML = [['Squat',60,52.5,105,117.5],['Développé couché',40,35,85,95],['Soulevé de terre',80,72.5,135,147.5],['Hip thrust',90,77.5,125,142.5],['Curl biceps Haltères',8,7,15,16]]
+  .map(r => `<tr><td>${r[0]}<br><small>${f(r[1])}</small></td>${r.slice(2).map(v => `<td><b>${f(v)}</b></td>`).join('')}</tr>`).join('');
+}</script></body></html>

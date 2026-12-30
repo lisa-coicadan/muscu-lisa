@@ -115,7 +115,7 @@ export interface SocialActions {
   cheer?(userId: string, record: FriendRecord): Promise<void>;
   /** Annule des félicitations envoyées par erreur. */
   uncheer?(userId: string, record: FriendRecord): Promise<void>;
-  /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. `WEIGHT_KEY` : positif, je suis plus lourd. */
+  /** Écart en % à gabarit égal, par exercice : positif, je suis devant ; négatif, l'autre ; 0, égalité. `WEIGHT_KEY` : positif, je suis plus lourd. `CLASS_KEY` : sa tranche de poids. */
   compare?(userId: string): Promise<Record<string, number>>;
   friendsOf(userId: string): Promise<string[]>;
   /** Les séances d'un ami, la plus récente d'abord, à partir de la `from`-ième. */

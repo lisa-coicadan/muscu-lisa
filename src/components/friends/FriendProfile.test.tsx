@@ -170,7 +170,7 @@ describe('profil d’un ami', () => {
     expect(await screen.findByRole('group', { name: 'À gabarit égal : toi 2, Sam 0' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'À la charge : toi 1, Sam 1' })).toBeInTheDocument();
     // Une couleur par ligne : le vert suit le gabarit égal, même si l’autre soulève plus de kilos.
-    expect(screen.getByText('72,5 kg')).toHaveClass('text-success');
+    expect(screen.getByText('147 kg')).toHaveClass('text-success');
     expect(screen.getByText('105 kg')).not.toHaveClass('text-success');
     expect(screen.getByText('devant de 40 %')).toHaveClass('text-success');
     expect(screen.getByText('devant de 95 %')).toHaveClass('text-success');
@@ -225,16 +225,16 @@ describe('profil d’un ami', () => {
     const l = (key: string, w: number) => ({ key, w, r: 5 });
     render(<Duel bodyweight={60} mine={[l('Squat', 60), l('Développé couché', 20), l('Tractions lestées', -20), l('Hip thrust Barre', 80)]}
       theirs={[l('Squat', 105), l('Développé couché', 80), l('Tractions lestées', 0), l('Hip thrust Barre', 120)]} name="Sam" me={null} them={null}
-      compare={async () => ({ Squat: -5, 'Développé couché': -80, 'Tractions lestées': -30, 'Hip thrust Barre': 10 })} />);
+      compare={async () => ({ Squat: -5, 'Développé couché': -80, 'Tractions lestées': -30, 'Hip thrust Barre': 10, _tranche: 80 })} />);
     expect(screen.getByRole('status')).toHaveTextContent('Comparaison en cours…');
     const mine = await screen.findByRole('list', { name: 'Là où tu es devant' }), rest = screen.getByRole('list', { name: 'Là où Sam est devant' });
     expect(mine.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(mine).getByText('Hip thrust Barre')).toHaveClass('text-lg');
     expect(within(mine).getByText('devant de 10 %')).toHaveClass('text-success');
     const [first, second, third] = within(rest).getAllByRole('listitem');
-    expect(first).toHaveTextContent('Squat60 kg · 105 kgEncore 5 kg pour passer devantdevant de 5 %');
-    expect(second).toHaveTextContent('Tractions lestéesaide 20 kg · sans lestProchaine marche : aide 17,5 kg');
-    expect(third).toHaveTextContent('Prochaine marche : 22,5 kg');
+    expect(first).toHaveTextContent('Squatdevant de 5 %Ton record60 kg5 repsÀ son gabarit100 kg5 repsSam105 kg5 repsEncore 5 kg pour passer devant');
+    expect(second).toHaveTextContent('Tractions lestéesdevant de 30 %Ton recordaide 20 kg5 repsÀ son gabaritaide 20 kg5 repsSamsans lest5 repsProchain objectif : aide 17,5 kg');
+    expect(third).toHaveTextContent('Prochain objectif : 22,5 kg');
     expect(within(first).getByText('Squat')).toHaveClass('text-[15px]');
     expect(within(first).getByText('devant de 5 %')).toHaveClass('text-success');
     const lost = screen.getByRole('group', { name: 'À gabarit égal : toi 1, Sam 3' });

@@ -5,7 +5,7 @@ import { refreshPseudo } from '../myPseudo';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
-import { weightClass, strengthOf, WEIGHT_KEY } from './profile';
+import { CLASS_KEY, weightClass, strengthOf, WEIGHT_KEY } from './profile';
 import { resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { todayIso } from '@/lib/today';
 import { inviteLink } from '@/lib/invite';
@@ -243,7 +243,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
     async compare(userId) {
       const { c } = await mine();
       const gaps = (must(await c.rpc('compare_strength', { who: userId })) ?? {}) as Record<string, number>;
-      return { ...unversioned(gaps), ...(WEIGHT_KEY in gaps ? { [WEIGHT_KEY]: gaps[WEIGHT_KEY] } : {}) };
+      return { ...unversioned(gaps), ...Object.fromEntries([WEIGHT_KEY, CLASS_KEY].filter((k) => k in gaps).map((k) => [k, gaps[k]])) };
     },
     async bell(userId, on) {
       const { c, id } = await mine();

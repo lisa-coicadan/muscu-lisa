@@ -132,8 +132,8 @@ it('notes à gabarit égal : jamais mélangées avec celles de l’ancien calcul
 });
 
 it('comparaison : le serveur dit qui est le plus lourd, à côté des exercices', async () => {
-  const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'moi' } } } }) }, rpc: async () => ({ data: { '2:Squat': 20, Squat: 5, _poids: -1 }, error: null }) } as unknown as Client;
-  expect(await createSocialService(async () => client).actions.compare!('sam')).toEqual({ Squat: 20, _poids: -1 });
+  const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'moi' } } } }) }, rpc: async () => ({ data: { '2:Squat': 20, Squat: 5, _poids: -1, _tranche: 80 }, error: null }) } as unknown as Client;
+  expect(await createSocialService(async () => client).actions.compare!('sam')).toEqual({ Squat: 20, _poids: -1, _tranche: 80 });
 });
 
 describe('recherche par pseudo', () => {

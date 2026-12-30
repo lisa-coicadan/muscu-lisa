@@ -180,6 +180,8 @@ export const toSpecify = (unsorted: string[] = [], mine: Lift[] = [], theirs: Li
 
 /** Dans la réponse du serveur, à côté des exercices : qui est le plus lourd, jamais de combien. */
 export const WEIGHT_KEY = '_poids';
+/** Tranche de poids de l'ami, de 10 en 10 : sert au calcul des tractions, dips et pompes, jamais affichée. */
+export const CLASS_KEY = '_tranche';
 /**
  * Ma tranche de poids, de 10 en 10 (57 kg : 50), jamais le poids : le serveur répond « plus lourde », « plus légère » ou « pareille ».
  * Volontairement large : même en changeant son propre poids pour tâtonner, un ami n'apprend que la tranche.

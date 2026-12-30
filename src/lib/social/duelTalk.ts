@@ -30,6 +30,21 @@ export function goalFor(r: DuelRow, bodyweightKg?: number | null, boost = 1): { 
   return { next: Math.floor(r.mine.w / step + 1 + 1e-6) * step };
 }
 
+/**
+ * Ma force au gabarit et au genre de l'ami, pour autant de répétitions que lui : sa charge, plus ou moins l'écart affiché.
+ * Au poids du corps, le calcul porte aussi sur son corps (milieu de sa tranche de 10 kg). `undefined` : on ne sait pas.
+ */
+export function atTheirSize(r: DuelRow, theirClass?: number): number | undefined {
+  if (!r.fair || r.gap === undefined) return undefined;
+  const part = bodyweightTonnageFraction(r.key);
+  if (part && theirClass === undefined) return undefined;
+  const body = part ? part * (theirClass! + 5) : 0;
+  const ratio = 1 + r.gap / 100;
+  const kg = (body + r.theirs.w) * (r.fair === 'me' ? ratio : 1 / ratio) - body;
+  // Au kilo près, au demi-kilo pour les petites charges : l'écart d'au moins 5 % reste toujours visible.
+  return r.fair === 'same' ? r.theirs.w : Math.abs(kg) < 10 ? Math.round(kg * 2) / 2 : Math.round(kg);
+}
+
 const ROUNDING = 2.5;
 /**
  * Kilos à ajouter à ma charge, aux mêmes répétitions, pour passer devant à gabarit égal. Au poids du corps, l'écart porte

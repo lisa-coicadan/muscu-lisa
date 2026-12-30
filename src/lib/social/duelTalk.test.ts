@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duelLine, goalFor, kilosLeft, splitDuel } from './duelTalk';
+import { atTheirSize, duelLine, goalFor, kilosLeft, splitDuel } from './duelTalk';
 import { duel, type DuelRow } from './profile';
 
 /** Une ligne : ma charge, celle de l'autre, écart à gabarit égal (positif : moi). */
@@ -55,6 +55,23 @@ describe('prochaine marche', () => {
     expect(goalFor(row('Squat', 60, 105))).toBeUndefined();
     expect(goalFor(row('Squat', 60, 105, 5))).toBeUndefined();
   });
+});
+
+describe('mon record au gabarit de l’ami', () => {
+  it('suit l’écart affiché : plus que lui si je suis devant, moins sinon, pareil à égalité', () => {
+    expect(atTheirSize(row('Hip thrust Barre', 90, 100, 25))).toBe(125);
+    expect(atTheirSize(row('Squat', 60, 120, -15))).toBe(104);
+    expect(atTheirSize(row('Squat', 60, 105, 0))).toBe(105);
+    // Même un petit écart reste visible sur de petites charges.
+    expect(atTheirSize(row('Curl biceps Haltères', 8, 14, 5))).toBe(15);
+    expect(atTheirSize(row('Curl biceps Haltères', 4, 6, -5))).toBe(5.5);
+  });
+  it('tractions : son corps compte, et sans sa tranche de poids on ne dit rien', () => {
+    expect(atTheirSize(row('Tractions lestées', -20, 10, -20), 70)).toBe(-4); // (75 + 10) / 1,2 − 75
+    expect(atTheirSize(row('Tractions lestées', 0, 0, 10), 50)).toBe(5.5);
+    expect(atTheirSize(row('Tractions lestées', -20, 10, -20))).toBeUndefined();
+  });
+  it('rien sans écart connu', () => { expect(atTheirSize(row('Squat', 60, 105))).toBeUndefined(); });
 });
 
 describe('phrase du haut', () => {
