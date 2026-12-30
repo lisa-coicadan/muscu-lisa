@@ -115,6 +115,18 @@ describe('Calendrier : Mon année', () => {
     expect(screen.getByRole('dialog', { name: 'Mon année 2026' })).toBeInTheDocument();
   });
 
+  it('Partager, à côté du plein écran, ouvre directement les deux images et revient à l’année', () => {
+    open();
+    fireEvent.click(button('Partager'));
+    const share = screen.getByRole('dialog', { name: 'Partager mon année' });
+    expect(within(share).getByLabelText('Image Année')).toBeInTheDocument();
+    expect(within(share).getByLabelText('Image 12 mois')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Mon année 2026' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bande')).toBeInTheDocument();
+  });
+
   it('couleurs d’un point : les deux moitié-moitié, deload en jaune, prévu en contour', () => {
     expect(dotStyle({ strength: 1, cardio: 1 }, false).background).toMatch(/--primary\).*--accent-blue\)/);
     expect(dotStyle({ strength: 1, cardio: 0, deload: true }, false).backgroundColor).toContain('--warning');

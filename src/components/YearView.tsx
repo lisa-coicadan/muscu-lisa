@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, Maximize, Minus, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize, Minus, Plus, Share2 } from 'lucide-react';
 import type { AppData } from '@/lib/types';
 import { isSimpleMode } from '@/lib/experienceMode';
 import { todayIso } from '@/lib/today';
@@ -10,6 +10,7 @@ import {
 } from '@/lib/yearView';
 import CalendarHeader from './CalendarHeader';
 import YearFullScreen from './YearFullScreen';
+import YearShare from './YearShare';
 import { dotStyle } from './yearDot';
 
 interface YearViewProps { data: AppData; onClose: () => void }
@@ -40,6 +41,7 @@ const YearView = ({ data, onClose }: YearViewProps) => {
   const [filter, setFilter] = useState<YearFilter>('all');
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [fullScreen, setFullScreen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const simple = isSimpleMode(data);
   const days = useMemo(() => filterYear(yearDays(data, year, today, simple), filter), [data, year, today, simple, filter]);
   const totals = yearTotals(days);
@@ -132,7 +134,10 @@ const YearView = ({ data, onClose }: YearViewProps) => {
       <div className="mb-4 flex items-end gap-3">
         <span className="text-5xl font-bold leading-none tracking-tight text-success tabular-nums">{totals.total}</span>
         <p className="text-sm font-bold text-foreground">séance{totals.total > 1 ? 's' : ''} en {year}</p>
-        <button type="button" onClick={() => setFullScreen(true)} aria-label="Plein écran" className="-mb-1.5 ml-auto flex h-11 w-11 items-center justify-center text-foreground"><Maximize size={20} /></button>
+        <span className="-mb-1.5 ml-auto flex text-foreground">
+          <button type="button" onClick={() => setSharing(true)} aria-label="Partager" className="flex h-11 w-11 items-center justify-center"><Share2 size={20} /></button>
+          <button type="button" onClick={() => setFullScreen(true)} aria-label="Plein écran" className="flex h-11 w-11 items-center justify-center"><Maximize size={20} /></button>
+        </span>
       </div>
 
       <div className="mb-2 flex items-center justify-between">
@@ -175,6 +180,7 @@ const YearView = ({ data, onClose }: YearViewProps) => {
         {!simple && <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-warning" />Deload</span>}
       </div>
 
+      {sharing && <YearShare year={year} days={days} female={data.gender === 'F'} onClose={() => setSharing(false)} />}
       {fullScreen && <YearFullScreen year={year} days={days} today={today} female={data.gender === 'F'} onClose={() => setFullScreen(false)} />}
     </div>
   );
