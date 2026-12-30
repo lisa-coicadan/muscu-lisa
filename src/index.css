@@ -509,6 +509,16 @@ body:has([data-demo-bar]) .pj-top { position: static; }
 @keyframes muscle-tapped { 50% { filter: drop-shadow(0 0 14px #fff); } }
 @media (prefers-reduced-motion: reduce) { .muscle-tapped { animation: none; } }
 
+/* Menu « Choisir mon objectif » : se déroule depuis son bouton, se replie à la fermeture. Les marges
+   négatives laissent l'ombre visible. Un parent de plus que les animations d'origine, pour passer devant. */
+[data-radix-popper-content-wrapper] > .goal-menu { --menu-closed: inset(0 -3rem 100% -3rem); --menu-shift: -8px; }
+[data-radix-popper-content-wrapper] > .goal-menu[data-side="top"] { --menu-closed: inset(100% -3rem 0 -3rem); --menu-shift: 8px; }
+[data-radix-popper-content-wrapper] > .goal-menu[data-state="open"] { animation: goal-menu-in 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+[data-radix-popper-content-wrapper] > .goal-menu[data-state="closed"] { animation: goal-menu-out 200ms ease-in forwards; }
+@keyframes goal-menu-in { from { clip-path: var(--menu-closed); transform: translateY(var(--menu-shift)); } to { clip-path: inset(-3rem); transform: none; } }
+@keyframes goal-menu-out { from { clip-path: inset(-3rem); transform: none; } to { clip-path: var(--menu-closed); transform: translateY(var(--menu-shift)); } }
+@media (prefers-reduced-motion: reduce) { [data-radix-popper-content-wrapper] > .goal-menu[data-state] { animation-duration: 0.01s; } }
+
 /* Pop-up du choix d'icône de profil : ouverture (fondu + léger zoom) et fermeture (même chemin à l'envers). */
 @keyframes avatar-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes avatar-fade-out { from { opacity: 1; } to { opacity: 0; } }

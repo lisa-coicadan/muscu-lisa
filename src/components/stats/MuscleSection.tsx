@@ -69,11 +69,11 @@ const GoalPicker = ({ value, onChange }: { value: MuscleGoal; onChange: (g: Musc
           <button type="button" id="muscle-goal-value" aria-labelledby="muscle-goal muscle-goal-value"
             className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-accent-blue/40 bg-background/60 px-3 text-left text-sm font-medium text-foreground">
             <span>{goalText(value)}</span>
-            <ChevronDown size={14} aria-hidden className={`shrink-0 text-accent-blue transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+            <ChevronDown size={14} aria-hidden className={`shrink-0 text-accent-blue transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
           </button>
         </PopoverTrigger>
         <PopoverContent aria-label="Objectif" collisionPadding={16}
-          className="w-[var(--radix-popover-trigger-width)] rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]">
+          className="goal-menu w-[var(--radix-popover-trigger-width)] rounded-xl border-border bg-secondary p-1 shadow-[0_12px_32px_-8px_hsl(0_0%_0%/0.7)]">
           {(Object.keys(MUSCLE_GOALS) as MuscleGoal[]).map(g => (
             <button key={g} type="button" aria-pressed={g === value} onClick={() => { onChange(g); setOpen(false); }}
               className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-sm active:bg-accent-blue/20 ${g === value ? 'text-accent-blue' : 'text-foreground'}`}>

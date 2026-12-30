@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import StatsTab from '../StatsTab';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
 
+const css = readFileSync('src/index.css', 'utf8');
 const set = (exerciseName: string): SetLog => ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 8, weight: 50, completed: true });
 const data = (sets: SetLog[], extra: Partial<AppData> = {}): AppData => ({
   ...DEFAULT_APP_DATA, weeklyGoal: 3, ...extra,
@@ -97,6 +99,10 @@ describe('Muscles à l’écran', () => {
     const menu = within(await screen.findByRole('dialog', { name: 'Objectif' }));
     expect(menu.getAllByRole('button').map(o => [o.textContent, o.getAttribute('aria-pressed')])).toEqual([
       ['Maintenir environ 4 par semaine', 'true'], ['Progresser 5–10 par semaine', 'false'], ['Priorité 11–18 par semaine', 'false']]);
+    // Le menu se déroule à l'ouverture et se replie à la fermeture.
+    expect(screen.getByRole('dialog', { name: 'Objectif' })).toHaveClass('goal-menu');
+    expect(css).toMatch(/\.goal-menu\[data-state="open"\] \{ animation: goal-menu-in/);
+    expect(css).toMatch(/\.goal-menu\[data-state="closed"\] \{ animation: goal-menu-out/);
     fireEvent.click(menu.getByRole('button', { name: /^Priorité/ }));
     expect(screen.queryByRole('dialog', { name: 'Objectif' })).not.toBeInTheDocument();
     expect(save).toHaveBeenLastCalledWith({ muscleGoals: { Dos: 'priority', Abdos: 'priority' } });
