@@ -320,5 +320,18 @@
         "detail": "3 vérifications en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-30",
+    "mots": "Oui, retire-le et envoie sur DEV",
+    "points": [
+      {
+        "id": "155e7077b16d",
+        "kind": "retiré",
+        "file": "src/lib/muscles.test.ts",
+        "name": "repères > suit le nombre de séances et divise par deux les petits muscles",
+        "detail": "4 vérifications en moins"
+      }
+    ]
   }
 ]
