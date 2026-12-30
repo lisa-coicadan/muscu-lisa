@@ -30,6 +30,8 @@ export interface StoryInput extends SessionShareInput {
   muscleChoices?: AppData['muscleChoices'];
   /** Aujourd'hui (AAAA-MM-JJ) : une séance ancienne ne dit pas « ces 7 derniers jours ». */
   today: string;
+  /** L'ancienne image à fond noir : gardée sur Muscu DEV seulement (Lisa, 29/12/2026). */
+  neon?: boolean;
 }
 
 const hasMuscles = (m: MuscleSets) => Object.values(m).some(n => (n ?? 0) > 0);
@@ -88,7 +90,7 @@ export function storyCards(input: StoryInput): StoryCard[] {
   const year = Number(session.date.slice(0, 4));
   cards.push(yearCard(year, yearDays({ sessions, cardioSessions: input.cardioSessions }, year, input.today, input.simple)));
 
-  cards.push({ kind: 'neon', name: 'Néon', data: base });
+  if (input.neon) cards.push({ kind: 'neon', name: 'Néon', data: base });
   return cards;
 }
 
