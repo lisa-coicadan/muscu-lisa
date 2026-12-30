@@ -8,7 +8,7 @@ import {
   datesOfYear, filterYear, isCurrentMonth, monthColumns, yearCell, yearColumns, yearDays, yearRange, yearTotals,
   type YearFilter,
 } from '@/lib/yearView';
-import SwipeBackScreen from './SwipeBackScreen';
+import CalendarHeader from './CalendarHeader';
 import YearFullScreen from './YearFullScreen';
 import { dotStyle } from './yearDot';
 
@@ -126,18 +126,13 @@ const YearView = ({ data, onClose }: YearViewProps) => {
   const round = 'grid h-11 w-10 place-items-center text-muted-foreground disabled:opacity-30';
 
   return (
-    <SwipeBackScreen under="calendar:month" className="px-4 pt-screen pb-24 animate-page-in motion-reduce:animate-none" onClose={onClose}>
-      <div className="pj-nav">
-        <button type="button" onClick={onClose} aria-label="Retour au calendrier" className="pj-back">
-          <ChevronLeft size={22} strokeWidth={2.6} />Calendrier
-        </button>
-        <button type="button" onClick={() => setFullScreen(true)} aria-label="Plein écran" className="pj-ico"><Maximize size={20} /></button>
-      </div>
-      <h1 className="pj-big mb-4">Mon année</h1>
+    <div className="px-4 pt-screen pb-24 animate-tab-fade">
+      <CalendarHeader view="year" onChange={v => { if (v === 'month') onClose(); }} />
 
       <div className="mb-4 flex items-end gap-3">
         <span className="text-5xl font-bold leading-none tracking-tight text-success tabular-nums">{totals.total}</span>
         <p className="text-sm font-bold text-foreground">séance{totals.total > 1 ? 's' : ''} en {year}</p>
+        <button type="button" onClick={() => setFullScreen(true)} aria-label="Plein écran" className="-mb-1.5 ml-auto flex h-11 w-11 items-center justify-center text-foreground"><Maximize size={20} /></button>
       </div>
 
       <div className="mb-2 flex items-center justify-between">
@@ -181,7 +176,7 @@ const YearView = ({ data, onClose }: YearViewProps) => {
       </div>
 
       {fullScreen && <YearFullScreen year={year} days={days} today={today} female={data.gender === 'F'} onClose={() => setFullScreen(false)} />}
-    </SwipeBackScreen>
+    </div>
   );
 };
 
