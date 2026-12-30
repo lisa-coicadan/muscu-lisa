@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { canCopyImage, loadShareFonts, useSessionShare } from '@/hooks/useSessionShare';
+import { currentChannel } from '@/lib/appChannel';
 import { refreshPseudo, savedPseudo } from '@/lib/myPseudo';
 import { sessionShareColor } from '@/lib/sessionShareCard';
 import { storyCards, type StoryCard, type StoryInput } from '@/lib/storyCards';
 import { drawStoryCard } from '@/lib/storyDraw';
 import { useScrollLock } from '@/lib/useScrollLock';
 
-interface ShareScreenProps extends Omit<StoryInput, 'today'> {
+interface ShareScreenProps extends Omit<StoryInput, 'today' | 'neon'> {
   female: boolean;
   onClose: () => void;
 }
@@ -19,7 +20,7 @@ const localToday = () => new Date().toLocaleDateString('sv-SE');
 const ShareScreen = ({ onClose, female, ...input }: ShareScreenProps) => {
   // L'image ne change pas pendant qu'on choisit.
   const [frozen] = useState(input);
-  const cards = useMemo(() => storyCards({ ...frozen, today: localToday() }), [frozen]);
+  const cards = useMemo(() => storyCards({ ...frozen, today: localToday(), neon: currentChannel() === 'dev' }), [frozen]);
   return <ShareImages cards={cards} female={female} onClose={onClose} label="Partager la séance"
     accent={sessionShareColor(frozen.session, frozen.workoutTypes)} filename={`${frozen.session.workoutTypeName}-${frozen.session.date}.png`} />;
 };

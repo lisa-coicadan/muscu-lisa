@@ -7,7 +7,7 @@ const set = (exerciseName: string, weight: number, extra: Partial<SetLog> = {}):
 const make = (date: string, sets: SetLog[], extra: Partial<SessionLog> = {}): SessionLog =>
   ({ id: date, date, workoutTypeId: 'wt', workoutTypeName: 'Haut du corps', startTime: Date.parse(`${date}T10:00:00`), duration: 62, sets, notes: 'note privée', ...extra });
 const cards = (session: SessionLog, sessions: SessionLog[] = [], extra: Partial<StoryInput> = {}) =>
-  storyCards({ session, sessions, workoutTypes: [], simple: false, today: session.date, ...extra });
+  storyCards({ session, sessions, workoutTypes: [], simple: false, today: session.date, neon: true, ...extra });
 const pick = <K extends StoryCard['kind']>(list: StoryCard[], kind: K) => list.find(c => c.kind === kind) as Extract<StoryCard, { kind: K }> | undefined;
 
 const before = make('2026-12-21', [set('Développé couché', 75), set('Squat', 100)]);
@@ -16,6 +16,9 @@ const now = make('2026-12-28', [set('Développé couché', 80), set('Développé
 describe('storyCards : les modèles proposés', () => {
   it('dans l’ordre choisi, l’image néon en dernier', () => {
     expect(cards(now, [before]).map(c => c.kind)).toEqual(['muscles', 'seance', 'chiffres', 'record', 'semaine', 'annee', 'neon']);
+  });
+  it('en production, l’image néon n’est pas proposée, les six autres si', () => {
+    expect(cards(now, [before], { neon: false }).map(c => c.kind)).toEqual(['muscles', 'seance', 'chiffres', 'record', 'semaine', 'annee']);
   });
   it('sans record, pas de modèle Record, et les séries à la place des records', () => {
     const list = cards(before);
