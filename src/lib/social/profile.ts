@@ -180,8 +180,11 @@ export const toSpecify = (unsorted: string[] = [], mine: Lift[] = [], theirs: Li
 
 /** Dans la réponse du serveur, à côté des exercices : qui est le plus lourd, jamais de combien. */
 export const WEIGHT_KEY = '_poids';
-/** Mon poids arrondi à 2,5 kg : lu par moi seule et par le serveur, qui ne répond que « plus lourd », « plus léger » ou « pareil ». */
-export const roughWeight = (kg?: number | null): Record<string, number> => (kg > 0 ? { [WEIGHT_KEY]: Math.round(kg / 2.5) * 2.5 } : {});
+/**
+ * Ma tranche de poids, de 10 en 10 (57 kg : 50), jamais le poids : le serveur répond « plus lourde », « plus légère » ou « pareille ».
+ * Volontairement large : même en changeant son propre poids pour tâtonner, un ami n'apprend que la tranche.
+ */
+export const weightClass = (kg?: number | null): Record<string, number> => (kg > 0 ? { [WEIGHT_KEY]: Math.floor(kg / 10) * 10 } : {});
 
 export type Side = 'me' | 'them' | 'same';
 export interface DuelRow { key: string; mine: Lift; theirs: Lift; load: Side; /** À gabarit égal ; absent quand on ne sait pas. */ fair?: Side; /** Avance du plus fort, en %. */ gap?: number }

@@ -668,7 +668,7 @@ const SettingsPanel = ({ data, onUpdateData, onClose, only, startSection }: Sett
             <SimpleModeDialog open={askSimple} workoutTypes={workoutTypes} onConfirm={() => applyMode('simple')} onCancel={() => setAskSimple(false)} />
           </>)}
           {section === 'profile' && (<>
-            <h2 className="text-2xl font-bold text-foreground text-center mb-5">Profil</h2>
+            <h2 className="text-2xl font-bold text-foreground text-center mb-5">Mon poids</h2>
             <section className="glass-card p-4 mb-3">
               <div className="grid grid-cols-2 gap-2 mb-3">
                 {(['F', 'H'] as const).map(g => (

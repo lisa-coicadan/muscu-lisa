@@ -361,8 +361,8 @@ const SessionSummary = ({ session, previousSessions = [], workoutTypes = [], gen
         <button onClick={requestBack} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-foreground" aria-label="Retour à la séance">
           <ArrowLeft size={20} />
         </button>
-        <button onClick={() => setSharingImage(true)} className="touch-target flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-primary" aria-label="Partager">
-          <Share2 size={18} />
+        <button onClick={() => setSharingImage(true)} className="pj-share">
+          <Share2 size={19} aria-hidden="true" />Partager en story
         </button>
       </div>
 

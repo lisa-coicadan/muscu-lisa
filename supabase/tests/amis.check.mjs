@@ -170,7 +170,7 @@ const poids = async (mine, theirs) => {
   await as(B);
   return (await rows(`select compare_strength('${A}') c`))[0].c._poids;
 };
-check('Poids : seulement plus lourd, plus léger ou pareil, jamais de combien', await poids(100, 50) === 1 && await poids(50, 100) === -1 && await poids(60, 65) === -1 && await poids(60, 62.5) === 0);
+check('Poids : seulement plus lourd, plus léger ou pareil, jamais de combien', await poids(100, 50) === 1 && await poids(50, 100) === -1 && await poids(60, 60) === 0 && await poids(60, 69) === 0 && await poids(69, 70) === -1);
 check('… sans changer les exercices', JSON.stringify((await rows(`select compare_strength('${A}') - '_poids' c`))[0].c) === JSON.stringify({ Curl: 100, Squat: -50, 'Hip thrust': 0 }));
 await denied('Écrire la place d’une autre : refusé', `update friend_strength set data='{}' where user_id='${A}'`);
 await denied('On n’annule pas les félicitations d’une autre', `delete from motivations where kind='bravo'`);

@@ -10,7 +10,7 @@ export function advancedSections(simple: boolean, toSort = false): SettingsSecti
   ];
   return [
     ['Mon profil', [
-      ['profile', 'Profil'],
+      ['profile', 'Mon poids'],
       ['goals', 'Objectifs'],
       ['mode', 'Mode d’utilisation'],
       ['rpe', 'Effort (RPE)'],

@@ -152,3 +152,22 @@ describe('recherche par pseudo', () => {
     await expect(withRpc({ data: null, error: { message: 'autre' } }).service.actions.search!('a')).rejects.toThrow('search');
   });
 });
+
+describe('changer de pseudo', () => {
+  const withAnswer = (answer: { data: unknown; error: unknown }) => {
+    const sent: unknown[] = [];
+    const q = { update: (row: unknown) => { sent.push(row); return q; }, eq: (...a: unknown[]) => { sent.push(a); return q; }, select: async () => answer };
+    const client = { auth: { getSession: async () => ({ data: { session: { user: { id: 'moi' } } } }) }, from: () => q } as unknown as Client;
+    return { sent, rename: createSocialService(async () => client).actions.rename! };
+  };
+  it('n’envoie que le pseudo, pour mon compte seulement', async () => {
+    const { sent, rename } = withAnswer({ data: [{ pseudo: 'lea' }], error: null });
+    await rename(' lea ');
+    expect(sent).toEqual([{ pseudo: 'lea' }, ['user_id', 'moi']]);
+  });
+  it('déjà pris, hors règles, ou rien de changé : toujours une erreur', async () => {
+    await expect(withAnswer({ data: null, error: { code: '23505' } }).rename('raph')).rejects.toThrow(/déjà pris/);
+    await expect(withAnswer({ data: null, error: { message: 'pseudo_rules' } }).rename('raph')).rejects.toThrow(/règles/);
+    await expect(withAnswer({ data: [], error: null }).rename('raph')).rejects.toThrow(/pas été changé/);
+  });
+});

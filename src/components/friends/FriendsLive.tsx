@@ -10,6 +10,7 @@ import { withTimeout } from '@/lib/social/withTimeout';
 import { createSocialService, type SocialService } from '@/lib/social/service';
 import type { SocialActions, SocialModel } from '@/lib/social/model';
 import FriendsDemo, { type AccountProps } from './FriendsDemo';
+import type { SessionEdits } from './FriendsScreens';
 import FriendsScreens from './FriendsScreens';
 import { strengthOf } from '@/lib/social/profile';
 import { sessionsToSort } from '@/lib/sortSessions';
@@ -29,14 +30,14 @@ const writeCache = (model: SocialModel | null) => {
 
 const latestWeight = (data: AppData) => resolveBodyWeightAtDate(data.bodyWeightLogs, todayIso());
 
-type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null; /** Version d'essai : personnes inventées hors connexion. */ invented?: boolean };
+type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null; /** Version d'essai : personnes inventées hors connexion. */ invented?: boolean; /** Modifier ou supprimer une séance depuis mon profil. */ sessionEdits?: SessionEdits };
 
 // Vraie app, hors connexion ou base muette : un écran vide, jamais de personnes inventées.
 const EMPTY: SocialModel = { me: 'me', people: [{ id: 'me', name: 'Moi', friendCount: 0, relation: 'me' }], posts: [], notes: [] };
 const nothing = async () => {};
 const NO_ACTIONS: SocialActions = { ask: nothing, accept: nothing, remove: nothing, like: nothing, comment: nothing, motivate: nothing, friendsOf: async () => [] };
 
-const FriendsLive = ({ data, service: given, invented = true, ...account }: Props) => {
+const FriendsLive = ({ data, service: given, invented = true, sessionEdits, ...account }: Props) => {
   // Recréé à la fermeture de « Mon compte » : on vient peut-être de se connecter ou déconnecter.
   const [visit, setVisit] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -46,7 +47,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const boost = useMemo(() => strengthOf(data).boost, [data]);
   const save = account.myAvatar?.onChange;
   const planned = save && { hidden: !!data.hidePlanned, onChange: (hidePlanned: boolean) => save({ hidePlanned }) };
-  const accountProps = { ...account, unsorted, bodyweight: latestWeight(data), boost, planned, mine: save && { data, onUpdate: save }, onAccountClosed: () => setVisit((v) => v + 1) };
+  const accountProps = { ...account, unsorted, bodyweight: latestWeight(data), boost, planned, mine: save && { data, onUpdate: save, ...sessionEdits }, onAccountClosed: () => setVisit((v) => v + 1) };
   // Où se connecter : « Réglages » dans l'onglet Moi, « Mon compte » sinon.
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));
@@ -135,6 +136,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
     return {
       ask: then(a.ask), accept: then(a.accept), remove: then(a.remove), like: then(a.like),
       comment: then(a.comment), removeComment: a.removeComment && then(a.removeComment), likeComment: a.likeComment && then(a.likeComment), motivate: then(a.motivate), askProgram: a.askProgram && then(a.askProgram), cheer: a.cheer && then(a.cheer), uncheer: a.uncheer && then(a.uncheer), compare: a.compare, friendsOf: a.friendsOf, postsOf: a.postsOf, invite: a.invite, search: a.search, bell: a.bell && then(a.bell), 
+      rename: a.rename && then(a.rename), pseudoFree: a.pseudoFree,
       notifPref: a.notifPref && (async (kind, on) => {
         prefWrites.current++;
         try { await a.notifPref!(kind, on); } finally { prefWrites.current++; }

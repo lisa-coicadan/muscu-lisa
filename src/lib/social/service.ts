@@ -1,9 +1,11 @@
+import { MESSAGES } from '../cloudSync/account';
+import { refreshPseudo } from '../myPseudo';
 // Lecture et écriture du partage entre amis. Les droits sont tenus par la base (supabase/migrations/*_amis.sql) :
 // rien ici n'est une protection. Ne touche jamais aux données du téléphone.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppData } from '@/lib/types';
 import { buildPosts, buildStats } from './publish';
-import { roughWeight, strengthOf, WEIGHT_KEY } from './profile';
+import { weightClass, strengthOf, WEIGHT_KEY } from './profile';
 import { resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { todayIso } from '@/lib/today';
 import { inviteLink } from '@/lib/invite';
@@ -85,7 +87,7 @@ export function createSocialService(getClient: () => Promise<Client>) {
       // Sans séance, la ligne n'est écrite qu'une fois : des séances prévues y resteraient, même masquées ensuite.
       posts.length ? data : { ...data, plannedSessions: [] }, pins, created?.slice(0, 10)) }, { onConflict: 'user_id', ignoreDuplicates: !posts.length }));
     // Calculé avec mon poids : une table à part, que moi seule peux lire. Un échec ici ne bloque pas le partage.
-    await c.from('friend_strength').upsert({ user_id: id, data: { ...versioned(strengthOf(data).scores), ...roughWeight(resolveBodyWeightAtDate(data.bodyWeightLogs, todayIso())) } }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
+    await c.from('friend_strength').upsert({ user_id: id, data: { ...versioned(strengthOf(data).scores), ...weightClass(resolveBodyWeightAtDate(data.bodyWeightLogs, todayIso())) } }, { onConflict: 'user_id', ignoreDuplicates: !posts.length });
     if (removed?.length) must(await c.from('posts').delete().eq('user_id', id).in('id', removed));
     if (!posts.length) return;
     // Supprimée depuis un autre appareil, mais encore sur celui-ci : on ne la remontre pas aux amis.
@@ -270,6 +272,21 @@ export function createSocialService(getClient: () => Promise<Client>) {
       ]).then((all) => all.map((r) => must(r as { data: unknown; error: unknown }) ?? [])) as [LikeRow[], CommentRow[]];
       const loves = comments.length ? ((await c.from('comment_likes').select('comment_id,user_id,created_at').in('comment_id', comments.map((x) => x.id))).data ?? []) as CommentLikeRow[] : [];
       return toPosts(posts, likes, comments, loves);
+    },
+    async rename(pseudo) {
+      const { c, id } = await mine();
+      const { data, error } = await c.from('profiles').update({ pseudo: pseudo.trim() }).eq('user_id', id).select('pseudo');
+      // Aucune ligne touchée : rien n'a changé, ne pas faire croire le contraire.
+      if (error || !data?.length) {
+        throw new Error(error?.code === '23505' ? MESSAGES.pseudoTaken.title : error?.message?.includes('pseudo_rules') ? MESSAGES.pseudoRules.title : 'Ton pseudo n’a pas été changé. Réessaie.');
+      }
+      void refreshPseudo();
+    },
+    async pseudoFree(pseudo) {
+      try {
+        const { data, error } = await (await mine()).c.rpc('pseudo_available', { p: pseudo.trim() });
+        return !error && typeof data === 'boolean' ? data : null;
+      } catch { return null; }
     },
     async invite() {
       const { c } = await mine();
