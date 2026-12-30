@@ -11,7 +11,7 @@ import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio'
 import { formatCardioDuration, formatSessionDuration } from '@/lib/cardio';
 import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
-import { ReactNode, Fragment, useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
+import { Fragment, useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
@@ -69,8 +69,6 @@ interface SessionDetailViewProps {
   onAddAnother?: () => void;
   /** Page montrée dessous quand on glisse pour revenir. */
   under?: ScreenId;
-  /** Sous le récap : j'aime et commentaires, quand la séance s'ouvre depuis mon profil. */
-  social?: ReactNode;
 }
 
 // The "1RM" shown per exercise (recap card) needs the bodyweight-adjusted
@@ -84,7 +82,7 @@ function effectiveE1RM(set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 't
   return computeBodyweightAdjustedE1RM(set, bodyWeightKg); // 0 pour une série au temps
 }
 
-const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange, backLabel = 'Retour', onAddAnother, under = 'calendar:month', social }: SessionDetailViewProps) => {
+const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange, backLabel = 'Retour', onAddAnother, under = 'calendar:month' }: SessionDetailViewProps) => {
   const simple = isSimpleMode(data);
   // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
   const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
@@ -1104,7 +1102,6 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
       )}
       <SavedNotes caption={sharing ? session.friendCaption : undefined} notes={session.notes} />
-      {social}
 
       <button onClick={enterEditMode} className="pj-btn pj-blue" aria-label="Modifier la séance"><Pencil size={18} /> Modifier</button>
       {onAddAnother && (

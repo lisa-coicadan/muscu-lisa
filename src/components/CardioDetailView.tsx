@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ScreenId } from '@/lib/screenMemory';
 import { ChevronDown, ChevronLeft, Pencil, Share2 } from 'lucide-react';
 import { AppData, CardioActivityType, CardioSession } from '@/lib/types';
@@ -29,8 +29,6 @@ interface Props {
   onAddAnother?: () => void;
   /** Page montrée dessous quand on glisse pour revenir. */
   under?: ScreenId;
-  /** Sous le récap : j'aime et commentaires, quand la séance s'ouvre depuis mon profil. */
-  social?: ReactNode;
 }
 
 const nameOf = (c: Pick<CardioSession, 'activityType' | 'customActivityLabel'>) =>
@@ -57,7 +55,7 @@ const toDraft = (c: CardioSession) => ({
 });
 
 /** Une séance cardio du Calendrier : son récap, puis sa modification, comme une séance de muscu. */
-const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete, onAddAnother, under = 'calendar:month', social }: Props) => {
+const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete, onAddAnother, under = 'calendar:month' }: Props) => {
   const simple = isSimpleMode(data);
   const sharing = friendsEnabled();
   const [draft, setDraft] = useState<ReturnType<typeof toDraft> | null>(null);
@@ -157,7 +155,6 @@ const CardioDetailView = ({ cardio, data, backLabel, onClose, onUpdate, onDelete
           </div>
         )}
         <SavedNotes caption={sharing ? cardio.friendCaption : undefined} notes={cardio.notes} />
-        {social}
 
         <button onClick={() => setDraft(toDraft(cardio))} className="pj-btn pj-blue" aria-label="Modifier la séance"><Pencil size={18} /> Modifier</button>
         {onAddAnother && <button onClick={onAddAnother} className="pj-btn btn-neon">Ajouter une autre séance ce jour</button>}

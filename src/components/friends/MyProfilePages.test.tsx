@@ -45,7 +45,7 @@ const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 describe('mes séances, ouvertes depuis mon profil', () => {
   beforeEach(() => localStorage.clear());
 
-  it('muscu : la page du Calendrier, avec partager, modifier, supprimer, et toujours les commentaires', async () => {
+  it('muscu : la page du Calendrier, avec partager, modifier, supprimer, sans « J’aime » ni commentaire', async () => {
     const edits = await open();
     fireEvent.click(sessions().getByRole('button', { name: /Jambes/ }));
     expect(screen.getByRole('button', { name: 'Partager le récap' })).toHaveTextContent('Partager en story');
@@ -54,7 +54,9 @@ describe('mes séances, ouvertes depuis mon profil', () => {
     // Elle s'ouvre en haut, et la page peut défiler.
     expect(vi.mocked(window.scrollTo).mock.lastCall).toEqual([0, 0]);
     expect(document.documentElement.style.overflow).not.toBe('hidden');
-    expect(screen.getByText(/Belle séance/)).toBeInTheDocument();
+    for (const name of [/aime/i, /comment/i]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/commentaire/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Belle séance/)).not.toBeInTheDocument();
     click('Supprimer la séance');
     click('Supprimer');
     expect(edits.onDeleteSession).toHaveBeenCalledWith('a');
@@ -74,7 +76,9 @@ describe('mes séances, ouvertes depuis mon profil', () => {
     await open();
     fireEvent.click(sessions().getByRole('button', { name: /Course/ }));
     expect(screen.getByRole('button', { name: 'Modifier la séance' })).toBeInTheDocument();
-    expect(screen.getByText(/Belle séance/)).toBeInTheDocument();
+    for (const name of [/aime/i, /comment/i]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/commentaire/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Belle séance/)).not.toBeInTheDocument();
   });
 
   it('séance restée en ligne mais absente du téléphone : pas dans mon profil, comme dans le Calendrier', async () => {

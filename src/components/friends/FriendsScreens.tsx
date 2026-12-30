@@ -305,7 +305,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const profileRef = useRef<HTMLDivElement>(null);
   const profileScroll = useRef(0);
   // Mes séances viennent du téléphone, comme dans le Calendrier : celles restées en ligne après une suppression
-  // ou un import n'y sont pas, et toutes se modifient. En ligne, on ne lit que les j'aime et les commentaires.
+  // ou un import n'y sont pas, et toutes se modifient.
   const [mineCount, setMineCount] = useState(HISTORY_PAGE);
   const canEdit = !!own?.onUpdateSession;
   const ownPosts = useMemo(() => {
@@ -782,7 +782,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           {tab === 'Séances' && (
             mine && ownPosts ? (
               <FriendSessions posts={ownPosts.posts} more={ownPosts.more} loaded={mineCount} onOpen={openMine}
-                onMore={() => { setMineCount((n) => n + HISTORY_PAGE); if (!past?.done) void loadOlder(who.id, past?.posts.length ?? 0); }} />
+                onMore={() => { setMineCount((n) => n + HISTORY_PAGE); }} />
             ) :
             <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)))]} more={!!postsOf && !past?.done} failed={past?.failed}
               onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
@@ -847,21 +847,14 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     </div>
   );
 
+  /** Exactement la page du Calendrier : ni « J'aime » ni commentaires sur mes propres séances (choix du 30/12). */
   const minePage = (key: string): ReactNode => {
-    const post = findPost(key);
     const id = key.slice(key.indexOf('/') + 1);
     const session = ownData?.sessions.find((s) => s.id === id);
     const cardio = ownData?.cardioSessions?.find((s) => s.id === id);
     const shared = {
       data: ownData!, backLabel: 'Moi', under: 'moi:profil' as const, onClose: () => setStack([]),
       onAddAnother: own!.onAddOnDay && (() => own!.onAddOnDay!((session ?? cardio)!.date)),
-      social: post && (
-        <div className="mt-6">
-          {like(post, `d-${key}`)}
-          {comments(post)}
-          <CommentForm id={`d-${key}`} onSend={sendComment(post)} />
-        </div>
-      ),
     };
     const gone = (remove?: (id: string) => void) => remove && ((x: string) => { remove(x); setStack([]); });
     if (session) return <SessionDetailView key={id} session={session} {...shared} onUpdate={own!.onUpdateSession!} onDelete={gone(own!.onDeleteSession)} />;
