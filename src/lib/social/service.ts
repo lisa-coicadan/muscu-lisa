@@ -256,8 +256,9 @@ export function createSocialService(getClient: () => Promise<Client>) {
     },
     async postsOf(userId, from, count) {
       const { c } = await mine();
-      const posts = (must(await c.from('posts').select('user_id,id,post_date,data').eq('user_id', userId)
-        .order('post_date', { ascending: false }).order('id').range(from, from + count - 1)) ?? []) as PostRow[];
+      const list = c.from('posts').select('user_id,id,post_date,data').eq('user_id', userId).order('post_date', { ascending: false }).order('id');
+      // Première page : une simple limite, sans décalage.
+      const posts = (must(await (from ? list.range(from, from + count - 1) : list.limit(count))) ?? []) as PostRow[];
       if (!posts.length) return [];
       const ids = posts.map((p) => p.id);
       const [likes, comments] = await Promise.all([
