@@ -7,11 +7,14 @@ import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { formatKm } from '@/lib/cardio';
 import { flushSync } from 'react-dom';
 import { MutableRefObject, ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Send, Share, Star, Trophy, UserPlus, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
+import { ArrowLeft, Weight, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Send, Share, Star, Trophy, UserPlus, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
 import ExerciseHistory from '@/components/ExerciseHistory';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import { MyLevelBig, MyLevels, ShareLevel } from './MyLevels';
 import { inMyLevels, myLevels, type MyLevel } from '@/lib/strengthStandards';
+import SessionDetailView from '@/components/SessionDetailView';
+import CardioDetailView from '@/components/CardioDetailView';
+import MyPseudo from './MyPseudo';
 import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
@@ -25,7 +28,7 @@ import { shareInvite } from '@/lib/invite';
 import { lastRecords } from '@/lib/social/publish';
 import { duel, toSpecify } from '@/lib/social/profile';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
-import type { AppData } from '@/lib/types';
+import type { AppData, CardioSession, SessionLog } from '@/lib/types';
 import { rememberScreen, type ScreenId } from '@/lib/screenMemory';
 import {
   groupTotals, lastActivityLabel, myChallenge, needsMotivation, postAge, rank, timeAgo, togglePin, type Ranked,
@@ -38,7 +41,8 @@ type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
   | { name: 'program'; who: string } | { name: 'duel'; who: string }
   | { name: 'add' } | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
-  | { name: 'account' } | { name: 'notifs' } | { name: 'level'; exercise: string; equipment: string } | { name: 'exercise'; exercise: string };
+  | { name: 'account' } | { name: 'notifs' } | { name: 'level'; exercise: string; equipment: string } | { name: 'exercise'; exercise: string }
+  | { name: 'mine'; post: string } | { name: 'pseudo' };
 
 const card = 'rounded-3xl bg-card border border-border/60';
 const pill = 'min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.97] transition-transform';
@@ -181,6 +185,14 @@ const Superset = ({ items }: { items: PostExercise[] }) => (
 const VERDICT = { better: '↗ Meilleure', similar: '= Similaire', below: '↘ En dessous' };
 const signed = (n: number) => `${n > 0 ? '+' : ''}${n} %`;
 
+/** Modifier ou supprimer une séance ouverte depuis mon profil, comme dans le Calendrier. */
+export interface SessionEdits {
+  onUpdateSession?: (s: SessionLog) => void;
+  onDeleteSession?: (id: string) => void;
+  onUpdateCardioSession?: (s: CardioSession) => void;
+  onDeleteCardioSession?: (id: string) => void;
+}
+
 export interface FriendsScreensProps {
   model: SocialModel;
   actions: SocialActions;
@@ -220,7 +232,7 @@ export interface FriendsScreensProps {
   boost?: Record<string, number>;
   onSpecify?: () => void;
   /** Onglet Moi : mes données, pour « Mes niveaux » et la fiche d'un exercice. Rien n'en part vers mes amis. */
-  mine?: { data: AppData; onUpdate: (partial: Partial<AppData>) => void };
+  mine?: { data: AppData; onUpdate: (partial: Partial<AppData>) => void } & SessionEdits;
   advancedSections?: [group: string, rows: [key: string, label: string][]][];
   /** Mes séances prévues sont cachées à mes amis, et le changement du réglage. */
   planned?: { hidden: boolean; onChange: (hidden: boolean) => void };
@@ -286,6 +298,29 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     }, 300);
     return () => { live = false; clearTimeout(wait); };
   }, [query, search]);
+  // Une de mes séances ouverte depuis mon profil : la même page que dans le Calendrier.
+  const profileRef = useRef<HTMLDivElement>(null);
+  const profileScroll = useRef(0);
+  const [deleted, setDeleted] = useState<string[]>([]);
+  const openMine = (post: Post) => {
+    // Séance enregistrée sur un autre appareil et pas encore ici : la page partagée, sans modification.
+    const here = ownData && own?.onUpdateSession && (ownData.sessions.some((s) => s.id === post.id) || ownData.cardioSessions?.some((s) => s.id === post.id));
+    if (!here) { go({ name: 'session', post: postKey(post) }); return; }
+    profileScroll.current = window.scrollY;
+    if (profileRef.current) rememberScreen('moi:profil', profileRef.current);
+    go({ name: 'mine', post: postKey(post) });
+  };
+  const mineView = stack.find((v) => v.name === 'mine');
+  const mineOpen = !!mineView;
+  const wasMine = useRef(false);
+  useLayoutEffect(() => {
+    // La séance s'ouvre en haut ; en revenant, le profil est là où on l'avait laissé.
+    if (wasMine.current !== mineOpen) {
+      feedY.current = mineOpen ? 0 : profileScroll.current;
+      window.scrollTo(0, feedY.current);
+    }
+    wasMine.current = mineOpen;
+  }, [mineOpen]);
   const [likersOf, setLikersOf] = useState<string[]>();
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('friends-seen')) || 0);
   // Classement : Semaine ou Mois, et les flèches pour reculer d'une période.
@@ -338,7 +373,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
 
   const view = stack[stack.length - 1];
   // Un écran ouvert par-dessus : la page de dessous ne défile plus (sinon deux barres de défilement).
-  const covered = stack.length > 0;
+  // Ma séance prend la place du profil au lieu de le couvrir : elle défile normalement.
+  const covered = stack.some((v) => v.name !== 'mine');
   // Fil : on retient où on en était. Une séance qui s'ouvre remet la page du dessous en haut ; à la fermeture on revient au même endroit.
   const feedY = useRef(0);
   const coveredNow = useRef(covered);
@@ -699,7 +735,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       <span className="block text-center"><b className="block whitespace-nowrap font-mono text-[17px] font-semibold tabular-nums text-foreground">{value}</b><span className="block text-xs text-muted-foreground">{label}</span></span>
     );
     const goal = stats ? monthProgress(stats) : null;
-    const known = model.posts.filter((p) => p.userId === who.id);
+    const known = model.posts.filter((p) => p.userId === who.id && !(mine && deleted.includes(p.id)));
     const past = older[who.id];
     const tab = tabs[who.id] ?? 'Séances';
     const keys = new Set(known.map(postKey));
@@ -735,8 +771,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         </div>
         <div role="tabpanel" aria-label={tab} className="mt-4">
           {tab === 'Séances' && (
-            <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)))]} more={!!postsOf && !past?.done} failed={past?.failed}
-              onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
+            <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)) && !(mine && deleted.includes(p.id)))]} more={!!postsOf && !past?.done} failed={past?.failed}
+              onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => (mine ? openMine(p) : go({ name: 'session', post: postKey(p) }))} />
           )}
           {tab === 'Records' && (
             <>
@@ -766,7 +802,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   // Onglet Moi : la même page que le profil d'un ami, avec la roue des réglages en haut à droite.
   const myName = me.pseudo ?? me.name;
   const profile = (
-    <div className="px-4 pt-screen pb-28 max-w-lg mx-auto">
+    <div ref={profileRef} className="px-4 pt-screen pb-28 max-w-lg mx-auto">
       <div className="relative z-10 flex min-h-[46px] justify-end">
         <button type="button" aria-label="Réglages" onClick={() => go({ name: 'account' })} className={SQUARE}><Settings size={20} /></button>
       </div>
@@ -797,6 +833,27 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       {profileBody(me)}
     </div>
   );
+
+  const minePage = (key: string): ReactNode => {
+    const post = findPost(key);
+    const id = key.slice(key.indexOf('/') + 1);
+    const session = ownData?.sessions.find((s) => s.id === id);
+    const cardio = ownData?.cardioSessions?.find((s) => s.id === id);
+    const shared = {
+      data: ownData!, backLabel: 'Moi', under: 'moi:profil' as const, onClose: () => setStack([]),
+      social: post && (
+        <div className="mt-6">
+          {like(post, `d-${key}`)}
+          {comments(post)}
+          <CommentForm id={`d-${key}`} onSend={sendComment(post)} />
+        </div>
+      ),
+    };
+    const gone = (remove?: (id: string) => void) => remove && ((x: string) => { setDeleted((all) => [...all, x]); remove(x); setStack([]); });
+    if (session) return <SessionDetailView key={id} session={session} {...shared} onUpdate={own!.onUpdateSession!} onDelete={gone(own!.onDeleteSession)} />;
+    if (cardio) return <CardioDetailView key={id} cardio={cardio} {...shared} onUpdate={own!.onUpdateCardioSession!} onDelete={gone(own!.onDeleteCardioSession)} />;
+    return null;
+  };
 
   const feed = meRoot ? profile : (
     <div className="px-4 pt-screen pb-28 max-w-lg mx-auto">
@@ -941,6 +998,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const level = levelOf(view);
         return { right: level && <button type="button" onClick={() => setSharedLevel(level)} className={`${BTN_PINK} !px-4`}><Share size={18} aria-hidden="true" />Partager</button> };
       }
+      case 'pseudo': return { title: 'Mon pseudo' };
       case 'requests': return { title: 'Demandes d’ami' };
       case 'add': return { title: 'Ajouter des amis' };
       case 'friends': return { title: 'Mes amis' };
@@ -1226,6 +1284,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
             )}
           </>
         );
+      case 'pseudo':
+        return <MyPseudo now={me.pseudo ?? ''} check={actions.pseudoFree} onSave={async (p) => { await actions.rename!(p); setStack((s) => (s[s.length - 1]?.name === 'pseudo' ? s.slice(0, -1) : s)); }} />;
       case 'account': {
         const line = 'flex min-h-[48px] w-full items-center gap-3 px-3 text-left text-sm text-foreground active:bg-secondary/60';
         // Une icône par ligne, une couleur par groupe : violet (épingles, notifications), rose (profil), bleu (entraînement).
@@ -1234,26 +1294,25 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TILE[tone]}`}><Icon size={18} /></span>
         );
         const ICONS: Record<string, [typeof Bell, keyof typeof TILE]> = {
-          profile: [User, 'pink'], goals: [Target, 'pink'], mode: [SlidersHorizontal, 'pink'], rpe: [BarChart3, 'pink'],
+          profile: [Weight, 'pink'], goals: [Target, 'pink'], mode: [SlidersHorizontal, 'pink'], rpe: [BarChart3, 'pink'],
           force: [Dumbbell, 'blue'], deload: [CalendarDays, 'blue'], machines: [ListFilter, 'blue'],
         };
-        const go2 = (name: 'friends' | 'pins' | 'notifs', icon: ReactNode, label: ReactNode) => (
+        const go2 = (name: 'friends' | 'pins' | 'notifs' | 'pseudo', icon: ReactNode, label: ReactNode) => (
           <button type="button" onClick={() => go({ name })} className={line}>
             {icon}
             <span className="flex-1">{label}</span>
             <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
           </button>
         );
-        const pinsRow = go2('pins', withMe ? tile('purple', PinGlyph) : null, 'Mes épingles');
-        const notifsRow = go2('notifs', withMe ? tile('purple', Bell) : null, 'Notifications');
         const rows = withMe ? (
           // Comme les réglages d'Instagram : des groupes, chaque ligne ouvre sa page.
           <div className="space-y-5">
-            <div className="glass-card divide-y divide-border overflow-hidden">{pinsRow}{notifsRow}</div>
-            {advancedSections?.map(([group, items]) => (
+            {/* Les notifications se règlent dans Amis (la cloche), les épingles sur le profil. */}
+            {advancedSections?.map(([group, items], g) => (
               <div key={group}>
                 <h3 className="mb-2 px-1 text-sm font-bold text-foreground">{group}</h3>
                 <div className="glass-card divide-y divide-border overflow-hidden">
+                  {g === 0 && me.pseudo && actions.rename && go2('pseudo', tile('pink', User), <>Mon pseudo<span className="block text-xs text-muted-foreground">{me.pseudo}</span></>)}
                   {items.map(([key, label]) => (
                     <button key={key} type="button" onClick={() => onAdvanced?.(key)} className={line}>
                       {ICONS[key] && tile(ICONS[key][1], ICONS[key][0])}
@@ -1274,8 +1333,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
               </span>
               <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
             </button>
-            {pinsRow}
-            {notifsRow}
+            {go2('pins', null, 'Mes épingles')}
+            {go2('notifs', null, 'Notifications')}
           </div>
         );
         return (
@@ -1293,9 +1352,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
 
   return (
     <MyAvatarContext.Provider value={myAvatar ? { icon: myAvatar.icon, color: myAvatar.color } : null}>
-      {feed}
+      {mineView?.name === 'mine' ? minePage(mineView.post) ?? feed : feed}
       {failed && <p role="alert" className="fixed inset-x-4 bottom-24 z-[60] rounded-2xl bg-destructive p-3 text-center text-sm font-semibold text-destructive-foreground">Ça n’a pas marché. Réessaie.</p>}
-      {stack.map((v, i) => v.name === 'exercise' ? own && (
+      {stack.map((v, i) => v.name === 'mine' ? null : v.name === 'exercise' ? own && (
         <ExerciseHistory key={`${i}-${v.name}`} overlay focusLevel exerciseName={v.exercise} data={own.data} onUpdateData={own.onUpdate} onClose={() => back(true)} />
       ) : (
         <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={() => back(true)} under={v.name === 'account' && accountSub ? accountSub : undefined}

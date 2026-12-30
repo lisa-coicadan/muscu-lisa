@@ -11,7 +11,7 @@ import { cardioDetail, includedCardio, machineLabel } from '@/lib/sessionCardio'
 import { formatCardioDuration, formatSessionDuration } from '@/lib/cardio';
 import type { SessionCardio } from '@/lib/types';
 import { formatRepsOrTime, repsUnit } from '@/lib/timedExercise';
-import { Fragment, useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
+import { ReactNode, Fragment, useState, useMemo, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SessionLog, SetLog, AppData, ExerciseMethod, resolveProgramName } from '@/lib/types';
 import { isFreeSession } from '@/lib/freeSession';
 import { lastTimeFor, sameExercise, sessionRef } from '@/lib/freeHistory';
@@ -48,6 +48,7 @@ import { EQUIPMENT_LABELS } from '@/lib/types';
 import { roundWeightSmart } from '@/lib/weightRounding';
 import { applyBarbellFirstStage, getRecommendedWarmupCount, getWarmupPercentages } from '@/lib/warmup';
 import { friendsEnabled } from '@/lib/friendsLaunch';
+import type { ScreenId } from '@/lib/screenMemory';
 import { useScrollLock } from '@/lib/useScrollLock';
 import LegacyDifficulty from './LegacyDifficulty';
 import SessionBody from '@/components/SessionBody';
@@ -66,6 +67,10 @@ interface SessionDetailViewProps {
   backLabel?: string;
   /** Si présent : bouton « Ajouter une autre séance ce jour » en bas du récap. */
   onAddAnother?: () => void;
+  /** Page montrée dessous quand on glisse pour revenir. */
+  under?: ScreenId;
+  /** Sous le récap : j'aime et commentaires, quand la séance s'ouvre depuis mon profil. */
+  social?: ReactNode;
 }
 
 // The "1RM" shown per exercise (recap card) needs the bodyweight-adjusted
@@ -79,7 +84,7 @@ function effectiveE1RM(set: Pick<SetLog, 'weight' | 'reps' | 'exerciseName' | 't
   return computeBodyweightAdjustedE1RM(set, bodyWeightKg); // 0 pour une série au temps
 }
 
-const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange, backLabel = 'Retour', onAddAnother }: SessionDetailViewProps) => {
+const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditingChange, backLabel = 'Retour', onAddAnother, under = 'calendar:month', social }: SessionDetailViewProps) => {
   const simple = isSimpleMode(data);
   // Mode Simple : la note « Difficulté x/10 » d'avant le ressenti reste masquée aussi en relecture.
   const sessionFeeling = simple ? { ...session, difficulty: undefined } : session;
@@ -923,7 +928,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
   const programName = (data.programs?.length ?? 0) > 1 ? resolveProgramName(session, data) : undefined;
   return (
     <>
-    <SwipeBackScreen className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" under="calendar:month" onClose={onClose}>
+    <SwipeBackScreen className="px-4 pt-screen pb-44 animate-page-in motion-reduce:animate-none" under={under} onClose={onClose}>
       {showConfirm && (
         <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-6 animate-fade-in" onClick={() => setShowConfirm(false)}>
           <div role="dialog" aria-modal="true" aria-label="Supprimer la séance ?" className="popup-card" onClick={e => e.stopPropagation()}>
@@ -942,7 +947,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
           <ChevronLeft size={22} strokeWidth={2.6} />{backLabel}
         </button>
         <div className="flex items-center">
-          <button onClick={() => setSharingImage(true)} className="pj-ico" title="Partager le récap" aria-label="Partager le récap"><Share2 size={20} /></button>
+          <button onClick={() => setSharingImage(true)} className="pj-share" aria-label="Partager le récap"><Share2 size={19} aria-hidden="true" />Partager en story</button>
         </div>
       </div>
 
@@ -1097,6 +1102,7 @@ const SessionDetailView = ({ session, data, onClose, onUpdate, onDelete, onEditi
         </div>
       )}
       <SavedNotes caption={sharing ? session.friendCaption : undefined} notes={session.notes} />
+      {social}
 
       <button onClick={enterEditMode} className="pj-btn pj-blue" aria-label="Modifier la séance"><Pencil size={18} /> Modifier</button>
       {onAddAnother && (
