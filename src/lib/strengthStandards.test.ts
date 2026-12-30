@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, myLevels, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
+import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, myLevels, inMyLevels, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
 import type { SetLog } from './types';
 
 describe('getFranceRecord', () => {
@@ -307,6 +307,19 @@ describe('mes niveaux', () => {
 
   it('dit la même chose que la fiche de chaque exercice', () => {
     for (const l of myLevels(data)!) expect(exerciseLevels(data, (data as { sessions: never[] }).sessions, l.name).find(x => x.equipment === l.equipment)?.reached?.level).toBe(l.level);
+  });
+
+  it('un record égalé prend la date de la dernière fois, même avec un poids de corps un peu plus bas', () => {
+    const day = (date: string) => ({ id: date, date, workoutTypeId: 'w', workoutTypeName: 'W', sets: [s('Tractions lestées', 10, 5)] });
+    const logs = [{ date: '2027-01-01', weight: 60 }, { date: '2027-05-01', weight: 59 }];
+    expect(myLevels({ gender: 'F', bodyWeightLogs: logs, sessions: [day('2027-01-02'), day('2027-06-01')] as never })![0].best.date).toBe('2027-06-01');
+  });
+
+  it('un record n’est « déjà dans Mes niveaux » que si son matériel y a une ligne', () => {
+    const levels = myLevels(data)!;
+    expect(inMyLevels(levels, { sets }, 'Squat')).toBe(true);
+    expect(inMyLevels(levels, { sets }, 'Leg press')).toBe(false);
+    expect(inMyLevels(levels, { sets: [s('Squat', 90, 3, { otherMachine: true } as never)] }, 'Squat')).toBe(false);
   });
 
   it('sans sexe ou sans poids : à renseigner ; sans exercice à niveau : rien', () => {

@@ -11,7 +11,7 @@ import { ArrowLeft, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Se
 import ExerciseHistory from '@/components/ExerciseHistory';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
 import { MyLevelBig, MyLevels, ShareLevel } from './MyLevels';
-import { myLevels, setLevelPerf, type MyLevel } from '@/lib/strengthStandards';
+import { inMyLevels, myLevels, type MyLevel } from '@/lib/strengthStandards';
 import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
@@ -22,6 +22,7 @@ import {
 } from './FriendCards';
 import { byDay, groupLikes, mergePosts, nameList, shortLine, type GroupedNote } from '@/lib/social/board';
 import { shareInvite } from '@/lib/invite';
+import { lastRecords } from '@/lib/social/publish';
 import { duel, toSpecify } from '@/lib/social/profile';
 import { withProfileColor, withProfileIcon } from '@/lib/profileIcons';
 import type { AppData } from '@/lib/types';
@@ -229,7 +230,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const ownData = meRoot ? own?.data : undefined;
   const levels = useMemo(() => (ownData ? myLevels(ownData) : []), [ownData]);
   const [sharedLevel, setSharedLevel] = useState<MyLevel | null>(null);
-  const hasLevel = (r: { name: string; date: string }) => !!ownData?.sessions.some((x) => x.date === r.date && x.sets.some((set) => set.exerciseName === r.name && setLevelPerf(set, undefined)));
+  // Chez moi, les records qui ont un niveau sont déjà dans « Mes niveaux » : il reste les autres (machines, poulies…).
+  const otherRecords = useMemo(() => (ownData && levels?.length ? lastRecords(ownData, (session, name) => inMyLevels(levels, session, name)) : undefined), [ownData, levels]);
   const levelOf = (v: { exercise: string; equipment: string }) => levels?.find((l) => l.name === v.exercise && l.equipment === v.equipment);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
@@ -685,8 +687,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   const profileBody = (who: Person) => {
     const stats = who.stats;
     const mine = who.id === me.id;
-    // Chez moi, les records qui ont un niveau sont déjà dans « Mes niveaux » : il reste les autres (machines, poulies…).
-    const records = mine && levels?.length ? stats?.records?.filter((r) => !hasLevel(r)) : stats?.records;
+    const records = (mine && otherRecords) || stats?.records;
     const common = !mine ? duel(me.stats?.lifts, stats?.lifts).length : 0;
     const missing = !mine && onSpecify ? toSpecify(unsorted, me.stats?.lifts, stats?.lifts).length : 0;
     const tool = (Icon: typeof Bell, text: string, label: string, onClick: () => void, pink?: boolean) => (
@@ -1180,7 +1181,8 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       }
       case 'level': {
         const level = levelOf(view);
-        return level && <MyLevelBig level={level} onHistory={() => go({ name: 'exercise', exercise: level.name })} />;
+        // Le matériel de ses séries vient d'être changé dans la fiche.
+        return level ? <MyLevelBig level={level} onHistory={() => go({ name: 'exercise', exercise: level.name })} /> : <p className={`text-center ${small}`}>Ce record a changé de matériel. Reviens à la liste pour le retrouver.</p>;
       }
       case 'pins': {
         const chosen = pinChoices.flatMap((p, i) => (pins.includes(p[0]) ? [i] : []));

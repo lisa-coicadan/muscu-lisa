@@ -54,6 +54,13 @@ describe('Moi : mes niveaux', () => {
     expect(screen.getByRole('article', { name: 'Record · Développé couché' })).toBeInTheDocument();
   });
 
+  it('les records sans niveau restent dessous, même plus anciens que trois records à niveau', () => {
+    const day = (date: string, kg: number, press?: number) => ({ ...data.sessions[0], id: date, date, sets: [s('Squat', kg), s('Développé couché', kg / 2), s('Soulevé de terre', kg), ...(press ? [s('Leg press', press)] : [])] });
+    show({ ...data, sessions: [day('2026-11-01', 60, 100), day('2026-11-08', 70, 120), day('2026-11-15', 80)] });
+    expect(screen.getByRole('heading', { name: 'Autres records' }).nextElementSibling).toHaveTextContent(/^Leg press/);
+    expect(screen.queryByRole('heading', { name: 'Derniers records' })).toBeNull();
+  });
+
   it('Élite : rien à atteindre au-dessus des barres', () => {
     show(data);
     fireEvent.click(cards()[0]);

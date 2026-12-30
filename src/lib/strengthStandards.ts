@@ -477,7 +477,16 @@ export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLeve
     const next = getLevelTargets(data.gender, movement, bodyweight, equipment)[LEVEL_ORDER.indexOf(reached.level) + 1];
     // Même choix que la carte de la fiche : la plus haute valeur, puis le plus de répétitions, puis la plus récente.
     const best = perfs.reduce((a, p) => ((p.value - a.value || (p.old ?? 0) - (a.old ?? 0) || p.reps - a.reps || p.date.localeCompare(a.date)) > 0 ? p : a));
-    rows.push({ name, equipment, source: levelSource(movement, equipment)!, level: reached.level, kept: reached.kept, best: { weight: best.weight, reps: best.reps, date: best.date, value: best.value }, next: next ? { level: next.level, kg: next.kg! } : null });
+    // L'égaler le rajeunit : même série, même si le poids du corps a un peu changé depuis.
+    const date = perfs.filter(p => p.weight === best.weight && p.reps === best.reps).reduce((d, p) => (p.date > d ? p.date : d), best.date);
+    rows.push({ name, equipment, source: levelSource(movement, equipment)!, level: reached.level, kept: reached.kept, best: { weight: best.weight, reps: best.reps, date, value: best.value }, next: next ? { level: next.level, kg: next.kg! } : null });
   }
   return rows.sort((a, b) => LEVEL_ORDER.indexOf(b.level) - LEVEL_ORDER.indexOf(a.level) || a.name.localeCompare(b.name, 'fr') || a.equipment.localeCompare(b.equipment));
 }
+
+/** Toutes les séries de cet exercice ce jour-là ont leur ligne dans « Mes niveaux » : son record y est déjà. */
+export const inMyLevels = (levels: MyLevel[], session: Pick<SessionLog, 'sets'>, exercise: string): boolean =>
+  session.sets.filter(s => s.exerciseName === exercise && s.completed && !s.isWarmup && !s.failed).every(s => {
+    const perf = setLevelPerf(s, undefined);
+    return !!perf && levels.some(l => l.name === splitEquipmentVariant(s.exerciseName).base && l.equipment === perf.equipment);
+  });
