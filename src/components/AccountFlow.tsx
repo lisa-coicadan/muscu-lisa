@@ -729,7 +729,7 @@ const AccountFlowInner = ({ data, isDemoMode = false, service, available, allowS
             <Tile tone="pink" icon={Eye} />
             <div><h2 className="!text-base !font-semibold !tracking-normal text-foreground">Qui voit quoi</h2>
               <p className="text-muted-foreground">{friendsEnabled()
-                ? `${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`
+                ? `${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`
                 : `${TEAM_SEES} Elle ne voit pas ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées. Plus tard, tes amis pourront voir tes séances.`}</p></div>
           </li>
           <li className="flex gap-3 p-3">

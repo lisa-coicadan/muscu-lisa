@@ -180,7 +180,7 @@ describe('profil d’un ami', () => {
   it('à partir du double : « 2× plus fort »', async () => {
     setup({ compare: async () => ({ 'Hip thrust Barre': -150 }) }); openSam();
     fireEvent.click(screen.getByRole('button', { name: /Qui est le plus fort/ }));
-    expect(await screen.findByText('devant, ×2,5')).toHaveClass('text-success');
+    expect(await screen.findByText('Sam devant, ×2,5')).toHaveClass('text-muted-foreground');
   });
   it('comparaison injoignable : les charges restent affichées', async () => {
     setup({ compare: async () => { throw new Error('non'); } }); openSam();
@@ -232,11 +232,13 @@ describe('profil d’un ami', () => {
     expect(within(mine).getByText('Hip thrust Barre')).toHaveClass('text-lg');
     expect(within(mine).getByText('devant de 10 %')).toHaveClass('text-success');
     const [first, second, third] = within(rest).getAllByRole('listitem');
-    expect(first).toHaveTextContent('Squatdevant de 5 %Ton record60 kg5 repsÀ son gabarit100 kg5 repsSam105 kg5 repsEncore 5 kg pour passer devant');
-    expect(second).toHaveTextContent('Tractions lestéesdevant de 30 %Ton recordaide 20 kg5 repsÀ son gabaritaide 20 kg5 repsSamsans lest5 repsProchain objectif : aide 17,5 kg');
+    expect(first).toHaveTextContent('SquatSam devant de 5 %Ton record60 kg5 repsÀ son gabarit100 kg5 repsSam105 kg5 repsEncore 5 kg pour passer devant');
+    expect(second).toHaveTextContent('Tractions lestéesSam devant de 30 %Ton recordaide 20 kg5 repsÀ son gabaritaide 20 kg5 repsSamsans lest5 repsProchain objectif : aide 17,5 kg');
     expect(third).toHaveTextContent('Prochain objectif : 22,5 kg');
     expect(within(first).getByText('Squat')).toHaveClass('text-[15px]');
-    expect(within(first).getByText('devant de 5 %')).toHaveClass('text-success');
+    expect(within(first).getByText('Sam devant de 5 %')).toHaveClass('text-muted-foreground');
+    expect(within(mine).getAllByRole('listitem')[0]).toHaveClass('ring-success/50');
+    expect(first).not.toHaveClass('ring-success/50');
     const lost = screen.getByRole('group', { name: 'À gabarit égal : toi 1, Sam 3' });
     expect(within(lost).getByText('1')).toHaveClass('text-muted-foreground');
     expect(within(lost).getByText('3')).toHaveClass('text-success');
@@ -247,10 +249,10 @@ describe('profil d’un ami', () => {
     const show = (w?: number, more = {}) => render(<Duel mine={l} theirs={l} name="Sam" me={null} them={null} compare={async () => ({ Squat: 5, ...(w === undefined ? {} : { _poids: w }) })} {...more} />);
     const under = async (n: string) => (await screen.findByRole('group', { name: `Profil : ${n}` })).textContent;
     let v = show(-1, { gender: 'F', theirGender: 'H' });
-    expect(await under('Toi')).toBe('ToiFemmeCatégorie plus légère');
-    expect(await under('Sam')).toBe('SamHommeCatégorie plus lourde');
+    expect(await under('Toi')).toBe('ToiFemmePlus petit gabarit');
+    expect(await under('Sam')).toBe('SamHommePlus grand gabarit');
     v.unmount(); v = show(0);
-    expect(await under('Sam')).toBe('SamMême catégorie');
+    expect(await under('Sam')).toBe('SamMême gabarit');
     v.unmount(); show();
     expect(await under('Sam')).toBe('Sam');
   });

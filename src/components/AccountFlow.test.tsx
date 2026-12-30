@@ -102,7 +102,7 @@ describe('parcours de compte', () => {
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
     // Le compte fait foi et la suppression existe : plus de texte dépassé.
     expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
-    expect(screen.getByText(`${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`)).toBeInTheDocument();
+    expect(screen.getByText(`${TEAM_SEES} Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.`)).toBeInTheDocument();
     expect(screen.queryByText(/téléphone reste la référence|bientôt dans l’app/)).not.toBeInTheDocument();
     click('Retour');
     expect((screen.getByLabelText('Adresse e-mail') as HTMLInputElement).value).toBe('marie@example.com');

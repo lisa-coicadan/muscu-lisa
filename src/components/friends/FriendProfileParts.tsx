@@ -161,7 +161,8 @@ const kilos = (l: Lift) => (isBodyweightOptionalExercise(l.key) ? (l.w > 0 ? `+$
 const COMPARE_WAIT = 2500;
 
 const GENDER = { F: 'Femme', H: 'Homme' };
-const WEIGHT = ['Catégorie plus légère', 'Même catégorie', 'Catégorie plus lourde'];
+// « Gabarit », jamais « lourd » ni « léger » : moins vexant (demande de Lisa).
+const WEIGHT = ['Plus petit gabarit', 'Même gabarit', 'Plus grand gabarit'];
 /** « Prochain objectif : 92,5 kg » ; au poids du corps, « aide 17,5 kg », « sans lest » ou « +2,5 kg ». */
 const goalText = (r: DuelRow, bodyweight?: number | null, boost?: number) => {
   const g = goalFor(r, bodyweight, boost);
@@ -229,16 +230,16 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
     const tone = (who: 'me' | 'them') => (winner(r) === who || winner(r) === 'same' ? 'text-success' : 'text-foreground');
     const there = atTheirSize(r, fair?.[CLASS_KEY]);
     const cell = (label: string, l: Lift, tone: string) => (
-      <div className="flex flex-1 basis-0 flex-col items-center px-1 py-2 text-center">
+      <div className={`flex flex-1 basis-0 flex-col items-center px-1 text-center ${big ? 'py-2' : 'py-1'}`}>
         <span className="w-full truncate text-xs text-muted-foreground">{label}</span>
-        <b className={`my-auto leading-tight tabular-nums ${kilos(l).startsWith('aide') ? 'text-lg' : big ? 'text-2xl' : 'text-xl'} ${tone}`}>{kilos(l).replace(' kg', '\u00a0kg')}</b>
+        <b className={`my-auto leading-tight tabular-nums ${kilos(l).startsWith('aide') ? big ? 'text-lg' : 'text-base' : big ? 'text-2xl' : 'text-lg'} ${tone}`}>{kilos(l).replace(' kg', '\u00a0kg')}</b>
         <span className="text-xs text-muted-foreground">{reps(l)}</span>
       </div>
     );
     return (
       <div className={`flex gap-1 ${big ? 'mt-3' : 'mt-2'}`}>
         {cell('Ton record', r.mine, there === undefined ? tone('me') : 'text-foreground')}
-        <div className={`flex rounded-2xl ${there === undefined ? 'flex-1' : 'flex-[2] bg-white/[0.06]'}`}>
+        <div className={`flex rounded-2xl ${there === undefined ? 'flex-1' : `flex-[2] ${big ? 'bg-success/10' : ''}`}`}>
           {there !== undefined && cell('À son gabarit', { ...r.theirs, w: there }, tone('me'))}
           {cell(name, r.theirs, tone('them'))}
         </div>
@@ -263,9 +264,11 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
         </div>
       </div>
       {ahead.length > 0 && (
-        <ul aria-label="Là où tu es devant" className="mt-3 space-y-3">
+        <>
+        <h2 className="mb-2 mt-6 px-1 text-lg font-bold text-success">{ahead.some((r) => winner(r) === 'me') ? 'Là où tu es devant' : 'À égalité'}</h2>
+        <ul aria-label="Là où tu es devant" className="space-y-3">
           {ahead.map((r) => (
-            <li key={r.key} className={`${card} p-4`}>
+            <li key={r.key} className={`${card} p-4 ring-2 ring-inset ring-success/50`}>
               <div className="flex items-baseline justify-between gap-3">
                 <b className="min-w-0 text-lg leading-snug text-foreground">{r.key}</b>
                 {r.fair && <b className="shrink-0 tabular-nums text-success">{r.fair === 'me' ? lead(r.gap!) : 'Égalité'}</b>}
@@ -274,24 +277,28 @@ export const Duel = ({ gender, theirGender, female, sessions, bodyweight, boost,
             </li>
           ))}
         </ul>
+        </>
       )}
       {behind.length > 0 && (
-        // Une carte chacun, mais plus petite que celles où je suis devant (choix de Lisa).
-        <ul aria-label={`Là où ${name} est devant`} className="mt-3 space-y-2">
+        // Une carte chacun, mais plus petite et plus discrète que celles où je suis devant (choix de Lisa).
+        <>
+        <h2 className="mb-2 mt-6 px-1 text-sm font-semibold text-muted-foreground">À aller chercher</h2>
+        <ul aria-label={`Là où ${name} est devant`} className="space-y-2">
           {behind.map((r) => {
             const goal = goalText(r, bodyweight, r.mine.top ? 1 : boost?.[r.key]);
             return (
-              <li key={r.key} className={`${card} px-4 py-3`}>
+              <li key={r.key} className="rounded-2xl border border-[#26262f] px-4 py-2.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-[15px] font-medium leading-snug text-foreground">{r.key}</span>
-                  {r.fair && <span className="shrink-0 text-sm font-semibold tabular-nums text-success">{lead(r.gap!)}</span>}
+                  {r.fair && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{name} {lead(r.gap!)}</span>}
                 </div>
                 {numbers(r, false)}
-                {goal && <p className="mt-2 text-center text-base font-bold text-accent-blue">{goal}</p>}
+                {goal && <p className="mt-1 text-center text-base font-bold text-accent-blue">{goal}</p>}
               </li>
             );
           })}
         </ul>
+        </>
       )}
       {rows.some((r) => r.fair) && <p className="mt-4 text-center text-xs text-muted-foreground">À gabarit et genre égaux, estimations approximatives</p>}
       {fix}
