@@ -14,6 +14,7 @@ import SwipeBackScreen from './SwipeBackScreen';
 import RememberedScreen from './RememberedScreen';
 import FeelingLine from './FeelingLine';
 import DaySheet from './DaySheet';
+import CalendarHeader from './CalendarHeader';
 import YearView from './YearView';
 import { computeSessionTonnage, resolveBodyWeightAtDate } from '@/lib/tonnage';
 import { formatLoad } from '@/lib/formatLoad';
@@ -430,13 +431,7 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
 
   return (
     <RememberedScreen id="calendar:month" className="px-4 pt-screen pb-24 animate-tab-fade">
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-bold text-foreground">Calendrier</h1>
-        <button type="button" onClick={() => setShowYear(true)} className="min-h-11 -mr-1 flex items-center gap-0.5 px-1 text-sm font-semibold text-accent-blue">
-          Voir l'année<ChevronRight size={16} aria-hidden="true" />
-        </button>
-      </div>
-
+      <CalendarHeader view="month" onChange={v => setShowYear(v === 'year')} />
 
       {monthTarget > 0 && (
         <div className="mb-5" role="group" aria-label={`Objectif du mois : ${monthDone} séances sur ${monthTarget}, ${monthPlanned} prévues`}>

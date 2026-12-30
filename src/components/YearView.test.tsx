@@ -12,7 +12,7 @@ const data: AppData = {
 };
 const open = (d: AppData = data) => {
   render(<CalendarTab data={d} onDaySelect={vi.fn()} onUpdateData={vi.fn()} onUpdateSession={vi.fn()} onDeleteSession={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: /Voir l'année/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Année' }));
 };
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const dot = (date: string) => screen.getByTestId('bande').querySelector<HTMLElement>(`[data-day="${date}"]`)!;
@@ -34,6 +34,17 @@ describe('Calendrier : Mon année', () => {
     expect(dot('2026-12-28').dataset.trained).toBe('muscu');
     expect(dot('2026-12-26').dataset.trained).toBe('cardio');
     expect(screen.queryByText(/plus actif/)).not.toBeInTheDocument();
+  });
+
+  it('Mois et Année, à côté du titre, passent d’une vue à l’autre', () => {
+    open();
+    expect(screen.getByRole('heading', { name: 'Calendrier' })).toBeInTheDocument();
+    expect(button('Année')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Mois')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(button('Mois'));
+    expect(button('Mois')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('bande')).not.toBeInTheDocument();
+    expect(screen.getByText('décembre 2026')).toBeInTheDocument();
   });
 
   it('les flèches vont jusqu’à la première année', () => {
