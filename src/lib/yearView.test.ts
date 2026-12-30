@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { AppData, SessionLog } from './types';
-import { datesOfYear, elapsedDays, filterYear, monthColumns, yearColumns, yearDays, yearRange, yearTotals } from './yearView';
+import { datesOfYear, isCurrentMonth, filterYear, monthColumns, yearColumns, yearDays, yearRange, yearTotals } from './yearView';
 
 const session = (date: string, extra: Partial<SessionLog> = {}): SessionLog =>
   ({ id: date + Math.random(), date, workoutTypeId: 'p', workoutTypeName: 'Push', sets: [], ...extra }) as SessionLog;
@@ -38,16 +38,16 @@ describe('yearDays', () => {
     expect(days['2026-12-31'].planned).toBe('strength');
     expect(days['2026-12-30'].planned).toBe('cardio');
     expect(days['2026-12-01']).toBeUndefined();
-    expect(yearTotals(days)).toEqual({ strength: 5, cardio: 3, total: 8, trainedDays: 5 });
+    expect(yearTotals(days)).toEqual({ strength: 5, cardio: 3, total: 8 });
   });
   it('un jour prévu puis fait n’est plus « prévu »', () => {
     const done = yearDays({ ...data, sessions: [session(TODAY)], plannedSessions: [{ id: 'x', date: TODAY, workoutTypeId: 'p' }] }, 2026, TODAY, false);
     expect(done[TODAY]).toEqual({ strength: 1, cardio: 0 });
   });
   it('les filtres changent les points et les chiffres', () => {
-    expect(yearTotals(filterYear(days, 'strength'))).toEqual({ strength: 5, cardio: 0, total: 5, trainedDays: 4 });
+    expect(yearTotals(filterYear(days, 'strength'))).toEqual({ strength: 5, cardio: 0, total: 5 });
     const cardio = filterYear(days, 'cardio');
-    expect(yearTotals(cardio)).toEqual({ strength: 0, cardio: 3, total: 3, trainedDays: 3 });
+    expect(yearTotals(cardio)).toEqual({ strength: 0, cardio: 3, total: 3 });
     expect(cardio['2026-03-04'].deload).toBeUndefined();
     expect(cardio['2026-12-31']).toBeUndefined();
     expect(cardio['2026-12-30'].planned).toBe('cardio');
@@ -55,10 +55,10 @@ describe('yearDays', () => {
 });
 
 describe('repères de l’année', () => {
-  it('jours passés, seulement pour l’année en cours', () => {
-    expect(elapsedDays(2026, TODAY)).toBe(363);
-    expect(elapsedDays(2026, '2026-01-01')).toBe(1);
-    expect(elapsedDays(2025, TODAY)).toBeNull();
+  it('le mois en cours, seulement cette année', () => {
+    expect(isCurrentMonth(2026, 11, TODAY)).toBe(true);
+    expect(isCurrentMonth(2026, 10, TODAY)).toBe(false);
+    expect(isCurrentMonth(2025, 11, TODAY)).toBe(false);
   });
   it('de la première séance à cette année', () => {
     expect(yearRange(data, TODAY)).toEqual({ first: 2025, last: 2026 });

@@ -42,13 +42,7 @@ export function yearTotals(days: YearDays) {
   const all = Object.values(days);
   const strength = all.reduce((n, d) => n + d.strength, 0);
   const cardio = all.reduce((n, d) => n + d.cardio, 0);
-  return { strength, cardio, total: strength + cardio, trainedDays: all.filter(d => d.strength || d.cardio).length };
-}
-
-/** Jours déjà passés cette année, aujourd'hui compris ; rien pour une année finie. */
-export function elapsedDays(year: number, today: string): number | null {
-  if (!today.startsWith(`${year}-`)) return null;
-  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
+  return { strength, cardio, total: strength + cardio };
 }
 
 /** De la première séance à aujourd'hui. */
@@ -57,6 +51,9 @@ export function yearRange(data: YearData, today: string): { first: number; last:
   const years = [...data.sessions, ...(data.cardioSessions ?? [])].map(s => Number(s.date.slice(0, 4))).filter(y => y > 1900);
   return { first: years.reduce((a, b) => Math.min(a, b), last), last };
 }
+
+export const isCurrentMonth = (year: number, month: number, today: string): boolean =>
+  today.startsWith(`${year}-${String(month + 1).padStart(2, '0')}-`);
 
 export function datesOfYear(year: number): string[] {
   const dates: string[] = [];

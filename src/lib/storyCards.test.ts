@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { storyCards, yearCell, type StoryCard, type StoryInput } from './storyCards';
+import { monthsCard, storyCards, yearCell, type StoryCard, type StoryInput } from './storyCards';
 import type { SessionLog, SetLog } from './types';
 
 const set = (exerciseName: string, weight: number, extra: Partial<SetLog> = {}): SetLog =>
@@ -87,6 +87,13 @@ describe('storyCards : le contenu', () => {
   });
   it('la séance déjà enregistrée n’est pas comptée deux fois', () => {
     expect(pick(cards(now, [before, now]), 'annee')!.total).toBe(2);
+  });
+});
+
+describe('monthsCard', () => {
+  it('compte la muscu et le cardio à part', () => {
+    expect(monthsCard(2026, { '2026-05-04': { strength: 1, cardio: 1 }, '2026-05-06': { strength: 2, cardio: 0 }, '2026-12-31': { strength: 0, cardio: 0, planned: 'strength' } }))
+      .toMatchObject({ kind: 'mois', name: '12 mois', year: 2026, strength: 3, cardio: 1, total: 4 });
   });
 });
 

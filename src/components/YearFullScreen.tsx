@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { BRAND_NAME, brandMarkSvg } from '@/lib/brandMark';
 import { refreshPseudo, savedPseudo } from '@/lib/myPseudo';
-import { yearCard } from '@/lib/storyCards';
+import { monthsCard, yearCard } from '@/lib/storyCards';
 import { useScrollLock } from '@/lib/useScrollLock';
-import { datesOfYear, yearCell, yearTotals, type YearDays } from '@/lib/yearView';
+import { datesOfYear, isCurrentMonth, yearCell, yearTotals, type YearDays } from '@/lib/yearView';
 import { ShareImages } from './ShareScreen';
 import { dotStyle } from './yearDot';
 
@@ -19,7 +19,7 @@ const YearFullScreen = ({ year, days, today, female, onClose }: YearFullScreenPr
   const [bare, setBare] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [pseudo, setPseudo] = useState(savedPseudo);
-  const [cards] = useState(() => [yearCard(year, days)]);
+  const [cards] = useState(() => [yearCard(year, days), monthsCard(year, days)]);
   const { total, strength, cardio } = yearTotals(days);
   const dates = datesOfYear(year);
   const close = useRef(onClose);
@@ -54,7 +54,7 @@ const YearFullScreen = ({ year, days, today, female, onClose }: YearFullScreenPr
               const month = dates.filter(d => Number(d.slice(5, 7)) === m + 1);
               return (
                 <div key={m}>
-                  <h3 className="mb-1 text-xs font-semibold capitalize leading-4 text-foreground">{new Date(year, m, 1).toLocaleDateString('fr-FR', { month: 'long' })}</h3>
+                  <h3 className={`mb-1 text-xs font-semibold capitalize leading-4 ${isCurrentMonth(year, m, today) ? 'text-primary' : 'text-foreground'}`}>{new Date(year, m, 1).toLocaleDateString('fr-FR', { month: 'long' })}</h3>
                   <div className="grid content-start" style={{ gridTemplateColumns: 'repeat(7, var(--d))', gridAutoRows: 'var(--d)', height: 'calc(var(--d) * 6)' }}>
                     {month.map((date, i) => (
                       <i key={date} data-day={date} className="m-[8%] rounded-full bg-secondary"

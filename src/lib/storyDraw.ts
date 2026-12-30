@@ -2,6 +2,7 @@
 import { BODY } from './bodyPaths';
 import { BRAND_NAME } from './brandMark';
 import { drawShareCard, fitFontSize, fitText, type ShareTheme } from './shareCard';
+import { datesOfYear, type YearDay } from './yearView';
 import { yearCell, type MuscleSets, type Stat, type StoryCard } from './storyCards';
 import type { Muscle } from './muscles';
 
@@ -21,6 +22,7 @@ const PAD = 72;
 const INNER = W - PAD * 2;
 const GAP = 52;
 const WHITE = '#ffffff';
+const MONTH_NAMES = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const SANS = "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif";
 const font = (weight: number, size: number) => `${weight} ${size}px ${SANS}`;
 const hsl = (t: string, a = 1) => `hsl(${t} / ${a})`;
@@ -108,6 +110,21 @@ const statRow = (ctx: Ctx, stats: Stat[]): Block => {
     },
   };
 };
+
+/** Un jour de l'année : rose muscu, bleu cardio, les deux moitié-moitié en diagonale, comme à l'écran. */
+function yearDot(ctx: Ctx, cx: number, cy: number, r: number, day: YearDay | undefined, o: StoryDrawOptions) {
+  const dot = (color: string, from = 0, to = Math.PI * 2) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, from, to);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const strength = hsl(day?.deload ? o.theme.deload : o.theme.strength);
+  if (day?.strength && day.cardio) {
+    dot(strength, Math.PI * 0.75, Math.PI * 1.75);
+    dot(hsl(o.theme.cardio), Math.PI * 1.75, Math.PI * 2.75);
+  } else dot(day?.strength ? strength : day?.cardio ? hsl(o.theme.cardio) : 'rgba(255,255,255,0.16)');
+}
 
 function contentBlocks(ctx: Ctx, card: Exclude<StoryCard, { kind: 'neon' }>, o: StoryDrawOptions): Block[] {
   switch (card.kind) {
@@ -219,22 +236,44 @@ function contentBlocks(ctx: Ctx, card: Exclude<StoryCard, { kind: 'neon' }>, o: 
           for (let t = Date.UTC(card.year, 0, 1); new Date(t).getUTCFullYear() === card.year; t += 86_400_000) {
             const date = new Date(t).toISOString().slice(0, 10);
             const { col, row } = yearCell(date);
-            const day = card.marks[date];
-            const cx = PAD + 20 + col * step + 7.5;
-            const cy = top + row * 23 + 10;
-            const dot = (color: string, from = 0, to = Math.PI * 2) => {
-              ctx.beginPath();
-              ctx.arc(cx, cy, 7.6, from, to);
-              ctx.fillStyle = color;
-              ctx.fill();
-            };
-            const strength = hsl(day?.deload ? o.theme.deload : o.theme.strength);
-            if (day?.strength && day.cardio) {
-              // Muscu et cardio le même jour : moitié-moitié, en diagonale comme à l'écran.
-              dot(strength, Math.PI * 0.75, Math.PI * 1.75);
-              dot(hsl(o.theme.cardio), Math.PI * 1.75, Math.PI * 2.75);
-            } else dot(day?.strength ? strength : day?.cardio ? hsl(o.theme.cardio) : 'rgba(255,255,255,0.16)');
+            yearDot(ctx, PAD + 20 + col * step + 7.5, top + row * 23 + 10, 7.6, card.marks[date], o);
           }
+        },
+      }];
+    }
+    case 'mois': {
+      const step = 39;
+      const month = 312;
+      const height = 236 + month * 4;
+      const left = PAD + 20;
+      const between = (INNER - 40 - step * 7 * 3) / 2;
+      return [{
+        height,
+        draw: y => {
+          ctx.fillStyle = 'rgba(10,10,15,0.86)';
+          rounded(ctx, PAD - 32, y, INNER + 64, height, 44);
+          ctx.fill();
+          text(ctx, String(card.year), left, y + 98, 700, 84);
+          text(ctx, `${card.total} séance${card.total > 1 ? 's' : ''}`, W - left, y + 94, 600, 50, 'right');
+          let x = left;
+          ([[card.strength, 'muscu', o.theme.strength], [card.cardio, 'cardio', o.theme.cardio]] as const).filter(([n]) => n > 0).forEach(([n, label, color]) => {
+            ctx.beginPath();
+            ctx.arc(x + 13, y + 154, 13, 0, Math.PI * 2);
+            ctx.fillStyle = hsl(color);
+            ctx.fill();
+            text(ctx, `${n} ${label}`, x + 40, y + 168, 500, 40);
+            x += 40 + ctx.measureText(`${n} ${label}`).width + 50;
+          });
+          MONTH_NAMES.forEach((name, m) => text(ctx, name, left + (m % 3) * (step * 7 + between), y + 250 + Math.floor(m / 3) * month, 600, 34));
+          datesOfYear(card.year).forEach(date => {
+            const m = Number(date.slice(5, 7)) - 1;
+            const start = yearCell(`${date.slice(0, 8)}01`).row;
+            const cell = Number(date.slice(8)) - 1 + start;
+            yearDot(ctx,
+              left + (m % 3) * (step * 7 + between) + (cell % 7 + 0.5) * step,
+              y + 270 + Math.floor(m / 3) * month + (Math.floor(cell / 7) + 0.5) * step,
+              step * 0.42, card.marks[date], o);
+          });
         },
       }];
     }

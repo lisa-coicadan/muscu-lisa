@@ -23,6 +23,7 @@ export type StoryCard =
   | { kind: 'record'; name: string; records: StoryRecord[] }
   | { kind: 'semaine'; name: string; muscles: MuscleSets; days: { letter: string; done: boolean }[]; total: number; current: boolean }
   | { kind: 'annee'; name: string; year: number; days: string[]; total: number; marks: YearDays }
+  | { kind: 'mois'; name: string; year: number; strength: number; cardio: number; total: number; marks: YearDays }
   | { kind: 'neon'; name: string; data: ShareCardData };
 
 export interface StoryInput extends SessionShareInput {
@@ -98,5 +99,11 @@ export const yearCard = (year: number, marks: YearDays): Extract<StoryCard, { ki
   days: Object.keys(marks).filter(d => marks[d].strength || marks[d].cardio).sort(),
   total: yearTotals(marks).total,
 });
+
+/** La même année en 12 petits mois, comme le plein écran de « Mon année ». */
+export const monthsCard = (year: number, marks: YearDays): Extract<StoryCard, { kind: 'mois' }> => {
+  const { strength, cardio, total } = yearTotals(marks);
+  return { kind: 'mois', name: '12 mois', year, marks, strength, cardio, total };
+};
 
 export { yearCell } from './yearView';
