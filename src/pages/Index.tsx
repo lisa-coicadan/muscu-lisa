@@ -22,6 +22,7 @@ import AutoSyncBadge from '@/components/AutoSyncBadge';
 import { useAutoSync } from '@/hooks/useAutoSync';
 import { useAutoPublish } from '@/hooks/useAutoPublish';
 import { useStartupPull } from '@/hooks/useStartupPull';
+import { useGarminRuns } from '@/hooks/useGarminRuns';
 import { clearOnboardingDraft } from '@/lib/onboardingDraft';
 import { Briefcase, X } from 'lucide-react';
 import { advancedSections } from '@/lib/settingsSections';
@@ -86,7 +87,10 @@ const Index = () => {
   // Séance validée : publiée aux amis tout de suite, sans passer par l'onglet Amis.
   const unpublish = useAutoPublish(data, isDemoMode);
   // À l'ouverture, le compte met le téléphone à jour (jamais tant que des séances attendent d'être envoyées).
-  const pulledFromAccount = useStartupPull(data, isDemoMode, setData);
+  const [accountRead, setAccountRead] = useState(false);
+  const pulledFromAccount = useStartupPull(data, isDemoMode, setData, undefined, () => setAccountRead(true));
+  // Essai (version dev) : les courses de la montre, une fois le compte lu.
+  useGarminRuns(accountRead && !isDemoMode && !!data.setupComplete && !data.draftSession, setData);
 
   const handleDemoRequest = useCallback(() => {
     setData(generateDemoData());

@@ -2,8 +2,9 @@ import { openTarget } from '@/lib/notifOpen';
 import FriendsScreens from './FriendsScreens';
 import type { SocialActions } from '@/lib/social/model';
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsDemo from './FriendsDemo';
+import FriendsLive from './FriendsLive';
 import FriendsTab from '@/components/FriendsTab';
 import { DEFAULT_APP_DATA } from '@/lib/types';
 import type { CloudAccountService } from '@/lib/cloudSync/account';
@@ -293,9 +294,12 @@ describe('onglet Amis en essai', () => {
     render(<FriendsDemo meRoot withMe onAdvanced={advanced} advancedSections={sections} accountReady account={(extra) => <div>{extra}</div>} />);
     expect(screen.getByRole('heading', { name: 'Moi' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retour' })).not.toBeInTheDocument();
-    expect(screen.getByText(/\d+ amis ›/)).toBeInTheDocument();
+    // La même page que le profil d'un ami (demande de Lisa) : amis, puis onglets Séances, Records, Muscles.
+    expect(screen.getByRole('button', { name: /^\d+\s*amis$/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Séances' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByRole('tabpanel')).getByRole('button', { name: /Jambes/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
     expect(screen.getByRole('heading', { name: 'Épinglé' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Mes dernières séances' })).toBeInTheDocument();
     expect(screen.queryByText('Réglages avancés')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Réglages' }));
     expect(screen.getByRole('heading', { name: 'Réglages' })).toBeInTheDocument();
@@ -536,5 +540,44 @@ describe('retouches du fil et du classement', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
     const pinned = screen.getByText('Épinglé');
     expect(pinned.compareDocumentPosition(screen.getByText('Derniers records')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('onglet Moi : mon profil comme celui d’un ami', () => {
+  const shape = () => ({
+    tabs: screen.getAllByRole('tab').map((b) => b.textContent),
+    goal: !!screen.getByRole('group', { name: /^Objectif du mois/ }),
+    facts: ['séances', 'soulevées', 'parcourus'].every((l) => screen.getAllByText(l).length > 0),
+  });
+  it('mêmes chiffres, même objectif du mois, mêmes onglets', () => {
+    const { unmount } = render(<FriendsDemo withMe />);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Profil de Raph/ })[0]);
+    const friend = shape();
+    unmount();
+    render(<FriendsDemo withMe meRoot />);
+    expect(shape()).toEqual(friend);
+    expect(screen.getByRole('button', { name: 'Mon programme' })).toBeInTheDocument();
+  });
+
+  it('jamais Motiver, Féliciter ni « Le plus fort ? » pour moi ; mes épingles se modifient sur place', () => {
+    render(<FriendsDemo withMe meRoot />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Records' }));
+    expect(screen.getByRole('heading', { name: 'Derniers records' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Motiver|Féliciter|Qui est le plus fort/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Modifier' }));
+    expect(screen.getByRole('heading', { name: 'Mes épingles' })).toBeInTheDocument();
+  });
+
+  it('mon programme : pas de question à m’envoyer à moi-même ; mes amis s’ouvrent depuis leur nombre', () => {
+    render(<FriendsDemo withMe meRoot />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mon programme' }));
+    expect(screen.getByText(/^Mon programme · semaine/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Question ou conseil' })).not.toBeInTheDocument();
+  });
+
+  it('sans compte connecté : ni chiffres inventés ni erreur, et les réglages restent là', () => {
+    render(<FriendsLive data={DEFAULT_APP_DATA} service={null} invented={false} withMe meRoot />);
+    expect(screen.getByText('Pas encore de séance partagée.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Réglages' })).toBeInTheDocument();
   });
 });
