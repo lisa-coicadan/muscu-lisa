@@ -14,20 +14,50 @@ const show = (own: AppData, meRoot = true) => {
 };
 
 describe('Moi : mes niveaux', () => {
-  it('résumé dans Records, puis la liste d’Élite à Novice, puis la fiche ouverte sur Records ; la flèche revient à la liste', () => {
+  const cards = () => within(within(screen.getByRole('region', { name: 'Mes niveaux' })).getByRole('list')).getAllByRole('button');
+
+  it('après l’épinglé, une carte par record, d’Élite à Novice, sans le poids à atteindre ; matériel en étiquette', () => {
     show(data);
-    fireEvent.click(screen.getByRole('button', { name: 'Mes niveaux, voir tout : 1 Élite, 1 Avancé' }));
-    expect(screen.getByRole('heading', { name: 'Mes niveaux' })).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Élite' })).getByRole('button')).toHaveTextContent('SquatBarre · 1 × 110 kg');
-    const bench = within(screen.getByRole('region', { name: 'Avancé' })).getByRole('button');
-    expect(bench).toHaveTextContent('Élite à58 kg');
-    expect(screen.getByRole('link', { name: 'Official Streetlifting' })).toHaveAttribute('href', 'https://ranking.officialstreetlifting.com');
-    fireEvent.click(bench);
-    expect(screen.getByRole('heading', { name: 'Développé couché' })).toBeInTheDocument();
+    expect(cards().map((c) => c.textContent)).toEqual([expect.stringMatching(/^SquatBarre1 × 110 kg · .*Élite$/), expect.stringMatching(/^Développé couchéBarre1 × 46 kg · .*Avancé$/)]);
+    expect(screen.getByText('Barre', { selector: 'li:first-child span' })).toHaveClass('rounded-full');
+    expect(screen.queryByText(/58 kg/)).toBeNull();
+    const region = screen.getByRole('region', { name: 'Mes niveaux' });
+    expect(screen.getByRole('heading', { name: 'Épinglé' }).compareDocumentPosition(region)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const source = screen.getByRole('link', { name: 'Official Streetlifting' });
+    expect(source).toHaveAttribute('href', 'https://ranking.officialstreetlifting.com');
+    expect(source).toHaveClass('text-muted-foreground');
+  });
+
+  it('tri par date : le dernier record en haut ; retour au tri par niveau', () => {
+    show({ ...data, sessions: [...data.sessions, { ...data.sessions[0], id: 'b', date: '2026-12-20', sets: [s('Développé couché', 47)] }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Date' }));
+    expect(cards()[0]).toHaveTextContent('Développé couché');
+    fireEvent.click(screen.getByRole('button', { name: 'Niveau' }));
+    expect(cards()[0]).toHaveTextContent('Squat');
+  });
+
+  it('la carte s’ouvre en grand, avec le poids à atteindre au-dessus de la dernière barre verte, puis se partage en image', async () => {
+    show(data);
+    fireEvent.click(cards()[1]);
+    const big = screen.getByRole('article', { name: 'Record · Développé couché' });
+    expect(big).toHaveTextContent(/1 × 46 kg.*Avancé.*Élite à 58 kg/);
+    expect(within(big).getByText('58 kg', { exact: false, selector: 'p[style*="grid-column"]' })).toHaveStyle({ gridColumn: '4' });
+    fireEvent.click(screen.getByRole('button', { name: 'Partager' }));
+    const share = await screen.findByRole('dialog', { name: 'Partager mon record' });
+    expect(within(share).getByRole('button', { name: 'Partager ou enregistrer' })).toBeInTheDocument();
+    fireEvent.click(within(share).getByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voir l’exercice' }));
     expect(screen.getAllByRole('tab', { name: 'Records' }).pop()).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /Voir tous les niveaux/ })).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Retour' }).pop()!);
-    expect(screen.queryByRole('heading', { name: 'Développé couché' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Mes niveaux' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Record · Développé couché' })).toBeInTheDocument();
+  });
+
+  it('Élite : rien à atteindre au-dessus des barres', () => {
+    show(data);
+    fireEvent.click(cards()[0]);
+    expect(screen.getByRole('article', { name: 'Record · Squat' })).not.toHaveTextContent(/(Élite|Avancé) à/);
   });
 
   it('sexe manquant : le dit ; aucun exercice à niveau : pas de carte', () => {

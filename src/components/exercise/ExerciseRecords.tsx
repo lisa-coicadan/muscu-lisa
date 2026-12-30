@@ -3,6 +3,7 @@ import { EQUIPMENT_LABELS } from '@/lib/types';
 import { formatWeightDisplayFor } from '@/lib/exerciseNormalize';
 import { agoLabel, formatKgNumber, latestRecord } from '@/lib/exerciseProgress';
 import { ExerciseLevel, FranceRecordRow, LEVEL_LABELS, LEVEL_ORDER, LevelEquipment, LevelKey, getLevelMessage } from '@/lib/strengthStandards';
+import LevelBars from '../LevelBars';
 import { HistoryEntry, VariantGroup } from './types';
 
 interface RecordCard { key: string; label: string | null; best: HistoryEntry; level?: ExerciseLevel }
@@ -51,8 +52,7 @@ const ExerciseRecords = ({ groups, levels, base, bodyweightOptional, profileRead
       {!cards.length && <p className="glass-card p-4 text-xs text-muted-foreground">Pas encore de record sur cet exercice.</p>}
       {cards.map(({ key, label, best, level }) => {
         const reached = level?.reached;
-        const rank = reached ? LEVEL_ORDER.indexOf(reached.level) : -1;
-        const next = reached ? LEVEL_ORDER[rank + 1] : undefined;
+        const next = reached ? LEVEL_ORDER[LEVEL_ORDER.indexOf(reached.level) + 1] : undefined;
         const nextKg = next && level ? targetOf(level.equipment, next) : null;
         return (
           <article key={key} aria-label={`Record${label ? ` · ${label}` : ''}`}
@@ -78,12 +78,7 @@ const ExerciseRecords = ({ groups, levels, base, bodyweightOptional, profileRead
                 <p className="text-xs text-muted-foreground">{level.source === 'estimated' ? 'Niveau estimé' : 'Niveau'}</p>
                 <p className="text-2xl font-bold leading-tight text-foreground">{LEVEL_LABELS[reached.level].name}</p>
                 <p className="text-sm font-semibold text-success">{reached.kept ? 'Rang déjà atteint, tu le gardes' : getLevelMessage(reached.level, level.source, base)}</p>
-                <div aria-hidden="true" className="mt-3 grid grid-cols-5 gap-1">
-                  {LEVEL_ORDER.map((l, i) => <span key={l} className={`h-1.5 rounded-full ${i <= rank ? 'bg-success' : 'bg-secondary'}`} />)}
-                </div>
-                {next && nextKg !== null && (
-                  <p className="mt-2 text-xs text-muted-foreground">{LEVEL_LABELS[next].name} à <strong className="font-semibold text-foreground">{formatWeightDisplayFor(nextKg, bodyweightOptional).replace('.', ',')}</strong></p>
-                )}
+                <LevelBars level={reached.level} target={nextKg === null ? null : formatWeightDisplayFor(nextKg, bodyweightOptional).replace('.', ',')} />
                 {level.source !== 'estimated' && franceRecord !== undefined && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     {franceRecord ? (

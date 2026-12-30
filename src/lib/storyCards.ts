@@ -21,6 +21,7 @@ export type StoryCard =
   | { kind: 'seance'; name: string; title: string; muscles: MuscleSets; lines: { count: string; name: string }[] }
   | { kind: 'chiffres'; name: string; stats: Stat[] }
   | { kind: 'record'; name: string; records: StoryRecord[] }
+  | { kind: 'niveau'; name: string; exercise: string; equipment: string | null; series: string; level: string; estimated: boolean; /** 0 (Novice) à 4 (Élite). */ rank: number; /** Triplet HSL du niveau. */ color: string }
   | { kind: 'semaine'; name: string; muscles: MuscleSets; days: { letter: string; done: boolean }[]; total: number; current: boolean }
   | { kind: 'annee'; name: string; year: number; days: string[]; total: number; marks: YearDays }
   | { kind: 'mois'; name: string; year: number; strength: number; cardio: number; total: number; marks: YearDays }

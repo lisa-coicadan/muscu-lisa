@@ -461,7 +461,7 @@ export function exerciseLevels(data: LevelProfile, sessions: Pick<SessionLog, 'd
 }
 
 /** Une ligne de « Mes niveaux » : l'exercice, son matériel, sa meilleure série et le niveau suivant (`null` : déjà Élite). */
-export interface MyLevel { name: string; equipment: LevelEquipment; source: LevelSource; level: LevelKey; best: { weight: number; reps: number }; next: { level: LevelKey; kg: number } | null }
+export interface MyLevel { name: string; equipment: LevelEquipment; source: LevelSource; level: LevelKey; /** Rang déjà atteint avant, gardé. */ kept: boolean; best: { weight: number; reps: number; date: string; /** 1RM estimé (kg). */ value: number }; next: { level: LevelKey; kg: number } | null }
 
 /** Tous mes niveaux, d'Élite à Novice puis par nom. `null` : sexe ou poids manquant alors que des exercices ont un niveau. */
 export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLevel[] | null {
@@ -477,7 +477,7 @@ export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLeve
     const next = getLevelTargets(data.gender, movement, bodyweight, equipment)[LEVEL_ORDER.indexOf(reached.level) + 1];
     // Même choix que la carte de la fiche : la plus haute valeur, puis le plus de répétitions, puis la plus récente.
     const best = perfs.reduce((a, p) => ((p.value - a.value || (p.old ?? 0) - (a.old ?? 0) || p.reps - a.reps || p.date.localeCompare(a.date)) > 0 ? p : a));
-    rows.push({ name, equipment, source: levelSource(movement, equipment)!, level: reached.level, best: { weight: best.weight, reps: best.reps }, next: next ? { level: next.level, kg: next.kg! } : null });
+    rows.push({ name, equipment, source: levelSource(movement, equipment)!, level: reached.level, kept: reached.kept, best: { weight: best.weight, reps: best.reps, date: best.date, value: best.value }, next: next ? { level: next.level, kg: next.kg! } : null });
   }
   return rows.sort((a, b) => LEVEL_ORDER.indexOf(b.level) - LEVEL_ORDER.indexOf(a.level) || a.name.localeCompare(b.name, 'fr') || a.equipment.localeCompare(b.equipment));
 }
