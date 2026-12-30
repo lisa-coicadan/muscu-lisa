@@ -209,10 +209,10 @@ export const MUSCLE_GOALS = {
 } as const;
 export type MuscleGoal = keyof typeof MUSCLE_GOALS;
 
-/** But du muscle ; jamais choisi, ou valeur inconnue : Progresser. */
+/** But du muscle ; jamais choisi, ou valeur inconnue : Maintenir (choix de Lisa, 30/12/2026). */
 export function muscleGoal(muscle: Muscle, goals: AppData['muscleGoals'] = {}): MuscleGoal {
   const goal = goals[muscle];
-  return (Object.keys(MUSCLE_GOALS) as MuscleGoal[]).find(g => g === goal) ?? 'grow';
+  return (Object.keys(MUSCLE_GOALS) as MuscleGoal[]).find(g => g === goal) ?? 'maintain';
 }
 
 /** À partir de là, chaque série en plus rapporte moins : une information, pas une erreur. */

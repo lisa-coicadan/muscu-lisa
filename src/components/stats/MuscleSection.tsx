@@ -13,11 +13,12 @@ const DAYS: Record<Period, MusclePeriod> = { week: 7, month: 30, quarter: 90, al
 const num = (n: number) => n.toLocaleString('fr-FR');
 const pink = (alpha: number) => `hsl(var(--muscle) / ${alpha.toFixed(2)})`;
 
-// Corps : plus foncé = plus travaillé, jusqu'au bas du repère. Couleurs opaques : sur un corps
+// Corps : plus foncé = plus travaillé, jusqu'à 10 séries, quel que soit l'objectif : en Maintenir, tout serait foncé dès 3. Couleurs opaques : sur un corps
 // clair, une transparence ferait paraître un muscle peu travaillé plus sombre que les autres.
-const bodyFill = (volume: MuscleVolume, goals: AppData['muscleGoals']) => (m: Muscle) =>
+const FULL_BODY_SETS = 10;
+const bodyFill = (volume: MuscleVolume) => (m: Muscle) =>
   volume.sets[m]
-    ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * Math.min(volume.sets[m] / MUSCLE_GOALS[muscleGoal(m, goals)].range[0], 1))}%, hsl(var(--body)))`
+    ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * Math.min(volume.sets[m] / FULL_BODY_SETS, 1))}%, hsl(var(--body)))`
     : undefined;
 
 // Jauge : rose plein dans le repère, transparent en dessous et au-dessus. Le trait marque ce que
@@ -57,15 +58,15 @@ const Figures = ({ done, goal }: { done: number; goal: MuscleGoal }) => (
 // Le but du muscle, enregistré dès qu'on le touche.
 const GoalPicker = ({ value, onChange }: { value: MuscleGoal; onChange: (g: MuscleGoal) => void }) => (
   <div className="space-y-1.5">
-    <div role="group" aria-label="But pour ce muscle" className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1">
-      {(Object.keys(MUSCLE_GOALS) as MuscleGoal[]).map(g => (
-        <button key={g} type="button" aria-pressed={g === value} onClick={() => onChange(g)}
-          className={`h-11 rounded-lg text-xs font-semibold transition-colors ${g === value ? 'text-foreground' : 'text-muted-foreground'}`}
-          style={g === value ? { background: pink(0.3) } : undefined}>
-          {MUSCLE_GOALS[g].label}
-        </button>
-      ))}
-    </div>
+    <label className="block text-xs text-muted-foreground">
+      Choisir mon objectif (en séries)
+      <select value={value} onChange={e => onChange(e.target.value as MuscleGoal)}
+        className="mt-1 block min-h-11 w-full rounded-xl bg-secondary px-3 text-base text-foreground">
+        {(Object.keys(MUSCLE_GOALS) as MuscleGoal[]).map(g => (
+          <option key={g} value={g}>{MUSCLE_GOALS[g].label} : {MUSCLE_GOALS[g].advice} par semaine</option>
+        ))}
+      </select>
+    </label>
     <p className="text-[11px] leading-snug text-muted-foreground">
       {value === 'maintain' && 'Pour maintenir, garde tes charges. '}
       Des repères tirés d’études, pas des règles. L’échauffement ne compte pas.
@@ -92,7 +93,7 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
   const volume = useMemo(() => muscleVolume(data, today, days), [data, today, days]);
   const goals = data.muscleGoals;
   const planned = useMemo(() => plannedVolume(data), [data]);
-  const fill = useMemo(() => bodyFill(volume, goals), [volume, goals]);
+  const fill = useMemo(() => bodyFill(volume), [volume]);
   const order = [...MUSCLES].sort((a, b) => volume.sets[b] - volume.sets[a]);
   const span = days === 7 ? '7 derniers jours'
     : `moyenne sur ${volume.weeks} semaine${volume.weeks > 1 ? 's' : ''} d’entraînement`;
@@ -181,7 +182,7 @@ export const MostWorkedTile = ({ data, today, period, simple, onUpdateData }: { 
   const best = mostWorked(volume.sets);
   // Des exercices tous inconnus : la fenêtre doit quand même s'ouvrir pour les classer.
   const openable = best.length > 0 || unknownExercises(data).length > 0;
-  const fill = useMemo(() => bodyFill(volume, data.muscleGoals), [volume, data.muscleGoals]);
+  const fill = useMemo(() => bodyFill(volume), [volume]);
   const goDown = () => document.getElementById('muscles')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   return (
     <>

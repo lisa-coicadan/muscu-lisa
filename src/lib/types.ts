@@ -459,7 +459,7 @@ export interface AppData {
   // Muscles choisis à la main pour les noms d'exercices inconnus (src/lib/muscles.ts), par nom
   // sans accents ni majuscules. p = principaux, s = secondaires ; les deux vides = aucun muscle.
   muscleChoices?: Record<string, { p: string[]; s: string[] }>;
-  // But choisi par muscle (src/lib/muscles.ts, MUSCLE_GOALS). Absent = Progresser, donc rien à migrer.
+  // But choisi par muscle (src/lib/muscles.ts, MUSCLE_GOALS). Absent = Maintenir, donc rien à migrer.
   muscleGoals?: Record<string, string>;
   deload?: DeloadState;
   // "Plus tard" on the bodyweight-update reminder (src/lib/bodyweightReminder.ts) — an

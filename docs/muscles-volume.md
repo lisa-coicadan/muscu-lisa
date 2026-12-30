@@ -162,7 +162,7 @@ Contrôle à faire : lister les noms réellement saisis dans les sauvegardes (la
 
 ## 4. Repères de volume (choix de Lisa, 30/12/2026)
 
-Un but par muscle, choisi dans la fenêtre du muscle ; sans choix : Progresser. Remplace les anciens repères liés au nombre de séances.
+Un but par muscle, choisi dans la fenêtre du muscle ; sans choix : Maintenir. Remplace les anciens repères liés au nombre de séances.
 
 | But | Séries par muscle et par semaine |
 |---|---|
@@ -171,6 +171,7 @@ Un but par muscle, choisi dans la fenêtre du muscle ; sans choix : Progresser. 
 | Priorité | 11 à 18 (18,5 compris) |
 
 - Même fourchette pour tous les muscles : aucune preuve solide pour séparer gros et petits.
+- Dessin du corps : plus foncé = plus travaillé, au plus foncé à 10 séries, quel que soit l'objectif.
 - À partir de 19 : « chaque série en plus rapporte moins », sans parler d'erreur.
 - Études : Pelland et al. (67 études, https://sportrxiv.org/index.php/server/preprint/view/460) pour 5–10, 11–18 et la demi-série indirecte ; Bickel 2011 (https://pubmed.ncbi.nlm.nih.gov/21131862/) pour maintenir : 3 séries par semaine ont suffi à de jeunes adultes, charges gardées.
 
