@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
-import { duel, friendProgram, isComparable, monthMuscles, strengthOf, toSpecify } from './profile';
+import { duel, friendProgram, isComparable, monthMuscles, roughWeight, strengthOf, toSpecify } from './profile';
 import { levelNote, levelScore, fairScore, roughLevel, roughLoad, womenGap } from './strength';
 import { buildStats, lastRecords } from './publish';
 import { getLevel, LEVEL_ORDER, levelThresholds, getLevelTargets, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
@@ -84,6 +84,13 @@ describe('mes meilleures charges', () => {
     const text = JSON.stringify(buildStats(d));
     expect(text).not.toContain('57.3');
     expect(text).not.toContain('scores');
+  });
+  it('mon genre part chez mes amis s’il est renseigné ; mon poids, arrondi, seulement dans ma table privée', () => {
+    expect(buildStats(d).gender).toBe('F');
+    expect(buildStats({ ...d, gender: null })).not.toHaveProperty('gender');
+    expect(JSON.stringify(buildStats(d))).not.toContain('_poids');
+    expect(roughWeight(57.3)).toEqual({ _poids: 57.5 });
+    expect(roughWeight(undefined)).toEqual({});
   });
 });
 

@@ -325,6 +325,7 @@ export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joine
     program: friendProgram(data, today),
     muscles: monthMuscles(data, today),
     female: data.gender === 'F',
+    ...(data.gender ? { gender: data.gender } : {}),
     records: lastRecords(data),
     lifts: strengthOf(data).lifts,
   };

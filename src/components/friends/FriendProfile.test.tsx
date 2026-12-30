@@ -221,7 +221,7 @@ describe('profil d’un ami', () => {
       expect(screen.getByText('Tu es devant. Fais semblant d’être surprise 🎭')).toBeInTheDocument();
     } finally { vi.useRealTimers(); }
   });
-  it('mes victoires d’abord et en grand, le reste plus petit avec les kilos restants ; un score perdu ne s’affiche pas', async () => {
+  it('mes victoires d’abord et en grand, le reste plus petit avec les kilos restants ; un score perdu s’affiche aussi', async () => {
     const l = (key: string, w: number) => ({ key, w, r: 5 });
     render(<Duel bodyweight={60} mine={[l('Squat', 60), l('Développé couché', 20), l('Tractions lestées', -20), l('Hip thrust Barre', 80)]}
       theirs={[l('Squat', 105), l('Développé couché', 80), l('Tractions lestées', 0), l('Hip thrust Barre', 120)]} name="Sam" me={null} them={null}
@@ -233,10 +233,26 @@ describe('profil d’un ami', () => {
     expect(within(mine).getByText('devant de 10 %')).toHaveClass('text-success');
     const [first, second, third] = within(rest).getAllByRole('listitem');
     expect(first).toHaveTextContent('Squat60 kg · 105 kgEncore 5 kg pour passer devantdevant de 5 %');
-    expect(second).toHaveTextContent('Tractions lestéesaide 20 kg · sans lestEncore 15 kg pour passer devant');
-    expect(third).toHaveTextContent('Encore 17,5 kg pour passer devant');
+    expect(second).toHaveTextContent('Tractions lestéesaide 20 kg · sans lestProchaine marche : aide 17,5 kg');
+    expect(third).toHaveTextContent('Prochaine marche : 22,5 kg');
+    expect(within(first).getByText('Squat')).toHaveClass('text-[15px]');
     expect(within(first).getByText('devant de 5 %')).toHaveClass('text-success');
-    expect(screen.queryByRole('group')).toBeNull();
+    const lost = screen.getByRole('group', { name: 'À gabarit égal : toi 1, Sam 3' });
+    expect(within(lost).getByText('1')).toHaveClass('text-muted-foreground');
+    expect(within(lost).getByText('3')).toHaveClass('text-success');
+    expect(screen.getByRole('group', { name: 'À la charge : toi 0, Sam 4' })).toBeInTheDocument();
+  });
+  it('sous les noms : le genre, et qui est le plus lourd sans dire de combien', async () => {
+    const l = [{ key: 'Squat', w: 70, r: 5 }];
+    const show = (w?: number, more = {}) => render(<Duel mine={l} theirs={l} name="Sam" me={null} them={null} compare={async () => ({ Squat: 5, ...(w === undefined ? {} : { _poids: w }) })} {...more} />);
+    const under = async (n: string) => (await screen.findByRole('group', { name: `Profil : ${n}` })).textContent;
+    let v = show(-1, { gender: 'F', theirGender: 'H' });
+    expect(await under('Toi')).toBe('ToiFemmeCatégorie plus légère');
+    expect(await under('Sam')).toBe('SamHommeCatégorie plus lourde');
+    v.unmount(); v = show(0);
+    expect(await under('Sam')).toBe('SamMême catégorie');
+    v.unmount(); show();
+    expect(await under('Sam')).toBe('Sam');
   });
   it('réponse trop longue : les charges s’affichent quand même', () => {
     vi.useFakeTimers();

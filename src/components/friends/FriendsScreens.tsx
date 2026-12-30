@@ -1049,7 +1049,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const who = person(view.who);
         return (
           <>
-            <Duel female={me.stats?.female} sessions={me.stats?.sessions} bodyweight={bodyweight} boost={boost} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))}
+            <Duel gender={me.stats?.gender} theirGender={who.stats?.gender ?? (who.stats?.female ? 'F' : undefined)} female={me.stats?.female} sessions={me.stats?.sessions} bodyweight={bodyweight} boost={boost} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))}
               specify={toSpecify(unsorted, me.stats?.lifts, who.stats?.lifts)} onSpecify={onSpecify} />
           </>
         );
