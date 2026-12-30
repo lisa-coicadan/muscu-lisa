@@ -52,6 +52,14 @@ describe('Moi : mes niveaux', () => {
     expect(screen.getByRole('article', { name: 'Record · Développé couché' })).toBeInTheDocument();
   });
 
+  it('un exercice assisté : l’aide en négatif, sans 1RM estimé', () => {
+    show({ ...data, sessions: [{ ...data.sessions[0], sets: [...data.sessions[0].sets, { ...s('Tractions', 20), equipment: 'elastique' }] }] });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Autres records' })).getByRole('button'));
+    const big = screen.getByRole('article', { name: 'Record · Tractions' });
+    expect(big).toHaveTextContent(/1 × pdc -20 kg/);
+    expect(big).not.toHaveTextContent(/1RM/);
+  });
+
   it('autres records : mêmes cartes sans niveau, cliquables et partageables  ; machines comprises ; les sources tout en bas', async () => {
     show({ ...data, sessions: [{ ...data.sessions[0], sets: [...data.sessions[0].sets, s('Arraché', 30), s('Leg press', 100)] }] });
     const others = screen.getByRole('region', { name: 'Autres records' });

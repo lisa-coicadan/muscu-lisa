@@ -26,8 +26,8 @@ const Grid = ({ records, onOpen }: { records: MyRecord[]; onOpen: (key: string) 
           className="flex h-full min-h-[136px] w-full flex-col items-start rounded-2xl border border-border/60 bg-card p-2.5 text-left transition-transform active:scale-[0.97]">
           <b className="line-clamp-2 w-full break-words text-[13px] leading-tight text-foreground">{r.name}</b>
           {r.tag && <span className="mt-1.5 max-w-full truncate rounded-full bg-foreground/15 px-2 py-0.5 text-[11px] font-semibold text-foreground/80">{r.tag}</span>}
-          {/* « pdc +12,5 kg » : le lest passe entier à la ligne, jamais « kg » tout seul. */}
-          <span className="mt-auto block w-full whitespace-pre pt-2 text-[15px] font-bold leading-tight tracking-tight tabular-nums text-foreground">{series(r).replace(' +', '\n+')}</span>
+          {/* « pdc +12,5 kg », « pdc -20 kg » : le lest ou l’aide passe entier à la ligne, jamais « kg » tout seul. */}
+          <span className="mt-auto block w-full whitespace-pre pt-2 text-[15px] font-bold leading-tight tracking-tight tabular-nums text-foreground">{series(r).replace(/ ([+-])/, '\n$1')}</span>
           {r.level && <b className="mt-0.5 block text-xs" style={{ color: color(r.level.level) }}>{LEVEL_LABELS[r.level.level].name}</b>}
         </button>
       </li>
@@ -87,8 +87,8 @@ export const RecordBig = ({ record: r, onHistory }: { record: MyRecord; onHistor
         <div className="mt-5 flex flex-wrap items-center gap-2"><h1 className="text-xl font-bold leading-tight text-foreground">{r.name}</h1><Tag>{r.tag}</Tag></div>
         <p className={`mt-1 whitespace-nowrap font-bold leading-tight tabular-nums text-foreground ${series(r).length > 12 ? 'text-[32px]' : 'text-[44px]'}`}>{series(r)}</p>
         <p className="mt-1 text-sm text-foreground/75">
-          {/* Muscle-up sans lest : c'est le geste qui compte, pas une charge estimée. */}
-          {!(r.name === 'Muscle up' && r.best.weight <= 0) && <>1RM estimé : <b className="font-semibold text-foreground">{kg(r.name, Math.round(r.best.value * 10) / 10)}</b> · </>}{agoLabel(r.best.date, new Date())}
+          {/* Muscle-up sans lest : c'est le geste qui compte, pas une charge estimée. Assisté : pas de 1RM. */}
+          {!(!r.level && r.best.weight < 0) && !(r.name === 'Muscle up' && r.best.weight <= 0) && <>1RM estimé : <b className="font-semibold text-foreground">{kg(r.name, Math.round(r.best.value * 10) / 10)}</b> · </>}{agoLabel(r.best.date, new Date())}
         </p>
         {l && <>
           <p className="mt-6 text-sm text-foreground/75">{l.source === 'estimated' ? 'Niveau estimé' : 'Niveau'}</p>

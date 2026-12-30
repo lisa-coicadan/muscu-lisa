@@ -485,28 +485,33 @@ export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLeve
   return rows.sort((a, b) => LEVEL_ORDER.indexOf(b.level) - LEVEL_ORDER.indexOf(a.level) || a.name.localeCompare(b.name, 'fr') || a.equipment.localeCompare(b.equipment));
 }
 
-/** Un record sans niveau : même forme que ceux de « Mes niveaux », pour les mêmes cartes. */
+/** Un record sans niveau : même forme que ceux de « Mes niveaux », pour les mêmes cartes. Assisté : l'aide, en négatif. */
 export interface OtherRecord { name: string; tag: string | null; best: { weight: number; reps: number; date: string; value: number } }
 
 /** Mes meilleures séries sans niveau, la plus récente d'abord. Machines et poulies comprises (Lisa, 31/12/2026), jamais une autre machine que la sienne. */
 export function otherRecords(data: Pick<AppData, 'sessions' | 'bodyWeightLogs'>, levels: MyLevel[]): OtherRecord[] {
   const found = new Map<string, OtherRecord>();
   for (const session of data.sessions) for (const set of session.sets) {
-    if (!set.completed || set.failed || set.isWarmup || set.timed || set.otherMachine || !(set.reps > 0 && set.weight > 0)) continue;
+    if (!set.completed || set.failed || set.isWarmup || set.timed || set.otherMachine || !(set.reps > 0 && set.weight)) continue;
     const equipment = set.equipment ?? suggestEquipment(set.exerciseName);
-    // Tractions ou dips avec un élastique ou une machine : de l'aide, pas une charge.
-    if (/assist/i.test(set.exerciseName) || (equipmentKind(set.exerciseName) === 'assist' && (equipment === 'elastique' || equipment === 'machine'))) continue;
+    // De l'aide, pas une charge, qu'elle soit notée en positif ou avec le bouton « − ». Le record : l'aide la plus faible.
+    const helped = set.weight < 0 || /assist/i.test(set.exerciseName) || (equipmentKind(set.exerciseName) === 'assist' && (equipment === 'elastique' || equipment === 'machine'));
     const { base } = splitEquipmentVariant(set.exerciseName);
     const perf = setLevelPerf(set, undefined);
-    if (perf && levels.some(l => l.name === base && l.equipment === perf.equipment)) continue;
+    // Déjà dans « Mes niveaux ». Une aide n'y est que si la ligne est elle-même une série aidée (dips à -12,5 kg).
+    const row = perf && levels.find(l => l.name === base && l.equipment === perf.equipment);
+    if (row && (!helped || row.best.weight < 0)) continue;
     // Leg curl sans matériel noté : une seule possibilité, la machine.
     const sure = set.equipment ?? detectEquipmentFromName(set.exerciseName) ?? (equipmentInDoubt(set.exerciseName) ? undefined : equipment);
-    const tag = [sure && EQUIPMENT_LABELS[sure], set.unilateral && !/unilatéral/.test(base) && 'Unilatéral'].filter(Boolean).join(' · ') || null;
-    const key = `${base}/${tag}`;
+    const tag = [helped && !set.equipment && sure !== 'machine' && sure !== 'elastique' ? 'Assisté' : sure && EQUIPMENT_LABELS[sure], set.unilateral && !/unilatéral/.test(base) && 'Unilatéral'].filter(Boolean).join(' · ') || null;
+    const name = helped ? base.replace(/^(Tractions|Dips) lestée?s$/, '$1') : base;
+    const weight = helped ? -Math.abs(set.weight) : set.weight;
+    const key = `${name}/${tag}`;
     const old = found.get(key)?.best;
-    const value = computeBodyweightAdjustedE1RM(set, resolveBodyWeightAtDate(data.bodyWeightLogs, session.date));
+    // Assisté : pas de 1RM, à aide égale le plus de répétitions.
+    const value = helped ? weight + set.reps / 1000 : computeBodyweightAdjustedE1RM(set, resolveBodyWeightAtDate(data.bodyWeightLogs, session.date));
     if (old && (value - old.value || session.date.localeCompare(old.date)) < 0) continue;
-    found.set(key, { name: base, tag, best: { weight: set.weight, reps: set.reps, date: session.date, value } });
+    found.set(key, { name, tag, best: { weight, reps: set.reps, date: session.date, value } });
   }
   return [...found.values()].sort((a, b) => b.best.date.localeCompare(a.best.date) || a.name.localeCompare(b.name, 'fr'));
 }
