@@ -1,3 +1,4 @@
+import { FRIENDS_SEE, TEAM_SEES } from '@/lib/cloudSync/account';
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsTab from './FriendsTab';
@@ -46,6 +47,9 @@ describe('onglet Amis, pages secondaires du compte', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mon compte' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Mes données personnelles' }));
     expect(screen.getByText('Tes données personnelles')).toBeInTheDocument();
+    // Le contenu de la page : ce que voient l'équipe et les amis, et le compte qui fait référence.
+    expect(screen.getByText(`${TEAM_SEES} ${FRIENDS_SEE}`)).toBeInTheDocument();
+    expect(screen.getByText(/Ton compte fait référence/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Retour' })[0]);
     // La page repart d'abord vers la droite (200 ms), puis « Mon compte » revient.
     expect(await screen.findByRole('button', { name: 'Supprimer mon compte' })).toBeInTheDocument();

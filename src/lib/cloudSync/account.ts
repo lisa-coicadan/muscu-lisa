@@ -15,15 +15,15 @@ import { parsePersonLog, type LogEvent } from '../adminLog';
 // ───────────────────────── Consentement (plan §8) ─────────────────────────
 // Version du texte accepté : enregistrée avec la date (profiles.consent_version). Changer le texte
 // des cases ci-dessous = changer cette version, pour pouvoir redemander un accord.
-export const CONSENT_VERSION = '2026-12-v6';
-// Une seule case (choix de Lisa) ; accord sur les données validé par Lisa le 29/12/2026 : il doit rester distinct des conditions (RGPD), acceptées par la phrase TERMS_NOTE. Toute modification = nouvelle version ci-dessus.
-export const CONSENT_TEXT =
-  'J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.';
-/** Sous le bouton, sans case : conditions et âge minimum (« fais au plus simple », Lisa, 29/12/2026). */
-export const TERMS_NOTE = 'En créant ton compte, tu acceptes les conditions d\'utilisation et tu confirmes avoir 15 ans ou plus.';
+export const CONSENT_VERSION = '2026-12-v7';
+// Une seule case, texte choisi par Lisa le 30/12/2026 ; le détail (séances, poids, qui voit quoi) est dans TermsContent.tsx, ouvert par « En savoir plus ». Toute modification = nouvelle version ci-dessus.
+export const CONSENT_TEXT = 'J\'accepte les conditions d\'utilisation et je confirme avoir 15 ans ou plus.';
 /** Ce que l'espace admin montre : à tenir à jour avec lui (journal complet par personne, choisi par Lisa le 29/12/2026). */
 export const TEAM_SEES =
   'L’équipe de l’app voit ton pseudo, ton adresse e-mail, le nombre et les dates de tes séances, et les erreurs de l’app. Elle voit aussi le journal de ce que tu fais dans l’app, avec la date et l’heure, sur 90 jours. Par exemple : « a ouvert Stats » ou « a noté son poids », jamais le poids lui-même.';
+/** Ce que les amis voient, et ce que personne ne voit. */
+export const FRIENDS_SEE =
+  'Tes amis voient tes séances, tes objectifs, tes totaux, tes épingles et les jours de tes séances prévues (tu peux les masquer). Ils voient aussi ton genre et si ton gabarit est plus grand ou plus petit que le leur. Ton poids n’est jamais affiché, mais il peut se deviner à peu près avec les comparaisons. Ni l’équipe ni tes amis ne voient ce que tu écris dans tes notes, ton ressenti, ton RPE ou tes pesées.';
 
 // ───────────────────────── Résultats sans exception ─────────────────────────
 /** `message` = titre court ; `detail` = sous-ligne facultative (affichée sous le titre). */

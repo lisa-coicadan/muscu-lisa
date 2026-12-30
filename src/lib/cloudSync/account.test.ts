@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_APP_DATA } from '../types';
-import { CONSENT_TEXT, TERMS_NOTE, TEAM_SEES, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
+import { CONSENT_TEXT, TEAM_SEES, CONSENT_VERSION, createCloudAccountService, isValidEmail, suggestPseudo, translateAuthError, authMessage, validateSignup } from './account';
 import { cloudAccountsAvailable } from './client';
 
 const NOW = new Date('2026-12-03T10:00:00.000Z');
@@ -61,10 +61,10 @@ describe('aides de formulaire', () => {
     expect(validateSignup({ ...form, pseudo: ' alice.moreau ' })).toEqual({});
     expect(validateSignup(form, 'alice moreau')).toEqual({});
   });
-  it('texte de consentement : validé par Lisa, distinct des conditions et de l’âge, en version v6', () => {
-    expect(CONSENT_TEXT).toBe('J\'accepte que mes séances et mon poids soient enregistrés pour faire fonctionner l\'app.');
-    expect(TERMS_NOTE).toBe('En créant ton compte, tu acceptes les conditions d\'utilisation et tu confirmes avoir 15 ans ou plus.');
-    expect(CONSENT_VERSION).toBe('2026-12-v6');
+  it('texte de consentement : choisi par Lisa, conditions et âge en une seule case, en version v7', () => {
+    expect(CONSENT_TEXT).toBe('J\'accepte les conditions d\'utilisation et je confirme avoir 15 ans ou plus.');
+    expect(CONSENT_TEXT).not.toContain('Lisa');
+    expect(CONSENT_VERSION).toBe('2026-12-v7');
   });
   it('ce que l’équipe voit : le journal d’activité est dit clairement (dates, heures, 90 jours), sans les valeurs', () => {
     expect(TEAM_SEES).toMatch(/le nombre et les dates de tes séances/);
