@@ -11,7 +11,7 @@ const FriendsDemo = ({ notice = 'Essai : ces personnes et leurs séances sont in
   const real = accountProps.mine;
   const [phonePins, setPhonePins] = useState(readPins);
   const myPins = real?.data.profilePins ?? phonePins;
-  const { model, actions } = useDemoSocial(real?.data, myPins);
+  const { model, actions } = useDemoSocial(real?.data, myPins, accountProps.meRoot);
   const [pins, setPins] = useState(() => DEMO_PINS.slice(0, 3).map((p) => p[0]));
   const saveMyPins = (next: string[]) => { writePins(next); setPhonePins(next); real?.onUpdate({ profilePins: next }); };
   return <FriendsScreens model={model} actions={actions} pinChoices={real ? availablePins(real.data) : DEMO_PINS} pins={real ? myPins : pins} onPins={real ? saveMyPins : setPins} notice={notice} bells {...accountProps} />;
