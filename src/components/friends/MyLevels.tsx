@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { EQUIPMENT_LABELS } from '@/lib/types';
-import { agoLabel, formatKgNumber } from '@/lib/exerciseProgress';
+import { agoLabel } from '@/lib/exerciseProgress';
 import { formatWeightDisplayFor, isBodyweightOptionalExercise } from '@/lib/exerciseNormalize';
 import { LEVEL_HSL, sortLevels, type LevelSort } from '@/lib/levelStyle';
 import { LEVEL_LABELS, LEVEL_ORDER, getLevelMessage, type LevelKey, type MyLevel } from '@/lib/strengthStandards';
@@ -75,10 +75,10 @@ export const MyLevelBig = ({ level: l, onHistory }: { level: MyLevel; onHistory:
     <article aria-label={`Record · ${l.name}`} style={tinted(l.level)} className="rounded-3xl border bg-card p-6">
       <span aria-hidden="true" className="block text-6xl leading-none">🏆</span>
       <div className="mt-5 flex flex-wrap items-center gap-2"><h1 className="text-xl font-bold leading-tight text-foreground">{l.name}</h1><Tag l={l} /></div>
-      <p className="mt-1 text-[44px] font-bold leading-tight tabular-nums text-foreground">{series(l)}</p>
+      <p className={`mt-1 whitespace-nowrap font-bold leading-tight tabular-nums text-foreground ${series(l).length > 12 ? 'text-[32px]' : 'text-[44px]'}`}>{series(l)}</p>
       <p className="mt-1 text-sm text-foreground/75">
         {/* Muscle-up sans lest : c'est le geste qui compte, pas une charge estimée. */}
-        {!(l.name === 'Muscle up' && l.best.weight <= 0) && <>1RM estimé : <b className="font-semibold text-foreground">{formatKgNumber(l.best.value)} kg</b> · </>}{agoLabel(l.best.date, new Date())}
+        {!(l.name === 'Muscle up' && l.best.weight <= 0) && <>1RM estimé : <b className="font-semibold text-foreground">{kg(l.name, Math.round(l.best.value * 10) / 10)}</b> · </>}{agoLabel(l.best.date, new Date())}
       </p>
       <p className="mt-6 text-sm text-foreground/75">{l.source === 'estimated' ? 'Niveau estimé' : 'Niveau'}</p>
       <p className="text-4xl font-bold leading-tight" style={{ color: color(l.level) }}>{LEVEL_LABELS[l.level].name}</p>
