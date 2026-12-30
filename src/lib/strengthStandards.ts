@@ -1,5 +1,4 @@
 import { AppData, BodyWeightLog, EQUIPMENT_LABELS, Gender, Exercise, SessionLog, SetLog } from './types';
-import { roundWeightSmartUp } from './weightRounding';
 import { resolveSetVariant, splitEquipmentVariant } from './exerciseNormalize';
 import { equipmentInDoubt, suggestEquipment } from './equipment';
 import { computeBodyweightAdjustedE1RM, latestBodyWeightLog, resolveBodyWeightAtDate } from './tonnage';
@@ -321,16 +320,17 @@ export function levelThresholds(gender: Gender, movement: string, bodyweightKg: 
 
 /** Le plus haut niveau atteint avec ce 1RM (kg ; lest ajouté au poids du corps). `null` : exercice sans niveau. */
 export function getLevel(gender: Gender, movement: string, kg: number, bodyweightKg: number, equipment: LevelEquipment = 'barre'): LevelKey | null {
-  const thresholds = levelThresholds(gender, movement, bodyweightKg, equipment);
-  if (!thresholds) return null;
-  return LEVEL_ORDER[thresholds.reduce<number>((reached, min, i) => (min === null || kg >= min ? i : reached), 0)];
+  // Comparé aux repères tels qu'ils s'affichent, et au dixième comme le 1RM affiché : l'écran ne se contredit jamais.
+  const shown = Math.round(kg * 10) / 10;
+  return getLevelTargets(gender, movement, bodyweightKg, equipment).reduce<LevelKey | null>((reached, t) => (t.kg === null || shown >= t.kg ? t.level : reached), null);
 }
 
 /** 1RM minimum (kg) de chaque niveau à ce poids de corps ; null = aucun minimum. */
 export function getLevelTargets(gender: Gender, movement: string, bodyweightKg: number, equipment: LevelEquipment = 'barre'): { level: LevelKey; kg: number | null }[] {
-  // Paliers de salle, arrondi au-dessus : la valeur affichée atteint toujours le niveau.
+  // Au plus proche, et assez fin pour ne pas déplacer le niveau : 0,5 kg sous 40 kg, puis 1 kg, puis 2,5 kg.
+  const round = (kg: number) => { const step = kg < 40 ? 0.5 : kg < 100 ? 1 : 2.5; return Math.round(kg / step) * step || 0; };
   return (levelThresholds(gender, movement, bodyweightKg, equipment) ?? [])
-    .map((kg, i) => ({ level: LEVEL_ORDER[i], kg: kg === null ? null : kg < 0 ? Math.ceil(kg) : roundWeightSmartUp(kg) }));
+    .map((kg, i) => ({ level: LEVEL_ORDER[i], kg: kg === null ? null : round(kg) }));
 }
 
 export function getLevelMessage(level: LevelKey, source: LevelSource, movement?: string): string {
@@ -338,7 +338,7 @@ export function getLevelMessage(level: LevelKey, source: LevelSource, movement?:
   if (level === 'novice') return 'Tout commence ici';
   if (level === 'debutant') return 'Les bases sont là';
   if (level === 'intermediaire') return 'Ça se voit que tu ne commences pas';
-  if (level === 'avance') return source !== 'estimated' ? 'Devant 1 compétiteur sur 6' : 'Le fruit de plusieurs années';
+  if (level === 'avance') return 'Le fruit de plusieurs années';
   return source !== 'estimated' ? 'Pense à t’inscrire à une compétition !' : 'Un niveau rare';
 }
 

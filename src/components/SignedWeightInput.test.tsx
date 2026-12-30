@@ -56,6 +56,7 @@ describe("Historique d'un exercice — ajouter un vrai 1RM assisté", () => {
         sets: [{ exerciseId: 'ex1', exerciseName, setNumber: 1, weight: 10, reps: 5, completed: true }] }],
     };
     render(<ExerciseHistory exerciseName={exerciseName} data={withExercise} onUpdateData={onUpdateData} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
     fireEvent.click(screen.getByRole('button', { name: /ajouter/i }));
     return onUpdateData;
   };

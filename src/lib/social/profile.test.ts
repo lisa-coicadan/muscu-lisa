@@ -3,7 +3,7 @@ import { DEFAULT_APP_DATA, type AppData, type SetLog } from '@/lib/types';
 import { duel, friendProgram, isComparable, monthMuscles, strengthOf, toSpecify } from './profile';
 import { levelNote, levelScore, fairScore, roughLevel, roughLoad, womenGap } from './strength';
 import { buildStats, lastRecords } from './publish';
-import { getLevel, LEVEL_ORDER, levelThresholds, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
+import { getLevel, LEVEL_ORDER, levelThresholds, getLevelTargets, STANDARD_MOVEMENTS } from '@/lib/strengthStandards';
 
 const set = (exerciseName: string, weight: number, reps: number, more: Partial<SetLog> = {}): SetLog => ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps, weight, completed: true, ...more });
 const session = (id: string, date: string, sets: SetLog[]) => ({ id, date, workoutTypeId: 'w', workoutTypeName: 'Full', startTime: 1, sets });
@@ -12,7 +12,7 @@ const data = (more: Partial<AppData>): AppData => ({ ...DEFAULT_APP_DATA, gender
 describe('à gabarit égal', () => {
   it('la place dans les niveaux suit exactement nos seuils, pour chaque genre et mouvement', () => {
     for (const g of ['F', 'H'] as const) for (const m of STANDARD_MOVEMENTS) LEVEL_ORDER.forEach((l, i) => {
-      const t = levelThresholds(g, m, 65)![i];
+      const t = getLevelTargets(g, m, 65)[i].kg;
       if (t === null) return;
       expect(levelScore(g, m, t, 65)).toBeCloseTo(i);
       expect(getLevel(g, m, t, 65)).toBe(l);

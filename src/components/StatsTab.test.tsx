@@ -41,6 +41,7 @@ describe('Stats — résumé et onglets', () => {
     // Plus de boutons sur la ligne : la toucher ouvre la fiche, où l'on ajoute un vrai 1RM.
     expect(screen.queryByRole('button', { name: /Ajouter un vrai 1RM pour|^Historique$/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Squat pas encore de série/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
     expect(screen.getByRole('button', { name: 'Ajouter un vrai 1RM' })).toBeInTheDocument();
   });
 
@@ -412,13 +413,13 @@ describe('Stats — niveau depuis « Exos en force »', () => {
   beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('un clic sur le niveau ouvre la fiche sur l\'Historique, carte Niveau animée', () => {
+  it('un clic sur le niveau ouvre la fiche sur Records, carte Niveau animée', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     demoStats();
     fireEvent.click(screen.getByRole('button', { name: /Exos en force/ }));
     expect(screen.getByRole('button', { name: /^Squat.*›$/ }).closest('ul')?.className).toContain('animate-panel-in');
     fireEvent.click(screen.getByRole('button', { name: /^Squat.*›$/ }));
-    expect(screen.getByRole('tab', { name: /Historique/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Records' })).toHaveAttribute('aria-selected', 'true');
   }, 20000);
 });
 

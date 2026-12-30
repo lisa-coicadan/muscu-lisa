@@ -1,4 +1,5 @@
 import { ExerciseEquipment } from '@/lib/types';
+import type { LevelEquipment } from '@/lib/strengthStandards';
 
 // Marque les séries de la séance en cours (liveSession) qui ne sont pas encore dans
 // data.sessions : l'éditeur rétroactif d'équipement / unilatéral ne peut pas les corriger.
@@ -10,6 +11,9 @@ export interface HistoryEntry {
   reps: number;
   // 1RM estimé via computeBodyweightAdjustedE1RM (voir ExerciseHistory).
   e1rm: number;
+  /** Matériel et charge qui comptent pour le niveau (setLevelPerf) ; absents : série sans niveau. */
+  levelEquipment?: LevelEquipment;
+  levelValue?: number;
   // Tonnage de la série (charge × reps, poids de corps et unilatéral compris, voir computeSetTonnage).
   tonnage: number;
   exerciseId: string;
@@ -31,6 +35,8 @@ export interface HistoryEntry {
   /** Série normale et réussie : sa charge dit de quelle machine il s'agit. */
   ordinary?: boolean;
   isWarmup?: boolean;
+  /** Série au temps : `reps` est en secondes. */
+  timed?: boolean;
   // Tentative ratée : visible dans la liste, jamais un record ni un point de courbe.
   failed?: boolean;
   dropSetStage?: number;

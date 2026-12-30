@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { AppData, ExerciseEquipment, EQUIPMENT_LABELS, SessionLog, SetLog } from '@/lib/types';
 import { machineCanDiffer, numberMachines } from '@/lib/otherMachine';
 import { otherMachineLabel, splitEquipmentVariant, isBodyweightOptionalExercise, resolveSetVariant, formatWeightDisplayFor } from '@/lib/exerciseNormalize';
-import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, getLevelMessage, exerciseLevels, EXERCISE_SHARES, LevelEquipment, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
+import { STANDARD_MOVEMENTS, StandardMovement, FORCE_ELIGIBLE_MOVEMENTS, ForceEligibleMovement, getFranceRecord, getLevelTargets, setLevelPerf, exerciseLevels, EXERCISE_SHARES, LevelEquipment, isForceFocusExercise, ratesEachSet, LEVEL_LABELS } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM, computeSetTonnage, computeEffectiveLoadAtOneRep, latestBodyWeightLog, resolveBodyWeightAtDate, trueOneRepMaxDisplayWeight } from '@/lib/tonnage';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { ArrowLeft, ChevronDown, Info } from 'lucide-react';
@@ -16,6 +16,7 @@ import SwipeBackScreen from './SwipeBackScreen';
 import ProgramCard from './ProgramCard';
 import { isSimpleMode } from '@/lib/experienceMode';
 import ExerciseProgressChart from './exercise/ExerciseProgressChart';
+import ExerciseRecords from './exercise/ExerciseRecords';
 import ExerciseSessionList from './exercise/ExerciseSessionList';
 import { HistoryEntry, LIVE_SESSION_ID, VariantGroup } from './exercise/types';
 import { summarizePrograms } from '@/lib/programSummary';
@@ -23,7 +24,7 @@ import { getActiveDeload } from '@/lib/deload';
 import { ScreenId } from '@/lib/screenMemory';
 import { agoLabel, formatKgNumber, formatTonnage, latestRecord, recordDelta, tonnageTrend } from '@/lib/exerciseProgress';
 
-const LIFT_OF = { 'Squat': 'du squat', 'Développé couché': 'du développé couché', 'Soulevé de terre': 'du soulevé de terre' } as const;
+const LIFT_OF = { 'Squat': 'le squat', 'Développé couché': 'le couché', 'Soulevé de terre': 'le soulevé de terre' } as const;
 
 interface ExerciseHistoryProps {
   exerciseName: string;
@@ -32,7 +33,7 @@ interface ExerciseHistoryProps {
   onClose: () => void;
   /** Page sur laquelle on revient, montrée dessous quand on glisse pour fermer. */
   under?: ScreenId;
-  /** Ouvre directement l'onglet Historique en mettant la carte Niveau en avant. */
+  /** Ouvre directement l'onglet Records en mettant les cartes Niveau en avant. */
   focusLevel?: boolean;
   // The session currently being logged in WorkoutTab hasn't been saved into data.sessions
   // yet (only happens at end-of-session), so without this, opening a "Historique" mid-
@@ -99,7 +100,10 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
         const label = labelParts.length > 0 ? labelParts.join(' · ') : null;
         const key = label ?? '__default__';
         if (!groups.has(key)) groups.set(key, { label, history: [] });
+        const perf = setLevelPerf(s, sessionBodyWeight ?? undefined);
         groups.get(key)!.history.push({
+          levelEquipment: perf?.equipment,
+          levelValue: perf?.value,
           date: session.date,
           weight: s.weight,
           reps: s.reps,
@@ -112,6 +116,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
           setIndex,
           block: blocks[setIndex] && `${session.id}/${blocks[setIndex]}`,
           isWarmup: s.isWarmup,
+          timed: s.timed,
           failed: s.failed,
           dropSetStage: s.dropSetStage,
           methodType: simple ? undefined : methodOfSet(s)?.type,
@@ -226,8 +231,8 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
     onUpdateData({ sessions });
   };
 
-  // --- Fiche : haut de page, deux onglets, variante affichée, période du graphique ---
-  const [tab, setTab] = useState<'progress' | 'history'>(focusLevel ? 'history' : 'progress');
+  // --- Fiche : haut de page, trois onglets, variante affichée, période du graphique ---
+  const [tab, setTab] = useState<'history' | 'progress' | 'records'>(focusLevel ? 'records' : 'history');
   const [levelsOpen, setLevelsOpen] = useState<LevelEquipment | null>(null);
   const [range, setRange] = useState<RangeFilter>('3m');
   const [variantKey, setVariantKey] = useState<string | null>(null);
@@ -315,13 +320,13 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             </section>
           )}
 
-          <div role="tablist" aria-label="Sections" className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1">
-            {([['progress', 'Progression'], ['history', 'Historique']] as const).map(([id, label]) => (
+          <div role="tablist" aria-label="Sections" className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1">
+            {([['history', 'Historique'], ['progress', 'Progression'], ['records', 'Records']] as const).map(([id, label]) => (
               <button
                 key={id}
                 role="tab"
                 aria-selected={tab === id}
-                onClick={() => { setTab(id); if (id === 'progress') setFocusDate(null); }}
+                onClick={() => { setTab(id); if (id !== 'history') setFocusDate(null); }}
                 className={`min-h-11 rounded-lg text-sm font-semibold transition-colors ${tab === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}
               >
                 {label}
@@ -393,40 +398,23 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
               </div>
             </div>
+          ) : tab === 'records' ? (
+            <div role="tabpanel" aria-label="Records">
+              <ExerciseRecords
+                groups={variantGroups}
+                levels={levels}
+                base={base}
+                bodyweightOptional={bodyweightOptional}
+                profileReady={!!data.gender && !!latestBodyweight}
+                targetOf={(equipment, level) => (data.gender && latestBodyweight ? getLevelTargets(data.gender, base.replace(/ unilatéral$/, ''), latestBodyweight, equipment).find(t => t.level === level)?.kg ?? null : null)}
+                franceRecord={isStandardMovement ? franceRecord : undefined}
+                today={today}
+                highlight={focusLevel}
+                onOpenLevels={setLevelsOpen}
+              />
+            </div>
           ) : (
             <div role="tabpanel" aria-label="Historique">
-              {levels.length > 0 && (
-                <section className={`glass-card mb-3 divide-y divide-border/40 px-4 ${focusLevel ? 'animate-level-glow motion-reduce:animate-none' : ''}`} aria-label="Niveau">
-                  {!data.gender || !latestBodyweight ? (
-                    <div className="py-4">
-                      <p className="text-xs text-muted-foreground">Niveau</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Renseigne ton sexe et ton poids dans Réglages pour voir ton niveau{isStandardMovement && ' et ta comparaison au record de France'}.
-                      </p>
-                    </div>
-                  ) : levels.map(({ equipment, source, reached }) => reached && (
-                    <div key={equipment} className="relative py-4 pr-8">
-                      <button type="button" onClick={() => setLevelsOpen(equipment)}
-                        aria-label={`Voir tous les niveaux${levels.length > 1 ? ` · ${EQUIPMENT_LABELS[equipment]}` : ''}`}
-                        className="absolute -right-3 top-1 flex h-11 w-11 items-center justify-center text-accent-blue active:brightness-125">
-                        <Info size={18} />
-                      </button>
-                      <p className="text-xs text-muted-foreground">
-                        {source === 'estimated' ? 'Niveau estimé' : 'Niveau'}{(source === 'estimated' || levels.length > 1) && ` · ${EQUIPMENT_LABELS[equipment]}`}
-                      </p>
-                      <p className="text-2xl font-bold leading-tight text-foreground">{LEVEL_LABELS[reached.level].name}</p>
-                      <p className="text-sm font-semibold text-success">{reached.kept ? 'Rang déjà atteint, tu le gardes' : getLevelMessage(reached.level, source, base)}</p>
-                      {source !== 'estimated' && isStandardMovement && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {franceRecord ? (
-                            <>Record de France {franceRecord.categoryLabel} : <strong className="font-semibold text-foreground">{franceRecord.recordKg} kg</strong><span className="block">{franceRecord.holder}, {franceRecord.year}</span></>
-                          ) : 'Pas de record de France référencé pour ta catégorie de poids sur cet exercice.'}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </section>
-              )}
               {volumeTrend && (
                 <p className="mb-2 px-1 text-[11px] text-muted-foreground">
                   Volume des 7 derniers jours : <span className="tabular-nums text-foreground/80">{formatTonnage(volumeTrend.current)}</span>
@@ -457,25 +445,20 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
             {openLevels.source === 'estimated' ? `Niveaux estimés · ${base} · ${EQUIPMENT_LABELS[openLevels.equipment]}` : `Niveaux · ${base}`}
           </DialogTitle>
           <DialogDescription className="text-[11px]">
-            1RM estimé pour {latestBodyweight} kg{openLevels.equipment === 'halteres' && ', poids d’un seul haltère'}
+            {openLevels.equipment === 'halteres' ? 'Poids d’un seul haltère' : '1RM estimé'}, pour quelqu’un qui pèse {formatKgNumber(latestBodyweight)} kg
           </DialogDescription>
           <ul className="divide-y divide-border/40">
             {getLevelTargets(data.gender, openLevels.movement, latestBodyweight, openLevels.equipment).map(t => (
               <li key={t.level} aria-current={t.level === openLevels.reached?.level || undefined}
                 className={`flex items-center justify-between gap-3 py-2.5 text-sm ${t.level === openLevels.reached?.level ? 'font-bold text-success' : 'text-foreground'}`}>
                 <span>{LEVEL_LABELS[t.level].name}</span>
-                <span className="tabular-nums">{t.kg !== null ? formatWeightDisplayFor(t.kg, bodyweightOptional) : bodyweightOptional ? 'assisté' : 'dès la 1re séance'}</span>
+                <span className="tabular-nums">{t.kg !== null ? formatWeightDisplayFor(t.kg, bodyweightOptional).replace('.', ',') : bodyweightOptional ? 'jamais sans aide' : 'jamais fait'}</span>
               </li>
             ))}
           </ul>
           <div className="space-y-1 text-[11px] leading-snug text-muted-foreground">
             {openLevels.reached?.kept && <p>Les repères ont changé : tu gardes le rang que tu avais déjà.</p>}
-            {openLevels.source !== 'estimated' && openLevels.movement !== 'Muscle up' && <p>Avancé : devant 1 compétiteur sur 6. Élite : au niveau du compétiteur du milieu, à ton genre et à ton poids.</p>}
-            {openLevels.source === 'estimated' && <p>Estimé à partir des niveaux {LIFT_OF[EXERCISE_SHARES[openLevels.movement].of]} : un ordre de grandeur, pas une mesure.</p>}
-            {openLevels.movement === 'Développé incliné' && <p>Approximatif : dépend de l’angle du banc.</p>}
-            <p>Données {openLevels.source === 'body' ? 'd’' : 'du projet '}<a
-              href={openLevels.source === 'body' ? 'https://ranking.officialstreetlifting.com' : 'https://www.openpowerlifting.org'}
-              target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-blue underline">{openLevels.source === 'body' ? 'Official Streetlifting' : 'OpenPowerlifting'}</a></p>
+            {openLevels.source === 'estimated' && <p className="whitespace-nowrap tracking-tight">Estimé d’après {LIFT_OF[EXERCISE_SHARES[openLevels.movement].of]}, {openLevels.movement === 'Développé incliné' ? 'selon l’angle du banc' : 'à titre indicatif'}.</p>}
           </div>
         </DialogContent>
       </Dialog>

@@ -250,6 +250,7 @@ describe('autre machine, dans la fiche', () => {
   it('le record ignore l’autre machine, qui garde sa propre courbe', () => {
     render(<ExerciseHistory exerciseName="Leg press" data={data([past('2026-12-01', 40), past('2026-12-08', 55, true)])} onUpdateData={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole('region', { name: 'Record' })).toHaveTextContent('10 × 40 kg');
+    fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
     expect(screen.getByRole('button', { name: /^Machine/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^Autre machine/ })).toBeInTheDocument();
   });
@@ -288,6 +289,7 @@ describe('autre machine, dans la fiche', () => {
 
   it('une 3e machine a sa propre courbe, sans se mélanger à la 2e', () => {
     render(<ExerciseHistory exerciseName="Leg press" data={data([past('2026-12-01', 40), past('2026-12-05', 55, true), past('2026-12-08', 90, true), past('2026-12-12', 57.5, true)])} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
     expect(screen.getByRole('button', { name: /^Machine/ })).toHaveTextContent('53,3');
     expect(screen.getByRole('button', { name: /^Autre machine 1/ })).toHaveTextContent('76,7');
     expect(screen.getByRole('button', { name: /^Autre machine 2/ })).toHaveTextContent('120');
@@ -301,6 +303,7 @@ describe('autre machine, dans la fiche', () => {
     const before = [past('2026-12-01', 40), past('2026-12-05', 55, true), missed, { ...past('2026-12-07', 30, true), isDeload: true }];
     const view = (sessions: SessionLog[]) => <ExerciseHistory exerciseName="Leg press" data={data(sessions)} onUpdateData={vi.fn()} onClose={vi.fn()} />;
     const { rerender } = render(view(before));
+    fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
     expect(screen.queryByRole('button', { name: /^Autre machine 2/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Autre machine/ }));
     rerender(view([...before, past('2026-12-10', 90, true)]));

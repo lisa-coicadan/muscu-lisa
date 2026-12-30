@@ -1,16 +1,18 @@
 // « Qui est le plus fort ? » : comparer deux personnes de genre et de poids différents.
 import type { Gender } from '@/lib/types';
-import { EXERCISE_SHARES, LEVEL_ORDER, levelThresholds, medianBodyTotal, medianCompetitor, womenFactor, type BodyMovement, type CompetitionLift, type StandardMovement } from '@/lib/strengthStandards';
+import { EXERCISE_SHARES, LEVEL_ORDER, getLevelTargets, medianBodyTotal, medianCompetitor, womenFactor, type BodyMovement, type CompetitionLift, type StandardMovement } from '@/lib/strengthStandards';
 import { isBodyweightOptionalExercise, splitEquipmentVariant } from '@/lib/exerciseNormalize';
 import { musclesOf, type Muscle } from '@/lib/muscles';
 
 /** Place dans nos niveaux, avec des virgules : 2,5 = à mi-chemin entre Intermédiaire et Avancé. `kg` : 1RM, ou lest ajouté. */
 export function levelScore(gender: Gender, movement: StandardMovement, kg: number, bodyweightKg: number): number {
   // Novice n'a pas de minimum : en dessous de Débutant, la suite continue avec le même écart que Débutant → Intermédiaire.
-  const t = levelThresholds(gender, movement, bodyweightKg)! as number[];
+  // Les repères affichés, et la charge au dixième, comme getLevel : la note ne contredit pas le niveau écrit dans la fiche.
+  const t = getLevelTargets(gender, movement, bodyweightKg).map(x => x.kg!);
+  kg = Math.round(kg * 10) / 10;
   let i = 1;
   while (i < LEVEL_ORDER.length - 2 && kg >= t[i + 1]) i++;
-  return i + (kg - t[i]) / (t[i + 1] - t[i]);
+  return i + (kg - t[i]) / (t[i + 1] - t[i] || 1);
 }
 
 /**

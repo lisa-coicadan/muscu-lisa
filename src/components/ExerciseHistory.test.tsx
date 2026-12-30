@@ -32,12 +32,12 @@ describe('Historique — une tentative ratée ne compte pas comme record', () =>
     show('Développé couché', data);
     expect(screen.getByLabelText('Record')).toHaveTextContent('40kg');
     expect(screen.getByLabelText('Record')).toHaveTextContent('Meilleure série : 1 × 40 kg');
-    tab('Historique');
+    tab('Records');
     const withFailed = screen.getByLabelText('Niveau').textContent;
     cleanup();
     // Même niveau que sans la tentative ratée.
     show('Développé couché', { ...data, sessions: [session([set('b', 'Développé couché', 40, 1, { isTestMax: true })])] });
-    tab('Historique');
+    tab('Records');
     expect(screen.getByLabelText('Niveau').textContent).toBe(withFailed);
   });
 
@@ -83,21 +83,22 @@ describe('Historique — niveau et record de France', () => {
     bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }],
     sessions: [session([set('b', 'Développé couché', 55, 1)])],
   };
-  it('met le niveau en grand tout en haut de l’Historique, déjà déplié', () => {
+  it('met le niveau en grand dans Records, sur la carte de son record', () => {
     show('Développé couché', data);
-    expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument(); // plus dans Progression
-    tab('Historique');
+    expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument(); // plus dans Historique
+    tab('Progression');
+    expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument();
+    tab('Records');
     const card = screen.getByLabelText('Niveau');
     expect(card).toHaveTextContent(/Niveau\s*\S+.*Record de France/);
-    // Avant la liste des séances.
-    expect(card.compareDocumentPosition(screen.getByRole('list', { name: 'Séances' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByRole('article', { name: 'Record · Barre' })).toHaveTextContent(/1 × 55 kg.*Élite à 58 kg/);
   });
 
   it('reste court : niveau, phrase en vert, record, puis détenteur et année à la ligne', () => {
     show('Développé couché', data);
-    tab('Historique');
+    tab('Records');
     const card = screen.getByLabelText('Niveau');
-    expect(card.querySelector('.text-success')).toHaveTextContent('Devant 1 compétiteur sur 6');
+    expect(card.querySelector('.text-success')).toHaveTextContent('Le fruit de plusieurs années');
     const record = getFranceRecord('F', 60, 'Développé couché')!;
     expect(card).toHaveTextContent(`Record de France ${record.categoryLabel} : ${record.recordKg} kg`);
     expect(screen.getByText(`${record.holder}, ${record.year}`)).toHaveClass('block');
@@ -106,30 +107,33 @@ describe('Historique — niveau et record de France', () => {
 });
 
 describe('Historique — ouverture depuis « Exos en force »', () => {
-  it('s\'ouvre sur l\'Historique et met la carte Niveau en avant', () => {
+  it('s\'ouvre sur Records et met la carte Niveau en avant', () => {
     render(<ExerciseHistory exerciseName="Développé couché" focusLevel data={{ ...DEFAULT_APP_DATA, gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('b', 'Développé couché', 40, 1)])] }} onUpdateData={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByLabelText('Niveau').className).toContain('animate-level-glow');
+    expect(screen.getByRole('tab', { name: 'Records' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(screen.getByLabelText('Niveau')).getByRole('article').className).toContain('animate-level-glow');
   });
 });
 
 describe('Historique — pop-up des niveaux', () => {
   it('donne le 1RM de chaque niveau pour son poids, le sien en vert', () => {
     show('Développé couché', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('b', 'Développé couché', 40, 1)])] });
-    tab('Historique');
+    tab('Records');
     fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux' }));
     const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
     expect(rows.map(r => r.textContent)).toEqual([
-      'Novicedès la 1re séance', 'Débutant23 kg', 'Intermédiaire33 kg', 'Avancé45 kg', 'Élite60 kg',
+      'Novicejamais fait', 'Débutant22,5 kg', 'Intermédiaire32,5 kg', 'Avancé45 kg', 'Élite58 kg',
     ]);
     expect(rows.filter(r => r.classList.contains('text-success'))).toEqual([rows[2]]);
+    // Le poids de la personne ne se lit pas comme un 1RM ; ni compétiteurs, ni sources.
+    expect(screen.getByRole('dialog')).toHaveTextContent('1RM estimé, pour quelqu’un qui pèse 60 kg');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/compétiteur|OpenPowerlifting/);
   });
 });
 
 describe('Historique — niveau au poids du corps', () => {
   it('affiche Débutant pour une traction sans lest, avec le record de France', () => {
     show('Tractions lestées', { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }], sessions: [session([set('t', 'Tractions lestées', 0, 1)])] });
-    tab('Historique');
+    tab('Records');
     expect(screen.getByLabelText('Niveau')).toHaveTextContent(/Débutant.*Record de France -63 kg/);
   });
 });
@@ -138,19 +142,19 @@ describe('Historique — niveaux estimés', () => {
   const body: Partial<AppData> = { gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }] };
   it('un exercice courant a son niveau estimé, sans record de France, avec ses repères par haltère', () => {
     show('Développé incliné', { ...body, sessions: [session([set('i', 'Développé incliné', 14, 1, { equipment: 'halteres' })])] });
-    tab('Historique');
-    expect(screen.getByLabelText('Niveau')).toHaveTextContent('Niveau estimé · HaltèresIntermédiaire');
+    tab('Records');
+    expect(screen.getByLabelText('Niveau')).toHaveTextContent('Niveau estiméIntermédiaire');
     expect(screen.getByLabelText('Niveau')).not.toHaveTextContent('Record de France');
     fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux' }));
     const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveTextContent('poids d’un seul haltère');
-    expect(dialog).toHaveTextContent('Approximatif : dépend de l’angle du banc.');
-    expect(within(dialog).getByRole('link', { name: 'OpenPowerlifting' })).toHaveAttribute('href', 'https://www.openpowerlifting.org');
+    expect(dialog).toHaveTextContent('Poids d’un seul haltère, pour quelqu’un qui pèse 60 kg');
+    expect(dialog).toHaveTextContent('Estimé d’après le couché, selon l’angle du banc.');
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('barre et haltères : un niveau pour chacun', () => {
     show('Développé couché', { ...body, sessions: [session([set('b', 'Développé couché', 40, 1), set('h', 'Développé couché', 14, 1, { equipment: 'halteres' })])] });
-    tab('Historique');
+    tab('Records');
     expect(screen.getByRole('button', { name: 'Voir tous les niveaux · Barre' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Voir tous les niveaux · Haltères' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Niveaux estimés · Développé couché · Haltères');
@@ -158,11 +162,11 @@ describe('Historique — niveaux estimés', () => {
 
   it('pas de niveau à la machine ; un rang gardé est expliqué', () => {
     show('Leg press', { ...body, sessions: [session([set('l', 'Leg press', 100, 5)])] });
-    tab('Historique');
+    tab('Records');
     expect(screen.queryByLabelText('Niveau')).not.toBeInTheDocument();
     cleanup();
     show('Squat', { ...body, sessions: [session([set('s', 'Squat', 82, 1)])] });
-    tab('Historique');
+    tab('Records');
     expect(screen.getByLabelText('Niveau')).toHaveTextContent('AvancéRang déjà atteint, tu le gardes');
   });
 });
@@ -175,25 +179,51 @@ describe('Historique — haut de page, onglets et cas particuliers', () => {
     ],
   };
 
-  it('s’ouvre sur Progression, avec les deux onglets', () => {
+  it('Records : une carte par matériel, chacune avec sa meilleure série ; une machine n’a pas de niveau', () => {
+    show('Squat', { sessions: [...multi.sessions!, { ...session([set('m', 'Squat', 140, 5, { equipment: 'machine' })]), id: 's3', date: '2026-11-13' }], gender: 'F', bodyWeightLogs: [{ date: '2026-08-01', weight: 60 }] });
+    tab('Records');
+    const names = screen.getAllByRole('article').map(a => a.getAttribute('aria-label'));
+    expect(names).toHaveLength(3);
+    expect(screen.getByRole('article', { name: 'Record · Barre' })).toHaveTextContent('5 × 100 kg');
+    const machine = screen.getAllByRole('article').find(a => /140/.test(a.textContent!))!;
+    expect(machine).not.toHaveTextContent('Niveau');
+  });
+
+  it('Records : à niveau égal, garde la série la plus dure ; une série au temps n’est pas un record', () => {
+    const on = (id: string, date: string, ...sets: SetLog[]) => ({ ...session(sets), id, date });
+    show('Muscle up', { sessions: [on('a', '2026-11-01', set('m', 'Muscle up', 0, 5)), on('b', '2026-11-02', set('m', 'Muscle up', 0, 1))] });
+    tab('Records');
+    expect(screen.getByRole('article')).toHaveTextContent('5 × pdc');
+    cleanup();
+    show('Gainage', { sessions: [on('a', '2026-11-01', set('g', 'Gainage', 10, 45, { timed: true }))] });
+    tab('Records');
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByText('Pas encore de record sur cet exercice.')).toBeInTheDocument();
+  });
+
+  it('s’ouvre sur Historique, puis Progression, puis Records', () => {
     show('Squat', multi);
-    expect(screen.getByRole('tab', { name: 'Progression' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Historique', 'Progression', 'Records']);
+    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Progression' })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('montre les pastilles d’équipement seulement à partir de deux variantes', () => {
     show('Squat', multi);
+    tab('Progression');
     expect(screen.getByRole('group', { name: 'Équipement' })).toBeInTheDocument();
   });
 
   it('sans pastille ni interrupteur RPE avec une seule variante sans RPE noté', () => {
     show('Développé couché', { sessions: [session([set('b', 'Développé couché', 50, 5)])] });
+    tab('Progression');
     expect(screen.queryByRole('group', { name: 'Équipement' })).not.toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
   it('propose l’interrupteur RPE quand un RPE a été noté', () => {
     show('Développé couché', { sessions: [{ ...session([set('b', 'Développé couché', 50, 5)]), exerciseDifficulty: { b: 8.5 } }] });
+    tab('Progression');
     expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -412,19 +442,23 @@ describe('Historique — mode Simple / Complet', () => {
 
   it('Complet : bloc Niveau, interrupteur RPE et RPE de l\u2019exercice dans l\u2019historique', () => {
     show('Développé couché', data);
+    tab('Progression');
     expect(screen.getByRole('switch', { name: 'RPE' })).toBeInTheDocument();
-    tab('Historique');
+    tab('Records');
     expect(screen.getByLabelText('Niveau')).toBeInTheDocument();
+    tab('Historique');
     fireEvent.click(rowToggles()[0]);
     expect(screen.getByText(/RPE de l'exercice/)).toBeInTheDocument();
   });
 
   it('Simple : le bloc Niveau reste, mais ni RPE ni carte de programme', () => {
     show('Développé couché', { ...data, experienceMode: 'simple' });
+    tab('Progression');
     expect(screen.queryByRole('switch', { name: 'RPE' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Record')).toBeInTheDocument();
-    tab('Historique');
+    tab('Records');
     expect(screen.getByLabelText('Niveau')).toBeInTheDocument();
+    tab('Historique');
     fireEvent.click(rowToggles()[0]);
     expect(screen.queryByText(/RPE/)).not.toBeInTheDocument();
   });

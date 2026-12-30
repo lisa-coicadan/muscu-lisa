@@ -109,15 +109,28 @@ describe('getLevel / getLevelMessage', () => {
     expect(getLevelMessage('avance', 'body', 'Muscle up')).toBe('Le muscle-up est débloqué');
   });
 
+  it('le repère affiché décide du niveau : 23,8 kg aux dips ne donne pas un niveau annoncé à 24 kg', () => {
+    const avance = getLevelTargets('F', 'Dips lestés', 51.3)[3].kg!;
+    expect(avance).toBe(23.5);
+    expect(getLevel('F', 'Dips lestés', 23.8, 51.3)).toBe('avance');
+    // Partout : le repère atteint son niveau, un dixième de moins ne l'atteint pas.
+    for (const g of ['F', 'H'] as const) for (const m of [...STANDARD_MOVEMENTS, ...Object.keys(EXERCISE_SHARES)]) for (const e of ['barre', 'halteres', 'smith'] as const)
+      for (let bw = 40; bw <= 120; bw += 0.7) getLevelTargets(g, m, bw, e).forEach((t, i, all) => {
+        if (t.kg === null || all[i + 1]?.kg === t.kg) return;
+        expect(getLevel(g, m, t.kg, bw, e), `${g} ${m} ${e} ${bw}`).toBe(t.level);
+        if (all[i - 1].kg !== t.kg) expect(getLevel(g, m, t.kg - 0.1, bw, e), `${g} ${m} ${e} ${bw}`).toBe(LEVEL_ORDER[i - 1]);
+      });
+  });
+
   it('applique les seuils validés', () => {
     const targets = (g: 'F' | 'H', m: string, bw: number) => getLevelTargets(g, m, bw).map(t => t.kg);
-    expect(targets('F', 'Squat', 60)).toEqual([null, 42.5, 62.5, 85, 110]);
-    expect(targets('F', 'Développé couché', 60)).toEqual([null, 23, 33, 45, 60]);
-    expect(targets('F', 'Soulevé de terre', 60)).toEqual([null, 55, 77.5, 105, 130]);
-    expect(targets('H', 'Squat', 75)).toEqual([null, 72.5, 105, 145, 180]);
-    expect(targets('H', 'Développé couché', 75)).toEqual([null, 47.5, 70, 95, 115]);
-    expect(targets('H', 'Soulevé de terre', 75)).toEqual([null, 90, 130, 175, 210]);
-    expect(targets('H', 'Soulevé de terre', 110)).toEqual([null, 110, 160, 210, 250]);
+    expect(targets('F', 'Squat', 60)).toEqual([null, 41, 60, 83, 105]);
+    expect(targets('F', 'Développé couché', 60)).toEqual([null, 22.5, 32.5, 45, 58]);
+    expect(targets('F', 'Soulevé de terre', 60)).toEqual([null, 53, 77, 105, 127.5]);
+    expect(targets('H', 'Squat', 75)).toEqual([null, 72, 105, 142.5, 175]);
+    expect(targets('H', 'Développé couché', 75)).toEqual([null, 47, 69, 93, 115]);
+    expect(targets('H', 'Soulevé de terre', 75)).toEqual([null, 89, 130, 175, 207.5]);
+    expect(targets('H', 'Soulevé de terre', 110)).toEqual([null, 107.5, 157.5, 207.5, 247.5]);
     // Tractions et dips : mesurés sur les compétiteurs de streetlifting.
     const added = (g: 'F' | 'H', m: string, bw: number) => levelThresholds(g, m, bw)!.slice(1).map(k => Math.round(k!));
     expect(added('F', 'Tractions lestées', 60)).toEqual([0, 3, 17, 27]);
@@ -144,7 +157,7 @@ describe('getLevel / getLevelMessage', () => {
     expect(getLevelMessage('novice', 'measured')).toBe('Tout commence ici');
     expect(getLevelMessage('debutant', 'measured')).toBe('Les bases sont là');
     expect(getLevelMessage('intermediaire', 'measured')).toBe('Ça se voit que tu ne commences pas');
-    expect(getLevelMessage('avance', 'measured')).toBe('Devant 1 compétiteur sur 6');
+    expect(getLevelMessage('avance', 'measured')).toBe('Le fruit de plusieurs années');
     expect(getLevelMessage('elite', 'measured')).toBe('Pense à t’inscrire à une compétition !');
     // Rien de mesuré en compétition : on ne parle pas de compétiteurs.
     for (const l of LEVEL_ORDER) expect(getLevelMessage(l, 'estimated')).not.toMatch(/compét/);
@@ -271,9 +284,9 @@ describe('isForceFocusExercise', () => {
 });
 
 describe('getLevelTargets', () => {
-  it('arrondit au palier de salle (plus large quand c\'est lourd), jamais sous le seuil', () => {
-    expect(getLevelTargets('F', 'Squat', 50).map(t => t.kg)).toEqual([null, 36, 52.5, 72.5, 92.5]);
-    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([null, 105, 150, 200, 235]);
+  it('arrondit au palier de salle (plus large quand c\'est lourd), au plus proche', () => {
+    expect(getLevelTargets('F', 'Squat', 50).map(t => t.kg)).toEqual([null, 35, 51, 71, 92]);
+    expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([null, 102.5, 147.5, 197.5, 230]);
     for (const t of getLevelTargets('F', 'Squat', 51)) expect(getLevel('F', 'Squat', t.kg ?? 0, 51)).toBe(t.level);
   });
 });

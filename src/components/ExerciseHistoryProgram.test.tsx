@@ -26,8 +26,10 @@ const data = {
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
-const show = (exerciseName: string) =>
+const show = (exerciseName: string) => {
   render(<ExerciseHistory exerciseName={exerciseName} data={data} onUpdateData={vi.fn()} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
+};
 const card = () => screen.getByRole('region', { name: 'Programme, Développé couché, Push' });
 const unfold = () => fireEvent.click(within(card()).getByRole('button', { expanded: false }));
 const menu = () => within(card()).getByRole('button', { name: 'Semaine affichée' });
@@ -102,6 +104,7 @@ describe('Historique — programme associé', () => {
     screen.getAllByRole('button', { expanded: false }).slice(0, 1).forEach(row => fireEvent.click(row)); // date passée : tout est replié
     fireEvent.click(screen.getByRole('button', { name: /démarrer la séance/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Historique de Développé couché' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Progression' }));
     unfold();
     expect(menu()).toHaveTextContent('Deload');
     expect(isCurrent()).toBe(true);
