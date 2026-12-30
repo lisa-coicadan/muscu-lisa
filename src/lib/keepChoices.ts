@@ -2,7 +2,7 @@ import { alignGoalHistory } from './goalHistory';
 import type { AppData } from './types';
 
 /** Choix de la personne, gardés aussi quand un fichier de sauvegarde plus ancien remplace les données. */
-export const PERSONAL_CHOICES = ['muscleChoices', 'profileIcon', 'profileColor', 'profilePins', 'gender', 'rpeLevel',
+export const PERSONAL_CHOICES = ['muscleChoices', 'muscleGoals', 'profileIcon', 'profileColor', 'profilePins', 'gender', 'rpeLevel',
   'forceRestDuration', 'autoRest', 'timerCorner', 'hidePlanned'] as const;
 
 /** Réglages que l'app ne retire jamais en silence : absents du compte ou du téléphone, ils y ont été perdus, pas supprimés.
@@ -14,11 +14,12 @@ type Kept = Partial<Pick<AppData, Key>>;
 /** Les méthodes mises de côté n'ont de sens qu'en Simple : gardées en Complet, elles reviendraient sur un exercice où on les a retirées. */
 export const keepsMethods = (d: Pick<AppData, 'experienceMode'>) => d.experienceMode === 'simple';
 
-/** Garde les choix de `current` absents de `next` ; s'ils existent des deux côtés, ceux de `next` comptent (exercices classés : nom par nom). */
+/** Garde les choix de `current` absents de `next` ; s'ils existent des deux côtés, ceux de `next` comptent (exercices classés et buts par muscle : nom par nom). */
 export function keepChoices<T extends Kept>(next: T, current: Kept, keys: readonly Key[] = PERSONAL_CHOICES): T {
   const kept: Record<string, unknown> = {};
   for (const k of keys) if (next[k] === undefined && current[k] !== undefined) kept[k] = current[k];
-  if (Object.keys(current.muscleChoices ?? {}).some(name => !next.muscleChoices?.[name])) kept.muscleChoices = { ...current.muscleChoices, ...next.muscleChoices };
+  for (const k of ['muscleChoices', 'muscleGoals'] as const)
+    if (Object.keys(current[k] ?? {}).some(name => !next[k]?.[name])) kept[k] = { ...current[k], ...next[k] };
   if (kept.methodsBackup && !keepsMethods({ ...next, ...kept })) delete kept.methodsBackup;
   if (!Object.keys(kept).length) return next;
   const out = { ...next, ...kept };

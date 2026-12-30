@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { AppData } from '@/lib/types';
-import { Muscle, MusclePeriod, MUSCLES, mostWorked, muscleTarget, muscleVolume, MuscleVolume, lastActiveWeek, plannedVolume, unknownExercises } from '@/lib/muscles';
+import { Muscle, MusclePeriod, MUSCLES, mostWorked, MUSCLE_GOALS, MuscleGoal, muscleGoal, LOW_RETURN_SETS, muscleVolume, MuscleVolume, lastActiveWeek, plannedVolume, unknownExercises } from '@/lib/muscles';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Period, PERIOD_LABELS, shortDate } from '@/lib/statsPage';
 import BodyMap from './BodyMap';
@@ -15,14 +15,15 @@ const pink = (alpha: number) => `hsl(var(--muscle) / ${alpha.toFixed(2)})`;
 
 // Corps : plus foncé = plus travaillé, jusqu'au bas du repère. Couleurs opaques : sur un corps
 // clair, une transparence ferait paraître un muscle peu travaillé plus sombre que les autres.
-const bodyFill = (volume: MuscleVolume, goal: number) => (m: Muscle) =>
+const bodyFill = (volume: MuscleVolume, goals: AppData['muscleGoals']) => (m: Muscle) =>
   volume.sets[m]
-    ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * Math.min(volume.sets[m] / muscleTarget(m, goal)[0], 1))}%, hsl(var(--body)))`
+    ? `color-mix(in srgb, hsl(var(--muscle)) ${Math.round(35 + 65 * Math.min(volume.sets[m] / MUSCLE_GOALS[muscleGoal(m, goals)].range[0], 1))}%, hsl(var(--body)))`
     : undefined;
 
 // Jauge : rose plein dans le repère, transparent en dessous et au-dessus. Le trait marque ce que
 // prévoit le programme ; son étiquette reste dans la largeur, même aux deux bouts.
-const Gauge = ({ value, planned, target: [lo, hi] }: { value: number; planned?: number; target: [number, number] }) => {
+const Gauge = ({ value, planned, goal }: { value: number; planned?: number; goal: MuscleGoal }) => {
+  const [lo, hi] = MUSCLE_GOALS[goal].range;
   const scale = Math.max(hi * 4 / 3, planned ?? 0);
   const at = ((planned ?? 0) / scale) * 100;
   return (
@@ -46,11 +47,30 @@ const Gauge = ({ value, planned, target: [lo, hi] }: { value: number; planned?: 
 };
 
 // Au-dessus de la jauge : ce qui est fait et le repère conseillé.
-const Figures = ({ done, target: [lo, hi] }: { done: number; target: [number, number] }) => (
+const Figures = ({ done, goal }: { done: number; goal: MuscleGoal }) => (
   <span className="mt-0.5 flex justify-between gap-2 text-xs tabular-nums text-muted-foreground">
     <span>Fait <span className="text-foreground">{num(done)}</span></span>
-    <span>Conseillé {lo}–{hi}</span>
+    <span>Conseillé {MUSCLE_GOALS[goal].advice}</span>
   </span>
+);
+
+// Le but du muscle, enregistré dès qu'on le touche.
+const GoalPicker = ({ value, onChange }: { value: MuscleGoal; onChange: (g: MuscleGoal) => void }) => (
+  <div className="space-y-1.5">
+    <div role="group" aria-label="But pour ce muscle" className="grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1">
+      {(Object.keys(MUSCLE_GOALS) as MuscleGoal[]).map(g => (
+        <button key={g} type="button" aria-pressed={g === value} onClick={() => onChange(g)}
+          className={`h-11 rounded-lg text-xs font-semibold transition-colors ${g === value ? 'text-foreground' : 'text-muted-foreground'}`}
+          style={g === value ? { background: pink(0.3) } : undefined}>
+          {MUSCLE_GOALS[g].label}
+        </button>
+      ))}
+    </div>
+    <p className="text-[11px] leading-snug text-muted-foreground">
+      {value === 'maintain' && 'Pour maintenir, garde tes charges. '}
+      Des repères tirés d’études, pas des règles. L’échauffement ne compte pas.
+    </p>
+  </div>
 );
 
 /** Mode Complet : corps touchable, détail du muscle en fenêtre, liste repliable. */
@@ -70,9 +90,9 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
     timer.current = window.setTimeout(() => setPicked(m), 80);
   };
   const volume = useMemo(() => muscleVolume(data, today, days), [data, today, days]);
-  const goal = data.weeklyGoal;
+  const goals = data.muscleGoals;
   const planned = useMemo(() => plannedVolume(data), [data]);
-  const fill = useMemo(() => bodyFill(volume, goal), [volume, goal]);
+  const fill = useMemo(() => bodyFill(volume, goals), [volume, goals]);
   const order = [...MUSCLES].sort((a, b) => volume.sets[b] - volume.sets[a]);
   const span = days === 7 ? '7 derniers jours'
     : `moyenne sur ${volume.weeks} semaine${volume.weeks > 1 ? 's' : ''} d’entraînement`;
@@ -102,9 +122,11 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
                 <li key={m}>
                   <button type="button" onClick={() => setPicked(m)}
                     className="block min-h-11 w-full py-2 text-left active:brightness-125">
-                    <span className="block text-sm text-foreground">{m}</span>
-                    <Figures done={volume.sets[m]} target={muscleTarget(m, goal)} />
-                    <Gauge value={volume.sets[m]} planned={planned?.[m]} target={muscleTarget(m, goal)} />
+                    <span className="flex items-baseline justify-between gap-2 text-sm text-foreground">
+                      {m} <span className="text-[11px] text-muted-foreground">{MUSCLE_GOALS[muscleGoal(m, goals)].label}</span>
+                    </span>
+                    <Figures done={volume.sets[m]} goal={muscleGoal(m, goals)} />
+                    <Gauge value={volume.sets[m]} planned={planned?.[m]} goal={muscleGoal(m, goals)} />
                   </button>
                 </li>
               ))}
@@ -122,9 +144,13 @@ const MuscleSection = ({ data, today, period, onUpdateData }: { data: AppData; t
             <DialogTitle className="pr-10 text-sm font-bold leading-snug text-foreground">{picked}</DialogTitle>
             <DialogDescription className="text-[11px] text-muted-foreground">{span}</DialogDescription>
             <div>
-              <Figures done={volume.sets[picked]} target={muscleTarget(picked, goal)} />
-              <Gauge value={volume.sets[picked]} planned={planned?.[picked]} target={muscleTarget(picked, goal)} />
+              <Figures done={volume.sets[picked]} goal={muscleGoal(picked, goals)} />
+              <Gauge value={volume.sets[picked]} planned={planned?.[picked]} goal={muscleGoal(picked, goals)} />
+              {volume.sets[picked] >= LOW_RETURN_SETS && (
+                <p className="mt-2 text-xs text-muted-foreground">À ce niveau, chaque série en plus rapporte moins.</p>
+              )}
             </div>
+            <GoalPicker value={muscleGoal(picked, goals)} onChange={g => onUpdateData({ muscleGoals: { ...goals, [picked]: g } })} />
             <ul className="divide-y divide-border/40">
               {volume.exercises[picked].filter(e => e.sets > 0).map(e => (
                 <li key={e.name} className="flex justify-between gap-3 py-2 text-sm text-foreground">
@@ -155,7 +181,7 @@ export const MostWorkedTile = ({ data, today, period, simple, onUpdateData }: { 
   const best = mostWorked(volume.sets);
   // Des exercices tous inconnus : la fenêtre doit quand même s'ouvrir pour les classer.
   const openable = best.length > 0 || unknownExercises(data).length > 0;
-  const fill = useMemo(() => bodyFill(volume, data.weeklyGoal), [volume, data.weeklyGoal]);
+  const fill = useMemo(() => bodyFill(volume, data.muscleGoals), [volume, data.muscleGoals]);
   const goDown = () => document.getElementById('muscles')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   return (
     <>

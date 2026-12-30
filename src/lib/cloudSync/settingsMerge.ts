@@ -11,9 +11,9 @@ export type SettingsBase = Record<string, { fp: string; items?: Record<string, s
 // Listes réunies élément par élément. Les autres réglages se remplacent d'un bloc.
 const LISTS = ['workoutTypes', 'programs', 'plannedSessions', 'bodyWeightLogs', 'trueOneRepMaxes'];
 
-// Classements d'exercices, rangés par nom : réunis nom par nom. L'app ne permet pas d'en retirer un : un nom
+// Classements d'exercices et buts par muscle, rangés par nom : réunis nom par nom. L'app ne permet pas d'en retirer un : un nom
 // absent d'un côté n'est donc jamais une suppression.
-const CHOICES = 'muscleChoices';
+const CHOICES = ['muscleChoices', 'muscleGoals'];
 
 type Settings = Record<string, unknown>;
 const isMap = (v: unknown): v is Settings => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -25,7 +25,7 @@ export function settingsBaseOf(settings: Settings): SettingsBase {
   const out: SettingsBase = {};
   for (const [k, v] of Object.entries(settings)) {
     if (v === undefined) continue;
-    out[k] = { fp: fingerprint(v), ...(LISTS.includes(k) && Array.isArray(v) ? { items: Object.fromEntries([...byKey(v)].map(([id, x]) => [id, fingerprint(x)])) } : k === CHOICES && isMap(v) ? { items: fingerprints(v) } : {}) };
+    out[k] = { fp: fingerprint(v), ...(LISTS.includes(k) && Array.isArray(v) ? { items: Object.fromEntries([...byKey(v)].map(([id, x]) => [id, fingerprint(x)])) } : CHOICES.includes(k) && isMap(v) ? { items: fingerprints(v) } : {}) };
   }
   return out;
 }
@@ -51,7 +51,7 @@ function mergeWeighIns(local: unknown[], cloud: unknown[], base: Record<string, 
   return [...merged.filter((x) => !addedHere(x)), ...merged.filter(addedHere)];
 }
 
-/** Même exercice classé des deux côtés : mon choix s'il a changé ici depuis le dernier envoi, sinon celui du compte. */
+/** Même nom des deux côtés : mon choix s'il a changé ici depuis le dernier envoi, sinon celui du compte. */
 function mergeChoices(local: Settings, cloud: Settings, base: Record<string, string>): Settings {
   const changedHere = Object.entries(local).filter(([name, x]) => !(name in cloud) || base[name] !== fingerprint(x));
   return { ...cloud, ...Object.fromEntries(changedHere) };
@@ -64,7 +64,7 @@ export function mergeSettings(local: Settings, cloud: Settings, base: SettingsBa
     const mine = local[k], theirs = cloud[k], before = base[k];
     const lost = (NEVER_REMOVED as readonly string[]).includes(k); // absent d'un côté : une perte, jamais une suppression
     if (mine === undefined) { if (!before || lost) out[k] = theirs; continue; }
-    if (k === CHOICES && isMap(mine)) {
+    if (CHOICES.includes(k) && isMap(mine)) {
       // Repère d'une ancienne version, sans détail par nom : si rien n'a changé ici, le compte gagne en cas de désaccord.
       const known = before?.items ?? (before?.fp === fingerprint(mine) ? fingerprints(mine) : {});
       out[k] = mergeChoices(mine, isMap(theirs) ? theirs : {}, known);
