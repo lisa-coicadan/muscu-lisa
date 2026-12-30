@@ -46,7 +46,7 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const boost = useMemo(() => strengthOf(data).boost, [data]);
   const save = account.myAvatar?.onChange;
   const planned = save && { hidden: !!data.hidePlanned, onChange: (hidePlanned: boolean) => save({ hidePlanned }) };
-  const accountProps = { ...account, unsorted, bodyweight: latestWeight(data), boost, planned, onAccountClosed: () => setVisit((v) => v + 1) };
+  const accountProps = { ...account, unsorted, bodyweight: latestWeight(data), boost, planned, mine: save && { data, onUpdate: save }, onAccountClosed: () => setVisit((v) => v + 1) };
   // Où se connecter : « Réglages » dans l'onglet Moi, « Mon compte » sinon.
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));

@@ -424,26 +424,60 @@ export function setLevelPerf(set: SetLog, bodyWeightKg: number | undefined): { m
 
 export interface ExerciseLevel { movement: string; equipment: LevelEquipment; source: LevelSource; reached: { level: LevelKey; kept: boolean } | null }
 
-/** Les niveaux d'un exercice, un par matériel : le mesuré d'abord, puis le plus pratiqué. Vide : pas de niveau pour lui. */
-export function exerciseLevels(data: Pick<AppData, 'gender' | 'bodyWeightLogs'>, sessions: Pick<SessionLog, 'date' | 'sets'>[], exercise: string): ExerciseLevel[] {
-  // « … unilatéral » écrit dans le nom : un exercice à part, avec sa fiche ; seules ses propres séries comptent.
-  const { base } = splitEquipmentVariant(exercise);
-  const wanted = base.replace(/ unilatéral$/, '');
-  const found = new Map<LevelEquipment, LevelPerf[]>();
+type SetPerf = LevelPerf & { weight: number; reps: number };
+type LevelProfile = Pick<AppData, 'gender' | 'bodyWeightLogs'>;
+
+/** Les séries qui donnent un niveau, par exercice puis par matériel ; `only` : un seul exercice. */
+function collectPerfs(data: LevelProfile, sessions: Pick<SessionLog, 'date' | 'sets'>[], only?: string): Map<string, Map<LevelEquipment, SetPerf[]>> {
+  const found = new Map<string, Map<LevelEquipment, SetPerf[]>>();
   for (const session of sessions) {
     const bodyweight = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
     for (const set of session.sets) {
-      if (splitEquipmentVariant(set.exerciseName).base !== base) continue;
+      const { base } = splitEquipmentVariant(set.exerciseName);
+      if (only !== undefined && base !== only) continue;
       const perf = setLevelPerf(set, bodyweight);
       if (!perf) continue;
-      found.set(perf.equipment, [...(found.get(perf.equipment) ?? []), { value: perf.value, old: perf.old, date: session.date }]);
+      const own = found.get(base) ?? new Map<LevelEquipment, SetPerf[]>();
+      const list = own.get(perf.equipment) ?? [];
+      list.push({ value: perf.value, old: perf.old, date: session.date, weight: set.weight, reps: set.reps });
+      found.set(base, own.set(perf.equipment, list));
     }
   }
-  return [...found]
+  return found;
+}
+
+/** Les niveaux d'un exercice, un par matériel : le mesuré d'abord, puis le plus pratiqué. Vide : pas de niveau pour lui. */
+export function exerciseLevels(data: LevelProfile, sessions: Pick<SessionLog, 'date' | 'sets'>[], exercise: string): ExerciseLevel[] {
+  // « … unilatéral » écrit dans le nom : un exercice à part, avec sa fiche ; seules ses propres séries comptent.
+  const { base } = splitEquipmentVariant(exercise);
+  const wanted = base.replace(/ unilatéral$/, '');
+  return [...(collectPerfs(data, sessions, base).get(base) ?? [])]
     .map(([equipment, perfs]) => ({
       movement: wanted, equipment, source: levelSource(wanted, equipment)!, count: perfs.length,
       reached: data.gender ? reachedLevel(data.gender, wanted, perfs, data.bodyWeightLogs, equipment) : null,
     }))
     .sort((a, b) => Number(a.source === 'estimated') - Number(b.source === 'estimated') || b.count - a.count)
     .map(({ count: _count, ...level }) => level);
+}
+
+/** Une ligne de « Mes niveaux » : l'exercice, son matériel, sa meilleure série et le niveau suivant (`null` : déjà Élite). */
+export interface MyLevel { name: string; equipment: LevelEquipment; source: LevelSource; level: LevelKey; best: { weight: number; reps: number }; next: { level: LevelKey; kg: number } | null }
+
+/** Tous mes niveaux, d'Élite à Novice puis par nom. `null` : sexe ou poids manquant alors que des exercices ont un niveau. */
+export function myLevels(data: LevelProfile & Pick<AppData, 'sessions'>): MyLevel[] | null {
+  const found = collectPerfs(data, data.sessions);
+  const bodyweight = latestBodyWeightLog(data.bodyWeightLogs)?.weight;
+  if (!found.size) return [];
+  if (!data.gender || !bodyweight) return null;
+  const rows: MyLevel[] = [];
+  for (const [name, own] of found) for (const [equipment, perfs] of own) {
+    const movement = name.replace(/ unilatéral$/, '');
+    const reached = reachedLevel(data.gender, movement, perfs, data.bodyWeightLogs, equipment);
+    if (!reached) continue;
+    const next = getLevelTargets(data.gender, movement, bodyweight, equipment)[LEVEL_ORDER.indexOf(reached.level) + 1];
+    // Même choix que la carte de la fiche : la plus haute valeur, puis le plus de répétitions, puis la plus récente.
+    const best = perfs.reduce((a, p) => ((p.value - a.value || (p.old ?? 0) - (a.old ?? 0) || p.reps - a.reps || p.date.localeCompare(a.date)) > 0 ? p : a));
+    rows.push({ name, equipment, source: levelSource(movement, equipment)!, level: reached.level, best: { weight: best.weight, reps: best.reps }, next: next ? { level: next.level, kg: next.kg! } : null });
+  }
+  return rows.sort((a, b) => LEVEL_ORDER.indexOf(b.level) - LEVEL_ORDER.indexOf(a.level) || a.name.localeCompare(b.name, 'fr') || a.equipment.localeCompare(b.equipment));
 }

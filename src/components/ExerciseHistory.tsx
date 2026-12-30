@@ -35,6 +35,8 @@ interface ExerciseHistoryProps {
   under?: ScreenId;
   /** Ouvre directement l'onglet Records en mettant les cartes Niveau en avant. */
   focusLevel?: boolean;
+  /** Par-dessus une page déjà en plein écran (Mes niveaux), au lieu de la remplacer. */
+  overlay?: boolean;
   // The session currently being logged in WorkoutTab hasn't been saved into data.sessions
   // yet (only happens at end-of-session), so without this, opening a "Historique" mid-
   // session from a live exercise silently hid every set validated earlier in that very
@@ -66,7 +68,7 @@ const splitOtherMachines = (group: VariantGroup): VariantGroup[] => {
   }));
 };
 
-const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under, focusLevel }: ExerciseHistoryProps) => {
+const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSession, sessionWeeks, under, focusLevel, overlay }: ExerciseHistoryProps) => {
   // Group by base exercise (equipment-agnostic) so e.g. "Développé couché", "Développé
   // couché haltères" and "Développé couché machine" all show up under one screen — but
   // each equipment variant keeps its own PR/history, since their loads aren't comparable.
@@ -275,7 +277,7 @@ const ExerciseHistory = ({ exerciseName, data, onUpdateData, onClose, liveSessio
 
   return (
     <>
-    <SwipeBackScreen className="px-4 pt-screen pb-24 animate-tab-fade" onClose={onClose} under={under}>
+    <SwipeBackScreen fixed={overlay} className={`px-4 pt-screen pb-24 ${overlay ? 'fixed inset-0 z-40 overflow-y-auto bg-background animate-page-in motion-reduce:animate-none' : 'animate-tab-fade'}`} onClose={onClose} under={under}>
       <div className="flex items-center gap-3 mb-4">
         <button onClick={onClose} className="text-muted-foreground touch-target p-1" aria-label="Retour">
           <ArrowLeft size={20} />

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
+import { getFranceRecord, getRecordMessage, getLevel, getLevelMessage, getLevelTargets, levelThresholds, levelSource, setLevelPerf, exerciseLevels, reachedLevel, myLevels, EXERCISE_SHARES, OLD_THRESHOLDS, LEVEL_ORDER, isForceFocusExercise, STANDARD_MOVEMENTS, FORCE_ELIGIBLE_MOVEMENTS } from './strengthStandards';
 import type { SetLog } from './types';
 
 describe('getFranceRecord', () => {
@@ -288,5 +288,30 @@ describe('getLevelTargets', () => {
     expect(getLevelTargets('F', 'Squat', 50).map(t => t.kg)).toEqual([null, 35, 51, 71, 92]);
     expect(getLevelTargets('H', 'Soulevé de terre', 90).map(t => t.kg)).toEqual([null, 102.5, 147.5, 197.5, 230]);
     for (const t of getLevelTargets('F', 'Squat', 51)) expect(getLevel('F', 'Squat', t.kg ?? 0, 51)).toBe(t.level);
+  });
+});
+
+describe('mes niveaux', () => {
+  const s = (exerciseName: string, weight: number, reps: number, more: Partial<SetLog> = {}): SetLog => ({ exerciseId: 'e', exerciseName, setNumber: 1, weight, reps, completed: true, ...more });
+  const sets = [s('Développé couché', 46, 1), s('Développé couché', 40, 1), s('Développé couché', 16, 1, { equipment: 'halteres' }), s('Squat', 110, 1), s('Tractions lestées', 0, 1), s('Leg press', 200, 5)];
+  const data = { gender: 'F' as const, bodyWeightLogs: [{ date: '2026-01-01', weight: 60 }], sessions: [{ id: 'a', date: '2027-06-01', workoutTypeId: 'w', workoutTypeName: 'W', sets }] as never };
+
+  it('d’Élite à Novice, une ligne par matériel, avec la meilleure série et le niveau suivant ; jamais une machine', () => {
+    expect(myLevels(data)!.map(l => [l.name, l.equipment, l.level, l.best.weight, l.next?.kg ?? null])).toEqual([
+      ['Squat', 'barre', 'elite', 110, null],
+      ['Développé couché', 'barre', 'avance', 46, 58],
+      ['Développé couché', 'halteres', 'intermediaire', 16, 18],
+      ['Tractions lestées', 'barre', 'debutant', 0, 3],
+    ]);
+  });
+
+  it('dit la même chose que la fiche de chaque exercice', () => {
+    for (const l of myLevels(data)!) expect(exerciseLevels(data, (data as { sessions: never[] }).sessions, l.name).find(x => x.equipment === l.equipment)?.reached?.level).toBe(l.level);
+  });
+
+  it('sans sexe ou sans poids : à renseigner ; sans exercice à niveau : rien', () => {
+    expect(myLevels({ ...data, gender: null })).toBeNull();
+    expect(myLevels({ ...data, bodyWeightLogs: [] })).toBeNull();
+    expect(myLevels({ ...data, gender: null, sessions: [] })).toEqual([]);
   });
 });

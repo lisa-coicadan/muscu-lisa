@@ -279,5 +279,46 @@
         "detail": "1 vérification en moins"
       }
     ]
+  },
+  {
+    "date": "2026-12-30",
+    "mots": "oui",
+    "points": [
+      {
+        "id": "8c776a6f21fb",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — niveau et record de France > met le niveau en grand tout en haut de l’Historique, déjà déplié",
+        "detail": "3 vérifications en moins"
+      },
+      {
+        "id": "28d1ef596117",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — ouverture depuis « Exos en force » > s'ouvre sur l'Historique et met la carte Niveau en avant",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "402626ea6be3",
+        "kind": "retiré",
+        "file": "src/components/ExerciseHistory.test.tsx",
+        "name": "Historique — haut de page, onglets et cas particuliers > s’ouvre sur Progression, avec les deux onglets",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "6c255b506193",
+        "kind": "retiré",
+        "file": "src/components/StatsTab.test.tsx",
+        "name": "Stats — niveau depuis « Exos en force » > un clic sur le niveau ouvre la fiche sur l'Historique, carte Niveau animée",
+        "detail": "2 vérifications en moins"
+      },
+      {
+        "id": "5f0844abc97a",
+        "kind": "retiré",
+        "file": "src/lib/strengthStandards.test.ts",
+        "name": "getLevelTargets > arrondit au palier de salle (plus large quand c'est lourd), jamais sous le seuil",
+        "detail": "3 vérifications en moins"
+      }
+    ]
   }
 ]

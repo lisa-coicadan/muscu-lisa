@@ -6,9 +6,12 @@ import SessionCardioLines from '@/components/SessionCardioLines';
 import { clearTarget, onTarget, peekTarget } from '@/lib/notifOpen';
 import { formatKm } from '@/lib/cardio';
 import { flushSync } from 'react-dom';
-import { MutableRefObject, ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { MutableRefObject, ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bell, BellRing, ClipboardList, Copy, Ellipsis, Megaphone, Send, Share, Star, Trophy, UserPlus, Pin as PinGlyph, User, Target, SlidersHorizontal, BarChart3, Dumbbell, ListFilter, CalendarDays, ChevronLeft, ChevronRight, Heart, MessageCircle, Pencil, Plus, Settings, Trash2, UserMinus, X } from 'lucide-react';
+import ExerciseHistory from '@/components/ExerciseHistory';
 import SwipeBackScreen from '@/components/SwipeBackScreen';
+import { MyLevelsCard, MyLevelsPage } from './MyLevels';
+import { myLevels } from '@/lib/strengthStandards';
 import UndoToast from '@/components/UndoToast';
 import SessionBody from '@/components/SessionBody';
 import ProfileAvatar from '@/components/ProfileAvatar';
@@ -34,7 +37,7 @@ type View =
   | { name: 'session'; post: string } | { name: 'profile'; who: string } | { name: 'friendsOf'; who: string }
   | { name: 'program'; who: string } | { name: 'duel'; who: string }
   | { name: 'add' } | { name: 'requests' } | { name: 'friends' } | { name: 'week' } | { name: 'inbox' } | { name: 'pins' }
-  | { name: 'account' } | { name: 'notifs' };
+  | { name: 'account' } | { name: 'notifs' } | { name: 'levels' } | { name: 'exercise'; exercise: string };
 
 const card = 'rounded-3xl bg-card border border-border/60';
 const pill = 'min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.97] transition-transform';
@@ -215,12 +218,16 @@ export interface FriendsScreensProps {
   /** Ma meilleure série par rapport à ma charge affichée, jamais envoyée. */
   boost?: Record<string, number>;
   onSpecify?: () => void;
+  /** Onglet Moi : mes données, pour « Mes niveaux » et la fiche d'un exercice. Rien n'en part vers mes amis. */
+  mine?: { data: AppData; onUpdate: (partial: Partial<AppData>) => void };
   advancedSections?: [group: string, rows: [key: string, label: string][]][];
   /** Mes séances prévues sont cachées à mes amis, et le changement du réglage. */
   planned?: { hidden: boolean; onChange: (hidden: boolean) => void };
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, bodyweight, boost, onSpecify, planned }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, bodyweight, boost, onSpecify, planned, mine: own }: FriendsScreensProps) => {
+  const ownData = meRoot ? own?.data : undefined;
+  const levels = useMemo(() => (ownData ? myLevels(ownData) : []), [ownData]);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
   // J'aime affiché tout de suite, sans attendre la réponse du serveur (retiré si l'envoi échoue).
@@ -727,6 +734,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           )}
           {tab === 'Records' && (
             <>
+              {mine && <MyLevelsCard levels={levels} onOpen={() => go({ name: 'levels' })} />}
               {(mine || !!stats?.pins.length) && <>
                 <div className="mb-2 flex items-center justify-between">
                   <h2 className="text-base font-bold text-foreground">Épinglé</h2>
@@ -923,6 +931,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       case 'week': return { title: 'Classement' };
       case 'inbox': return { title: 'Notifications', right: <button type="button" aria-label="Régler les notifications" onClick={() => go({ name: 'notifs' })} className={SQUARE}><SlidersHorizontal size={20} /></button> };
       case 'notifs': return { title: 'Notifications' };
+      case 'levels': return { title: 'Mes niveaux' };
       case 'requests': return { title: 'Demandes d’ami' };
       case 'add': return { title: 'Ajouter des amis' };
       case 'friends': return { title: 'Mes amis' };
@@ -1161,6 +1170,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
           </div>
         );
       }
+      case 'levels': return <MyLevelsPage levels={levels ?? []} onOpen={(exercise) => go({ name: 'exercise', exercise })} />;
       case 'pins': {
         const chosen = pinChoices.flatMap((p, i) => (pins.includes(p[0]) ? [i] : []));
         return (
@@ -1272,7 +1282,9 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     <MyAvatarContext.Provider value={myAvatar ? { icon: myAvatar.icon, color: myAvatar.color } : null}>
       {feed}
       {failed && <p role="alert" className="fixed inset-x-4 bottom-24 z-[60] rounded-2xl bg-destructive p-3 text-center text-sm font-semibold text-destructive-foreground">Ça n’a pas marché. Réessaie.</p>}
-      {stack.map((v, i) => (
+      {stack.map((v, i) => v.name === 'exercise' ? own && (
+        <ExerciseHistory key={`${i}-${v.name}`} overlay focusLevel exerciseName={v.exercise} data={own.data} onUpdateData={own.onUpdate} onClose={() => back(true)} />
+      ) : (
         <SwipeBackScreen key={`${i}-${v.name}`} fixed onClose={() => back(true)} under={v.name === 'account' && accountSub ? accountSub : undefined}
           className={`fixed inset-0 z-40 overflow-y-auto bg-background px-4 pt-screen pb-24 ${leavingTop && i === stack.length - 1 ? 'animate-page-out' : 'animate-page-in'} motion-reduce:animate-none`}>
           <div className="max-w-lg mx-auto" onClickCapture={v.name === 'account' ? (e) => { if (!accountBack?.current) rememberScreen('compte:main', e.currentTarget.parentElement!); } : undefined}>
