@@ -10,6 +10,7 @@ import { sessionsBefore } from '@/lib/sessionOrder';
 import { latestRecord } from '@/lib/exerciseProgress';
 import { formatLoad } from '@/lib/formatLoad';
 import { formatKm } from '@/lib/cardio';
+import { withoutGarmin } from '@/lib/garmin';
 import { goalForWeek } from '@/lib/goalHistory';
 import { skippedWork } from '@/lib/skipped';
 import { splitEquipmentVariant } from '@/lib/exerciseNormalize';
@@ -141,6 +142,7 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
 
 /** Les séances à publier : les plus récentes, muscu et cardio. */
 export function buildPosts(data: AppData): { id: string; post_date: string; data: PostData }[] {
+  data = withoutGarmin(data);
   const muscu = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
     .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data) }));
   const cardio = [...(data.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, PUBLISHED_SESSIONS)
@@ -184,6 +186,7 @@ export function goalStreak(data: AppData, today: string): number {
 
 /** Toutes les épingles que mes données permettent de calculer. */
 export function availablePins(data: AppData, today = iso(new Date())): Pin[] {
+  data = withoutGarmin(data);
   const sets = data.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date }))).filter((s) => done(s) && !s.otherMachine && s.weight > 0);
   // Mode Complet avec des exercices en Force : le meilleur 1RM et la plus lourde charge ne comptent qu'eux.
   // Sinon (mode Simple, ou aucun exercice en Force) : tous les exercices.
@@ -301,6 +304,7 @@ export const plannedDays = (data: Pick<AppData, 'plannedSessions'>, today: strin
     .map((p) => (p.cardio ? { d: p.date, k: 'c' as const, a: p.cardio.activityType } : { d: p.date, k: 'm' as const }));
 
 export function buildStats(data: AppData, chosen: string[] = PIN_DEFAULTS, joined?: string, today = iso(new Date())): Stats {
+  data = withoutGarmin(data);
   const cardio = data.cardioSessions ?? [];
   const tonnage = data.sessions.reduce((n, s) => n + computeSessionTonnage(s.sets, undefined), 0);
   return {
