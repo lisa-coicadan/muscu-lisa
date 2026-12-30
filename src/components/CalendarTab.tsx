@@ -424,7 +424,6 @@ const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDel
       <YearView
         data={data}
         onClose={() => setShowYear(false)}
-        onOpenMonth={(y, m) => { setCurrentMonth(new Date(y, m, 1)); setShowYear(false); }}
       />
     );
   }

@@ -136,7 +136,7 @@ export function useDemoSocial(): { model: SocialModel; actions: SocialActions } 
       async askProgram(id, text) { setModel((m) => ({ ...m, programNotes: [{ id: String(Date.now()), from: 'Moi', to: id, text, at: Date.now() }, ...(m.programNotes ?? [])] })); },
       async cheer(id, r) { setModel((m) => ({ ...m, cheered: [...(m.cheered ?? []), `${id}/${r.id}`] })); },
       async uncheer(id, r) { setModel((m) => ({ ...m, cheered: m.cheered?.filter((k) => k !== `${id}/${r.id}`) })); },
-      async compare() { return { Squat: 40, 'Développé couché': 25, 'Soulevé de terre': 30, 'Hip thrust': 100, 'Curl biceps haltères': -5 }; },
+      async compare() { return { Squat: 40, 'Développé couché': 25, 'Soulevé de terre': 30, 'Hip thrust': 100, 'Hip thrust Barre': 100, 'Curl biceps haltères': -5 }; },
       async search(q) {
         const key = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
         return initial(new Date()).people.filter((p) => p.relation !== 'me' && key(p.name).startsWith(key(q)));

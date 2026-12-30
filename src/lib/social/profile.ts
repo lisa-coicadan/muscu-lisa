@@ -135,8 +135,8 @@ const MAX_REPS = 12;
  * `scores` se calcule avec mon poids : il part dans une table que moi seule peux lire, le serveur ne dit que qui est devant.
  * Aidé (élastique, machine) : la charge est négative, « −20 kg » porte 20 kg de moins que le corps.
  */
-export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<string, number> } {
-  const best = new Map<string, { lift: Lift; score: number; times: number }>();
+export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<string, number>; /** Ma meilleure note rapportée à celle de la charge affichée (60 kg × 12 vaut mieux que 70 kg × 1) : reste sur ce téléphone. */ boost: Record<string, number> } {
+  const best = new Map<string, { lift: Lift; own: number; score: number; times: number }>();
   for (const session of data.sessions) {
     const bw = resolveBodyWeightAtDate(data.bodyWeightLogs, session.date);
     for (const s of session.sets) {
@@ -154,16 +154,17 @@ export function strengthOf(data: AppData): { lifts: Lift[]; scores: Record<strin
       const total = body ? (bw ?? 0) * bodyweightTonnageFraction(s.exerciseName) + w : w;
       const score = (bw && data.gender && fairScore(data.gender, bw, s.exerciseName, calculate1RM(total, body ? s.reps : Math.min(s.reps, MAX_REPS)), data.muscleChoices, / Smith\b/.test(key) ? 'smith' : undefined)) || 0;
       const was = best.get(key);
-      if (!was) { best.set(key, { lift: { key, w, r: s.reps }, score, times: 1 }); continue; }
+      if (!was) { best.set(key, { lift: { key, w, r: s.reps }, own: score, score, times: 1 }); continue; }
       was.times++;
       was.score = Math.max(was.score, score);
-      if (w > was.lift.w || (w === was.lift.w && s.reps > was.lift.r)) was.lift = { key, w, r: s.reps };
+      if (w > was.lift.w || (w === was.lift.w && s.reps > was.lift.r)) { was.lift = { key, w, r: s.reps }; was.own = score; }
     }
   }
   const kept = [...best].sort(([a, x], [b, y]) => Number(isStandard(b)) - Number(isStandard(a)) || y.times - x.times).slice(0, MAX_LIFTS);
   return {
     lifts: kept.map(([, { lift }]) => lift),
     scores: Object.fromEntries(kept.filter(([, x]) => x.score > 0).map(([key, x]) => [key, roughLoad(x.score)])),
+    boost: Object.fromEntries(kept.filter(([, x]) => x.own > 0).map(([key, x]) => [key, x.score / x.own])),
   };
 }
 

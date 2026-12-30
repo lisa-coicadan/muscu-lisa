@@ -11,7 +11,10 @@ import { createSocialService, type SocialService } from '@/lib/social/service';
 import type { SocialActions, SocialModel } from '@/lib/social/model';
 import FriendsDemo, { type AccountProps } from './FriendsDemo';
 import FriendsScreens from './FriendsScreens';
+import { strengthOf } from '@/lib/social/profile';
 import { sessionsToSort } from '@/lib/sortSessions';
+import { todayIso } from '@/lib/today';
+import { resolveBodyWeightAtDate } from '@/lib/tonnage';
 
 const defaultService = () => (cloudAccountsAvailable() && hasStoredAccountSession() ? createSocialService(() => getSupabase()) : null);
 
@@ -23,6 +26,8 @@ const readCache = (): SocialModel | null => {
 const writeCache = (model: SocialModel | null) => {
   try { if (model) localStorage.setItem(CACHE_KEY, JSON.stringify(model)); else localStorage.removeItem(CACHE_KEY); } catch { /* stockage plein */ }
 };
+
+const latestWeight = (data: AppData) => resolveBodyWeightAtDate(data.bodyWeightLogs, todayIso());
 
 type Props = Omit<AccountProps, 'onAccountClosed'> & { data: AppData; service?: SocialService | null; /** Version d'essai : personnes inventées hors connexion. */ invented?: boolean };
 
@@ -38,9 +43,10 @@ const FriendsLive = ({ data, service: given, invented = true, ...account }: Prop
   const service = useMemo(() => (given !== undefined ? given : defaultService()), [given, visit]);
   const unsorted = useMemo(() => (account.onSpecify ? sessionsToSort(data.sessions, data.workoutTypes).filter((i) => i.missing.length).map((i) => i.base) : []),
     [account.onSpecify, data.sessions, data.workoutTypes]);
+  const boost = useMemo(() => strengthOf(data).boost, [data]);
   const save = account.myAvatar?.onChange;
   const planned = save && { hidden: !!data.hidePlanned, onChange: (hidePlanned: boolean) => save({ hidePlanned }) };
-  const accountProps = { ...account, unsorted, planned, onAccountClosed: () => setVisit((v) => v + 1) };
+  const accountProps = { ...account, unsorted, bodyweight: latestWeight(data), boost, planned, onAccountClosed: () => setVisit((v) => v + 1) };
   // Où se connecter : « Réglages » dans l'onglet Moi, « Mon compte » sinon.
   const where = account.withMe ? 'Réglages' : 'Mon compte';
   const [model, setModel] = useState<SocialModel | null>(() => (service ? readCache() : null));

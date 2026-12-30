@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import CalendarTab from './CalendarTab';
 import SessionDetailView from './SessionDetailView';
+import CardioDetailView from './CardioDetailView';
 import { DEFAULT_APP_DATA, SessionLog, AppData } from '@/lib/types';
 import { getLevel } from '@/lib/strengthStandards';
 import { computeBodyweightAdjustedE1RM } from '@/lib/tonnage';
@@ -220,4 +221,16 @@ describe('Modifier une séance passée', () => {
     const level = (w: number) => getLevel('F', 'Squat', computeBodyweightAdjustedE1RM(squat(w).sets[0], 60), 60);
     expect(level(120)).not.toEqual(level(40));
   });
+});
+
+it('course de la montre : mention Garmin et fréquence cardiaque, absentes d’une course notée à la main', () => {
+  const run = { id: 'garmin-1', date: '2026-12-10', activityType: 'Course à pied' as const, durationMinutes: 30, distanceKm: 5 };
+  const props = { data: DEFAULT_APP_DATA, backLabel: 'Calendrier', onClose: vi.fn(), onUpdate: vi.fn(), onAddAnother: vi.fn() };
+  const { unmount } = render(<CardioDetailView {...props} cardio={{ ...run, source: 'garmin', avgHr: 151, maxHr: 173 }} />);
+  expect(screen.getByText(/montre Garmin/)).toBeInTheDocument();
+  expect(screen.getByText('151 bpm')).toBeInTheDocument();
+  expect(screen.getByText('en moyenne · 173 au maximum')).toBeInTheDocument();
+  unmount();
+  render(<CardioDetailView {...props} cardio={run} />);
+  expect(screen.queryByText(/Garmin|bpm/)).toBeNull();
 });

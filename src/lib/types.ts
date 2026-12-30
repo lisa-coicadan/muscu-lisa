@@ -335,6 +335,10 @@ export interface CardioSession {
   notes?: string;
   // Comme SessionLog.friendCaption : lu par les amis, alors que `notes` reste pour soi.
   friendCaption?: string;
+  // Course arrivée de la montre (src/lib/garmin.ts) : jamais montrée aux amis, fréquence cardiaque comprise.
+  source?: 'garmin';
+  avgHr?: number;
+  maxHr?: number;
 }
 
 // A session picked ahead of time on a future calendar day, purely for visibility — no
@@ -409,6 +413,8 @@ export interface AppData {
   // Separate from workoutTypes/sessions on purpose — cardio isn't counted in
   // `weeklyGoal`/`sessions`'s strength stats, it has its own goal + tracking.
   cardioSessions?: CardioSession[];
+  // Courses de la montre : à partir de quel jour les prendre, et celles déjà traitées (une course supprimée ne revient pas).
+  garmin?: { since: string; seen: string[] };
   cardioWeeklyGoal?: number;
   // Sessions picked ahead of time on a future calendar day, for visibility only — see
   // PlannedSession above.
