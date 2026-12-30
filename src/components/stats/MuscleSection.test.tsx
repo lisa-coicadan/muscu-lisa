@@ -28,11 +28,11 @@ describe('Muscles à l’écran', () => {
     expect(screen.queryByRole('button', { name: /^Mollets/ })).not.toBeInTheDocument();
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
     expect(document.querySelector('[data-muscle="Abdos"].muscle-tapped')).not.toBeNull();
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/Abdos.*Fait 1Conseillé 8–12.*Crunch1 série/);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Abdos.*Fait 1Conseillé 5–10.*Crunch1 série/);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tous les muscles' }));
-    expect(screen.getByRole('button', { name: /^Mollets\s*Fait 0\s*Conseillé 4–6/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Mollets\s*Progresser\s*Fait 0\s*Conseillé 5–10/ })).toBeInTheDocument();
     const down = vi.fn();
     document.getElementById('muscles')!.scrollIntoView = down;
     fireEvent.click(screen.getByRole('button', { name: /^Muscle le plus travaillé\s*Biceps/ }));
@@ -70,7 +70,7 @@ describe('Muscles à l’écran', () => {
   it('le prévu du programme est écrit au-dessus de la jauge', async () => {
     show(data([set('Crunch')], { weeklyGoal: 2, workoutTypes: [{ id: 't', name: 'T', color: '', exercises: [{ id: 'c', name: 'Crunch', sets: 3, reps: 10 }] }] }));
     fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/Fait 1Conseillé 6–10Prévu 6/);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Fait 1Conseillé 5–10Prévu 6/);
   });
 
   it('la fenêtre ne liste pas les exercices à 0 série et n’en dit rien', async () => {
@@ -84,6 +84,26 @@ describe('Muscles à l’écran', () => {
     const popup = await screen.findByRole('dialog');
     expect(popup).toHaveTextContent('Crunch1 série');
     expect(popup).not.toHaveTextContent(/Gainage|0 série|Autres exercices/);
+  });
+
+  it('le but se choisit par muscle, s’enregistre tout de suite et change le repère', async () => {
+    const save = vi.fn();
+    show(data([set('Crunch')], { muscleGoals: { Dos: 'priority', Abdos: 'maintain' } }), save);
+    fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Conseillé environ 4.*garde tes charges.*L’échauffement ne compte pas/);
+    expect(screen.getByRole('button', { name: 'Maintenir' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Priorité' }));
+    expect(save).toHaveBeenLastCalledWith({ muscleGoals: { Dos: 'priority', Abdos: 'priority' } });
+  });
+
+  it('à partir de 19 séries, une information ; pas avant', async () => {
+    show(data(Array.from({ length: 19 }, () => set('Crunch')).concat(Array.from({ length: 18 }, () => set('Mollets debout')))));
+    fireEvent.click(document.querySelector('[data-muscle="Abdos"]')!);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('chaque série en plus rapporte moins');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(document.querySelector('[data-muscle="Mollets"]')!);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Fait 18');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('rapporte moins');
   });
 
   it('Simple : une case, et une fenêtre avec les corps non touchables et les noms', () => {

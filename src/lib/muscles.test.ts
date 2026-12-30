@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APP_DATA, type AppData, type SetLog } from './types';
 import { MOVEMENT_NAMES } from './exerciseNormalize';
-import { MOVEMENT_MUSCLES, lastActiveWeek, mostWorked, plannedVolume, muscleTarget, muscleVolume, musclesOf, unknownExercises } from './muscles';
+import { MOVEMENT_MUSCLES, lastActiveWeek, MUSCLES, MUSCLE_GOALS, mostWorked, muscleGoal, plannedVolume, muscleVolume, musclesOf, unknownExercises } from './muscles';
 
 const set = (exerciseName: string, extra: Partial<SetLog> = {}): SetLog =>
   ({ exerciseId: exerciseName, exerciseName, setNumber: 1, reps: 8, weight: 50, completed: true, ...extra });
@@ -112,11 +112,16 @@ describe('période Tout', () => {
 });
 
 describe('repères', () => {
-  it('suit le nombre de séances et divise par deux les petits muscles', () => {
-    expect(muscleTarget('Dos', 2)).toEqual([6, 10]);
-    expect(muscleTarget('Dos', 3)).toEqual([8, 12]);
-    expect(muscleTarget('Dos', 5)).toEqual([10, 15]);
-    expect(muscleTarget('Mollets', 3)).toEqual([4, 6]);
+  it('trois buts, sans trou entre eux : 4,5 reste dans Maintenir, 10,5 dans Progresser', () => {
+    expect(MUSCLE_GOALS.maintain).toMatchObject({ range: [3, 4.5], advice: 'environ 4' });
+    expect(MUSCLE_GOALS.grow).toMatchObject({ range: [5, 10.5], advice: '5–10' });
+    expect(MUSCLE_GOALS.priority).toMatchObject({ range: [11, 18.5], advice: '11–18' });
+  });
+  it('Progresser pour tous les muscles, petits compris, tant que rien n’est choisi', () => {
+    expect(MUSCLES.map(m => muscleGoal(m))).toEqual(MUSCLES.map(() => 'grow'));
+    expect(muscleGoal('Dos', { Dos: 'priority' })).toBe('priority');
+    expect(muscleGoal('Mollets', { Dos: 'priority' })).toBe('grow');
+    expect(muscleGoal('Dos', { Dos: 'toString' })).toBe('grow');
   });
   it('rend tous les ex æquo, et rien sans série', () => {
     const empty = muscleVolume(data([]), '2026-12-17', 7).sets;

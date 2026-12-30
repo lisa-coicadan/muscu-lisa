@@ -168,7 +168,7 @@ describe('autres réglages : jamais perdus', () => {
     gender: 'F', rpeLevel: 'all', forceRestDuration: 180, autoRest: false, timerCorner: 'top-left', profilePins: ['Total SBD'],
     weeklyGoalHistory: [{ from: '', goal: 5 }], experienceMode: 'simple', deload: { lastDeloadCompletedAt: '2026-12-01' },
     methodsBackup: { ex1: { type: '531', trainingMax: 80, currentCycle: 1, currentWeek: 2 } },
-    profileIcon: 'bot', profileColor: 'cyan', muscleChoices: { match: AUCUN }, hidePlanned: true,
+    profileIcon: 'bot', profileColor: 'cyan', muscleChoices: { match: AUCUN }, muscleGoals: { Dos: 'priority' }, hidePlanned: true,
   };
   it('la liste testée est celle des réglages protégés', () => {
     expect(Object.keys(REGLAGES).sort()).toEqual([...NEVER_REMOVED].sort());
@@ -314,4 +314,16 @@ it('deload annulé : noté comme annulé, le compte ne remet pas l’ancien éta
   expect((await a.ouvrir(annule)).deload).toEqual({});
   expect(c.reglages()).toMatchObject({ deload: {} });
   expect(noteRemovals({ deload: undefined, sessions: [] }).deload).toBeUndefined();
+});
+
+describe('buts par muscle : réunis muscle par muscle', () => {
+  it('deux téléphones changent deux muscles différents : les deux buts restent', () => {
+    const avant = settingsBaseOf({ muscleGoals: { Dos: 'grow' } });
+    expect(mergeSettings({ muscleGoals: { Dos: 'grow', Abdos: 'maintain' } }, { muscleGoals: { Dos: 'priority' } }, avant))
+      .toEqual({ muscleGoals: { Dos: 'priority', Abdos: 'maintain' } });
+  });
+  it('sauvegarde plus ancienne : ses buts comptent, ceux qu’elle n’a pas restent', () => {
+    expect(keepChoices({ ...base, muscleGoals: { Dos: 'maintain' } }, { muscleGoals: { Dos: 'priority', Abdos: 'grow' } }).muscleGoals)
+      .toEqual({ Dos: 'maintain', Abdos: 'grow' });
+  });
 });

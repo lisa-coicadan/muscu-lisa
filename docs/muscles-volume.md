@@ -160,17 +160,20 @@ Contrôle à faire : lister les noms réellement saisis dans les sauvegardes (la
 - Cardio : non compté.
 - Semaines sans séance : elles restent à zéro.
 
-## 4. Repères de volume (affichés par défaut, prise de muscle)
+## 4. Repères de volume (choix de Lisa, 30/12/2026)
 
-Point de départ automatique selon le nombre de séances planifiées (toujours renseigné), sans question en plus. C'est un repère indicatif, pas une prescription : la fréquence répartit les séries, elle ne décide pas à elle seule du volume.
+Un but par muscle, choisi dans la fenêtre du muscle ; sans choix : Progresser. Remplace les anciens repères liés au nombre de séances.
 
-| Séances prévues par semaine | Séries par muscle et par semaine |
+| But | Séries par muscle et par semaine |
 |---|---|
-| 1 ou 2 | 6 à 10 |
-| 3 | 8 à 12 |
-| 4 et plus | 10 à 15 |
+| Maintenir | environ 4 (jauge pleine de 3 à 4,5) |
+| Progresser | 5 à 10 (10,5 compris) |
+| Priorité | 11 à 18 (18,5 compris) |
 
-Mêmes repères pour les femmes et les hommes, pas de question sur le niveau, pas de cible différente par muscle dans la première version. Personnalisation possible plus tard. Pas d'étude derrière ces chiffres exacts.
+- Même fourchette pour tous les muscles : aucune preuve solide pour séparer gros et petits.
+- À partir de 19 : « chaque série en plus rapporte moins », sans parler d'erreur.
+- Études : Pelland et al. (67 études, https://sportrxiv.org/index.php/server/preprint/view/460) pour 5–10, 11–18 et la demi-série indirecte ; Bickel 2011 (https://pubmed.ncbi.nlm.nih.gov/21131862/) pour maintenir : 3 séries par semaine ont suffi à de jeunes adultes, charges gardées.
+
 Pas de distinction entre les parties des épaules ni du dos. Dips : les épaules stabilisent, non comptées.
 
 ## 5. Décidé par Lisa (17/12)
@@ -190,7 +193,7 @@ Pas de distinction entre les parties des épaules ni du dos. Dips : les épaules
 
 ## 6. Proposé, à confirmer
 
-1. Avant-bras, adducteurs, lombaires, mollets : objectif réduit de moitié (1 ou 2 séances : 3 à 5 ; 3 : 4 à 6 ; 4 et plus : 5 à 8). Sans étude derrière.
+1. (Remplacé le 30/12/2026 : plus d'objectif réduit de moitié, voir §4.)
 2. Profil sans sexe renseigné : corps d'homme.
 3. Mode Simple, égalité : deux muscles nommés (« Dos et Fessiers ») ; trois ou plus : « 3 muscles ».
 4. Dessin du corps : choisi (17/12) = react-native-body-highlighter (MIT, (c) 2022 ELABBASSI Hicham), homme et femme. Dans l'app : reprendre les tracés avec la mention de licence.

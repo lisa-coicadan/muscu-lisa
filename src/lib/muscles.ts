@@ -11,9 +11,6 @@ export const MUSCLES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Av
   'Lombaires', 'Fessiers', 'Quadriceps', 'Ischios', 'Adducteurs', 'Mollets'] as const;
 export type Muscle = typeof MUSCLES[number];
 
-// Muscles surtout travaillés indirectement : objectif réduit de moitié.
-const HALF_TARGET: Muscle[] = ['Avant-bras', 'Adducteurs', 'Lombaires', 'Mollets'];
-
 type Work = [primary: Muscle[], secondary?: Muscle[]];
 const squat: Work = [['Quadriceps', 'Fessiers'], ['Ischios', 'Adducteurs']];
 const lunge: Work = [['Quadriceps', 'Fessiers']];
@@ -203,12 +200,23 @@ export function sessionMuscles(session: SessionLog, data: AppData): Partial<Reco
   return Object.fromEntries(MUSCLES.filter(m => sets[m] > 0).map(m => [m, sets[m]]));
 }
 
-/** Repère indicatif de séries par semaine, selon le nombre de séances prévues. */
-export function muscleTarget(muscle: Muscle, weeklyGoal: number): [number, number] {
-  const [lo, hi] = weeklyGoal >= 4 ? [10, 15] : weeklyGoal === 3 ? [8, 12] : [6, 10];
-  if (!HALF_TARGET.includes(muscle)) return [lo, hi];
-  return [Math.round(lo / 2), Math.round(hi / 2)];
+// But choisi pour un muscle. Fourchettes et études : docs/muscles-volume.md, §4. Les mêmes pour tous les
+// muscles ; les bornes hautes finissent à la demi-série pour ne laisser aucun trou (4,5 = Maintenir, 10,5 = Progresser).
+export const MUSCLE_GOALS = {
+  maintain: { label: 'Maintenir', range: [3, 4.5], advice: 'environ 4' },
+  grow: { label: 'Progresser', range: [5, 10.5], advice: '5–10' },
+  priority: { label: 'Priorité', range: [11, 18.5], advice: '11–18' },
+} as const;
+export type MuscleGoal = keyof typeof MUSCLE_GOALS;
+
+/** But du muscle ; jamais choisi, ou valeur inconnue : Progresser. */
+export function muscleGoal(muscle: Muscle, goals: AppData['muscleGoals'] = {}): MuscleGoal {
+  const goal = goals[muscle];
+  return (Object.keys(MUSCLE_GOALS) as MuscleGoal[]).find(g => g === goal) ?? 'grow';
 }
+
+/** À partir de là, chaque série en plus rapporte moins : une information, pas une erreur. */
+export const LOW_RETURN_SETS = 19;
 
 /** Séries par semaine que donne le programme en cours si toutes les séances prévues sont faites :
  *  ses séances tournent, donc chacune revient (objectif ÷ nombre de séances) fois par semaine.
