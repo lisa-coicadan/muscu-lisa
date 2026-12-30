@@ -29,29 +29,127 @@ small,.m{color:var(--mut);font-size:13px}
 .red{color:var(--red)}.o{width:20px;height:20px;border-radius:50%;border:2px solid var(--mut);flex:none}.o.on{border:6px solid var(--pink)}
 .q{border-left:2px solid var(--line);padding-left:10px;margin:10px 0}.am{color:var(--amber);font-weight:600}.gr{color:var(--green)}
 .in{background:hsl(0 0% 96%/.1);border-radius:18px;padding:11px 14px;color:var(--ink)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.live .cm{position:relative}
+.live .i{border-radius:50%;transition:background .15s}
+.live .i[aria-expanded=true]{background:hsl(0 0% 96%/.14);color:var(--ink)}
+.live .bt{width:100%}
+.live .pg .r{width:100%}
+.ac{margin-left:auto;display:flex;flex:none}
+.mn{position:absolute;right:0;top:48px;z-index:5;width:200px;background:#2c2c35;border-radius:16px;box-shadow:0 18px 44px -10px #000;transform-origin:calc(100% - 22px) 0;transform:scale(.3);opacity:0;visibility:hidden;transition:transform .2s cubic-bezier(.32,.72,0,1),opacity .15s,visibility 0s .2s}
+.mn.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.mn button{display:flex;align-items:center;width:100%;min-height:46px;padding:0 16px;font-weight:600}
+.mn button+button{border-top:1px solid hsl(0 0% 100%/.08)}
+.pg{position:absolute;inset:0;z-index:10;background:var(--bg);padding:26px 16px;transform:translateX(100%);visibility:hidden;transition:transform .32s cubic-bezier(.32,.72,0,1),visibility 0s .32s;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.pg.on{transform:none;visibility:visible;transition-delay:0s}
+.ov{position:absolute;inset:0;z-index:20;background:hsl(240 18% 3%/.68);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+.ov.on{opacity:1;visibility:visible;transition-delay:0s}
+.cm.go{opacity:0;transition:opacity .3s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>
-<h1>Signaler et bloquer</h1><p class="lead">Maquette à valider, rien n’est codé. Les personnes et les messages sont des exemples.</p>
-<h2>Signaler</h2><div class="g">
-<figure><figcaption>Le « ⋯ » à côté d’un commentaire</figcaption><div class="p"><div class="b">‹</div><div class="r" style="padding:0"><span class="a e">J</span><b class="f">Juliette<br><small>il y a 2 h</small></b></div><h3 style="margin-top:12px">Haut du corps</h3><div class="k pad"><b>8,4 t</b> <small>soulevées</small> &nbsp; <b>1h 04min</b> <small>durée</small></div>
-<div class="cm"><span class="a s l">A</span><div class="bu"><b>Alice</b> <small>· 1 h</small><br>Belle séance !</div><span class="i" style="margin-left:auto">♡</span><span class="i">⋯</span></div>
-<div class="cm"><span class="a s o">B</span><div class="bu"><b>Basile</b> <small>· 40 min</small><br>T’es nulle, arrête la muscu</div><span class="i" style="margin-left:auto">♡</span><span class="i on">⋯</span></div>
-<div class="dim"></div><div class="sh"><h4>Commentaire de Basile</h4><div class="k"><div class="r"><span class="f">Signaler ce commentaire</span><small>›</small></div><div class="r red"><span class="f">Bloquer Basile</span><small>›</small></div></div><div class="bt">Annuler</div></div></div></figure>
-<figure><figcaption>Dire pourquoi</figcaption><div class="p"><div class="b">‹</div><h3>Signaler ce commentaire</h3><p class="q">« T’es nulle, arrête la muscu »<br><small>Basile</small></p><div class="k"><div class="r"><i class="o on"></i>Insulte ou harcèlement</div><div class="r"><i class="o"></i>Haine ou discrimination</div><div class="r"><i class="o"></i>Contenu sexuel ou violent</div><div class="r"><i class="o"></i>Faux profil</div><div class="r"><i class="o"></i>Publicité ou arnaque</div><div class="r"><i class="o"></i>Autre</div></div><div class="in m">Ajouter un détail (facultatif)</div><p class="m c">Basile ne saura pas que tu as signalé.</p><div class="bt pk">Envoyer</div></div></figure>
-<figure><figcaption>Après l’envoi</figcaption><div class="p"><div class="b">‹</div><h3>Haut du corps</h3><div class="cm"><span class="a s l">A</span><div class="bu"><b>Alice</b> <small>· 1 h</small><br>Belle séance !</div></div><div class="dim"></div><div class="pop"><h4>Merci, c’est envoyé</h4><p class="c">Tu ne vois plus ce commentaire. L’équipe va le regarder et tu recevras le résultat.</p><div class="st"><div class="bt rd">Bloquer aussi Basile</div><div class="bt">Fermer</div></div></div></div></figure>
-</div>
-<h2>Bloquer</h2><div class="g">
-<figure><figcaption>Le « ⋯ » en haut d’un profil</figcaption><div class="p"><div class="r" style="padding:0;min-height:44px"><span class="b f">‹</span><span class="i on">⋯</span></div><div class="k pad c"><span class="a o big">B</span><h3 style="margin:0">Basile</h3><small>12 amis</small></div><div class="bt pk">Motiver</div><div class="dim"></div><div class="sh"><h4>Basile</h4><div class="k"><div class="r"><span class="f">Signaler ce profil ou ce pseudo</span><small>›</small></div><div class="r red"><span class="f">Bloquer Basile</span><small>›</small></div></div><div class="bt">Annuler</div></div></div></figure>
-<figure><figcaption>Confirmer</figcaption><div class="p"><div class="b">‹</div><div class="k pad c"><span class="a o big">B</span><h3 style="margin:0">Basile</h3></div><div class="dim"></div><div class="pop"><h4>Bloquer Basile ?</h4><ul><li>Vous ne serez plus amis.</li><li>Vous ne verrez plus rien l’un de l’autre.</li><li>Basile ne pourra plus te trouver, t’écrire ni t’ajouter.</li><li>Basile ne reçoit aucun message.</li></ul><div class="st"><div class="bt rd">Bloquer</div><div class="bt">Annuler</div></div></div></div></figure>
+<h1>Signaler et bloquer</h1><p class="lead">Rien n’est codé. Les personnes et les messages sont des exemples. Les deux premiers téléphones s’essaient : touche un « ⋯ ».</p>
+<h2>À essayer</h2><div class="g" id="live"></div>
+<h2>Bloquer et écrire à l’équipe</h2><div class="g">
+<figure><figcaption>Sur un profil, le même petit menu</figcaption><div class="p" style="min-height:420px"><div class="r" style="padding:0;min-height:44px"><span class="b f">‹</span><span class="i on">⋯</span></div><div class="k pad c"><span class="a o big">B</span><h3 style="margin:0">Basile</h3><small>12 amis</small></div><div class="bt pk">Motiver</div><div class="mn on" style="top:76px;right:16px;width:220px"><button>Retirer de mes amis</button><button>Signaler ce profil</button><button class="red">Bloquer</button></div></div></figure>
 <figure><figcaption>Chez Basile, qui cherche Léa</figcaption><div class="p"><div class="b">‹</div><h3>Ajouter des amis</h3><div class="in">Léa</div><p class="m c" style="margin-top:18px">Personne avec ce pseudo.</p></div></figure>
 <figure><figcaption>Moi › Réglages › Personnes bloquées</figcaption><div class="p"><div class="b">‹</div><h3 class="c">Personnes bloquées</h3><div class="k"><div class="r" style="min-height:64px"><span class="a o">B</span><b class="f">Basile<br><small>depuis le 29 déc.</small></b><span class="bt">Débloquer</span></div></div><p class="m c">Débloquer ne vous remet pas amis : il faudra refaire une demande.</p></div></figure>
-</div>
-<h2>Filtre et contact</h2><div class="g">
-<figure><figcaption>Un mot interdit n’est pas envoyé</figcaption><div class="p"><div class="b">‹</div><h3>Haut du corps</h3><div class="cm"><span class="a s l">A</span><div class="bu"><b>Alice</b> <small>· 1 h</small><br>Belle séance !</div></div><div class="in" style="margin-top:16px">Ton message avec une insulte</div><p class="am" style="margin:10px 4px">Ce message contient un mot interdit. Modifie-le pour l’envoyer.</p><div class="bt">Envoyer</div></div></figure>
-<figure><figcaption>Moi › Réglages › Aide et contact</figcaption><div class="p"><div class="b">‹</div><h3 class="c">Aide et contact</h3><div class="k"><div class="r"><span class="f">Écrire à l’équipe<br><small>adresse à choisir</small></span><b style="color:var(--blue)">Copier</b></div><div class="r"><span class="f">Conditions d’utilisation</span><small>›</small></div><div class="r"><span class="f">Confidentialité</span><small>›</small></div></div></div></figure>
-<figure><figcaption>Une seule fois, avant d’utiliser Amis</figcaption><div class="p"><div class="dim"></div><div class="pop"><h4>Les règles entre amis</h4><ul><li>Pas d’insulte, de haine ni de contenu sexuel.</li><li>Pas de faux profil ni de publicité.</li><li>Un contenu qui ne respecte pas ces règles est retiré, et le compte peut perdre l’accès à Amis.</li></ul><p class="c" style="color:var(--blue)">Lire les conditions d’utilisation</p><div class="st"><div class="bt pk">J’accepte</div><div class="bt">Plus tard</div></div></div></div></figure>
+<figure><figcaption>Moi › Réglages › Écrire à l’équipe</figcaption><div class="p"><div class="b">‹</div><h3 class="c">Écrire à l’équipe</h3><div class="in m" style="min-height:110px">Ta question ou ton problème</div><p class="m c">La réponse arrive sur l’e-mail de ton compte.</p><div class="bt pk">Envoyer</div></div></figure>
 </div>
 <h2>Côté Lisa, dans l’espace admin</h2><div class="g">
-<figure><figcaption>La liste des signalements</figcaption><div class="p"><div class="b">‹</div><h3>Signalements</h3><p class="am" style="margin:0 0 10px">2 à traiter</p><div class="k"><div class="r" style="min-height:72px"><span class="f"><b>Commentaire de Basile</b><br><small>Insulte · signalé par Léa · il y a 5 min</small></span><small>›</small></div><div class="r" style="min-height:72px"><span class="f"><b>Pseudo de Romain</b><br><small>Faux profil · signalé par Raph · il y a 3 h</small></span><small>›</small></div></div><p class="m">Traités</p><div class="k"><div class="r"><span class="f">Message de Thomas<br><small>Rien à signaler · 27 déc.</small></span><span class="gr">✓</span></div></div></div></figure>
+<figure><figcaption>La liste des signalements</figcaption><div class="p"><div class="b">‹</div><h3>Signalements et messages</h3><p class="am" style="margin:0 0 10px">3 à traiter</p><div class="k"><div class="r" style="min-height:72px"><span class="f"><b>Commentaire de Basile</b><br><small>Insulte · signalé par Léa · il y a 5 min</small></span><small>›</small></div><div class="r" style="min-height:72px"><span class="f"><b>Pseudo de Romain</b><br><small>Faux profil · signalé par Raph · il y a 3 h</small></span><small>›</small></div></div><div class="k"><div class="r" style="min-height:72px"><span class="f"><b>Message d’Alice à l’équipe</b><br><small>« Je n’arrive pas à changer mon e-mail » · il y a 1 h</small></span><small>›</small></div></div><p class="m">Traités</p><div class="k"><div class="r"><span class="f">Message de Thomas<br><small>Rien à signaler · 27 déc.</small></span><span class="gr">✓</span></div></div></div></figure>
 <figure><figcaption>Décider</figcaption><div class="p"><div class="b">‹</div><h3>Commentaire de Basile</h3><div class="k pad"><small>Écrit sous la séance de Juliette, le 29 déc.</small><p class="q">« T’es nulle, arrête la muscu »</p><small>Insulte ou harcèlement, signalé par Léa</small></div><p class="m">Basile : 1 autre signalement, contenu retiré le 12 déc.</p><div class="st"><div class="bt pk">Retirer le commentaire</div><div class="bt rd">Retirer et suspendre d’Amis</div><div class="bt">Rien à signaler</div></div><p class="m c">Suspendre coupe seulement Amis. Les séances de Basile restent intactes, et tu peux annuler.</p></div></figure>
 <figure><figcaption>Ce que voit Basile en cas de suspension</figcaption><div class="p"><h3>Amis</h3><div class="k pad" style="margin-top:20px"><b style="font-size:17px">Ton accès à Amis est suspendu</b><p>Un de tes commentaires ne respectait pas les règles. Tes séances et tes stats ne changent pas.</p><div class="bt">Nous contacter</div></div></div></figure>
-</div></main></body></html>
+</div></main><script>{
+const REASONS = ['Insulte ou harcèlement', 'Haine ou discrimination', 'Contenu sexuel ou violent', 'Faux profil', 'Publicité ou arnaque', 'Autre'];
+const COMMENTS = [['A', 'l', 'Alice', '1 h', 'Belle séance !'], ['B', 'o', 'Basile', '40 min', 'T’es nulle, arrête la muscu'], ['L', '', 'Toi', '20 min', 'Merci Alice']];
+const TRASH = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/></svg>';
+const row = (mine) => ([l, c, n, t, x]) => {
+  const me = n === 'Toi';
+  const actions = me
+    ? `<button class="i" data-do="del" aria-label="Supprimer mon commentaire">${TRASH}</button>`
+    : `<span class="i">♡</span><button class="i" data-do="menu" aria-expanded="false" aria-label="Options du commentaire de ${n}">⋯</button>`;
+  const menu = me ? '' : `<div class="mn"><button data-do="rep">Signaler</button>${mine ? '<button data-do="del">Supprimer</button>' : ''}<button class="red" data-do="blk">Bloquer ${n}</button></div>`;
+  return `<div class="cm" data-n="${n}" data-x="${x}"><span class="a s ${c}">${l}</span><div class="bu"><b>${n}</b> <small>· ${t}</small><br>${x}</div><div class="ac">${actions}</div>${menu}</div>`;
+};
+const phone = (title, who, mine) => `<figure><figcaption>${title}</figcaption><div class="p live" style="height:644px">
+<div class="b">‹</div><h3>Haut du corps</h3><p class="m" style="margin:-8px 0 12px">${who}</p>
+<div class="k pad"><b>8,4 t</b> <small>soulevées</small> &nbsp; <b>1h 04min</b> <small>durée</small></div>
+${COMMENTS.map(row(mine)).join('')}
+<div class="pg"><button class="b i" data-do="shut" aria-label="Retour" style="margin-left:-12px">‹</button><h3>Signaler ce commentaire</h3><p class="q"></p>
+<div class="k">${REASONS.map((r, i) => `<button class="r" data-do="why"><i class="o ${i ? '' : 'on'}"></i>${r}</button>`).join('')}</div>
+<p class="m c who"></p><button class="bt pk" data-do="send">Envoyer</button></div>
+<div class="ov"><div class="pop"></div></div></div></figure>`;
+
+const live = document.getElementById('live');
+live.innerHTML = phone('Sous la séance d’une amie', 'Séance de Juliette', false) + phone('Sous ta séance : « Supprimer » en plus', 'Ta séance', true);
+
+live.querySelectorAll('.live').forEach((p) => {
+  const q = (s) => p.querySelector(s);
+  let cur = null;
+  const closeMenus = () => {
+    p.querySelectorAll('.mn').forEach((m) => m.classList.remove('on'));
+    p.querySelectorAll('[aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  };
+  const pop = (html) => { q('.pop').innerHTML = html; q('.ov').classList.add('on'); };
+  const gone = (el) => { el.classList.add('go'); setTimeout(() => el.remove(), 300); };
+  p.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-do]');
+    if (!b) { closeMenus(); return; }
+    const act = b.dataset.do;
+    const c = b.closest('.cm');
+    if (act === 'menu') {
+      const m = c.querySelector('.mn');
+      const open = !m.classList.contains('on');
+      closeMenus();
+      if (open) { m.classList.add('on'); b.setAttribute('aria-expanded', 'true'); }
+      return;
+    }
+    closeMenus();
+    if (c) cur = c;
+    const n = cur ? cur.dataset.n : '';
+    if (act === 'rep') {
+      q('.q').textContent = `« ${cur.dataset.x} » ${n}`;
+      q('.who').textContent = `${n} ne saura pas que tu as signalé.`;
+      q('.pg').classList.add('on');
+    } else if (act === 'shut') {
+      q('.pg').classList.remove('on');
+    } else if (act === 'why') {
+      p.querySelectorAll('.o').forEach((o) => o.classList.remove('on'));
+      b.querySelector('.o').classList.add('on');
+    } else if (act === 'send') {
+      q('.pg').classList.remove('on');
+      gone(cur);
+      pop(`<h4>Merci, c’est envoyé</h4><p class="c">Tu ne vois plus ce commentaire. L’équipe va le regarder.</p><div class="st"><button class="bt rd" data-do="blk">Bloquer aussi ${n}</button><button class="bt" data-do="no">Fermer</button></div>`);
+    } else if (act === 'blk') {
+      pop(`<h4>Bloquer ${n} ?</h4><ul><li>Vous ne serez plus amis.</li><li>Vous ne verrez plus rien l’un de l’autre.</li><li>${n} ne reçoit aucun message.</li></ul><div class="st"><button class="bt rd" data-do="yes">Bloquer</button><button class="bt" data-do="no">Annuler</button></div>`);
+    } else if (act === 'no') {
+      q('.ov').classList.remove('on');
+    } else if (act === 'yes') {
+      q('.ov').classList.remove('on');
+      if (cur.isConnected) gone(cur);
+    } else if (act === 'del') {
+      gone(cur);
+    }
+  });
+  // Glisser vers la droite pour refermer la page.
+  const page = q('.pg');
+  let from = null, dx = 0;
+  page.addEventListener('pointerdown', (e) => { from = e.clientX; dx = 0; });
+  page.addEventListener('pointermove', (e) => {
+    if (from === null) return;
+    dx = Math.max(0, e.clientX - from);
+    if (dx > 8) { page.setPointerCapture(e.pointerId); page.style.transition = 'none'; page.style.transform = `translateX(${dx}px)`; }
+  });
+  const end = () => {
+    if (from === null) return;
+    from = null;
+    page.style.transition = '';
+    page.style.transform = '';
+    if (dx > 90) page.classList.remove('on');
+  };
+  page.addEventListener('pointerup', end);
+  page.addEventListener('pointercancel', end);
+});
+}
+</script></body></html>
