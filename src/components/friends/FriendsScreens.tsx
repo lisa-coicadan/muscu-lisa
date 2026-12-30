@@ -235,13 +235,17 @@ export interface FriendsScreensProps {
   onAdvanced?: (section: string) => void;
   /** Mes exercices sans matériel, et la page des réglages où les préciser (« Qui est le plus fort ? »). */
   unsorted?: string[];
+  /** Mon poids actuel, jamais envoyé : il sert à calculer les kilos restants au poids du corps. */
+  bodyweight?: number | null;
+  /** Ma meilleure série par rapport à ma charge affichée, jamais envoyée. */
+  boost?: Record<string, number>;
   onSpecify?: () => void;
   advancedSections?: [group: string, rows: [key: string, label: string][]][];
   /** Mes séances prévues sont cachées à mes amis, et le changement du réglage. */
   planned?: { hidden: boolean; onChange: (hidden: boolean) => void };
 }
 
-const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, onSpecify, planned }: FriendsScreensProps) => {
+const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bells, push, account, accountReady, accountBack, accountSub, startOnAccount, onAccountClosed, withMe, meRoot, onAdvanced, advancedSections, myAvatar, onOpenMe, unsorted, bodyweight, boost, onSpecify, planned }: FriendsScreensProps) => {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [popped, setPopped] = useState('');
   // J'aime affiché tout de suite, sans attendre la réponse du serveur (retiré si l'envoi échoue).
@@ -1065,7 +1069,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         const who = person(view.who);
         return (
           <>
-            <Duel female={me.stats?.female} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))}
+            <Duel female={me.stats?.female} sessions={me.stats?.sessions} bodyweight={bodyweight} boost={boost} mine={me.stats?.lifts} theirs={who.stats?.lifts} name={who.name} me={<Avatar who={me} />} them={<Avatar who={who} />} compare={actions.compare && (() => actions.compare!(who.id))}
               specify={toSpecify(unsorted, me.stats?.lifts, who.stats?.lifts)} onSpecify={onSpecify} />
           </>
         );
