@@ -119,7 +119,7 @@ function initial(now: Date): SocialModel {
 }
 
 /** `data` : mes vraies séances et mes vrais chiffres. Seuls les amis sont inventés, jamais mon profil. */
-export function useDemoSocial(data?: AppData, pins?: string[], all = false): { model: SocialModel; actions: SocialActions } {
+export function useDemoSocial(data?: AppData, pins?: string[]): { model: SocialModel; actions: SocialActions } {
   const [invented, setModel] = useState(() => initial(new Date()));
   const actions = useMemo<SocialActions>(() => {
     const relation = (id: string, to: Relation) => setModel((m) => ({ ...m, people: m.people.map((p) => (p.id === id ? { ...p, relation: to } : p)) }));
@@ -152,8 +152,8 @@ export function useDemoSocial(data?: AppData, pins?: string[], all = false): { m
   }, []);
   const mine = useMemo(() => data && {
     stats: buildStats(data, pins),
-    posts: buildPosts(data, all ? Infinity : undefined).map((p): Post => ({ userId: 'Moi', id: p.id, date: p.post_date, data: p.data, likedBy: [], comments: [] })),
-  }, [data, pins, all]);
+    posts: buildPosts(data).map((p): Post => ({ userId: 'Moi', id: p.id, date: p.post_date, data: p.data, likedBy: [], comments: [] })),
+  }, [data, pins]);
   const model = useMemo<SocialModel>(() => {
     if (!mine) return invented;
     const touched = new Map(invented.posts.filter((p) => p.userId === 'Moi').map((p) => [p.id, p]));

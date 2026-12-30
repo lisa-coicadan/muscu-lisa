@@ -24,6 +24,7 @@ import {
   Accept, BTN_GREY, BTN_PINK, Bubble, CARD, MonthRace, Nudge, PostFacts, ReplyForm, SQUARE, SessionPanel, TILE, Tip, Together, WeekBoard, placeColor, type BoardRow,
 } from './FriendCards';
 import { byDay, groupLikes, mergePosts, nameList, shortLine, type GroupedNote } from '@/lib/social/board';
+import { myPosts } from '@/lib/social/publish';
 import { shareInvite } from '@/lib/invite';
 import { lastRecords } from '@/lib/social/publish';
 import { duel, toSpecify } from '@/lib/social/profile';
@@ -191,6 +192,8 @@ export interface SessionEdits {
   onDeleteSession?: (id: string) => void;
   onUpdateCardioSession?: (s: CardioSession) => void;
   onDeleteCardioSession?: (id: string) => void;
+  /** « Ajouter une autre séance ce jour » : ouvre ce jour dans le Calendrier. */
+  onAddOnDay?: (date: string) => void;
 }
 
 export interface FriendsScreensProps {
@@ -301,11 +304,17 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
   // Une de mes séances ouverte depuis mon profil : la même page que dans le Calendrier.
   const profileRef = useRef<HTMLDivElement>(null);
   const profileScroll = useRef(0);
-  const [deleted, setDeleted] = useState<string[]>([]);
+  // Mes séances viennent du téléphone, comme dans le Calendrier : celles restées en ligne après une suppression
+  // ou un import n'y sont pas, et toutes se modifient. En ligne, on ne lit que les j'aime et les commentaires.
+  const [mineCount, setMineCount] = useState(HISTORY_PAGE);
+  const canEdit = !!own?.onUpdateSession;
+  const ownPosts = useMemo(() => {
+    if (!ownData || !canEdit) return undefined;
+    const { posts, more } = myPosts(ownData, mineCount);
+    return { more, posts: posts.map((p): Post => ({ userId: model.me, id: p.id, date: p.post_date, data: p.data, likedBy: [], comments: [] })) };
+  }, [ownData, canEdit, mineCount, model.me]);
   const openMine = (post: Post) => {
-    // Séance enregistrée sur un autre appareil et pas encore ici : la page partagée, sans modification.
-    const here = ownData && own?.onUpdateSession && (ownData.sessions.some((s) => s.id === post.id) || ownData.cardioSessions?.some((s) => s.id === post.id));
-    if (!here) { go({ name: 'session', post: postKey(post) }); return; }
+    if (!ownPosts) { go({ name: 'session', post: postKey(post) }); return; }
     profileScroll.current = window.scrollY;
     if (profileRef.current) rememberScreen('moi:profil', profileRef.current);
     go({ name: 'mine', post: postKey(post) });
@@ -735,7 +744,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
       <span className="block text-center"><b className="block whitespace-nowrap font-mono text-[17px] font-semibold tabular-nums text-foreground">{value}</b><span className="block text-xs text-muted-foreground">{label}</span></span>
     );
     const goal = stats ? monthProgress(stats) : null;
-    const known = model.posts.filter((p) => p.userId === who.id && !(mine && deleted.includes(p.id)));
+    const known = model.posts.filter((p) => p.userId === who.id);
     const past = older[who.id];
     const tab = tabs[who.id] ?? 'Séances';
     const keys = new Set(known.map(postKey));
@@ -771,8 +780,12 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         </div>
         <div role="tabpanel" aria-label={tab} className="mt-4">
           {tab === 'Séances' && (
-            <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)) && !(mine && deleted.includes(p.id)))]} more={!!postsOf && !past?.done} failed={past?.failed}
-              onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => (mine ? openMine(p) : go({ name: 'session', post: postKey(p) }))} />
+            mine && ownPosts ? (
+              <FriendSessions posts={ownPosts.posts} more={ownPosts.more} loaded={mineCount} onOpen={openMine}
+                onMore={() => { setMineCount((n) => n + HISTORY_PAGE); if (!past?.done) void loadOlder(who.id, past?.posts.length ?? 0); }} />
+            ) :
+            <FriendSessions posts={[...known, ...(past?.posts ?? []).filter((p) => !keys.has(postKey(p)))]} more={!!postsOf && !past?.done} failed={past?.failed}
+              onMore={() => { void loadOlder(who.id, past?.posts.length ?? 0); }} loaded={past?.posts.length ?? 0} onOpen={(p) => go({ name: 'session', post: postKey(p) })} />
           )}
           {tab === 'Records' && (
             <>
@@ -841,6 +854,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
     const cardio = ownData?.cardioSessions?.find((s) => s.id === id);
     const shared = {
       data: ownData!, backLabel: 'Moi', under: 'moi:profil' as const, onClose: () => setStack([]),
+      onAddAnother: own!.onAddOnDay && (() => own!.onAddOnDay!((session ?? cardio)!.date)),
       social: post && (
         <div className="mt-6">
           {like(post, `d-${key}`)}
@@ -849,7 +863,7 @@ const FriendsScreens = ({ model, actions, pinChoices, pins, onPins, notice, bell
         </div>
       ),
     };
-    const gone = (remove?: (id: string) => void) => remove && ((x: string) => { setDeleted((all) => [...all, x]); remove(x); setStack([]); });
+    const gone = (remove?: (id: string) => void) => remove && ((x: string) => { remove(x); setStack([]); });
     if (session) return <SessionDetailView key={id} session={session} {...shared} onUpdate={own!.onUpdateSession!} onDelete={gone(own!.onDeleteSession)} />;
     if (cardio) return <CardioDetailView key={id} cardio={cardio} {...shared} onUpdate={own!.onUpdateCardioSession!} onDelete={gone(own!.onDeleteCardioSession)} />;
     return null;

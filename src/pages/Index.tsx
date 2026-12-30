@@ -39,6 +39,7 @@ const Index = () => {
   // useEffect de sauvegarde ci-dessous est explicitement coupé tant que ce flag est actif.
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [activeTab, setActiveTab] = useState(1);
+  const [addOnDay, setAddOnDay] = useState<string | null>(null);
   // Version d'essai : onglet Moi (compte, notifications, réglages avancés) à côté d'Amis.
   const withMe = friendsEnabled();
   const [advanced, setAdvanced] = useState<string | null>(null);
@@ -218,7 +219,7 @@ const Index = () => {
         </div>
       )}
       {activeTab === 0 && (
-        <CalendarTab data={data} onDaySelect={handleDaySelect} onStartPlanned={handleStartPlanned} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onDeleteCardioSession={handleDeleteCardioSession} onUpdateCardioSession={handleUpdateCardioSession} onUpdateData={handleUpdateData} />
+        <CalendarTab data={data} addOnDay={addOnDay} onDayOpened={() => setAddOnDay(null)} onDaySelect={handleDaySelect} onStartPlanned={handleStartPlanned} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onDeleteCardioSession={handleDeleteCardioSession} onUpdateCardioSession={handleUpdateCardioSession} onUpdateData={handleUpdateData} />
       )}
       {/* WorkoutTab always mounted to preserve session state (timer, entered sets) across tab navigation */}
       <div style={{ display: activeTab === 1 ? 'block' : 'none' }}>
@@ -237,7 +238,7 @@ const Index = () => {
       {!isDemoMode && <NotifPrompt recheck={activeTab} />}
       {activeTab === 2 && <StatsTab data={data} onUpdateSession={handleUpdateSession} onDeleteSession={handleDeleteSession} onUpdateData={handleUpdateData} />}
       {activeTab === 3 && <FriendsTab data={data} isDemoMode={isDemoMode} reconnect={!withMe && reconnect} withMe={withMe} onUpdateData={handleUpdateData} onOpenMe={() => setActiveTab(4)} onSpecify={openSort} />}
-      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} sessionEdits={{ onUpdateSession: handleUpdateSession, onDeleteSession: handleDeleteSession, onUpdateCardioSession: handleUpdateCardioSession, onDeleteCardioSession: handleDeleteCardioSession }} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple', toSort)} />}
+      {activeTab === 4 && withMe && <FriendsTab me withMe data={data} sessionEdits={{ onUpdateSession: handleUpdateSession, onDeleteSession: handleDeleteSession, onUpdateCardioSession: handleUpdateCardioSession, onDeleteCardioSession: handleDeleteCardioSession, onAddOnDay: (date) => { setAddOnDay(date); setActiveTab(0); } }} isDemoMode={isDemoMode} reconnect={reconnect} onUpdateData={handleUpdateData} onAdvanced={setAdvanced} advancedSections={advancedSections(data.experienceMode === 'simple', toSort)} />}
       {advanced && <SettingsPanel data={data} onUpdateData={handleUpdateData} only="advanced" startSection={advanced} onClose={() => setAdvanced(null)} />}
       {!keyboardOpen && !isDemoMode && !((activeTab === 3 || activeTab === 4) && autoSyncState === 'signed-out') && (
         <AutoSyncBadge state={autoSyncState} pulled={pulledFromAccount} onReconnect={() => { setReconnect(true); setActiveTab(withMe ? 4 : 3); }} />

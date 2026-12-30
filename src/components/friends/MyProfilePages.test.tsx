@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FriendsLive from './FriendsLive';
 import { DEFAULT_APP_DATA, type AppData } from '@/lib/types';
@@ -27,9 +28,15 @@ const data = {
 } as unknown as AppData;
 
 const open = async (actions: Record<string, unknown> = {}) => {
-  const edits = { onUpdateSession: vi.fn(), onDeleteSession: vi.fn(), onUpdateCardioSession: vi.fn(), onDeleteCardioSession: vi.fn() };
+  const edits = { onUpdateSession: vi.fn(), onDeleteSession: vi.fn(), onUpdateCardioSession: vi.fn(), onDeleteCardioSession: vi.fn(), onAddOnDay: vi.fn() };
   const service = { signedIn: async () => true, publish: async () => {}, load: async () => model, actions: { friendsOf: async () => [], ...actions } } as unknown as SocialService;
-  await act(async () => { render(<FriendsLive data={data} service={service} meRoot withMe sessionEdits={edits} advancedSections={advancedSections(false)} myAvatar={{ onChange: vi.fn() }} accountReady account={(x) => <div>{x}</div>} />); });
+  // Comme dans l'app : une séance supprimée quitte vraiment les données.
+  const App = () => {
+    const [now, setNow] = useState(data);
+    const onDeleteSession = (id: string) => { edits.onDeleteSession(id); setNow((d) => ({ ...d, sessions: d.sessions.filter((s) => s.id !== id) })); };
+    return <FriendsLive data={now} service={service} meRoot withMe sessionEdits={{ ...edits, onDeleteSession }} advancedSections={advancedSections(false)} myAvatar={{ onChange: vi.fn() }} accountReady account={(x) => <div>{x}</div>} />;
+  };
+  await act(async () => { render(<App />); });
   return edits;
 };
 const sessions = () => within(screen.getByRole('tabpanel'));
@@ -70,11 +77,19 @@ describe('mes séances, ouvertes depuis mon profil', () => {
     expect(screen.getByText(/Belle séance/)).toBeInTheDocument();
   });
 
-  it('séance absente de ce téléphone : la page partagée, sans modification', async () => {
+  it('séance restée en ligne mais absente du téléphone : pas dans mon profil, comme dans le Calendrier', async () => {
     await open();
-    fireEvent.click(sessions().getByRole('button', { name: /tablette/ }));
-    expect(screen.getByRole('heading', { name: /tablette/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Modifier la séance' })).not.toBeInTheDocument();
+    expect(sessions().getAllByRole('button')).toHaveLength(2);
+    expect(sessions().queryByRole('button', { name: /tablette/ })).not.toBeInTheDocument();
+  });
+
+  it.each([['Jambes'], ['Course']])('%s : haut fixe, modifier, supprimer et ajouter une séance ce jour, comme dans le Calendrier', async (name) => {
+    const edits = await open();
+    fireEvent.click(sessions().getByRole('button', { name: new RegExp(name) }));
+    expect(screen.getByRole('button', { name: 'Retour, Moi' }).closest('.pj-top')).toHaveTextContent('Partager en story');
+    for (const b of ['Modifier la séance', 'Supprimer la séance']) expect(screen.getByRole('button', { name: b })).toBeInTheDocument();
+    click('Ajouter une autre séance ce jour');
+    expect(edits.onAddOnDay).toHaveBeenCalledWith('2026-12-21');
   });
 });
 
@@ -137,10 +152,16 @@ describe('Muscu DEV sans compte connecté', () => {
   });
 
   it('plus de 30 séances : toutes y sont', async () => {
+    let reachEnd = () => {};
+    vi.stubGlobal('IntersectionObserver', class { constructor(cb: (e: unknown[]) => void) { reachEnd = () => cb([{ isIntersecting: true }]); } observe() {} disconnect() {} });
     const many = Array.from({ length: 45 }, (_, i) => ({ ...data.sessions[0], id: `x${i}` }));
     const service = { signedIn: async () => false, actions: {} } as unknown as SocialService;
-    await act(async () => { render(<FriendsLive data={{ ...data, sessions: many }} service={service} meRoot withMe sessionEdits={{}} myAvatar={{ onChange: vi.fn() }} account={() => null} />); });
+    await act(async () => { render(<FriendsLive data={{ ...data, sessions: many }} service={service} meRoot withMe sessionEdits={{ onUpdateSession: vi.fn() }} myAvatar={{ onChange: vi.fn() }} account={() => null} />); });
+    // Trente d'abord, la suite en descendant.
+    expect(sessions().getAllByRole('button', { name: /Jambes/ })).toHaveLength(30);
+    act(() => reachEnd());
     expect(sessions().getAllByRole('button', { name: /Jambes/ })).toHaveLength(45);
+    vi.unstubAllGlobals();
   });
 });
 

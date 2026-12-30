@@ -25,6 +25,9 @@ import { monthGoal } from '@/lib/monthGoal';
 interface CalendarTabProps {
   data: AppData;
   onDaySelect: (date: string) => void;
+  /** « Ajouter une autre séance ce jour » demandé depuis Moi : ce jour s'ouvre, prêt à ajouter. */
+  addOnDay?: string | null;
+  onDayOpened?: () => void;
   onStartPlanned?: (plan: PlannedSession) => void;
   onUpdateSession: (updated: SessionLog) => void;
   onDeleteSession?: (sessionId: string) => void;
@@ -35,14 +38,16 @@ interface CalendarTabProps {
 
 const CARDIO_SHORT: Record<CardioActivityType, string> = { 'Course à pied': 'Course', Natation: 'Nage', 'Vélo': 'Vélo', Hyrox: 'Hyrox', Autre: 'Autre' };
 
-const CalendarTab = ({ data, onDaySelect, onStartPlanned, onUpdateSession, onDeleteSession, onDeleteCardioSession, onUpdateCardioSession, onUpdateData }: CalendarTabProps) => {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+const CalendarTab = ({ data, addOnDay, onDayOpened, onDaySelect, onStartPlanned, onUpdateSession, onDeleteSession, onDeleteCardioSession, onUpdateCardioSession, onUpdateData }: CalendarTabProps) => {
+  const [currentMonth, setCurrentMonth] = useState(() => (addOnDay ? new Date(`${addOnDay}T00:00:00`) : new Date()));
+  const [selectedDate, setSelectedDate] = useState<string | null>(addOnDay ?? null);
   const [viewingSession, setViewingSession] = useState<SessionLog | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [viewingCardioId, setViewingCardioId] = useState<string | null>(null);
   // Volet « Ajouter une séance » ouvert depuis la page d'un jour qui en a déjà une.
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!addOnDay);
+  // Une seule fois : revenir au Calendrier plus tard montre le mois, comme d'habitude.
+  useEffect(() => { onDayOpened?.(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [showYear, setShowYear] = useState(false);
 
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);

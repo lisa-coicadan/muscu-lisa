@@ -78,3 +78,14 @@ describe('Calendrier — volet d’un jour', () => {
     expect(update).toHaveBeenCalledWith({ plannedSessions: [] });
   });
 });
+
+describe('« Ajouter une autre séance ce jour » depuis Moi', () => {
+  it('ouvre ce jour, prêt à ajouter, une seule fois', () => {
+    const onDayOpened = vi.fn();
+    const session = { id: 's', date: '2026-12-01', workoutTypeId: 'w', workoutTypeName: 'Jambes', startTime: 0, sets: [] };
+    render(<CalendarTab data={{ ...DEFAULT_APP_DATA, sessions: [session] }} addOnDay="2026-12-01" onDayOpened={onDayOpened} onDaySelect={vi.fn()} onUpdateSession={vi.fn()} onUpdateData={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Jambes' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onDayOpened).toHaveBeenCalledTimes(1);
+  });
+});

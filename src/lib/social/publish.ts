@@ -141,11 +141,13 @@ export function sessionPost(session: SessionLog, data: AppData): PostData {
 }
 
 /** Les séances à publier : les plus récentes, muscu et cardio. */
-export function buildPosts(data: AppData, limit = PUBLISHED_SESSIONS): { id: string; post_date: string; data: PostData }[] {
+export function buildPosts(data: AppData, limit = PUBLISHED_SESSIONS, only?: Set<string>): { id: string; post_date: string; data: PostData }[] {
   data = withoutGarmin(data);
   const muscu = [...data.sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit)
+    .filter((s) => !only || only.has(s.id))
     .map((s) => ({ id: s.id, post_date: s.date, data: sessionPost(s, data) }));
   const cardio = [...(data.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit)
+    .filter((c) => !only || only.has(c.id))
     .map((c) => ({
       id: c.id,
       post_date: c.date,
@@ -158,6 +160,16 @@ export function buildPosts(data: AppData, limit = PUBLISHED_SESSIONS): { id: str
       },
     }));
   return [...muscu, ...cardio];
+}
+
+/** Mes `count` séances les plus récentes, muscu et cardio mélangées, telles qu'elles sont sur le téléphone. */
+export function myPosts(data: AppData, count: number) {
+  const mine = withoutGarmin(data);
+  const newest = [...mine.sessions, ...(mine.cardioSessions ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    posts: buildPosts(data, Infinity, new Set(newest.slice(0, count).map((s) => s.id))).sort((a, b) => b.post_date.localeCompare(a.post_date)),
+    more: newest.length > count,
+  };
 }
 
 const PIN_DEFAULTS = ['Meilleur 1RM estimé', 'Dernier record', 'Exercice favori'];

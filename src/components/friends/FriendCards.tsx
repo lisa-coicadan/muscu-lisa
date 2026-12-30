@@ -147,8 +147,11 @@ export const SessionTile = ({ post, onOpen }: { post: Post; onOpen: () => void }
       <b className="mt-2 block w-full truncate text-[13px] text-foreground">{d.title}</b>
       <span className="block whitespace-nowrap font-mono text-[13px] font-semibold tabular-nums text-foreground">{value}</span>
       {d.deload && <DeloadBadge className="mt-1 self-start" />}
-      <span className={`block text-xs ${d.record ? 'font-bold text-success' : 'text-muted-foreground'}`}>{d.record ? 'Record' : postAge(post.date)}</span>
-      {d.record && <span className="sr-only">{postAge(post.date)}</span>}
+      {/* Le record à côté de la date, jamais à sa place. */}
+      <span className={`flex w-full flex-wrap gap-x-1 text-muted-foreground ${d.record ? 'text-[11px] leading-4 tracking-tight' : 'text-xs'}`}>
+        <span className="whitespace-nowrap">{postAge(post.date)}</span>
+        {d.record && <b className="font-bold text-success">Record</b>}
+      </span>
     </button>
   );
 };
